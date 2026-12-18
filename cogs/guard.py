@@ -12,18 +12,18 @@ from core.ui import reply
 from database.store import Denied
 
 
-def violation(history, now, text, mentions):
+def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, flood=6):
     normalized = " ".join(text.casefold().split())
     history.append((now, normalized))
     while history and history[0][0] < now - 8:
         history.popleft()
-    if mentions >= 5:
+    if mentions >= mention_limit:
         return "Toplu etiket"
     if re.search(r"(?:discord\.gg/|discord(?:app)?\.com/invite/)", normalized):
         return "Davet reklamı"
-    if normalized and sum(value == normalized for _, value in history) >= 3:
+    if normalized and sum(value == normalized for _, value in history) >= duplicate_limit:
         return "Tekrarlanan mesaj"
-    if len(history) >= 6:
+    if len(history) >= flood:
         return "Hızlı mesaj gönderimi"
 
 
@@ -36,16 +36,21 @@ def register(store, guild, user, kind, amount):
         DO UPDATE SET value=CAST(value AS INTEGER)+excluded.value""",
             (guild, key, amount),
         )
-        store.db.execute(
-            "DELETE FROM preferences WHERE guild=? AND key LIKE 'activity:%' AND CAST(substr(key,10) AS INTEGER)<?",
-            (guild, day - 6),
-        )
+        if getattr(store, "activity_cleanup", {}).get(guild) != day:
+            store.db.execute(
+                "DELETE FROM preferences WHERE guild=? AND key LIKE 'activity:%' AND CAST(substr(key,10) AS INTEGER)<?",
+                (guild, day - 6),
+            )
+            if not hasattr(store, "activity_cleanup"):
+                store.activity_cleanup = {}
+            store.activity_cleanup[guild] = day
 
 
 class Guard(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-        self.messages = defaultdict(lambda: deque(maxlen=10))
+        self.messages = defaultdict(lambda: deque(maxlen=20))
+        self.last_cleanup = time.monotonic()
         self.joins = defaultdict(lambda: deque(maxlen=10))
         self.voice = {}
 
@@ -59,6 +64,11 @@ class Guard(commands.Cog):
             or guild.id not in self.bot.allowed
         ):
             return
+        if time.monotonic() - self.last_cleanup > 300:
+            self.last_cleanup = time.monotonic()
+            for key, history in list(self.messages.items()):
+                if not history or history[-1][0] < self.last_cleanup - 8:
+                    del self.messages[key]
         store = self.bot.store
         roles = store.roles(guild.id)
         if (
@@ -72,6 +82,9 @@ class Guard(commands.Cog):
                 time.monotonic(),
                 message.content,
                 len(message.mentions) + len(message.role_mentions),
+                int(store.get(guild.id, "mentions", 5)),
+                int(store.get(guild.id, "duplicates", 3)),
+                int(store.get(guild.id, "flood", 6)),
             )
             problem = problem or extra_filter(store, guild.id, message.author, message.content)
             if problem:
@@ -196,6 +209,7 @@ class Guard(commands.Cog):
         ):
             await before.channel.delete(reason="Boş özel oda")
             store.put(guild.id, f"room:{before.channel.id}", None)
+            store.put(guild.id, f"locked_room:{before.channel.id}", None)
         if not after.channel or str(after.channel.id) != store.get(guild.id, "lobby"):
             return
         roles = store.roles(guild.id)
@@ -237,6 +251,8 @@ class Guard(commands.Cog):
             or not member.get_role(roles[1])
         ):
             raise Denied("Kendi odandayken onaylı bir üye seç.")
+        if store.get(guild.id, f"locked_room:{room.id}"):
+            raise Denied("Önce /odapaneli üzerinden davet kilidini aç.")
         await room.set_permissions(member, view_channel=True, connect=True)
         await reply(interaction, "Oda erişimi", f"{member.mention} artık odaya katılabilir.")
 

@@ -1,6 +1,8 @@
+import asyncio
 import json
 import logging
 import secrets
+import shutil
 import time
 from datetime import datetime, timedelta
 from typing import Literal
@@ -10,11 +12,14 @@ from discord import app_commands as ac
 from discord.ext import commands, tasks
 
 from cogs.community import Community
+from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
 from core.audit import audit_event
 from core.permissions import access
 from core.ui import confirm, reply
+from database.release import activity_reward, prune
 from database.store import Denied
+from services.cards import birthday_card
 from services.ranking import LOCAL, Score, level
 
 logger = logging.getLogger(__name__)
@@ -281,10 +286,24 @@ class Automation(commands.Cog):
         self,
         i,
         kanal: discord.VoiceChannel,
-        tür: Literal["üye", "ses", "boost", "bot", "tag", "rol", "kaldır"],
+        tür: Literal[
+            "üye",
+            "ses",
+            "boost",
+            "bot",
+            "tag",
+            "rol",
+            "çevrimiçi",
+            "meşgul",
+            "boşta",
+            "aktif",
+            "kaldır",
+        ],
         rol: discord.Role | None = None,
     ):
         access(i, True)
+        if tür in ("çevrimiçi", "meşgul", "boşta", "aktif") and not self.bot.intents.presences:
+            raise Denied("Önce Presence Intent ve ENABLE_PRESENCES=1 etkinleştirilmeli.")
         if tür == "rol" and not rol:
             raise Denied("Rol seç.")
         self.s.put(
@@ -296,7 +315,17 @@ class Automation(commands.Cog):
 
     @ac.command(name="kart", description="Seviye kartının renk temasını seçer.")
     @ac.describe(tema="Kartın arka planı ve XP rengi")
-    async def card(self, i, tema: Literal["gece", "orman", "okyanus", "günbatımı"]):
+    async def card(
+        self, i, tema: Literal["gece", "orman", "okyanus", "günbatımı", "kutup", "lav", "galaksi"]
+    ):
+        if (
+            tema in ("kutup", "lav", "galaksi")
+            and not self.db.execute(
+                "SELECT 1 FROM inventory WHERE guild=? AND user=? AND item=?",
+                (i.guild_id, i.user.id, tema),
+            ).fetchone()
+        ):
+            raise Denied("Önce /market üzerinden bu temayı edin.")
         module(i, "rank").put(i.guild_id, f"theme:{i.user.id}", tema)
         await reply(i, "Seviye kartı", f"{tema} • /seviye ile görüntüle.")
 
@@ -351,21 +380,29 @@ class Automation(commands.Cog):
         rows = self.db.execute(
             "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'counter:%'", (g.id,)
         ).fetchall()
+        if not rows:
+            return
         tag = self.s.get(g.id, "tag")
+        counts = {
+            "üye": g.member_count,
+            "ses": sum(len(c.members) for c in g.voice_channels),
+            "boost": g.premium_subscription_count,
+            "bot": sum(m.bot for m in g.members),
+            "tag": sum(tagged(m, tag) for m in g.members),
+        }
+        if self.bot.intents.presences:
+            for name, status in [("çevrimiçi", "online"), ("meşgul", "dnd"), ("boşta", "idle")]:
+                counts[name] = sum(str(m.status) == status for m in g.members)
+            counts["aktif"] = sum(counts[k] for k in ("çevrimiçi", "meşgul", "boşta"))
         for key, value in rows:
             channel = g.get_channel(int(key.split(":")[1]))
             if not isinstance(channel, discord.VoiceChannel):
                 continue
             kind, rid = value.split(":")
             role = g.get_role(int(rid))
-            count = {
-                "üye": g.member_count,
-                "ses": sum(len(c.members) for c in g.voice_channels),
-                "boost": g.premium_subscription_count,
-                "bot": sum(m.bot for m in g.members),
-                "tag": sum(tagged(m, tag) for m in g.members),
-                "rol": len(role.members) if role else 0,
-            }[kind]
+            count = len(role.members) if kind == "rol" and role else counts.get(kind)
+            if count is None:
+                continue
             title = f"{role.name if role and kind == 'rol' else kind.capitalize()} • {count}"[:100]
             if channel.name != title:
                 await channel.edit(name=title)
@@ -384,6 +421,33 @@ class Automation(commands.Cog):
             await m.add_roles(role)
             self.s.put(g.id, key, role.id)
             await audit_event(self.bot, g, f"Otomatik rol verildi • {m.id} • {role.id}", "role")
+
+    async def invites(self, g):
+        await invite_rewards(self, g)
+
+    async def storage(self, g):
+        disk = shutil.disk_usage(
+            self.bot.stop_file.parent if hasattr(self.bot, "stop_file") else "."
+        )
+        percent = 100 * disk.used // disk.total
+        threshold = max(n for n in (0, 70, 80, 90) if percent >= n)
+        if int(self.s.get(g.id, "disk_alert", 0)) == threshold:
+            return
+        if not threshold or await audit_event(
+            self.bot, g, f"Disk kullanımı %{percent} • Boş {disk.free // (1024**3)} GiB", "bot"
+        ):
+            self.s.put(g.id, "disk_alert", threshold)
+
+    async def coins(self, g):
+        if not enabled(self.s, g.id, "games"):
+            return
+        day = datetime.now(LOCAL).date().isoformat()
+        for uid, xp in self.db.execute(
+            "SELECT user,messages*10+adjustment+seconds/30 FROM rank_daily WHERE guild=? AND day=?",
+            (g.id, day),
+        ).fetchall():
+            if xp >= 50:
+                activity_reward(self.db, g.id, uid, day, xp)
 
     async def members(self, g):
         if not self.bot.intents.members:
@@ -425,8 +489,14 @@ class Automation(commands.Cog):
             if bday or key in settings:
                 await self.sync_role(g, m, g.get_role(rid), key, bday)
             if bday and self.s.get(g.id, f"wish:{m.id}") != str(today) and g.get_channel(cid):
-                await g.get_channel(cid).send(
+                channel = g.get_channel(cid)
+                extras = {}
+                if hasattr(m, "display_name") and channel.permissions_for(g.me).attach_files:
+                    picture = await asyncio.to_thread(birthday_card, m.display_name)
+                    extras["file"] = discord.File(picture, filename="kutlama.png")
+                await channel.send(
                     text.replace("{üye}", m.mention),
+                    **extras,
                     allowed_mentions=discord.AllowedMentions(users=[m]),
                 )
                 self.s.put(g.id, f"wish:{m.id}", today)
@@ -461,14 +531,20 @@ class Automation(commands.Cog):
     async def tick(self):
         if not self.bot.is_ready():
             return
+        if self.tick.current_loop % 60 == 0:
+            try:
+                prune(self.db)
+            except Exception:
+                logger.exception("Süreli kayıt temizliği başarısız.")
         for g in self.bot.guilds:
             if g.unavailable or g.id not in self.bot.allowed:
                 continue
             jobs = [self.expire]
             if self.tick.current_loop % 5 == 0:
+                jobs.extend([self.coins, self.invites])
                 jobs.append(self.members)
             if self.tick.current_loop % 10 == 0:
-                jobs.append(self.counters)
+                jobs.extend([self.counters, self.storage])
             for job in jobs:
                 try:
                     await job(g)

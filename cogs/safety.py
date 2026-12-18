@@ -123,6 +123,10 @@ class Safety(commands.Cog):
             "server",
         )
         limit = int(self.s.get(g.id, "limit:" + kind, 0))
+        actor = g.get_member(uid) if uid else None
+        exempt = int(self.s.get(g.id, "audit_exempt", 0))
+        if uid in (g.owner_id, self.bot.user.id) or (exempt and actor and actor.get_role(exempt)):
+            return
         if uid and limit and enabled(self.s, g.id, "guard"):
             q = self.actions[g.id, uid, kind]
             now = time.monotonic()
@@ -130,10 +134,13 @@ class Safety(commands.Cog):
                 q.popleft()
             q.append(now)
             if len(q) >= limit:
+                q.clear()
+                if self.s.get(g.id, "auto_emergency") == "1":
+                    self.s.put(g.id, "emergency", 1)
+                    await audit_event(self.bot, g, "Limit nedeniyle acil durum açıldı • /acildurum")
                 await audit_event(
                     self.bot, g, f"⚠️ {uid} • 60 saniyede {limit} {kind} işlemi", "moderation"
                 )
-                q.clear()
 
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
@@ -209,6 +216,11 @@ class Safety(commands.Cog):
                 new = {}
             self.cache[g.id] = new
             uid = attribution(old, new)
+            if uid and (discord.utils.utcnow() - member.created_at).days < 2:
+                await audit_event(
+                    self.bot, g, f"Yeni hesap • {member.id} • Davet ödülüne sayılmadı", "invite"
+                )
+                uid = None
             if uid and uid != member.id:
                 with self.s.db:
                     self.s.db.execute(

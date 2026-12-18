@@ -10,6 +10,7 @@ from cogs.admin import Admin
 from cogs.arcade import Arcade
 from cogs.automation import Automation
 from cogs.community import Community
+from cogs.controls import Controls
 from cogs.events import Events
 from cogs.guard import Guard
 from cogs.hub import Hub
@@ -47,6 +48,7 @@ class Bot(commands.Bot):
             Arcade(),
             Safety(self),
             Automation(self),
+            Controls(),
         ):
             await self.add_cog(module)
         decorate(self.tree)
@@ -59,7 +61,10 @@ class Bot(commands.Bot):
             guild = discord.Object(id=guild_id)
             self.tree.copy_global_to(guild=guild)
             try:
-                await self.tree.sync(guild=guild)
+                synced = await self.tree.sync(guild=guild)
+                if len(synced) != len(self.tree.get_commands(guild=guild)):
+                    raise RuntimeError("Discord komut sayısı uyuşmuyor.")
+                self.synced.add(guild_id)
             except discord.Forbidden:
                 logging.getLogger(__name__).error("Sunucuya erişilemiyor: %s", guild_id)
 
@@ -90,6 +95,12 @@ class Bot(commands.Bot):
                 if guild.id in self.allowed and guild.id not in self.announced:
                     self.announced.add(guild.id)
                     await audit_event(self, guild, f"Çevrimiçi • v{VERSION}", "bot")
+        if self.synced == self.allowed and all(
+            self.get_guild(g) and not self.get_guild(g).unavailable for g in self.allowed
+        ):
+            logging.getLogger(__name__).info(
+                "Yayın doğrulandı v%s • %s komut", VERSION, len(self.tree.get_commands())
+            )
         logging.getLogger(__name__).info("%s çevrimiçi", self.user)
 
 
@@ -101,6 +112,7 @@ def create_bot(store, allowed, events=False):
         invites=True,
         moderation=True,
         members=events,
+        presences=events and os.getenv("ENABLE_PRESENCES") == "1",
         message_content=events,
     )
     bot = Bot(
@@ -110,6 +122,7 @@ def create_bot(store, allowed, events=False):
         allowed_mentions=discord.AllowedMentions.none(),
     )
     bot.announced = set()
+    bot.synced = set()
     bot.allowed = allowed
     bot.store = store
     bot.started = monotonic()

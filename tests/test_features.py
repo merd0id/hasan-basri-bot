@@ -23,11 +23,11 @@ def store():
 
 def test_sync_payload(store):
     bot = create_bot(store, {1})
-    bot.tree.sync = AsyncMock()
+    bot.tree.sync = AsyncMock(side_effect=lambda guild: bot.tree.get_commands(guild=guild))
     asyncio.run(bot.setup_hook())
     guild = discord.Object(id=1)
     commands = bot.tree.get_commands(guild=guild)
-    assert len(commands) == 72
+    assert len(commands) == 85
     for command in commands:
         payload = command.to_dict(bot.tree)
         assert 0 < len(payload["description"]) <= 100

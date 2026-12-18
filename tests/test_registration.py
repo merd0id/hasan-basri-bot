@@ -48,7 +48,7 @@ def test_widgets(store):
             data.submit(1, 100 + i, "Oyuncu", "Oyun")
         guild = Obj(id=1, icon=None, name="Test")
         assert Entry().is_persistent() and Review().is_persistent()
-        assert len(ApplicationForm().to_components()) == 3
+        assert len(ApplicationForm().to_components()) == 4
         assert len(ReasonForm(1).to_components()) == 1
         first = Queue(Obj(requests=data), guild, 0)
         assert first.previous.disabled and not first.next_page.disabled

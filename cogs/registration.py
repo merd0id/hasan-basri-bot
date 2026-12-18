@@ -36,11 +36,12 @@ def panel(guild, title, body, color=PURPLE):
     return embed.set_footer(text=f"{BOT_NAME}   /   Üye kaydı")
 
 
-def welcome(guild, cfg):
+def welcome(guild, cfg, text=None):
     embed = panel(
         guild,
         "🎮  Aramıza hoş geldin!",
-        "Birlikte oynayacağın ekibe katılmak için kısa bir başvuru yap.\nGönderdiğin bilgileri yalnızca kayıt ekibi inceleyebilir.",
+        text
+        or "Birlikte oynayacağın ekibe katılmak için kısa bir başvuru yap.\nGönderdiğin bilgileri yalnızca kayıt ekibi inceleyebilir.",
     )
     embed.add_field(
         name="01    📖   Kurallara göz at",
@@ -119,6 +120,18 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
             required=False, max_length=120, placeholder="Örneğin Valorant, CS2, Minecraft"
         ),
     )
+    platform = discord.ui.Label(
+        text="Oyun platformu",
+        component=discord.ui.Select(
+            options=[
+                discord.SelectOption(label=name)
+                for name in ["PC", "PlayStation", "Xbox", "Nintendo", "Mobil", "Diğer"]
+            ],
+            required=False,
+            min_values=0,
+            max_values=6,
+        ),
+    )
     consent = discord.ui.Label(
         text="Sunucu kurallarını okudum ve kabul ediyorum.", component=discord.ui.Checkbox()
     )
@@ -130,7 +143,10 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
         if len(alias) < 2:
             raise Denied("En az iki karakterlik bir oyun adı yaz.")
         await interaction.response.defer(ephemeral=True)
-        await module(interaction).submit(interaction, alias, self.games.component.value.strip())
+        games = self.games.component.value.strip()
+        if self.platform.component.values:
+            games += " • " + ", ".join(self.platform.component.values)
+        await module(interaction).submit(interaction, alias, games)
 
 
 class Entry(View):
@@ -381,7 +397,9 @@ class Registration(commands.Cog):
                 RED,
             )
         else:
-            embed = welcome(guild, config(self.bot, guild))
+            embed = welcome(
+                guild, config(self.bot, guild), self.bot.store.get(guild.id, "welcome_text")
+            )
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     async def close_card(self, guild, row, label):
@@ -465,7 +483,9 @@ class Registration(commands.Cog):
         cfg = config(self.bot, guild)
         if not publish:
             return await interaction.response.send_message(
-                embed=welcome(guild, cfg), view=Entry(), ephemeral=True
+                embed=welcome(guild, cfg, self.bot.store.get(guild.id, "welcome_text")),
+                view=Entry(),
+                ephemeral=True,
             )
         await interaction.response.defer(ephemeral=True)
         async with self.registry.locks[guild.id, 0]:
@@ -492,7 +512,11 @@ async def publish_panel(bot, guild):
         else:
             if message.author.id != bot.user.id:
                 raise Denied("Panel kimliği doğrulanamadı.")
-            return await message.edit(embed=welcome(guild, cfg), view=Entry())
-    message = await channel.send(embed=welcome(guild, cfg), view=Entry())
+            return await message.edit(
+                embed=welcome(guild, cfg, bot.store.get(guild.id, "welcome_text")), view=Entry()
+            )
+    message = await channel.send(
+        embed=welcome(guild, cfg, bot.store.get(guild.id, "welcome_text")), view=Entry()
+    )
     bot.store.put(guild.id, "registration_panel", message.id)
     return message

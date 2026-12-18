@@ -1,4 +1,5 @@
 import asyncio
+import io
 import logging
 import time
 from typing import Literal
@@ -7,12 +8,14 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands, tasks
 
+from cogs.controls import conditions
 from cogs.hub import View, module
 from core.audit import audit_event
 from core.errors import error
 from core.permissions import access
 from core.ui import confirm, reply
 from database.modules import draw, enter
+from database.release import archive, reroll
 from database.store import Denied
 
 log = logging.getLogger(__name__)
@@ -78,6 +81,7 @@ class Join(View):
     @discord.ui.button(label="Katıl", style=discord.ButtonStyle.success, custom_id="hb:join")
     async def join(self, i, button):
         db = module(i, "draw").db
+        conditions(i.client.store, i)
         xp = db.execute(
             "SELECT coalesce(sum(messages)*10+sum(adjustment)+sum(seconds)/30,0) FROM rank_daily WHERE guild=? AND user=?",
             (i.guild_id, i.user.id),
@@ -284,7 +288,7 @@ class Events(commands.Cog):
     async def manage(
         self,
         i,
-        işlem: Literal["liste", "katılanlar", "bitir", "iptal", "düzenle"],
+        işlem: Literal["liste", "katılanlar", "bitir", "iptal", "düzenle", "yeniden"],
         kimlik: str = "",
         sayfa: ac.Range[int, 1, 5000] = 1,
         dakika: ac.Range[int, 1, 43200] | None = None,
@@ -295,6 +299,27 @@ class Events(commands.Cog):
     ):
         access(i)
         gid = i.guild_id
+        if işlem == "yeniden":
+            module(i, "draw")
+            row = self.db.execute(
+                "SELECT channel,prize FROM draw_archive WHERE guild=? AND message=?", (gid, kimlik)
+            ).fetchone()
+            if not row or row[0] != i.channel_id:
+                raise Denied("Çekilişin yapıldığı kanalda geçerli bir mesaj kimliği gir.")
+            if not i.guild.chunked:
+                raise Denied("Üye listesi hazır değil.")
+            if not await confirm(i, f"{row[1]} için yeni bir kazanan seçilecek."):
+                return
+            access(i)
+            winner = reroll(self.db, gid, kimlik, i.guild.get_member)
+            await i.channel.send(
+                f"🎉 {row[1]} • Yeni kazanan <@{winner}>",
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            await audit_event(
+                self.bot, i.guild, f"Yeniden çekiliş • {kimlik} • {winner} • {i.user.id}"
+            )
+            return
         if işlem == "liste":
             rows = self.db.execute(
                 "SELECT message,prize FROM giveaways WHERE guild=? ORDER BY message DESC LIMIT 10 OFFSET ?",
@@ -369,9 +394,8 @@ class Events(commands.Cog):
                 )
             except discord.NotFound:
                 await audit_event(self.bot, g, f"Çekiliş mesajı silinmiş • {mid} • {title}")
-            with self.db:
-                self.db.execute("DELETE FROM entries WHERE message=?", (mid,))
-                self.db.execute("DELETE FROM giveaways WHERE message=?", (mid,))
+            archive(self.db, g.id, mid, cid, prize, result)
+            self.bot.store.put(g.id, f"rules:{mid}", None)
 
     @ac.command(
         name="destekkur",
@@ -393,7 +417,7 @@ class Events(commands.Cog):
         store = module(i, "ticket")
         choices = topics(kategoriler or ",".join(TOPICS))
         await i.response.send_message(
-            f"🎫 **{mesaj}**\nTalebini moderatörler ve kategori yetkilileri görür. Kanal {saat} saat sonra silinir.",
+            f"🎫 **{mesaj}**\nTalebini moderatörler ve kategori yetkilileri görür. Yetkililer son 500 mesajı dışa aktarabilir. Kanal {saat} saat sonra silinir.",
             view=Open(choices),
         )
         store.put(i.guild_id, "support_panel", (await i.original_response()).id)
@@ -458,7 +482,18 @@ class Events(commands.Cog):
         self,
         i,
         işlem: Literal[
-            "üstlen", "uzat", "öncelik", "kilitle", "aç", "kapat", "ekle", "çıkar", "aktar", "ses"
+            "üstlen",
+            "uzat",
+            "öncelik",
+            "kilitle",
+            "aç",
+            "kapat",
+            "ekle",
+            "çıkar",
+            "aktar",
+            "ses",
+            "dışa-aktar",
+            "devret",
         ],
         üye: discord.Member | None = None,
         kategori: ac.Range[str, 1, 40] | None = None,
@@ -472,9 +507,42 @@ class Events(commands.Cog):
         if not row:
             raise Denied("Bir destek kanalında kullan.")
         cid = i.channel_id
-        if işlem in ("ekle", "çıkar", "aktar"):
+        if self.bot.store.get(i.guild_id, "ticket_off:" + işlem):
+            raise Denied("Kurucu bu işlemi devre dışı bıraktı.")
+        if işlem == "dışa-aktar":
+            if not self.bot.intents.message_content:
+                raise Denied("Mesaj içeriği erişimini etkinleştir.")
+            if not i.channel.permissions_for(i.user).read_message_history:
+                raise Denied("Mesaj geçmişi izni gerekiyor.")
+            await i.response.defer(ephemeral=True)
+            lines = []
+            async for msg in i.channel.history(limit=500):
+                part = " ".join(msg.content.split())
+                embeds = " ".join(
+                    e.description or "" for e in msg.embeds if msg.author.id == self.bot.user.id
+                )
+                lines.append(
+                    f"{msg.created_at.isoformat()} • {msg.author.id} • {part} {embeds}"[:2500]
+                )
+            await i.followup.send(
+                "Son 500 mesaj • Dosyayı özel tut.",
+                file=discord.File(
+                    io.BytesIO("\n".join(reversed(lines)).encode()), filename="destek.txt"
+                ),
+                ephemeral=True,
+            )
+            await audit_event(
+                self.bot, i.guild, f"Talep dışa aktarıldı • {cid} • {i.user.id}", "support"
+            )
+            return
+        if işlem in ("ekle", "çıkar", "aktar", "devret"):
             access(i)
+        if işlem == "aktar" and not await confirm(
+            i, "Bu kanalın geçmişi yeni kategori yetkililerine açılacak."
+        ):
+            return
         if işlem == "aktar":
+            access(i)
             store = self.bot.store
             if kategori not in topics(store.get(i.guild_id, "topics", ",".join(TOPICS))):
                 raise Denied("Paneldeki kategori adını seç.")
@@ -532,6 +600,11 @@ class Events(commands.Cog):
                         (i.user.id, cid),
                     ).rowcount:
                         raise Denied("Talep zaten üstlenilmiş.")
+                elif işlem == "devret":
+                    roles = self.bot.store.roles(i.guild_id)
+                    if not üye or not roles or not üye.get_role(roles[0]):
+                        raise Denied("Bir moderatör seç.")
+                    self.db.execute("UPDATE tickets SET handler=? WHERE channel=?", (üye.id, cid))
                 elif işlem == "uzat":
                     self.db.execute(
                         "UPDATE tickets SET deadline=deadline+86400 WHERE channel=?", (cid,)
@@ -547,10 +620,18 @@ class Events(commands.Cog):
                     )
                 else:
                     raise Denied("Kategori gir.")
+        if işlem in ("üstlen", "devret", "aktar"):
+            minutes = int(self.bot.store.get(i.guild_id, "claim_minutes", 0))
+            self.bot.store.put(
+                i.guild_id,
+                f"claim:{cid}",
+                int(time.time()) + minutes * 60 if minutes and işlem != "aktar" else None,
+            )
         category, handler, deadline, priority = self.db.execute(
             "SELECT category,handler,deadline,priority FROM tickets WHERE channel=?", (cid,)
         ).fetchone()
-        await i.response.send_message(
+        send = i.followup.send if i.response.is_done() else i.response.send_message
+        await send(
             f"{category} • {işlem} • Yetkili {handler or '—'} • Öncelik {priority} • <t:{deadline}:R>"
         )
         await audit_event(self.bot, i.guild, f"Talep {cid} • {işlem} • {i.user.id}", "support")
@@ -563,13 +644,57 @@ class Events(commands.Cog):
             ).fetchone()
         ):
             return
+        row = self.db.execute(
+            "SELECT user,handler,category FROM tickets WHERE channel=? AND guild=?", (cid, g.id)
+        ).fetchone()
+        if not row:
+            return
         await self.clear_voice(g, cid)
         channel = g.get_channel(cid)
         if channel:
             await channel.delete(reason=f"Talep kapandı • {actor}")
         with self.db:
+            self.db.execute(
+                "INSERT OR IGNORE INTO support_history VALUES(?,?,?,?,?,unixepoch(),NULL)",
+                (g.id, cid, *row),
+            )
             self.db.execute("DELETE FROM tickets WHERE guild=? AND channel=?", (g.id, cid))
         await audit_event(self.bot, g, f"Talep kapandı • {cid} • {actor}", "support")
+
+    @ac.command(
+        name="destekpuan", description="Son 30 gündeki son kapalı talebine bir kez puan ver."
+    )
+    @ac.describe(puan="1 en düşük, 5 en yüksek")
+    async def rate(self, i, puan: ac.Range[int, 1, 5]):
+        module(i, "ticket")
+        with self.db:
+            if not self.db.execute(
+                """UPDATE support_history SET rating=? WHERE rating IS NULL AND channel=(
+              SELECT channel FROM support_history WHERE guild=? AND user=? AND closed>unixepoch()-2592000 ORDER BY closed DESC,channel DESC LIMIT 1)""",
+                (puan, i.guild_id, i.user.id),
+            ).rowcount:
+                raise Denied("Son talebin yok veya zaten puanladın.")
+        await reply(i, "Değerlendirme", f"{puan}/5 • Teşekkürler.")
+
+    @ac.command(
+        name="destekraporu",
+        description="Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.",
+    )
+    async def report(self, i):
+        access(i)
+        rows = self.db.execute(
+            "SELECT handler,count(*),avg(rating) FROM support_history WHERE guild=? AND closed>unixepoch()-2592000 GROUP BY handler ORDER BY count(*) DESC LIMIT 30",
+            (i.guild_id,),
+        )
+        await reply(
+            i,
+            "Destek performansı",
+            "\n".join(
+                f"{uid or 'Atanmadı'} • {count} talep • {round(avg, 2) if avg else '—'}"
+                for uid, count, avg in rows
+            )
+            or "Kayıt yok.",
+        )
 
     async def clear_voice(self, g, cid):
         key = f"support_voice:{cid}"
@@ -597,6 +722,12 @@ class Events(commands.Cog):
     async def timer(self):
         if not self.bot.is_ready():
             return
+        with self.db:
+            self.db.execute("""UPDATE tickets SET handler=NULL WHERE EXISTS(SELECT 1 FROM preferences p
+              WHERE p.guild=tickets.guild AND p.key='claim:'||tickets.channel AND CAST(p.value AS INTEGER)<=unixepoch())""")
+            self.db.execute(
+                "DELETE FROM preferences WHERE key GLOB 'claim:*' AND CAST(value AS INTEGER)<=unixepoch()"
+            )
         for table, field in (("tickets", "channel"), ("giveaways", "message")):
             for gid, key in self.db.execute(
                 f"SELECT guild,{field} FROM {table} WHERE deadline<=unixepoch()"

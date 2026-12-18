@@ -6,23 +6,31 @@ from cogs.community import public
 from core.audit import SettingsView, audit_event, dashboard
 from core.errors import error
 from core.permissions import access
-from core.ui import reply
+from core.ui import confirm, reply
 from database.store import Denied
 
 MODULES = {
     "rank": ("🏆", "Seviye", "/puanayar /xpayar /seviyeödül /kart /seviye /sıralama /enler"),
-    "draw": ("🎉", "Çekiliş", "/çekiliş /çekilişyönet"),
-    "registration": ("📝", "Kayıt", "/kayıtpaneli /kayıtlar /kayıtraporu /onayla"),
-    "room": ("🎧", "Özel oda", "/ayarlar /oda /odadavet"),
-    "invites": ("🔗", "Davet", "/davetler /davetayar"),
+    "draw": ("🎉", "Çekiliş", "/çekiliş /çekilişyönet /çekilişşart"),
+    "registration": ("📝", "Kayıt", "/kayıtkur /kayıtpaneli /kayıtlar /kayıtraporu /onayla"),
+    "room": ("🎧", "Özel oda", "/ayarlar /odakur /odapaneli /oda /odadavet"),
+    "invites": ("🔗", "Davet", "/davetler /davetayar /davetödül"),
     "log": ("📜", "Günlükler", "/ayarlar • Tür seçerek hedef kanalı ve test mesajını ayarla."),
-    "ticket": ("🎫", "Destek", "/destekkur /destekrol /destek /talep"),
+    "ticket": (
+        "🎫",
+        "Destek",
+        "/destekkur /destekrol /destekayar /destekpuan /destekraporu /destek /talep",
+    ),
     "counter": ("📊", "Sayaçlar", "/sayaç /istatistik"),
     "roles": ("🎭", "Roller", "/roltanımla /rolpaneli /rolyönet /rolbilgi"),
     "birthday": ("🎂", "Doğum günü", "/kutlama /doğumgünü /takvim"),
-    "guard": ("🛡️", "Koruma", "/ayarlar /filtre /güvenlik /acildurum"),
+    "guard": ("🛡️", "Koruma", "/ayarlar /filtre /korumaayar /güvenlik /acildurum"),
     "tag": ("🏷️", "Tag", "/tag /taglılar"),
-    "games": ("🎮", "Ekonomi ve oyunlar", "/bakiye /günlük /transfer /oyun /hamle /zenginler"),
+    "games": (
+        "🎮",
+        "Ekonomi ve oyunlar",
+        "/bakiye /günlük /çalış /market /satınal /envanter /transfer /oyun /hamle /zenginler",
+    ),
 }
 # Switches control new features only. Existing subsystems retain their own settings.
 SWITCHES = {
@@ -220,6 +228,50 @@ class Panel(View):
             await i.response.send_message(
                 "Seçim anında kaydedilir.", view=QuickSetup(self.key), ephemeral=True
             )
+
+    @discord.ui.button(label="Önizle", row=2)
+    async def preview(self, i, button):
+        if not self.key:
+            raise Denied("Önce bir sistem seç.")
+        names = MODULES[self.key][2].split()
+        lines = []
+        for name in names:
+            cmd = i.client.tree.get_command(name[1:]) if name.startswith("/") else None
+            if cmd:
+                lines.append(f"**{name}** • {cmd.description}")
+        await reply(i, MODULES[self.key][1], "\n".join(lines))
+
+    @discord.ui.button(label="Test kaydı", row=2)
+    async def test(self, i, button):
+        sent = await audit_event(i.client, i.guild, f"Panel testi • {self.key or 'genel'}", "bot")
+        await reply(
+            i,
+            "Kayıt testi",
+            "Gönderildi." if sent else "Bot kayıt kanalı ve izinlerini kontrol et.",
+        )
+
+    @discord.ui.button(label="Anahtarı sıfırla", row=2)
+    async def reset(self, i, button):
+        key = self.key
+        if key not in SWITCHES:
+            raise Denied("Bir ek özellik seç.")
+        if not await confirm(
+            i, f"{MODULES[key][1]} varsayılan açık durumuna dönecek. Veriler korunur."
+        ):
+            return
+        access(i, True)
+        i.client.store.put(i.guild_id, "module:" + key, None)
+        await audit_event(i.client, i.guild, f"Anahtar sıfırlandı • {key}", "bot")
+        await reply(i, "Varsayılan durum", "Açık. Paneli yenile.")
+
+    @discord.ui.button(label="Yenile", row=2)
+    async def refresh(self, i, button):
+        await i.response.edit_message(embed=self.card(i), view=self)
+
+    @discord.ui.button(label="Kapat", row=2, style=discord.ButtonStyle.danger)
+    async def close_panel(self, i, button):
+        await i.response.edit_message(content="Panel kapatıldı.", embed=None, view=None)
+        self.stop()
 
     @discord.ui.button(label="Ana menü", row=1)
     async def home(self, i, button):
