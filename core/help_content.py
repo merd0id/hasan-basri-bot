@@ -1,0 +1,322 @@
+"""Konu sırası, örnek seçenekler ve kullanım ipuçları."""
+
+TOPICS = {
+    "İlk adımlar": ["yardım", "ping", "botbilgi", "sunucubilgi", "kullanıcıbilgi"],
+    "Sohbet ve etkinlik": ["afk", "oyuncuara", "oylama", "etkinlik"],
+    "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
+    "Sunucu ayarları": ["kurulum", "ayarlar", "panel"],
+    "Kayıt kurulumu": ["kayıtkur", "kayıtpaneli"],
+    "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
+    "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
+    "Moderasyon kayıtları": ["geçmiş", "sicil", "notekle", "cezalar"],
+    "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
+    "Koruma ve acil durum": ["filtre", "güvenlik", "korumaayar", "acildurum"],
+    "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
+    "Sıralamalar": ["sıralama", "enler", "istatistik", "yılözeti"],
+    "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
+    "Rol seçimi": ["rolbilgi", "roltanımla", "rolpaneli", "rol"],
+    "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
+    "Ses odaları": ["odakur", "oda", "odadavet", "odapaneli"],
+    "Üye sayacı": ["sayaç"],
+    "Davetler": ["davetayar", "davetödül", "davetler"],
+    "Doğum günleri": ["doğumgünü", "kutlama", "takvim"],
+    "Çekiliş": ["çekiliş", "çekilişşart", "çekilişyönet"],
+    "Destek kurulumu": ["destekkur", "destekrol", "destekayar"],
+    "Destek talepleri": ["destek", "talep", "destekpuan", "destekraporu"],
+    "Basri Coin": ["bakiye", "günlük", "çalış", "transfer", "zenginler"],
+    "Tema mağazası": ["market", "satınal", "envanter"],
+    "Oyunlar": ["oyun", "hamle"],
+}
+
+GUIDE = {
+    "yardım": (
+        "",
+        "Önce konuyu, ardından komutu seç. Aynı menülerden başka bir örneğe geçebilirsin.",
+    ),
+    "ping": ("", "Yanıt gecikiyorsa ilk kontrolü bununla yap."),
+    "botbilgi": ("", "Bir sorun bildirirken sürümü de belirt."),
+    "sunucubilgi": (
+        "",
+        "Toplam üye sayısını ses kanalındaki sayaçla karşılaştırırken botların hariç tutulabileceğini unutma.",
+    ),
+    "kullanıcıbilgi": (
+        "üye:@Deniz",
+        "Kayıt öncesinde hesabın açılış ve sunucuya giriş tarihlerini ayrı ayrı kontrol et.",
+    ),
+    "afk": ("sebep:Moladayım", "Döndüğünde /afk komutunu sebep girmeden çalıştır."),
+    "oyuncuara": ("oyun:Valorant kişi:5", "Katılmak isteyenler ilandaki düğmeyi kullanır."),
+    "oylama": (
+        "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00",
+        "İki seçeneğe de aynı saat dilimini uygula.",
+    ),
+    "etkinlik": (
+        "başlık:Oyun gecesi dakika:60",
+        "Bir saat sonra başlayacak etkinlik için duyuru kanalında çalıştır.",
+    ),
+    "kayıt": (
+        "",
+        (
+            "Formda takma adını, oyunlarını ve platformlarını belirt. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı "
+            "komutla izle."
+        ),
+    ),
+    "kayıtlar": (
+        "",
+        "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et.",
+    ),
+    "onayla": ("üye:@Deniz", "Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir."),
+    "kayıtraporu": (
+        "üye:@Deniz",
+        "Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.",
+    ),
+    "kurulum": (
+        "moderatör:@Moderatör üye:@Üye",
+        "Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Ziyaretçi olarak düzenle.",
+    ),
+    "ayarlar": (
+        "kayıt_kanalı:#özel-log koruma:True",
+        "Önce boş çalıştırarak ayarları gör. İşlem kayıtları için yalnızca yetkililerin okuyabildiği bir kanal seç.",
+    ),
+    "panel": (
+        "",
+        "İlgili sistemi seç ve seçeneklerini kontrol et. Ek özellik anahtarları temel komutları kapatmaz.",
+    ),
+    "kayıtkur": (
+        "başvuru:#başvuru inceleme:#inceleme sonuç:#sonuç kurallar:#kurallar yetkili:@Kayıt ziyaretçi:@Ziyaretçi",
+        (
+            "Önce /kurulum yap. İnceleme ve sonuç kanallarının erişimini kontrol et. Ziyaretçi kuralları ve başvuruyu "
+            "görebilmeli."
+        ),
+    ),
+    "kayıtpaneli": (
+        "yayımla:True",
+        (
+            "Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Ziyaretçi hesabıyla /kayıt "
+            "akışını dene."
+        ),
+    ),
+    "uyar": (
+        "üye:@Deniz sebep:Tekrarlanan reklam",
+        "Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et.",
+    ),
+    "uyarısil": (
+        "işlem:42",
+        "Örnekteki sayıyı ilgili uyarının işlem numarasıyla değiştir. Üye kimliği kullanma.",
+    ),
+    "sustur": (
+        "üye:@Deniz dakika:15 sebep:Sohbette taşkınlık",
+        "Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.",
+    ),
+    "susturmakaldır": (
+        "üye:@Deniz sebep:İtiraz kabul edildi",
+        "Erken kaldırma gerekçesini kayda geçir.",
+    ),
+    "at": (
+        "üye:@Deniz sebep:Tekrarlanan kural ihlali",
+        "Üye geçerli bir davetle geri dönebilir. İşlemden önce hedefi doğrula.",
+    ),
+    "yasakla": (
+        "üye:@Deniz sebep:Israrlı spam",
+        "Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır.",
+    ),
+    "yasakkaldır": (
+        "üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi",
+        "Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez.",
+    ),
+    "geçmiş": (
+        "üye_kimliği:123456789012345678",
+        "Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan.",
+    ),
+    "sicil": (
+        "üye:@Deniz",
+        "Sunucuda bulunan üyeyi seç. Gerekçeleri yeni bir işlem öncesinde incele.",
+    ),
+    "notekle": (
+        "üye:@Deniz not:İtiraz incelendi",
+        "Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri ekleme.",
+    ),
+    "cezalar": ("", "Tek bir üyenin geçmişi için /sicil kullan."),
+    "kilitle": ("", "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir."),
+    "kilitaç": (
+        "",
+        "Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini kontrol et.",
+    ),
+    "yavaşmod": (
+        "saniye:10",
+        "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
+    ),
+    "temizle": (
+        "adet:10",
+        "Dikkat! Silme kalıcıdır. Onaylamadan önce kanal adını ve adedi tekrar kontrol et.",
+    ),
+    "filtre": (
+        "büyükharf:80 emoji:8 bağlantı:True",
+        (
+            "Önce /ayarlar koruma:True kullan. Boş alanlar önceki ayarları sıfırlayabilir. Koruyacağın değerleri yeniden "
+            "gir."
+        ),
+    ),
+    "güvenlik": (
+        "tür:kanal limit:3",
+        "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır.",
+    ),
+    "korumaayar": (
+        "etiket:5 hız:6 tekrar:3 acil:False",
+        "Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle.",
+    ),
+    "acildurum": (
+        "etkin:True",
+        "Yeni başvurular ve özel oda açılışları da etkilenir. Durum düzelince /acildurum etkin:False kullan.",
+    ),
+    "puanbilgi": (
+        "",
+        "Özgün mesajlarda 45 saniyelik aralığı gözet. Seste en az iki aktif, sağırlaştırılmamış katılımcı gerekir.",
+    ),
+    "seviye": ("üye:@Deniz", "Kendi kartını görmek için üye seçmeden çalıştır."),
+    "kart": (
+        "tema:orman",
+        "Kutup, lav ve galaksi için önce /satınal kullan. Kartı /seviye ile kontrol et.",
+    ),
+    "sıralama": (
+        "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
+        "Boş çalıştırırsan haftalık XP gelir. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
+    ),
+    "enler": ("dönem:Gün tarih:2026-12-18", "Tarih seçmeden günlük liderlere bakabilirsin."),
+    "istatistik": (
+        "",
+        "Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir.",
+    ),
+    "yılözeti": ("yıl:2026", "Başka bir yıl için dört basamaklı yıl gir."),
+    "puanayar": (
+        "kanal:#sohbet etkin:True",
+        "Puan kazanılmasını istemediğin kanallarda False seç.",
+    ),
+    "xpayar": (
+        "puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!",
+        "Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.",
+    ),
+    "seviyeödül": (
+        "rol:@Deneyimli ölçüt:seviye eşik:10",
+        "Boost için 1 kullan. Kuralı kaldırmak için aynı rol ve ölçütle 0 gir.",
+    ),
+    "rolbilgi": ("rol:@Mavi", "Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et."),
+    "roltanımla": ("rol:@Mavi etkin:True", "Seçilebilir listesinden kaldırmak için False kullan."),
+    "rolpaneli": (
+        "",
+        "Önce /roltanımla ile seçenekleri belirle. Paneli üyelerin görebildiği kanala gönder.",
+    ),
+    "rol": ("rol:@Mavi", "Aynı rolü yeniden seçersen bırakırsın."),
+    "rolyönet": (
+        "rol:@Mavi işlem:ver üye:@Deniz",
+        "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",
+    ),
+    "tag": (
+        "metin:HB rol:@HB",
+        "Kullanıcı adındaki metin eşleşir. Discord sunucu etiketi bu ayardan bağımsızdır.",
+    ),
+    "taglılar": ("sayfa:1", "Diğer üyeler için sayfa numarasını artır."),
+    "odakur": ("kategori:Oyun Odaları", "Kurulan giriş kanalına katılarak özel odanı oluştur."),
+    "oda": ("isim:Takım odası limit:5", "Sahipliği aktarırken devret alanından yeni sahibini seç."),
+    "odadavet": ("üye:@Deniz", "Hedef üyenin kayıt onayını kontrol et."),
+    "odapaneli": (
+        "",
+        "Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle.",
+    ),
+    "sayaç": (
+        "kanal:Aktif Üye tür:aktif-toplam",
+        (
+            "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri "
+            "kapsar. İki sayıdan da botlar çıkarılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
+            "dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç."
+        ),
+    ),
+    "davetayar": (
+        "etkin:True hedef:5",
+        "Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
+    ),
+    "davetödül": (
+        "rol:@Davetçi",
+        "Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak.",
+    ),
+    "davetler": (
+        "",
+        "Eşleşmeler tahminidir. Başka bir üyeyi sorgulamak yetkili erişimi gerektirir.",
+    ),
+    "doğumgünü": (
+        "gün:14 ay:5",
+        "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır.",
+    ),
+    "kutlama": (
+        "kanal:#kutlama rol:@Bugün mesaj:İyi ki doğdun {üye}!",
+        "Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır.",
+    ),
+    "takvim": ("", "Bugünkü liste için /doğumgünü kullan."),
+    "çekiliş": (
+        "ödül:Oyun kodu dakika:60 kazanan:2 limit:0",
+        "Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.",
+    ),
+    "çekilişşart": (
+        "kimlik:123456789012345678 tag:HB gün:7",
+        "Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.",
+    ),
+    "çekilişyönet": (
+        "işlem:katılanlar kimlik:123456789012345678",
+        (
+            "Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar "
+            "dışarıda kalır."
+        ),
+    ),
+    "destekkur": (
+        "saat:48 kategoriler:Teknik destek,Öneri",
+        (
+            "Paneli hedef metin kanalında kur. 1–20 kategoriyi virgülle ayır. Varsayılan süre 48 saattir. Süre dolunca "
+            "mesajlar da silinir."
+        ),
+    ),
+    "destekrol": (
+        "kategori:Teknik destek rol:@Teknik",
+        "Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı.",
+    ),
+    "destekayar": (
+        "dakika:15 işlem:uzat etkin:True",
+        "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan.",
+    ),
+    "destek": (
+        "konu:Teknik destek",
+        "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.",
+    ),
+    "talep": (
+        "işlem:kapat",
+        (
+            "Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere "
+            "ayrılmıştır."
+        ),
+    ),
+    "destekpuan": ("puan:5", "Talep kapandıktan sonra 1 ile 5 arasında puan seç."),
+    "destekraporu": ("", "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir."),
+    "bakiye": ("", "Harcama geçmişini görmek için /envanter kullan."),
+    "günlük": ("", "Bekleme son kullanımından itibaren hesaplanır."),
+    "çalış": ("", "Günlük ödülden ayrı olarak kullanabilirsin."),
+    "transfer": ("üye:@Deniz miktar:25", "Göndermeden önce alıcıyı ve miktarı doğrula."),
+    "zenginler": ("", "Kendi bakiyen için /bakiye kullan."),
+    "market": ("", "Satın almadan önce fiyatı /bakiye ile karşılaştır."),
+    "satınal": (
+        "tema:kutup",
+        "Kutup 50, lav 75, galaksi 100 Coin. Temayı seçmek için /kart kullan.",
+    ),
+    "envanter": ("", "Satın aldığın temayı ve bakiye hareketini buradan doğrula."),
+    "oyun": (
+        "tür:para",
+        (
+            "Önce /bakiye ile giriş ücretini kontrol et. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
+            "erer."
+        ),
+    ),
+    "hamle": (
+        "seçim:yazı",
+        (
+            "Para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt "
+            "veya makas yaz. Mayında 1–25 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan."
+        ),
+    ),
+}

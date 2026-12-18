@@ -151,7 +151,7 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 
 ## Discord panelleri ve olay kayıtları
 
-- /yardım kişiye özel açılır. Topluluk, Seviye ve istatistik, Bilgi, Moderasyon ve Kurucu bölümleri kullanıcının rolüne göre listelenir. Komutun kendi yetki kontrolü de devam eder.
+- /yardım yalnızca sana görünür. İlk menüden konuyu, ikinci menüden komutu seç. Kartta örnek kullanımı, zorunlu ve isteğe bağlı alanları ve ipuçlarını görürsün. Panel her seçimde rolünü ve özel oda ya da talep erişimini yeniden kontrol eder. Beş dakika işlem yapmazsan /yardım ile yeniden aç. Sunucuda kapalı özellikler listede görünebilir. Komutlar çalıştırıldığında kendi izin kontrollerini de yapar.
 - /ayarlar komutunu parametresiz kullan. Kayıt türü seçip kanal seçiciden bir metin kanalı belirle. Değişiklik anında kaydedilir. Test gönder yalnızca seçili kanala bir deneme kartı yollar. Bu kaydı kapat o türün ortak kanala düşmesini de önler.
 - Üye, moderasyon, mesaj, rol, ses, davet ve bot kayıtlarının hedefleri sunucuya özel olarak SQLite içinde saklanır. Davet olayları bağlantı oluşturma ve silmedir. Mesaj kayıtları içerik yerine kanal ve ileti kimliğini gösterir.
 - /ayarlar kayıt_kanalı özel hedef tanımlanmayan türlerin ortak kanalıdır. kayıt_kapat seçeneği tüm hedefleri kaldırır. Kanal silinir veya izinleri uygunsuz hale gelirse ilgili kayıt başka kanala gönderilmez.

@@ -7,7 +7,9 @@ import pytest
 
 from core.audit import ROUTES, SettingsView, audit_event, destination
 from core.bot import create_bot
-from core.presentation import CATEGORY, ICONS, HelpView, available_groups, help_card
+from core.help_content import GUIDE, TOPICS
+from core.help_panel import HelpView, visible_topics
+from core.presentation import CATEGORY, ICONS
 from database.store import Store
 
 
@@ -19,7 +21,11 @@ def context():
     public = Obj(id=1, tags=None)
     guild = Obj(id=1, owner_id=10, me=Obj(id=99), roles=[public], default_role=public)
     interaction = Obj(
-        guild=guild, guild_id=1, client=bot, user=Obj(id=10, get_role=lambda role: None)
+        guild=guild,
+        guild_id=1,
+        channel_id=12,
+        client=bot,
+        user=Obj(id=10, get_role=lambda role: None),
     )
     yield interaction
     store.db.close()
@@ -32,14 +38,52 @@ def test_help(context):
         assert set(ICONS) == set(CATEGORY) == {command.name for command in bot.tree.get_commands()}
         for command in bot.tree.get_commands():
             assert command.to_dict(bot.tree)["description"].startswith(ICONS[command.name] + " ")
-        assert len(HelpView(context).menu.options) == 5
-        for key in available_groups(context):
-            assert len(help_card(context, key).description) <= 4096
+        store = bot.store
+        store.put(1, "registration", "21,22,23,24,25,26")
+        store.put(1, "room:13", "10")
+        context.user.voice = Obj(channel=Obj(id=13))
+        context.user.get_role = lambda role: role == 2
+        context.guild.get_role = lambda role: role
+        context.response = AsyncMock()
+        view = HelpView(context)
+        assert view.topics == TOPICS
+        names = [n for group in TOPICS.values() for n in group]
+        assert sorted(names) == sorted(GUIDE) == sorted(CATEGORY)
+        for topic, entries in TOPICS.items():
+            view.topic = topic
+            assert len(view.card(context).description) <= 4096
+            for name in entries:
+                card = view.card(context, name)
+                assert len(card) <= 6000 and len(card.fields) <= 25
+                assert all(len(f.value) <= 1024 for f in card.fields)
+                assert "/" + name in card.fields[0].value
+                for opt in bot.tree.get_command(name).to_dict(bot.tree)["options"]:
+                    if opt.get("required"):
+                        assert opt["name"] + ":" in GUIDE[name][0]
+                for menu in (view.menu, view.commands):
+                    assert 1 <= len(menu.options) <= 25
+                    assert all(len(opt.description) <= 100 for opt in menu.options)
         context.user.id = 11
-        assert set(available_groups(context)) == {"info", "rank", "community"}
+        await view.show(context, "Sunucu ayarları", "kurulum")
+        context.response.send_message.assert_awaited_once()
+        context.user.get_role = lambda role: role == 25
+
+        def visible():
+            return {n for ns in visible_topics(context).values() for n in ns}
+
+        assert "kayıtlar" in visible()
+        assert not visible().intersection({"rol", "oda", "talep", "uyar", "kurulum"})
+        store.db.execute("INSERT INTO tickets(guild,channel,user) VALUES(1,12,11)")
+        assert "talep" in visible()
         context.user.get_role = lambda role: role == 5
-        assert "mod" in available_groups(context)
-        assert "owner" not in available_groups(context)
+        assert "uyar" in visible() and "kurulum" not in visible()
+        mod_view = HelpView(context)
+        await mod_view.show(context, "Uyarı ve kısıtlama", "uyar")
+        assert "/uyar" in context.response.edit_message.call_args.kwargs["embed"].title
+        store.put(1, "emergency", "1")
+        await mod_view.show(context, "Uyarı ve kısıtlama", "uyar")
+        assert "Erişim değişti" in context.response.edit_message.call_args.kwargs["embed"].title
+        assert "uyar" not in visible()
         assert (
             await SettingsView().interaction_check(
                 Obj(**{**context.__dict__, "response": AsyncMock()})

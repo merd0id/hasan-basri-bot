@@ -6,8 +6,9 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from core.config import BOT_NAME, VERSION
+from core.help_panel import HelpView
 from core.permissions import access, safe_role
-from core.presentation import HelpView, command_card, help_card
+from core.presentation import command_card
 from core.ui import reply
 from database.store import Denied
 
@@ -57,11 +58,14 @@ class Community(commands.Cog):
         public(interaction)
         await reply(interaction, "Gecikme", f"{interaction.client.latency * 1000:.0f} ms")
 
-    @ac.command(name="yardım", description="Komutları kategorilere göre listeler.")
+    @ac.command(
+        name="yardım", description="Yetkine uygun komutları ve kullanım örneklerini gösterir."
+    )
     async def help_menu(self, interaction):
         public(interaction)
+        view = HelpView(interaction)
         await interaction.response.send_message(
-            embed=help_card(interaction, "community"), view=HelpView(interaction), ephemeral=True
+            embed=view.card(interaction), view=view, ephemeral=True
         )
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
