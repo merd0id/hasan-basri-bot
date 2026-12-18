@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-stage=$PWD
 app=/opt/hasan-basri-bot
 data=/var/lib/hasan-basri-bot
 config=/etc/hasan-basri-bot
@@ -29,6 +28,10 @@ chown root:discordbot "$app"
 chmod 751 "$app"
 install -d -m 751 "$app/releases"
 install -d -o discordbot -g discordbot -m 750 "$data" /var/backups/hasan-basri-bot
+if (( $(df --output=avail -B1 "$app" | tail -1) < 6*1024**3 )); then
+    echo "Yayın için en az 6 GiB boş alan gerekiyor."
+    exit 1
+fi
 release=$(mktemp -d "$app/releases/$sha.XXXXXX")
 chown "$SUDO_USER" "$release"
 runuser -u "$SUDO_USER" -- bash -se -- "$release" <<'BUILD'
@@ -51,16 +54,23 @@ activate() {
     ln -s "$1" "$app/.next-$$"
     mv -Tf "$app/.next-$$" "$app/current"
     install -m 644 "$1"/deploy/hasan-basri-*.* /etc/systemd/system/
+    if [[ -f $1/deploy/journald@hasan-basri.conf ]]; then
+        install -m 644 "$1/deploy/journald@hasan-basri.conf" /etc/systemd/
+    fi
     systemctl daemon-reload
     systemctl reset-failed "$unit" || true
     systemctl restart "$unit"
 }
 ready() {
     local id
+    local -a journal=(journalctl)
+    if grep -qx 'LogNamespace=hasan-basri' "$app/current/deploy/$unit"; then
+        journal+=(--namespace=hasan-basri)
+    fi
     id=$(systemctl show "$unit" -p InvocationID --value)
     [[ -n $id ]] || return 1
     for i in {1..45}; do
-        if journalctl "_SYSTEMD_INVOCATION_ID=$id" -o cat --no-pager | grep -F ' çevrimiçi' >/dev/null && systemctl is-active --quiet "$unit"; then
+        if "${journal[@]}" "_SYSTEMD_INVOCATION_ID=$id" -o cat --no-pager | grep -F ' çevrimiçi' >/dev/null && systemctl is-active --quiet "$unit"; then
             return 0
         fi
         sleep 2
@@ -86,3 +96,11 @@ systemctl enable "$unit"
 systemctl enable --now hasan-basri-backup.timer
 systemctl start hasan-basri-backup.service
 echo "$sha çevrimiçi. İlk yedekleme tamamlandı."
+# Yalnızca bu yükleyicinin oluşturduğu sürümleri temizle.
+touch "$release/.managed-release"
+for old in "$app"/releases/*; do
+    [[ $old != "$release" && $old != "$previous" ]] || continue
+    [[ ${old##*/} =~ ^[a-f0-9]{40}\.[a-zA-Z0-9]{6}$ ]] || continue
+    [[ ! -L $old && -f $old/.managed-release ]] || continue
+    rm -rf --one-file-system -- "$old"
+done

@@ -1,6 +1,9 @@
 import sqlite3
 from contextlib import closing
 
+import pytest
+
+pytest.importorskip("fcntl")
 from deploy.backup import backup
 
 
@@ -14,3 +17,34 @@ def test_backup_live_database(tmp_path):
         target = backup(source, tmp_path)
         with closing(sqlite3.connect(target)) as saved:
             assert saved.execute("SELECT value FROM example").fetchone() == (42,)
+
+
+def test_budget_keeps_newest_and_unrelated_files(tmp_path):
+    from deploy.backup import prune
+
+    newest, old, unrelated = [
+        tmp_path / name
+        for name in (
+            "bot-1800000000000000001.sqlite3",
+            "bot-1800000000000000000.sqlite3",
+            "bot.sqlite3",
+        )
+    ]
+    for path in (newest, old, unrelated):
+        path.write_bytes(b"123")
+    prune(tmp_path, newest, budget=5)
+    assert newest.exists() and unrelated.exists() and not old.exists()
+
+
+def test_low_space_preserves_previous_backup(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    source = tmp_path / "bot.sqlite3"
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("CREATE TABLE example (value INTEGER)")
+    old = tmp_path / "bot-1800000000000000000.sqlite3"
+    old.touch()
+    monkeypatch.setattr("shutil.disk_usage", lambda _: SimpleNamespace(free=0))
+    with pytest.raises(RuntimeError):
+        backup(source, tmp_path)
+    assert old.exists() and not (tmp_path / "bot.partial").exists()

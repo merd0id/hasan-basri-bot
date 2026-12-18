@@ -7,6 +7,7 @@ StartLimitBurst=10
 
 [Service]
 User=discordbot
+LogNamespace=hasan-basri
 Group=discordbot
 WorkingDirectory=/opt/hasan-basri-bot/current
 EnvironmentFile=/etc/hasan-basri-bot/bot.env

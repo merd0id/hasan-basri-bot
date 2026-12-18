@@ -87,13 +87,30 @@ VPS'teki sudo parolasını yalnızca terminal istemine gir.
 Yükleyici ilk kurulumda ayarları /etc/hasan-basri-bot/bot.env içine alır.
 Her sürüm /opt/hasan-basri-bot/releases altında kendi Python 3.13 ortamını kullanır.
 90 saniyede çevrimiçi kaydı gelmezse önceki kodu yeniden başlatır.
-Bu işlem veri değişikliklerini geri almaz. Eski sürümler otomatik silinmez.
+Bu işlem veri değişikliklerini geri almaz. Başarılı yayından sonra işaretli sürümlerden güncel ve önceki sürüm korunur.
+Eski işaretsiz dizinler ve hazırlık kopyaları ayrıca kontrol edilmelidir.
 
 Veriler /var/lib/hasan-basri-bot altında kalır. Yayın öncesi mevcut SQLite
 dosyası ve her gün 04.00'te canlı veritabanı /var/backups/hasan-basri-bot
-altına yedeklenir. Yedekler 30 gün saklanır. Sunucu dışı kopya ayrıca gerekir.
+altına yedeklenir. Yedekler en fazla 30 gün ve toplam 2 GiB hedefiyle saklanır.
+Yeni yedek doğrulandıktan sonra eski kopyalar temizlenir. Tek kopya 2 GiB’ı
+aşarsa veya kopya sonrası 5 GiB kalmayacaksa işlem hata verir. Yayın için
+6 GiB boş alan gerekir. Canlı veritabanı otomatik temizlenmez. Sunucu dışı kopya ayrıca gerekir.
 Durumu `systemctl status hasan-basri-bot` ve
-`sudo journalctl -u hasan-basri-bot -n 30` ile inceleyebilirsin.
+`sudo journalctl --namespace=hasan-basri -u hasan-basri-bot -n 30` ile inceleyebilirsin.
+
+Botun journal kayıtları için 128 MiB ve 14 gün hedeflenir. Aktif günlük
+dosyaları döndürülene kadar sınır geçici olarak aşılabilir. Yoğun mesajlar
+hız sınırına takılabilir. bot.log ve üç arşivi toplam yaklaşık 4 MB tutar.
+Önceki sürümün kayıtları varsayılan journal içinde kalır.
+Disk ve yedek durumunu düzenli kontrol et.
+
+```bash
+df -h /var
+sudo journalctl --namespace=hasan-basri --disk-usage
+sudo du -sh /var/lib/hasan-basri-bot /var/backups/hasan-basri-bot /opt/hasan-basri-bot/releases
+systemctl show hasan-basri-backup.service -p Result -p ExecMainStartTimestamp
+```
 
 ## İsteğe bağlı Docker
 
