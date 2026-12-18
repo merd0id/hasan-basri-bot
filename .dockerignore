@@ -6,3 +6,23 @@
 !database/
 !pyproject.toml
 !uv.lock
+
+# Keep local files out of the image even inside source packages
+**/__pycache__/
+**/*.pyc
+**/*.env*
+**/*.sqlite*
+**/*.db*
+**/*.log*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/secrets/
+**/credentials*.json
+**/secrets*.json
+**/*.bak
+**/*.dump
+**/*.sql
+**/*.bundle
+**/*.zip

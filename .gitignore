@@ -17,3 +17,25 @@ data/
 .cache/
 .bot.lock
 .bot.stop
+
+# Local secrets, rotated logs and database backups
+*.log.*
+*.sqlite*
+*.db
+*.db-*
+*.sql
+*.dump
+*.bak
+*.pem
+*.key
+*.p12
+*.pfx
+*.env
+*.env.*
+!.env.example
+secrets/
+credentials*.json
+secrets*.json
+*.bundle
+*.zip
+.DS_Store
