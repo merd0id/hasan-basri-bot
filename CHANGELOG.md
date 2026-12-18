@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v0.5.1 – 18 Aralık 2026
+
+- macOS için baslat.command eklendi. İlk çalıştırmada eksik ayar dosyası oluşturulur. Mevcut ayarlar korunur.
+- Windows’tan Mac’e geçiş ve SQLite verilerinin taşınması belgelendi.
+
 ## v0.5.0 – 18 Aralık 2026
 
 Bu sürüm, v0.2.0 sonrasında geliştirilen özellikleri Hasan Basri Bot adıyla bir araya getiriyor.

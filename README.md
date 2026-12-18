@@ -1,4 +1,4 @@
-# Hasan Basri Bot v0.5.0
+# Hasan Basri Bot v0.5.1
 
 [Sürüm geçmişi](CHANGELOG.md)
 
@@ -38,6 +38,16 @@ Varsayılan olarak ayrıcalıklı erişimler kapalıdır. Üye ve mesaj olaylar�
 Olay takibi ile üye girişleri, rol değişiklikleri, silinen ve düzenlenen mesaj kimlikleri izlenir. İki günden genç hesaplar ve 30 saniyede 10 katılım için kayıt kanalına uyarı gider. Toplu girişler otomatik yasaklamaya neden olmaz. Ses hareketleri ayrıcalıklı erişim olmadan da izlenir. /istatistik son yedi UTC takvim günündeki mesaj adetlerini ve tamamlanan ses oturumlarını gösterir. Bot kapalıyken veri toplanmaz.
 
 Mesaj silme ayrıca /ayarlar koruma:True ve Mesajları Yönet izni gerektirir. Discord davetleri, en az beş kullanıcı veya rol etiketi, sekiz saniyede üç aynı mesaj veya altı mesaj tetikler. Koruma açıkken bile kurucu ve belirlenen moderatörler muaftır. Önce test sunucusunda dene. Mesaj içeriği veritabanına yazılmaz.
+
+## MacBook ile çalıştırma
+
+1. Terminal’de proje klasörüne gir. [uv](https://docs.astral.sh/uv/) kurulu değilse Homebrew ile `brew install uv` çalıştır.
+2. `bash baslat.command` komutunu çalıştır. İlk açılışta eksikse özel bir `.env` dosyası oluşturulur.
+3. `nano .env` ile `DISCORD_TOKEN` ve `GUILD_IDS` değerlerini gir. Windows’taki ayarları korumak için mevcut `.env` dosyanı güvenli şekilde doğrudan aktarabilirsin.
+4. Windows’ta `durdur.bat` ile botu durdur. Geçmişi korumak istiyorsan bot kapalıyken etkin veri klasöründen `bot.sqlite3` dosyasını Mac’e aktar. Özel `BOT_DATA_DIR` kullanıyorsan yolu Mac’e göre güncelle.
+5. `bash baslat.command` ile başlat. Terminal açık kalmalı. Durdurmak için Ctrl+C kullan.
+
+İki cihaz arasında kilit paylaşılmaz. Aynı botu iki cihazda aynı anda çalıştırma. Token ve veritabanını Git’e ekleme.
 
 ## Windows geliştirme ortamı
 
