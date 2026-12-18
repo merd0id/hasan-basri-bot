@@ -1,4 +1,4 @@
-# Hasan Basri Bot v0.6.0
+# Hasan Basri Bot v1.0.0
 
 [Topluluk sistemleri ve kurulum rehberi](TOPLULUK.md)
 
@@ -88,7 +88,7 @@ SSH üzerinden aktarır. Başka bir SSH adı için ilk argümanı kullan.
 VPS'teki sudo parolasını yalnızca terminal istemine gir.
 Yükleyici ilk kurulumda ayarları /etc/hasan-basri-bot/bot.env içine alır.
 Her sürüm /opt/hasan-basri-bot/releases altında kendi Python 3.13 ortamını kullanır.
-90 saniyede çevrimiçi kaydı gelmezse önceki kodu yeniden başlatır.
+Yükleyici veritabanı kopyasında geçişi sınar. Discord komut eşitlemesi ve bağlantısı 90 saniyede doğrulanmazsa önceki kodu yeniden başlatır.
 Bu işlem veri değişikliklerini geri almaz. Başarılı yayından sonra işaretli sürümlerden güncel ve önceki sürüm korunur.
 Eski işaretsiz dizinler ve hazırlık kopyaları ayrıca kontrol edilmelidir.
 

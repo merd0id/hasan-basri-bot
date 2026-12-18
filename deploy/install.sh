@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 app=/opt/hasan-basri-bot
 data=/var/lib/hasan-basri-bot
@@ -47,9 +47,15 @@ BUILD
 chown -R root:discordbot "$release"
 chmod -R u=rwX,g=rX,o= "$release"
 runuser -u discordbot -- "$release/.venv/bin/python" -B -c "import sys;sys.path.insert(0,'$release');import main"
+check_args=()
 if [[ -f $data/bot.sqlite3 ]]; then
+    check_args+=("$data/bot.sqlite3")
     runuser -u discordbot -- bash -c 'umask 077; python3 -B "$1"' _ "$release/deploy/backup.py"
 fi
+(
+    cd "$release"
+    runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.preflight "${check_args[@]}"
+)
 activate() {
     ln -s "$1" "$app/.next-$$"
     mv -Tf "$app/.next-$$" "$app/current"
@@ -58,11 +64,14 @@ activate() {
         install -m 644 "$1/deploy/journald@hasan-basri.conf" /etc/systemd/
     fi
     systemctl daemon-reload
-    systemctl reset-failed "$unit" || true
+    systemctl reset-failed "$unit" 2>/dev/null || true
     systemctl restart "$unit"
 }
 ready() {
-    local id
+    local id marker=' çevrimiçi'
+    if [[ -f "$app/current/deploy/preflight.py" ]]; then
+        marker='Yayın doğrulandı v'
+    fi
     local -a journal=(journalctl)
     if grep -qx 'LogNamespace=hasan-basri' "$app/current/deploy/$unit"; then
         journal+=(--namespace=hasan-basri)
@@ -70,7 +79,9 @@ ready() {
     id=$(systemctl show "$unit" -p InvocationID --value)
     [[ -n $id ]] || return 1
     for i in {1..45}; do
-        if "${journal[@]}" "_SYSTEMD_INVOCATION_ID=$id" -o cat --no-pager | grep -F ' çevrimiçi' >/dev/null && systemctl is-active --quiet "$unit"; then
+        if "${journal[@]}" "_SYSTEMD_INVOCATION_ID=$id" -o cat --no-pager | grep -F "$marker" >/dev/null && systemctl is-active --quiet "$unit"; then
+            sleep 3
+            [[ $(systemctl show "$unit" -p InvocationID --value) == "$id" ]] && systemctl is-active --quiet "$unit" || return 1
             return 0
         fi
         sleep 2
@@ -95,6 +106,9 @@ trap - ERR
 systemctl enable "$unit"
 systemctl enable --now hasan-basri-backup.timer
 systemctl start hasan-basri-backup.service
+# SSH üzerinden gizli günlükleri okumadan doğrulanabilir yayın makbuzu.
+printf '%s %s\n' "$sha" "$(systemctl show "$unit" -p InvocationID --value)" > /run/hasan-basri-release
+chmod 644 /run/hasan-basri-release
 echo "$sha çevrimiçi. İlk yedekleme tamamlandı."
 # Yalnızca bu yükleyicinin oluşturduğu sürümleri temizle.
 touch "$release/.managed-release"

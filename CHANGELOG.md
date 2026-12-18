@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## v1.0.0 – 18 Aralık 2026
+
+- 85 komut. Kayıt kurulumu, platform seçimi, özel oda paneli ve denetim limitlerine bağlı acil durum eklendi.
+- Talep devri, dışa aktarma, süreli üstlenme, puanlama, çekiliş şartları, yeniden çekim ve davet ödülleri eklendi.
+- Kart marketi, envanter, işlem geçmişi, düğmeli oyunlar, canlı durum sayaçları ve doğum günü kartı eklendi.
+- Disk uyarıları, veritabanı geçiş provası ve Discord eşitlemesini denetleyen yayın kontrolü eklendi.
+
 ## v0.6.0 – 18 Aralık 2026
 
 - 13 sistem için kurucu paneli, 30 yeni komut ve kalıcı Discord bileşenleri eklendi.

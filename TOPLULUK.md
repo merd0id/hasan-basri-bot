@@ -1,4 +1,4 @@
-# Hasan Basri Bot 0.6.0 • Topluluk rehberi
+# Hasan Basri Bot 1.0.0 • Topluluk rehberi
 
 Kurucu önce `/kurulum` ile moderatör ve üye rollerini seçer. `/panel` yalnızca
 kurucuya görünür. Kategori seçimi komutları, hızlı işlemleri ve ek özellik
@@ -15,7 +15,7 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 | Sistem | Kurulum ve kullanım |
 |---|---|
 | Seviye | `/xpayar` ile yeni mesajların puanını (1–100), muaf rolü ve seviye duyurusunu birlikte ayarla. Şablonda {üye} ve {seviye} kullanılabilir. `/seviyeödül` ile seviye, mesaj sayısı, ses dakikası veya boost (eşik 1) için ayrı kozmetik roller seç. `/kart` dört tema sunar. |
-| Çekiliş | Panelden form aç veya `/çekiliş` ile ödül, dakika, kazanan sayısı, limit, rol ve XP gir. `/çekilişyönet` ile listele, mesaj kimliğinden katılımcıları incele, düzenle, bitir veya iptal et. Yeni şartlar sonraki katılımlara uygulanır. Katılımcı listesi sonuç mesajı güncellenince temizlenir. |
+| Çekiliş | Panelden form aç veya `/çekiliş` ile ödül, dakika, kazanan sayısı, limit, rol ve XP gir. `/çekilişyönet` ile listele, mesaj kimliğinden katılımcıları incele, düzenle, bitir veya iptal et. Yeni şartlar sonraki katılımlara uygulanır. Kazananlı çekilişlerde yeniden çekim için aday kimlikleri yedi gün saklanır. |
 | Kayıt | `/kayıtpaneli` ve `/kayıtlar` mevcut akışı yönetir. `/kayıtraporu` onay sayısına göre yetkilileri sıralar. Üye seçildiğinde son 15 başvuruyu gösterir. |
 | Özel oda | Panelden giriş kanalını belirle. Onaylı üye giriş kanalına bağlanınca özel oda açılır. `/oda` ile isim, limit ve sahiplik, `/odadavet` ile erişim yönetilir. |
 | Davet | `/davetayar` ile takibi, hedefi ve seçili üyenin bonusunu ayarla. Sunucuyu Yönet izni gerektirir. `/davetler` özet verir. Sayfa seçilince kendi davetlerini, yetkililer diğer üyelerin davetlerini görebilir. Eşzamanlı katılım, silinen veya tek kullanımlık bağlantılar nedeniyle sonuçlar tahminidir. |
@@ -34,3 +34,16 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 - Rol otomasyonu için yalnızca üye rolünden aşağıda ve ek izni olmayan kozmetik roller kullan. Her otomasyona farklı rol ata. Süreli roller yaklaşık dakikada bir, tag, seviye ve doğum günü yaklaşık beş dakikada bir kontrol edilir. Ödül kuralını kaldırmak daha önce verilmiş kalıcı ödülleri geri almaz.
 - Destek ve çekilişler yaklaşık 20 saniyede bir kontrol edilir. Discord erişim hatalarında günlükleri incele. Kayıtları yedeklemeden veritabanını değiştirme. Güncelleme yeni tablolar ve rank_daily.adjustment sütununu ekler. Mevcut XP geçmişi korunur.
 - Çekiliş, destek ve rol paneli bileşenleri yeniden başlatmada kaydedilir. Yönetim ekranını tekrar açmak için /panel kullan. Yönetim ayarları, kural eşikleri ve bakiyeler sunucuya özeldir.
+
+## 1.0.0 kullanım örnekleri
+
+- **Yönetim** — `/panel` komut önizlemesi, özel log kanalına test kaydı, anahtar sıfırlama ve yenileme sunar. Sıfırlama modülü yeniden açar. Eski ayarlar ve üye verileri korunur.
+- **Koruma** — `/korumaayar` ile etiket, sekiz saniyelik mesaj ve tekrar sınırlarını seç. İsteğe bağlı acil durum, `/güvenlik` limitinde botun moderatör işlemlerini ve oda açılmasını durdurur. Sunucu sahibi ve bot muaftır. Kurucu `/acildurum` ile kapatır. Discord üzerinde doğrudan yapılan işlemleri engellemez.
+- **Destek** — `/destekayar` ile üstlenme süresini ve yetkili işlemlerini açıp kapat. `/talep devret` moderatör değiştirir. Kanal silinmeden önce `/talep dışa-aktar` yetkiliye son 500 mesajı özel dosya olarak verir. Her ileti en fazla 2500 karakter içerir, medya dosyaları dahil edilmez. Üye `/destekpuan` ile son kapatılan talebi puanlar. `/destekraporu` 30 günlük sonuçları listeler. Veritabanında mesaj içeriği tutulmaz.
+- **Çekiliş** — `/çekilişşart` ile üyelik günü, tag, puanlı mesaj ve ses dakikası ekleyebilirsin. `/çekilişyönet yeniden` aynı kanalda daha önce kazanmış kişileri hariç tutar. Katılımcı listesi ile sonuçlar yedi gün sonra saatlik temizlikte kaldırılır.
+- **Oda** — `/odakur` giriş kanalı oluşturur. `/odapaneli` davetleri kilitler, açar, üye ekler ve davetli erişimini kaldırır. Kilitlemek mevcut erişimleri değiştirmez.
+- **Davet** — `/davetödül` ile hedefin karşılığı olarak kozmetik rol seç. İki günden yeni hesaplar sayılmaz. Davet eşleşmesi kesin olmadığı için yetki içeren roller kullanma.
+- **Kayıt** — `/kayıtkur` kanal ve rol seçimlerini doğrular. Rol sırası bot, moderatör, kayıt yetkilisi, üye, ziyaretçi olmalı. Başvuru formu oyun platformlarını da içerir. `/kayıtpaneli` ile önizle ve yayımla.
+- **Sayaçlar** — Çevrimiçi, boşta, meşgul ve aktif sayaçları için önce Discord uygulamasında Presence Intent açılmalı. Ardından sunucu ortamına ENABLE_PRESENCES=1 ekleyip botu yeniden başlat. Varsayılan olarak kapalıdır.
+- **Ekonomi** — `/çalış` saatte 15 Basri Coin kazandırır. Bugünkü her 50 XP için en fazla 50 coin/gün olmak üzere beş dakikalık kontrolde ödül verilir. `/market`, `/satınal`, `/envanter` ve `/kart` ile kozmetik tema alıp etkinleştir. İşlem geçmişi 30 gün saklanır. Mayın, yazı tura ve taş-kağıt-makas düğmelerle de oynanır. Oyun ekranını yeniden açmak için `/hamle` yeterlidir.
+- **Sistem** — Bot, disk kullanımında %70, %80 ve %90 eşiklerini on dakikada bir kontrol eder. Bildirim için `/ayarlar` içinde özel Bot log kanalını etkinleştir. Üretim kurulumu öncesinde yedek ve geçici kopya üzerinde bütünlük kontrolü yapılır. Başarılı yayının commit ve servis kimliği /run/hasan-basri-release dosyasına yazılır.
