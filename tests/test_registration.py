@@ -1,0 +1,159 @@
+import asyncio
+from types import SimpleNamespace as Obj
+from unittest.mock import AsyncMock, patch
+
+import discord
+import pytest
+
+from cogs.registration import ApplicationForm, Entry, Queue, ReasonForm, Registration, Review
+from core.permissions import access
+from database.registration import Applications
+from database.store import Denied, Store
+from services.registration import Registry, staff_access
+
+
+@pytest.fixture
+def store():
+    db = Store(":memory:")
+    db.setup(1, 8, 5)
+    db.put(1, "registration", "100,101,102,103,7,2")
+    yield db
+    db.db.close()
+
+
+def test_persistent_and_private(store):
+    data = Applications(store)
+    row = data.submit(1, 12, "Oyuncu", "Oyun")
+    data.link(row, 42)
+    assert Applications(store).from_message(1, 42).id == row.id
+    with pytest.raises(Denied):
+        data.submit(1, 12, "Oyuncu", "Oyun")
+    with pytest.raises(Denied):
+        data.from_message(2, 42)
+    data.finish(row, "rejected", 11, "Tekrar dene")
+    last = data.latest(1, 12)
+    assert last.alias == last.games == "" and last.reason == "Tekrar dene"
+    with pytest.raises(Denied):
+        data.finish(row, "approved", 10)
+    with pytest.raises(Denied):
+        data.submit(1, 12, "Oyuncu", "")
+    with patch("database.registration.time.time", return_value=last.resolved + 301):
+        assert data.submit(1, 12, "Yeni", "").id != row.id
+
+
+def test_widgets(store):
+    async def exercise():
+        data = Applications(store)
+        for i in range(13):
+            data.submit(1, 100 + i, "Oyuncu", "Oyun")
+        guild = Obj(id=1, icon=None, name="Test")
+        assert Entry().is_persistent() and Review().is_persistent()
+        assert len(ApplicationForm().to_components()) == 3
+        assert len(ReasonForm(1).to_components()) == 1
+        first = Queue(Obj(requests=data), guild, 0)
+        assert first.previous.disabled and not first.next_page.disabled
+        assert len(first.to_components()[0]["components"][0]["options"]) == 10
+        second = Queue(Obj(requests=data), guild, 1)
+        assert second.next_page.disabled
+
+    asyncio.run(exercise())
+
+
+class Role(int):
+    @property
+    def id(self):
+        return int(self)
+
+    managed = False
+    permissions = discord.Permissions.none()
+
+    def is_default(self):
+        return False
+
+
+def make_context(store):
+    bot = Obj(allowed={1}, store=store)
+    actor = Obj(id=11, get_role=lambda key: key == 7, mention="staff")
+    target = Obj(
+        id=12,
+        top_role=Role(2),
+        guild_permissions=discord.Permissions.none(),
+        bot=False,
+        mention="applicant",
+        get_role=lambda key: key == 2,
+        joined_at=None,
+        add_roles=AsyncMock(),
+        remove_roles=AsyncMock(),
+    )
+    guild = Obj(
+        id=1,
+        owner_id=10,
+        get_role=Role,
+        me=Obj(top_role=9, guild_permissions=discord.Permissions(manage_roles=True)),
+        channels=[],
+        get_channel=lambda key: None,
+        fetch_member=AsyncMock(side_effect=lambda key: actor if key == 11 else target),
+    )
+    return Obj(client=bot, guild=guild, user=actor), target
+
+
+def test_staff_cannot_moderate(store):
+    ctx, _ = make_context(store)
+    staff_access(ctx.client, ctx.guild, ctx.user)
+    with pytest.raises(Denied):
+        access(ctx)
+    ctx.user.get_role = lambda key: False
+    with pytest.raises(Denied):
+        staff_access(ctx.client, ctx.guild, ctx.user)
+    ctx.user.get_role = lambda key: key == 7
+    store.put(1, "emergency", "1")
+    with pytest.raises(Denied):
+        staff_access(ctx.client, ctx.guild, ctx.user)
+
+
+def test_double_approval(store):
+    ctx, target = make_context(store)
+    registry = Registry(ctx.client)
+    row = registry.requests.submit(1, 12, "Tester", "")
+
+    async def exercise():
+        return await asyncio.gather(
+            *(registry.decide(ctx, row.id, True) for _ in range(2)), return_exceptions=True
+        )
+
+    results = asyncio.run(exercise())
+    assert sum(isinstance(result, Denied) for result in results) == 1
+    target.add_roles.assert_awaited_once()
+    target.remove_roles.assert_awaited_once()
+    assert target.add_roles.await_args.args == (5,)
+    assert target.remove_roles.await_args.args == (2,)
+    assert registry.requests.latest(1, 12).state == "approved"
+    with pytest.raises(Denied):
+        asyncio.run(registry.decide(ctx, None, True, manual=12))
+
+
+def test_decline(store):
+    ctx, target = make_context(store)
+    registry = Registry(ctx.client)
+    row = registry.requests.submit(1, 12, "Tester", "")
+    asyncio.run(registry.decide(ctx, row.id, False, "Tekrar dene"))
+    assert registry.requests.latest(1, 12).state == "rejected"
+    target.add_roles.assert_not_awaited()
+    target.remove_roles.assert_not_awaited()
+
+
+def test_publish_once(store):
+    async def exercise():
+        bot = Obj(
+            store=store,
+            allowed={1},
+            guilds=[Obj(id=1, unavailable=False)],
+            add_view=lambda view: None,
+        )
+        cog = Registration(bot)
+        store.put(1, "publish_registration", 1)
+        with patch("cogs.registration.publish_panel", new_callable=AsyncMock) as send:
+            await asyncio.gather(cog.on_ready(), cog.on_ready())
+            send.assert_awaited_once()
+
+    asyncio.run(exercise())

@@ -2,11 +2,14 @@ from datetime import timedelta
 
 import discord
 
+from core.audit import audit_event
 from core.permissions import access, check_target, safe_role
-from core.ui import audit_event, card, confirm, target_label
+from core.presentation import command_card
+from core.ui import confirm, target_label
 from database.store import Denied
 
 ACTION_LABELS = {
+    "decline": "Kayıt reddi",
     "unban": "Yasak kaldırma",
     "untimeout": "Kısıtlama kaldırma",
     "note": "Yetkili notu",
@@ -91,5 +94,8 @@ async def perform(interaction, member, action, reason, minutes=None):
         interaction.client,
         guild,
         f"#{case} • {ACTION_LABELS[action]} • Yetkili {interaction.user.id} • Üye {target.id}",
+        "member" if action == "approve" else "moderation",
     )
-    await interaction.followup.send(embed=card("İşlem tamamlandı", result), ephemeral=True)
+    await interaction.followup.send(
+        embed=command_card(interaction, "İşlem tamamlandı", result), ephemeral=True
+    )

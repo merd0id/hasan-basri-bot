@@ -4,7 +4,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.0"
+BOT_NAME = "Hasan Basri Bot"
+VERSION = "0.5.0"
 
 
 def settings():

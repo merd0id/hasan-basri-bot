@@ -1,7 +1,7 @@
 {
   "version": "0.2.0",
   "configurations": [{
-    "name": "Discord Bot",
+    "name": "Hasan Basri Bot",
     "type": "debugpy",
     "request": "launch",
     "env": {"PYTHONUTF8":"1"},

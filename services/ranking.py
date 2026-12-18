@@ -1,0 +1,157 @@
+import time
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from math import isqrt
+
+LOCAL = timezone(timedelta(hours=3))
+MONTHS = [
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık",
+]
+PERIODS = {"day": "Gün", "week": "Hafta", "month": "Ay", "year": "Yıl", "all": "Tüm zamanlar"}
+METRICS = {"xp": "XP", "messages": "Puanlı mesaj", "seconds": "Ses süresi", "days": "Aktif gün"}
+
+
+def today():
+    return datetime.now(LOCAL).date()
+
+
+def bounds(period, anchor):
+    if period == "day":
+        return anchor, anchor + timedelta(days=1)
+    if period == "week":
+        first = anchor - timedelta(days=anchor.weekday())
+        return first, first + timedelta(days=7)
+    if period == "month":
+        first = anchor.replace(day=1)
+        return first, (first + timedelta(days=32)).replace(day=1)
+    if period == "year":
+        return date(anchor.year, 1, 1), date(anchor.year + 1, 1, 1)
+    return date.min, date.max
+
+
+def duration(seconds):
+    return (
+        f"{seconds // 3600} sa {seconds // 60 % 60} dk"
+        if seconds >= 3600
+        else f"{seconds // 60} dk {seconds % 60} sn"
+    )
+
+
+def level(xp):
+    return isqrt(xp // 100) + 1
+
+
+def streak(days):
+    best = current = 0
+    last = None
+    for day in sorted(days):
+        current = current + 1 if last and (day - last).days == 1 else 1
+        best = max(best, current)
+        last = day
+    return best
+
+
+@dataclass
+class Score:
+    user: int
+    messages: int = 0
+    seconds: int = 0
+    days: int = 0
+
+    @property
+    def xp(self):
+        return self.messages * 10 + self.seconds // 30
+
+
+def placement(scores, score, metric="xp"):
+    value = getattr(score, metric)
+    if not value:
+        return "—"
+    return "#" + str(1 + sum(getattr(other, metric) > value for other in scores))
+
+
+class Ranking:
+    def __init__(self, store):
+        self.store = store
+        self.db = store.db
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS rank_daily(
+            guild INTEGER,user INTEGER,day TEXT,messages INTEGER DEFAULT 0,seconds INTEGER DEFAULT 0,
+            PRIMARY KEY(guild,user,day));
+        CREATE INDEX IF NOT EXISTS rank_period ON rank_daily(guild,day);
+        CREATE TABLE IF NOT EXISTS rank_last(
+            guild INTEGER,user INTEGER,stamp INTEGER,message INTEGER,PRIMARY KEY(guild,user));
+        """)
+        self.active = {}
+
+    def message(self, guild, user, message, now=None):
+        now = int(time.time()) if now is None else now
+        day = datetime.fromtimestamp(now, LOCAL).date().isoformat()
+        with self.db:
+            changed = self.db.execute(
+                """INSERT INTO rank_last VALUES(?,?,?,?)
+                ON CONFLICT(guild,user) DO UPDATE SET stamp=excluded.stamp,message=excluded.message
+                WHERE excluded.stamp>=stamp+45 AND excluded.message>message""",
+                (guild, user, now, message),
+            ).rowcount
+            if changed:
+                self.db.execute(
+                    """INSERT INTO rank_daily(guild,user,day,messages) VALUES(?,?,?,1)
+                    ON CONFLICT(guild,user,day) DO UPDATE SET messages=messages+1""",
+                    (guild, user, day),
+                )
+        return bool(changed)
+
+    def update_voice(self, guild, users, now=None):
+        now = int(time.time()) if now is None else now
+        previous, participants = self.active.get(guild, (now, set()))
+        # Do not count an offline or suspended machine as a live voice session.
+        if 0 < now - previous <= 60 and participants:
+            with self.db:
+                while previous < now:
+                    current = datetime.fromtimestamp(previous, LOCAL)
+                    midnight = current.replace(
+                        hour=0, minute=0, second=0, microsecond=0
+                    ) + timedelta(days=1)
+                    end = min(now, int(midnight.timestamp()))
+                    self.db.executemany(
+                        """INSERT INTO rank_daily(guild,user,day,seconds) VALUES(?,?,?,?)
+                        ON CONFLICT(guild,user,day) DO UPDATE SET seconds=seconds+excluded.seconds""",
+                        [
+                            (guild, user, current.date().isoformat(), end - previous)
+                            for user in participants
+                        ],
+                    )
+                    previous = end
+        self.active[guild] = (now, set(users))
+
+    def scores(self, guild, period="all", anchor=None):
+        start, end = bounds(period, anchor or today())
+        rows = self.db.execute(
+            """SELECT user,sum(messages),sum(seconds),count(*) FROM rank_daily
+            WHERE guild=? AND day>=? AND day<? GROUP BY user ORDER BY user""",
+            (guild, start.isoformat(), end.isoformat()),
+        )
+        return [Score(*row) for row in rows]
+
+    def calendar(self, guild, user, year):
+        rows = self.db.execute(
+            """SELECT day,messages,seconds FROM rank_daily
+          WHERE guild=? AND user=? AND day>=? AND day<? ORDER BY day""",
+            (guild, user, f"{year}-01-01", f"{year + 1}-01-01"),
+        )
+        return {
+            date.fromisoformat(day): Score(user, messages, seconds, 1)
+            for day, messages, seconds in rows
+        }

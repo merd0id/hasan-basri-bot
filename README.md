@@ -1,4 +1,10 @@
-# Oyun sunucusu moderasyon botu v0.2.0
+# Hasan Basri Bot v0.5.0
+
+[Sürüm geçmişi](CHANGELOG.md)
+
+Discord oyun toplulukları için moderasyon, üye kaydı, seviye takibi ve özel oda botu.
+
+VS Code ile başlamak için [Hasan Basri Bot](Hasan%20Basri%20Bot.code-workspace) çalışma alanını aç.
 
 1. https://discord.com/developers/applications adresinde uygulama oluştur. Bot bölümünden token oluştur. Tokenı yalnızca yerel .env dosyasındaki DISCORD_TOKEN= satırına yaz. Sohbete veya Git'e koyma.
 2. Installation bölümünde Guild Install için bot ve applications.commands kapsamlarını seç. Temel moderasyon için View Channels, Send Messages, Manage Roles, Kick Members, Ban Members ve Moderate Members izinlerini seç. Kartlar için Bağlantı Yerleştir (Embed Links) iznini de kontrol et. Administrator verme. Kurulum bağlantısıyla sunucuna ekle. Sadece kendi sunucun için Public Bot ayarını kapalı tutabilirsin.
@@ -59,3 +65,45 @@ Python fonksiyonları, değişkenler, veri tabanındaki işlem ve durum kodları
 Discord komutları, seçenekleri, açıklamaları ve yanıtları Türkçedir. Yeni seçeneklerde
 İngilizce parametreyi `@ac.rename` ile Türkçeye eşleştir ve `@ac.describe` ile açıkla.
 İlk açılışta eski işlem ve durum kodları dönüştürülür. Geçmiş kayıtları ve limitler korunur.
+
+## Seviye ve yıl özeti
+
+Botu yeniden başlatınca izin verilen sunuculara 39 komut kaydedilir. Mesaj XP için ENABLE_EVENTS=1 ve yukarıdaki iki portal izni gerekir. Ses XP için konuşma kaydı veya ses paketleri gerekmez. Botun ilgili kanalları görebilmesi gerekir. PNG kartları için botun komut kanalında Dosya Ekle yetkisi olmalıdır. Kart gönderilemediğinde metin görünümü kullanılır.
+
+| Komut | Kullanım |
+| --- | --- |
+| /seviye | Kendi kartın veya üye seçerek başka birinin toplam seviyesi |
+| /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün ilk 10 ve kişisel sıran |
+| /enler | Seçilen dönemin liderleri. Eşit puanlar aynı sırayı paylaşır. |
+| /yılözeti | Kişiye özel dört sayfa, istenirse geçmiş yıl. Geri ve İleri düğmeleri 5 dakika kullanılabilir. |
+| /puanayar | Kurucu, kanal seçerek yeni puan kazanımını kapatabilir veya açabilir. Eski puanlar korunur. |
+| /puanbilgi | Üyelere kuralları gösterir. |
+
+Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. Örneğin /sıralama dönem:Ay ölçüt:XP tarih:2026-12-01 ile aralık ayı seçilir. Yıl özeti otomatik mesaj göndermez. Önceki yıl yerel veritabanından görüntülenebilir.
+
+- Puan kazandıran mesaj 10 XP verir. Sunucu ve kullanıcı başına 45 saniye bekleme uygulanır. En az üç harf veya rakam gerekir. Bağlantılar, eğik çizgi veya ünlemle başlayan komutlar, bot ve webhook iletileri sayılmaz. Son altı ödüllü metnin tekrarı beş dakika boyunca bellekte kontrol edilir. Bu kontrol yeniden başlatıldığında sıfırlanır, 45 saniyelik sınır korunur.
+- Aynı normal ses kanalında en az iki uygun kişi gerekir. Botlar, AFK odası, sağırlaştırılmış veya dinlemesi kapalı kişiler sayılmaz. Mikrofonu kapalı dinleyiciler sayılır. Ses içeriği kaydedilmez. Her 30 saniye 1 XP. Aktif oturumlar 20 saniyede bir ve ses durumu değişimlerinde kaydedilir. Bağlantı kesintileri, uyku ve kapalı süreler puanlanmaz. Ani kapanışta son aralık kaybolabilir.
+- Başlangıç seviye 1. Seviye N için toplam 100 × (N−1)² XP gerekir. Dönemler bağımsız hesaplanır. Her dönem içinde 30 saniyeden kısa kalan ses artığı o dönem için aşağı yuvarlanır. Toplam seviye sıfırlanmaz.
+- Varsayılan olarak botun erişebildiği kanallar açıktır. İstenmeyen kanalları /puanayar ile kapat. /istatistik eski ham etkinlik sayacıdır, XP kurallarına göre filtrelenmez.
+- rank_daily tablosunda sunucu ve üye kimliği, gün, puanlı mesaj adedi ve uygun ses saniyeleri saklanır. rank_last son puanlı mesajın kimliğini ve zamanını tutar. Metin ve ses içeriği saklanmaz. Yıllık karşılaştırma için kayıtlar otomatik silinmez. Eski ham sayımlar XP olarak aktarılmaz. bot.sqlite3 dosyasını bot kapalıyken düzenli olarak yedekle.
+
+## Discord panelleri ve olay kayıtları
+
+- /yardım kişiye özel açılır. Topluluk, Seviye ve istatistik, Bilgi, Moderasyon ve Kurucu bölümleri kullanıcının rolüne göre listelenir. Komutun kendi yetki kontrolü de devam eder.
+- /ayarlar komutunu parametresiz kullan. Kayıt türü seçip kanal seçiciden bir metin kanalı belirle. Değişiklik anında kaydedilir. Test gönder yalnızca seçili kanala bir deneme kartı yollar. Bu kaydı kapat o türün ortak kanala düşmesini de önler.
+- Üye, moderasyon, mesaj, rol, ses, davet ve bot kayıtlarının hedefleri sunucuya özel olarak SQLite içinde saklanır. Davet olayları bağlantı oluşturma ve silmedir. Mesaj kayıtları içerik yerine kanal ve ileti kimliğini gösterir.
+- /ayarlar kayıt_kanalı özel hedef tanımlanmayan türlerin ortak kanalıdır. kayıt_kapat seçeneği tüm hedefleri kaldırır. Kanal silinir veya izinleri uygunsuz hale gelirse ilgili kayıt başka kanala gönderilmez.
+- Discord uygulama simgesini gösterir. Komutların anlamını ayırt etmek için açıklama başında, yardım menüsünde ve kartlarda ayrı emoji kullanılır.
+
+## Kayıt merkezi • v0.5.0
+
+- /kayıt kişiye özel giriş veya durum kartı açar. Başvur düğmesi bir oyun adı, isteğe bağlı oyun listesi ve kurallar onayı ister. Üye bekleyen talebini geri çekebilir. Geri çekme ve ret sonrasında beş dakika beklenir.
+- /kayıtlar sunucu sahibi, Moderatör ve Kayıt Yetkilisi için sayfalı inceleme ekranıdır. Kayıt Yetkilisi rolü tek başına başka moderasyon komutlarını açmaz. Bekleyen talep varken /onayla yerine inceleme ekranı kullanılır. Doğrudan /onayla sadece moderatör ve kurucuya açıktır.
+- /kayıtpaneli kurucu önizlemesidir. yayımla seçeneği mevcut kartı günceller, silinmişse yenisini oluşturur. Sunucuya özel panel ve kanal kimlikleri bot.sqlite3 içinde saklanır. Panel düğmeleri bot yeniden başlatıldığında çalışmaya devam eder. Kişisel ekranlar zaman aşımına uğrarsa komutu yeniden kullan.
+- Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Karardan sonra oyun adı ve oyun listesi veritabanında boşaltılır. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
+- Onay sadece Üye rolünü ekler ve varsa Kayıtsız rolünü kaldırır. Discord ikinci rol değişikliğini reddederse yetkiliye hata gösterilir. Rol izinlerini düzelttikten sonra bekleyen talep tekrar onaylanabilir. Ret, üyeyi sunucudan çıkarmaz.
+- Acil durumda yeni başvuru alınmaz, karar yetkisi kurucuda kalır. İnceleme kartının gönderimi başarısız olsa da kalıcı talep /kayıtlar listesindedir. Kayıt bildirimleri için herkese açık kanal kullanma.
+
+## Yerel çalışma denetimi
+
+v0.5.0 ile aynı veri klasöründe ikinci kopya açılması engellenir. Arka planda çalışan botu durdurmak için durdur.bat dosyasını çalıştır. Bot iki saniyede bir durdurma isteğini kontrol eder. Kapanınca baslat.bat veya VS Code F5 ile yeniden başlatabilirsin. Bilgisayarı yeniden başlatınca bot kendiliğinden açılmaz.

@@ -15,3 +15,5 @@ data/
 .tools/
 .legacy-venv/
 .cache/
+.bot.lock
+.bot.stop

@@ -1,12 +1,6 @@
-import logging
-
 import discord
 
-
-def card(title, body):
-    return discord.Embed(title=title, description=body, color=0x7453D8).set_footer(
-        text="Hasan Basri"
-    )
+from core.presentation import command_card
 
 
 def target_label(member):
@@ -19,17 +13,7 @@ async def reply(interaction, title, body):
         if interaction.response.is_done()
         else interaction.response.send_message
     )
-    await send(embed=card(title, body), ephemeral=True)
-
-
-async def audit_event(bot, guild, text):
-    channel = guild.get_channel(int(bot.store.get(guild.id, "log", 0)))
-    if not channel or channel.permissions_for(guild.default_role).view_channel:
-        return
-    try:
-        await channel.send(embed=card("Sunucu kaydı", text[:3900]))
-    except discord.HTTPException:
-        logging.getLogger(__name__).warning("Kayıt kanalına erişilemiyor: %s", guild.id)
+    await send(embed=command_card(interaction, title, body), ephemeral=True)
 
 
 class Confirmation(discord.ui.View):
@@ -41,7 +25,7 @@ class Confirmation(discord.ui.View):
     async def interaction_check(self, interaction):
         return interaction.user.id == self.actor
 
-    @discord.ui.button(label="Onayla", style=discord.ButtonStyle.danger)
+    @discord.ui.button(label="Onayla", emoji="✅", style=discord.ButtonStyle.danger)
     async def accept(self, interaction, button):
         await interaction.response.edit_message(
             content="Onay alındı. Sonuç ayrı bir yanıtta gösterilecek.", view=None
@@ -49,7 +33,7 @@ class Confirmation(discord.ui.View):
         self.accepted = True
         self.stop()
 
-    @discord.ui.button(label="Vazgeç")
+    @discord.ui.button(label="Vazgeç", emoji="↩️")
     async def cancel(self, interaction, button):
         await interaction.response.edit_message(content="İşlem iptal edildi.", view=None)
         self.stop()

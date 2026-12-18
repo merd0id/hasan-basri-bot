@@ -1,0 +1,100 @@
+import time
+from dataclasses import dataclass
+
+from database.store import Denied
+
+
+@dataclass(frozen=True)
+class Application:
+    id: int
+    guild: int
+    user: int
+    alias: str
+    games: str
+    created: int
+    state: str
+    reviewer: int | None
+    reason: str
+    message: int | None
+    resolved: int | None
+
+
+class Applications:
+    def __init__(self, store):
+        self.db = store.db
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS applications(
+        id INTEGER PRIMARY KEY,guild INTEGER,user INTEGER,alias TEXT,games TEXT,created INTEGER,
+        state TEXT,reviewer INTEGER,reason TEXT DEFAULT '',message INTEGER,resolved INTEGER);
+        CREATE UNIQUE INDEX IF NOT EXISTS active_request ON applications(guild,user) WHERE state='pending';
+        CREATE INDEX IF NOT EXISTS request_lookup ON applications(guild,user,id);
+        """)
+
+    def latest(self, guild, user):
+        row = self.db.execute(
+            "SELECT * FROM applications WHERE guild=? AND user=? ORDER BY id DESC LIMIT 1",
+            (guild, user),
+        ).fetchone()
+        return Application(*row) if row else None
+
+    def open(self, guild, number):
+        row = self.db.execute(
+            "SELECT * FROM applications WHERE guild=? AND id=? AND state='pending'", (guild, number)
+        ).fetchone()
+        if not row:
+            raise Denied("Bu başvuru sonuçlandı veya geri çekildi. Listeyi yenile.")
+        return Application(*row)
+
+    def submit(self, guild, user, alias, games):
+        now = int(time.time())
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            last = self.latest(guild, user)
+            if last and last.state == "pending":
+                raise Denied(f"#{last.id} numaralı başvurun zaten incelemede.")
+            if last and last.state in ("cancelled", "rejected") and now - last.resolved < 300:
+                raise Denied(f"<t:{last.resolved + 300}:R> tekrar başvurabilirsin.")
+            number = self.db.execute(
+                """INSERT INTO applications(guild,user,alias,games,created,state)
+            VALUES(?,?,?,?,?,'pending')""",
+                (guild, user, alias, games, now),
+            ).lastrowid
+        return self.open(guild, number)
+
+    def link(self, request, message):
+        with self.db:
+            self.db.execute(
+                "UPDATE applications SET message=? WHERE id=? AND guild=?",
+                (message, request.id, request.guild),
+            )
+
+    def from_message(self, guild, message):
+        row = self.db.execute(
+            "SELECT id FROM applications WHERE guild=? AND message=?", (guild, message)
+        ).fetchone()
+        if not row:
+            raise Denied("Başvuruyu /kayıtlar listesinden aç.")
+        return self.open(guild, row[0])
+
+    def finish(self, request, state, actor, reason=""):
+        if state not in {"approved", "rejected", "cancelled", "left"}:
+            raise ValueError(state)
+        with self.db:
+            changed = self.db.execute(
+                """UPDATE applications SET state=?,reviewer=?,reason=?,resolved=?,alias='',games=''
+            WHERE guild=? AND id=? AND user=? AND state='pending'""",
+                (state, actor, reason, int(time.time()), request.guild, request.id, request.user),
+            ).rowcount
+            if not changed:
+                raise Denied("Bu başvuru zaten sonuçlandı.")
+
+    def queue(self, guild, page=0):
+        count = self.db.execute(
+            "SELECT count(*) FROM applications WHERE guild=? AND state='pending'", (guild,)
+        ).fetchone()[0]
+        page = max(0, min(page, (count - 1) // 10))
+        rows = self.db.execute(
+            "SELECT * FROM applications WHERE guild=? AND state='pending' ORDER BY id LIMIT 10 OFFSET ?",
+            (guild, page * 10),
+        )
+        return [Application(*row) for row in rows], page, count

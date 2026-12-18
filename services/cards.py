@@ -1,0 +1,117 @@
+from functools import lru_cache
+from io import BytesIO
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from core.config import BOT_NAME
+from services.ranking import MONTHS, duration, level, streak
+
+INK = "#17152A"
+LIME = "#CAFF61"
+LILAC = "#B7ABFF"
+WHITE = "#FAF9FF"
+CORAL = "#FF946C"
+
+
+@lru_cache(maxsize=40)
+def font(size, bold=True):
+    for name in ("arialbd.ttf", "DejaVuSans-Bold.ttf") if bold else ("arial.ttf", "DejaVuSans.ttf"):
+        for path in (Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/dejavu")):
+            if (path / name).exists():
+                return ImageFont.truetype(str(path / name), size)
+    return ImageFont.load_default(size=size)
+
+
+def render(name, score, rank, year=None, days=None):
+    height = 1280 if year else 540
+    image = Image.new("RGB", (960, height), INK)
+    draw = ImageDraw.Draw(image)
+
+    def label(x, y, text, size, color=WHITE, width=850, bold=True):
+        text = str(text).replace("\n", " ")[:60]
+        while size > 16 and draw.textlength(text, font=font(size, bold)) > width:
+            size -= 2
+        draw.text((x, y), text, font=font(size, bold), fill=color, anchor="lt")
+
+    for index in range(11):
+        offset = index * 19
+        draw.ellipse(
+            (605 + offset, -315 + offset, 1210 - offset, 290 - offset), outline=LILAC, width=8
+        )
+    label(
+        54,
+        44,
+        BOT_NAME.replace("i", "İ").upper()
+        + "    /    "
+        + (f"{year}   YIL ÖZETİ" if year else "SEVİYE KARTI"),
+        22,
+        LIME,
+    )
+    label(52, 116, name, 65, WHITE, 540)
+    label(54, 225, f"{score.xp:,} XP".replace(",", "."), 76, LIME)
+    label(54, 328, f"{rank}   /   Sunucu sıralaması", 27)
+    if not year:
+        current = level(score.xp)
+        base = 100 * (current - 1) ** 2
+        goal = 100 * current**2
+        label(54, 399, f"Seviye {current}", 28, LILAC)
+        label(510, 402, f"Sonraki seviyeye {goal - score.xp} XP", 24, WHITE, 390)
+        draw.rounded_rectangle((54, 460, 906, 484), 12, fill="#383250")
+        progress = int(852 * (score.xp - base) / (goal - base))
+        if progress:
+            draw.rounded_rectangle((54, 460, 54 + progress, 484), min(12, progress // 2), fill=LIME)
+    else:
+        for index, (title, value, color) in enumerate(
+            [
+                ("PUANLI MESAJ", score.messages, LILAC),
+                ("SESTE", duration(score.seconds), CORAL),
+                ("AKTİF GÜN", score.days, LIME),
+                ("EN UZUN SERİ", f"{streak(days)} gün", WHITE),
+            ]
+        ):
+            x = 54 + 434 * (index % 2)
+            y = 400 + 166 * (index // 2)
+            draw.rounded_rectangle((x, y, x + 418, y + 150), 22, fill=color)
+            label(x + 25, y + 22, title, 21, INK)
+            label(x + 25, y + 68, value, 53, INK, 365)
+        label(54, 775, "Ay ay kazandığın XP", 35)
+        values = monthly_scores(days)
+        peak = max(values)
+        for index, value in enumerate(values):
+            x = 55 + index * 72
+            bar = int(172 * value / max(1, peak))
+            color = LIME if value == peak and value else LILAC
+            draw.rounded_rectangle(
+                (x, 1040 - bar, x + 55, 1046), 3, fill=color if value else "#464062"
+            )
+            label(x, 1064, MONTHS[index][:3], 20)
+        best = max(days, key=lambda day: days[day].xp)
+        label(
+            54,
+            1144,
+            f"Zirve günün   /   {best.day} {MONTHS[best.month - 1]}   /   {days[best].xp} XP",
+            29,
+            LIME,
+        )
+        label(
+            54,
+            1210,
+            "Yalnızca botun kaydettiği etkinlikler   •   Türkiye saati",
+            21,
+            WHITE,
+            bold=False,
+        )
+    buffer = BytesIO()
+    image.save(buffer, "PNG")
+    buffer.seek(0)
+    return buffer
+
+
+def monthly_scores(days):
+    messages = [0] * 12
+    seconds = [0] * 12
+    for day, score in days.items():
+        messages[day.month - 1] += score.messages
+        seconds[day.month - 1] += score.seconds
+    return [m * 10 + s // 30 for m, s in zip(messages, seconds)]

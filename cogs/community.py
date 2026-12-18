@@ -5,9 +5,10 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from core.config import VERSION
+from core.config import BOT_NAME, VERSION
 from core.permissions import access, safe_role
-from core.ui import card, reply
+from core.presentation import HelpView, command_card, help_card
+from core.ui import reply
 from database.store import Denied
 
 
@@ -31,14 +32,14 @@ class Party(discord.ui.View):
             view=self,
         )
 
-    @discord.ui.button(label="Katıl", style=discord.ButtonStyle.success)
+    @discord.ui.button(label="Katıl", emoji="➕", style=discord.ButtonStyle.success)
     async def join(self, interaction, button):
         if interaction.user.id in self.players or len(self.players) >= self.limit:
             return await reply(interaction, "Katılım", "Zaten katıldın veya ekip dolu.")
         self.players.append(interaction.user.id)
         await self.update(interaction)
 
-    @discord.ui.button(label="Ayrıl")
+    @discord.ui.button(label="Ayrıl", emoji="🚪")
     async def leave(self, interaction, button):
         if interaction.user.id == self.host:
             self.stop()
@@ -59,25 +60,16 @@ class Community(commands.Cog):
     @ac.command(name="yardım", description="Komutları kategorilere göre listeler.")
     async def help_menu(self, interaction):
         public(interaction)
-        groups = {
-            "Moderation": "Üye yönetimi",
-            "Admin": "Kurucu",
-            "Community": "Topluluk",
-            "Guard": "Koruma",
-        }
-        lines = []
-        for name, cog in interaction.client.cogs.items():
-            names = [f"/{cmd.name}" for cmd in cog.get_app_commands()]
-            if names:
-                lines.append(f"**{groups[name]}**\n" + " · ".join(names))
-        await reply(interaction, "Komutlar", "\n\n".join(lines))
+        await interaction.response.send_message(
+            embed=help_card(interaction, "community"), view=HelpView(interaction), ephemeral=True
+        )
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
     async def info(self, interaction):
         public(interaction)
         await reply(
             interaction,
-            "Bot bilgileri",
+            BOT_NAME,
             f"Sürüm {VERSION} • {int(time.monotonic() - interaction.client.started)} saniyedir açık",
         )
 
@@ -120,7 +112,9 @@ class Community(commands.Cog):
         public(interaction)
         await interaction.response.send_message(
             f"Katılım • 1/{size} • {interaction.user.mention}",
-            embed=card(game, "Oyuncu aranıyor • İlan sahibi ayrılırsa ilan kapanır."),
+            embed=command_card(
+                interaction, game, "Oyuncu aranıyor • İlan sahibi ayrılırsa ilan kapanır."
+            ),
             view=Party(interaction.user.id, size),
         )
 
@@ -151,7 +145,9 @@ class Community(commands.Cog):
     ):
         access(interaction)
         await interaction.response.send_message(
-            embed=card(title, f"Başlangıç • <t:{int(time.time()) + minutes * 60}:F>")
+            embed=command_card(
+                interaction, title, f"Başlangıç • <t:{int(time.time()) + minutes * 60}:F>"
+            )
         )
 
     @ac.command(

@@ -1,0 +1,355 @@
+import asyncio
+import re
+import time
+from collections import defaultdict, deque
+from datetime import date, timedelta
+from hashlib import blake2s
+
+import discord
+from discord import app_commands as ac
+from discord.ext import commands, tasks
+
+from core.config import BOT_NAME
+from core.permissions import access
+from core.presentation import command_card
+from core.ui import reply
+from database.store import Denied
+from services.cards import monthly_scores, render
+from services.ranking import (
+    METRICS,
+    MONTHS,
+    PERIODS,
+    Ranking,
+    Score,
+    bounds,
+    duration,
+    level,
+    placement,
+    streak,
+    today,
+)
+
+periods = [ac.Choice(name=name, value=key) for key, name in PERIODS.items()]
+metrics = [ac.Choice(name=name, value=key) for key, name in METRICS.items()]
+
+
+def anchor_date(value):
+    if not value:
+        return today()
+    try:
+        day = date.fromisoformat(value)
+        if 2000 <= day.year <= today().year and day <= today():
+            return day
+    except ValueError:
+        pass
+    raise Denied("Geçerli bir tarih seç. Örnek • 2026-12-18")
+
+
+def eligible(room):
+    users = set()
+    for member in room.members:
+        state = member.voice
+        if (
+            not member.bot
+            and state
+            and not (state.self_deaf or state.deaf or state.afk or state.suppress)
+        ):
+            users.add(member.id)
+    return users if len(users) >= 2 else set()
+
+
+def readable(score, metric):
+    if metric == "seconds":
+        return duration(score.seconds)
+    return f"{getattr(score, metric)} {METRICS[metric].lower() if metric != 'xp' else 'XP'}"
+
+
+def scope(interaction):
+    if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
+        raise Denied("Bu sunucu etkin değil.")
+    return interaction.guild_id
+
+
+def period_label(period, anchor):
+    if period == "all":
+        return PERIODS[period]
+    start, end = bounds(period, anchor)
+    return f"{start:%d.%m.%Y} – {min(today(), end - timedelta(days=1)):%d.%m.%Y}"
+
+
+def progress(score):
+    current = level(score.xp)
+    goal = 100 * current**2
+    base = 100 * (current - 1) ** 2
+    blocks = (score.xp - base) * 15 // (goal - base)
+    return f"Seviye {current}  •  {score.xp} XP\n{'▰' * blocks}{'▱' * (15 - blocks)}  {goal - score.xp} XP kaldı"
+
+
+def board(scores, metric):
+    leaders = sorted((s for s in scores if getattr(s, metric)), key=lambda s: -getattr(s, metric))
+    return (
+        "\n".join(
+            f"**{placement(scores, s, metric)}**  <@{s.user}>  ·  {readable(s, metric)}"
+            for s in leaders[:10]
+        )
+        or "Bu dönem için kayıt yok."
+    )
+
+
+def summary_pages(member, score, rank, year, days):
+    months = monthly_scores(days)
+    peak = max(months)
+    best = max(days, key=lambda day: days[day].xp)
+    style = (
+        "Sohbetin kalbi" if score.messages * 10 > score.seconds // 30 else "Ses odalarının müdavimi"
+    )
+    pages = [
+        (
+            "Senin yılın",
+            f"**{member.display_name}**\n{style}\n\n**{score.xp} XP**  •  Sunucuda {rank}\n{score.days} ayrı günde buradaydın.",
+        ),
+        (
+            "Sohbet ve ses",
+            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\n\nEn uzun serin **{streak(days)} gün**.",
+        ),
+        (
+            "Zirve günün",
+            f"**{best.day} {MONTHS[best.month - 1]}**  •  {days[best].xp} XP\n{days[best].messages} puanlı mesaj  •  {duration(days[best].seconds)} ses\n\nEn çok XP kazandığın ay **{MONTHS[months.index(peak)]}**.",
+        ),
+        (
+            "Ay ay etkinliğin",
+            "\n".join(
+                f"{MONTHS[index][:3]}  {'▰' * int(12 * value / max(1, peak)) or '·'}  {value} XP"
+                for index, value in enumerate(months)
+            ),
+        ),
+    ]
+    return [
+        discord.Embed(title=f"🎆  {year}  /  {title}", description=body, color=color).set_footer(
+            text=f"{BOT_NAME}   •   {index + 1}/4   •   Kayıtlı etkinlikler"
+        )
+        for index, ((title, body), color) in enumerate(
+            zip(pages, [0x9465FF, 0xFF946C, 0x90CE37, 0x638BFF])
+        )
+    ]
+
+
+class Recap(discord.ui.View):
+    def __init__(self, pages):
+        super().__init__(timeout=300)
+        self.pages = pages
+        self.index = 0
+
+    async def turn(self, interaction, step):
+        self.index = (self.index + step) % len(self.pages)
+        await interaction.response.edit_message(embed=self.pages[self.index], view=self)
+
+    @discord.ui.button(label="Geri", emoji="◀️")
+    async def previous(self, interaction, button):
+        await self.turn(interaction, -1)
+
+    @discord.ui.button(label="İleri", emoji="▶️", style=discord.ButtonStyle.primary)
+    async def forward(self, interaction, button):
+        await self.turn(interaction, 1)
+
+
+class Ranks(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.data = Ranking(bot.store)
+        self.recent = defaultdict(lambda: deque(maxlen=6))
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if not self.tick.is_running():
+            self.tick.start()
+
+    @commands.Cog.listener()
+    async def on_disconnect(self):
+        self.data.active.clear()
+
+    def cog_unload(self):
+        self.tick.cancel()
+
+    def enabled(self, channel):
+        return not self.bot.store.get(channel.guild.id, f"rank_off:{channel.id}")
+
+    def credit_message(self, message):
+        if message.webhook_id or not self.enabled(message.channel):
+            return
+        guild = message.guild
+        if isinstance(message.channel, discord.Thread) and (
+            not message.channel.parent or not self.enabled(message.channel.parent)
+        ):
+            return
+        if not message.is_system() and message.type in (
+            discord.MessageType.default,
+            discord.MessageType.reply,
+        ):
+            text = " ".join(message.content.casefold().replace("i\u0307", "i").split())
+            if (
+                sum(c.isalnum() for c in text) < 3
+                or text.startswith(("/", "!"))
+                or re.search(r"https?://|discord\.gg/", text)
+            ):
+                return
+            key = guild.id, message.author.id
+            now = time.monotonic()
+            digest = blake2s(text.encode(), digest_size=12).digest()
+            if any(old == digest and now - stamp < 300 for old, stamp in self.recent[key]):
+                return
+            if self.data.message(*key, message.id):
+                self.recent[key].append((digest, now))
+
+    def refresh(self, guild):
+        if guild.id not in self.bot.allowed or guild.unavailable:
+            self.data.active.pop(guild.id, None)
+            return
+        participants = set()
+        for channel in guild.voice_channels:
+            if channel != guild.afk_channel and self.enabled(channel):
+                participants.update(eligible(channel))
+        self.data.update_voice(guild.id, participants)
+
+    @tasks.loop(seconds=20)
+    async def tick(self):
+        if self.bot.is_ready():
+            for guild in self.bot.guilds:
+                self.refresh(guild)
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member, before, after):
+        if self.bot.is_ready():
+            self.refresh(member.guild)
+
+    @ac.command(name="seviye", description="Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.")
+    @ac.rename(member="üye")
+    @ac.describe(member="Kartını görmek istediğin üye")
+    async def profile(self, interaction, member: discord.Member | None = None):
+        guild = scope(interaction)
+        member = member or interaction.user
+        self.refresh(interaction.guild)
+        scores = self.data.scores(guild)
+        score = next((s for s in scores if s.user == member.id), Score(member.id))
+        rank = placement(scores, score)
+        body = f"{progress(score)}\n\nSıra **{rank}**  •  {score.messages} puanlı mesaj  •  {duration(score.seconds)}"
+        await self.send_card(
+            interaction, member, score, rank, command_card(interaction, member.display_name, body)
+        )
+
+    async def send_card(
+        self, interaction, member, score, rank, embed, year=None, days=None, view=None
+    ):
+        await interaction.response.defer(ephemeral=True)
+        kwargs = {"ephemeral": True, "embed": embed}
+        if view:
+            kwargs["view"] = view
+        if interaction.app_permissions.attach_files:
+            try:
+                buffer = await asyncio.to_thread(
+                    render, member.display_name, score, rank, year, days
+                )
+                kwargs["file"] = discord.File(
+                    buffer, filename=f"hasan-basri-bot-{year or 'seviye'}.png"
+                )
+            except (OSError, ValueError):
+                pass
+        await interaction.followup.send(**kwargs)
+
+    @ac.command(
+        name="sıralama", description="Dönem ve ölçüt seçerek ilk 10 üyeyi ve kendi sıranı gör."
+    )
+    @ac.rename(period="dönem", metric="ölçüt", reference="tarih")
+    @ac.describe(
+        period="Takvim dönemi",
+        metric="Sıralama türü",
+        reference="Geçmiş bir dönemi seçmek için YYYY-AA-GG",
+    )
+    @ac.choices(period=periods, metric=metrics)
+    async def leaderboard(
+        self, interaction, period: str = "week", metric: str = "xp", reference: str | None = None
+    ):
+        guild = scope(interaction)
+        anchor = anchor_date(reference)
+        self.refresh(interaction.guild)
+        scores = self.data.scores(guild, period, anchor)
+        own = next((s for s in scores if s.user == interaction.user.id), Score(interaction.user.id))
+        await reply(
+            interaction,
+            f"{METRICS[metric]}  /  {PERIODS[period]}",
+            f"{period_label(period, anchor)}\n\n{board(scores, metric)}\n\nSen  •  {placement(scores, own, metric)}  •  {readable(own, metric)}",
+        )
+
+    @ac.command(
+        name="enler", description="Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir."
+    )
+    @ac.rename(period="dönem", reference="tarih")
+    @ac.describe(period="Takvim dönemi", reference="Geçmiş bir dönem için YYYY-AA-GG")
+    @ac.choices(period=periods)
+    async def winners(self, interaction, period: str = "day", reference: str | None = None):
+        guild = scope(interaction)
+        anchor = anchor_date(reference)
+        self.refresh(interaction.guild)
+        scores = self.data.scores(guild, period, anchor)
+        lines = [period_label(period, anchor)]
+        for key, label in METRICS.items():
+            if key == "days" and period == "day":
+                continue
+            peak = max((getattr(s, key) for s in scores), default=0)
+            if peak:
+                tied = [s for s in scores if getattr(s, key) == peak]
+                users = " · ".join(f"<@{s.user}>" for s in tied[:5])
+                if len(tied) > 5:
+                    users += f" ve {len(tied) - 5} kişi"
+                lines.append(f"**{label}**  /  {readable(tied[0], key)}\n{users}")
+        await reply(
+            interaction,
+            f"Enler  /  {PERIODS[period]}",
+            "\n\n".join(lines) if scores else "Bu dönemde henüz kayıt yok.",
+        )
+
+    @ac.command(
+        name="yılözeti", description="Dört kartta kendi yılını keşfet. Sadece sana görünür."
+    )
+    @ac.rename(year="yıl")
+    @ac.describe(year="Boş bırakırsan bu yılın şu ana kadarki özeti")
+    async def recap(self, interaction, year: ac.Range[int, 2000, 9998] | None = None):
+        guild = scope(interaction)
+        year = year or today().year
+        self.refresh(interaction.guild)
+        scores = self.data.scores(guild, "year", date(year, 1, 1))
+        member = interaction.user
+        score = next((s for s in scores if s.user == member.id), None)
+        if not score:
+            return await reply(
+                interaction, "Yıl özeti", f"{year} yılı için henüz kayıtlı etkinliğin yok."
+            )
+        days = self.data.calendar(guild, member.id, year)
+        rank = placement(scores, score)
+        pages = summary_pages(member, score, rank, year, days)
+        await self.send_card(interaction, member, score, rank, pages[0], year, days, Recap(pages))
+
+    @ac.command(
+        name="puanayar",
+        description="Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır.",
+    )
+    @ac.rename(channel="kanal", enabled="etkin")
+    @ac.describe(channel="Puanlama yapılacak kanal", enabled="Kapalıyken yeni XP verilmez.")
+    async def settings(
+        self, interaction, channel: discord.TextChannel | discord.VoiceChannel, enabled: bool
+    ):
+        guild, _, _ = access(interaction, True)
+        self.bot.store.put(guild.id, f"rank_off:{channel.id}", None if enabled else "1")
+        self.refresh(guild)
+        await reply(
+            interaction, "Puan ayarı", f"{channel.mention} • {'Açık' if enabled else 'Kapalı'}"
+        )
+
+    @ac.command(name="puanbilgi", description="XP kazanma ve seviye kurallarını gösterir.")
+    async def rules(self, interaction):
+        scope(interaction)
+        await reply(
+            interaction,
+            "Nasıl seviye atlarım?",
+            "45 saniyede bir özgün mesaj • 10 XP\nEn az iki kişiyle seste her 30 saniye • 1 XP\nAFK odası, sağırlaştırılmış üyeler ve botlar sayılmaz.\nSeviye 2 için 100, seviye 3 için 400 XP gerekir.\nDönemler Türkiye saatine göre hesaplanır. Toplam seviyen sıfırlanmaz.",
+        )

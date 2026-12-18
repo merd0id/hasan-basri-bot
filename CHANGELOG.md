@@ -1,0 +1,22 @@
+# Sürüm geçmişi
+
+## v0.5.0 – 18 Aralık 2026
+
+Bu sürüm, v0.2.0 sonrasında geliştirilen özellikleri Hasan Basri Bot adıyla bir araya getiriyor.
+
+### Üyeler
+- `/kayıt` ile başvuru yapabilir, bekleyen başvurunu geri çekebilir ve sonucunu görebilirsin.
+- `/seviye` ve `/sıralama` ile mesaj ve ses etkinliğinden kazandığın XP'yi takip edebilirsin. Yıllık özet kartı da eklendi.
+- `/yardım` menüsü rolüne uygun komutları kategorilere ayırıyor.
+
+### Sunucu yönetimi
+- `/kayıtpaneli` ile kalıcı başvuru paneli yayımlanabiliyor. Yetkililer `/kayıtlar` üzerinden talepleri inceleyebiliyor.
+- `/ayarlar` ile yedi olay türü için ayrı kayıt kanalları seçilebiliyor.
+- Aynı veri klasöründe ikinci bot örneğinin açılması engellendi. Windows'ta botu kapatmak için `durdur.bat` eklendi.
+
+### Güncelleme
+- Python paketi ve Docker Compose projesi `hasan-basri-bot` adını kullanıyor. Önceki Compose projesinin veri birimi yeni adla otomatik bağlanmayabilir. Başlatmadan önce mevcut SQLite verisini yedekle ve birim eşlemesini kontrol et.
+
+## v0.2.0
+
+- Moderasyon, koruma ve topluluk komutları ayrı modüllere taşındı. Türkçe komutlar eklendi.

@@ -27,7 +27,7 @@ def test_sync_payload(store):
     asyncio.run(bot.setup_hook())
     guild = discord.Object(id=1)
     commands = bot.tree.get_commands(guild=guild)
-    assert len(commands) == 33
+    assert len(commands) == 42
     for command in commands:
         payload = command.to_dict(bot.tree)
         assert 0 < len(payload["description"]) <= 100
@@ -130,3 +130,27 @@ def test_confirmation(store, accept):
     with patch("services.moderation.confirm", emergency), pytest.raises(Denied):
         asyncio.run(perform(interaction, target, "ban", "test"))
     assert guild.ban.await_count == int(accept)
+
+
+def test_initial_setup(store):
+    from core.permissions import initial_setup
+
+    class Role(int):
+        managed = False
+        permissions = discord.Permissions.none()
+
+        def is_default(self):
+            return False
+
+        @property
+        def id(self):
+            return int(self)
+
+    guild = Obj(id=2, channels=[], get_role=Role, me=Obj(top_role=4))
+    with pytest.raises(Denied):
+        initial_setup(guild, store, (8, 5))
+    assert not store.roles(2)
+    guild.me.top_role = 9
+    assert initial_setup(guild, store, (8, 5))
+    assert not initial_setup(guild, store, (7, 4))
+    assert store.roles(2) == (8, 5)

@@ -1,25 +1,49 @@
 import logging
+import os
 from logging.handlers import RotatingFileHandler
 from time import monotonic
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 
 from cogs.admin import Admin
 from cogs.community import Community
 from cogs.guard import Guard
 from cogs.moderation import Moderation
-from core.config import settings
+from cogs.ranks import Ranks
+from cogs.registration import Registration
+from core.audit import audit_event
+from core.config import VERSION, settings
 from core.errors import error
-from database.store import Store
+from core.permissions import initial_setup
+from core.presentation import decorate
+from database.store import Denied, Store
 
 
 class Bot(commands.Bot):
+    @tasks.loop(seconds=2)
+    async def local_stop(self):
+        if self.stop_file.exists():
+            self.stop_file.unlink(missing_ok=True)
+            logging.getLogger(__name__).info("Yerel durdurma isteği alındı.")
+            self.local_stop.stop()
+            await self.close()
+
     async def load_modules(self):
-        for module in (Moderation(), Admin(), Community(), Guard(self)):
+        for module in (
+            Moderation(),
+            Admin(),
+            Community(),
+            Ranks(self),
+            Guard(self),
+            Registration(self),
+        ):
             await self.add_cog(module)
+        decorate(self.tree)
 
     async def setup_hook(self):
+        if hasattr(self, "stop_file"):
+            self.local_stop.start()
         await self.load_modules()
         for guild_id in self.allowed:
             guild = discord.Object(id=guild_id)
@@ -33,7 +57,29 @@ class Bot(commands.Bot):
         # Commands are slash-only. Message events are handled by the Guard cog.
         return
 
+    def check_setup(self, guild):
+        if guild.id not in self.allowed:
+            return
+        value = os.getenv(f"INITIAL_ROLES_{guild.id}", "")
+        if not value:
+            return
+        try:
+            ids = tuple(map(int, value.split(",")))
+            if initial_setup(guild, self.store, ids):
+                logging.getLogger(__name__).info("İlk rol kurulumu tamamlandı: %s", guild.id)
+        except (Denied, ValueError) as exc:
+            logging.getLogger(__name__).warning("Rol kurulumu bekliyor: %s", exc)
+
+    async def on_guild_role_update(self, before, after):
+        self.check_setup(after.guild)
+
     async def on_ready(self):
+        for guild in self.guilds:
+            if not guild.unavailable:
+                self.check_setup(guild)
+                if guild.id in self.allowed and guild.id not in self.announced:
+                    self.announced.add(guild.id)
+                    await audit_event(self, guild, f"Çevrimiçi • v{VERSION}", "bot")
         logging.getLogger(__name__).info("%s çevrimiçi", self.user)
 
 
@@ -42,6 +88,7 @@ def create_bot(store, allowed, events=False):
         guilds=True,
         voice_states=True,
         guild_messages=events,
+        invites=True,
         members=events,
         message_content=events,
     )
@@ -51,6 +98,7 @@ def create_bot(store, allowed, events=False):
         intents=intents,
         allowed_mentions=discord.AllowedMentions.none(),
     )
+    bot.announced = set()
     bot.allowed = allowed
     bot.store = store
     bot.started = monotonic()
@@ -59,9 +107,24 @@ def create_bot(store, allowed, events=False):
 
 
 def run():
-    import os
-
     token, allowed, folder = settings()
+    with (folder / ".bot.lock").open("a+b") as lock:
+        lock.seek(0)
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise SystemExit("Bot zaten çalışıyor veya kilit dosyasına erişilemiyor.") from exc
+        run_locked(token, allowed, folder)
+
+
+def run_locked(token, allowed, folder):
     logging.basicConfig(
         level=logging.INFO,
         handlers=[
@@ -74,6 +137,9 @@ def run():
     )
     store = Store(folder / "bot.sqlite3")
     try:
-        create_bot(store, allowed, os.getenv("ENABLE_EVENTS") == "1").run(token, log_handler=None)
+        bot = create_bot(store, allowed, os.getenv("ENABLE_EVENTS") == "1")
+        bot.stop_file = folder / ".bot.stop"
+        bot.stop_file.unlink(missing_ok=True)
+        bot.run(token, log_handler=None)
     finally:
         store.db.close()

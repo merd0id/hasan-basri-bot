@@ -44,6 +44,10 @@ class Tests(unittest.TestCase):
         role = Mock(managed=False, permissions=discord.Permissions.none())
         role.is_default.return_value = False
         self.g.channels = []
+        role.permissions.update(create_instant_invite=True, request_to_speak=True)
+        channel = Mock()
+        channel.overwrites_for.return_value = discord.PermissionOverwrite(external_stickers=True)
+        self.g.channels = [channel]
         main.safe_role(self.g, role)
         role.permissions.ban_members = True
         with self.assertRaises(Denied):

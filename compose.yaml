@@ -1,3 +1,4 @@
+name: hasan-basri-bot
 services:
   bot:
     build: .

@@ -1,0 +1,174 @@
+import asyncio
+from collections import defaultdict
+from dataclasses import dataclass
+
+import discord
+
+from core.audit import audit_event
+from core.permissions import check_target, safe_role
+from database.registration import Applications
+from database.store import Denied
+
+
+@dataclass(frozen=True)
+class Setup:
+    public: int
+    review: int
+    results: int
+    rules: int
+    staff: int
+    visitor: int
+
+
+def config(bot, guild):
+    if not guild or guild.id not in bot.allowed:
+        raise Denied("Sunucu etkin değil.")
+    raw = bot.store.get(guild.id, "registration")
+    if not raw:
+        raise Denied("Bu sunucuda kayıt paneli henüz kurulmadı.")
+    return Setup(*map(int, raw.split(",")))
+
+
+def staff_access(bot, guild, actor):
+    cfg = config(bot, guild)
+    roles = bot.store.roles(guild.id)
+    if not roles:
+        raise Denied("Önce /kurulum gerekli.")
+    if actor.id == guild.owner_id:
+        return roles
+    if bot.store.get(guild.id, "emergency"):
+        raise Denied("Acil durumda yalnızca sunucu sahibi karar verebilir.")
+    if not any(guild.get_role(key) and actor.get_role(key) for key in (roles[0], cfg.staff)):
+        raise Denied("Bu işlem için kayıt yetkisi gerekiyor.")
+    return roles
+
+
+def private_channel(bot, guild, key):
+    cfg = config(bot, guild)
+    channel = guild.get_channel(getattr(cfg, key))
+    roles = bot.store.roles(guild.id)
+    if not channel or not roles:
+        raise Denied("Kayıt kanalı bulunamadı.")
+    allowed = {cfg.staff, roles[0]}
+    for role in guild.roles:
+        if role.id in allowed or (role.tags and role.tags.bot_id == guild.me.id):
+            continue
+        if channel.permissions_for(role).view_channel and not (
+            role.permissions.administrator or role.permissions.view_audit_log
+        ):
+            raise Denied("Kayıt kanalı yetkililere özel olmalı.")
+    for subject, overwrite in channel.overwrites.items():
+        if (
+            not isinstance(subject, discord.Role)
+            and overwrite.view_channel
+            and subject.id not in (guild.owner_id, guild.me.id)
+        ):
+            raise Denied("Kayıt kanalında kişiye özel erişim var.")
+    perms = channel.permissions_for(guild.me)
+    if not (perms.send_messages and perms.embed_links and perms.read_message_history):
+        raise Denied("Kayıt kanalında bot izinleri eksik.")
+    return channel
+
+
+def registration_roles(bot, guild):
+    cfg = config(bot, guild)
+    roles = bot.store.roles(guild.id)
+    if not roles:
+        raise Denied("Önce /kurulum gerekli.")
+    moderator, member = map(guild.get_role, roles)
+    visitor = guild.get_role(cfg.visitor)
+    staff = guild.get_role(cfg.staff)
+    safe_role(guild, member)
+    if not (
+        moderator
+        and visitor
+        and staff
+        and not visitor.managed
+        and not visitor.is_default()
+        and guild.me.top_role > moderator > staff > member > visitor
+        and guild.me.guild_permissions.manage_roles
+    ):
+        raise Denied("Bot izinlerini ve kayıt rollerinin sıralamasını kontrol et.")
+    return member, visitor, staff
+
+
+def validate_applicant(guild, user, member, staff):
+    if user.bot or user.id == guild.owner_id or user.get_role(member.id):
+        raise Denied("Bu hesap zaten kayıtlı veya başvuruya uygun değil.")
+    if user.top_role >= staff or user.guild_permissions.administrator:
+        raise Denied("Yetkili hesaplar bu formu kullanamaz.")
+
+
+class Registry:
+    def __init__(self, bot):
+        self.bot = bot
+        self.requests = Applications(bot.store)
+        self.locks = defaultdict(asyncio.Lock)
+
+    async def decide(self, interaction, number, approve, reason="", manual=None):
+        guild = interaction.guild
+        bot = self.bot
+        staff_access(bot, guild, interaction.user)
+        requests = self.requests
+        user = manual if manual is not None else requests.open(guild.id, number).user
+        async with self.locks[guild.id, user]:
+            request = requests.open(guild.id, number) if number else requests.latest(guild.id, user)
+            if request and request.state != "pending":
+                request = None
+            if manual and request:
+                raise Denied("Bekleyen başvuru var. /kayıtlar üzerinden incele.")
+            if interaction.user.id == user:
+                raise Denied("Kendi başvuruna karar veremezsin.")
+            try:
+                target = await guild.fetch_member(user)
+            except discord.NotFound:
+                if request:
+                    requests.finish(request, "left", None)
+                raise Denied("Üye sunucudan ayrılmış.") from None
+            actor = await guild.fetch_member(interaction.user.id)
+            roles = staff_access(bot, guild, actor)
+            if manual and actor.id != guild.owner_id and not actor.get_role(roles[0]):
+                raise Denied("Elle onay için moderatör olmalısın.")
+            member, visitor, staff = registration_roles(bot, guild)
+            check_target(guild, actor, target, actor.id == guild.owner_id, roles[0])
+            if target.top_role >= staff:
+                raise Denied("Yetkili hesaplarına işlem yapamazsın.")
+            if target.get_role(member.id) and not request:
+                raise Denied("Bu üye zaten kayıtlı.")
+            if not approve and (target.get_role(member.id) or not reason.strip()):
+                raise Denied("Kayıtlı üyeler reddedilemez. Geçerli bir gerekçe gir.")
+            if request and target.joined_at and target.joined_at.timestamp() > request.created + 1:
+                requests.finish(request, "left", None)
+                raise Denied("Üye tekrar katılmış. Yeni bir başvuru gerekli.")
+            store = bot.store
+            case = store.reserve(
+                guild.id,
+                actor.id,
+                user,
+                "approve" if approve else "decline",
+                "Üye onayı" if approve else "Kayıt reddi",
+                actor.id == guild.owner_id,
+            )
+            try:
+                if approve:
+                    if not target.get_role(member.id):
+                        await target.add_roles(member, reason=f"Kayıt #{case} • {actor.id}")
+                    if target.get_role(visitor.id):
+                        await target.remove_roles(visitor, reason=f"Kayıt #{case} • {actor.id}")
+            except discord.HTTPException:
+                store.finish(case, "unknown")
+                raise Denied(
+                    "Rol işlemi tamamlanamadı. Rolleri kontrol edip tekrar dene."
+                ) from None
+            state = "approved" if approve else "rejected"
+            if request:
+                requests.finish(request, state, actor.id, reason)
+            store.finish(case, "completed")
+        label = "Onaylandı" if approve else "Reddedildi"
+        text = (
+            f"**{label}**  •  {target.mention}\nYetkili  ·  {actor.mention}    /    İşlem #{case}"
+        )
+        if request:
+            text += f"    /    Başvuru #{number}"
+        await audit_event(bot, guild, text, "member")
+        return target, request, text

@@ -1,5 +1,6 @@
 import discord
 
+from core.config import BOT_NAME
 from database.store import Denied
 
 
@@ -20,12 +21,13 @@ def access(interaction, owner_only=False):
     return guild, owner, roles
 
 
-def safe_role(guild, role):
+def safe_role(guild, role, *, moderator=False):
     if not role or role.is_default() or role.managed:
         raise Denied("Normal bir sunucu rolü seç.")
     # Only ordinary chat, voice and viewing permissions may be granted.
     safe = discord.Permissions.none()
     safe.update(
+        view_audit_log=moderator,
         view_channel=True,
         send_messages=True,
         read_message_history=True,
@@ -39,6 +41,9 @@ def safe_role(guild, role):
         use_application_commands=True,
         send_messages_in_threads=True,
         external_emojis=True,
+        external_stickers=True,
+        request_to_speak=True,
+        create_instant_invite=True,
         change_nickname=True,
     )
     for permissions in [role.permissions] + [
@@ -48,6 +53,22 @@ def safe_role(guild, role):
             raise Denied(
                 "Rolde izin listesi dışında yetkiler var. Boş bir rol kullan veya kanal izinlerini kontrol et."
             )
+
+
+def configure_roles(guild, store, moderator, member):
+    safe_role(guild, moderator, moderator=True)
+    safe_role(guild, member)
+    if not guild.me.top_role > moderator > member:
+        raise Denied(f"Rol sırası yukarıdan aşağıya {BOT_NAME} > Moderatör > Üye olmalı.")
+    store.setup(guild.id, moderator.id, member.id)
+
+
+def initial_setup(guild, store, role_ids):
+    if not role_ids or store.roles(guild.id):
+        return False
+    moderator, member = (guild.get_role(role_id) for role_id in role_ids)
+    configure_roles(guild, store, moderator, member)
+    return True
 
 
 def check_target(guild, actor, target, owner, moderator_id):

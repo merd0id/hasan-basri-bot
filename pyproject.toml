@@ -1,8 +1,12 @@
 [project]
-name = "discord-moderation-bot"
-version = "0.2.0"
+name = "hasan-basri-bot"
+version = "0.5.0"
 requires-python = ">=3.13,<3.14"
-dependencies = ["discord.py==2.7.1", "python-dotenv==1.2.4"]
+dependencies = [
+    "discord.py==2.7.1",
+    "pillow>=11,<14",
+    "python-dotenv==1.2.4",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.11"]

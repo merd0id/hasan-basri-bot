@@ -6,7 +6,8 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from core.ui import audit_event, reply
+from core.audit import audit_event
+from core.ui import reply
 from database.store import Denied
 
 
@@ -79,6 +80,9 @@ class Guard(commands.Cog):
                     status = "Mesaj silinemedi"
                 await audit_event(self.bot, guild, f"{status} • {problem} • {message.author.id}")
                 return
+        ranks = self.bot.get_cog("Ranks")
+        if ranks:
+            ranks.credit_message(message)
         register(store, guild.id, message.author.id, "message", 1)
 
     @commands.Cog.listener()
@@ -86,6 +90,7 @@ class Guard(commands.Cog):
         guild = member.guild
         if guild.id not in self.bot.allowed:
             return
+        await audit_event(self.bot, guild, f"Katıldı • {member.mention} • {member.id}", "member")
         arrivals = self.joins[guild.id]
         now = time.monotonic()
         arrivals.append(now)
@@ -98,7 +103,36 @@ class Guard(commands.Cog):
             arrivals.clear()
         if (discord.utils.utcnow() - member.created_at).days < 2:
             await audit_event(
-                self.bot, guild, f"Yeni hesap • {member.id} • Hesap yaşı iki günden az."
+                self.bot, guild, f"Yeni hesap • {member.id} • Hesap yaşı iki günden az.", "member"
+            )
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member):
+        if member.guild.id in self.bot.allowed:
+            await audit_event(self.bot, member.guild, f"Ayrıldı • {member.id}", "member")
+
+    @commands.Cog.listener()
+    async def on_invite_create(self, invite):
+        await self.invite_log(invite, "Oluşturuldu")
+
+    @commands.Cog.listener()
+    async def on_invite_delete(self, invite):
+        await self.invite_log(invite, "Silindi")
+
+    async def invite_log(self, invite, status):
+        if invite.guild and invite.guild.id in self.bot.allowed:
+            guild = self.bot.get_guild(invite.guild.id)
+            if guild:
+                await audit_event(self.bot, guild, f"{status} • <#{invite.channel.id}>", "invite")
+
+    @commands.Cog.listener()
+    async def on_raw_bulk_message_delete(self, payload):
+        if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
+            await audit_event(
+                self.bot,
+                guild,
+                f"Toplu silme • <#{payload.channel_id}> • {len(payload.message_ids)} mesaj",
+                "message",
             )
 
     @commands.Cog.listener()
@@ -108,13 +142,17 @@ class Guard(commands.Cog):
                 self.bot,
                 after.guild,
                 f"Rol değişimi • {after.id}\nÖnce • {', '.join(r.name for r in before.roles)}\nSonra • {', '.join(r.name for r in after.roles)}",
+                "role",
             )
 
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
             await audit_event(
-                self.bot, guild, f"Mesaj silindi • <#{payload.channel_id}> • {payload.message_id}"
+                self.bot,
+                guild,
+                f"Mesaj silindi • <#{payload.channel_id}> • {payload.message_id}",
+                "message",
             )
 
     @commands.Cog.listener()
@@ -128,6 +166,7 @@ class Guard(commands.Cog):
                 self.bot,
                 guild,
                 f"Mesaj düzenlendi • <#{payload.channel_id}> • {payload.message_id}",
+                "message",
             )
 
     @commands.Cog.listener()
@@ -146,6 +185,7 @@ class Guard(commands.Cog):
             self.bot,
             guild,
             f"Ses • {member.id} • {before.channel or 'Dışarı'} → {after.channel or 'Dışarı'}",
+            "voice",
         )
         if (
             before.channel

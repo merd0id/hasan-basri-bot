@@ -2,8 +2,9 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from core.audit import ROUTES, SettingsView, audit_event, dashboard, usable
 from core.permissions import access
-from core.ui import audit_event, confirm, reply
+from core.ui import confirm, reply
 from database.store import Denied
 
 
@@ -48,10 +49,10 @@ class Admin(commands.Cog):
     )
     @ac.rename(log="kayıt_kanalı", protect="koruma", lobby="oda_girişi", disable_log="kayıt_kapat")
     @ac.describe(
-        log="Sadece yetkililerin gördüğü metin kanalı",
+        log="Özel hedefi olmayan olaylar için ortak kanal",
         protect="Spam ve reklam mesajlarını otomatik sil",
         lobby="Özel oda oluşturmak için girilecek ses kanalı",
-        disable_log="Kayıt gönderimini durdur",
+        disable_log="Tüm kayıt hedeflerini kaldır",
     )
     async def settings(
         self,
@@ -61,16 +62,10 @@ class Admin(commands.Cog):
         lobby: discord.VoiceChannel | None = None,
         disable_log: bool = False,
     ):
-        guild, _, roles = access(interaction, True)
+        guild, _, _ = access(interaction, True)
         store = interaction.client.store
-        if log and (
-            log.permissions_for(guild.default_role).view_channel
-            or not log.permissions_for(guild.me).send_messages
-            or not log.permissions_for(guild.me).embed_links
-        ):
-            raise Denied(
-                "Herkese kapalı, botun mesaj ve bağlantı önizlemesi gönderebildiği bir kanal seç."
-            )
+        if log and not usable(log, guild, store):
+            raise Denied("Botun yazabildiği, yalnızca yetkililere açık bir kanal seç.")
         if protect and not interaction.client.intents.message_content:
             raise Denied("Önce olay erişimini açıp botu yeniden başlat.")
         if disable_log or log:
@@ -79,17 +74,27 @@ class Admin(commands.Cog):
             store.put(guild.id, "lobby", lobby.id)
         if protect is not None:
             store.put(guild.id, "protect", int(protect))
-        await reply(
-            interaction,
-            "Sunucu ayarları",
-            f"Roller • {'Ayarlı' if roles else '/kurulum gerekli'}\nKayıt kanalı • {store.get(guild.id, 'log', 'Kapalı')}\nOda girişi • {store.get(guild.id, 'lobby', 'Kapalı')}\nKoruma • {'Açık' if store.get(guild.id, 'protect') == '1' else 'Kapalı'}\nAcil durum • {'Açık' if store.get(guild.id, 'emergency') else 'Kapalı'}",
+        if disable_log:
+            for kind in ROUTES:
+                store.put(guild.id, f"log:{kind}", None)
+        await interaction.response.send_message(
+            embed=dashboard(interaction.client, guild), view=SettingsView(), ephemeral=True
         )
+        if log or lobby or protect is not None:
+            await audit_event(
+                interaction.client, guild, "Kurucu sunucu ayarlarını güncelledi.", "bot"
+            )
 
     @ac.command(
         name="kilitle", description="Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."
     )
     async def lock(self, interaction):
         await set_lock(owner_channel(interaction), interaction.client.store, True)
+        await audit_event(
+            interaction.client,
+            interaction.guild,
+            f"{interaction.channel.mention} • Kanal kilitlendi",
+        )
         await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
 
     @ac.command(
@@ -97,6 +102,9 @@ class Admin(commands.Cog):
     )
     async def unlock(self, interaction):
         await set_lock(owner_channel(interaction), interaction.client.store, False)
+        await audit_event(
+            interaction.client, interaction.guild, f"{interaction.channel.mention} • Kilit açıldı"
+        )
         await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
 
     @ac.command(name="yavaşmod", description="Metin kanalının mesaj aralığını ayarlar.")
@@ -104,6 +112,9 @@ class Admin(commands.Cog):
     @ac.describe(seconds="Kapatmak için sıfır gir.")
     async def slowmode(self, interaction, seconds: ac.Range[int, 0, 21600]):
         await owner_channel(interaction).edit(slowmode_delay=seconds)
+        await audit_event(
+            interaction.client, interaction.guild, f"{interaction.channel.mention} • Yavaş mod"
+        )
         await reply(interaction, "Yavaş mod", f"{seconds} saniye")
 
     @ac.command(
@@ -125,6 +136,7 @@ class Admin(commands.Cog):
             interaction.client,
             interaction.guild,
             f"{channel.mention} • {len(deleted)} mesaj silindi.",
+            "message",
         )
 
     @ac.command(
@@ -136,6 +148,9 @@ class Admin(commands.Cog):
     async def emergency(self, interaction, enabled: bool):
         guild, _, _ = access(interaction, True)
         interaction.client.store.put(guild.id, "emergency", "1" if enabled else None)
+        await audit_event(
+            interaction.client, guild, "Acil durum açıldı." if enabled else "Acil durum kapatıldı."
+        )
         await reply(
             interaction,
             "Acil durum",

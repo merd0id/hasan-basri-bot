@@ -2,8 +2,9 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from core.permissions import access, safe_role
-from core.ui import audit_event, reply
+from core.audit import audit_event
+from core.permissions import access, configure_roles
+from core.ui import reply
 from database.store import Denied
 from services.moderation import ACTION_LABELS, STATUS_LABELS, perform
 
@@ -22,17 +23,20 @@ class Moderation(commands.Cog):
         self, interaction: discord.Interaction, moderator: discord.Role, member: discord.Role
     ):
         guild, _, _ = access(interaction, True)
-        safe_role(guild, moderator)
-        safe_role(guild, member)
-        if not guild.me.top_role > moderator > member:
-            raise Denied("Rol sırası yukarıdan aşağıya Bot > Moderatör > Üye olmalı.")
-        interaction.client.store.setup(guild.id, moderator.id, member.id)
-        await interaction.response.send_message("Roller kaydedildi.", ephemeral=True)
+        configure_roles(guild, interaction.client.store, moderator, member)
+        await reply(interaction, "Roller kaydedildi", f"{moderator.mention}  ·  {member.mention}")
 
     @ac.command(name="onayla", description="Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.")
     @ac.rename(member="üye")
     @ac.describe(member="Onaylanacak üye")
     async def approve(self, interaction: discord.Interaction, member: discord.Member):
+        if interaction.guild_id and interaction.client.store.get(
+            interaction.guild_id, "registration"
+        ):
+            access(interaction)
+            return await interaction.client.get_cog("Registration").resolve(
+                interaction, None, True, manual=member.id
+            )
         await perform(interaction, member, "approve", "Üye onayı")
 
     @ac.command(name="uyar", description="Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.")
@@ -90,7 +94,7 @@ class Moderation(commands.Cog):
             + discord.utils.escape_markdown(reason[:65])
             for case_id, actor, target, action, reason, created, status in rows
         ]
-        await interaction.response.send_message("\n".join(lines) or "Kayıt yok.", ephemeral=True)
+        await reply(interaction, "İşlem geçmişi", "\n\n".join(lines) or "Kayıt yok.")
 
     @ac.command(name="susturmakaldır", description="Üyenin iletişim kısıtlamasını kaldırır.")
     @ac.rename(member="üye", reason="sebep")
@@ -135,6 +139,7 @@ class Moderation(commands.Cog):
     async def revoke(self, interaction, case: ac.Range[int, 1]):
         guild, _, _ = access(interaction, True)
         interaction.client.store.revoke(guild.id, interaction.user.id, case)
+        await audit_event(interaction.client, guild, f"#{case} • Uyarı iptal edildi.")
         await reply(interaction, "Uyarı iptal edildi", f"#{case}")
 
     @ac.command(name="sicil", description="Üye için son sekiz işlem ve gerekçelerini gösterir.")
