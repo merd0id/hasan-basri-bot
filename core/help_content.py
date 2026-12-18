@@ -295,7 +295,10 @@ GUIDE = {
     "destekpuan": ("puan:5", "Talep kapandıktan sonra 1 ile 5 arasında puan seç."),
     "destekraporu": ("", "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir."),
     "bakiye": ("", "Harcama geçmişini görmek için /envanter kullan."),
-    "günlük": ("", "Bekleme son kullanımından itibaren hesaplanır."),
+    "günlük": (
+        "",
+        "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz.",
+    ),
     "çalış": ("", "Günlük ödülden ayrı olarak kullanabilirsin."),
     "transfer": ("üye:@Deniz miktar:25", "Göndermeden önce alıcıyı ve miktarı doğrula."),
     "zenginler": ("", "Kendi bakiyen için /bakiye kullan."),

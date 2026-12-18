@@ -78,6 +78,15 @@ def draw(db, guild, message, cancel=False, eligible=None):
         return result
 
 
+DAILY_SECONDS = 24 * 60 * 60
+
+
+class DailyCooldown(Denied):
+    def __init__(self, claimed_at):
+        self.available_at = claimed_at + DAILY_SECONDS
+        super().__init__("Günlük ödülünü zaten aldın.")
+
+
 def balance(db, guild, user, daily=False):
     with db:
         db.execute("INSERT OR IGNORE INTO wallet(guild,user) VALUES(?,?)", (guild, user))
@@ -85,11 +94,14 @@ def balance(db, guild, user, daily=False):
             daily
             and not db.execute(
                 """UPDATE wallet SET balance=balance+50,daily=unixepoch()
-              WHERE guild=? AND user=? AND (daily IS NULL OR daily<=unixepoch()-86400)""",
-                (guild, user),
+              WHERE guild=? AND user=? AND (daily IS NULL OR daily<=unixepoch()-?)""",
+                (guild, user, DAILY_SECONDS),
             ).rowcount
         ):
-            raise Denied("Günlük ödülünü 24 saatte bir alabilirsin.")
+            claimed_at = db.execute(
+                "SELECT daily FROM wallet WHERE guild=? AND user=?", (guild, user)
+            ).fetchone()[0]
+            raise DailyCooldown(claimed_at)
         if daily:
             record(db, guild, user, 50, "Günlük")
         return db.execute(

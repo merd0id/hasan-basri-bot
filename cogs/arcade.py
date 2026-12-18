@@ -13,7 +13,7 @@ from discord.ext import commands
 from cogs.hub import View, module
 from core.config import BOT_NAME
 from core.ui import reply
-from database.modules import balance, transfer
+from database.modules import DailyCooldown, balance, transfer
 from database.release import credit, purchase, record
 from database.store import Denied
 from services.cards import wallet_card
@@ -308,7 +308,15 @@ class Arcade(commands.Cog):
 
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
-        coins, *_ = balance(module(i, "games").db, i.guild_id, i.user.id, True)
+        try:
+            coins, *_ = balance(module(i, "games").db, i.guild_id, i.user.id, True)
+        except DailyCooldown as wait:
+            return await reply(
+                i,
+                "Günlük ödülünü zaten aldın",
+                f"**Sonraki 50 Basri Coin**  •  <t:{wait.available_at}:R>\n"
+                f"<t:{wait.available_at}:f> itibarıyla yeniden **/günlük** yazabilirsin.",
+            )
         await reply(i, "Günlük ödül", f"+50 Basri Coin • Bakiye {coins} Basri Coin")
 
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")

@@ -272,3 +272,28 @@ def test_birthday_only_once_and_counters(store):
         assert channel.send.await_args.args[0] == "Selam <@555>"
 
     asyncio.run(run())
+
+
+def test_daily_countdown(store, monkeypatch):
+    from cogs.arcade import Arcade
+
+    db = store.db
+    monkeypatch.setattr("cogs.arcade.module", lambda i, key: store)
+    i = Obj(
+        guild_id=1, user=Obj(id=2), response=Obj(is_done=lambda: False, send_message=AsyncMock())
+    )
+    balance(db, 1, 2, True)
+    db.execute("UPDATE wallet SET daily=unixepoch()-3600 WHERE guild=1 AND user=2")
+    db.commit()
+    due = db.execute("SELECT daily+86400 FROM wallet WHERE guild=1 AND user=2").fetchone()[0]
+    asyncio.run(Arcade.daily.callback(None, i))
+    sent = i.response.send_message.await_args.kwargs
+    assert sent["ephemeral"]
+    assert f"<t:{due}:R>" in sent["embed"].description
+    assert f"<t:{due}:f>" in sent["embed"].description
+    assert balance(db, 1, 2)[0] == 50
+    assert (
+        db.execute("SELECT daily FROM wallet WHERE guild=1 AND user=2").fetchone()[0] == due - 86400
+    )
+    db.execute("UPDATE wallet SET daily=unixepoch()-86400 WHERE guild=1 AND user=2")
+    assert balance(db, 1, 2, True)[0] == 100
