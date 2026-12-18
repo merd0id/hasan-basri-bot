@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 BOT_NAME = "Hasan Basri Bot"
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 
 def settings():

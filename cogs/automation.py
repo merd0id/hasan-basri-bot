@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+import os
 import secrets
 import shutil
 import time
@@ -23,6 +24,16 @@ from services.cards import birthday_card
 from services.ranking import LOCAL, Score, level
 
 logger = logging.getLogger(__name__)
+
+
+def active_title(g):
+    if not g.chunked:
+        return None
+    humans = [m for m in g.members if not m.bot]
+    active = sum(
+        m.status in (discord.Status.online, discord.Status.idle, discord.Status.dnd) for m in humans
+    )
+    return f"Aktif Üye: {active} / {len(humans)}"
 
 
 def validate(store, g, role):
@@ -297,12 +308,16 @@ class Automation(commands.Cog):
             "meşgul",
             "boşta",
             "aktif",
+            "aktif-toplam",
             "kaldır",
         ],
         rol: discord.Role | None = None,
     ):
         access(i, True)
-        if tür in ("çevrimiçi", "meşgul", "boşta", "aktif") and not self.bot.intents.presences:
+        if (
+            tür in ("çevrimiçi", "meşgul", "boşta", "aktif", "aktif-toplam")
+            and not self.bot.intents.presences
+        ):
             raise Denied("Önce Presence Intent ve ENABLE_PRESENCES=1 etkinleştirilmeli.")
         if tür == "rol" and not rol:
             raise Denied("Rol seç.")
@@ -311,7 +326,14 @@ class Automation(commands.Cog):
             f"counter:{kanal.id}",
             None if tür == "kaldır" else f"{tür}:{rol.id if rol else 0}",
         )
-        await reply(i, "Sayaç", f"{kanal.mention} • {tür} • Güncelleme aralığı 10 dakika.")
+        if tür == "aktif-toplam":
+            await i.response.defer(ephemeral=True)
+            await self.active_counter(i.guild)
+        await reply(
+            i,
+            "Sayaç",
+            f"{kanal.mention} • {tür} • Güncelleme aralığı {5 if tür == 'aktif-toplam' else 10} dakika.",
+        )
 
     @ac.command(name="kart", description="Seviye kartının renk temasını seçer.")
     @ac.describe(tema="Kartın arka planı ve XP rengi")
@@ -374,11 +396,38 @@ class Automation(commands.Cog):
                     "DELETE FROM timed_roles WHERE guild=? AND user=? AND role=?", (g.id, uid, rid)
                 )
 
+    async def active_counter(self, g):
+        if not enabled(self.s, g.id, "counter") or not self.bot.intents.presences:
+            return
+        raw = os.getenv("ACTIVE_MEMBER_CHANNEL", "")
+        if raw.isdecimal() and isinstance(g.get_channel(int(raw)), discord.VoiceChannel):
+            marker = f"active_configured:{int(raw)}"
+            if not self.s.get(g.id, marker):
+                with self.db:
+                    self.db.executemany(
+                        "INSERT OR REPLACE INTO preferences VALUES(?,?,?)",
+                        [(g.id, f"counter:{int(raw)}", "aktif-toplam:0"), (g.id, marker, "1")],
+                    )
+        rows = self.db.execute(
+            "SELECT key FROM preferences WHERE guild=? AND key GLOB 'counter:*' AND value='aktif-toplam:0'",
+            (g.id,),
+        ).fetchall()
+        if not rows:
+            return
+        title = active_title(g)
+        if title is None:
+            return
+        for (key,) in rows:
+            channel = g.get_channel(int(key.split(":")[1]))
+            if isinstance(channel, discord.VoiceChannel) and channel.name != title:
+                await channel.edit(name=title, reason="Aktif üye sayacı")
+
     async def counters(self, g):
         if not enabled(self.s, g.id, "counter"):
             return
         rows = self.db.execute(
-            "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'counter:%'", (g.id,)
+            "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'counter:%' AND value!='aktif-toplam:0'",
+            (g.id,),
         ).fetchall()
         if not rows:
             return
@@ -541,7 +590,7 @@ class Automation(commands.Cog):
                 continue
             jobs = [self.expire]
             if self.tick.current_loop % 5 == 0:
-                jobs.extend([self.coins, self.invites])
+                jobs.extend([self.active_counter, self.coins, self.invites])
                 jobs.append(self.members)
             if self.tick.current_loop % 10 == 0:
                 jobs.extend([self.counters, self.storage])

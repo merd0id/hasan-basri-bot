@@ -99,6 +99,10 @@ rollback() {
     fi
     exit 1
 }
+if [[ $# -gt 0 ]]; then
+    [[ $# == 2 && $1 == --active-channel && $2 =~ ^[0-9]{16,19}$ ]] || exit 2
+    (umask 077; printf 'ENABLE_PRESENCES=1\nACTIVE_MEMBER_CHANNEL=%s\n' "$2" > "$config/counter.env")
+fi
 trap rollback ERR
 activate "$release"
 ready

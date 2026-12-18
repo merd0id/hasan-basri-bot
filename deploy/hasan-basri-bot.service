@@ -11,6 +11,7 @@ LogNamespace=hasan-basri
 Group=discordbot
 WorkingDirectory=/opt/hasan-basri-bot/current
 EnvironmentFile=/etc/hasan-basri-bot/bot.env
+EnvironmentFile=-/etc/hasan-basri-bot/counter.env
 Environment=BOT_DATA_DIR=/var/lib/hasan-basri-bot
 ExecStart=/opt/hasan-basri-bot/current/.venv/bin/python -Bu main.py
 Restart=always

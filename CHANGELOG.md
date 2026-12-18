@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## v1.0.1
+
+- Aktif ve toplam insan üye sayısını aynı ses kanalında gösteren beş dakikalık sayaç eklendi.
+
 ## v1.0.0 – 18 Aralık 2026
 
 - 85 komut. Kayıt kurulumu, platform seçimi, özel oda paneli ve denetim limitlerine bağlı acil durum eklendi.

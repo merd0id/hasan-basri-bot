@@ -1,4 +1,4 @@
-# Hasan Basri Bot v1.0.0
+# Hasan Basri Bot v1.0.1
 
 [Topluluk sistemleri ve kurulum rehberi](TOPLULUK.md)
 

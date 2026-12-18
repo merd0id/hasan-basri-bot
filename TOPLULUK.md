@@ -35,6 +35,18 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 - Destek ve çekilişler yaklaşık 20 saniyede bir kontrol edilir. Discord erişim hatalarında günlükleri incele. Kayıtları yedeklemeden veritabanını değiştirme. Güncelleme yeni tablolar ve rank_daily.adjustment sütununu ekler. Mevcut XP geçmişi korunur.
 - Çekiliş, destek ve rol paneli bileşenleri yeniden başlatmada kaydedilir. Yönetim ekranını tekrar açmak için /panel kullan. Yönetim ayarları, kural eşikleri ve bakiyeler sunucuya özeldir.
 
+## Aktif ve toplam üye sayacı
+
+`/sayaç` komutunda ses kanalını ve `aktif-toplam` türünü seç. Botlar sayılmaz.
+Çevrimiçi, meşgul ve boşta üyeler aktif kabul edilir. Çevrimdışı veya görünmez
+üyeler yalnızca toplama katılır. Ad örneği `Aktif Üye: 12 / 63`.
+Tam üye listesi hazır olduğunda kontrol başlar ve beş dakikada bir yinelenir.
+Ad değişmemişse Discord'a yazılmaz. Botun Kanalları Yönet izni olmalı.
+Presence Intent ile üye olaylarını etkinleştir. İlk kurulumda
+`sudo bash deploy/install.sh --active-channel KANAL_KİMLİĞİ` kullanılabilir.
+Bu seçenek sunucuda ayrı bir counter.env dosyası oluşturur.
+`/sayaç` ile kaldırılan sayaç yeniden başlatmada açılmaz.
+
 ## 1.0.0 kullanım örnekleri
 
 - **Yönetim** — `/panel` komut önizlemesi, özel log kanalına test kaydı, anahtar sıfırlama ve yenileme sunar. Sıfırlama modülü yeniden açar. Eski ayarlar ve üye verileri korunur.
