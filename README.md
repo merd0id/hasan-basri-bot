@@ -131,7 +131,7 @@ Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının ge�
 | Komut örneği | Kim kullanabilir? | Sonuç |
 | --- | --- | --- |
 | `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
-| `/oyun tür:zar` | Oyunlar açıkken herkes | Tek veya çift seç. Giriş 5 Basri Coin, doğru tahminin ödülü 10. Animasyon için botun Dosya Ekle izni gerekir. |
+| `/oyun tür:zar tahmin:tek` | Oyunlar açıkken herkes | Tek veya çift seç. Giriş 5 Basri Coin, doğru tahminin ödülü 10. Animasyon için botun Dosya Ekle izni gerekir. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
 | `/oyuncuara oyun:Valorant kişi:5` | Herkes | Beş kişilik ekip ilanı açar. |
 | `/sıralama dönem:Hafta ölçüt:Ses süresi` | Herkes | Haftalık ses sıralamasını ve yerini gösterir. |
@@ -140,6 +140,14 @@ Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının ge�
 | `/sicil üye:@Deniz` | Moderatör veya kurucu | Son sekiz işlemi gerekçeleriyle gösterir. |
 | `/etkinlik başlık:Oyun gecesi dakika:60` | Moderatör veya kurucu | Bir saat sonra başlayacak etkinliği duyurur. |
 | `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
+
+### Basri Coin cüzdanı
+
+`/bakiye` kişisel kartını gösterir. Aşağıdaki tutar ve oyun istatistikleri örnektir.
+
+<img src="docs/assets/basri-coin.png" width="560" alt="Basri Coin cüzdanı. 12.450 Basri Coin, 126 oyun, 79 galibiyet ve yüzde 63 kazanma oranı.">
+
+Zar atmak için `/oyun` komutunda **tür** olarak **zar**, **tahmin** olarak **tek** veya **çift** seç. Tahmin girmezsen ücret alınmaz. Görseller için botun ilgili kanalda **Dosya Ekle** izni olmalı. Animasyonu oynatmayan istemcilerde de sonuç yazıyla gösterilir.
 
 ## Sorun giderme
 

@@ -20,6 +20,9 @@ def font(size, bold=True):
         for path in (Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/dejavu")):
             if (path / name).exists():
                 return ImageFont.truetype(str(path / name), size)
+    mac = Path("/System/Library/Fonts/Supplemental") / ("Arial Bold.ttf" if bold else "Arial.ttf")
+    if mac.exists():
+        return ImageFont.truetype(str(mac), size)
     return ImageFont.load_default(size=size)
 
 
@@ -143,3 +146,65 @@ def birthday_card(name):
     image.save(output, "PNG")
     output.seek(0)
     return output
+
+
+def wallet_card(coins, total, wins):
+    """Draw the private wallet without saving account data on disk."""
+    from math import cos, pi, sin
+
+    image = Image.new("RGB", (1000, 442), "#121127")
+    d = ImageDraw.Draw(image)
+    for x in range(1000):
+        t = x / 999
+        d.line((x, 0, x, 441), fill=(22 + int(46 * t), 20 + int(13 * t), 48 + int(64 * t)))
+    for r in range(140, 450, 24):
+        d.ellipse((809 - r, 110 - r, 809 + r, 110 + r), outline="#493578", width=2)
+
+    def label(pos, text, size, color=WHITE, width=490):
+        while size > 14 and d.textlength(text, font=font(size)) > width:
+            size -= 2
+        d.text(pos, text, font=font(size), anchor="lt", fill=color)
+
+    gold = "#FFDA88"
+    d.rounded_rectangle((45, 40, 59, 59), 5, fill=gold)
+    label((74, 41), "HASAN BASRİ    /    CÜZDAN", 21, "#D3C9FF")
+    label((42, 95), f"{coins:,}".replace(",", "."), 91, width=620)
+    label((47, 208), "Basri Coin", 35, gold)
+    for r, dy, color in [
+        (100, 10, "#A66025"),
+        (100, 0, "#FFE7A3"),
+        (94, 0, "#F0A73E"),
+        (82, 0, "#A85D24"),
+        (79, 1, "#FFD074"),
+    ]:
+        d.ellipse((810 - r, 137 + dy - r, 810 + r, 137 + dy + r), fill=color)
+    for k in range(48):
+        a = k * pi / 24
+        d.line([(810 + r * cos(a), 137 + r * sin(a)) for r in (85, 91)], fill="#FFE5A5", width=3)
+    for dy, color in [(4, "#FFE8A9"), (0, "#844115")]:
+        d.text((810, 133 + dy), "B", font=font(106), anchor="mm", fill=color)
+    for x, y, r in [(694, 66, 14), (921, 208, 10), (936, 78, 6)]:
+        d.polygon(
+            [
+                (
+                    x + cos(k * pi / 4) * r * (1 if k % 2 == 0 else 0.32),
+                    y + sin(k * pi / 4) * r * (1 if k % 2 == 0 else 0.32),
+                )
+                for k in range(8)
+            ],
+            fill=gold,
+        )
+    d.rounded_rectangle((30, 282, 970, 413), radius=25, fill="#191632", outline="#574681", width=2)
+    for x in (336, 642):
+        d.line((x, 314, x, 381), fill="#453C65", width=2)
+    for x, key, value in [
+        (60, "Oynanan oyun", str(total)),
+        (370, "Galibiyet", str(wins)),
+        (677, "Kazanma oranı", f"%{wins * 100 / total:.0f}" if total else "—"),
+    ]:
+        label((x, 308), key, 23, "#BFB5DE")
+        label((x, 348), value, 38, width=245)
+    buf = BytesIO()
+    image.save(buf, format="PNG")
+    buf.seek(0)
+    return buf

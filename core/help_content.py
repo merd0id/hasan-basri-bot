@@ -306,9 +306,9 @@ GUIDE = {
     ),
     "envanter": ("", "Satın aldığın temayı ve bakiye hareketini buradan doğrula."),
     "oyun": (
-        "tür:zar",
+        "tür:zar tahmin:tek",
         (
-            "Zarda tek veya çift seç. Tek sayılar 1, 3 ve 5. Çift sayılar 2, 4 ve 6. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
+            "Zar için tahmin alanında tek veya çift seç. Tek sayılar 1, 3 ve 5. Çift sayılar 2, 4 ve 6. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
             "erer."
         ),
     ),

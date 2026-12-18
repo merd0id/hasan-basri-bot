@@ -1,4 +1,4 @@
-"""Build the six non-looping Discord dice clips offline with Pillow."""
+"""Build the looping dice clips and matching result images offline with Pillow."""
 
 from math import cos, pi, sin
 from pathlib import Path
@@ -108,10 +108,12 @@ if __name__ == "__main__":
     bg = backdrop()
     for face in range(1, 7):
         frames = [frame(bg, face, i / 32) for i in range(33)]
+        frames[-1].save(OUT / f"die-{face}.png")
         frames[0].save(
             OUT / f"die-{face}.gif",
             save_all=True,
             append_images=frames[1:],
             duration=50,
             disposal=1,
+            loop=0,
         )

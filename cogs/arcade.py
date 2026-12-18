@@ -16,6 +16,7 @@ from core.ui import reply
 from database.modules import balance, transfer
 from database.release import credit, purchase, record
 from database.store import Denied
+from services.cards import wallet_card
 
 WORDS = (
     "gezegen",
@@ -230,37 +231,50 @@ async def show_game(i, db, turn, *, update=False):
     card = game_card(turn, coins)
     view = game_view(db, i) if turn.won is None else None
 
-    async def send(embed, file=None):
+    if not turn.face:
         if update:
-            await i.response.edit_message(
-                embed=embed, view=view, attachments=[file] if file else []
-            )
+            await i.response.edit_message(embed=card, view=view)
         else:
-            await i.response.send_message(
-                embed=embed, view=view, ephemeral=True, **({"file": file} if file else {})
-            )
-
-    if turn.face and i.app_permissions.attach_files:
-        path = DICE / f"die-{turn.face}.gif"
-        rolling = discord.Embed(title="🎲  Zar dönüyor…", color=0x9574FA)
-        url = "attachment://zar.gif"
-        rolling.set_image(url=url)
-        try:
-            with closing(
-                discord.File(path, filename="zar.gif", description=f"Zar {turn.face} geliyor")
-            ) as file:
-                await send(rolling, file)
-        except (OSError, discord.Forbidden):
-            if i.response.is_done():
-                await i.followup.send(embed=card, ephemeral=True)
-            else:
-                await send(card)
-            return
-        await asyncio.sleep(1.7)
-        card.set_image(url=url)
-        await i.edit_original_response(embed=card)
+            await i.response.send_message(embed=card, view=view, ephemeral=True)
         return
-    await send(card)
+
+    # The transaction is already complete. Never replay it on a failed upload.
+    if update:
+        await i.response.defer()
+    else:
+        await i.response.defer(ephemeral=True, thinking=True)
+    await roll_animation(i, turn.face, card)
+
+
+async def roll_animation(i, face, card):
+    async def frame(embed, extension):
+        path = DICE / f"die-{face}.{extension}"
+        filename = f"zar-{face}.{extension}"
+        if i.app_permissions.attach_files and path.is_file():
+            with closing(discord.File(path, filename=filename)) as file:
+                embed.set_image(url=f"attachment://{filename}")
+                await i.edit_original_response(
+                    content=None, embed=embed, view=None, attachments=[file]
+                )
+        else:
+            await i.edit_original_response(content=None, embed=embed, view=None, attachments=[])
+
+    try:
+        rolling = discord.Embed(
+            title="🎲  Zar dönüyor…", description="⚁   ·   ·   ·   ·", color=0x9574FA
+        )
+        await frame(rolling, "gif")
+        # Update only text so the client keeps the same GIF, even on slow links.
+        await asyncio.sleep(1.35)
+        await i.edit_original_response(content="·   ·   🎲   ·   ·    Zar yavaşlıyor…")
+        await asyncio.sleep(1.45)
+        await frame(card, "png")
+    except (OSError, discord.HTTPException):
+        card.set_image(url=None)
+        try:
+            await i.edit_original_response(content=None, embed=card, view=None, attachments=[])
+        except discord.HTTPException:
+            await i.followup.send(embed=card, ephemeral=True)
 
 
 class Arcade(commands.Cog):
@@ -270,21 +284,32 @@ class Arcade(commands.Cog):
     )
     async def wallet(self, i):
         coins, total, wins = balance(module(i, "games").db, i.guild_id, i.user.id)
-        card = discord.Embed(
-            title="🪙  Cüzdan",
-            description=f"**{coins:,} Basri Coin**".replace(",", "."),
-            color=0xECA936,
-        )
-        card.add_field(name="Oynanan", value=str(total))
-        card.add_field(name="Galibiyet", value=str(wins))
-        card.add_field(name="Kazanma oranı", value=f"%{100 * wins / total:.0f}" if total else "—")
+        rate = f"%{100 * wins / total:.0f}" if total else "—"
+        amount = f"{coins:,}".replace(",", ".")
+        summary = f"{amount} Basri Coin • {total} oyun • {wins} galibiyet • Kazanma oranı {rate}"
+        card = discord.Embed(color=0xF3B64A)
+        card.set_author(name=i.user.display_name, icon_url=str(i.user.display_avatar))
         card.set_footer(text="/günlük  •  Ödül al     /market  •  Temaları keşfet")
-        await i.response.send_message(embed=card, ephemeral=True)
+        await i.response.defer(ephemeral=True, thinking=True)
+        if i.app_permissions.attach_files:
+            try:
+                buf = await asyncio.to_thread(wallet_card, coins, total, wins)
+                with closing(
+                    discord.File(buf, filename="basri-coin.png", description=summary)
+                ) as file:
+                    card.set_image(url="attachment://basri-coin.png")
+                    await i.edit_original_response(embed=card, attachments=[file])
+                return
+            except (OSError, discord.HTTPException):
+                card.set_image(url=None)
+        card.title = "🪙  Basri Coin"
+        card.description = summary
+        await i.edit_original_response(embed=card, attachments=[])
 
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
         coins, *_ = balance(module(i, "games").db, i.guild_id, i.user.id, True)
-        await reply(i, "Günlük ödül", f"+50 • Bakiye {coins}")
+        await reply(i, "Günlük ödül", f"+50 Basri Coin • Bakiye {coins} Basri Coin")
 
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")
     @ac.describe(üye="İşlem yapılacak sunucu üyesi", miktar="Gönderilecek Basri Coin miktarı")
@@ -311,12 +336,21 @@ class Arcade(commands.Cog):
         name="oyun",
         description="Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.",
     )
-    @ac.describe(tür="Uygulanacak seçenek")
+    @ac.describe(tür="Oyun seç", tahmin="Zar için zorunlu • Tek mi çift mi?")
     async def start(
-        self, i, tür: Literal["zar", "mayın", "asmaca", "kelime", "taş-kağıt-makas", "para"]
+        self,
+        i,
+        tür: Literal["zar", "mayın", "asmaca", "kelime", "taş-kağıt-makas", "para"],
+        tahmin: Literal["tek", "çift"] | None = None,
     ):
         db = module(i, "games").db
-        await show_game(i, db, play(db, i.guild_id, i.user.id, tür))
+        if tür == "zar" and tahmin not in ("tek", "çift"):
+            raise Denied(
+                "Tek mi çift mi? Komutta tahmin alanını seç. Örnek • `/oyun tür:zar tahmin:tek`. Bakiyen değişmedi."
+            )
+        if tür != "zar" and tahmin is not None:
+            raise Denied("Tahmin alanı yalnızca zar oyununda kullanılır.")
+        await show_game(i, db, play(db, i.guild_id, i.user.id, tür, text=tahmin or ""))
 
     @ac.command(
         name="hamle", description="Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."
@@ -347,7 +381,7 @@ class Arcade(commands.Cog):
         module(i, "games")
         await reply(
             i,
-            "Kozmetik market",
+            "Basri Coin • Kozmetik market",
             "Kutup • 50\nLav • 75\nGalaksi • 100\n/satınal ile aç, /kart ile kullan.",
         )
 

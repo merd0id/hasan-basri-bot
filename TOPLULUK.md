@@ -26,7 +26,7 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 | Doğum günü | `/doğumgünü` ile gün ve ay kaydet. `/kutlama` ile kanal, {üye} içeren metin ve geçici rol ayarla. `/takvim` sıradaki 15 kutlamayı gösterir. |
 | Koruma | Önce `/ayarlar koruma:True`, ardından `/filtre` ile emoji, büyük harf, bağlantı ve ek filtre muafiyetini ayarla. `/güvenlik` kanal, rol, emoji, webhook, yasaklama, atma ve bot ekleme hareketlerinde 60 saniyelik yetkili limitini izler. Aşımda uyarı gönderir. Otomatik yetki kaldırma veya Discord işlemini geri alma uygulanmaz. |
 | Tag | `/tag` kullanıcı adında büyük/küçük harfe bakmadan metin arar. `/taglılar` eşleşmeleri listeler. Discord sunucu rozeti bu kurala dahil değildir. |
-| Ekonomi | `/günlük` 24 saatte 50 sanal Basri Coin verir. `/bakiye`, `/transfer`, `/zenginler` sunucuya özeldir. `/oyun` ile zar (tek/çift), mayın, asmaca, kelime, taş-kağıt-makas veya para (yazı/tura) seç. Giriş 5, kazanma ödülü 10. `/hamle` ile oyna, boş bırakarak durumu gör, bırak yazarak çık. 15 dakika hareketsizlikte oyun sona erer. Gerçek paraya dönüşüm yoktur. |
+| Ekonomi | `/günlük` 24 saatte 50 sanal Basri Coin verir. `/bakiye`, `/transfer`, `/zenginler` sunucuya özeldir. `/oyun` ile zar (`/oyun tür:zar tahmin:çift`), mayın, asmaca, kelime, taş-kağıt-makas veya para (yazı/tura) seç. Giriş 5, kazanma ödülü 10. `/hamle` ile oyna, boş bırakarak durumu gör, bırak yazarak çık. 15 dakika hareketsizlikte oyun sona erer. Gerçek paraya dönüşüm yoktur. |
 
 ## Veri ve izinler
 

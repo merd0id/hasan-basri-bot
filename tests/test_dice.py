@@ -5,9 +5,10 @@ from unittest.mock import AsyncMock
 import pytest
 from PIL import Image
 
-from cogs.arcade import DICE, play, show_game
+from cogs.arcade import DICE, Arcade, play, show_game
 from database.modules import balance
 from database.store import Denied, Store
+from services.cards import wallet_card
 
 
 @pytest.mark.parametrize("face", range(1, 7))
@@ -46,16 +47,16 @@ def test_dice_delivery(monkeypatch, update, files):
         )
         monkeypatch.setattr("cogs.arcade.asyncio.sleep", AsyncMock())
         await show_game(i, db, turn, update=update)
-        first = (i.response.edit_message if update else i.response.send_message).call_args.kwargs
-        assert first["view"] is None
+        i.response.defer.assert_awaited_once()
+        first, middle, last = i.edit_original_response.await_args_list
+        assert "yavaşlıyor" in middle.kwargs["content"]
+        assert first.kwargs["view"] is None
         if files:
-            gif = first["attachments"][0] if update else first["file"]
-            assert gif.fp.name == str(DICE / f"die-{turn.face}.gif")
-            final = i.edit_original_response.call_args.kwargs["embed"]
+            assert first.kwargs["attachments"][0].fp.name == str(DICE / f"die-{turn.face}.gif")
+            assert last.kwargs["attachments"][0].fp.name == str(DICE / f"die-{turn.face}.png")
         else:
-            i.edit_original_response.assert_not_called()
-            final = first["embed"]
-        assert f"Zar {turn.face} geldi" in final.description
+            assert not first.kwargs["attachments"] and not last.kwargs["attachments"]
+        assert f"Zar {turn.face} geldi" in last.kwargs["embed"].description
         db.close()
 
     asyncio.run(exercise())
@@ -64,6 +65,60 @@ def test_dice_delivery(monkeypatch, update, files):
 def test_assets():
     for face in range(1, 7):
         with Image.open(DICE / f"die-{face}.gif") as clip:
-            assert clip.n_frames == 33 and "loop" not in clip.info
+            assert clip.n_frames == 33 and clip.info["loop"] == 0
             clip.seek(32)
             assert clip.size == (480, 240)
+            with Image.open(DICE / f"die-{face}.png") as still:
+                assert still.convert("RGB").tobytes() == clip.convert("RGB").tobytes()
+
+
+def test_inline_guess(monkeypatch):
+    async def exercise():
+        store = Store(":memory:")
+        db = store.db
+        balance(db, 1, 2, True)
+        monkeypatch.setattr("cogs.arcade.module", lambda i, key: store)
+        monkeypatch.setattr("cogs.arcade.secrets.randbelow", lambda n: 3)
+        send = AsyncMock()
+        monkeypatch.setattr("cogs.arcade.show_game", send)
+        i = Obj(guild_id=1, user=Obj(id=2))
+        for kind, pick in [("zar", None), ("para", "tek")]:
+            with pytest.raises(Denied):
+                await Arcade.start.callback(None, i, kind, pick)
+        assert balance(db, 1, 2) == (50, 0, 0)
+        await Arcade.start.callback(None, i, "zar", "çift")
+        assert send.await_args.args[2].face == 4
+        assert balance(db, 1, 2) == (55, 1, 1)
+        assert not db.execute("SELECT 1 FROM games").fetchone()
+        db.close()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("amount,games,wins", [(0, 0, 0), (1234567890123456789, 200, 199)])
+def test_wallet_image(amount, games, wins):
+    with Image.open(wallet_card(amount, games, wins)) as card:
+        assert card.size == (1000, 442)
+        card.verify()
+
+
+def test_upload_failure(monkeypatch):
+    async def exercise():
+        db = Store(":memory:").db
+        balance(db, 1, 2, True)
+        turn = play(db, 1, 2, "zar", "tek")
+        i = Obj(
+            guild_id=1,
+            user=Obj(id=2),
+            response=AsyncMock(),
+            edit_original_response=AsyncMock(side_effect=[OSError(), None]),
+            app_permissions=Obj(attach_files=True),
+        )
+        await show_game(i, db, turn)
+        final = i.edit_original_response.await_args.kwargs
+        assert not final["attachments"]
+        assert str(turn.face) in final["embed"].description
+        assert balance(db, 1, 2)[1] == 1
+        db.close()
+
+    asyncio.run(exercise())
