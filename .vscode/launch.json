@@ -1,0 +1,11 @@
+{
+  "version": "0.2.0",
+  "configurations": [{
+    "name": "Discord Bot",
+    "type": "debugpy",
+    "request": "launch",
+    "python": "${workspaceFolder}/.runtime/Scripts/python.exe",
+    "program": "${workspaceFolder}/main.py",
+    "console": "integratedTerminal"
+  }]
+}

@@ -1,0 +1,10 @@
+{
+  "version": "2.0.0",
+  "tasks": [{
+    "label": "Ortamı kur ve test et",
+    "type": "shell",
+    "command": ".\\kontrol.bat",
+    "group": {"kind": "build", "isDefault": true},
+    "problemMatcher": []
+  }]
+}

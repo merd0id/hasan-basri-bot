@@ -1,0 +1,17 @@
+.venv/
+.runtime/
+.python/
+.uv-cache/
+.env
+*.sqlite3*
+__pycache__/
+
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+*.log
+data/
+.tools/
+.legacy-venv/
+.cache/
