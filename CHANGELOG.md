@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## v0.6.0 – 18 Aralık 2026
+
+- 13 sistem için kurucu paneli, 30 yeni komut ve kalıcı Discord bileşenleri eklendi.
+- Destek, çekiliş, oyun, davet ve rol işlemleri için SQLite kayıtları eklendi.
+- Yeni mesajların XP değeri önceki puanları değiştirmeden ayarlanabiliyor.
+- [Kurulum, yetkiler ve saklama süreleri](TOPLULUK.md) belgelendi.
+
 ## v0.5.1 – 18 Aralık 2026
 
 - macOS için baslat.command eklendi. İlk çalıştırmada eksik ayar dosyası oluşturulur. Mevcut ayarlar korunur.

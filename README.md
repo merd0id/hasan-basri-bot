@@ -1,4 +1,6 @@
-# Hasan Basri Bot v0.5.1
+# Hasan Basri Bot v0.6.0
+
+[Topluluk sistemleri ve kurulum rehberi](TOPLULUK.md)
 
 [Sürüm geçmişi](CHANGELOG.md)
 
