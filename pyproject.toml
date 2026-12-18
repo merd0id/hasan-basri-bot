@@ -1,6 +1,6 @@
 [project]
 name = "discord-moderation-bot"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.13,<3.14"
 dependencies = ["discord.py==2.7.1", "python-dotenv==1.2.4"]
 
@@ -9,6 +9,8 @@ dev = ["pytest>=8", "ruff>=0.11"]
 
 [tool.ruff]
 line-length = 100
+extend-exclude = [".legacy-venv", ".runtime", ".python", ".tools", ".uv-cache"]
 
 [tool.pytest.ini_options]
-testpaths = ["."]
+testpaths = ["tests"]
+addopts = "-p no:cacheprovider"

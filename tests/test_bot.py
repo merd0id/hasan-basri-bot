@@ -1,3 +1,4 @@
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,8 +7,9 @@ from unittest.mock import Mock, patch
 
 import discord
 
-import main
-from storage import Denied, Store
+from core import permissions as main
+from core.bot import create_bot
+from database.store import Denied, Store
 
 
 class Tests(unittest.TestCase):
@@ -17,8 +19,7 @@ class Tests(unittest.TestCase):
         self.db.setup(1, 5, 2)
         self.g = Obj(id=1, owner_id=10, me=Obj(top_role=9), get_role=lambda r: r)
         self.i = Obj(guild=self.g, user=Obj(id=11, get_role=lambda r: r == 5))
-        main.allowed = {1}
-        main.db = self.db
+        self.i.client = Obj(allowed={1}, store=self.db)
 
     def test_access(self):
         self.assertFalse(main.access(self.i)[1])
@@ -73,10 +74,10 @@ class Tests(unittest.TestCase):
 
     def test_daily(self):
         for t in [1000, 2000]:
-            with patch("storage.time.time", return_value=t):
+            with patch("database.store.time.time", return_value=t):
                 for _ in range(3):
                     self.db.reserve(1, 11, 20, "kick", "test")
-        with patch("storage.time.time", return_value=3000), self.assertRaises(Denied):
+        with patch("database.store.time.time", return_value=3000), self.assertRaises(Denied):
             self.db.reserve(1, 11, 20, "kick", "test")
 
     def test_discord_language(self):
@@ -89,10 +90,12 @@ class Tests(unittest.TestCase):
             "yasakla": {"member": "üye", "reason": "sebep"},
             "geçmiş": {"member_id": "üye_kimliği"},
         }
-        commands = main.tree.get_commands()
+        bot = create_bot(self.db, {1})
+        asyncio.run(bot.load_modules())
+        commands = [command for command in bot.tree.get_commands() if command.name in expected]
         self.assertEqual({command.name for command in commands}, set(expected))
         for command in commands:
-            data = command.to_dict(main.tree)
+            data = command.to_dict(bot.tree)
             self.assertEqual(
                 {param.name: param.display_name for param in command.parameters},
                 expected[data["name"]],

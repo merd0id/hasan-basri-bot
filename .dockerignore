@@ -1,5 +1,8 @@
 *
 !main.py
-!storage.py
+!core/
+!cogs/
+!services/
+!database/
 !pyproject.toml
 !uv.lock

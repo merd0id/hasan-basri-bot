@@ -15,6 +15,8 @@ class Store:
             CREATE TABLE IF NOT EXISTS cases(
                 id INTEGER PRIMARY KEY, guild INTEGER, actor INTEGER,
                 target INTEGER, action TEXT, reason TEXT, created REAL, status TEXT);
+            CREATE TABLE IF NOT EXISTS preferences(guild INTEGER,key TEXT,value TEXT,PRIMARY KEY(guild,key));
+            CREATE TABLE IF NOT EXISTS expiry(id INTEGER PRIMARY KEY,until REAL);
             CREATE INDEX IF NOT EXISTS recent ON cases(guild, created);
         """)
 
@@ -88,4 +90,52 @@ class Store:
             WHERE guild=? AND (? IS NULL OR target=?) ORDER BY id DESC LIMIT 8
         """,
             (guild, target, target),
+        ).fetchall()
+
+    def get(self, guild, key, default=None):
+        row = self.db.execute(
+            "SELECT value FROM preferences WHERE guild=? AND key=?", (guild, key)
+        ).fetchone()
+        return row[0] if row else default
+
+    def put(self, guild, key, value):
+        with self.db:
+            if value is None:
+                self.db.execute("DELETE FROM preferences WHERE guild=? AND key=?", (guild, key))
+            else:
+                self.db.execute(
+                    "INSERT OR REPLACE INTO preferences VALUES(?,?,?)", (guild, key, str(value))
+                )
+
+    def expire(self, case, minutes):
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO expiry VALUES(?,?)", (case, time.time() + 60 * minutes)
+            )
+
+    def revoke(self, guild, actor, case):
+        with self.db:
+            row = self.db.execute(
+                "UPDATE cases SET status='revoked' WHERE guild=? AND id=? AND action='warn' AND status='completed' RETURNING target",
+                (guild, case),
+            ).fetchone()
+            if not row:
+                raise Denied("Aktif uyarı bulunamadı.")
+            self.db.execute(
+                "INSERT INTO cases VALUES(NULL,?,?,?,?,?,?,'completed')",
+                (guild, actor, row[0], "revoke", f"Uyarı #{case}", time.time()),
+            )
+
+    def penalties(self, guild):
+        return self.db.execute(
+            """
+            SELECT id,target,action FROM cases c WHERE guild=? AND status='completed'
+            AND (action='warn' OR (action IN ('ban','timeout')
+            AND (action='ban' OR EXISTS(SELECT 1 FROM expiry WHERE id=c.id AND until>?))
+            AND NOT EXISTS(SELECT 1 FROM cases n WHERE n.guild=c.guild AND n.target=c.target
+            AND n.id>c.id AND n.status='completed' AND
+            ((c.action='ban' AND n.action='unban') OR
+            (c.action='timeout' AND n.action IN ('timeout','untimeout','kick','ban'))))))
+            ORDER BY id DESC LIMIT 20""",
+            (guild, time.time()),
         ).fetchall()

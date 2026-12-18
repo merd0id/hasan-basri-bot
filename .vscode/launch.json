@@ -4,6 +4,7 @@
     "name": "Discord Bot",
     "type": "debugpy",
     "request": "launch",
+    "env": {"PYTHONUTF8":"1"},
     "python": "${workspaceFolder}/.runtime/Scripts/python.exe",
     "program": "${workspaceFolder}/main.py",
     "console": "integratedTerminal"

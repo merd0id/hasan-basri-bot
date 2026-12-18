@@ -1,0 +1,159 @@
+import discord
+from discord import app_commands as ac
+from discord.ext import commands
+
+from core.permissions import access, safe_role
+from core.ui import audit_event, reply
+from database.store import Denied
+from services.moderation import ACTION_LABELS, STATUS_LABELS, perform
+
+Reason = ac.Range[str, 1, 180]
+
+
+class Moderation(commands.Cog):
+    @ac.command(
+        name="kurulum", description="Sunucu sahibi moderatör ve onaylı üye rollerini belirler."
+    )
+    @ac.rename(moderator="moderatör", member="üye")
+    @ac.describe(
+        moderator="Moderasyon komutlarını kullanacak rol", member="Onaylanan kişilere verilecek rol"
+    )
+    async def setup(
+        self, interaction: discord.Interaction, moderator: discord.Role, member: discord.Role
+    ):
+        guild, _, _ = access(interaction, True)
+        safe_role(guild, moderator)
+        safe_role(guild, member)
+        if not guild.me.top_role > moderator > member:
+            raise Denied("Rol sırası yukarıdan aşağıya Bot > Moderatör > Üye olmalı.")
+        interaction.client.store.setup(guild.id, moderator.id, member.id)
+        await interaction.response.send_message("Roller kaydedildi.", ephemeral=True)
+
+    @ac.command(name="onayla", description="Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.")
+    @ac.rename(member="üye")
+    @ac.describe(member="Onaylanacak üye")
+    async def approve(self, interaction: discord.Interaction, member: discord.Member):
+        await perform(interaction, member, "approve", "Üye onayı")
+
+    @ac.command(name="uyar", description="Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.")
+    @ac.rename(member="üye", reason="sebep")
+    @ac.describe(member="Uyarılacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
+    async def warn(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
+        await perform(interaction, member, "warn", reason)
+
+    @ac.command(name="sustur", description="Üyeye en fazla 24 saat iletişim kısıtlaması uygular.")
+    @ac.rename(member="üye", minutes="dakika", reason="sebep")
+    @ac.describe(
+        member="İletişimi kısıtlanacak üye",
+        minutes="Kısıtlama süresi (1–1440 dakika)",
+        reason="İşlemin gerekçesi (en fazla 180 karakter)",
+    )
+    async def timeout(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        minutes: ac.Range[int, 1, 1440],
+        reason: Reason,
+    ):
+        await perform(interaction, member, "timeout", reason, minutes)
+
+    @ac.command(name="at", description="Üyeyi sunucudan çıkarır.")
+    @ac.rename(member="üye", reason="sebep")
+    @ac.describe(
+        member="Sunucudan çıkarılacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)"
+    )
+    async def kick(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
+        await perform(interaction, member, "kick", reason)
+
+    @ac.command(name="yasakla", description="Üyeyi mesajlarını silmeden yasaklar.")
+    @ac.rename(member="üye", reason="sebep")
+    @ac.describe(member="Yasaklanacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
+    async def ban(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
+        await perform(interaction, member, "ban", reason)
+
+    @ac.command(
+        name="geçmiş",
+        description="Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir.",
+    )
+    @ac.rename(member_id="üye_kimliği")
+    @ac.describe(member_id="Geçmişi gösterilecek kişinin Discord kullanıcı kimliği")
+    async def history(self, interaction: discord.Interaction, member_id: str | None = None):
+        guild, _, _ = access(interaction)
+        if member_id and (
+            not member_id.isdecimal() or len(member_id) > 19 or int(member_id) >= 2**63
+        ):
+            raise Denied("Geçerli bir kullanıcı kimliği gir.")
+        rows = interaction.client.store.history(guild.id, int(member_id) if member_id else None)
+        lines = [
+            f"#{case_id} <t:{int(created)}:R> {ACTION_LABELS.get(action, 'Bilinmeyen işlem')} • "
+            f"{STATUS_LABELS.get(status, 'Sonuç belirsiz')} • <@{actor}> → <@{target}>\n"
+            + discord.utils.escape_markdown(reason[:65])
+            for case_id, actor, target, action, reason, created, status in rows
+        ]
+        await interaction.response.send_message("\n".join(lines) or "Kayıt yok.", ephemeral=True)
+
+    @ac.command(name="susturmakaldır", description="Üyenin iletişim kısıtlamasını kaldırır.")
+    @ac.rename(member="üye", reason="sebep")
+    @ac.describe(member="Kısıtlaması kaldırılacak üye", reason="İşlemin gerekçesi")
+    async def untimeout(self, interaction, member: discord.Member, reason: Reason):
+        await perform(interaction, member, "untimeout", reason)
+
+    @ac.command(
+        name="notekle",
+        description="Üyenin siciline sadece yetkililerin görebileceği bir not ekler.",
+    )
+    @ac.rename(member="üye", reason="not")
+    @ac.describe(member="Hakkında not yazılacak üye", reason="Yetkili notu")
+    async def note(self, interaction, member: discord.Member, reason: Reason):
+        await perform(interaction, member, "note", reason)
+
+    @ac.command(name="yasakkaldır", description="Sunucu sahibi bir kullanıcının yasağını kaldırır.")
+    @ac.rename(member_id="üye_kimliği", reason="sebep")
+    @ac.describe(member_id="Yasaklanan kişinin sayısal kimliği", reason="İşlemin gerekçesi")
+    async def unban(self, interaction, member_id: ac.Range[str, 16, 19], reason: Reason):
+        guild, _, _ = access(interaction, True)
+        if not member_id.isdecimal() or not 0 < int(member_id) < 2**63:
+            raise Denied("Geçerli bir kimlik gir.")
+        store = interaction.client.store
+        target = discord.Object(id=int(member_id))
+        await interaction.response.defer(ephemeral=True)
+        case = store.reserve(guild.id, interaction.user.id, target.id, "unban", reason, True)
+        try:
+            await guild.unban(target, reason=f"#{case} • {reason}")
+        except discord.HTTPException as exc:
+            store.finish(case, "rejected" if exc.status < 500 else "unknown")
+            raise
+        store.finish(case, "completed")
+        await audit_event(interaction.client, guild, f"#{case} • {member_id} yasağı kaldırıldı.")
+        await reply(interaction, "Yasak kaldırıldı", f"#{case} • {member_id}")
+
+    @ac.command(
+        name="uyarısil", description="Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder."
+    )
+    @ac.rename(case="işlem")
+    @ac.describe(case="Uyarının işlem numarası")
+    async def revoke(self, interaction, case: ac.Range[int, 1]):
+        guild, _, _ = access(interaction, True)
+        interaction.client.store.revoke(guild.id, interaction.user.id, case)
+        await reply(interaction, "Uyarı iptal edildi", f"#{case}")
+
+    @ac.command(name="sicil", description="Üye için son sekiz işlem ve gerekçelerini gösterir.")
+    @ac.rename(member="üye")
+    @ac.describe(member="İşlemleri görüntülenecek üye")
+    async def record(self, interaction, member: discord.Member):
+        await self.history.callback(self, interaction, str(member.id))
+
+    @ac.command(
+        name="cezalar", description="Bot kayıtlarına göre devam eden son 20 cezayı gösterir."
+    )
+    async def penalties(self, interaction):
+        guild, _, _ = access(interaction)
+        rows = interaction.client.store.penalties(guild.id)
+        await reply(
+            interaction,
+            "Kayıtlardaki cezalar",
+            "\n".join(
+                f"#{case} • <@{target}> • {ACTION_LABELS[action]}" for case, target, action in rows
+            )
+            or "Ceza yok.",
+        )

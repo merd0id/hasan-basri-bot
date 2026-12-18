@@ -1,0 +1,231 @@
+import time
+from datetime import date, timedelta
+
+import discord
+from discord import app_commands as ac
+from discord.ext import commands
+
+from core.config import VERSION
+from core.permissions import access, safe_role
+from core.ui import card, reply
+from database.store import Denied
+
+
+def public(interaction):
+    if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
+        raise Denied("Sunucu etkin değil.")
+    return interaction.client.store
+
+
+class Party(discord.ui.View):
+    def __init__(self, host, limit):
+        super().__init__(timeout=1800)
+        self.host = host
+        self.limit = limit
+        self.players = [host]
+
+    async def update(self, interaction):
+        await interaction.response.edit_message(
+            content=f"Katılım • {len(self.players)}/{self.limit}\n"
+            + " ".join(f"<@{user}>" for user in self.players),
+            view=self,
+        )
+
+    @discord.ui.button(label="Katıl", style=discord.ButtonStyle.success)
+    async def join(self, interaction, button):
+        if interaction.user.id in self.players or len(self.players) >= self.limit:
+            return await reply(interaction, "Katılım", "Zaten katıldın veya ekip dolu.")
+        self.players.append(interaction.user.id)
+        await self.update(interaction)
+
+    @discord.ui.button(label="Ayrıl")
+    async def leave(self, interaction, button):
+        if interaction.user.id == self.host:
+            self.stop()
+            return await interaction.response.edit_message(
+                content="Ekip araması kapandı.", view=None
+            )
+        if interaction.user.id in self.players:
+            self.players.remove(interaction.user.id)
+        await self.update(interaction)
+
+
+class Community(commands.Cog):
+    @ac.command(name="ping", description="Discord bağlantısının gecikmesini gösterir.")
+    async def ping(self, interaction):
+        public(interaction)
+        await reply(interaction, "Gecikme", f"{interaction.client.latency * 1000:.0f} ms")
+
+    @ac.command(name="yardım", description="Komutları kategorilere göre listeler.")
+    async def help_menu(self, interaction):
+        public(interaction)
+        groups = {
+            "Moderation": "Üye yönetimi",
+            "Admin": "Kurucu",
+            "Community": "Topluluk",
+            "Guard": "Koruma",
+        }
+        lines = []
+        for name, cog in interaction.client.cogs.items():
+            names = [f"/{cmd.name}" for cmd in cog.get_app_commands()]
+            if names:
+                lines.append(f"**{groups[name]}**\n" + " · ".join(names))
+        await reply(interaction, "Komutlar", "\n\n".join(lines))
+
+    @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
+    async def info(self, interaction):
+        public(interaction)
+        await reply(
+            interaction,
+            "Bot bilgileri",
+            f"Sürüm {VERSION} • {int(time.monotonic() - interaction.client.started)} saniyedir açık",
+        )
+
+    @ac.command(name="sunucubilgi", description="Üye ve kanal sayısını gösterir.")
+    async def server(self, interaction):
+        public(interaction)
+        guild = interaction.guild
+        await reply(
+            interaction,
+            guild.name,
+            f"{guild.member_count or '—'} üye • {len(guild.channels)} kanal",
+        )
+
+    @ac.command(
+        name="kullanıcıbilgi", description="Hesap ve sunucuya katılım tarihlerini gösterir."
+    )
+    @ac.rename(member="üye")
+    @ac.describe(member="Bilgilerini görmek istediğin üye")
+    async def user_info(self, interaction, member: discord.Member):
+        store = public(interaction)
+        status = store.get(interaction.guild_id, f"afk:{member.id}", "Yok")
+        await reply(
+            interaction,
+            member.display_name,
+            f"Hesap • {member.created_at:%d.%m.%Y}\nKatılım • {member.joined_at.strftime('%d.%m.%Y') if member.joined_at else 'Bilinmiyor'}\nUzakta • {status}",
+        )
+
+    @ac.command(name="afk", description="Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.")
+    @ac.rename(reason="sebep")
+    @ac.describe(reason="Diğer üyelere gösterilecek durum")
+    async def away(self, interaction, reason: ac.Range[str, 1, 100] | None = None):
+        public(interaction).put(interaction.guild_id, f"afk:{interaction.user.id}", reason)
+        await reply(interaction, "Uzakta", reason or "Durum kaldırıldı.")
+
+    @ac.command(name="oyuncuara", description="30 dakika boyunca katılım düğmeli ekip ilanı açar.")
+    @ac.rename(game="oyun", size="kişi")
+    @ac.describe(game="Oyun adı", size="Sen dahil toplam oyuncu sayısı")
+    @ac.checks.cooldown(1, 60)
+    async def party(self, interaction, game: ac.Range[str, 1, 60], size: ac.Range[int, 2, 25]):
+        public(interaction)
+        await interaction.response.send_message(
+            f"Katılım • 1/{size} • {interaction.user.mention}",
+            embed=card(game, "Oyuncu aranıyor • İlan sahibi ayrılırsa ilan kapanır."),
+            view=Party(interaction.user.id, size),
+        )
+
+    @ac.command(name="oylama", description="İki seçenekli bir saatlik oylama başlatır.")
+    @ac.rename(question="soru", first="birinci", second="ikinci")
+    @ac.describe(question="Oylama konusu", first="İlk seçenek", second="İkinci seçenek")
+    @ac.checks.cooldown(1, 120)
+    async def poll(
+        self,
+        interaction,
+        question: ac.Range[str, 1, 150],
+        first: ac.Range[str, 1, 55],
+        second: ac.Range[str, 1, 55],
+    ):
+        public(interaction)
+        poll = discord.Poll(question=question, duration=timedelta(hours=1))
+        poll.add_answer(text=first)
+        poll.add_answer(text=second)
+        await interaction.response.send_message(poll=poll)
+
+    @ac.command(
+        name="etkinlik", description="Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur."
+    )
+    @ac.rename(title="başlık", minutes="dakika")
+    @ac.describe(title="Etkinlik adı", minutes="Kaç dakika sonra başlayacak?")
+    async def event(
+        self, interaction, title: ac.Range[str, 1, 80], minutes: ac.Range[int, 1, 43200]
+    ):
+        access(interaction)
+        await interaction.response.send_message(
+            embed=card(title, f"Başlangıç • <t:{int(time.time()) + minutes * 60}:F>")
+        )
+
+    @ac.command(
+        name="doğumgünü",
+        description="Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.",
+    )
+    @ac.rename(day="gün", month="ay")
+    @ac.describe(day="Herkesin görebileceği gün", month="Ay numarası")
+    async def birthday(self, interaction, day: int | None = None, month: int | None = None):
+        store = public(interaction)
+        key = f"birthday:{interaction.user.id}"
+        if day == month == 0:
+            store.put(interaction.guild_id, key, None)
+            return await reply(interaction, "Doğum günü", "Tarih kaldırıldı.")
+        if day is not None or month is not None:
+            try:
+                value = date(2000, month, day).strftime("%m-%d")
+            except (TypeError, ValueError, OverflowError):
+                raise Denied("Geçerli bir gün ve ay gir.") from None
+            store.put(interaction.guild_id, key, value)
+            return await reply(interaction, "Doğum günü", "Gün ve ay kaydedildi.")
+        rows = store.db.execute(
+            "SELECT key FROM preferences WHERE guild=? AND key LIKE 'birthday:%' AND value=?",
+            (interaction.guild_id, date.today().strftime("%m-%d")),
+        )
+        await reply(
+            interaction,
+            "Bugün doğanlar",
+            " ".join(f"<@{row[0].split(':')[1]}>" for row in rows)[:3500]
+            or "Bugün kayıtlı doğum günü yok.",
+        )
+
+    @ac.command(
+        name="roltanımla", description="Kurucu, üyelere sunulacak oyun veya renk rolünü seçer."
+    )
+    @ac.rename(role="rol", enabled="etkin")
+    @ac.describe(
+        role="Özel kanal erişimi olmayan kozmetik rol", enabled="Üyeler bu rolü seçebilsin mi?"
+    )
+    async def allow_role(self, interaction, role: discord.Role, enabled: bool):
+        guild, _, roles = access(interaction, True)
+        if enabled:
+            self.validate(guild, role, roles)
+        interaction.client.store.put(guild.id, f"role:{role.id}", "1" if enabled else None)
+        await reply(interaction, "Rol seçimi", "Liste güncellendi.")
+
+    @staticmethod
+    def validate(guild, role, roles):
+        safe_role(guild, role)
+        if (
+            not roles
+            or not guild.get_role(roles[1])
+            or role >= guild.get_role(roles[1])
+            or role.id in roles
+            or role.permissions.value
+            or any(channel.overwrites_for(role).pair()[0].value for channel in guild.channels)
+        ):
+            raise Denied("Üye rolünün altında, ek izin taşımayan bir rol seç.")
+
+    @ac.command(
+        name="rol", description="İzin verilen bir oyun veya renk rolünü alır ya da bırakır."
+    )
+    @ac.rename(role="rol")
+    @ac.describe(role="Seçilecek oyun veya renk rolü")
+    async def toggle(self, interaction, role: discord.Role):
+        store = public(interaction)
+        roles = store.roles(interaction.guild_id)
+        if (
+            not store.get(interaction.guild_id, f"role:{role.id}")
+            or not roles
+            or not interaction.user.get_role(roles[1])
+        ):
+            raise Denied("Bu rolü seçme yetkin yok.")
+        self.validate(interaction.guild, role, roles)
+        remove = interaction.user.get_role(role.id)
+        await (interaction.user.remove_roles if remove else interaction.user.add_roles)(role)
+        await reply(interaction, "Rol seçimi", "Rol kaldırıldı." if remove else "Rol verildi.")

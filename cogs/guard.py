@@ -1,0 +1,230 @@
+import re
+import time
+from collections import defaultdict, deque
+
+import discord
+from discord import app_commands as ac
+from discord.ext import commands
+
+from core.ui import audit_event, reply
+from database.store import Denied
+
+
+def violation(history, now, text, mentions):
+    normalized = " ".join(text.casefold().split())
+    history.append((now, normalized))
+    while history and history[0][0] < now - 8:
+        history.popleft()
+    if mentions >= 5:
+        return "Toplu etiket"
+    if re.search(r"(?:discord\.gg/|discord(?:app)?\.com/invite/)", normalized):
+        return "Davet reklamı"
+    if normalized and sum(value == normalized for _, value in history) >= 3:
+        return "Tekrarlanan mesaj"
+    if len(history) >= 6:
+        return "Hızlı mesaj gönderimi"
+
+
+def register(store, guild, user, kind, amount):
+    day = int(time.time() // 86400)
+    key = f"activity:{day}:{kind}:{user}"
+    with store.db:
+        store.db.execute(
+            """INSERT INTO preferences VALUES(?,?,?) ON CONFLICT(guild,key)
+        DO UPDATE SET value=CAST(value AS INTEGER)+excluded.value""",
+            (guild, key, amount),
+        )
+        store.db.execute(
+            "DELETE FROM preferences WHERE guild=? AND key LIKE 'activity:%' AND CAST(substr(key,10) AS INTEGER)<?",
+            (guild, day - 6),
+        )
+
+
+class Guard(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.messages = defaultdict(lambda: deque(maxlen=10))
+        self.joins = defaultdict(lambda: deque(maxlen=10))
+        self.voice = {}
+
+    @commands.Cog.listener()
+    async def on_message(self, message):
+        guild = message.guild
+        if (
+            not guild
+            or not isinstance(message.author, discord.Member)
+            or message.author.bot
+            or guild.id not in self.bot.allowed
+        ):
+            return
+        store = self.bot.store
+        roles = store.roles(guild.id)
+        if (
+            self.bot.intents.message_content
+            and store.get(guild.id, "protect") == "1"
+            and message.author.id != guild.owner_id
+            and not (roles and message.author.get_role(roles[0]))
+        ):
+            problem = violation(
+                self.messages[guild.id, message.author.id],
+                time.monotonic(),
+                message.content,
+                len(message.mentions) + len(message.role_mentions),
+            )
+            if problem:
+                try:
+                    await message.delete()
+                    status = "Mesaj silindi"
+                except discord.HTTPException:
+                    status = "Mesaj silinemedi"
+                await audit_event(self.bot, guild, f"{status} • {problem} • {message.author.id}")
+                return
+        register(store, guild.id, message.author.id, "message", 1)
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        guild = member.guild
+        if guild.id not in self.bot.allowed:
+            return
+        arrivals = self.joins[guild.id]
+        now = time.monotonic()
+        arrivals.append(now)
+        if len(arrivals) == 10 and now - arrivals[0] <= 30:
+            await audit_event(
+                self.bot,
+                guild,
+                "Toplu giriş uyarısı • 30 saniyede 10 katılım. /acildurum ile üye onaylarını durdurabilirsin.",
+            )
+            arrivals.clear()
+        if (discord.utils.utcnow() - member.created_at).days < 2:
+            await audit_event(
+                self.bot, guild, f"Yeni hesap • {member.id} • Hesap yaşı iki günden az."
+            )
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before, after):
+        if after.guild.id in self.bot.allowed and before.roles != after.roles:
+            await audit_event(
+                self.bot,
+                after.guild,
+                f"Rol değişimi • {after.id}\nÖnce • {', '.join(r.name for r in before.roles)}\nSonra • {', '.join(r.name for r in after.roles)}",
+            )
+
+    @commands.Cog.listener()
+    async def on_raw_message_delete(self, payload):
+        if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
+            await audit_event(
+                self.bot, guild, f"Mesaj silindi • <#{payload.channel_id}> • {payload.message_id}"
+            )
+
+    @commands.Cog.listener()
+    async def on_raw_message_edit(self, payload):
+        if (
+            payload.guild_id in self.bot.allowed
+            and "content" in payload.data
+            and (guild := self.bot.get_guild(payload.guild_id))
+        ):
+            await audit_event(
+                self.bot,
+                guild,
+                f"Mesaj düzenlendi • <#{payload.channel_id}> • {payload.message_id}",
+            )
+
+    @commands.Cog.listener()
+    async def on_voice_state_update(self, member, before, after):
+        guild = member.guild
+        if guild.id not in self.bot.allowed or before.channel == after.channel or member.bot:
+            return
+        store = self.bot.store
+        key = guild.id, member.id
+        now = time.monotonic()
+        if key in self.voice:
+            register(store, guild.id, member.id, "voice", int(now - self.voice.pop(key)))
+        if after.channel:
+            self.voice[key] = now
+        await audit_event(
+            self.bot,
+            guild,
+            f"Ses • {member.id} • {before.channel or 'Dışarı'} → {after.channel or 'Dışarı'}",
+        )
+        if (
+            before.channel
+            and not before.channel.members
+            and store.get(guild.id, f"room:{before.channel.id}")
+        ):
+            await before.channel.delete(reason="Boş özel oda")
+            store.put(guild.id, f"room:{before.channel.id}", None)
+        if not after.channel or str(after.channel.id) != store.get(guild.id, "lobby"):
+            return
+        roles = store.roles(guild.id)
+        if not roles or not member.get_role(roles[1]) or store.get(guild.id, "emergency"):
+            return
+        room = await guild.create_voice_channel(
+            f"{member.display_name} • Oda",
+            category=after.channel.category,
+            overwrites={
+                guild.default_role: discord.PermissionOverwrite(view_channel=False, connect=False),
+                member: discord.PermissionOverwrite(view_channel=True, connect=True),
+                guild.me: discord.PermissionOverwrite(
+                    view_channel=True, connect=True, manage_channels=True, move_members=True
+                ),
+            },
+        )
+        store.put(guild.id, f"room:{room.id}", member.id)
+        try:
+            await member.move_to(room)
+        except discord.HTTPException:
+            if not room.members:
+                await room.delete()
+                store.put(guild.id, f"room:{room.id}", None)
+            raise
+
+    @ac.command(name="odadavet", description="Kendi özel ses odana onaylı bir üyeyi davet eder.")
+    @ac.rename(member="üye")
+    @ac.describe(member="Odaya girebilecek üye")
+    async def invite(self, interaction, member: discord.Member):
+        guild = interaction.guild
+        room = interaction.user.voice and interaction.user.voice.channel
+        store = interaction.client.store
+        roles = store.roles(guild.id)
+        if (
+            guild.id not in interaction.client.allowed
+            or not room
+            or store.get(guild.id, f"room:{room.id}") != str(interaction.user.id)
+            or not roles
+            or not member.get_role(roles[1])
+        ):
+            raise Denied("Kendi odandayken onaylı bir üye seç.")
+        await room.set_permissions(member, view_channel=True, connect=True)
+        await reply(interaction, "Oda erişimi", f"{member.mention} artık odaya katılabilir.")
+
+    @ac.command(
+        name="istatistik",
+        description="Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.",
+    )
+    async def stats(self, interaction):
+        if interaction.guild_id not in interaction.client.allowed:
+            raise Denied("Sunucu etkin değil.")
+        totals = defaultdict(lambda: [0, 0])
+        rows = interaction.client.store.db.execute(
+            "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'activity:%'",
+            (interaction.guild_id,),
+        )
+        for key, value in rows:
+            _, day, kind, user = key.split(":")
+            if int(day) >= int(time.time() // 86400) - 6:
+                totals[user][kind == "voice"] += int(value)
+        sections = []
+        for index, title in enumerate(["Mesaj", "Ses • dakika"]):
+            leaders = sorted(totals, key=lambda user: totals[user][index], reverse=True)[:10]
+            sections.append(
+                f"**{title}**\n"
+                + "\n".join(
+                    f"<@{user}> • {totals[user][index] // (60 if index else 1)}"
+                    for user in leaders
+                    if totals[user][index]
+                )
+            )
+        await reply(
+            interaction, "Haftalık etkinlik", "\n".join(sections) if totals else "Henüz veri yok."
+        )

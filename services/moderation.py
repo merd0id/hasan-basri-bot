@@ -1,0 +1,95 @@
+from datetime import timedelta
+
+import discord
+
+from core.permissions import access, check_target, safe_role
+from core.ui import audit_event, card, confirm, target_label
+from database.store import Denied
+
+ACTION_LABELS = {
+    "unban": "Yasak kaldırma",
+    "untimeout": "Kısıtlama kaldırma",
+    "note": "Yetkili notu",
+    "revoke": "Uyarı iptali",
+    "approve": "Üye onayı",
+    "warn": "Uyarı",
+    "timeout": "İletişim kısıtlaması",
+    "kick": "Sunucudan çıkarma",
+    "ban": "Yasaklama",
+}
+STATUS_LABELS = {
+    "revoked": "İptal edildi",
+    "pending": "Bekliyor",
+    "completed": "Tamamlandı",
+    "rejected": "Reddedildi",
+    "unknown": "Sonuç belirsiz",
+}
+
+
+async def perform(interaction, member, action, reason, minutes=None):
+    guild, owner, roles = access(interaction)
+    if not roles:
+        raise Denied("Önce /kurulum çalıştır.")
+    if not reason.strip():
+        raise Denied("Sebep boş olamaz.")
+    if action in ("ban", "kick") and not await confirm(
+        interaction, f"{target_label(member)} • {ACTION_LABELS[action]}\n{reason}"
+    ):
+        return
+    if not interaction.response.is_done():
+        await interaction.response.defer(ephemeral=True)
+    if not owner:
+        actor = await guild.fetch_member(interaction.user.id)
+        if not actor.get_role(roles[0]) or interaction.client.store.roles(guild.id) != roles:
+            raise Denied("Moderatör yetkisi değişti.")
+    target = await guild.fetch_member(member.id)
+    if access(interaction)[1:] != (owner, roles):
+        raise Denied("Yetki ayarları değişti. Tekrar dene.")
+    check_target(guild, interaction.user, target, owner, roles[0])
+    if action == "approve":
+        role = guild.get_role(roles[1])
+        safe_role(guild, role)
+        moderator_role = guild.get_role(roles[0])
+        if (
+            not moderator_role
+            or not guild.me.top_role > moderator_role > role
+            or target.get_role(role.id)
+        ):
+            raise Denied("Rol sırası değişmiş veya üye zaten onaylı.")
+    if minutes:
+        reason = f"{minutes} dk • {reason}"
+    case = interaction.client.store.reserve(
+        guild.id, interaction.user.id, target.id, action, reason, owner
+    )
+    audit = f"#{case} | {interaction.user.id} | {reason}"
+    try:
+        if action == "ban":
+            await guild.ban(target, reason=audit, delete_message_seconds=0)
+        elif action == "kick":
+            await target.kick(reason=audit)
+        elif action == "timeout":
+            await target.timeout(timedelta(minutes=minutes), reason=audit)
+        elif action == "approve":
+            await target.add_roles(role, reason=audit)
+        elif action == "untimeout":
+            await target.timeout(None, reason=audit)
+        elif action not in ("warn", "note"):
+            raise ValueError(action)
+    except discord.HTTPException as exc:
+        interaction.client.store.finish(case, "rejected" if 400 <= exc.status < 500 else "unknown")
+        raise
+    interaction.client.store.finish(case, "completed")
+    if action == "timeout":
+        interaction.client.store.expire(case, minutes)
+    result = f"#{case} • {ACTION_LABELS[action]} • {target.mention} • {reason}"
+    if action == "warn":
+        try:
+            await target.send(f"{guild.name} sunucusunda uyarı aldın. #{case} • {reason}")
+        except discord.HTTPException:
+            result += " (Uyarı kaydedildi, özel mesaj iletilemedi.)"
+    await audit_event(
+        interaction.client,
+        guild,
+        f"#{case} • {ACTION_LABELS[action]} • Yetkili {interaction.user.id} • Üye {target.id}",
+    )
+    await interaction.followup.send(embed=card("İşlem tamamlandı", result), ephemeral=True)

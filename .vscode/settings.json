@@ -2,10 +2,10 @@
   "python.defaultInterpreterPath": "${workspaceFolder}/.runtime/Scripts/python.exe",
   "python.testing.pytestEnabled": true,
   "python.testing.unittestEnabled": false,
-  "python.testing.pytestArgs": ["."],
+  "python.testing.pytestArgs": ["tests"],
   "terminal.integrated.env.windows": {
     "UV_PROJECT_ENVIRONMENT": ".runtime",
-    "PATH": "${workspaceFolder}\\.runtime\\Scripts;${workspaceFolder}\\.venv\\Scripts;${env:PATH}"
+    "PATH": "${workspaceFolder}\\.runtime\\Scripts;${workspaceFolder}\\.tools;${env:PATH}"
   },
   "[python]": {
     "editor.defaultFormatter": "charliermarsh.ruff",
@@ -13,6 +13,7 @@
   },
   "files.watcherExclude": {
     "**/.runtime/**": true,
+    "**/.legacy-venv/**": true,
     "**/.python/**": true,
     "**/.uv-cache/**": true
   },

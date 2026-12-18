@@ -1,0 +1,63 @@
+import discord
+
+from database.store import Denied
+
+
+def access(interaction, owner_only=False):
+    guild = interaction.guild
+    if not guild or guild.id not in interaction.client.allowed:
+        raise Denied("Bu sunucu etkin değil.")
+    owner = interaction.user.id == guild.owner_id
+    if owner_only and not owner:
+        raise Denied("Yalnızca sunucu sahibi kullanabilir.")
+    roles = interaction.client.store.roles(guild.id)
+    if not owner and (
+        not roles or not guild.get_role(roles[0]) or not interaction.user.get_role(roles[0])
+    ):
+        raise Denied("Moderatör yetkin yok.")
+    if not owner and interaction.client.store.get(guild.id, "emergency"):
+        raise Denied("Acil durum açık. Sadece sunucu sahibi işlem yapabilir.")
+    return guild, owner, roles
+
+
+def safe_role(guild, role):
+    if not role or role.is_default() or role.managed:
+        raise Denied("Normal bir sunucu rolü seç.")
+    # Only ordinary chat, voice and viewing permissions may be granted.
+    safe = discord.Permissions.none()
+    safe.update(
+        view_channel=True,
+        send_messages=True,
+        read_message_history=True,
+        add_reactions=True,
+        embed_links=True,
+        attach_files=True,
+        connect=True,
+        speak=True,
+        stream=True,
+        use_voice_activation=True,
+        use_application_commands=True,
+        send_messages_in_threads=True,
+        external_emojis=True,
+        change_nickname=True,
+    )
+    for permissions in [role.permissions] + [
+        channel.overwrites_for(role).pair()[0] for channel in guild.channels
+    ]:
+        if permissions.value & ~safe.value:
+            raise Denied(
+                "Rolde izin listesi dışında yetkiler var. Boş bir rol kullan veya kanal izinlerini kontrol et."
+            )
+
+
+def check_target(guild, actor, target, owner, moderator_id):
+    if target.bot or target.id in (guild.owner_id, actor.id):
+        raise Denied("Bu üyeye işlem yapılamaz.")
+    if target.top_role >= guild.me.top_role:
+        raise Denied("Botun rolü hedefin üzerinde olmalı.")
+    if not owner and (
+        target.get_role(moderator_id)
+        or target.top_role >= guild.get_role(moderator_id)
+        or target.guild_permissions.administrator
+    ):
+        raise Denied("Yetkililere veya eşit ve üst rollere işlem yapamazsın.")
