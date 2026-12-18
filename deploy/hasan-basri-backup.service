@@ -1,0 +1,15 @@
+[Unit]
+Description=Hasan Basri SQLite yedeği
+ConditionPathExists=/var/lib/hasan-basri-bot/bot.sqlite3
+
+[Service]
+Type=oneshot
+User=discordbot
+Group=discordbot
+UMask=0077
+ExecStart=/usr/bin/python3 -B /opt/hasan-basri-bot/current/deploy/backup.py
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/backups/hasan-basri-bot
