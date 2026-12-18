@@ -1,171 +1,161 @@
-# Hasan Basri Bot v1.0.1
+<p align="center">
+  <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
+</p>
 
-[Topluluk sistemleri ve kurulum rehberi](TOPLULUK.md)
+<h1 align="center">Hasan Basri Bot</h1>
 
-[Sürüm geçmişi](CHANGELOG.md)
+<p align="center">
+  Discord oyun toplulukları için Türkçe kayıt, moderasyon ve etkinlik botu.
+</p>
 
-Discord oyun toplulukları için moderasyon, üye kaydı, seviye takibi ve özel oda botu.
+<p align="center">
+  <strong>Python 3.13</strong> · discord.py · SQLite · 85 komut · 25 yardım konusu
+</p>
 
-VS Code ile başlamak için [Hasan Basri Bot](Hasan%20Basri%20Bot.code-workspace) çalışma alanını aç.
+<p align="center">
+  <a href="#kurulum">Kurulum</a> ·
+  <a href="#komutlar">Temel komutlar</a> ·
+  <a href="docs/kullanim.md">Kullanım rehberi</a> ·
+  <a href="docs/yayin.md">Linux VPS</a> ·
+  <a href="CHANGELOG.md">Sürüm geçmişi</a>
+</p>
 
-1. https://discord.com/developers/applications adresinde uygulama oluştur. Bot bölümünden token oluştur. Tokenı yalnızca yerel .env dosyasındaki DISCORD_TOKEN= satırına yaz. Sohbete veya Git'e koyma.
-2. Installation bölümünde Guild Install için bot ve applications.commands kapsamlarını seç. Temel moderasyon için View Channels, Send Messages, Manage Roles, Kick Members, Ban Members ve Moderate Members izinlerini seç. Kartlar için Bağlantı Yerleştir (Embed Links) iznini de kontrol et. Administrator verme. Kurulum bağlantısıyla sunucuna ekle. Sadece kendi sunucun için Public Bot ayarını kapalı tutabilirsin.
-3. Discord gelişmiş ayarlarında geliştirici modunu aç. Sunucu simgesine sağ tıkla, sunucu kimliğini kopyala ve .env içindeki GUILD_IDS= satırına yaz. Başka sunucu eklemek için virgülle ikinci kimliği ekle, botu oraya da davet et ve yeniden başlat. Her sunucunun kendi sahibi ve ayrı ayarları vardır. Liste dışındaki sunucularda eski komutlar görünse bile işlem reddedilir.
-4. Sunucu ayarlarında yukarıdan aşağıya Bot > Moderatör > Üye > @everyone sırasını kur. Moderatör ve Üye için yeni, boş roller oluştur. Moderatör rolünü yalnızca güvendiğin kişilere elle ver. Diğer roller ve kanal izinleri dahil moderatörlere doğrudan yasaklama, atma, zaman aşımı, rol, kanal veya sunucu yönetimi verme. Discord üzerinden doğrudan yapılan işlemlere bot limit uygulayamaz.
-5. baslat.bat dosyasını aç. Pencere ve bilgisayar açık kalmalı. Durdurmak için Ctrl+C kullan. Sunucu sahibi olarak /kurulum ile iki rolü seç. Önce özel bir test kanalında /geçmiş ve gönüllü bir üyeyle /onayla komutlarını dene.
-6. Yeni arkadaşlarını normal Discord davet bağlantısıyla çağır. /onayla yalnızca Üye rolünü verir. Onay zorunlu olsun istiyorsan oyun kanallarını @everyone için gizleyip Üye ve Moderatör için görünür yap. Bot için gerekli erişimi koru. Üye rolüne özel yönetim kanalı erişimi verme.
+---
 
-## Kullanım
+## Bot sunucunda zaten varsa
 
-- /uyar, /sustur (1–1440 dakika), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
-- /geçmiş son 8 işlemi gösterir. İsteğe bağlı üye_kimliği ile filtreler. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
-- Atma, yasaklama ve susturma toplamı moderatör başına 10 dakikada 3, 24 saatte 6. Sunucu genelinde 10 dakikada 5, 24 saatte 10. Kurucu limitlerden muaftır ancak işlemleri toplamda sayılır. Başarısız girişimler de sayılır. Moderatör başına tüm kayıtlı işlemler için dakikada 5 sınırı vardır.
-- bot.sqlite3 yerel ayarları, kullanıcı kimliklerini ve işlem gerekçelerini tutar. Otomatik silme yoktur. Hassas bilgi yazma. Bekliyor veya belirsiz durumunda Discord denetim kaydını kontrol et.
+Discord’da **`/yardım`** yaz ve **Ara** düğmesine bas. Örneğin `dogum gunu` yazdığında `/doğumgünü` kartı açılır. Kartta bir kullanım örneği, zorunlu alanlar ve seçenekler bulunur. **Liste** ile konuya dön, **Başlangıç** ile aramayı temizle. Paneli yalnızca sen görürsün.
 
-## Komutlar ve ek izinler
+| Ne yapmak istiyorsun? | Nereden başlamalısın? |
+| --- | --- |
+| Sunucuya katılmak | `/kayıt` ile formu aç. Sonucu aynı komuttan takip et. |
+| Oyun ekibi kurmak | `/oyuncuara` ile ilan aç. Üyeler düğmeyle katılsın. |
+| İlerlemeni görmek | `/seviye` ile kartını aç. `/sıralama` ile dönem ve ölçüt seç. |
+| Sunucuyu yönetmek | Sunucu sahibi olarak `/kurulum` ile rolleri belirle, ardından `/panel` ile özellikleri düzenle. |
 
-- Herkes /yardım, /ping, /botbilgi, /sunucubilgi, /kullanıcıbilgi ve /istatistik kullanabilir. Yardım listesinde görünen yönetim komutları çalıştırılırken yetki denetlenir.
-- Moderatörler /sicil, /notekle, /cezalar, /susturmakaldır ve /etkinlik kullanabilir. /etkinlik kanala başlangıç zamanı içeren duyuru yollar. /cezalar sadece botun bildiği son 20 aktif kaydı gösterir. Discord üzerinden elle kaldırılan cezalar ve eski sürümün süresiz kaydettiği kısıtlamalar farklı görünebilir.
-- Kurucu /uyarısil ile uyarıyı geçmişte iptal edilmiş olarak işaretler. /ayarlar ile özel kayıt kanalını ve oda girişini seçer. Kayıt kanalını yalnızca yetkililerin ve botun görebileceği şekilde düzenle. Bot herkese açık kanala kayıt göndermez.
-- /kilitle ve /kilitaç sadece @everyone mesaj iznini değiştirir. Ayrı izin verilen roller yazmaya devam edebilir. /yavaşmod için Kanalları Yönet gerekir. /temizle için Mesaj Geçmişini Oku ve Mesajları Yönet gerekir. Silme kalıcıdır, sabitlenmiş mesajlar atlanır.
-- /acildurum etkin:True botun moderatör işlemlerini ve yeni özel oda açılmasını durdurur. Kurucu işlemleri ve Discord üzerinden yapılan işlemler devam eder. Kapatmak için aynı komutta False seç.
-- /oyuncuara ekip ilanı açar. Düğmeler 30 dakika hareketsizlik veya botun yeniden başlamasıyla devre dışı kalır. /oylama için Anket Oluştur gerekir. /afk durumu /kullanıcıbilgi üzerinden görünür. /doğumgünü gün ve ayı saklar. İki değer de 0 olursa kaydı siler.
-- Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve renk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir.
-- Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odadavet ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
+<a id="kurulum"></a>
 
-## İsteğe bağlı olay takibi
+## Çalışma ortamını hazırla
 
-Varsayılan olarak ayrıcalıklı erişimler kapalıdır. Üye ve mesaj olayları için Developer Portal > Bot bölümünde Server Members Intent ve Message Content Intent açıldıktan sonra .env içine ENABLE_EVENTS=1 ekle ve yeniden başlat. Presence Intent gerekmez. Eski .env dosyan otomatik değişmez.
-
-Olay takibi ile üye girişleri, rol değişiklikleri, silinen ve düzenlenen mesaj kimlikleri izlenir. İki günden genç hesaplar ve 30 saniyede 10 katılım için kayıt kanalına uyarı gider. Toplu girişler otomatik yasaklamaya neden olmaz. Ses hareketleri ayrıcalıklı erişim olmadan da izlenir. /istatistik son yedi UTC takvim günündeki mesaj adetlerini ve tamamlanan ses oturumlarını gösterir. Bot kapalıyken veri toplanmaz.
-
-Mesaj silme ayrıca /ayarlar koruma:True ve Mesajları Yönet izni gerektirir. Discord davetleri, en az beş kullanıcı veya rol etiketi, sekiz saniyede üç aynı mesaj veya altı mesaj tetikler. Koruma açıkken bile kurucu ve belirlenen moderatörler muaftır. Önce test sunucusunda dene. Mesaj içeriği veritabanına yazılmaz.
-
-## MacBook ile çalıştırma
-
-1. Terminal’de proje klasörüne gir. [uv](https://docs.astral.sh/uv/) kurulu değilse Homebrew ile `brew install uv` çalıştır.
-2. `bash baslat.command` komutunu çalıştır. İlk açılışta eksikse özel bir `.env` dosyası oluşturulur.
-3. `nano .env` ile `DISCORD_TOKEN` ve `GUILD_IDS` değerlerini gir. Windows’taki ayarları korumak için mevcut `.env` dosyanı güvenli şekilde doğrudan aktarabilirsin.
-4. Windows’ta `durdur.bat` ile botu durdur. Geçmişi korumak istiyorsan bot kapalıyken etkin veri klasöründen `bot.sqlite3` dosyasını Mac’e aktar. Özel `BOT_DATA_DIR` kullanıyorsan yolu Mac’e göre güncelle.
-5. `bash baslat.command` ile başlat. Terminal açık kalmalı. Durdurmak için Ctrl+C kullan.
-
-İki cihaz arasında kilit paylaşılmaz. Aynı botu iki cihazda aynı anda çalıştırma. Token ve veritabanını Git’e ekleme.
-
-## Windows geliştirme ortamı
-
-Python 3.13 ve paketleri uv yönetir. Yeni bir bilgisayarda uv kur, proje dizininde
-`.\kontrol.bat` çalıştır ve .env.example dosyasını .env olarak kopyala.
-Mevcut .env dosyasını koru. Bağımlılıklar pyproject.toml ve uv.lock içindedir.
-Paket değiştirirken VS Code terminalinde `uv add paket` kullan.
-requirements.txt eski pip kurulumları için doğrudan bağımlılıkları listeler.
-
-- Ctrl+Shift+B ile .runtime ortamını eşitle, Ruff ve pytest çalıştır.
-- F5 ile botu başlat. Aynı anda baslat.bat çalıştırma.
-- Test için Discord bağlantısı gerekmez. Yorumlayıcı olarak .runtime seçilmelidir.
-- Yerel SQLite dosyası bot.sqlite3'tür. Bot kapalıyken yedekle.
-
-## Mac'ten Linux VPS'e yayın
-
-Mac'te `bash kontrol.sh` veya VS Code'da Cmd+Shift+B ile Python 3.13 ortamını
-kur ve testleri çalıştır. F5 ile yerelde denemek için ayrı bir Discord uygulaması,
-test token'ı ve test sunucusu kullan. Testler için .env gerekmez.
-
-### Ubuntu ve systemd ile yayın
-
-Sunucuda Bash, Git, Python 3.12 ve venv, systemd, DejaVu fontları ve
-`discordbot` sistem hesabı gerekir. Yönetici hesabında `~/hb-stage` dizinini
-700 izniyle oluştur. Bu dizinde `python3 -m venv tools` ve
-`tools/bin/pip install uv==0.13.17` çalıştır. İlk kurulumda proje dosyalarının
-bir kopyasını bu dizine açıp `tools/bin/uv sync --locked --python 3.13` çalıştır.
-İlk yayından önce üretim ayarlarını SSH üzerinden yalnızca yöneticiye açık
-`~/hb-stage/bot.env` dosyasına aktar. DISCORD_TOKEN, GUILD_IDS, ENABLE_EVENTS ve
-gerekiyorsa INITIAL_ROLES_ ile başlayan değişkenleri kullan. BOT_DATA_DIR ekleme.
-Eski veriler varsa ilk yayından önce aktarımı planla. Aynı token ile iki bot çalıştırma.
-
-Mac'te değişiklikleri inceleyip main dalına commit et. `bash yayinla.sh`
-yerel testleri çalıştırır, commit'i GitHub'a gönderir ve Git arşivini
-SSH üzerinden aktarır. Başka bir SSH adı için ilk argümanı kullan.
-VPS'teki sudo parolasını yalnızca terminal istemine gir.
-Yükleyici ilk kurulumda ayarları /etc/hasan-basri-bot/bot.env içine alır.
-Her sürüm /opt/hasan-basri-bot/releases altında kendi Python 3.13 ortamını kullanır.
-Yükleyici veritabanı kopyasında geçişi sınar. Discord komut eşitlemesi ve bağlantısı 90 saniyede doğrulanmazsa önceki kodu yeniden başlatır.
-Bu işlem veri değişikliklerini geri almaz. Başarılı yayından sonra işaretli sürümlerden güncel ve önceki sürüm korunur.
-Eski işaretsiz dizinler ve hazırlık kopyaları ayrıca kontrol edilmelidir.
-
-Veriler /var/lib/hasan-basri-bot altında kalır. Yayın öncesi mevcut SQLite
-dosyası ve her gün 04.00'te canlı veritabanı /var/backups/hasan-basri-bot
-altına yedeklenir. Yedekler en fazla 30 gün ve toplam 2 GiB hedefiyle saklanır.
-Yeni yedek doğrulandıktan sonra eski kopyalar temizlenir. Tek kopya 2 GiB’ı
-aşarsa veya kopya sonrası 5 GiB kalmayacaksa işlem hata verir. Yayın için
-6 GiB boş alan gerekir. Canlı veritabanı otomatik temizlenmez. Sunucu dışı kopya ayrıca gerekir.
-Durumu `systemctl status hasan-basri-bot` ve
-`sudo journalctl --namespace=hasan-basri -u hasan-basri-bot -n 30` ile inceleyebilirsin.
-
-Botun journal kayıtları için 128 MiB ve 14 gün hedeflenir. Aktif günlük
-dosyaları döndürülene kadar sınır geçici olarak aşılabilir. Yoğun mesajlar
-hız sınırına takılabilir. bot.log ve üç arşivi toplam yaklaşık 4 MB tutar.
-Önceki sürümün kayıtları varsayılan journal içinde kalır.
-Disk ve yedek durumunu düzenli kontrol et.
+[Git](https://git-scm.com/) ve [uv](https://docs.astral.sh/uv/) kurulu olmalı. macOS’ta Homebrew kullanıyorsan `brew install uv` çalıştırabilirsin. Proje Python 3.13 kullanır. Bağımlılıkları `uv.lock` dosyasındaki sürümlerle kurmak için aşağıdaki adımları izle.
 
 ```bash
-df -h /var
-sudo journalctl --namespace=hasan-basri --disk-usage
-sudo du -sh /var/lib/hasan-basri-bot /var/backups/hasan-basri-bot /opt/hasan-basri-bot/releases
-systemctl show hasan-basri-backup.service -p Result -p ExecMainStartTimestamp
+git clone https://github.com/merd0id/hasan-basri-bot.git
+cd hasan-basri-bot
 ```
 
-## İsteğe bağlı Docker
+### 1. Ortamı kur ve test et
 
-Docker Compose kurulu bir sistemde .env bilgilerini doldurup `docker compose up --build`
-çalıştır. Durdurmak için `docker compose down` kullan. Docker ayrı ve başlangıçta boş
-bir bot-data birimi kullanır. Yerel rol ayarları ve ceza geçmişi otomatik taşınmaz.
-Aynı token ile iki kopyayı birlikte çalıştırma.
+**macOS / Linux**
 
-## Dil kuralı
+```bash
+bash kontrol.sh
+(umask 077 && cp -n .env.example .env)
+```
 
-Python fonksiyonları, değişkenler, veri tabanındaki işlem ve durum kodları İngilizcedir.
-Discord komutları, seçenekleri, açıklamaları ve yanıtları Türkçedir. Yeni seçeneklerde
-İngilizce parametreyi `@ac.rename` ile Türkçeye eşleştir ve `@ac.describe` ile açıkla.
-İlk açılışta eski işlem ve durum kodları dönüştürülür. Geçmiş kayıtları ve limitler korunur.
+**Windows PowerShell**
 
-## Seviye ve yıl özeti
+```powershell
+.\kontrol.bat
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
 
-Botu yeniden başlatınca izin verilen sunuculara 39 komut kaydedilir. Mesaj XP için ENABLE_EVENTS=1 ve yukarıdaki iki portal izni gerekir. Ses XP için konuşma kaydı veya ses paketleri gerekmez. Botun ilgili kanalları görebilmesi gerekir. PNG kartları için botun komut kanalında Dosya Ekle yetkisi olmalıdır. Kart gönderilemediğinde metin görünümü kullanılır.
+Kontrol betiği `.runtime` ortamını hazırlar, Ruff ile kodu denetler ve pytest testlerini çalıştırır. Bu aşamada Discord bağlantısı veya token gerekmez. Kopyalama komutları mevcut `.env` dosyanı korur.
 
-| Komut | Kullanım |
+VS Code kullanıyorsan [proje çalışma alanını](Hasan%20Basri%20Bot.code-workspace) aç ve Python yorumlayıcısı olarak `.runtime` ortamını seç.
+
+### 2. Discord uygulamasını bağla
+
+1. [Discord Developer Portal](https://discord.com/developers/applications) üzerinden bir uygulama oluştur. **Bot** bölümünden token al.
+2. **Installation → Guild Install** altında `bot` ve `applications.commands` kapsamlarını seç. Kurulum bağlantısıyla botu test sunucuna ekle.
+3. Botun kullanacağı kanallarda **Kanalları Görüntüle**, **Mesaj Gönder** ve **Bağlantı Yerleştir** izinlerini aç. Üyelik için **Rolleri Yönet**, seviye kartları için **Dosya Ekle** gerekir. Moderasyon izinlerini kullanacağın işlemlere göre ver. [Ek izinleri incele](docs/kullanim.md).
+4. Discord’da geliştirici modunu aç. Sunucu simgesine sağ tıklayıp sunucu kimliğini kopyala.
+5. Proje kökündeki `.env` dosyasını yerel editöründe aç. Aşağıdaki örnek değerleri değiştir.
+
+```dotenv
+DISCORD_TOKEN=bot_tokenini_buraya_yaz
+GUILD_IDS=sunucu_kimligini_buraya_yaz
+ENABLE_EVENTS=0
+```
+
+Birden fazla sunucu için kimlikleri virgülle ayır. Botu her sunucuya ayrıca davet et. Rol ve kanal ayarları sunucu bazında tutulur.
+
+> [!IMPORTANT]
+> Geliştirme için ayrı bir Discord uygulaması ve test sunucusu kullan. Canlı botun token’ıyla ikinci bir kopya başlatma. Token’ı yalnızca `.env` içinde tut. Bu dosyayı, veritabanını ve günlükleri GitHub’a yükleme.
+
+<details>
+<summary>Mesaj XP, olay takibi ve aktif üye sayacı nasıl açılır?</summary>
+
+| Özellik | Developer Portal → Bot | Yerel ayar |
+| --- | --- | --- |
+| Üye olayları, mesaj XP ve filtreler | Server Members Intent ve Message Content Intent | `ENABLE_EVENTS=1` |
+| Çevrimiçi üye sayacı | Yukarıdakilere ek olarak Presence Intent | `ENABLE_EVENTS=1` ve `ENABLE_PRESENCES=1` |
+
+Değişikliklerden sonra botu yeniden başlat. Sunucu sahibi olarak `/sayaç` komutunda mevcut ses kanalını ve `aktif-toplam` türünü seç. Kanal adı örneğin **Aktif Üye: 12 / 63** şeklinde güncellenir.
+
+</details>
+
+### 3. Botu çalıştır
+
+| Ortam | Başlatma |
 | --- | --- |
-| /seviye | Kendi kartın veya üye seçerek başka birinin toplam seviyesi |
-| /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün ilk 10 ve kişisel sıran |
-| /enler | Seçilen dönemin liderleri. Eşit puanlar aynı sırayı paylaşır. |
-| /yılözeti | Kişiye özel dört sayfa, istenirse geçmiş yıl. Geri ve İleri düğmeleri 5 dakika kullanılabilir. |
-| /puanayar | Kurucu, kanal seçerek yeni puan kazanımını kapatabilir veya açabilir. Eski puanlar korunur. |
-| /puanbilgi | Üyelere kuralları gösterir. |
+| macOS / Linux | `bash baslat.command` |
+| Windows | `.\baslat.bat` |
+| VS Code | Proje çalışma alanında **F5** |
 
-Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. Örneğin /sıralama dönem:Ay ölçüt:XP tarih:2026-12-01 ile aralık ayı seçilir. Yıl özeti otomatik mesaj göndermez. Önceki yıl yerel veritabanından görüntülenebilir.
+Terminali açık tut. Durdurmak için **Ctrl+C** kullan. Discord’da `/ping` ile bağlantıyı, `/botbilgi` ile sürümü ve çalışma süresini kontrol et.
 
-- Puan kazandıran mesaj 10 XP verir. Sunucu ve kullanıcı başına 45 saniye bekleme uygulanır. En az üç harf veya rakam gerekir. Bağlantılar, eğik çizgi veya ünlemle başlayan komutlar, bot ve webhook iletileri sayılmaz. Son altı ödüllü metnin tekrarı beş dakika boyunca bellekte kontrol edilir. Bu kontrol yeniden başlatıldığında sıfırlanır, 45 saniyelik sınır korunur.
-- Aynı normal ses kanalında en az iki uygun kişi gerekir. Botlar, AFK odası, sağırlaştırılmış veya dinlemesi kapalı kişiler sayılmaz. Mikrofonu kapalı dinleyiciler sayılır. Ses içeriği kaydedilmez. Her 30 saniye 1 XP. Aktif oturumlar 20 saniyede bir ve ses durumu değişimlerinde kaydedilir. Bağlantı kesintileri, uyku ve kapalı süreler puanlanmaz. Ani kapanışta son aralık kaybolabilir.
-- Başlangıç seviye 1. Seviye N için toplam 100 × (N−1)² XP gerekir. Dönemler bağımsız hesaplanır. Her dönem içinde 30 saniyeden kısa kalan ses artığı o dönem için aşağı yuvarlanır. Toplam seviye sıfırlanmaz.
-- Varsayılan olarak botun erişebildiği kanallar açıktır. İstenmeyen kanalları /puanayar ile kapat. /istatistik eski ham etkinlik sayacıdır, XP kurallarına göre filtrelenmez.
-- rank_daily tablosunda sunucu ve üye kimliği, gün, puanlı mesaj adedi ve uygun ses saniyeleri saklanır. rank_last son puanlı mesajın kimliğini ve zamanını tutar. Metin ve ses içeriği saklanmaz. Yıllık karşılaştırma için kayıtlar otomatik silinmez. Eski ham sayımlar XP olarak aktarılmaz. bot.sqlite3 dosyasını bot kapalıyken düzenli olarak yedekle.
+### 4. Sunucudaki rolleri ayarla
 
-## Discord panelleri ve olay kayıtları
+Sunucu ayarlarında rolleri en yüksekten en düşüğe doğru sırala. Kayıt merkezi kullanacaksan **Kayıt Yetkilisi** ve **Ziyaretçi** rollerini de ekle.
 
-- /yardım yalnızca sana görünür. İlk menüden konuyu, ikinci menüden komutu seç. **Ara** ile komut adı, konu veya açıklama içinde arama yapabilirsin. Örneğin `cekilis` yazarsan yetkin varsa `/çekiliş` kartı açılır. **Liste** seçili konuyu gösterir. **Başlangıç** aramayı temizler. Kartta örnek kullanımı, zorunlu ve isteğe bağlı alanları ve ipuçlarını görürsün. Panel her seçimde rolünü ve özel oda ya da talep erişimini yeniden kontrol eder. Beş dakika işlem yapmazsan /yardım ile yeniden aç. Sunucuda kapalı özellikler listede görünebilir. Komutlar çalıştırıldığında kendi izin kontrollerini de yapar.
-- /ayarlar komutunu parametresiz kullan. Kayıt türü seçip kanal seçiciden bir metin kanalı belirle. Değişiklik anında kaydedilir. Test gönder yalnızca seçili kanala bir deneme kartı yollar. Bu kaydı kapat o türün ortak kanala düşmesini de önler.
-- Üye, moderasyon, mesaj, rol, ses, davet ve bot kayıtlarının hedefleri sunucuya özel olarak SQLite içinde saklanır. Davet olayları bağlantı oluşturma ve silmedir. Mesaj kayıtları içerik yerine kanal ve ileti kimliğini gösterir.
-- /ayarlar kayıt_kanalı özel hedef tanımlanmayan türlerin ortak kanalıdır. kayıt_kapat seçeneği tüm hedefleri kaldırır. Kanal silinir veya izinleri uygunsuz hale gelirse ilgili kayıt başka kanala gönderilmez.
-- Discord uygulama simgesini gösterir. Komutların anlamını ayırt etmek için açıklama başında, yardım menüsünde ve kartlarda ayrı emoji kullanılır.
+```text
+Hasan Basri Bot
+Moderatör
+Kayıt Yetkilisi
+Üye
+Ziyaretçi
+@everyone
+```
 
-## Kayıt merkezi • v0.5.0
+Sunucu sahibi olarak `/kurulum` yaz. **moderatör** alanında Moderatör, **üye** alanında Üye rolünü seç. Ardından `/ayarlar` ile yalnızca yetkililer ve bot tarafından görülebilen bir kayıt kanalı belirle.
 
-- /kayıt kişiye özel giriş veya durum kartı açar. Başvur düğmesi bir oyun adı, isteğe bağlı oyun listesi ve kurallar onayı ister. Üye bekleyen talebini geri çekebilir. Geri çekme ve ret sonrasında beş dakika beklenir.
-- /kayıtlar sunucu sahibi, Moderatör ve Kayıt Yetkilisi için sayfalı inceleme ekranıdır. Kayıt Yetkilisi rolü tek başına başka moderasyon komutlarını açmaz. Bekleyen talep varken /onayla yerine inceleme ekranı kullanılır. Doğrudan /onayla sadece moderatör ve kurucuya açıktır.
-- /kayıtpaneli kurucu önizlemesidir. yayımla seçeneği mevcut kartı günceller, silinmişse yenisini oluşturur. Sunucuya özel panel ve kanal kimlikleri bot.sqlite3 içinde saklanır. Panel düğmeleri bot yeniden başlatıldığında çalışmaya devam eder. Kişisel ekranlar zaman aşımına uğrarsa komutu yeniden kullan.
-- Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Karardan sonra oyun adı ve oyun listesi veritabanında boşaltılır. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
-- Onay sadece Üye rolünü ekler ve varsa Kayıtsız rolünü kaldırır. Discord ikinci rol değişikliğini reddederse yetkiliye hata gösterilir. Rol izinlerini düzelttikten sonra bekleyen talep tekrar onaylanabilir. Ret, üyeyi sunucudan çıkarmaz.
-- Acil durumda yeni başvuru alınmaz, karar yetkisi kurucuda kalır. İnceleme kartının gönderimi başarısız olsa da kalıcı talep /kayıtlar listesindedir. Kayıt bildirimleri için herkese açık kanal kullanma.
+Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının geçerli olması için moderatörlere doğrudan yasaklama, atma veya rol yönetimi izinleri tanımlama. Üyelik onayı zorunluysa oyun kanallarını `@everyone` rolüne kapat, onaylı üyelerin ve botun erişimini koru.
 
-## Yerel çalışma denetimi
+<a id="komutlar"></a>
 
-v0.5.0 ile aynı veri klasöründe ikinci kopya açılması engellenir. Arka planda çalışan botu durdurmak için durdur.bat dosyasını çalıştır. Bot iki saniyede bir durdurma isteğini kontrol eder. Kapanınca baslat.bat veya VS Code F5 ile yeniden başlatabilirsin. Bilgisayarı yeniden başlatınca bot kendiliğinden açılmaz.
+## Temel komutlar
+
+Örneklerdeki alanları Discord’un komut menüsünden doldur. `@Deniz` gibi adlar yerine sunucundaki gerçek üyeyi veya rolü seç.
+
+| Komut örneği | Kim kullanabilir? | Sonuç |
+| --- | --- | --- |
+| `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
+| `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
+| `/oyuncuara oyun:Valorant kişi:5` | Herkes | Beş kişilik ekip ilanı açar. |
+| `/sıralama dönem:Hafta ölçüt:Ses süresi` | Herkes | Haftalık ses sıralamasını ve yerini gösterir. |
+| `/rol rol:@Mavi` | Onaylı üye | İzin verilen renk rolünü alır veya bırakır. |
+| `/kayıtlar` | Kayıt yetkilisi, moderatör veya kurucu | Bekleyen başvuruları açar. |
+| `/sicil üye:@Deniz` | Moderatör veya kurucu | Son sekiz işlemi gerekçeleriyle gösterir. |
+| `/etkinlik başlık:Oyun gecesi dakika:60` | Moderatör veya kurucu | Bir saat sonra başlayacak etkinliği duyurur. |
+| `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
+
+## Sorun giderme
+
+| Belirti | İlk kontrol |
+| --- | --- |
+| Komutlar görünmüyor | `GUILD_IDS` değerini, botun sunucu üyeliğini ve `applications.commands` kapsamını doğrula. Ayar değiştiyse botu yeniden başlat. |
+| Bot rol veremiyor | Bot rolünün hedef rolden yukarıda olduğunu ve **Rolleri Yönet** iznini kontrol et. |
+| Yardım paneli kapandı | Beş dakika işlem yapılmadığında panel kapanır. `/yardım` ile yeniden aç. |
+| VPS’te `Permission denied (publickey)` görüyorum | Terminal zaten VPS’e bağlıysa aynı sunucuya tekrar SSH bağlantısı açma. `bash yayinla.sh` yerel bilgisayarda çalışır. |
+
+## Geliştirme ve yayın
+
+Kod değişikliklerinden sonra `bash kontrol.sh` veya `.\kontrol.bat` çalıştır. Yeni komutlarda Python adlarını İngilizce, kullanıcıya görünen metinleri Türkçe tut. Örnekleri [yardım içeriğine](core/help_content.py) ekle.
+
+GitHub’a gönderilen commit çalışan VPS sürümünü kendiliğinden değiştirmez. Yayın öncesinde hedef sunucuyu, üretim ayarlarını ve yedekleri [Linux VPS rehberinden](docs/yayin.md) kontrol et.
+
+- [Topluluk sistemleri](TOPLULUK.md) — çekiliş, destek, ekonomi, roller ve özel odalar
+- [Discord kullanım rehberi](docs/kullanim.md) — moderasyon sınırları, kayıt, seviye ve olay takibi
+- [Linux VPS ve Docker](docs/yayin.md) — kurulum, yayın, günlükler ve yedekleme
+- [Sürüm geçmişi](CHANGELOG.md)

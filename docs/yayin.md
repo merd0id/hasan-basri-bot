@@ -1,0 +1,60 @@
+# Linux VPS ve Docker ile çalıştırma
+
+[← Ana sayfa](../README.md)
+
+## Mac'ten Linux VPS'e yayın
+
+Mac'te `bash kontrol.sh` veya VS Code'da Cmd+Shift+B ile Python 3.13 ortamını
+kur ve testleri çalıştır. F5 ile yerelde denemek için ayrı bir Discord uygulaması,
+test token'ı ve test sunucusu kullan. Testler için .env gerekmez.
+
+### Ubuntu ve systemd ile yayın
+
+Sunucuda Bash, Git, Python 3.12 ve venv, systemd, DejaVu fontları ve
+`discordbot` sistem hesabı gerekir. Yönetici hesabında `~/hb-stage` dizinini
+700 izniyle oluştur. Bu dizinde `python3 -m venv tools` ve
+`tools/bin/pip install uv==0.13.17` çalıştır. İlk kurulumda proje dosyalarının
+bir kopyasını bu dizine açıp `tools/bin/uv sync --locked --python 3.13` çalıştır.
+İlk yayından önce üretim ayarlarını SSH üzerinden yalnızca yöneticiye açık
+`~/hb-stage/bot.env` dosyasına aktar. DISCORD_TOKEN, GUILD_IDS, ENABLE_EVENTS ve
+gerekiyorsa INITIAL_ROLES_ ile başlayan değişkenleri kullan. BOT_DATA_DIR ekleme.
+Eski veriler varsa ilk yayından önce aktarımı planla. Aynı token ile iki bot çalıştırma.
+
+Mac'te değişiklikleri inceleyip main dalına commit et. `bash yayinla.sh`
+yerel testleri çalıştırır, commit'i GitHub'a gönderir ve Git arşivini
+SSH üzerinden aktarır. Başka bir SSH adı için ilk argümanı kullan.
+VPS'teki sudo parolasını yalnızca terminal istemine gir.
+Yükleyici ilk kurulumda ayarları /etc/hasan-basri-bot/bot.env içine alır.
+Her sürüm /opt/hasan-basri-bot/releases altında kendi Python 3.13 ortamını kullanır.
+Yükleyici veritabanı kopyasında geçişi sınar. Discord komut eşitlemesi ve bağlantısı 90 saniyede doğrulanmazsa önceki kodu yeniden başlatır.
+Bu işlem veri değişikliklerini geri almaz. Başarılı yayından sonra işaretli sürümlerden güncel ve önceki sürüm korunur.
+Eski işaretsiz dizinler ve hazırlık kopyaları ayrıca kontrol edilmelidir.
+
+Veriler /var/lib/hasan-basri-bot altında kalır. Yayın öncesi mevcut SQLite
+dosyası ve her gün 04.00'te canlı veritabanı /var/backups/hasan-basri-bot
+altına yedeklenir. Yedekler en fazla 30 gün ve toplam 2 GiB hedefiyle saklanır.
+Yeni yedek doğrulandıktan sonra eski kopyalar temizlenir. Tek kopya 2 GiB’ı
+aşarsa veya kopya sonrası 5 GiB kalmayacaksa işlem hata verir. Yayın için
+6 GiB boş alan gerekir. Canlı veritabanı otomatik temizlenmez. Sunucu dışı kopya ayrıca gerekir.
+Durumu `systemctl status hasan-basri-bot` ve
+`sudo journalctl --namespace=hasan-basri -u hasan-basri-bot -n 30` ile inceleyebilirsin.
+
+Botun journal kayıtları için 128 MiB ve 14 gün hedeflenir. Aktif günlük
+dosyaları döndürülene kadar sınır geçici olarak aşılabilir. Yoğun mesajlar
+hız sınırına takılabilir. bot.log ve üç arşivi toplam yaklaşık 4 MB tutar.
+Önceki sürümün kayıtları varsayılan journal içinde kalır.
+Disk ve yedek durumunu düzenli kontrol et.
+
+```bash
+df -h /var
+sudo journalctl --namespace=hasan-basri --disk-usage
+sudo du -sh /var/lib/hasan-basri-bot /var/backups/hasan-basri-bot /opt/hasan-basri-bot/releases
+systemctl show hasan-basri-backup.service -p Result -p ExecMainStartTimestamp
+```
+
+## İsteğe bağlı Docker
+
+Docker Compose kurulu bir sistemde .env bilgilerini doldurup `docker compose up --build`
+çalıştır. Durdurmak için `docker compose down` kullan. Docker ayrı ve başlangıçta boş
+bir bot-data birimi kullanır. Yerel rol ayarları ve ceza geçmişi otomatik taşınmaz.
+Aynı token ile iki kopyayı birlikte çalıştırma.
