@@ -101,7 +101,9 @@ def summary_pages(member, score, rank, year, days):
     peak = max(months)
     best = max(days, key=lambda day: days[day].xp)
     style = (
-        "Sohbetin kalbi" if score.messages * 10 > score.seconds // 30 else "Ses odalarının müdavimi"
+        "Sohbetin kalbi"
+        if score.messages * 10 + score.adjustment > score.seconds // 30
+        else "Ses odalarının müdavimi"
     )
     pages = [
         (
@@ -110,7 +112,7 @@ def summary_pages(member, score, rank, year, days):
         ),
         (
             "Sohbet ve ses",
-            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\n\nEn uzun serin **{streak(days)} gün**.",
+            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10 + score.adjustment} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\n\nEn uzun serin **{streak(days)} gün**.",
         ),
         (
             "Zirve günün",
@@ -175,6 +177,9 @@ class Ranks(commands.Cog):
         return not self.bot.store.get(channel.guild.id, f"rank_off:{channel.id}")
 
     def credit_message(self, message):
+        exempt = self.bot.store.get(message.guild.id, "xp_exempt")
+        if exempt and message.author.get_role(int(exempt)):
+            return
         if message.webhook_id or not self.enabled(message.channel):
             return
         guild = message.guild
@@ -209,6 +214,13 @@ class Ranks(commands.Cog):
         for channel in guild.voice_channels:
             if channel != guild.afk_channel and self.enabled(channel):
                 participants.update(eligible(channel))
+        exempt = self.bot.store.get(guild.id, "xp_exempt")
+        if exempt:
+            participants = {
+                u
+                for u in participants
+                if guild.get_member(u) and not guild.get_member(u).get_role(int(exempt))
+            }
         self.data.update_voice(guild.id, participants)
 
     @tasks.loop(seconds=20)
@@ -247,7 +259,13 @@ class Ranks(commands.Cog):
         if interaction.app_permissions.attach_files:
             try:
                 buffer = await asyncio.to_thread(
-                    render, member.display_name, score, rank, year, days
+                    render,
+                    member.display_name,
+                    score,
+                    rank,
+                    year,
+                    days,
+                    interaction.client.store.get(interaction.guild_id, f"theme:{member.id}"),
                 )
                 kwargs["file"] = discord.File(
                     buffer, filename=f"hasan-basri-bot-{year or 'seviye'}.png"
@@ -345,11 +363,39 @@ class Ranks(commands.Cog):
             interaction, "Puan ayarı", f"{channel.mention} • {'Açık' if enabled else 'Kapalı'}"
         )
 
+    @ac.command(
+        name="xpayar",
+        description="Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.",
+    )
+    @ac.describe(
+        puan="Mesaj başına XP",
+        muaf="Puan kazanmayacak rol",
+        kanal="Seviye duyuru kanalı",
+        mesaj="Şablon içinde {üye} ve {seviye} kullan",
+    )
+    async def xpconfig(
+        self,
+        i,
+        puan: ac.Range[int, 1, 100] = 10,
+        muaf: discord.Role | None = None,
+        kanal: discord.TextChannel | None = None,
+        mesaj: ac.Range[str, 1, 300] = "🎉 {üye} seviye {seviye} oldu!",
+    ):
+        access(i, True)
+        for key, value in [
+            ("message_xp", puan),
+            ("xp_exempt", muaf.id if muaf else None),
+            ("level_channel", kanal.id if kanal else None),
+            ("level_text", mesaj),
+        ]:
+            self.bot.store.put(i.guild_id, key, value)
+        await reply(i, "XP ayarları", f"Yeni mesajlar • {puan} XP. Önceki puanlar korundu.")
+
     @ac.command(name="puanbilgi", description="XP kazanma ve seviye kurallarını gösterir.")
     async def rules(self, interaction):
         scope(interaction)
         await reply(
             interaction,
             "Nasıl seviye atlarım?",
-            "45 saniyede bir özgün mesaj • 10 XP\nEn az iki kişiyle seste her 30 saniye • 1 XP\nAFK odası, sağırlaştırılmış üyeler ve botlar sayılmaz.\nSeviye 2 için 100, seviye 3 için 400 XP gerekir.\nDönemler Türkiye saatine göre hesaplanır. Toplam seviyen sıfırlanmaz.",
+            f"45 saniyede bir özgün mesaj • {self.bot.store.get(interaction.guild_id, 'message_xp', 10)} XP\nEn az iki kişiyle seste her 30 saniye • 1 XP\nAFK odası, sağırlaştırılmış üyeler ve botlar sayılmaz.\nSeviye 2 için 100, seviye 3 için 400 XP gerekir.\nDönemler Türkiye saatine göre hesaplanır. Toplam seviyen sıfırlanmaz.",
         )

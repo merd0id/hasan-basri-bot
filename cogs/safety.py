@@ -1,0 +1,273 @@
+import asyncio
+import re
+import time
+from collections import defaultdict, deque
+from typing import Literal
+
+import discord
+from discord import app_commands as ac
+from discord.ext import commands
+
+from cogs.hub import enabled, module
+from core.audit import audit_event
+from core.permissions import access
+from core.ui import reply
+from database.store import Denied
+
+
+def attribution(before, after):
+    changes = [
+        (uses - before[code][0], owner)
+        for code, (uses, owner) in after.items()
+        if code in before and uses > before[code][0]
+    ]
+    if len(changes) == 1 and changes[0][0] == 1 and before.keys() == after.keys():
+        return changes[0][1]
+
+
+def extra_filter(store, gid, member, text):
+    if not enabled(store, gid, "guard") or member.get_role(int(store.get(gid, "filter_exempt", 0))):
+        return
+    caps = int(store.get(gid, "caps", 0))
+    emoji = int(store.get(gid, "emoji", 0))
+    if store.get(gid, "links") == "1" and re.search(r"https?://|www\.", text, re.IGNORECASE):
+        return "Bağlantı"
+    letters = [c for c in text if c.isalpha()]
+    if (
+        caps
+        and len(letters) >= 10
+        and sum(c.isupper() for c in letters) * 100 >= caps * len(letters)
+    ):
+        return "Büyük harf"
+    if emoji and len(re.findall(r"<a?:\w+:\d+>|[\U0001F300-\U0001FAFF]", text)) >= emoji:
+        return "Emoji sınırı"
+
+
+class Safety(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.s = bot.store
+        self.cache = {}
+        self.locks = defaultdict(asyncio.Lock)
+        self.actions = defaultdict(lambda: deque(maxlen=100))
+
+    @ac.command(
+        name="filtre",
+        description="Ek sohbet filtrelerini ayarlar. Sıfır kapatır. Önce /ayarlar koruma açılmalı.",
+    )
+    @ac.describe(
+        büyükharf="En az 10 harf içeren mesajlarda büyük harf yüzdesi",
+        emoji="Mesaj başına engellenecek emoji sayısı",
+        bağlantı="Web bağlantılarını engelle",
+        muaf="Ek filtrelerden muaf rol",
+    )
+    async def filters(
+        self,
+        i,
+        büyükharf: ac.Range[int, 0, 100] = 0,
+        emoji: ac.Range[int, 0, 100] = 0,
+        bağlantı: bool = False,
+        muaf: discord.Role | None = None,
+    ):
+        access(i, True)
+        for k, v in [
+            ("caps", büyükharf),
+            ("emoji", emoji),
+            ("links", int(bağlantı)),
+            ("filter_exempt", muaf.id if muaf else 0),
+        ]:
+            self.s.put(i.guild_id, k, v)
+        await reply(i, "Ek filtreler", f"Büyük harf %{büyükharf} • Emoji {emoji} • Link {bağlantı}")
+
+    @ac.command(
+        name="güvenlik",
+        description="Bir yetkilinin 60 saniyedeki aynı tür işlem sayısı için uyarı sınırı belirler.",
+    )
+    @ac.describe(tür="Uygulanacak seçenek", limit="Üst sınır, sıfır sınırsız")
+    async def security(
+        self,
+        i,
+        tür: Literal["kanal", "rol", "emoji", "webhook", "ban", "at", "bot"],
+        limit: ac.Range[int, 0, 100],
+    ):
+        access(i, True)
+        self.s.put(i.guild_id, "limit:" + tür, limit)
+        await reply(
+            i,
+            "Denetim",
+            f"{tür} • {limit} • Sıfır kapatır. Denetim kaydını görüntüleme izni gerekir.",
+        )
+
+    @commands.Cog.listener()
+    async def on_audit_log_entry_create(self, entry):
+        g = entry.guild
+        if g.id not in self.bot.allowed:
+            return
+        action = entry.action.name.replace("member_role_update", "role_assignment")
+        kind = {
+            "channel": "kanal",
+            "role": "rol",
+            "emoji": "emoji",
+            "webhook": "webhook",
+            "ban": "ban",
+            "kick": "at",
+            "bot": "bot",
+        }.get(action.split("_")[0])
+        if not kind:
+            return
+        uid = entry.user_id
+        await audit_event(
+            self.bot,
+            g,
+            f"{action} • İşlemi yapan {uid} • Hedef {getattr(entry.target, 'id', '—')}",
+            "server",
+        )
+        limit = int(self.s.get(g.id, "limit:" + kind, 0))
+        if uid and limit and enabled(self.s, g.id, "guard"):
+            q = self.actions[g.id, uid, kind]
+            now = time.monotonic()
+            while q and q[0] < now - 60:
+                q.popleft()
+            q.append(now)
+            if len(q) >= limit:
+                await audit_event(
+                    self.bot, g, f"⚠️ {uid} • 60 saniyede {limit} {kind} işlemi", "moderation"
+                )
+                q.clear()
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before, after):
+        if before.nick != after.nick and after.guild.id in self.bot.allowed:
+            await audit_event(self.bot, after.guild, f"Takma ad değişti • {after.id}", "member")
+
+    def active(self, g):
+        return (
+            g.id in self.bot.allowed
+            and enabled(self.s, g.id, "invites")
+            and self.s.get(g.id, "track") == "1"
+        )
+
+    async def snapshot(self, g):
+        invites = await g.invites()
+        return {v.code: (v.uses or 0, v.inviter.id if v.inviter else None) for v in invites}
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        for g in self.bot.guilds:
+            if self.active(g):
+                try:
+                    self.cache[g.id] = await self.snapshot(g)
+                except discord.HTTPException:
+                    self.cache.pop(g.id, None)
+
+    @ac.command(
+        name="davetayar", description="Davet takibini, hedefini ve üyeye ek bonusu düzenler."
+    )
+    @ac.describe(
+        etkin="Davet hareketlerini izle",
+        hedef="Üye başına hedeflenen davet sayısı",
+        üye="İşlem yapılacak sunucu üyesi",
+        bonus="Seçilen üyenin yeni bonus miktarı",
+    )
+    async def configure(
+        self,
+        i,
+        etkin: bool,
+        hedef: ac.Range[int, 0, 100000] = 0,
+        üye: discord.Member | None = None,
+        bonus: ac.Range[int, 0, 10000] = 0,
+    ):
+        g, _, _ = access(i, True)
+        if etkin:
+            if not self.bot.intents.members:
+                raise Denied("Üye olaylarını etkinleştir.")
+            self.cache[g.id] = await self.snapshot(g)
+        self.s.put(g.id, "track", int(etkin))
+        self.s.put(g.id, "goal", hedef)
+        if üye:
+            self.s.put(g.id, f"bonus:{üye.id}", bonus)
+        await reply(i, "Davet ayarları", f"Etkin • {etkin} / Hedef • {hedef}")
+
+    @commands.Cog.listener()
+    async def on_invite_create(self, invite):
+        if invite.guild and invite.guild.id in self.cache:
+            self.cache[invite.guild.id][invite.code] = (
+                invite.uses or 0,
+                invite.inviter.id if invite.inviter else None,
+            )
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        g = member.guild
+        if not self.active(g) or member.bot:
+            return
+        async with self.locks[g.id]:
+            old = self.cache.pop(g.id, {})
+            try:
+                new = await self.snapshot(g)
+            except discord.HTTPException:
+                new = {}
+            self.cache[g.id] = new
+            uid = attribution(old, new)
+            if uid and uid != member.id:
+                with self.s.db:
+                    self.s.db.execute(
+                        "INSERT OR REPLACE INTO invitations VALUES(?,?,?,1)", (g.id, member.id, uid)
+                    )
+            await audit_event(
+                self.bot, g, f"Katılım {member.id} • Olası davet eden {uid or 'belirsiz'}", "invite"
+            )
+
+    @commands.Cog.listener()
+    async def on_member_remove(self, member):
+        if member.guild.id in self.bot.allowed:
+            with self.s.db:
+                self.s.db.execute(
+                    "UPDATE invitations SET active=0 WHERE guild=? AND user=?",
+                    (member.guild.id, member.id),
+                )
+
+    @ac.command(
+        name="davetler",
+        description="Davet tahminlerini, ayrılanları, hedefi ve sıralamayı gösterir.",
+    )
+    @ac.describe(
+        üye="İşlem yapılacak sunucu üyesi", sayfa="Davet edilenlerin listesi için sayfa numarası"
+    )
+    async def stats(
+        self, i, üye: discord.Member | None = None, sayfa: ac.Range[int, 1, 10000] | None = None
+    ):
+        s = module(i, "invites")
+        gid = i.guild_id
+        uid = (üye or i.user).id
+        if sayfa:
+            if uid != i.user.id:
+                access(i)
+            rows = s.db.execute(
+                "SELECT user,active FROM invitations WHERE guild=? AND inviter=? ORDER BY user LIMIT 20 OFFSET ?",
+                (gid, uid, 20 * (sayfa - 1)),
+            )
+            return await reply(
+                i,
+                "Davet edilenler",
+                "\n".join(
+                    f"<@{user}> • {'Aktif' if present else 'Ayrıldı'}" for user, present in rows
+                )
+                or "Liste boş.",
+            )
+        total, active = s.db.execute(
+            "SELECT count(*),coalesce(sum(active),0) FROM invitations WHERE guild=? AND inviter=?",
+            (gid, uid),
+        ).fetchone()
+        bonus = int(s.get(gid, f"bonus:{uid}", 0))
+        goal = int(s.get(gid, "goal", 0))
+        leaders = s.db.execute(
+            "SELECT inviter,sum(active) FROM invitations WHERE guild=? GROUP BY inviter ORDER BY sum(active) DESC LIMIT 10",
+            (gid,),
+        )
+        board = "\n".join(f"<@{u}> • {n}" for u, n in leaders)
+        await reply(
+            i,
+            "Tahmini davetler",
+            f"Toplam {total} • Ayrılan {total - active} • Bonus {bonus} • Net {active + bonus}\nHedef {goal} • Kalan {max(0, goal - active - bonus)}\n\nAktif davet sıralaması\n{board}",
+        )

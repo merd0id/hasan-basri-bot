@@ -81,9 +81,9 @@ def test_routing(context):
         bot.store.put(1, "log:" + kind, index)
         asyncio.run(audit_event(bot, guild, "deneme", kind))
         channel.send.assert_awaited_once()
-    assert sum(c.send.await_count for c in channels.values()) == 7
+    assert sum(c.send.await_count for c in channels.values()) == len(ROUTES)
     bot.store.put(1, "log", 101)
-    protected = channels[100]
+    protected = channels[100 + list(ROUTES).index("member")]
     protected.permissions_for = lambda _: discord.Permissions.all()
     assert destination(bot, guild, "member")[0] is None
     bot.store.put(1, "log:member", 0)

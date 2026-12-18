@@ -7,11 +7,16 @@ import discord
 from discord.ext import commands, tasks
 
 from cogs.admin import Admin
+from cogs.arcade import Arcade
+from cogs.automation import Automation
 from cogs.community import Community
+from cogs.events import Events
 from cogs.guard import Guard
+from cogs.hub import Hub
 from cogs.moderation import Moderation
 from cogs.ranks import Ranks
 from cogs.registration import Registration
+from cogs.safety import Safety
 from core.audit import audit_event
 from core.config import VERSION, settings
 from core.errors import error
@@ -37,6 +42,11 @@ class Bot(commands.Bot):
             Ranks(self),
             Guard(self),
             Registration(self),
+            Hub(),
+            Events(self),
+            Arcade(),
+            Safety(self),
+            Automation(self),
         ):
             await self.add_cog(module)
         decorate(self.tree)
@@ -89,6 +99,7 @@ def create_bot(store, allowed, events=False):
         voice_states=True,
         guild_messages=events,
         invites=True,
+        moderation=True,
         members=events,
         message_content=events,
     )

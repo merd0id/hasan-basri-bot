@@ -1,0 +1,257 @@
+import discord
+from discord import app_commands as ac
+from discord.ext import commands
+
+from cogs.community import public
+from core.audit import SettingsView, audit_event, dashboard
+from core.errors import error
+from core.permissions import access
+from core.ui import reply
+from database.store import Denied
+
+MODULES = {
+    "rank": ("🏆", "Seviye", "/puanayar /xpayar /seviyeödül /kart /seviye /sıralama /enler"),
+    "draw": ("🎉", "Çekiliş", "/çekiliş /çekilişyönet"),
+    "registration": ("📝", "Kayıt", "/kayıtpaneli /kayıtlar /kayıtraporu /onayla"),
+    "room": ("🎧", "Özel oda", "/ayarlar /oda /odadavet"),
+    "invites": ("🔗", "Davet", "/davetler /davetayar"),
+    "log": ("📜", "Günlükler", "/ayarlar • Tür seçerek hedef kanalı ve test mesajını ayarla."),
+    "ticket": ("🎫", "Destek", "/destekkur /destekrol /destek /talep"),
+    "counter": ("📊", "Sayaçlar", "/sayaç /istatistik"),
+    "roles": ("🎭", "Roller", "/roltanımla /rolpaneli /rolyönet /rolbilgi"),
+    "birthday": ("🎂", "Doğum günü", "/kutlama /doğumgünü /takvim"),
+    "guard": ("🛡️", "Koruma", "/ayarlar /filtre /güvenlik /acildurum"),
+    "tag": ("🏷️", "Tag", "/tag /taglılar"),
+    "games": ("🎮", "Ekonomi ve oyunlar", "/bakiye /günlük /transfer /oyun /hamle /zenginler"),
+}
+# Switches control new features only. Existing subsystems retain their own settings.
+SWITCHES = {
+    "draw",
+    "ticket",
+    "invites",
+    "counter",
+    "birthday",
+    "tag",
+    "games",
+    "roles",
+    "rank",
+    "guard",
+    "room",
+    "registration",
+}
+
+
+def enabled(store, gid, key):
+    return store.get(gid, "module:" + key, "1") == "1"
+
+
+def module(i, key):
+    store = public(i)
+    if not enabled(store, i.guild_id, key):
+        raise Denied("Bu ek özellik sunucu sahibi tarafından kapatıldı.")
+    return store
+
+
+class View(discord.ui.View):
+    async def on_error(self, i, exc, item):
+        await error(i, exc)
+
+
+class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
+    prize = discord.ui.TextInput(label="Ödül", max_length=120)
+    minutes = discord.ui.TextInput(label="Dakika • 1–43200", default="60")
+    winners = discord.ui.TextInput(label="Kazanan sayısı • 1–20", default="1")
+    capacity = discord.ui.TextInput(label="Katılım sınırı • 0 sınırsız", default="0")
+    minimum = discord.ui.TextInput(label="Gerekli XP", default="0")
+
+    async def on_error(self, i, exc):
+        await error(i, exc)
+
+    async def on_submit(self, i):
+        access(i)
+        args = []
+        for field, low, high in [
+            (self.minutes, 1, 43200),
+            (self.winners, 1, 20),
+            (self.capacity, 0, 10000),
+            (self.minimum, 0, 10000000),
+        ]:
+            v = field.value.strip()
+            if not v.isdecimal() or len(v) > 8 or not low <= int(v) <= high:
+                raise Denied(f"{field.label} için {low}–{high} arasında sayı gir.")
+            args.append(int(v))
+        minutes, winners, cap, xp = args
+        await i.client.get_cog("Events").start_draw.callback(
+            i.client.get_cog("Events"), i, self.prize.value, minutes, winners, cap, None, xp
+        )
+
+
+class QuickSetup(View):
+    def __init__(self, key):
+        super().__init__(timeout=120)
+        self.key = key
+        if key == "roles":
+            select = discord.ui.RoleSelect(placeholder="Üyelerin alabileceği kozmetik rol")
+        else:
+            kind = discord.ChannelType.voice if key == "room" else discord.ChannelType.text
+            select = discord.ui.ChannelSelect(channel_types=[kind], placeholder="Hedef kanal seç")
+        self.select = select
+        select.callback = self.apply
+        self.add_item(select)
+
+    async def apply(self, i):
+        access(i, True)
+        store = module(i, self.key)
+        picked = self.select.values[0]
+        if self.key == "roles":
+            from cogs.community import Community
+
+            Community.validate(i.guild, picked, store.roles(i.guild_id))
+            store.put(i.guild_id, f"role:{picked.id}", 1)
+        elif self.key == "room":
+            store.put(i.guild_id, "lobby", picked.id)
+        elif self.key == "birthday":
+            import json
+
+            _, role, text = json.loads(
+                store.get(i.guild_id, "celebrate", '[0,0,"İyi ki doğdun {üye}! 🎂"]')
+            )
+            store.put(i.guild_id, "celebrate", json.dumps([picked.id, role, text]))
+        else:
+            store.put(i.guild_id, "level_channel", picked.id)
+        await i.response.edit_message(content=f"Kaydedildi • {picked.mention}", view=None)
+        await audit_event(i.client, i.guild, f"Panel • {self.key} • {picked.id}", "bot")
+
+
+ACTIONS = {
+    "room": "Giriş kanalı",
+    "roles": "Rol ekle",
+    "birthday": "Kutlama kanalı",
+    "rank": "Duyuru kanalı",
+    "draw": "Çekiliş oluştur",
+    "ticket": "Buraya destek paneli kur",
+}
+
+
+class Panel(View):
+    def __init__(self):
+        super().__init__(timeout=300)
+        self.key = None
+        self.menu = discord.ui.Select(
+            placeholder="Yönetmek istediğin sistemi seç",
+            options=[
+                discord.SelectOption(label=label, value=key, emoji=icon)
+                for key, (icon, label, _) in MODULES.items()
+            ],
+        )
+        self.menu.callback = self.select
+        self.add_item(self.menu)
+
+    async def interaction_check(self, i):
+        access(i, True)
+        return True
+
+    def card(self, i):
+        store = i.client.store
+        self.quick.disabled = self.key not in ACTIONS
+        self.quick.label = ACTIONS.get(self.key, "Hızlı ayar")
+        if not self.key:
+            self.switch.disabled = True
+            body = "\n".join(f"{icon}  {label}" for icon, label, _ in MODULES.values())
+            return discord.Embed(title="Hasan Basri • Yönetim", description=body, color=0x26BD96)
+        icon, label, help_text = MODULES[self.key]
+        self.switch.disabled = self.key not in SWITCHES
+        active = enabled(store, i.guild_id, self.key)
+        self.switch.label = "Ek özellikleri kapat" if active else "Ek özellikleri aç"
+        desc = help_text
+        if not self.switch.disabled:
+            desc += f"\n\nEk özellikler • {'Açık' if active else 'Kapalı'}\nMevcut temel komutlar ve bekleyen işlemlerin kapanışı etkilenmez."
+        return discord.Embed(title=f"{icon}  {label}", description=desc, color=0x26BD96)
+
+    async def select(self, i):
+        self.key = self.menu.values[0]
+        await i.response.edit_message(embed=self.card(i), view=self)
+
+    @discord.ui.button(label="Ek özellikler", row=1)
+    async def switch(self, i, button):
+        if self.key not in SWITCHES:
+            raise Denied("Önce bir sistem seç.")
+        store = i.client.store
+        value = int(not enabled(store, i.guild_id, self.key))
+        store.put(i.guild_id, "module:" + self.key, value)
+        await i.response.edit_message(embed=self.card(i), view=self)
+        await audit_event(i.client, i.guild, f"Panel • {self.key} • {value} • {i.user.id}", "bot")
+
+    @discord.ui.button(label="Log ayarları", row=1)
+    async def logs(self, i, button):
+        await i.response.send_message(
+            embed=dashboard(i.client, i.guild), view=SettingsView(), ephemeral=True
+        )
+
+    @discord.ui.button(label="Sistem durumu", row=1)
+    async def status(self, i, button):
+        store = i.client.store
+        lines = [
+            f"{label} • {'Açık' if enabled(store, i.guild_id, k) else 'Kapalı'}"
+            for k, (_, label, _) in MODULES.items()
+            if k in SWITCHES
+        ]
+        for table, label in [
+            ("tickets", "Açık talepler"),
+            ("giveaways", "Çekilişler"),
+            ("timed_roles", "Süreli roller"),
+        ]:
+            count = store.db.execute(
+                f"SELECT count(*) FROM {table} WHERE guild=?", (i.guild_id,)
+            ).fetchone()[0]
+            lines.append(f"{label} • {count}")
+        await reply(i, "Ek özellikler", "\n".join(lines))
+
+    @discord.ui.button(label="Hızlı ayar", row=1, style=discord.ButtonStyle.primary)
+    async def quick(self, i, button):
+        module(i, self.key)
+        if self.key == "draw":
+            return await i.response.send_modal(DrawForm())
+        if self.key == "ticket":
+            return await i.client.get_cog("Events").setup_support.callback(
+                i.client.get_cog("Events"), i, 48
+            )
+        if self.key in ACTIONS:
+            await i.response.send_message(
+                "Seçim anında kaydedilir.", view=QuickSetup(self.key), ephemeral=True
+            )
+
+    @discord.ui.button(label="Ana menü", row=1)
+    async def home(self, i, button):
+        self.key = None
+        await i.response.edit_message(embed=self.card(i), view=self)
+
+
+class Hub(commands.Cog):
+    @ac.command(name="panel", description="Sunucu sahibi sistemleri ve ek özellikleri yönetir.")
+    async def panel(self, i):
+        access(i, True)
+        view = Panel()
+        await i.response.send_message(embed=view.card(i), view=view, ephemeral=True)
+
+    @ac.command(
+        name="kayıtraporu",
+        description="Onaylanan kayıtları yetkiliye göre sıralar veya üye geçmişini gösterir.",
+    )
+    @ac.describe(üye="İşlem yapılacak sunucu üyesi")
+    async def report(self, i, üye: discord.Member | None = None):
+        access(i)
+        db = module(i, "registration").db
+        if üye:
+            rows = db.execute(
+                "SELECT id,state,reviewer FROM applications WHERE guild=? AND user=? ORDER BY id DESC LIMIT 15",
+                (i.guild_id, üye.id),
+            )
+            lines = [f"#{n} • {state} • {who or '—'}" for n, state, who in rows]
+        else:
+            rows = db.execute(
+                "SELECT reviewer,count(*) FROM applications WHERE guild=? AND state='approved' GROUP BY reviewer ORDER BY count(*) DESC LIMIT 20",
+                (i.guild_id,),
+            )
+            lines = [f"<@{who}> • {count}" for who, count in rows]
+        await reply(i, "Kayıt raporu", "\n".join(lines) or "Kayıt yok.")

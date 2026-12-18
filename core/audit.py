@@ -5,6 +5,8 @@ import discord
 from core.config import BOT_NAME
 
 ROUTES = {
+    "support": ("🎫", "Destek", 0x26BD96, "Talep açma, yönetme ve kapatma"),
+    "server": ("🔧", "Sunucu", 0xE7B149, "Kanal, emoji, webhook ve yetkili işlemleri"),
     "member": ("👥", "Üyeler", 0x37BF93, "Katılım, ayrılma, yeni hesap ve üye onayı"),
     "moderation": ("🛡️", "Moderasyon", 0xEE705C, "Ceza, koruma ve kanal yönetimi"),
     "message": ("💬", "Mesajlar", 0x569BFF, "Silme, düzenleme ve toplu temizlik"),

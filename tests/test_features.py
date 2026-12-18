@@ -27,7 +27,7 @@ def test_sync_payload(store):
     asyncio.run(bot.setup_hook())
     guild = discord.Object(id=1)
     commands = bot.tree.get_commands(guild=guild)
-    assert len(commands) == 42
+    assert len(commands) == 72
     for command in commands:
         payload = command.to_dict(bot.tree)
         assert 0 < len(payload["description"]) <= 100

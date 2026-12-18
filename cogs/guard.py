@@ -6,6 +6,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.safety import extra_filter
 from core.audit import audit_event
 from core.ui import reply
 from database.store import Denied
@@ -72,6 +73,7 @@ class Guard(commands.Cog):
                 message.content,
                 len(message.mentions) + len(message.role_mentions),
             )
+            problem = problem or extra_filter(store, guild.id, message.author, message.content)
             if problem:
                 try:
                     await message.delete()
