@@ -3,7 +3,8 @@
   "tasks": [{
     "label": "Ortamı kur ve test et",
     "type": "shell",
-    "command": ".\\kontrol.bat",
+    "command": "bash kontrol.sh",
+    "windows": {"command": ".\\kontrol.bat"},
     "group": {"kind": "build", "isDefault": true},
     "problemMatcher": []
   }]

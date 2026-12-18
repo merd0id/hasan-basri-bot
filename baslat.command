@@ -11,4 +11,5 @@ if [ ! -f .env ]; then
   echo ".env dosyasına DISCORD_TOKEN ve GUILD_IDS girip yeniden çalıştırın."
   exit 1
 fi
-exec uv run --locked --no-dev --python 3.13 python main.py
+export UV_PROJECT_ENVIRONMENT=.runtime UV_PYTHON_INSTALL_DIR="$PWD/.python" UV_CACHE_DIR="$PWD/.uv-cache"
+exec uv run --locked --python 3.13 python main.py

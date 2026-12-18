@@ -5,7 +5,8 @@
     "type": "debugpy",
     "request": "launch",
     "env": {"PYTHONUTF8":"1"},
-    "python": "${workspaceFolder}/.runtime/Scripts/python.exe",
+    "python": "${workspaceFolder}/.runtime/bin/python",
+    "windows": {"python": "${workspaceFolder}/.runtime/Scripts/python.exe"},
     "program": "${workspaceFolder}/main.py",
     "console": "integratedTerminal"
   }]
