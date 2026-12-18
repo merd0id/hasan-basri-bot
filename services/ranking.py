@@ -68,10 +68,11 @@ class Score:
     messages: int = 0
     seconds: int = 0
     days: int = 0
+    adjustment: int = 0
 
     @property
     def xp(self):
-        return self.messages * 10 + self.seconds // 30
+        return self.messages * 10 + self.adjustment + self.seconds // 30
 
 
 def placement(scores, score, metric="xp"):
@@ -93,6 +94,11 @@ class Ranking:
         CREATE TABLE IF NOT EXISTS rank_last(
             guild INTEGER,user INTEGER,stamp INTEGER,message INTEGER,PRIMARY KEY(guild,user));
         """)
+        if "adjustment" not in {row[1] for row in self.db.execute("PRAGMA table_info(rank_daily)")}:
+            with self.db:
+                self.db.execute(
+                    "ALTER TABLE rank_daily ADD COLUMN adjustment INTEGER NOT NULL DEFAULT 0"
+                )
         self.active = {}
 
     def message(self, guild, user, message, now=None):
@@ -107,9 +113,9 @@ class Ranking:
             ).rowcount
             if changed:
                 self.db.execute(
-                    """INSERT INTO rank_daily(guild,user,day,messages) VALUES(?,?,?,1)
-                    ON CONFLICT(guild,user,day) DO UPDATE SET messages=messages+1""",
-                    (guild, user, day),
+                    """INSERT INTO rank_daily(guild,user,day,messages,adjustment) VALUES(?,?,?,1,?)
+                    ON CONFLICT(guild,user,day) DO UPDATE SET messages=messages+1,adjustment=adjustment+excluded.adjustment""",
+                    (guild, user, day, int(self.store.get(guild, "message_xp", 10)) - 10),
                 )
         return bool(changed)
 
@@ -139,7 +145,7 @@ class Ranking:
     def scores(self, guild, period="all", anchor=None):
         start, end = bounds(period, anchor or today())
         rows = self.db.execute(
-            """SELECT user,sum(messages),sum(seconds),count(*) FROM rank_daily
+            """SELECT user,sum(messages),sum(seconds),count(*),sum(adjustment) FROM rank_daily
             WHERE guild=? AND day>=? AND day<? GROUP BY user ORDER BY user""",
             (guild, start.isoformat(), end.isoformat()),
         )
@@ -147,11 +153,11 @@ class Ranking:
 
     def calendar(self, guild, user, year):
         rows = self.db.execute(
-            """SELECT day,messages,seconds FROM rank_daily
+            """SELECT day,messages,seconds,adjustment FROM rank_daily
           WHERE guild=? AND user=? AND day>=? AND day<? ORDER BY day""",
             (guild, user, f"{year}-01-01", f"{year + 1}-01-01"),
         )
         return {
-            date.fromisoformat(day): Score(user, messages, seconds, 1)
-            for day, messages, seconds in rows
+            date.fromisoformat(day): Score(user, messages, seconds, 1, delta)
+            for day, messages, seconds, delta in rows
         }

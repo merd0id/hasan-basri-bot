@@ -9,6 +9,9 @@ class Denied(Exception):
 class Store:
     def __init__(self, path):
         self.db = sqlite3.connect(path)
+        from database.modules import install
+
+        install(self.db)
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS settings(
                 guild INTEGER PRIMARY KEY, mod INTEGER, member INTEGER);

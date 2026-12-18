@@ -23,9 +23,14 @@ def font(size, bold=True):
     return ImageFont.load_default(size=size)
 
 
-def render(name, score, rank, year=None, days=None):
+def render(name, score, rank, year=None, days=None, theme=None):
+    ink, accent = {
+        "orman": ("#0A3129", "#98FFD9"),
+        "okyanus": ("#0A2348", "#66DBFF"),
+        "günbatımı": ("#421E37", "#FFCA86"),
+    }.get(theme, (INK, LIME))
     height = 1280 if year else 540
-    image = Image.new("RGB", (960, height), INK)
+    image = Image.new("RGB", (960, height), ink)
     draw = ImageDraw.Draw(image)
 
     def label(x, y, text, size, color=WHITE, width=850, bold=True):
@@ -49,7 +54,7 @@ def render(name, score, rank, year=None, days=None):
         LIME,
     )
     label(52, 116, name, 65, WHITE, 540)
-    label(54, 225, f"{score.xp:,} XP".replace(",", "."), 76, LIME)
+    label(54, 225, f"{score.xp:,} XP".replace(",", "."), 76, accent)
     label(54, 328, f"{rank}   /   Sunucu sıralaması", 27)
     if not year:
         current = level(score.xp)
@@ -112,6 +117,6 @@ def monthly_scores(days):
     messages = [0] * 12
     seconds = [0] * 12
     for day, score in days.items():
-        messages[day.month - 1] += score.messages
+        messages[day.month - 1] += score.messages * 10 + score.adjustment
         seconds[day.month - 1] += score.seconds
-    return [m * 10 + s // 30 for m, s in zip(messages, seconds)]
+    return [m + s // 30 for m, s in zip(messages, seconds)]
