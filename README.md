@@ -62,6 +62,54 @@ requirements.txt eski pip kurulumları için doğrudan bağımlılıkları liste
 - Test için Discord bağlantısı gerekmez. Yorumlayıcı olarak .runtime seçilmelidir.
 - Yerel SQLite dosyası bot.sqlite3'tür. Bot kapalıyken yedekle.
 
+## Mac'ten Linux VPS'e yayın
+
+Mac'te `bash kontrol.sh` veya VS Code'da Cmd+Shift+B ile Python 3.13 ortamını
+kur ve testleri çalıştır. F5 ile yerelde denemek için ayrı bir Discord uygulaması,
+test token'ı ve test sunucusu kullan. Testler için .env gerekmez.
+
+### İlk kurulum
+
+Önce Mac'te yayın dosyalarını commit edip `git push origin main` çalıştır.
+VPS'te SSH ile bağlandığın kullanıcının Git, Bash, flock, Docker ve
+`docker compose up --wait` desteğine, ayrıca Docker çalıştırma iznine ihtiyacı var.
+Özel depoda VPS için GitHub'a salt okunur bir deploy key ekle.
+VPS'te aynı kullanıcıyla bir kez çalıştır.
+
+```bash
+cd ~
+git clone -b main git@github.com:merd0id/hasan-basri-bot.git hasan-basri-bot
+cd hasan-basri-bot
+(umask 077 && cp -n .env.example .env)
+nano .env
+```
+
+Herkese açık depoda SSH anahtarı olmadan HTTPS klon adresini kullanabilirsin.
+VPS'teki .env dosyasına canlı DISCORD_TOKEN ve GUILD_IDS değerlerini gir.
+Eski botu durdur. Yeni Docker birimi boş başlar. Eski kayıtları koruyacaksan
+ilk açılıştan önce SQLite yedeğini /data/bot.sqlite3 olarak birime aktar
+ve 10001 numaralı kullanıcının yazabildiğini kontrol et.
+
+### İlk ve sonraki yayınlar
+
+Kaydetmek yerel dosyayı günceller. Mac'te main dalında değişiklikleri incele,
+istediğin dosyaları VS Code Kaynak Denetimi'nde hazırla ve commit et.
+Ardından kullanıcı ve adresi kendi SSH bilgilerinle değiştir.
+
+```bash
+bash yayinla.sh kullanici@vps-adresi
+```
+
+Betik temiz bir çalışma dizini ister. Testleri çalıştırır, test edilen commit'i
+GitHub'a gönderir ve SSH üzerinden VPS'teki klonu aynı commit'e ilerletir.
+Docker imajını yeniden oluşturur ve servisi başlatır. VPS aşaması başarısız
+olursa GitHub güncellenmiş olabilir. Sorunu giderip komutu tekrar çalıştır.
+Konteynerin çalışması Discord bağlantısını garanti etmez. VPS'te proje dizininde
+`docker compose logs -f --tail 30 bot` ile yeni çevrimiçi kaydını kontrol et.
+Geri almak için Mac'te ilgili commit'i `git revert COMMIT_KIMLIGI` ile geri alıp
+tekrar yayınla. Bu işlem veritabanını geri yüklemez. `docker compose down -v`
+kalıcı verileri siler.
+
 ## İsteğe bağlı Docker
 
 Docker Compose kurulu bir sistemde .env bilgilerini doldurup `docker compose up --build`

@@ -2,6 +2,9 @@ name: hasan-basri-bot
 services:
   bot:
     build: .
+    restart: unless-stopped
+    environment:
+      BOT_DATA_DIR: /data
     env_file: .env
     volumes:
       - bot-data:/data
