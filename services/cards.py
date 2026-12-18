@@ -25,6 +25,9 @@ def font(size, bold=True):
 
 def render(name, score, rank, year=None, days=None, theme=None):
     ink, accent = {
+        "kutup": ("#122C49", "#9AF9FF"),
+        "lav": ("#391514", "#FF8654"),
+        "galaksi": ("#2D134B", "#FFD1EE"),
         "orman": ("#0A3129", "#98FFD9"),
         "okyanus": ("#0A2348", "#66DBFF"),
         "günbatımı": ("#421E37", "#FFCA86"),
@@ -120,3 +123,23 @@ def monthly_scores(days):
         messages[day.month - 1] += score.messages * 10 + score.adjustment
         seconds[day.month - 1] += score.seconds
     return [m + s // 30 for m, s in zip(messages, seconds)]
+
+
+def birthday_card(name):
+    image = Image.new("RGB", (900, 320), INK)
+    draw = ImageDraw.Draw(image)
+    for index, color in enumerate([CORAL, LILAC, LIME]):
+        x = 685 + index * 65
+        draw.line((x, 160 - index * 20, x - 15, 290), fill=WHITE, width=2)
+        draw.ellipse((x - 37, 65 - index * 20, x + 37, 160 - index * 20), fill=color)
+    draw.text((42, 32), BOT_NAME, font=font(25), fill=LILAC)
+    draw.text((42, 94), "İyi ki doğdun!", font=font(65), fill=WHITE)
+    label = " ".join(name.split())[:32]
+    size = 48
+    while size > 18 and draw.textlength(label, font=font(size)) > 560:
+        size -= 2
+    draw.text((44, 197), label, font=font(size), fill=LIME)
+    output = BytesIO()
+    image.save(output, "PNG")
+    output.seek(0)
+    return output

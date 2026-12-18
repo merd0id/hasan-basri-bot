@@ -91,6 +91,7 @@ class Ranking:
             guild INTEGER,user INTEGER,day TEXT,messages INTEGER DEFAULT 0,seconds INTEGER DEFAULT 0,
             PRIMARY KEY(guild,user,day));
         CREATE INDEX IF NOT EXISTS rank_period ON rank_daily(guild,day);
+        CREATE INDEX IF NOT EXISTS ranking_member ON rank_daily(guild,user);
         CREATE TABLE IF NOT EXISTS rank_last(
             guild INTEGER,user INTEGER,stamp INTEGER,message INTEGER,PRIMARY KEY(guild,user));
         """)

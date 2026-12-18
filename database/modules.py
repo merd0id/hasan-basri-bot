@@ -4,6 +4,7 @@ import json
 import secrets
 import time
 
+from database.release import migrate, record
 from database.store import Denied
 
 
@@ -30,6 +31,7 @@ def install(db):
       guild INTEGER,user INTEGER,role INTEGER,expires INTEGER,PRIMARY KEY(guild,user,role));
     INSERT OR IGNORE INTO module_versions VALUES('community',1);
     """)
+    migrate(db)
 
 
 def enter(db, guild, message, user, roles, xp):
@@ -88,6 +90,8 @@ def balance(db, guild, user, daily=False):
             ).rowcount
         ):
             raise Denied("Günlük ödülünü 24 saatte bir alabilirsin.")
+        if daily:
+            record(db, guild, user, 50, "Günlük")
         return db.execute(
             "SELECT balance,played,won FROM wallet WHERE guild=? AND user=?", (guild, user)
         ).fetchone()
@@ -107,3 +111,5 @@ def transfer(db, guild, user, target, amount):
             ON CONFLICT(guild,user) DO UPDATE SET balance=balance+excluded.balance""",
             (guild, target, amount),
         )
+        record(db, guild, user, -amount, f"Transfer → {target}")
+        record(db, guild, target, amount, f"Transfer ← {user}")

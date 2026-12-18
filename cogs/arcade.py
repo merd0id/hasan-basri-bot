@@ -6,9 +6,10 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from cogs.hub import module
+from cogs.hub import View, module
 from core.ui import reply
 from database.modules import balance, transfer
+from database.release import credit, purchase, record
 from database.store import Denied
 
 WORDS = (
@@ -33,7 +34,7 @@ RNG = secrets.SystemRandom()
 
 
 def new_game(kind):
-    state = {"kind": kind, "moves": []}
+    state = {"kind": kind, "moves": [], "id": secrets.token_hex(8)}
     if kind == "mayın":
         state["mines"] = RNG.sample(range(1, 26), 4)
     if kind in ("kelime", "asmaca"):
@@ -97,6 +98,7 @@ def play(db, gid, uid, kind=None, text=""):
                 (gid, uid),
             ).rowcount:
                 raise Denied("5 Basri Coin gerekiyor. /günlük ile ödül al.")
+            record(db, gid, uid, -5, kind)
             state = new_game(kind)
         elif row:
             state = json.loads(row[0])
@@ -114,7 +116,56 @@ def play(db, gid, uid, kind=None, text=""):
             "UPDATE wallet SET played=played+1,won=won+?,balance=balance+? WHERE guild=? AND user=?",
             (int(won), 10 if won else 0, gid, uid),
         )
+        if won:
+            record(db, gid, uid, 10, state["kind"])
         return result + (" • Kazandın! +10 Basri Coin" if won else " • Oyun bitti.")
+
+
+class GameControls(View):
+    def __init__(self, user, state):
+        super().__init__(timeout=900)
+        self.actor = user
+        self.snapshot = state
+        self.busy = False
+        game = json.loads(state)
+        kind = game["kind"]
+        if kind == "mayın":
+            options = [str(n) for n in range(1, 26)]
+        elif kind == "para":
+            options = ["yazı", "tura"]
+        elif kind == "taş-kağıt-makas":
+            options = ["taş", "kağıt", "makas"]
+        else:
+            options = ["bırak"]
+        for idx, text in enumerate(options):
+            button = discord.ui.Button(
+                label=text, row=idx // 5, disabled=kind == "mayın" and int(text) in game["moves"]
+            )
+
+            async def press(i, pick=text):
+                await self.play_move(i, pick)
+
+            button.callback = press
+            self.add_item(button)
+
+    async def play_move(self, i, pick):
+        db = module(i, "games").db
+        row = db.execute(
+            "SELECT state FROM games WHERE guild=? AND user=? AND expires>unixepoch()",
+            (i.guild_id, i.user.id),
+        ).fetchone()
+        if i.user.id != self.actor or self.busy or not row or row[0] != self.snapshot:
+            raise Denied("Bu ekran eski. Güncel oyun için /hamle kullan.")
+        self.busy = True
+        result = play(db, i.guild_id, i.user.id, text=pick)
+        await i.response.edit_message(content=result, view=game_view(db, i))
+
+
+def game_view(db, i):
+    row = db.execute(
+        "SELECT state FROM games WHERE guild=? AND user=?", (i.guild_id, i.user.id)
+    ).fetchone()
+    return GameControls(i.user.id, row[0]) if row else None
 
 
 class Arcade(commands.Cog):
@@ -155,7 +206,10 @@ class Arcade(commands.Cog):
     )
     @ac.describe(tür="Uygulanacak seçenek")
     async def start(self, i, tür: Literal["mayın", "asmaca", "kelime", "taş-kağıt-makas", "para"]):
-        await reply(i, tür, play(module(i, "games").db, i.guild_id, i.user.id, tür))
+        db = module(i, "games").db
+        await i.response.send_message(
+            play(db, i.guild_id, i.user.id, tür), ephemeral=True, view=game_view(db, i)
+        )
 
     @ac.command(
         name="hamle", description="Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."
@@ -163,4 +217,57 @@ class Arcade(commands.Cog):
     @ac.describe(seçim="Kare numarası, harf, kelime veya oyun seçimi")
     async def step(self, i, seçim: ac.Range[str, 1, 30] | None = None):
         text = (seçim or "").strip().replace("I", "ı").replace("İ", "i").lower()
-        await reply(i, "Oyun", play(module(i, "games").db, i.guild_id, i.user.id, text=text))
+        db = module(i, "games").db
+        await i.response.send_message(
+            play(db, i.guild_id, i.user.id, text=text), ephemeral=True, view=game_view(db, i)
+        )
+
+    @ac.command(name="çalış", description="Saatte bir 15 Basri Coin kazan.")
+    async def work(self, i):
+        store = module(i, "games")
+        key = f"work:{i.user.id}"
+        with store.db:
+            if not store.db.execute(
+                """INSERT INTO preferences VALUES(?,?,unixepoch())
+              ON CONFLICT(guild,key) DO UPDATE SET value=unixepoch()
+              WHERE CAST(value AS INTEGER)<=unixepoch()-3600""",
+                (i.guild_id, key),
+            ).rowcount:
+                raise Denied("Saatte bir çalışabilirsin.")
+            credit(store.db, i.guild_id, i.user.id, 15, "Çalışma")
+        await reply(i, "Çalışma tamamlandı", "+15 Basri Coin")
+
+    @ac.command(name="market", description="Kart temalarını ve fiyatlarını gösterir.")
+    async def shop(self, i):
+        module(i, "games")
+        await reply(
+            i,
+            "Kozmetik market",
+            "Kutup • 50\nLav • 75\nGalaksi • 100\n/satınal ile aç, /kart ile kullan.",
+        )
+
+    @ac.command(name="satınal", description="Basri Coin karşılığında seviye kartı teması alır.")
+    @ac.describe(tema="Envantere eklenecek kart teması")
+    async def buy(self, i, tema: Literal["kutup", "lav", "galaksi"]):
+        price = {"kutup": 50, "lav": 75, "galaksi": 100}[tema]
+        purchase(module(i, "games").db, i.guild_id, i.user.id, tema, price)
+        await reply(i, "Satın alındı", f"{tema} • /kart ile etkinleştir.")
+
+    @ac.command(
+        name="envanter", description="Sahip olduğun temaları ve son on bakiye işlemini görüntüler."
+    )
+    async def inventory(self, i):
+        db = module(i, "games").db
+        args = (i.guild_id, i.user.id)
+        items = ", ".join(
+            item
+            for (item,) in db.execute("SELECT item FROM inventory WHERE guild=? AND user=?", args)
+        )
+        history = "\n".join(
+            f"<t:{ts}:R> • {why} • {n:+} → {total}"
+            for ts, why, n, total in db.execute(
+                "SELECT created,reason,delta,total FROM ledger WHERE guild=? AND user=? ORDER BY id DESC LIMIT 10",
+                args,
+            )
+        )
+        await reply(i, "Envanter", f"{items or 'Henüz tema yok'}\n\n{history}")
