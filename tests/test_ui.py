@@ -134,3 +134,53 @@ def test_routing(context):
     assert destination(bot, guild, "member") == (None, "Kapalı")
     bot.store.put(1, "log:member", None)
     assert destination(bot, guild, "member")[0] is channels[101]
+
+
+def test_help_search_and_navigation(context):
+    async def exercise():
+        await context.client.load_modules()
+        context.response = AsyncMock()
+        context.edit_original_response = AsyncMock()
+        view = HelpView(context)
+        view.card(context)
+        assert view.home.disabled and view.back.disabled
+        await view.find.callback(context)
+        modal = context.response.send_modal.call_args.args[0]
+        assert modal.title == "Komut ara"
+        await view.show(context, None, query="/SAYAC")
+        assert "sayaç" in context.response.edit_message.call_args.kwargs["embed"].title
+        assert not view.back.disabled
+        await view.back.callback(context)
+        assert view.back.disabled and view.query
+        await view.home.callback(context)
+        assert not view.query and view.home.disabled
+        await view.show(context, None, query="ses")
+        assert len(view.topics) > 1
+        await view.on_timeout()
+        assert context.edit_original_response.call_args.kwargs["view"] is None
+        context.user.id = 11
+        context.guild.get_role = lambda role: role
+        guest = HelpView(context)
+        await guest.show(context, None, query="sayac")
+        context.response.send_message.assert_awaited_once()
+        assert not guest.query
+        await guest.show(context, None, query="DOGUM GUNU")
+        assert guest.commands.options[0].value == "doğumgünü"
+
+    asyncio.run(exercise())
+
+
+def test_registration_link_and_error_card(context):
+    from cogs.registration import Entry
+    from core.errors import error
+    from database.store import Denied
+
+    async def exercise():
+        assert Entry().rules.custom_id == "registration:rules"
+        assert Entry(1, 2).children[-1].url == "https://discord.com/channels/1/2"
+        context.response = Obj(is_done=lambda: False, send_message=AsyncMock())
+        await error(context, Denied("Önce /kurulum gerekli."))
+        sent = context.response.send_message.call_args.kwargs
+        assert sent["ephemeral"] and "/kurulum" in sent["embed"].description
+
+    asyncio.run(exercise())

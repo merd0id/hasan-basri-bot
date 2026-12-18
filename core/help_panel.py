@@ -1,5 +1,8 @@
+import unicodedata
+
 import discord
 
+from core.errors import error
 from core.help_content import GUIDE, TOPICS
 from core.permissions import access
 from core.presentation import CATEGORY, GROUPS, ICONS
@@ -77,10 +80,57 @@ def parameter_text(option):
     return label
 
 
+def normalize(text):
+    text = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
+    return "".join(c for c in text if c.isalnum())
+
+
+def search(topics, tree, query):
+    term = normalize(query)
+    if not term:
+        return {}
+    matches = {}
+    for topic, entries in topics.items():
+        found = []
+        for name in entries:
+            if term == normalize(name):
+                return {topic: [name]}
+            if any(term in normalize(t) for t in (name, topic, summary(tree.get_command(name)))):
+                found.append(name)
+        if found:
+            matches[topic] = found
+    return matches
+
+
+class SearchForm(discord.ui.Modal, title="Komut ara"):
+    query = discord.ui.Label(
+        text="Komut, konu veya açıklama",
+        component=discord.ui.TextInput(
+            placeholder="Örneğin sayaç, ses veya çekiliş", max_length=50
+        ),
+    )
+
+    def __init__(self, panel):
+        super().__init__(timeout=180)
+        self.panel = panel
+
+    async def on_submit(self, i):
+        if self.panel.is_finished():
+            return await i.response.send_message(
+                "Panelin süresi doldu. /yardım ile yeniden aç.", ephemeral=True
+            )
+        await self.panel.show(i, None, query=self.query.component.value)
+
+    async def on_error(self, i, exc):
+        await error(i, exc)
+
+
 class HelpView(discord.ui.View):
     def __init__(self, i):
         super().__init__(timeout=300)
         self.actor = i.user.id
+        self.original = i
+        self.query = ""
         self.topics = visible_topics(i)
         self.topic = next(iter(self.topics))
         self.menu = discord.ui.Select(placeholder="1 • Konu seç", row=0)
@@ -135,6 +185,17 @@ class HelpView(discord.ui.View):
                     detail += "\n" + hint
                 embed.add_field(name=f"{opt['name']} • {kind}", value=detail, inline=False)
             embed.add_field(name="İpucu", value=tip, inline=False)
+        self.back.disabled = not name
+        self.home.disabled = not self.query and not name and self.topic == next(iter(self.topics))
+        count = sum(map(len, self.topics.values()))
+        trail = (
+            f"{count} komut  ›  {self.topic}"
+            if name
+            else f"{count} komut  •  {len(self.topics)} konu"
+        )
+        if self.query:
+            trail = f"Arama • {self.query}  /  {trail}"
+        embed.set_author(name=trail)
         return embed.set_footer(
             text="Sadece sana görünür • 5 dakika işlem yapmazsan /yardım ile yeniden aç"
         )
@@ -145,10 +206,46 @@ class HelpView(discord.ui.View):
     async def select_command(self, i):
         await self.show(i, self.topic, self.commands.values[0])
 
-    async def show(self, i, topic, name=None):
+    @discord.ui.button(label="Ara", emoji="🔎", style=discord.ButtonStyle.primary, row=2)
+    async def find(self, i, button):
+        await i.response.send_modal(SearchForm(self))
+
+    @discord.ui.button(label="Liste", emoji="↩️", row=2)
+    async def back(self, i, button):
+        await self.show(i, self.topic)
+
+    @discord.ui.button(label="Başlangıç", emoji="🏠", row=2)
+    async def home(self, i, button):
+        await self.show(i, None, query="")
+
+    async def on_timeout(self):
+        try:
+            await self.original.edit_original_response(
+                content="Panel kapandı. Yeniden açmak için /yardım yaz.", embed=None, view=None
+            )
+        except discord.HTTPException:
+            pass
+
+    async def on_error(self, i, exc, item):
+        await error(i, exc)
+
+    async def show(self, i, topic, name=None, *, query=None):
         if i.user.id != self.actor or i.guild_id not in i.client.allowed:
             return await i.response.send_message("Kendi panelini /yardım ile aç.", ephemeral=True)
-        self.topics = visible_topics(i)
+        visible = visible_topics(i)
+        term = self.query if query is None else query
+        results = search(visible, i.client.tree, term) if term else visible
+        if query and not results:
+            return await i.response.send_message(
+                "Eşleşme bulunamadı. Daha kısa bir sözcükle tekrar ara. Örneğin “ses” veya “rol”.",
+                ephemeral=True,
+            )
+        self.query = term.strip() if results else ""
+        self.topics = results or visible
+        if topic is None:
+            topic = next(iter(self.topics))
+            if sum(map(len, self.topics.values())) == 1:
+                name = self.topics[topic][0]
         if topic not in self.topics or (name and name not in self.topics[topic]):
             self.topic = next(iter(self.topics))
             embed = self.card(i)

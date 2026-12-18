@@ -44,17 +44,17 @@ def welcome(guild, cfg, text=None):
         or "Birlikte oynayacağın ekibe katılmak için kısa bir başvuru yap.\nGönderdiğin bilgileri yalnızca kayıt ekibi inceleyebilir.",
     )
     embed.add_field(
-        name="01    📖   Kurallara göz at",
+        name="📖  1. Kuralları oku",
         value=f"<#{cfg.rules}> kanalını okuyup formda kabul et.",
         inline=False,
     )
     embed.add_field(
-        name="02    📝   Kendini tanıt",
+        name="📝  2. Kendini tanıt",
         value="Oyun adını yaz. İstersen hangi oyunları sevdiğini ekle. Gerçek ad, yaş veya iletişim bilgisi paylaşma.",
         inline=False,
     )
     embed.add_field(
-        name="03    🎧   Ekibe katıl",
+        name="📬  3. Başvurunu takip et",
         value="Onaylandığında Üye rolün açılır. Sonucu **Durumum** düğmesinden veya **/kayıt** ile görebilirsin.",
         inline=False,
     )
@@ -150,8 +150,18 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
 
 
 class Entry(View):
-    def __init__(self):
+    def __init__(self, guild_id=None, rules_id=None):
         super().__init__(timeout=None)
+        # Eski panellerin kalıcı düğmesi bot açılışında hâlâ kaydedilir.
+        if guild_id and rules_id:
+            self.remove_item(self.rules)
+            self.add_item(
+                discord.ui.Button(
+                    label="Kuralları aç",
+                    emoji="📖",
+                    url=f"https://discord.com/channels/{guild_id}/{rules_id}",
+                )
+            )
 
     @discord.ui.button(
         label="Başvur",
@@ -375,7 +385,7 @@ class Registration(commands.Cog):
         guild = interaction.guild
         member, _, _ = registration_roles(self.bot, guild)
         row = self.requests.latest(guild.id, interaction.user.id)
-        view = Entry()
+        view = Entry(guild.id, config(self.bot, guild).rules)
         if row and row.state == "pending":
             embed = panel(
                 guild,
@@ -386,7 +396,10 @@ class Registration(commands.Cog):
             view = Withdraw(row.id)
         elif interaction.user.get_role(member.id):
             embed = panel(
-                guild, "✅  Üyeliğin aktif", f"{member.mention} rolün var. İyi oyunlar!", GREEN
+                guild,
+                "✅  Üyeliğin aktif",
+                f"{member.mention} rolün hazır.\n\n🎨 **/rol** ile oyun veya renk rolü seç.\n🎮 **/oyuncuara** ile ekip kur.\n🧭 **/yardım** ile komutları keşfet.",
+                GREEN,
             )
             view = None
         elif row and row.state == "rejected":
@@ -484,7 +497,7 @@ class Registration(commands.Cog):
         if not publish:
             return await interaction.response.send_message(
                 embed=welcome(guild, cfg, self.bot.store.get(guild.id, "welcome_text")),
-                view=Entry(),
+                view=Entry(guild.id, cfg.rules),
                 ephemeral=True,
             )
         await interaction.response.defer(ephemeral=True)
@@ -513,10 +526,12 @@ async def publish_panel(bot, guild):
             if message.author.id != bot.user.id:
                 raise Denied("Panel kimliği doğrulanamadı.")
             return await message.edit(
-                embed=welcome(guild, cfg, bot.store.get(guild.id, "welcome_text")), view=Entry()
+                embed=welcome(guild, cfg, bot.store.get(guild.id, "welcome_text")),
+                view=Entry(guild.id, cfg.rules),
             )
     message = await channel.send(
-        embed=welcome(guild, cfg, bot.store.get(guild.id, "welcome_text")), view=Entry()
+        embed=welcome(guild, cfg, bot.store.get(guild.id, "welcome_text")),
+        view=Entry(guild.id, cfg.rules),
     )
     bot.store.put(guild.id, "registration_panel", message.id)
     return message

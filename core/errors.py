@@ -26,8 +26,16 @@ async def error(interaction, exc):
             )
         logging.getLogger(__name__).error("Komut hatası", exc_info=cause)
         message = "İşlem doğrulanamadı. Tekrarlamadan önce geçmişi kontrol et."
-    message = "⚠️  " + message
+    title = "İşlem doğrulanamadı"
+    if isinstance(cause, Denied):
+        title = "İşlem yapılamadı"
+    elif isinstance(cause, discord.app_commands.CommandOnCooldown):
+        title = "Biraz bekle"
+    elif isinstance(cause, discord.HTTPException):
+        title = "Discord yanıtı"
+    card = discord.Embed(title="⚠️  " + title, description=message, color=0xE5A13A)
+    card.set_footer(text="Komut örnekleri için /yardım → Ara")
     if interaction.response.is_done():
-        await interaction.followup.send(message, ephemeral=True)
+        await interaction.followup.send(embed=card, ephemeral=True)
     else:
-        await interaction.response.send_message(message, ephemeral=True)
+        await interaction.response.send_message(embed=card, ephemeral=True)
