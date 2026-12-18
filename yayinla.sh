@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
-host=${1:?Kullanım: bash yayinla.sh kullanici@sunucu}
+host=${1:-hasan-basri-bot}
 if [[ $(git branch --show-current) != main || -n $(git status --porcelain) ]]; then
   echo "main dalına geç ve bekleyen değişiklikleri kontrol edip commit et."
   exit 1
@@ -13,20 +13,15 @@ bash kontrol.sh
   exit 1
 }
 git push origin "$sha:refs/heads/main"
-ssh -- "$host" "bash -se -- $sha" <<'REMOTE'
-set -uo pipefail
-cd "$HOME/hasan-basri-bot"
-exec 9>"$HOME/.hasan-basri-deploy.lock"
-flock -n 9 || { echo "Başka bir dağıtım sürüyor."; exit 1; }
-[[ -f .env && $(git branch --show-current) == main && -z $(git status --porcelain) ]] || {
-  echo "VPS üzerinde .env dosyasını, main dalını ve git status çıktısını kontrol et."
-  exit 1
-}
-git fetch origin main
-[[ $(git rev-parse FETCH_HEAD) == "$1" ]] || { echo "GitHub main değişti."; exit 1; }
-git merge --ff-only "$1"
-[[ $(git rev-parse HEAD) == "$1" ]]
-docker compose up -d --build --wait
-docker compose ps
-docker compose logs --tail 15 bot
-REMOTE
+git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.lock tests |
+    ssh -o StrictHostKeyChecking=yes -- "$host" "bash -ec '
+        umask 077
+        cd ~/hb-stage
+        mkdir -p $sha
+        cd $sha
+        tar xf -
+        echo $sha > revision
+        UV_PROJECT_ENVIRONMENT=../.venv ../tools/bin/uv sync --locked --python 3.13
+        ../.venv/bin/python -B -m pytest -q
+    '"
+ssh -t -o StrictHostKeyChecking=yes -- "$host" "cd ~/hb-stage/$sha && sudo bash deploy/install.sh"

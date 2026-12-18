@@ -68,47 +68,32 @@ Mac'te `bash kontrol.sh` veya VS Code'da Cmd+Shift+B ile Python 3.13 ortamını
 kur ve testleri çalıştır. F5 ile yerelde denemek için ayrı bir Discord uygulaması,
 test token'ı ve test sunucusu kullan. Testler için .env gerekmez.
 
-### İlk kurulum
+### Ubuntu ve systemd ile yayın
 
-Önce Mac'te yayın dosyalarını commit edip `git push origin main` çalıştır.
-VPS'te SSH ile bağlandığın kullanıcının Git, Bash, flock, Docker ve
-`docker compose up --wait` desteğine, ayrıca Docker çalıştırma iznine ihtiyacı var.
-Özel depoda VPS için GitHub'a salt okunur bir deploy key ekle.
-VPS'te aynı kullanıcıyla bir kez çalıştır.
+Sunucuda Bash, Git, Python 3.12 ve venv, systemd, DejaVu fontları ve
+`discordbot` sistem hesabı gerekir. Yönetici hesabında `~/hb-stage` dizinini
+700 izniyle oluştur. Bu dizinde `python3 -m venv tools` ve
+`tools/bin/pip install uv==0.13.17` çalıştır. İlk kurulumda proje dosyalarının
+bir kopyasını bu dizine açıp `tools/bin/uv sync --locked --python 3.13` çalıştır.
+İlk yayından önce üretim ayarlarını SSH üzerinden yalnızca yöneticiye açık
+`~/hb-stage/bot.env` dosyasına aktar. DISCORD_TOKEN, GUILD_IDS, ENABLE_EVENTS ve
+gerekiyorsa INITIAL_ROLES_ ile başlayan değişkenleri kullan. BOT_DATA_DIR ekleme.
+Eski veriler varsa ilk yayından önce aktarımı planla. Aynı token ile iki bot çalıştırma.
 
-```bash
-cd ~
-git clone -b main git@github.com:merd0id/hasan-basri-bot.git hasan-basri-bot
-cd hasan-basri-bot
-(umask 077 && cp -n .env.example .env)
-nano .env
-```
+Mac'te değişiklikleri inceleyip main dalına commit et. `bash yayinla.sh`
+yerel testleri çalıştırır, commit'i GitHub'a gönderir ve Git arşivini
+SSH üzerinden aktarır. Başka bir SSH adı için ilk argümanı kullan.
+VPS'teki sudo parolasını yalnızca terminal istemine gir.
+Yükleyici ilk kurulumda ayarları /etc/hasan-basri-bot/bot.env içine alır.
+Her sürüm /opt/hasan-basri-bot/releases altında kendi Python 3.13 ortamını kullanır.
+90 saniyede çevrimiçi kaydı gelmezse önceki kodu yeniden başlatır.
+Bu işlem veri değişikliklerini geri almaz. Eski sürümler otomatik silinmez.
 
-Herkese açık depoda SSH anahtarı olmadan HTTPS klon adresini kullanabilirsin.
-VPS'teki .env dosyasına canlı DISCORD_TOKEN ve GUILD_IDS değerlerini gir.
-Eski botu durdur. Yeni Docker birimi boş başlar. Eski kayıtları koruyacaksan
-ilk açılıştan önce SQLite yedeğini /data/bot.sqlite3 olarak birime aktar
-ve 10001 numaralı kullanıcının yazabildiğini kontrol et.
-
-### İlk ve sonraki yayınlar
-
-Kaydetmek yerel dosyayı günceller. Mac'te main dalında değişiklikleri incele,
-istediğin dosyaları VS Code Kaynak Denetimi'nde hazırla ve commit et.
-Ardından kullanıcı ve adresi kendi SSH bilgilerinle değiştir.
-
-```bash
-bash yayinla.sh kullanici@vps-adresi
-```
-
-Betik temiz bir çalışma dizini ister. Testleri çalıştırır, test edilen commit'i
-GitHub'a gönderir ve SSH üzerinden VPS'teki klonu aynı commit'e ilerletir.
-Docker imajını yeniden oluşturur ve servisi başlatır. VPS aşaması başarısız
-olursa GitHub güncellenmiş olabilir. Sorunu giderip komutu tekrar çalıştır.
-Konteynerin çalışması Discord bağlantısını garanti etmez. VPS'te proje dizininde
-`docker compose logs -f --tail 30 bot` ile yeni çevrimiçi kaydını kontrol et.
-Geri almak için Mac'te ilgili commit'i `git revert COMMIT_KIMLIGI` ile geri alıp
-tekrar yayınla. Bu işlem veritabanını geri yüklemez. `docker compose down -v`
-kalıcı verileri siler.
+Veriler /var/lib/hasan-basri-bot altında kalır. Yayın öncesi mevcut SQLite
+dosyası ve her gün 04.00'te canlı veritabanı /var/backups/hasan-basri-bot
+altına yedeklenir. Yedekler 30 gün saklanır. Sunucu dışı kopya ayrıca gerekir.
+Durumu `systemctl status hasan-basri-bot` ve
+`sudo journalctl -u hasan-basri-bot -n 30` ile inceleyebilirsin.
 
 ## İsteğe bağlı Docker
 
