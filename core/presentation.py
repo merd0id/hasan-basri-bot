@@ -130,6 +130,10 @@ def decorate(tree):
 def command_card(interaction, title, body):
     name = getattr(getattr(interaction, "command", None), "name", "")
     _, label, color, _ = GROUPS[CATEGORY.get(name, "info")]
-    return discord.Embed(
-        title=f"{ICONS.get(name, '✨')}  {title}", description=body, color=color
-    ).set_footer(text=f"{BOT_NAME}   /   {label}   •   v{VERSION}")
+    card = discord.Embed(title=f"{ICONS.get(name, '✨')}  {title}", description=body, color=color)
+    guild = getattr(interaction, "guild", None)
+    if guild and getattr(guild, "name", None):
+        card.set_author(
+            name=f"{guild.name}  •  {label}", icon_url=str(guild.icon) if guild.icon else None
+        )
+    return card.set_footer(text=f"{BOT_NAME}  •  v{VERSION}     /yardım  •  Komut rehberi")

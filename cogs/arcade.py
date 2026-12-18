@@ -1,5 +1,9 @@
+import asyncio
 import json
 import secrets
+from contextlib import closing
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 
 import discord
@@ -7,6 +11,7 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.hub import View, module
+from core.config import BOT_NAME
 from core.ui import reply
 from database.modules import balance, transfer
 from database.release import credit, purchase, record
@@ -75,6 +80,14 @@ def move(state, text=""):
         if won or not left:
             return f"Kelime • {word}", won
         return f"`{prompt}` • Kalan hak {left}\nDenenenler • {', '.join(moves)}", None
+    if kind == "zar":
+        if not text:
+            return "Zar hangi gruba düşecek?\n\n**Tek**  1 · 3 · 5\n**Çift**  2 · 4 · 6", None
+        if text not in ("tek", "çift"):
+            raise Denied("Tek veya çift seç.")
+        face = state["face"] = secrets.randbelow(6) + 1
+        parity = "tek" if face % 2 else "çift"
+        return f"**Zar {face} geldi**  •  {parity}\nTahminin  ·  {text}", text == parity
     options = ["yazı", "tura"] if kind == "para" else ["taş", "kağıt", "makas"]
     if text not in options:
         return "Seç • " + " / ".join(options), None
@@ -84,6 +97,14 @@ def move(state, text=""):
     if text == rival:
         return "Berabere, tekrar seç.", None
     return f"Bot • {rival}", (options.index(text) - options.index(rival)) % 3 == 1
+
+
+@dataclass(frozen=True)
+class Turn:
+    kind: str
+    message: str
+    won: bool | None
+    face: int | None = None
 
 
 def play(db, gid, uid, kind=None, text=""):
@@ -110,7 +131,7 @@ def play(db, gid, uid, kind=None, text=""):
                 "INSERT OR REPLACE INTO games VALUES(?,?,?,unixepoch()+900)",
                 (gid, uid, json.dumps(state)),
             )
-            return result + "\n/hamle ile devam et. 15 dakika hareketsizlikte oyun biter."
+            return Turn(state["kind"], result, None)
         db.execute("DELETE FROM games WHERE guild=? AND user=?", (gid, uid))
         db.execute(
             "UPDATE wallet SET played=played+1,won=won+?,balance=balance+? WHERE guild=? AND user=?",
@@ -118,7 +139,7 @@ def play(db, gid, uid, kind=None, text=""):
         )
         if won:
             record(db, gid, uid, 10, state["kind"])
-        return result + (" • Kazandın! +10 Basri Coin" if won else " • Oyun bitti.")
+        return Turn(state["kind"], result, won, state.get("face"))
 
 
 class GameControls(View):
@@ -131,6 +152,8 @@ class GameControls(View):
         kind = game["kind"]
         if kind == "mayın":
             options = [str(n) for n in range(1, 26)]
+        elif kind == "zar":
+            options = ["tek", "çift"]
         elif kind == "para":
             options = ["yazı", "tura"]
         elif kind == "taş-kağıt-makas":
@@ -139,7 +162,14 @@ class GameControls(View):
             options = ["bırak"]
         for idx, text in enumerate(options):
             button = discord.ui.Button(
-                label=text, row=idx // 5, disabled=kind == "mayın" and int(text) in game["moves"]
+                label={"tek": "Tek  •  1, 3, 5", "çift": "Çift  •  2, 4, 6"}.get(
+                    text, text.capitalize()
+                ),
+                row=idx // 5,
+                disabled=kind == "mayın" and int(text) in game["moves"],
+                style=discord.ButtonStyle.primary
+                if kind == "zar"
+                else discord.ButtonStyle.secondary,
             )
 
             async def press(i, pick=text):
@@ -158,7 +188,7 @@ class GameControls(View):
             raise Denied("Bu ekran eski. Güncel oyun için /hamle kullan.")
         self.busy = True
         result = play(db, i.guild_id, i.user.id, text=pick)
-        await i.response.edit_message(content=result, view=game_view(db, i))
+        await show_game(i, db, result, update=True)
 
 
 def game_view(db, i):
@@ -168,6 +198,71 @@ def game_view(db, i):
     return GameControls(i.user.id, row[0]) if row else None
 
 
+DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
+GAMES = {
+    "zar": "🎲  Zar",
+    "para": "🪙  Yazı tura",
+    "mayın": "💣  Mayın",
+    "asmaca": "🔤  Adam asmaca",
+    "kelime": "🧩  Kelime",
+    "taş-kağıt-makas": "✂️  Taş • Kağıt • Makas",
+}
+
+
+def game_card(turn, coins):
+    status, color = "Sıra sende", 0x9574FA
+    if turn.won is not None:
+        status, color = (
+            ("Kazandın  •  +10 Basri Coin", 0x26BD96) if turn.won else ("Oyun bitti", 0xEB846F)
+        )
+    card = discord.Embed(title=GAMES[turn.kind], description=turn.message, color=color)
+    card.set_author(name=f"{BOT_NAME}   /   Oyun salonu")
+    card.add_field(name=status, value=f"Bakiye  ·  **{coins} Basri Coin**", inline=False)
+    return card.set_footer(
+        text="Devam etmek için /hamle  •  Süre 15 dakika"
+        if turn.won is None
+        else "Yeni oyun için /oyun  •  Giriş 5 Basri Coin"
+    )
+
+
+async def show_game(i, db, turn, *, update=False):
+    coins = balance(db, i.guild_id, i.user.id)[0]
+    card = game_card(turn, coins)
+    view = game_view(db, i) if turn.won is None else None
+
+    async def send(embed, file=None):
+        if update:
+            await i.response.edit_message(
+                embed=embed, view=view, attachments=[file] if file else []
+            )
+        else:
+            await i.response.send_message(
+                embed=embed, view=view, ephemeral=True, **({"file": file} if file else {})
+            )
+
+    if turn.face and i.app_permissions.attach_files:
+        path = DICE / f"die-{turn.face}.gif"
+        rolling = discord.Embed(title="🎲  Zar dönüyor…", color=0x9574FA)
+        url = "attachment://zar.gif"
+        rolling.set_image(url=url)
+        try:
+            with closing(
+                discord.File(path, filename="zar.gif", description=f"Zar {turn.face} geliyor")
+            ) as file:
+                await send(rolling, file)
+        except (OSError, discord.Forbidden):
+            if i.response.is_done():
+                await i.followup.send(embed=card, ephemeral=True)
+            else:
+                await send(card)
+            return
+        await asyncio.sleep(1.7)
+        card.set_image(url=url)
+        await i.edit_original_response(embed=card)
+        return
+    await send(card)
+
+
 class Arcade(commands.Cog):
     @ac.command(
         name="bakiye",
@@ -175,7 +270,16 @@ class Arcade(commands.Cog):
     )
     async def wallet(self, i):
         coins, total, wins = balance(module(i, "games").db, i.guild_id, i.user.id)
-        await reply(i, "Cüzdan", f"{coins} Basri Coin • {total} oyun • {wins} galibiyet")
+        card = discord.Embed(
+            title="🪙  Cüzdan",
+            description=f"**{coins:,} Basri Coin**".replace(",", "."),
+            color=0xECA936,
+        )
+        card.add_field(name="Oynanan", value=str(total))
+        card.add_field(name="Galibiyet", value=str(wins))
+        card.add_field(name="Kazanma oranı", value=f"%{100 * wins / total:.0f}" if total else "—")
+        card.set_footer(text="/günlük  •  Ödül al     /market  •  Temaları keşfet")
+        await i.response.send_message(embed=card, ephemeral=True)
 
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
@@ -197,19 +301,22 @@ class Arcade(commands.Cog):
             (i.guild_id,),
         )
         await reply(
-            i, "Basri Coin", "\n".join(f"<@{u}> • {n}" for u, n in rows) or "Henüz kayıt yok."
+            i,
+            "Basri Coin",
+            "\n".join(f"{rank}. <@{u}>  ·  **{n}**" for rank, (u, n) in enumerate(rows, 1))
+            or "Henüz kayıt yok.",
         )
 
     @ac.command(
         name="oyun",
-        description="5 Basri Coin ile oyna. Kazanan 10 alır. Para oyununda yazı veya tura seç.",
+        description="Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.",
     )
     @ac.describe(tür="Uygulanacak seçenek")
-    async def start(self, i, tür: Literal["mayın", "asmaca", "kelime", "taş-kağıt-makas", "para"]):
+    async def start(
+        self, i, tür: Literal["zar", "mayın", "asmaca", "kelime", "taş-kağıt-makas", "para"]
+    ):
         db = module(i, "games").db
-        await i.response.send_message(
-            play(db, i.guild_id, i.user.id, tür), ephemeral=True, view=game_view(db, i)
-        )
+        await show_game(i, db, play(db, i.guild_id, i.user.id, tür))
 
     @ac.command(
         name="hamle", description="Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."
@@ -218,9 +325,7 @@ class Arcade(commands.Cog):
     async def step(self, i, seçim: ac.Range[str, 1, 30] | None = None):
         text = (seçim or "").strip().replace("I", "ı").replace("İ", "i").lower()
         db = module(i, "games").db
-        await i.response.send_message(
-            play(db, i.guild_id, i.user.id, text=text), ephemeral=True, view=game_view(db, i)
-        )
+        await show_game(i, db, play(db, i.guild_id, i.user.id, text=text))
 
     @ac.command(name="çalış", description="Saatte bir 15 Basri Coin kazan.")
     async def work(self, i):

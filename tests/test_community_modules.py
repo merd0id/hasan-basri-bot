@@ -79,7 +79,7 @@ def test_cash(store):
     assert balance(db, 2, 2)[0] == 0
 
 
-@pytest.mark.parametrize("kind", ["mayın", "asmaca", "kelime", "para", "taş-kağıt-makas"])
+@pytest.mark.parametrize("kind", ["zar", "mayın", "asmaca", "kelime", "para", "taş-kağıt-makas"])
 def test_resume_game(tmp_path, kind):
     p = tmp_path / "state.db"
     store = Store(p)

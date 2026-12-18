@@ -306,16 +306,16 @@ GUIDE = {
     ),
     "envanter": ("", "Satın aldığın temayı ve bakiye hareketini buradan doğrula."),
     "oyun": (
-        "tür:para",
+        "tür:zar",
         (
-            "Önce /bakiye ile giriş ücretini kontrol et. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
+            "Zarda tek veya çift seç. Tek sayılar 1, 3 ve 5. Çift sayılar 2, 4 ve 6. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
             "erer."
         ),
     ),
     "hamle": (
-        "seçim:yazı",
+        "seçim:tek",
         (
-            "Para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt "
+            "Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt "
             "veya makas yaz. Mayında 1–25 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan."
         ),
     ),

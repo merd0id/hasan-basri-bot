@@ -131,6 +131,7 @@ Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının ge�
 | Komut örneği | Kim kullanabilir? | Sonuç |
 | --- | --- | --- |
 | `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
+| `/oyun tür:zar` | Oyunlar açıkken herkes | Tek veya çift seç. Giriş 5 Basri Coin, doğru tahminin ödülü 10. Animasyon için botun Dosya Ekle izni gerekir. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
 | `/oyuncuara oyun:Valorant kişi:5` | Herkes | Beş kişilik ekip ilanı açar. |
 | `/sıralama dönem:Hafta ölçüt:Ses süresi` | Herkes | Haftalık ses sıralamasını ve yerini gösterir. |
