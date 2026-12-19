@@ -20,6 +20,8 @@ bir kopyasını bu dizine açıp `tools/bin/uv sync --locked --python 3.13` çal
 gerekiyorsa INITIAL_ROLES_ ile başlayan değişkenleri kullan. BOT_DATA_DIR ekleme.
 Eski veriler varsa ilk yayından önce aktarımı planla. Aynı token ile iki bot çalıştırma.
 
+[Entegrasyonlar ve onaylı yayın](entegrasyonlar.md) ayrı bir kurulum seçeneğidir. Manuel akış için GitHub CLI ile giriş yap. Yeni commit önce geçici bir ci dalında kontrol edilir. GitHub testi başarılı olursa main güncellenir.
+
 Mac'te değişiklikleri inceleyip main dalına commit et. `bash yayinla.sh`
 yerel testleri çalıştırır, commit'i GitHub'a gönderir ve Git arşivini
 SSH üzerinden aktarır. Başka bir SSH adı için ilk argümanı kullan.

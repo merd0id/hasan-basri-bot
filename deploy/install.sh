@@ -2,6 +2,10 @@
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
 app=/opt/hasan-basri-bot
+if [[ -e /var/lib/hb-delivery/current ]]; then
+    echo "Onaylı yayın etkin. İki kurulum yolunu karıştırma."
+    exit 1
+fi
 data=/var/lib/hasan-basri-bot
 config=/etc/hasan-basri-bot
 unit=hasan-basri-bot.service

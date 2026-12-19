@@ -167,7 +167,11 @@ class Monitor:
             target = self.hooks.targets[key]
             if type(data["enabled"]) != bool:
                 raise ValueError
+            if target.enabled == data["enabled"] and not target.blocked:
+                raise ValueError
             target.enabled = data["enabled"]
+            if key == "system":
+                self.state["alarms"] = {}
             target.blocked = False
             self.state.setdefault("enabled", {})[key] = target.enabled
             self.pending[:] = [r for r in self.pending if r[0] != key]
@@ -190,6 +194,7 @@ class Monitor:
             "metrics": self.state.get("metrics", {}),
             "sampled": self.state.get("sampled"),
             "backup": self.state.get("backup_status", "—"),
+            "success": self.state.get("success"),
             "service": self.state.get("unit", {}).get("ActiveState", "—"),
             "queue": len(self.pending),
             "signals": self.state.get("signals", False),
@@ -215,6 +220,17 @@ class Monitor:
         s = self.state
         s.update(metrics=metrics, sampled=now, signals=bool(signals))
         events = observe(s, metrics, service, boot, signals, now)
+        active = self.hooks.targets.get("system")
+        marker = SOCKET.with_name("disk-watch")
+        if (
+            active
+            and active.enabled
+            and not active.blocked
+            and not any(row[0] == "system" for row in self.pending)
+        ):
+            marker.touch()
+        else:
+            marker.unlink(missing_ok=True)
         stamp = backup.get("ExecMainExitTimestampMonotonic", "0")
         if stamp != "0" and s.get("backup") != [boot, stamp]:
             s["backup"] = [boot, stamp]

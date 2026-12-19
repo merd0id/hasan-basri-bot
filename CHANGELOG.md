@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v4.0.0
+
+- Manuel Actions yayını için korumalı ortam, bağımlılık taraması ve yalnızca onaylı main SHA’sını kabul eden ayrıcalıksız kurulum eklendi.
+- Yeni systemd oturumu ve Discord hazırlığı doğrulanamazsa önceki sürüme geri dönülür. Veritabanı otomatik geri sarılmaz.
+- Canlı yayın ve harici hedefler opt-in kalır. [Kurulum ve geri dönüş](docs/entegrasyonlar.md)
+
 ## v3.9.0
 
 - /ayarlar menüsüne sistem sağlığı, hedef testi ve bildirim eşikleri eklendi.

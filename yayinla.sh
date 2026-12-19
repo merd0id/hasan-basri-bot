@@ -18,7 +18,21 @@ bash kontrol.sh
   echo "Test sırasında proje değişti. Yeniden dene."
   exit 1
 }
-git push origin "$sha:refs/heads/main"
+# Korumalı main üzerinde aynı commit için CI geçişini bekle.
+if [[ $(git ls-remote origin refs/heads/main | cut -f1) != "$sha" ]]; then
+    command -v gh >/dev/null || { echo "GitHub CLI gerekli."; exit 1; }
+    git push origin "$sha:refs/heads/ci/$sha"
+    run=""
+    for i in {1..40}; do
+        run=$(gh run list --branch "ci/$sha" --commit "$sha" --workflow checks.yml --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+        [[ -z $run ]] || break
+        sleep 3
+    done
+    [[ -n $run ]] || { echo "CI kaydı bulunamadı."; exit 1; }
+    gh run watch "$run" --exit-status --interval 5
+    git push origin "$sha:refs/heads/main"
+    git push origin --delete "ci/$sha"
+fi
 # Çalışma dizinini değil, test edilen commit içindeki seçili yolları aktar.
 git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.lock tests |
     ssh -o StrictHostKeyChecking=yes -- "$host" "bash -ec '

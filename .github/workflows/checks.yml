@@ -2,7 +2,7 @@ name: Proje kontrolleri
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'ci/**']
 
 permissions:
   contents: read

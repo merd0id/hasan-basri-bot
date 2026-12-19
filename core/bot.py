@@ -4,6 +4,7 @@ import logging
 import os
 from collections import deque
 from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from time import monotonic
 
 import discord
@@ -156,6 +157,11 @@ class Bot(commands.Bot):
         if self.synced == self.allowed and all(
             self.get_guild(g) and not self.get_guild(g).unavailable for g in self.allowed
         ):
+            # Yalnızca bu systemd oturumu ve hazır Discord sunucuları için makbuz yaz.
+            if os.getenv("RUNTIME_DIRECTORY") == "/run/hb-ready" and os.getenv("INVOCATION_ID"):
+                marker = Path("/run/hb-ready/invocation")
+                marker.write_text(os.environ["INVOCATION_ID"])
+                marker.chmod(0o644)
             logging.getLogger(__name__).info(
                 "Yayın doğrulandı v%s • %s komut", VERSION, len(self.tree.get_commands())
             )

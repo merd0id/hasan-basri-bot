@@ -18,6 +18,7 @@
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
+  <a href="docs/entegrasyonlar.md">Entegrasyonlar ve CI/CD</a> ·
   <a href="docs/yayin.md">Linux VPS</a> ·
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>

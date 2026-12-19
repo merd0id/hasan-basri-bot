@@ -154,6 +154,8 @@ async def display(i: discord.Interaction, action: str = "status", **kwargs) -> N
         ),
         inline=False,
     )
+    if data.get("success"):
+        card.add_field(name="Son başarılı yedek", value=f"<t:{data['success']}:F>", inline=False)
     if data["sampled"]:
         card.add_field(
             name="Ölçüm",

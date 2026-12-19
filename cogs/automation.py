@@ -642,6 +642,12 @@ class Automation(commands.Cog):
         )
         percent = 100 * disk.used // max(1, disk.used + disk.free)
         threshold = max(n for n in (0, 70, 80, 90) if percent >= n)
+        # İzleyici yanıt vermezse botun önceki uyarıları otomatik olarak geri gelir.
+        try:
+            if time.time() - os.stat("/run/hb-monitor/disk-watch").st_mtime < 95:
+                threshold = 0
+        except OSError:
+            pass
         if disk.free < 6 * 1024**3:
             threshold += 100
         if int(self.s.get(g.id, "disk_alert", 0)) == threshold:

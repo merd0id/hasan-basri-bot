@@ -48,3 +48,13 @@ def test_low_space_preserves_previous_backup(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError):
         backup(source, tmp_path)
     assert old.exists() and not (tmp_path / "bot.partial").exists()
+
+
+def test_invalid_retention_does_not_delete(tmp_path, monkeypatch):
+    source = tmp_path / "live.sqlite3"
+    old = tmp_path / "bot-1000000000000000000.sqlite3"
+    old.write_bytes(b"untouched")
+    monkeypatch.setenv("HB_BACKUP_DAYS", "0")
+    with pytest.raises(ValueError):
+        backup(source, tmp_path)
+    assert old.read_bytes() == b"untouched"

@@ -1,0 +1,15 @@
+[Unit]
+Description=Hasan Basri migration rehearsal
+
+[Service]
+Type=oneshot
+User=discordbot
+WorkingDirectory=/opt/hasan-basri-bot/current
+ExecStart=/opt/hasan-basri-bot/current/.venv/bin/python -B -m deploy.restore_check
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectHome=yes
+ProtectSystem=strict
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=300

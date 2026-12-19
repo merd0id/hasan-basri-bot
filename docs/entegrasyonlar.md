@@ -1,0 +1,89 @@
+# Entegrasyonlar ve onaylı yayın
+
+Yeni özellikler ayrı ayrı açılır. Normal kurulum mevcut dokuz Discord log hedefini korur. Varsayılan kurulum webhook oluşturmaz, GitHub’a anahtar göndermez veya canlı yayın başlatmaz.
+
+## 1. VPS izleyicisi
+
+Ubuntu ve systemd için, v4 manuel olarak kurulduktan sonra VPS’te çalıştır.
+
+```bash
+sudo bash /opt/hasan-basri-bot/current/deploy/install-monitor.sh
+systemctl is-active hb-monitor hb-signals
+sudo journalctl -u hb-monitor -u hb-signals -n 30 --no-pager
+```
+
+İzleyici sabit bir sürüme bağlanır. Yeni manuel sürüme taşımak için aynı kurucuyu tekrar çalıştır. Eski sürüm otomatik disk temizliğinden korunur. Sinyal servisi systemd journal okur. Ağ erişimi sınırlıdır ve yalnızca son beş dakikanın toplu sayaçlarını aktarır. ssh.service için Failed password ve Failed publickey, bot için SQLite ve kritik hata kalıpları izlenir. Tarama her kaynakta son 1000 satırla sınırlıdır. Kayıt sayıları benzersiz olay sayıları olmayabilir.
+
+Örnekler 30 saniyede bir alınır. CPU ve RAM uyarıları %80 ve %95, disk uyarıları %80 ve %90 seviyesinde başlar. Üç ardışık ölçüm, beş puanlık geri dönüş farkı ve yinelenen uyarılar için 15 dakika bekleme uygulanır. Kritik seviyeye geçiş bekleme süresinden muaftır. CPU kısa ölçüm aralığındaki ortalamadır. Disk örnekleri /var/lib ve ayrı bir dosya sistemindeyse /var/backups içindir. Botun 6 GiB uyarısı korunur.
+
+İzleyici bot çalışmasa bile systemd durumunu, yeniden başlamaları, VPS açılışını ve yerel yedek sonucunu takip eder. İki ölçüm arasında tamamlanmış çok kısa kesintiler kaçabilir. Sonuçlar 200 olay ve 24 saat ile sınırlıdır. 26 saat başarılı yedek gözlenmezse uyarı üretilir. Ağ kesintisinde kesin tek teslim garantisi yoktur. Makine tamamen durursa bildirim için başka bir makineden erişilebilirlik kontrolü gerekir. Harici izleme hizmeti bu kurulumun parçası değildir.
+
+## 2. Özel kanallar ve sırlar
+
+İstersen Discord’dan elle özel kanallar ve webhook oluşturabilirsin. Yalnızca ilgili yöneticilerin görmesine izin ver. Botun webhook yönetimi iznini sürekli açık bırakma.
+
+Otomatik kurulum için botun tek bir GUILD_IDS değeri, mevcut Loglar kategorisinin kimliği ve kurulum süresince Kanalları Yönet, Rolleri Yönet ve Webhook’ları Yönet yetkileri gerekir. Kendi Mac hesabında, proje kökünde ve yerel bot ayarlarınla önce önizleme yap. İkinci komut gerçek kanallar ve webhook’lar oluşturur.
+
+```bash
+.runtime/bin/python -m deploy.provision_logs KATEGORI_ID
+.runtime/bin/python -m deploy.provision_logs KATEGORI_ID --apply
+```
+
+Kurucu aynı makinede kilit kullanır. Birden fazla makineden eşzamanlı çalıştırma. Kimlik, başlık, sahip veya izin uyuşmazlığında durur. Eski kanalları otomatik sahiplenmez. Oluşturulan kanallarda @everyone görünürlüğü kapalıdır. Sunucu sahibi, yöneticiler ve bot erişebilir. routes.json kimlikleri, monitor.env ve github.key sırları sadece yerel ~/.hb-integrations dizinindedir. Bu dosyaların içeriğini terminale, Git’e veya sohbete kopyalama.
+
+İlk kurulumda, VPS’te aynı adlı mevcut ayar dosyasını ezmeden aşağıdaki adımları uygula. SSH takma adını kendi kurulumuna göre değiştir.
+
+```bash
+ssh hasan-basri-bot 'umask 077; set -C; cat > ~/hb-monitor-initial.env' < ~/.hb-integrations/monitor.env
+ssh -t hasan-basri-bot 'sudo test ! -e /etc/hasan-basri-bot/monitor.env && sudo install -m600 ~/hb-monitor-initial.env /etc/hasan-basri-bot/monitor.env && unlink ~/hb-monitor-initial.env && sudo systemctl restart hb-monitor'
+```
+
+Her hedef için HB_SYSTEM_WEBHOOK, HB_BACKUP_WEBHOOK veya HB_SECURITY_WEBHOOK tanımlanabilir. Aynı önekle NAME ve AVATAR isteğe bağlıdır. Avatar yalnızca Discord CDN adreslerini kabul eder. ENABLED=1 ilk varsayılanı açar. Kayıtlı panel tercihi sonraki açılışlarda önceliklidir. Devre dışı bırakılan hedefin bekleyen bildirimleri düşer.
+
+## 3. Kurucu paneli
+
+Discord’da /ayarlar → Entegrasyonlar üzerinden CPU, RAM, disk, son başarılı yerel yedek, sayaçlar ve kuyruk durumunu kontrol et. Hedefi aç, ardından Test düğmesini kullan. Test gerçek mesaj gönderir. Aynı hedefte en az 60 saniye bekle. Kritik eşik uyarıdan büyük olmalıdır. Çoklu sunucuda HOST_ADMIN_ID ile izinli kurucu kimliğini sınırla.
+
+İzleyici durursa bu ekran erişim hatası verir. Eski Discord kayıtları çalışmaya devam eder. GitHub bağlantılarını göstermek için bot ortamında HB_GITHUB_REPOSITORY değerine kullanıcı/depo yaz. GitHub sırları botta saklanmaz.
+
+## 4. GitHub
+
+Mac’te doğru GitHub deposunda çalıştığını doğrula. Geliştirme kanalının özel adresini Actions secret olarak ekle. Actions bildirimlerini değişkenle aç.
+
+```bash
+gh secret set HB_DEVELOPMENT_WEBHOOK < ~/.hb-integrations/github.key
+gh variable set HB_NOTIFICATIONS --body 1
+gh workflow run notifications.yml --ref main
+```
+
+Kapatmak için HB_NOTIFICATIONS değerini 0 yap. Push, son beş commit özeti, PR, issue, release, seçilmiş Actions sonuçları ve deployment_status olayları desteklenir. PR kodu bildirim işinde çalıştırılmaz. Discord’a gönderilen başlıklar ve yazar bilgileri görünür olacağından hedefi özel tut. GitHub’ın başka bir iş akışından üretilen olayları sınırladığı durumlarda yayın sonucu workflow_run üzerinden izlenebilir. İnternete açık bir gelen webhook noktası yoktur.
+
+## 5. Yedekler
+
+Yerel saklama için /etc/hasan-basri-bot/backup.env içinde yalnızca HB_BACKUP_DAYS=30 ve HB_BACKUP_GIB=2 biçiminde tam sayılar kullan. Gün aralığı 1–365, toplam GiB bütçesi 1–1024. Disk bütçesi daha kısa geçmişe neden olabilir. Manuel yedek için sudo systemctl start hasan-basri-backup.service kullan. [Yedek provası](guvenli-kurulum.md) canlı DB’yi değiştirmez.
+
+Makine dışına aktarım isteğe bağlıdır. Restic paketini kur, ayrı bir uzak depo başlat ve geri okuma denemesi yap. Mümkünse yalnızca eklemeye izin veren kimlik seç. Root erişimiyle /etc/hasan-basri-bot/restic.env içinde RESTIC_REPOSITORY ile sağlayıcı ayarlarını, restic.password içinde parolayı 0600 modunda sakla. Parolayı ayrıca bağımsız güvenli yerde koru. Uzak saklama ve silme politikasını ayrı yönet. Servis yerel yedeklerin sahibi discordbot hesabıyla çalışır. Bu hesabın ele geçirilmesine karşı bağımsız bir saklama politikası önemlidir.
+
+```bash
+cd /opt/hasan-basri-bot/current
+sudo install -m644 deploy/offsite.service deploy/offsite.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl start offsite.service
+sudo systemctl enable --now offsite.timer
+```
+
+04.30 zamanlayıcısı tamamlanmış kopyaları aktarır. Yerel yedek başarısı uzak aktarımın kanıtı değildir. Uzak erişimi systemctl status offsite.service ve izole bir Restic restore denemesiyle doğrula.
+
+## 6. Onaylı CI/CD
+
+İlk olarak GitHub Actions → Onaylı yayın → Run workflow içinde main seç. publish kapalıyken yalnızca test, şema provası ve bağımlılık taraması çalışır. Bir production onayı istenmez.
+
+**Ön koşul** — Önce ayrı bir test VPS’inde aşağıdaki kurulumu ve hatalı sürümden geri dönüşü doğrula. Manuel v4 kurulumu, systemd, polkit, git, OpenSSH ve root sahipli /usr/local/bin/uv gerekir. GitHub’ın erişebildiği mevcut SSH bağlantısını kullan. Ek port açılmaz. Aşağıdaki tek seferlik geçiş manuel install.sh yöntemini kapatır. İlk denemeden önce current hedefini ve birim dosyalarını kaydet.
+
+1. Sadece bu işlem için ayrı bir Ed25519 anahtarı hazırla. Açık anahtarı test VPS’ine taşı. Kişisel SSH anahtarını GitHub’a yükleme.
+2. VPS’te sudo bash /opt/hasan-basri-bot/current/deploy/install-delivery.sh KULLANICI/DEPO /tam/yol/yayin.pub çalıştır. Bu ayrı yönetici kurulumudur. Sonraki yayınlar root veya sudo kullanmaz. hb-trigger yalnızca tam commit kimliğini kabul eder. hb-release sabit ana depodan main’i getirir. Bu hesap yalnızca gerekli systemd birimlerinde belirli işlemleri yapabilir.
+3. GitHub production ortamında yalnızca main, zorunlu onaycı ve HB_DEPLOY_HOST, HB_KNOWN_HOSTS, HB_DEPLOY_KEY ortam sırlarını tanımla. Sunucu anahtarını bağımsız olarak doğrula. Özel anahtar yalnızca bu ortamda bulunsun. Repo değişkeni HB_DEPLOY ilk etapta 0 kalsın.
+4. Hazır olduğunda HB_DEPLOY=1 yap. Run workflow → publish → onay akışını başlat. SSH üzerinden SHA iletilir. VPS’te kilitli bağımlılıklar hazırlanır ve main SHA’sı yeniden kontrol edilir. Sonra bot durur, yedek alınır, sürüm bağlantısı değişir, geçiş provası yapılır ve servis başlatılır. Gerçek şema güncellemesi bot açılırken gerçekleşir.
+5. Başarılı yayında systemd InvocationID ile botun Discord hazır kaydı eşleşir. Başarısızlıkta önceki koda dönülür. DB otomatik geri yüklenmez. Geriye uyumsuz veri değişikliklerini bu akışla yayımlama. Sonuç için journalctl -u hb-delivery@TAM_SHA.service kullan.
+
+**Acil durdurma** — HB_DEPLOY=0 yap, tetikleyici anahtarını iptal et ve devam eden systemd işini kontrol et. GitHub işini iptal etmek VPS’teki işi otomatik durdurmaz. Manuel yönteme dönüş için bakım penceresinde botu durdur, /opt/hasan-basri-bot/current bağlantısını kaydettiğin root sahipli sürüme geri yönlendir, /var/lib/hb-delivery/current bağlantısını ayrı adla sakla. Polkit kuralını ve tetikleyici erişimini devreden çıkar. Önceki sürümün veri uyumluluğunu doğrulayarak botu başlat.

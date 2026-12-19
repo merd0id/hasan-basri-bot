@@ -1,0 +1,60 @@
+name: Onaylı yayın
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Doğrulamadan sonra production onayı iste"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hb-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
+        with:
+          version: "0.13.17"
+          enable-cache: false
+      - run: bash kontrol.sh
+      - run: .runtime/bin/python -m deploy.preflight
+      - run: .runtime/bin/python tools/check_docs.py
+      - name: Bağımlılık güvenliği
+        run: |
+          uv export --locked --no-dev --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uvx --python 3.13 pip-audit==2.9.0 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+  publish:
+    needs: verify
+    if: inputs.publish && vars.HB_DEPLOY == '1' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 35
+    steps:
+      - name: Onaylanan commit için kısıtlı SSH tetikleyicisi
+        env:
+          KEY: ${{ secrets.HB_DEPLOY_KEY }}
+          HOST_KEY: ${{ secrets.HB_KNOWN_HOSTS }}
+          HOST: ${{ secrets.HB_DEPLOY_HOST }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]+$ ]]
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          umask 077
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/identity"
+          printf '%s\n' "$HOST_KEY" > "$RUNNER_TEMP/known_hosts"
+          ssh -T -i "$RUNNER_TEMP/identity" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o ConnectTimeout=15 -o ServerAliveInterval=20 -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts" -- "hb-trigger@$HOST" "$GITHUB_SHA"
