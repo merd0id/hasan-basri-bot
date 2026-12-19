@@ -15,6 +15,7 @@ from core.config import BOT_NAME
 from core.ui import reply
 from database.modules import DailyCooldown, balance, daily_deadline, transfer
 from database.release import credit, purchase
+from database.rewards import badges, series, weekly
 from database.store import Denied
 from services.cards import wallet_card
 from services.games import play
@@ -225,7 +226,13 @@ class Arcade(commands.Cog):
                 f"**Sonraki 50 Basri Coin**  •  <t:{wait.available_at}:R>\n"
                 f"<t:{wait.available_at}:f> itibarıyla yeniden **/günlük** yazabilirsin.",
             )
-        await reply(i, "Günlük ödül", f"+50 Basri Coin • Bakiye {coins} Basri Coin")
+        streak, _ = series(i.client.store.db, i.guild_id, i.user.id)
+        bonus = " + 50 seri bonusu" if streak % 7 == 0 else ""
+        await reply(
+            i,
+            "Günlük ödül",
+            f"+50 Basri Coin{bonus} • Bakiye {coins} Basri Coin\nSeri • {streak} gün · Her 7. ödülde bonus",
+        )
 
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")
     @ac.describe(üye="İşlem yapılacak sunucu üyesi", miktar="Gönderilecek Basri Coin miktarı")
@@ -386,8 +393,10 @@ class Arcade(commands.Cog):
             elif wins >= 3:
                 credit(db, gid, uid, 25, "Günlük görev")
                 result = "Ödülün • +25 Basri Coin"
+        loot = weekly(db, gid, uid, GAMES)
+        medals = ", ".join(badges(db, gid, uid)) or "İlk zaferini kazan"
         await reply(
             i,
-            "Günlük görev",
-            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>",
+            "Görevler ve başarımlar",
+            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>\n\n{loot}\n\nRozetler • {medals}",
         )

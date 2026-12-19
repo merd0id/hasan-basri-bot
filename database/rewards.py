@@ -1,0 +1,79 @@
+"""Günlük seri ve pazartesi başlayan haftalık sandıklar."""
+
+import secrets
+from datetime import datetime, timedelta
+
+from database.release import credit
+from services.ranking import LOCAL
+
+
+def install(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS rewards(
+    guild INTEGER,user INTEGER,last INTEGER,streak INTEGER DEFAULT 0,best INTEGER DEFAULT 0,
+    opened TEXT, PRIMARY KEY(guild,user))""")
+
+
+def advance(db, gid, uid, now):
+    # Son talebin üzerinden 48 saat geçmeden alınan ödüller seriyi sürdürür.
+    db.execute(
+        """INSERT INTO rewards(guild,user,last,streak,best) VALUES(?,?,?,1,1)
+    ON CONFLICT(guild,user) DO UPDATE SET last=excluded.last,
+    streak=CASE WHEN excluded.last-last<172800 THEN streak+1 ELSE 1 END""",
+        (gid, uid, now),
+    )
+    db.execute("UPDATE rewards SET best=max(best,streak) WHERE guild=? AND user=?", (gid, uid))
+    if series(db, gid, uid)[0] % 7 == 0:
+        credit(db, gid, uid, 50, "Seri bonusu")
+
+
+def series(db, gid, uid):
+    return db.execute(
+        "SELECT CASE WHEN last>unixepoch()-172800 THEN streak ELSE 0 END,best FROM rewards WHERE guild=? AND user=?",
+        (gid, uid),
+    ).fetchone() or (0, 0)
+
+
+def badges(db, gid, uid):
+    _, best = series(db, gid, uid)
+    played, wins = db.execute(
+        "SELECT played,won FROM wallet WHERE guild=? AND user=?", (gid, uid)
+    ).fetchone() or (0, 0)
+    return [
+        name
+        for ok, name in [
+            (wins >= 1, "İlk zafer"),
+            (played >= 25, "Müdavim"),
+            (wins >= 50, "Usta"),
+            (best >= 7, "Sadık"),
+        ]
+        if ok
+    ]
+
+
+def weekly(db, gid, uid, games):
+    now = datetime.now(LOCAL)
+    monday = (now - timedelta(days=now.weekday())).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    week = monday.date().isoformat()
+    rows = db.execute(
+        "SELECT reason,delta FROM ledger WHERE guild=? AND user=? AND created>=?",
+        (gid, uid, int(monday.timestamp())),
+    ).fetchall()
+    wins = sum(reason in games and delta == 10 for reason, delta in rows)
+    days = sum(reason == "Günlük" for reason, _ in rows)
+    status = "İki görevi de tamamlayıp /görev yaz."
+    if wins >= 5 and days >= 3:
+        # Ödeme ve haftanın işaretlenmesi aynı işlemde gerçekleşir.
+        with db:
+            changed = db.execute(
+                """INSERT INTO rewards(guild,user,opened) VALUES(?,?,?)
+            ON CONFLICT(guild,user) DO UPDATE SET opened=excluded.opened WHERE opened IS NOT excluded.opened""",
+                (gid, uid, week),
+            ).rowcount
+            status = "Bu haftanın sandığını açtın."
+            if changed:
+                amount = secrets.choice([25, 50, 75])
+                credit(db, gid, uid, amount, "Haftalık sandık")
+                status = f"Sandıktan {amount} Basri Coin çıktı!"
+    return f"**Haftalık sandık** • {min(5, wins)}/5 galibiyet · {min(3, days)}/3 günlük ödül\n{status} Yenilenme <t:{int(monday.timestamp()) + 604800}:R>"

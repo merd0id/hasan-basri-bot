@@ -4,11 +4,13 @@ import json
 import secrets
 import time
 
+from database import rewards
 from database.release import migrate, record
 from database.store import Denied
 
 
 def install(db):
+    rewards.install(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS module_versions(name TEXT PRIMARY KEY, version INTEGER);
     CREATE TABLE IF NOT EXISTS giveaways(
@@ -113,6 +115,14 @@ def balance(db, guild, user, daily=False):
             raise DailyCooldown(claimed_at)
         if daily:
             record(db, guild, user, 50, "Günlük")
+            rewards.advance(
+                db,
+                guild,
+                user,
+                db.execute(
+                    "SELECT daily FROM wallet WHERE guild=? AND user=?", (guild, user)
+                ).fetchone()[0],
+            )
         return db.execute(
             "SELECT balance,played,won FROM wallet WHERE guild=? AND user=?", (guild, user)
         ).fetchone()
