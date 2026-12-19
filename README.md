@@ -13,7 +13,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/v2.md">v2.0.0 rehberi</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.pdf">PDF kılavuz</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">100 komut ve web paneli</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -82,7 +83,7 @@ Zar atmak için `/oyun` komutunda **tür** olarak **zar**, **tahmin** olarak **t
 
 Sunucu sahibiysen `/webpanel` ile tek kullanımlık giriş kodu al. Başvuru ve destek yoğunluğunu gör, sohbet korumasını ve ek özellikleri yönet. VPS bağlantısı için [SSH tüneli ve panel rehberini](docs/v2.md) kullan.
 
-[![Hasan Basri v1.5 yönetim paneli, örnek sunucu verileri](docs/assets/yonetim-paneli.png)](docs/v1.5.md)
+[![Hasan Basri v2.0.2 yönetim paneli, örnek sunucu verileri](docs/assets/panel-v2.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
 
 ## Yayın ve güvenlik
 

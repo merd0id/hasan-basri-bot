@@ -1,0 +1,1296 @@
+---
+title: Hasan Basri Bot Kullanım Kılavuzu
+version: "2.0.2"
+tags: [discord, hasan-basri, kilavuz]
+---
+
+# Hasan Basri Bot • Kullanım kılavuzu
+
+v2.0.2 · 100 komut · 25 konu
+
+## İçindekiler
+
+- [Discord’da ilk adımlar](#discordda-ilk-adımlar)
+- [Sunucuyu hazırlama](#sunucuyu-hazırlama)
+- [Web paneline giriş](#web-paneline-giriş)
+- [Paneli okuma](#paneli-okuma)
+- [Panel ayarları ve OAuth2](#panel-ayarları-ve-oauth2)
+- [Log kanallarını doğrulama](#log-kanallarını-doğrulama)
+- [Özel oda ve takım oyunları](#özel-oda-ve-takım-oyunları)
+- [Ödüller ve topluluk](#ödüller-ve-topluluk)
+- [Sorun giderme](#sorun-giderme)
+- [Komut dizini](#komut-dizini)
+
+## Discord’da ilk adımlar
+
+### Üye olarak başla
+
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v2.0.2 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+
+~~~text
+/yardım
+~~~
+
+Ara düğmesine basıp dogum gunu yaz. Komut kartında örneği ve zorunlu alanları incele. Liste ile geri dön. Yardım paneli beş dakika işlem yapılmazsa kapanır.
+
+### Örnekleri Discord’da kullan
+
+Komutu seçtikten sonra seçenekleri Discord’un açtığı alanlara gir. @Deniz yerine üyeyi, #sohbet yerine kanalı listeden seç. True açar, False kapatır. Bir kimlik gerekiyorsa Discord ayarlarında Gelişmiş bölümünden Geliştirici Modu’nu açıp ilgili öğenin kimliğini kopyala.
+
+~~~text
+/oyuncuara oyun:Valorant kişi:5
+~~~
+
+İlanın düğmeleriyle ekibe katılabilir veya ayrılabilirsin. Özel ses odası açmak için sunucunun oda giriş kanalına bağlan.
+
+### Kim ne yapabilir?
+
+Komut dizinindeki rol, başlangıç yetkisini gösterir. Kurucunun /komutayar ile koyduğu ek kanal ve rol koşulları, modül anahtarları ve Discord izinleri de geçerlidir. /yardım kişiye göre filtrelenir.
+
+~~~text
+/kayıt
+~~~
+
+Sunucuda kayıt gerekiyorsa formu doldur. Aynı komutla durumunu kontrol et. Bir sorun yaşarsan /destek ile özel talep oluştur.
+
+
+## Sunucuyu hazırlama
+
+### 1   Botu davet et
+
+Discord Developer Portal’da uygulamayı seç. Botu bot ve applications.commands kapsamlarıyla sunucuya ekle. Kanalları Görüntüle, Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver. Görseller için Dosya Ekle gerekir. Botun izinlerini kullandığın özelliklerle sınırla.
+
+### 2   Rolleri sırala
+
+Yukarıdan aşağıya bot, Moderatör, Kayıt Yetkilisi, Üye, Ziyaretçi ve @everyone sırasını kullan. Kayıt merkezi kullanmıyorsan ilgili ek rolleri atlayabilirsin. Botun rol verebilmesi için Rolleri Yönet izni ve hedef rolden yüksek bir rol gerekir.
+
+~~~text
+/kurulum moderatör:@Moderatör üye:@Üye
+~~~
+
+Sunucu sahibi olarak çalıştır. Kurulum sonrasında /panel ile özelliklere, /ayarlar ile olay kayıtlarına ve özel oda girişine eriş.
+
+### 3   Olayları ve sayacı etkinleştir
+
+Üye olayları, mesaj puanı ve sohbet filtreleri için Portal’da Server Members Intent ve Message Content Intent seçeneklerini, bot ortamında ENABLE_EVENTS=1 ayarını aç. Çevrimiçi sayaç için Presence Intent ve ENABLE_PRESENCES=1 de gerekir. Ayarlar değiştiyse botu yeniden başlat.
+
+~~~text
+/sayaç kanal:Aktif Üye tür:aktif-toplam
+~~~
+
+Mevcut ses kanalını seç. Botun Kanalları Yönet izni olmalı. Çevrimiçi, boşta ve rahatsız etmeyin durumları aktiftir. Tüm botlar sayıma dahildir. Kanal adının yenilenmesi yaklaşık on dakika sürebilir.
+
+
+## Web paneline giriş
+
+### 1   Mac’te tüneli aç
+
+Bot VPS’te çalışıyorsa Mac’te yeni bir Terminal penceresi aç. Aşağıdaki örnekte hasan-basri-bot bir SSH takma adıdır. Kendi bağlantı tanımın farklıysa son kelimeyi değiştir.
+
+~~~bash
+ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8765:127.0.0.1:8765 hasan-basri-bot
+~~~
+
+Pencere sessiz kalabilir. İşin bitene kadar açık tut. Bot aynı bilgisayarda doğrudan çalışıyorsa bu adımı atla. Docker ağ ayarları farklı olabilir.
+
+### 2   Discord’da kod al
+
+Sunucu sahibi olarak yönetmek istediğin sunucuda şu komutu çalıştır.
+
+~~~text
+/webpanel
+~~~
+
+Bot yerel dinleyiciyi başlatır. Yalnızca sana gösterilen kod iki dakika geçerlidir. Yeni kod aynı sunucudaki önceki kodu ve açık oturumu geçersiz kılar.
+
+### 3   Tarayıcıda oturum aç
+
+Mac’te aşağıdaki adresi aç. Giriş alanına yalnızca Discord’un ürettiği tek kullanımlık kodu yapıştır. Paneli aç düğmesine bas. OAuth2 etkinse sunucu sahibi hesabıyla onay ver.
+
+~~~text
+http://127.0.0.1:8765/
+~~~
+
+Sunucu adını kontrol et. Oturum 15 dakika sürer. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
+
+### Güvenlik
+
+8765 portunu internete açma. Bot token’ını, OAuth uygulama sırrını veya SSH parolanı panele girme. Ekran görüntülerinde giriş kodunu gizle.
+
+
+## Paneli okuma
+
+### Örnek sunucu
+
+Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen başvuruları, açık destek taleplerini ve devam eden çekilişleri gösterir. Aşağıdaki görünüm örnek verilerle hazırlanmıştır.
+
+![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/panel-v2.png)
+
+[Örnek panel ekranını PDF sürümünde aç](https://github.com/merd0id/hasan-basri-bot/blob/main/docs/Hasan-Basri-Kullanim-Kilavuzu.pdf#page=5)
+
+
+## Panel ayarları ve OAuth2
+
+### Etkinliği karşılaştır
+
+Sunucu etkinliği bölümünden Puanlı mesajlar, Ses dakikası veya Aktif üyeler ölçütünü seç. Dönemi 7 veya 30 güne ayarla. Günlük ortalama ve zirve seçtiğin döneme göre hesaplanır. Aktif üyeler günlük puan kayıtlarındaki farklı üyeleri gösterir. Anlık çevrimiçi sayısı için /sayaç kullan.
+
+### Koruma ve ek özellikler
+
+Açık veya Kapalı düğmesine bas, değişiklik penceresini oku ve onayla. Koruma için mesaj içeriği erişimi gerekir. Acil durum moderasyon ve yeni oda açma gibi işlemleri sınırlar. Mevcut talepler ve bazı temel komutlar modül kapalıyken devam edebilir.
+
+### Mesaj XP değerini değiştir
+
+Seviye ayarlarında 1 ile 100 arasında bir tam sayı girip Kaydet’e bas. Bu değer sonraki uygun mesajlara uygulanır. Muaf rol ve duyuru kanalını Discord’dan /xpayar ile yönet. Panel işlem geçmişi son 20 değişikliği gösterir. Sunucu başına son 100 panel değişikliği tutulur.
+
+### İsteğe bağlı ikinci doğrulama
+
+Uygulama yöneticisi Discord Developer Portal içinde OAuth2 yönlendirme adreslerine http://127.0.0.1:8765/ adresini son eğik çizgiyle kaydeder. Client Secret değerini DISCORD_OAUTH_SECRET adıyla yalnızca yerel .env veya VPS’te /etc/hasan-basri-bot/bot.env içinde saklar.
+
+~~~bash
+sudo systemctl restart hasan-basri-bot
+~~~
+
+Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki girişte kodun ardından Discord identify iznini onayla. Hesap sunucu sahibiyle eşleşmelidir.
+
+
+## Log kanallarını doğrulama
+
+### 1   Özel kanalları hazırla
+
+loglar kategorisinde yalnızca ilgili yetkililerin görebildiği metin kanalları oluştur. @everyone ve normal üye rollerinin kanalı göremediğini doğrula. Botun görüntüleme, mesaj gönderme ve bağlantı yerleştirme izinleri olmalı.
+
+### 2   Hedefleri bağla
+
+~~~text
+/ayarlar
+~~~
+
+Eksik logları bağla düğmesine bas. Önizlemeyi inceleyip onayla. Aynı adlı birden fazla kanal, elle kapatılmış kayıt türü veya mevcut geçerli hedef varsa otomatik eşleştirme atlanır. Türü seçip hedefi elle değiştirebilirsin.
+
+Önerilen kanal adları mesaj-log, üye-log, rol-log, ses-log, davet-log, bot-log, ticket-log, moderasyon-log ve sunucu-log.
+
+### 3   İki aşamada test et
+
+Yenile → Mesajlar → Test gönder yolunu izle. Test mesajı hedefe ulaştıysa botun görebildiği bir sohbet kanalında normal bir mesaj gönderip sil. Yalnızca sana görünen komut yanıtları bu test için uygun değildir.
+
+### 4   Sonucu yorumla
+
+Tekli silme kayıtlarında kanal ve mesaj kimliği, toplu silmede kanal ve adet görünür. Silinen metin saklanmaz. Geçmiş olaylar sonradan eklenmez. v2.0.2 ile silme bildirimleri içerik izninden bağımsızdır. Düzenleme takibi için ENABLE_EVENTS=1 gerekir.
+
+Test bile gitmiyorsa hedefi ve izinleri kontrol et. Test gidiyor ama olay görünmüyorsa çalışan sürümü, kaynak kanal erişimini ve bot günlüğünü incele.
+
+
+## Özel oda ve takım oyunları
+
+### Geçici ses odası aç
+
+Kurucu, var olan kategoriyi seçerek giriş kanalını bir kez kurar. Kanal zaten varsa /ayarlar üzerinden kontrol eder. Botta Kanalları Yönet, Üyeleri Taşı, Rolleri Yönet, Bağlan, Kanalları Görüntüle ve Mesaj Gönder izinleri gerekir.
+
+~~~text
+/odakur kategori:Oyun Odaları
+~~~
+
+Onaylı üye “Özel oda oluştur” kanalına girdiğinde kendi odasına taşınır. Yönetim paneli ses kanalının sohbetinde açılır. Tekrar erişmek için /odapaneli yaz.
+
+### Arkadaşlarını davet et
+
+~~~text
+/oda isim:Takım odası limit:5
+~~~
+
+~~~text
+/odadavet üye:@Deniz
+~~~
+
+0 sınırı kaldırır. Açık mod onaylı üyelere erişim verir. Davet kilidi yeni davetleri durdurur. Çıkar işlemi açık odaya dönüşü engellemez. Bunun için oda yasağını kullan. Yasak listesini panelden görebilirsin.
+
+### Odadan ayrıl
+
+Sahip çıktığında içeride başka odası olmayan, uygun bir onaylı üye varsa yönetim ona geçer. Uygun kişi yoksa sahiplik korunur. Son bağlantı kesilince oda silinir. Sil düğmesi ise onaydan sonra odayı hemen kapatır.
+
+### Turnuva düzenle
+
+~~~text
+/arena tür:turnuva kişi:4
+~~~
+
+4 veya 8 kişi dolunca eşleşmeler başlar. Taş, kağıt ya da makas seç. Seçimler tur sonunda açıklanır. Beraberlikte tekrar oynanır. Düello, 4 ve 8 kişilik turnuva şampiyonları sırasıyla 1, 3 ve 7 puan alır. /arena tür:sezon aylık ilk onu açar. Maç beş dakika hareketsizlikte veya bot yeniden başlarsa biter.
+
+
+## Ödüller ve topluluk
+
+### Basri Coin kazan
+
+/günlük her 24 saatte 50 Coin verir. 48 saat dolmadan yeniden alırsan seri devam eder. Her yedinci ödülde fazladan 50 Coin kazanırsın. /bakiye ile kalan süreyi ve yerel saati gör. Coinlerin gerçek para değeri yoktur.
+
+~~~text
+/oyun tür:zar tahmin:tek
+~~~
+
+Zar oyununa giriş 5 Coin, kazanç 10 Coin. Aynı gün üç oyun kazanınca /görev ile 25 Coin al. Pazartesi 00.00’dan itibaren beş galibiyet ve üç günlük ödül topladıysan aynı komut haftalık sandığı açar. Sandık 25, 50 veya 75 Coin verir. Dönemler Türkiye saatine göredir.
+
+### Profilini kişiselleştir
+
+~~~text
+/kart tema:orman çerçeve:neon
+~~~
+
+/kullanıcıbilgi ile sonucu gör. Kutup, lav ve galaksi temaları için önce /market ve /satınal kullan. İlk galibiyet, 25 oyun, 50 galibiyet ve yedi günlük seri farklı rozetler kazandırır.
+
+### Öneri ve etkinlik oluştur
+
+~~~text
+/topluluk işlem:öneri metin:Cumartesi oyun gecesi
+~~~
+
+Oylama yedi gün açık kalır. Yetkili /etkinlik ile duyuru açabilir. Üyeler başlangıca kadar Katılacağım veya Belki seçebilir. /topluluk işlem:katılım mesaj:ID toplam yanıtı ve ilk 80 kişiyi gösterir. Bu liste katılım niyetini yansıtır.
+
+### Yıldız panosu
+
+~~~text
+/topluluk işlem:yıldız mesaj:ID
+~~~
+
+Aynı kanaldaki başka bir üyenin mesajını yıldızla. Geri almak için kaldır işlemini seç. Pano o kanaldaki ilk on mesajın bağlantısını gösterir. Oylar ve yanıtlar 90 günlük temizliğe dahildir.
+
+
+## Sorun giderme
+
+### Komut görünmüyor
+
+Önce /botbilgi ve /yardım ile sürümü ve yetkini kontrol et. Kurucu /komutayar kısıtlarını, /panel anahtarlarını ve botun komut kanalını görebildiğini doğrulasın. Görsel eksikse Dosya Ekle iznini kontrol et.
+
+### Panel açılmıyor
+
+Mac’te SSH tüneli açıkken /webpanel komutunu çalıştır. Tarayıcıda 127.0.0.1 adresini kullan. Port meşgulse eski tüneli açtığın terminalde Ctrl+C ile kapat. Permission denied (publickey) görürsen VPS içinden tekrar SSH açmadığından emin ol.
+
+### Kod reddedildi veya oturum kapandı
+
+Doğru sunucu sahibinin hesabıyla yeni kod al. En son oluşturulan kodu iki dakika içinde kullan. OAuth2 etkinse adresin sonundaki / işaretini ve Discord hesabını kontrol et.
+
+### VPS üzerinde kontrol
+
+~~~bash
+systemctl is-active hasan-basri-bot hasan-basri-backup.timer
+~~~
+
+~~~bash
+sudo journalctl --namespace=hasan-basri -u hasan-basri-bot -n 30
+~~~
+
+~~~bash
+df -h /var
+~~~
+
+İlk komut iki satırda active döndürmelidir. Yedekleme zamanlayıcısının çalışması son yedeğin başarılı olduğunu kanıtlamaz. Aşağıdaki komutla en son sonucu ayrıca kontrol et.
+
+~~~bash
+systemctl show hasan-basri-backup.service -p Result -p ExecMainStartTimestamp
+~~~
+
+Hata bildirirken komut adını, zamanı, sürümü ve hata türünü belirt. Token, parola, oturum kodu, tam günlük veya veritabanı paylaşma.
+
+## Komut dizini
+
+Yıldız (*) zorunlu alanı gösterir. Diğer alanlar isteğe bağlıdır. İlgili sunucunun ek kuralları geçerlidir.
+
+### İlk adımlar
+
+#### /kur
+
+**Üye** · Dolar, euro, Bitcoin ve altın onsu için tarihli günlük TL değerleri.
+
+`/kur`
+
+USD, EUR, BTC ve altın onsu için günlük TL karşılığını gösterir. Kaynağın tarihini kontrol et.
+
+#### /qr
+
+**Üye** · Yazdığın metni QR kodlu bir PNG dosyasına dönüştürür.
+
+`/qr metin:Oyun gecesi`
+
+Alanlar · `metin*`
+
+Kod botta üretilir. Özel bilgileri veya parolaları Discord’a yazma.
+
+#### /hesap
+
+**Üye** · Ondalık sayılar ve parantezlerle işlem yapar.
+
+`/hesap ifade:(50 + 25) * 3`
+
+Alanlar · `ifade*`
+
+Dört işlem, parantez, yüzde işaretiyle kalan ve çift yıldızla tam sayı üssü kullan.
+
+#### /yardım
+
+**Üye** · Yetkine uygun komutları ve kullanım örneklerini gösterir.
+
+`/yardım`
+
+Önce konuyu, ardından komutu seç. Aynı menülerden başka bir örneğe geçebilirsin.
+
+#### /ping
+
+**Üye** · Discord bağlantısının gecikmesini gösterir.
+
+`/ping`
+
+Yanıt gecikiyorsa ilk kontrolü bununla yap.
+
+#### /botbilgi
+
+**Üye** · Sürümü ve çalışma süresini gösterir.
+
+`/botbilgi`
+
+Bir sorun bildirirken sürümü de belirt.
+
+#### /sunucubilgi
+
+**Üye** · Üye ve kanal sayısını gösterir.
+
+`/sunucubilgi`
+
+Aktif üye sayacındaki toplam, botları da içerir.
+
+#### /kullanıcıbilgi
+
+**Üye** · Profil kartını, avatarı ve sunucudaki ilerlemeyi gösterir.
+
+`/kullanıcıbilgi üye:@Deniz`
+
+Alanlar · `üye`
+
+Kendi profilin için üye seçme. Avatarı aç düğmesi görseli büyütür.
+
+### Sohbet ve etkinlik
+
+#### /topluluk
+
+**Üye · Katılım listesi yetkiliye özel** · Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.
+
+`/topluluk işlem:öneri metin:Oyun gecesi yapalım`
+
+Alanlar · `işlem* · metin · mesaj`
+
+Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.
+
+#### /hatırlat
+
+**Üye** · Özel mesajla hatırlatıcı kur, listele veya iptal et.
+
+`/hatırlat işlem:kur dakika:30 mesaj:Etkinlik`
+
+Alanlar · `işlem* · dakika · mesaj · numara`
+
+DM açık olmalı. Liste ile numarayı bul, iptal ile sil.
+
+#### /afk
+
+**Üye** · Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.
+
+`/afk sebep:Moladayım`
+
+Alanlar · `sebep`
+
+Döndüğünde /afk komutunu sebep girmeden çalıştır.
+
+#### /oyuncuara
+
+**Üye** · 30 dakika boyunca katılım düğmeli ekip ilanı açar.
+
+`/oyuncuara oyun:Valorant kişi:5`
+
+Alanlar · `oyun* · kişi*`
+
+Katılmak isteyenler ilandaki düğmeyi kullanır.
+
+#### /oylama
+
+**Üye** · İki seçenekli bir saatlik oylama başlatır.
+
+`/oylama soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00`
+
+Alanlar · `soru* · birinci* · ikinci*`
+
+İki seçeneğe de aynı saat dilimini uygula.
+
+#### /etkinlik
+
+**Moderatör veya kurucu** · Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur.
+
+`/etkinlik başlık:Oyun gecesi dakika:60`
+
+Alanlar · `başlık* · dakika*`
+
+Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
+
+### Üyelik başvuruları
+
+#### /kayıt
+
+**Başvuru sahibi** · Üyelik başvurusu yap veya mevcut başvurunun durumunu öğren.
+
+`/kayıt`
+
+Formda takma adını, oyunlarını ve platformlarını belirt. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı komutla izle.
+
+#### /kayıtlar
+
+**Kayıt ekibi** · Yetkili kayıt masasını aç ve bekleyen başvuruları incele.
+
+`/kayıtlar`
+
+Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et.
+
+#### /onayla
+
+**Moderatör veya kurucu** · Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.
+
+`/onayla üye:@Deniz`
+
+Alanlar · `üye*`
+
+Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.
+
+#### /kayıtraporu
+
+**Moderatör veya kurucu** · Onaylanan kayıtları yetkiliye göre sıralar veya üye geçmişini gösterir.
+
+`/kayıtraporu üye:@Deniz`
+
+Alanlar · `üye`
+
+Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.
+
+### Sunucu ayarları
+
+#### /webpanel
+
+**Sunucu sahibi** · Sunucu sahibi için iki dakika geçerli tek kullanımlık panel kodu oluşturur.
+
+`/webpanel`
+
+SSH tüneliyle yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.
+
+#### /komutayar
+
+**Sunucu sahibi** · Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır.
+
+`/komutayar komut:oyun işlem:ayarla kanal:#oyun`
+
+Alanlar · `komut* · işlem* · rol · kanal`
+
+Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır.
+
+#### /kurulum
+
+**Sunucu sahibi** · Sunucu sahibi moderatör ve onaylı üye rollerini belirler.
+
+`/kurulum moderatör:@Moderatör üye:@Üye`
+
+Alanlar · `moderatör* · üye*`
+
+Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Ziyaretçi olarak düzenle.
+
+#### /ayarlar
+
+**Sunucu sahibi** · Sunucu sahibi bot ayarlarını görüntüler veya değiştirir.
+
+`/ayarlar kayıt_kanalı:#özel-log koruma:True`
+
+Alanlar · `kayıt_kanalı · koruma · oda_girişi · kayıt_kapat`
+
+Önce boş çalıştırarak ayarları gör. İşlem kayıtları için yalnızca yetkililerin okuyabildiği bir kanal seç.
+
+#### /panel
+
+**Sunucu sahibi** · Sunucu sahibi sistemleri ve ek özellikleri yönetir.
+
+`/panel`
+
+İlgili sistemi seç ve seçeneklerini kontrol et. Ek özellik anahtarları temel komutları kapatmaz.
+
+### Kayıt kurulumu
+
+#### /karşılama
+
+**Sunucu sahibi** · Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat.
+
+`/karşılama kanal:#giriş dm:True`
+
+Alanlar · `kanal · mesaj · dm`
+
+Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.
+
+#### /kayıtkur
+
+**Sunucu sahibi** · Kayıt panelinin kanallarını, yetkilisini ve ziyaretçi rolünü ayarlar.
+
+`/kayıtkur başvuru:#başvuru inceleme:#inceleme sonuç:#sonuç kurallar:#kurallar yetkili:@Kayıt ziyaretçi:@Ziyaretçi`
+
+Alanlar · `başvuru* · inceleme* · sonuç* · kurallar* · yetkili* · ziyaretçi* · karşılama`
+
+Önce /kurulum yap. İnceleme ve sonuç kanallarının erişimini kontrol et. Ziyaretçi kuralları ve başvuruyu görebilmeli.
+
+#### /kayıtpaneli
+
+**Sunucu sahibi** · Kurucu, kayıt panelini önizler veya kayıt kanalında yayımlar.
+
+`/kayıtpaneli yayımla:True`
+
+Alanlar · `yayımla`
+
+Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Ziyaretçi hesabıyla /kayıt akışını dene.
+
+### Uyarı ve kısıtlama
+
+#### /uyar
+
+**Moderatör veya kurucu** · Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.
+
+`/uyar üye:@Deniz sebep:Tekrarlanan reklam`
+
+Alanlar · `üye* · sebep*`
+
+Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et.
+
+#### /uyarısil
+
+**Sunucu sahibi** · Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder.
+
+`/uyarısil işlem:42`
+
+Alanlar · `işlem*`
+
+Örnekteki sayıyı ilgili uyarının işlem numarasıyla değiştir. Üye kimliği kullanma.
+
+#### /sustur
+
+**Moderatör veya kurucu** · Üyeye en fazla 24 saat iletişim kısıtlaması uygular.
+
+`/sustur üye:@Deniz dakika:15 sebep:Sohbette taşkınlık`
+
+Alanlar · `üye* · dakika* · sebep*`
+
+Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.
+
+#### /susturmakaldır
+
+**Moderatör veya kurucu** · Üyenin iletişim kısıtlamasını kaldırır.
+
+`/susturmakaldır üye:@Deniz sebep:İtiraz kabul edildi`
+
+Alanlar · `üye* · sebep*`
+
+Erken kaldırma gerekçesini kayda geçir.
+
+### Üyelik yaptırımları
+
+#### /at
+
+**Moderatör veya kurucu** · Üyeyi sunucudan çıkarır.
+
+`/at üye:@Deniz sebep:Tekrarlanan kural ihlali`
+
+Alanlar · `üye* · sebep*`
+
+Üye geçerli bir davetle geri dönebilir. İşlemden önce hedefi doğrula.
+
+#### /yasakla
+
+**Moderatör veya kurucu** · Üyeyi mesajlarını silmeden yasaklar.
+
+`/yasakla üye:@Deniz sebep:Israrlı spam`
+
+Alanlar · `üye* · sebep*`
+
+Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır.
+
+#### /yasakkaldır
+
+**Sunucu sahibi** · Sunucu sahibi bir kullanıcının yasağını kaldırır.
+
+`/yasakkaldır üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi`
+
+Alanlar · `üye_kimliği* · sebep*`
+
+Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez.
+
+### Moderasyon kayıtları
+
+#### /isimdeğiştir
+
+**Moderatör veya kurucu** · Üyenin bu sunucudaki takma adını onayla değiştir.
+
+`/isimdeğiştir üye:@Deniz isim:Deniz sebep:Üye talebi`
+
+Alanlar · `üye* · isim* · sebep*`
+
+Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izni gerekir.
+
+#### /geçmiş
+
+**Moderatör veya kurucu** · Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir.
+
+`/geçmiş üye_kimliği:123456789012345678`
+
+Alanlar · `üye_kimliği`
+
+Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan.
+
+#### /sicil
+
+**Moderatör veya kurucu** · Üye için son sekiz işlem ve gerekçelerini gösterir.
+
+`/sicil üye:@Deniz`
+
+Alanlar · `üye*`
+
+Sunucuda bulunan üyeyi seç. Gerekçeleri yeni bir işlem öncesinde incele.
+
+#### /notekle
+
+**Moderatör veya kurucu** · Üyenin siciline sadece yetkililerin görebileceği bir not ekler.
+
+`/notekle üye:@Deniz not:İtiraz incelendi`
+
+Alanlar · `üye* · not*`
+
+Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri ekleme.
+
+#### /cezalar
+
+**Moderatör veya kurucu** · Bot kayıtlarına göre devam eden son 20 cezayı gösterir.
+
+`/cezalar`
+
+Tek bir üyenin geçmişi için /sicil kullan.
+
+### Kanal yönetimi
+
+#### /kilitle
+
+**Sunucu sahibi** · Bu kanalda herkes rolünün mesaj gönderme iznini kapatır.
+
+`/kilitle`
+
+Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir.
+
+#### /kilitaç
+
+**Sunucu sahibi** · Botun değiştirdiği mesaj iznini eski durumuna döndürür.
+
+`/kilitaç`
+
+Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini kontrol et.
+
+#### /yavaşmod
+
+**Sunucu sahibi** · Metin kanalının mesaj aralığını ayarlar.
+
+`/yavaşmod saniye:10`
+
+Alanlar · `saniye*`
+
+Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.
+
+#### /temizle
+
+**Sunucu sahibi** · Onaydan sonra en fazla 50 yeni ve sabitlenmemiş mesajı siler.
+
+`/temizle adet:10`
+
+Alanlar · `adet*`
+
+Dikkat! Silme kalıcıdır. Onaylamadan önce kanal adını ve adedi tekrar kontrol et.
+
+### Koruma ve acil durum
+
+#### /baskın
+
+**Sunucu sahibi** · Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla.
+
+`/baskın eşik:10 saniye:30 acil:False`
+
+Alanlar · `eşik* · saniye · acil`
+
+Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.
+
+#### /filtre
+
+**Sunucu sahibi** · Ek sohbet filtrelerini ayarlar. Sıfır kapatır. Önce /ayarlar koruma açılmalı.
+
+`/filtre büyükharf:80 emoji:8 bağlantı:True`
+
+Alanlar · `büyükharf · emoji · bağlantı · muaf`
+
+Önce /ayarlar koruma:True kullan. Boş alanlar önceki ayarları sıfırlayabilir. Koruyacağın değerleri yeniden gir.
+
+#### /güvenlik
+
+**Sunucu sahibi** · Bir yetkilinin 60 saniyedeki aynı tür işlem sayısı için uyarı sınırı belirler.
+
+`/güvenlik tür:kanal limit:3`
+
+Alanlar · `tür* · limit*`
+
+Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır.
+
+#### /korumaayar
+
+**Sunucu sahibi** · Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.
+
+`/korumaayar etiket:5 hız:6 tekrar:3 acil:False`
+
+Alanlar · `etiket · hız · tekrar · acil · muaf`
+
+Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle.
+
+#### /acildurum
+
+**Sunucu sahibi** · Bot üzerinden yeni üye onayını ve moderatör işlemlerini durdurur veya açar.
+
+`/acildurum etkin:True`
+
+Alanlar · `etkin*`
+
+Yeni başvurular ve özel oda açılışları da etkilenir. Durum düzelince /acildurum etkin:False kullan.
+
+### Seviye ve kart
+
+#### /puanbilgi
+
+**Üye** · XP kazanma ve seviye kurallarını gösterir.
+
+`/puanbilgi`
+
+Özgün mesajlarda 45 saniyelik aralığı gözet. Seste en az iki aktif, sağırlaştırılmamış katılımcı gerekir.
+
+#### /seviye
+
+**Üye** · Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.
+
+`/seviye üye:@Deniz`
+
+Alanlar · `üye`
+
+Kendi kartını görmek için üye seçmeden çalıştır.
+
+#### /kart
+
+**Üye** · Seviye kartının renk temasını seçer.
+
+`/kart tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC`
+
+Alanlar · `tema* · xp · çubuk · sıra · çerçeve`
+
+Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
+
+### Sıralamalar
+
+#### /grafik
+
+**Üye** · Son 7 veya 30 günün XP, mesaj veya ses grafiğini gösterir.
+
+`/grafik gün:7 ölçüt:XP`
+
+Alanlar · `gün · ölçüt · sunucu`
+
+Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.
+
+#### /sıralama
+
+**Üye** · Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git.
+
+`/sıralama dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18`
+
+Alanlar · `dönem · ölçüt · tarih`
+
+Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.
+
+#### /enler
+
+**Üye** · Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir.
+
+`/enler dönem:Gün tarih:2026-12-18`
+
+Alanlar · `dönem · tarih`
+
+Tarih seçmeden günlük liderlere bakabilirsin.
+
+#### /istatistik
+
+**Üye** · Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.
+
+`/istatistik`
+
+Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir.
+
+#### /yılözeti
+
+**Üye** · Dört kartta kendi yılını keşfet. Sadece sana görünür.
+
+`/yılözeti yıl:2026`
+
+Alanlar · `yıl`
+
+Başka bir yıl için dört basamaklı yıl gir.
+
+### Puan ve ödül ayarları
+
+#### /puanayar
+
+**Sunucu sahibi** · Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır.
+
+`/puanayar kanal:#sohbet etkin:True`
+
+Alanlar · `kanal* · etkin*`
+
+Puan kazanılmasını istemediğin kanallarda False seç.
+
+#### /xpayar
+
+**Sunucu sahibi** · Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.
+
+`/xpayar puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!`
+
+Alanlar · `puan · muaf · kanal · mesaj`
+
+Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.
+
+#### /seviyeödül
+
+**Sunucu sahibi** · Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır.
+
+`/seviyeödül rol:@Deneyimli ölçüt:seviye eşik:10`
+
+Alanlar · `rol* · ölçüt* · eşik*`
+
+Boost için 1 kullan. Kuralı kaldırmak için aynı rol ve ölçütle 0 gir.
+
+### Rol seçimi
+
+#### /otorol
+
+**Sunucu sahibi** · Yeni üyelere kozmetik rol ver. Rol vermeden kapat.
+
+`/otorol rol:@Yeni`
+
+Alanlar · `rol`
+
+Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat.
+
+#### /rolbilgi
+
+**Üye** · Rolün rengini, kimliğini, üye sayısını ve yetkilerini gösterir.
+
+`/rolbilgi rol:@Mavi`
+
+Alanlar · `rol*`
+
+Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et.
+
+#### /roltanımla
+
+**Sunucu sahibi** · Kurucu, üyelere sunulacak oyun veya renk rolünü seçer.
+
+`/roltanımla rol:@Mavi etkin:True`
+
+Alanlar · `rol* · etkin*`
+
+Seçilebilir listesinden kaldırmak için False kullan.
+
+#### /rolpaneli
+
+**Sunucu sahibi** · İzin verilen oyun ve renk rolleri için kalıcı seçim menüsü gönderir.
+
+`/rolpaneli`
+
+Önce /roltanımla ile seçenekleri belirle. Paneli üyelerin görebildiği kanala gönder.
+
+#### /rol
+
+**Onaylı üye** · İzin verilen bir oyun veya renk rolünü alır ya da bırakır.
+
+`/rol rol:@Mavi`
+
+Alanlar · `rol*`
+
+Aynı rolü yeniden seçersen bırakırsın.
+
+### Rol dağıtımı ve tag
+
+#### /rolyönet
+
+**Sunucu sahibi** · Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye.
+
+`/rolyönet rol:@Mavi işlem:ver üye:@Deniz`
+
+Alanlar · `rol* · işlem* · üye · dakika · adet`
+
+Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.
+
+#### /tag
+
+**Sunucu sahibi** · Kullanıcı adında belirli metin olanlara kozmetik rol verir. Boş göndererek kapat.
+
+`/tag metin:HB rol:@HB`
+
+Alanlar · `metin · rol`
+
+Kullanıcı adındaki metin eşleşir. Discord sunucu etiketi bu ayardan bağımsızdır.
+
+#### /taglılar
+
+**Üye** · Tag kullanan üyeleri sayfa halinde listeler.
+
+`/taglılar sayfa:1`
+
+Alanlar · `sayfa`
+
+Diğer üyeler için sayfa numarasını artır.
+
+### Ses odaları
+
+#### /sesyönet
+
+**Moderatör veya kurucu** · Ses kanalındaki üyeyi taşı veya bağlantısını kes.
+
+`/sesyönet üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi`
+
+Alanlar · `üye* · işlem* · sebep* · kanal`
+
+Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.
+
+#### /odakur
+
+**Sunucu sahibi** · Özel oda oluşturma kanalını seçilen kategoriye kurar.
+
+`/odakur kategori:Oyun Odaları`
+
+Alanlar · `kategori*`
+
+Kurulan giriş kanalına katılarak özel odanı oluştur.
+
+#### /oda
+
+**Oda sahibi** · Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.
+
+`/oda isim:Takım odası limit:5`
+
+Alanlar · `isim · limit · devret`
+
+Sahipliği aktarırken devret alanından yeni sahibini seç.
+
+#### /odadavet
+
+**Oda sahibi** · Kendi özel ses odana onaylı bir üyeyi davet eder.
+
+`/odadavet üye:@Deniz`
+
+Alanlar · `üye*`
+
+Hedef üyenin kayıt onayını kontrol et.
+
+#### /odapaneli
+
+**Oda sahibi** · Özel odanda davetleri yönetir ve üye erişimini düzenler.
+
+`/odapaneli`
+
+Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle.
+
+### Üye sayacı
+
+#### /sayaç
+
+**Sunucu sahibi** · Otomatik adlandırılacak ses kanalını seç. Kaldır ile güncellemeyi durdur.
+
+`/sayaç kanal:Aktif Üye tür:aktif-toplam`
+
+Alanlar · `kanal* · tür* · rol`
+
+Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.
+
+### Davetler
+
+#### /davetayar
+
+**Sunucu sahibi** · Davet takibini, hedefini ve üyeye ek bonusu düzenler.
+
+`/davetayar etkin:True hedef:5`
+
+Alanlar · `etkin* · hedef · üye · bonus`
+
+Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.
+
+#### /davetödül
+
+**Sunucu sahibi** · Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar.
+
+`/davetödül rol:@Davetçi`
+
+Alanlar · `rol`
+
+Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak.
+
+#### /davetler
+
+**Üye** · Davet tahminlerini, ayrılanları, hedefi ve sıralamayı gösterir.
+
+`/davetler`
+
+Alanlar · `üye · sayfa`
+
+Eşleşmeler tahminidir. Başka bir üyeyi sorgulamak yetkili erişimi gerektirir.
+
+### Doğum günleri
+
+#### /doğumgünü
+
+**Üye** · Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.
+
+`/doğumgünü gün:14 ay:5`
+
+Alanlar · `gün · ay`
+
+14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır.
+
+#### /kutlama
+
+**Sunucu sahibi** · Kutlama kanalı ve geçici rol ayarlar. Kanal vermeden kapat.
+
+`/kutlama kanal:#kutlama rol:@Bugün mesaj:İyi ki doğdun {üye}!`
+
+Alanlar · `kanal · rol · mesaj`
+
+Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır.
+
+#### /takvim
+
+**Üye** · Yaklaşan 15 doğum gününü gösterir.
+
+`/takvim`
+
+Bugünkü liste için /doğumgünü kullan.
+
+### Çekiliş
+
+#### /çekiliş
+
+**Moderatör veya kurucu** · Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar.
+
+`/çekiliş ödül:Oyun kodu dakika:60 kazanan:2 limit:0`
+
+Alanlar · `ödül* · dakika* · kazanan · limit · rol · xp`
+
+Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.
+
+#### /çekilişşart
+
+**Moderatör veya kurucu** · Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.
+
+`/çekilişşart kimlik:123456789012345678 tag:HB gün:7`
+
+Alanlar · `kimlik* · tag · gün · mesaj · ses`
+
+Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.
+
+#### /çekilişyönet
+
+**Moderatör veya kurucu** · Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir.
+
+`/çekilişyönet işlem:katılanlar kimlik:123456789012345678`
+
+Alanlar · `işlem* · kimlik · sayfa · dakika · ödül · xp · şart · kaldır`
+
+Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.
+
+### Destek kurulumu
+
+#### /destekkur
+
+**Sunucu sahibi** · Bu kanala destek paneli kurar. Süre bitiminde talep kanalı silinir.
+
+`/destekkur saat:48 kategoriler:Teknik destek,Öneri`
+
+Alanlar · `saat · kategoriler · mesaj`
+
+Paneli hedef metin kanalında kur. 1–20 kategoriyi virgülle ayır. Varsayılan süre 48 saattir. Süre dolunca mesajlar da silinir.
+
+#### /destekrol
+
+**Sunucu sahibi** · Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır.
+
+`/destekrol kategori:Teknik destek rol:@Teknik`
+
+Alanlar · `kategori* · rol`
+
+Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı.
+
+#### /destekayar
+
+**Sunucu sahibi** · Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler.
+
+`/destekayar dakika:15 işlem:uzat etkin:True`
+
+Alanlar · `dakika · işlem · etkin`
+
+Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan.
+
+### Destek talepleri
+
+#### /destek
+
+**Üye** · Özel bir destek talebi açar. Süre sonunda kanal silinir.
+
+`/destek konu:Teknik destek`
+
+Alanlar · `konu*`
+
+Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.
+
+#### /talep
+
+**Talep sahibi veya yetkili** · Bu destek kanalını yönetir. Kapatma kanalı siler.
+
+`/talep işlem:kapat`
+
+Alanlar · `işlem* · üye · kategori`
+
+Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.
+
+#### /destekpuan
+
+**Üye** · Son 30 gündeki son kapalı talebine bir kez puan ver.
+
+`/destekpuan puan:5`
+
+Alanlar · `puan*`
+
+Talep kapandıktan sonra 1 ile 5 arasında puan seç.
+
+#### /destekraporu
+
+**Moderatör veya kurucu** · Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.
+
+`/destekraporu`
+
+Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir.
+
+### Basri Coin
+
+#### /görev
+
+**Üye** · Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al.
+
+`/görev`
+
+Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla.
+
+#### /bakiye
+
+**Üye** · Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur.
+
+`/bakiye`
+
+Günlük ödül zamanını kartında görebilirsin. Harcama geçmişi için /envanter kullan.
+
+#### /günlük
+
+**Üye** · Her 24 saatte bir 50 Basri Coin al.
+
+`/günlük`
+
+Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz.
+
+#### /çalış
+
+**Üye** · Saatte bir 15 Basri Coin kazan.
+
+`/çalış`
+
+Günlük ödülden ayrı olarak kullanabilirsin.
+
+#### /transfer
+
+**Üye** · Sunucudaki başka bir üyeye Basri Coin gönderir.
+
+`/transfer üye:@Deniz miktar:25`
+
+Alanlar · `üye* · miktar*`
+
+Göndermeden önce alıcıyı ve miktarı doğrula.
+
+#### /zenginler
+
+**Üye** · Sunucunun en yüksek on bakiyesini gösterir.
+
+`/zenginler`
+
+Kendi bakiyen için /bakiye kullan.
+
+### Tema mağazası
+
+#### /market
+
+**Üye** · Kart temalarını ve fiyatlarını gösterir.
+
+`/market`
+
+Satın almadan önce fiyatı /bakiye ile karşılaştır.
+
+#### /satınal
+
+**Üye** · Basri Coin karşılığında seviye kartı teması alır.
+
+`/satınal tema:kutup`
+
+Alanlar · `tema*`
+
+Kutup 50, lav 75, galaksi 100 Coin. Temayı seçmek için /kart kullan.
+
+#### /envanter
+
+**Üye** · Sahip olduğun temaları ve son on bakiye işlemini görüntüler.
+
+`/envanter`
+
+Satın aldığın temayı ve bakiye hareketini buradan doğrula.
+
+### Oyunlar
+
+#### /oyun
+
+**Üye** · Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.
+
+`/oyun tür:zar tahmin:tek`
+
+Alanlar · `tür* · tahmin · toplam · zorluk`
+
+Zar için tahmin alanında tek veya çift seç. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona erer.
+
+#### /hamle
+
+**Üye** · Oyuna devam et. Boş göndererek durumu gör veya bırak yaz.
+
+`/hamle seçim:tek`
+
+Alanlar · `seçim`
+
+Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt veya makas yaz. Sudoku için satır sütun rakam gir (2 3 7). Mayında 1–25 veya 1–100 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan.
+
+#### /arena
+
+**Üye** · Düello başlat, turnuva kur veya aylık sıralamayı aç.
+
+`/arena tür:düello rakip:@Deniz`
+
+Alanlar · `tür* · rakip · kişi`
+
+Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir.
