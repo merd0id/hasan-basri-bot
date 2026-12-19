@@ -89,6 +89,18 @@ Sunucu sahibi olarak `/kurulum` yaz. **moderatör** alanında Moderatör, **üye
 
 Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının geçerli olması için moderatörlere doğrudan yasaklama, atma veya rol yönetimi izinleri tanımlama. Üyelik onayı zorunluysa oyun kanallarını `@everyone` rolüne kapat, onaylı üyelerin ve botun erişimini koru.
 
+## Windows betikleri
+
+Bu üç dosya Windows’ta yerel geliştirme için kısayoldur. Her biri önce kendi klasörüne geçer (`cd /d "%~dp0"`). Böylece Dosya Gezgini’nden çift tıklandığında da `main.py`, `pyproject.toml` ve `.runtime` için göreli yollar doğru çalışır. Dosyaları alt klasöre taşımak bu yolların ve VS Code’daki kontrol görevinin güncellenmesini gerektirir.
+
+| PowerShell komutu | Ne zaman kullanılır? | Ne yapar? |
+| --- | --- | --- |
+| [`.\kontrol.bat`](../kontrol.bat) | İlk kurulumda ve kod değişikliklerinden sonra | uv ile kilitli bağımlılıkları `.runtime` ortamına kurar. Ruff ile kodu ve biçimi denetler, ardından pytest testlerini çalıştırır. Botu başlatmaz. |
+| [`.\baslat.bat`](../baslat.bat) | Kontroller geçip `.env` hazır olduğunda | Yerel Python ile `main.py` dosyasını çalıştırır. Bot kapandıktan sonra çıktıyı okuyabilmen için tuşa basmanı bekler. |
+| [`.\durdur.bat`](../durdur.bat) | Bot çalışırken ikinci bir terminalden veya çift tıklayarak | Yapılandırılan veri klasörüne `.bot.stop` dosyası bırakır. Bot iki saniyede bir bu dosyayı kontrol eder, isteği gördüğünde dosyayı siler ve bağlantıyı kapatır. |
+
+Durdurma isteğinin ulaşması için aynı veri klasörünü kullan. Başlatma terminalinde **Ctrl+C** de kullanabilirsin. Bu betikler VPS’e bağlanmaz. Linux sunucusundaki servisi yönetmek için [VPS rehberine](yayin.md) bak.
+
 ## Sorun giderme
 
 | Belirti | İlk kontrol |

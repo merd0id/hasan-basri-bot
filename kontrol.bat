@@ -1,4 +1,5 @@
 @echo off
+rem uv ile .runtime ortamini hazirlar, Ruff ve pytest kontrollerini calistirir.
 cd /d "%~dp0"
 setlocal
 set "UV_PROJECT_ENVIRONMENT=.runtime"

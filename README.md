@@ -46,6 +46,8 @@ Windows PowerShell’de son satır yerine `.\kontrol.bat` çalıştır. Betik Py
 
 [Kurulum rehberindeki](docs/kurulum.md) adımlarla `.env.example` dosyasından yerel bir `.env` oluştur. Ayrı bir test uygulaması kullan ve token’ı gizli tut. macOS ve Linux’ta `bash baslat.command`, Windows’ta `.\baslat.bat` ile başlat. Discord’da `/ping` ile bağlantıyı doğrula.
 
+Windows’ta yerel botu kapatmak için ikinci bir PowerShell penceresinde proje klasöründen `.\durdur.bat` çalıştır. [Üç Windows betiği neden proje kökünde?](docs/kurulum.md#windows-betikleri)
+
 <a id="komutlar"></a>
 
 ## Temel komutlar
