@@ -157,3 +157,13 @@ def command_card(interaction, title, body):
             name=f"{guild.name}  •  {label}", icon_url=str(guild.icon) if guild.icon else None
         )
     return card.set_footer(text=f"{BOT_NAME}  ·  v{VERSION}  •  /yardım → Ara")
+
+
+def website_button():
+    """Discord bağlantı düğmesi her görünüm için ayrı oluşturulur."""
+    return discord.ui.Button(
+        label="Web sitesini ziyaret et",
+        emoji="🌐",
+        url="https://hasanbasribot.merd0id.com/",
+        row=3,
+    )

@@ -49,6 +49,8 @@ Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabi
 
 ### Üye deneyimi
 
+Botun durumunda görünen `/botbilgi` komutu sürümü, başlangıç zamanını ve site bağlantılarını gösterir. `/yardım` kartındaki **Web sitesini ziyaret et** düğmesi de tanıtım sayfasını açar.
+
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
 **İsim rengi** için onaylı üyeler `/rol` komutunu boş gönderir veya `/yardım → İsim rengi` düğmesini açar. 24 renkten birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır.

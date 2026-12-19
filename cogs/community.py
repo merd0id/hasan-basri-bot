@@ -15,7 +15,7 @@ from cogs.profile import ProfileView, pages
 from core.config import BOT_NAME, VERSION
 from core.help_panel import HelpView
 from core.permissions import access, safe_role
-from core.presentation import command_card
+from core.presentation import command_card, website_button
 from core.ui import reply
 from database.rewards import badges, series
 from database.store import Denied
@@ -69,11 +69,29 @@ class Community(commands.Cog):
     async def info(self, interaction):
         """Sürümü ve çalışma süresini gösterir."""
         public(interaction)
-        await reply(
+        bot = interaction.client
+        elapsed = max(0, int(monotonic() - bot.started))
+        started = int(time.time()) - elapsed
+        card = command_card(
             interaction,
             BOT_NAME,
-            f"Sürüm {VERSION} • {int(time.monotonic() - interaction.client.started)} saniyedir açık",
+            "Oyun arkadaşlarını bul, ses odanı yönet ve Basri Coin kazan.\nKomutları keşfetmek için **/yardım** yaz.",
         )
+        if bot.user:
+            card.set_thumbnail(url=bot.user.display_avatar.url)
+        card.add_field(name="Sürüm", value=f"v{VERSION}")
+        card.add_field(name="Başlatıldı", value=f"<t:{started}:R>")
+        view = discord.ui.View(timeout=300)
+        view.add_item(website_button())
+        view.add_item(
+            discord.ui.Button(
+                label="Komut rehberi",
+                emoji="📖",
+                url="https://hasanbasribot.merd0id.com/#kesfet",
+                row=3,
+            )
+        )
+        await interaction.response.send_message(embed=card, view=view, ephemeral=True)
 
     @ac.command(name="sunucubilgi", description="Üye ve kanal sayısını gösterir.")
     async def server(self, interaction):

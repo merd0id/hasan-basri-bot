@@ -444,3 +444,20 @@ def test_message_edit_card(monkeypatch):
     payload.data["content"] = "önce"
     asyncio.run(Guard.on_raw_message_edit(guard, payload))
     channel.send.assert_awaited_once()
+
+
+def test_website_shortcuts(context):
+    async def exercise():
+        bot = context.client
+        await bot.load_modules()
+        assert "/botbilgi" in bot.activity.to_dict()["state"]
+        context.response = AsyncMock()
+        command = bot.tree.get_command("botbilgi")
+        await command.callback(command.binding, context)
+        sent = context.response.send_message.call_args.kwargs
+        assert sent["ephemeral"]
+        site = "https://hasanbasribot.merd0id.com/"
+        assert [button.url for button in sent["view"].children] == [site, site + "#kesfet"]
+        assert any(getattr(item, "url", None) == site for item in HelpView(context).children)
+
+    asyncio.run(exercise())

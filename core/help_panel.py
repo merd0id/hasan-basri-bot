@@ -7,7 +7,7 @@ import discord
 from core.errors import error
 from core.help_content import GUIDE, TOPICS
 from core.permissions import access, policy_allows
-from core.presentation import CATEGORY, GROUPS, ICONS
+from core.presentation import CATEGORY, GROUPS, ICONS, website_button
 from database.store import Denied
 from services.registration import staff_access
 
@@ -159,6 +159,7 @@ class HelpView(discord.ui.View):
         self.commands.callback = self.select_command
         self.add_item(self.menu)
         self.add_item(self.commands)
+        self.add_item(website_button())
 
     def card(self, i, name=None):
         """Geçerli yardım görünümünün kartını oluştur."""

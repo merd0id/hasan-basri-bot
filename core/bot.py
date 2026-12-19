@@ -203,6 +203,7 @@ def create_bot(store, allowed, events=False):
     )
     bot = Bot(
         command_prefix=(),
+        activity=discord.CustomActivity(name="🌐 Web sitesi • /botbilgi"),
         tree_cls=PolicyTree,
         help_command=None,
         intents=intents,
