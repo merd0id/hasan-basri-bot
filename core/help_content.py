@@ -195,7 +195,7 @@ GUIDE = {
     ),
     "sicil": (
         "üye:@Deniz",
-        "Sunucuda bulunan üyeyi seç. Gerekçeleri yeni bir işlem öncesinde incele.",
+        "İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     ),
     "notekle": (
         "üye:@Deniz not:İtiraz incelendi",
@@ -218,7 +218,7 @@ GUIDE = {
     "filtre": (
         "büyükharf:80 emoji:8 bağlantı:True",
         (
-            "Önce /ayarlar koruma:True kullan. Boş alanlar önceki ayarları sıfırlayabilir. Koruyacağın değerleri yeniden "
+            "NSFW için özel moderasyon kanalı bağla, izle veya kaldır seç. Genel sohbet filtreleri için /ayarlar koruma:True kullan. Diğer sohbet değerlerini yeniden "
             "gir."
         ),
     ),

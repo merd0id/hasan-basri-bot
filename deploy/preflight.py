@@ -9,9 +9,11 @@ from tempfile import TemporaryDirectory
 
 from core.bot import create_bot
 from database.store import Store
+from services.content_filter import classifier
 
 
 async def check(source):
+    classifier()
     with TemporaryDirectory() as folder:
         target = Path(folder) / "check.sqlite3"
         original = {}
@@ -23,6 +25,7 @@ async def check(source):
                 live.backup(trial)
                 for name in (
                     "cases",
+                    "content_reviews",
                     "settings",
                     "rank_daily",
                     "applications",

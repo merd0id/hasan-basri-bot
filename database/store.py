@@ -20,6 +20,7 @@ class Store:
                 target INTEGER, action TEXT, reason TEXT, created REAL, status TEXT);
             CREATE TABLE IF NOT EXISTS preferences(guild INTEGER,key TEXT,value TEXT,PRIMARY KEY(guild,key));
             CREATE TABLE IF NOT EXISTS expiry(id INTEGER PRIMARY KEY,until REAL);
+            CREATE INDEX IF NOT EXISTS content_history ON cases(guild,target,action,status);
             CREATE INDEX IF NOT EXISTS recent ON cases(guild, created);
         """)
 

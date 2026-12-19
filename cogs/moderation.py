@@ -1,10 +1,14 @@
+from typing import Literal
+
 import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.content_guard import review
 from core.audit import audit_event
 from core.permissions import access, configure_roles
 from core.ui import reply
+from database.content_cases import count
 from database.store import Denied
 from services.moderation import ACTION_LABELS, STATUS_LABELS, perform
 
@@ -45,20 +49,31 @@ class Moderation(commands.Cog):
     async def warn(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
         await perform(interaction, member, "warn", reason)
 
-    @ac.command(name="sustur", description="Üyeye en fazla 24 saat iletişim kısıtlaması uygular.")
+    @ac.command(
+        name="sustur",
+        description="Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.",
+    )
     @ac.rename(member="üye", minutes="dakika", reason="sebep")
     @ac.describe(
         member="İletişimi kısıtlanacak üye",
-        minutes="Kısıtlama süresi (1–1440 dakika)",
+        minutes="1–1440 dakika veya tekrarlı içerik ihlalinde 10080",
         reason="İşlemin gerekçesi (en fazla 180 karakter)",
     )
     async def timeout(
         self,
         interaction: discord.Interaction,
         member: discord.Member,
-        minutes: ac.Range[int, 1, 1440],
+        minutes: ac.Range[int, 1, 10080],
         reason: Reason,
     ):
+        access(interaction)
+        if minutes > 1440 and (
+            minutes != 10080
+            or count(interaction.client.store.db, interaction.guild_id, member.id) < 2
+        ):
+            raise Denied(
+                "24 saat sınırı var. Yalnız tekrarlı doğrulanmış içerik ihlalinde 10080 dakika seçilebilir."
+            )
         await perform(interaction, member, "timeout", reason, minutes)
 
     @ac.command(name="at", description="Üyeyi sunucudan çıkarır.")
@@ -94,6 +109,12 @@ class Moderation(commands.Cog):
             + discord.utils.escape_markdown(reason[:65])
             for case_id, actor, target, action, reason, created, status in rows
         ]
+        appeals = interaction.client.store.db.execute(
+            """SELECT id FROM cases JOIN content_reviews ON cases.id=case_id WHERE guild=? AND (? IS NULL OR target=?) AND appealed=1 ORDER BY id DESC LIMIT 10""",
+            (guild.id, member_id, member_id),
+        ).fetchall()
+        if appeals:
+            lines.insert(0, "Bekleyen itirazlar • " + ", ".join(f"#{n}" for (n,) in appeals))
         await reply(interaction, "İşlem geçmişi", "\n\n".join(lines) or "Kayıt yok.")
 
     @ac.command(name="susturmakaldır", description="Üyenin iletişim kısıtlamasını kaldırır.")
@@ -145,7 +166,16 @@ class Moderation(commands.Cog):
     @ac.command(name="sicil", description="Üye için son sekiz işlem ve gerekçelerini gösterir.")
     @ac.rename(member="üye")
     @ac.describe(member="İşlemleri görüntülenecek üye")
-    async def record(self, interaction, member: discord.Member):
+    @ac.describe(vaka="İçerik incelemesi numarası", karar="Sicil kararı, ayrıca ceza uygulamaz")
+    async def record(
+        self,
+        interaction,
+        member: discord.Member,
+        vaka: ac.Range[int, 1] | None = None,
+        karar: Literal["doğrula", "iptal", "itirazı-reddet"] | None = None,
+    ):
+        if vaka or karar:
+            return await review(interaction, member, vaka, karar)
         await self.history.callback(self, interaction, str(member.id))
 
     @ac.command(

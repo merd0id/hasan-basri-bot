@@ -9,6 +9,7 @@ from core.ui import confirm, target_label
 from database.store import Denied
 
 ACTION_LABELS = {
+    "content": "İçerik incelemesi",
     "decline": "Kayıt reddi",
     "unban": "Yasak kaldırma",
     "untimeout": "Kısıtlama kaldırma",

@@ -9,6 +9,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.content_guard import Appeal, ContentGuard
 from cogs.hub import enabled
 from cogs.rooms import RoomControls, forget, owned, reconcile, send_panel
 from cogs.safety import extra_filter
@@ -64,6 +65,7 @@ def register(store, guild, user, kind, amount):
 class Guard(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
+        self.content_guard = ContentGuard(bot)
         self.messages = defaultdict(lambda: deque(maxlen=20))
         self.last_cleanup = time.monotonic()
         self.joins = defaultdict(lambda: deque(maxlen=100))
@@ -73,6 +75,8 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_message(self, message):
         guild = message.guild
+        if self.bot.intents.message_content and await self.content_guard.check(message):
+            return
         if (
             not self.bot.intents.message_content
             or not guild
@@ -195,6 +199,12 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload):
         if (
+            self.bot.intents.message_content
+            and payload.guild_id in self.bot.allowed
+            and ("content" in payload.data or "attachments" in payload.data)
+        ):
+            await self.content_guard.check(payload.message)
+        if (
             payload.guild_id in self.bot.allowed
             and self.bot.intents.message_content
             and "content" in payload.data
@@ -235,6 +245,7 @@ class Guard(commands.Cog):
 
     async def cog_load(self):
         self.bot.add_view(RoomControls())
+        self.bot.add_view(Appeal())
 
     @commands.Cog.listener()
     async def on_ready(self):
