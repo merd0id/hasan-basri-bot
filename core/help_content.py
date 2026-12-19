@@ -78,7 +78,10 @@ GUIDE = {
         "komut:oyun işlem:ayarla kanal:#oyun",
         "Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır.",
     ),
-    "görev": ("", "Türkiye saatine göre aynı gün üç oyun kazan. Ödülünü almak için /görev yaz."),
+    "görev": (
+        "",
+        "Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla.",
+    ),
     "grafik": (
         "gün:7 ölçüt:XP",
         "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.",
@@ -114,7 +117,7 @@ GUIDE = {
     ),
     "etkinlik": (
         "başlık:Oyun gecesi dakika:60",
-        "Bir saat sonra başlayacak etkinlik için duyuru kanalında çalıştır.",
+        "Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.",
     ),
     "kayıt": (
         "",
@@ -237,8 +240,8 @@ GUIDE = {
     ),
     "seviye": ("üye:@Deniz", "Kendi kartını görmek için üye seçmeden çalıştır."),
     "kart": (
-        "tema:orman xp:#FFD580 çubuk:#99FFCC",
-        "Kutup, lav ve galaksi için önce /satınal kullan. Kartı /seviye ile kontrol et.",
+        "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
+        "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
     ),
     "sıralama": (
         "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",

@@ -9,11 +9,11 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 98 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 100 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
-  <a href="docs/v1.5.md">v1.5.0 ve web paneli</a> ·
+  <a href="docs/v2.md">v2.0.0 rehberi</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -76,11 +76,13 @@ Windows’ta yerel botu kapatmak için ikinci bir PowerShell penceresinde proje 
 
 Zar atmak için `/oyun` komutunda **tür** olarak **zar**, **tahmin** olarak **tek** veya **çift** seç. Tahmin girmezsen ücret alınmaz. Görseller için botun ilgili kanalda **Dosya Ekle** izni olmalı. Animasyonu oynatmayan istemcilerde de sonuç yazıyla gösterilir.
 
-## v1.5.0 • Sunucu yönetimi
+## v2.0.0 • Oyun odaları ve sunucu yönetimi
 
-Sunucu sahibiysen `/webpanel` ile tek kullanımlık giriş kodu al. Başvuru ve destek yoğunluğunu gör, sohbet korumasını ve ek özellikleri yönet. VPS bağlantısı için [SSH tüneli ve panel rehberini](docs/v1.5.md) kullan.
+[Özel Oda 2.0 rehberi](docs/v2.md) ile geçici ses odalarını kur. Oda sahipleri kanal sohbetinden erişim, kapasite ve sahiplik yönetebilir. Arkadaşlarınla `/arena` üzerinden turnuva düzenle veya `/topluluk` ile öneri oylaması aç.
 
-[![Hasan Basri yönetim paneli, örnek sunucu verileri](docs/assets/yonetim-paneli.png)](docs/v1.5.md)
+Sunucu sahibiysen `/webpanel` ile tek kullanımlık giriş kodu al. Başvuru ve destek yoğunluğunu gör, sohbet korumasını ve ek özellikleri yönet. VPS bağlantısı için [SSH tüneli ve panel rehberini](docs/v2.md) kullan.
+
+[![Hasan Basri v1.5 yönetim paneli, örnek sunucu verileri](docs/assets/yonetim-paneli.png)](docs/v1.5.md)
 
 ## Yayın ve güvenlik
 

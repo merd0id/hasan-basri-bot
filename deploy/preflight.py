@@ -33,6 +33,10 @@ async def check(source):
                     "ledger",
                     "games",
                     "inventory",
+                    "rewards",
+                    "arena",
+                    "votes",
+                    "panel_history",
                 ):
                     if trial.execute(
                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)

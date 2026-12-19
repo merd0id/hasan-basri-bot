@@ -1,5 +1,19 @@
 # Sürüm geçmişi
 
+## v2.0.0
+
+[Kurulum, komutlar ve geçiş](docs/v2.md) · 100 komut, 25 yardım konusu.
+
+- Özel Oda 2.0 için kalıcı yönetim paneli, erişim, otomatik devir ve boş oda temizliği eklendi.
+- Web paneline isteğe bağlı Discord OAuth2 doğrulaması, etkinlik grafikleri, XP ayarı ve işlem geçmişi geldi.
+
+Bu pakette birleştirilen geliştirme aşamaları
+
+- **1.9** · Öneri oylaması, etkinlik yanıtları ve kanal yıldız panosu.
+- **1.8** · Düellolar, 4 ve 8 kişilik turnuvalar, aylık sezon sıralaması.
+- **1.7** · Profil kartları, tema zeminleri, rozetler ve çerçeveler.
+- **1.6** · Günlük ödül serisi, haftalık görevler, başarımlar ve sandıklar.
+
 ## v1.5.1
 
 - `/bakiye` kartı günlük ödülün hazır olduğunu veya kalan süreyi ve alınabileceği saati gösterir. Dosya ekleme izni yoksa aynı bilgi metinle sunulur.
