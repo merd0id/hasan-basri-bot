@@ -29,7 +29,9 @@ Otomatik kurulum için botun tek bir GUILD_IDS değeri, mevcut Loglar kategorisi
 .runtime/bin/python -m deploy.provision_logs KATEGORI_ID --apply
 ```
 
-Kurucu aynı makinede kilit kullanır. Birden fazla makineden eşzamanlı çalıştırma. Kimlik, başlık, sahip veya izin uyuşmazlığında durur. Eski kanalları otomatik sahiplenmez. Oluşturulan kanallarda @everyone görünürlüğü kapalıdır. Sunucu sahibi, yöneticiler ve bot erişebilir. routes.json kimlikleri, monitor.env ve github.key sırları sadece yerel ~/.hb-integrations dizinindedir. Bu dosyaların içeriğini terminale, Git’e veya sohbete kopyalama.
+Kategori ve yedi ana logun izinlerini aynen kopyalamak için hem önizlemede hem kurulumda hem de tekrar çalıştırırken `--match-logs` ekle. Bu seçenek yalnızca herkese kapalı ve yedi kanalla eşleşen kategoride çalışır. Güvenlik ve yedek bildirimlerini de aynı yetkililer görür.
+
+Kurucu aynı makinede kilit kullanır. Birden fazla makineden eşzamanlı çalıştırma. Kimlik, başlık, sahip veya izin uyuşmazlığında durur. Eski kanalları otomatik sahiplenmez. Varsayılan modda oluşturulan kanallarda @everyone görünürlüğü kapalıdır. Sunucu sahibi, yöneticiler ve bot erişebilir. routes.json kimlikleri, monitor.env ve github.key sırları sadece yerel ~/.hb-integrations dizinindedir. Bu dosyaların içeriğini terminale, Git’e veya sohbete kopyalama.
 
 İlk kurulumda, VPS’te aynı adlı mevcut ayar dosyasını ezmeden aşağıdaki adımları uygula. SSH takma adını kendi kurulumuna göre değiştir.
 

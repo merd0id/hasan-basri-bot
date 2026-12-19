@@ -12,7 +12,39 @@ from core.config import settings
 from services.webhooks import ROUTES, Target
 
 
-def plan(channels: list, hooks: list, gid: int, category: int, bot: int, saved: dict) -> dict:
+def signature(rows: list) -> list:
+    return sorted((int(o["id"]), int(o["type"]), int(o["allow"]), int(o["deny"])) for o in rows)
+
+
+def shared_permissions(channels: list, gid: int, category: int) -> list:
+    """Kategorinin yedi ana logla birebir eşleşmesini zorunlu tut."""
+    (cat,) = [c for c in channels if int(c["id"]) == category and c["type"] == 4]
+    rows = cat["permission_overwrites"]
+    expected = signature(rows)
+    if not any(i == gid and not t and d & 1024 and not a & 1024 for i, t, a, d in expected):
+        raise ValueError("Kategori özel değil.")
+    for name in ("üye", "moderasyon", "mesaj", "rol", "ses", "davet", "bot"):
+        (channel,) = [
+            c
+            for c in channels
+            if c["type"] == 0
+            and str(c.get("parent_id")) == str(category)
+            and c["name"] == name + "-log"
+        ]
+        if signature(channel["permission_overwrites"]) != expected:
+            raise ValueError("Log izinleri farklı.")
+    return rows
+
+
+def plan(
+    channels: list,
+    hooks: list,
+    gid: int,
+    category: int,
+    bot: int,
+    saved: dict,
+    template: list | None = None,
+) -> dict:
     """Ad çakışırsa mevcut kanalı sahiplenme. ID, işaret ve izinleri doğrula."""
     cats = [c for c in channels if c["type"] == 4 and c["name"].casefold() == "loglar"]
     if len(cats) != 1 or int(cats[0]["id"]) != category:
@@ -42,7 +74,10 @@ def plan(channels: list, hooks: list, gid: int, category: int, bot: int, saved: 
             ):
                 raise ValueError("Yönetilmeyen kanal.")
             overwrites = ch["permission_overwrites"]
-            if not any(
+            if template is not None:
+                if signature(overwrites) != signature(template):
+                    raise ValueError("İzinler şablondan farklı.")
+            elif not any(
                 str(o["id"]) == str(gid) and int(o["deny"]) & 1024 for o in overwrites
             ) or any(int(o["allow"]) & 1024 and str(o["id"]) != str(bot) for o in overwrites):
                 raise ValueError("Özel kanal izinleri doğrulanamadı.")
@@ -77,21 +112,38 @@ def save(path: Path, text: str) -> None:
 
 
 async def provision(
-    client: discord.Client, gid: int, category: int, folder: Path, apply: bool
+    client: discord.Client,
+    gid: int,
+    category: int,
+    folder: Path,
+    apply: bool,
+    match_logs: bool = False,
 ) -> None:
     http = client.http
     index = folder / "routes.json"
     saved = json.loads(index.read_text()) if index.exists() else {}
     bot = client.user.id
 
+    template = (
+        shared_permissions(await http.get_all_guild_channels(gid), gid, category)
+        if match_logs
+        else None
+    )
+
     async def inspect():
+        channels = await http.get_all_guild_channels(gid)
+        if template is not None and signature(template) != signature(
+            shared_permissions(channels, gid, category)
+        ):
+            raise ValueError("Şablon değişti.")
         return plan(
-            await http.get_all_guild_channels(gid),
+            channels,
             await http.guild_webhooks(gid),
             gid,
             category,
             bot,
             saved,
+            template,
         )
 
     initial = await inspect()
@@ -113,7 +165,8 @@ async def provision(
                 name=ROUTES[key][0],
                 parent_id=category,
                 topic=marker,
-                permission_overwrites=[
+                permission_overwrites=template
+                or [
                     {"id": str(gid), "type": 0, "allow": "0", "deny": "1024"},
                     {"id": str(bot), "type": 1, "allow": "1024", "deny": "0"},
                 ],
@@ -142,6 +195,7 @@ async def main() -> None:
 
     parser = argparse.ArgumentParser()
     parser.add_argument("category", type=int)
+    parser.add_argument("--match-logs", action="store_true")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
     token, ids, _ = settings()
@@ -156,7 +210,9 @@ async def main() -> None:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         async with discord.Client(intents=discord.Intents.none()) as client:
             await client.login(token)
-            await provision(client, next(iter(ids)), args.category, folder, args.apply)
+            await provision(
+                client, next(iter(ids)), args.category, folder, args.apply, args.match_logs
+            )
 
 
 if __name__ == "__main__":

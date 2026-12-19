@@ -79,3 +79,30 @@ def test_push_metadata():
     assert "private" not in event.body and "dev" in event.body
     with pytest.raises(ValueError):
         notification("push", data, "other", "123", "main")
+
+
+def test_shared_log_template():
+    from deploy.provision_logs import shared_permissions
+
+    rows = [
+        {"id": "1", "type": 0, "allow": "0", "deny": "1024"},
+        {"id": "2", "type": 0, "allow": "1024", "deny": "2048"},
+    ]
+    channels = [{"id": "10", "type": 4, "permission_overwrites": rows}]
+    for i, name in enumerate(("üye", "moderasyon", "mesaj", "rol", "ses", "davet", "bot")):
+        channels.append(
+            {
+                "id": str(20 + i),
+                "type": 0,
+                "parent_id": "10",
+                "name": name + "-log",
+                "permission_overwrites": rows[::-1],
+            }
+        )
+    assert shared_permissions(channels, 1, 10) == rows
+    channels[-1]["permission_overwrites"] = []
+    with pytest.raises(ValueError):
+        shared_permissions(channels, 1, 10)
+    channels[0]["permission_overwrites"] = []
+    with pytest.raises(ValueError):
+        shared_permissions(channels, 1, 10)
