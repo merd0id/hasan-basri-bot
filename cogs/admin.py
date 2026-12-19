@@ -1,10 +1,13 @@
+import time
+
 import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.cleanup import SCOPES, Cleanup, ScopeMenu, verify
 from core.audit import ROUTES, SettingsView, audit_event, dashboard, usable
 from core.permissions import access
-from core.ui import confirm, reply
+from core.ui import reply
 from database.store import Denied
 
 
@@ -128,28 +131,76 @@ class Admin(commands.Cog):
         )
         await reply(interaction, "Yavaş mod", f"{seconds} saniye")
 
+    def __init__(self):
+        self.cleanups = {}
+        self.recent_deletions = {}
+
+    def track_deleted(self, messages):
+        now = time.monotonic()
+        while self.recent_deletions:
+            first = next(iter(self.recent_deletions))
+            if self.recent_deletions[first] > now and len(self.recent_deletions) < 3000:
+                break
+            del self.recent_deletions[first]
+        self.recent_deletions.update((m.id, now + 60) for m in messages)
+
     @ac.command(
-        name="temizle", description="Onaydan sonra en fazla 50 yeni ve sabitlenmemiş mesajı siler."
+        name="temizle", description="Kapsama göre kanal geçmişini önizle ve iki onayla temizle."
     )
-    @ac.rename(count="adet")
-    @ac.describe(count="İncelenecek son mesaj sayısı")
-    async def purge(self, interaction, count: ac.Range[int, 1, 50]):
-        channel = owner_channel(interaction)
-        if not await confirm(
-            interaction, f"Son {count} mesajdaki sabitlenmemiş iletiler kalıcı olarak silinecek."
-        ):
+    @ac.rename(count="adet", scope="kapsam")
+    @ac.describe(
+        count="Özel sayı (1–50), kapsam ile birlikte kullanılmaz",
+        scope="Son mesajlar, zaman aralığı veya tüm geçmiş",
+    )
+    @ac.choices(scope=[ac.Choice(name=name, value=key) for key, name in SCOPES.items()])
+    async def purge(
+        self, interaction, scope: str | None = None, count: ac.Range[int, 1, 50] | None = None
+    ):
+        verify(interaction)
+        if scope is not None and count is not None:
+            raise Denied("Kapsam ve adet seçeneklerinden yalnızca birini kullan.")
+        if scope is None and count is None and interaction.channel_id not in self.cleanups:
+            card = discord.Embed(
+                title="🗑️  Kanal temizliği",
+                description=f"{interaction.channel.mention} için bir kapsam seç. Önce mesajları sayacağım.",
+                color=0x968AFF,
+            )
+            card.add_field(name="Mesaj sayısı", value="Son 5 veya 10 mesaj")
+            card.add_field(name="Zaman aralığı", value="30 dakika – 12 ay")
+            card.add_field(
+                name="Tüm geçmiş",
+                value="Sabitlenmiş mesajlar korunur. Silme işlemi iki onay gerektirir.",
+                inline=False,
+            )
+            await interaction.response.send_message(
+                embed=card, view=ScopeMenu(self, interaction.user.id), ephemeral=True
+            )
             return
-        deleted = await channel.purge(
-            limit=count, check=lambda message: not message.pinned, before=interaction.created_at
-        )
-        await reply(interaction, "Temizlik tamamlandı", f"{len(deleted)} mesaj silindi.")
-        await audit_event(
-            interaction.client,
-            interaction.guild,
-            f"{channel.mention} • {len(deleted)} mesaj silindi.",
-            "message",
-            actor_id=interaction.user.id,
-        )
+        await self.start_cleanup(interaction, scope or str(count))
+
+    async def start_cleanup(self, interaction, scope, from_menu=False):
+        cid = interaction.channel_id
+        current = self.cleanups.get(cid)
+        if current:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            if current.view and not current.cancelled and self.cleanups.get(cid) is current:
+                current.ui = interaction
+                await current.show(current.title)
+            else:
+                await interaction.edit_original_response(content="İşlem güncelleniyor.")
+            return
+        job = Cleanup(interaction, scope)
+        self.cleanups[cid] = job
+        try:
+            if from_menu:
+                await interaction.response.defer()
+            else:
+                await interaction.response.defer(ephemeral=True, thinking=True)
+            await job.run()
+        finally:
+            if job.view:
+                job.view.stop()
+            self.cleanups.pop(cid, None)
 
     @ac.command(
         name="acildurum",

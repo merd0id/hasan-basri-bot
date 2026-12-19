@@ -22,7 +22,9 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
-## v3.0.0 • Topluluk
+## v3.1.0 • Topluluk
+
+Kurucu, `/temizle` menüsünden 11 kapsam arasından seçim yapabilir. [Önizleme ve onay adımları](docs/Hasan-Basri-Kullanim-Kilavuzu.md#temizle)
 
 ![Örnek animasyonlu profil kartı](docs/assets/profile-v3.gif)
 

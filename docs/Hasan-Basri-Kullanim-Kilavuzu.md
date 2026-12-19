@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.0.0"
+version: "3.1.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.0.0 · 100 komut · 25 konu
+v3.1.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -47,7 +47,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.0.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.1.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -733,13 +733,15 @@ Alanlar · `saniye*`
 
 #### /temizle
 
-**Sunucu sahibi** · Onaydan sonra en fazla 50 yeni ve sabitlenmemiş mesajı siler.
+**Sunucu sahibi** · Geçerli metin kanalında temizlik menüsünü açar. Kanal silinmez.
 
-`/temizle adet:10`
+`/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25`
 
-Alanlar · `adet*`
+**Kapsam** · Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1, 3, 6 veya 12 ay ya da tüm geçmiş. Ay hesabı Türkiye saatinde aynı güne, o gün yoksa ay sonuna gider. Özel adet 1–50 olabilir. Kapsam ve adet birlikte kullanılamaz.
 
-Dikkat! Silme kalıcıdır. Onaylamadan önce kanal adını ve adedi tekrar kontrol et.
+Önizlemede kanalı ve aday sayısını kontrol et. Son 5 seçilirse beş ileti incelenir. Sabitlenenlerin yerine daha eski iletiler alınmaz. Kapsam seçildikten sonra gelen mesajlar korunur. Her onay için 90 saniyen var. Silme kalıcıdır.
+
+Eski mesajlar tek tek silindiği için işlem uzayabilir. Aynı kanalda tekrar /temizle yazarak durumu aç. Durdur düğmesi devam eden isteğin ardından işlemi keser. Önceki silmeleri geri almaz.
 
 ### Koruma ve acil durum
 

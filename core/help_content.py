@@ -215,8 +215,8 @@ GUIDE = {
         "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
     ),
     "temizle": (
-        "adet:10",
-        "Dikkat! Silme kalıcıdır. Onaylamadan önce kanal adını ve adedi tekrar kontrol et.",
+        "",
+        "Kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     ),
     "filtre": (
         "büyükharf:80 emoji:8 bağlantı:True",

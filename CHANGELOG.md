@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v3.1.0
+
+- Kurucu için `/temizle` menüsü, 11 kapsam, çift onay, ilerleme ve durdurma desteği eklendi.
+- Sayı seçiminde incelenen aralık korunur. Sabitlenmiş mesajlar ve seçimden sonraki mesajlar atlanır. Eski iletiler tek tek işlenir.
+- Temizlik işlemi için özet log oluşturulur. Mevcut `adet` parametresi kullanılabilir.
+
 ## v3.0.0
 
 Bu sürümde birlikte yayımlanan geliştirme aşamaları

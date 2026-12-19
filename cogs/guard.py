@@ -228,6 +228,11 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload):
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
+            admin = self.bot.get_cog("Admin")
+            if admin and all(
+                admin.recent_deletions.get(mid, 0) > time.monotonic() for mid in payload.message_ids
+            ):
+                return
             await audit_event(
                 self.bot,
                 guild,
@@ -266,6 +271,12 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
+            admin = self.bot.get_cog("Admin")
+            if admin and all(
+                admin.recent_deletions.get(mid, 0) > time.monotonic()
+                for mid in (payload.message_id,)
+            ):
+                return
             await audit_event(
                 self.bot,
                 guild,
