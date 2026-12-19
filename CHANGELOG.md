@@ -39,7 +39,7 @@
 - 13 sistem için kurucu paneli, 30 yeni komut ve kalıcı Discord bileşenleri eklendi.
 - Destek, çekiliş, oyun, davet ve rol işlemleri için SQLite kayıtları eklendi.
 - Yeni mesajların XP değeri önceki puanları değiştirmeden ayarlanabiliyor.
-- [Kurulum, yetkiler ve saklama süreleri](TOPLULUK.md) belgelendi.
+- [Kurulum, yetkiler ve saklama süreleri](docs/topluluk.md) belgelendi.
 
 ## v0.5.1 – 18 Aralık 2026
 

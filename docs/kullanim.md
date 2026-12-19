@@ -1,6 +1,6 @@
 # Discord kullanım rehberi
 
-[← Ana sayfa](../README.md) · [Topluluk sistemleri](../TOPLULUK.md)
+[← Ana sayfa](../README.md) · [Topluluk sistemleri](topluluk.md)
 
 ## Kullanım
 

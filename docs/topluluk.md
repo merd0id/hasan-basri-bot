@@ -1,6 +1,6 @@
 # Hasan Basri Bot 1.5.0 • Topluluk rehberi
 
-[Web paneli, yeni komutlar ve kullanım örnekleri](docs/v1.5.md)
+[Web paneli, yeni komutlar ve kullanım örnekleri](v1.5.md)
 
 Kurucu önce `/kurulum` ile moderatör ve üye rollerini seçer. `/panel` yalnızca
 kurucuya görünür. Kategori seçimi komutları, hızlı işlemleri ve ek özellik
