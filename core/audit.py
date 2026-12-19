@@ -3,6 +3,7 @@ import logging
 import discord
 
 from core.config import BOT_NAME
+from core.ui import confirm
 
 ROUTES = {
     "support": ("🎫", "Destek", 0x26BD96, "Talep açma, yönetme ve kapatma"),
@@ -15,6 +16,39 @@ ROUTES = {
     "invite": ("🔗", "Davetler", 0xF6AC4C, "Davet oluşturma ve silme"),
     "bot": ("🤖", "Bot", 0x7284EA, "Başlatma, ayar değişiklikleri ve hatalar"),
 }
+
+
+LOG_NAMES = {
+    "message": "mesaj-log",
+    "member": "üye-log",
+    "voice": "ses-log",
+    "moderation": "moderasyon-log",
+    "role": "rol-log",
+    "invite": "davet-log",
+    "bot": "bot-log",
+    "support": "ticket-log",
+    "server": "sunucu-log",
+}
+
+
+def missing_routes(bot, guild):
+    """Sadece benzersiz, özel ve henüz ayarlanmamış hedefleri öner."""
+    found = {}
+    for kind, name in LOG_NAMES.items():
+        # Kullanıcının kapattığı türleri ve mevcut ortak kanalı koru.
+        value = bot.store.get(guild.id, "log:" + kind)
+        if value is None:
+            value = bot.store.get(guild.id, "log")
+        if value is not None and (value == "0" or guild.get_channel(int(value)) is not None):
+            continue
+        candidates = [
+            ch
+            for ch in guild.text_channels
+            if ch.category and ch.category.name.lower() == "loglar" and ch.name == name
+        ]
+        if len(candidates) == 1 and usable(candidates[0], guild, bot.store):
+            found[kind] = candidates[0].id
+    return found
 
 
 def usable(channel, guild, store):
@@ -206,6 +240,41 @@ class SettingsView(discord.ui.View):
             else "⚠️ Test gönderilemedi. Kanal izinlerini kontrol et.",
             ephemeral=True,
         )
+
+    @discord.ui.button(label="Eksik logları bağla", row=2, style=discord.ButtonStyle.secondary)
+    async def connect_logs(self, interaction, button):
+        bot, guild = interaction.client, interaction.guild
+        proposed = missing_routes(bot, guild)
+        if not proposed:
+            await interaction.response.send_message(
+                "Bağlanacak eksik hedef yok. Loglar kategorisindeki özel kanalları kontrol et. Kapattığın türleri menüden elle açabilirsin.",
+                ephemeral=True,
+            )
+            return
+        preview = "\n".join(f"{ROUTES[k][1]} → <#{cid}>" for k, cid in proposed.items())
+        if not await confirm(
+            interaction, "Bu kayıtlar seçilen kanallara gönderilecek.\n" + preview
+        ):
+            return
+        if (
+            guild.id not in bot.allowed
+            or guild.owner_id != interaction.user.id
+            or proposed != missing_routes(bot, guild)
+        ):
+            await interaction.followup.send(
+                "Ayarlar veya yetkiler değişti. /ayarlar ile yeniden kontrol et.", ephemeral=True
+            )
+            return
+        with bot.store.db:
+            bot.store.db.executemany(
+                "INSERT OR REPLACE INTO preferences(guild,key,value) VALUES(?,?,?)",
+                [(guild.id, "log:" + k, str(cid)) for k, cid in proposed.items()],
+            )
+        await interaction.followup.send(
+            f"{len(proposed)} hedef bağlandı. Yenile → Mesajlar → Test gönder ile kontrol et.",
+            ephemeral=True,
+        )
+        await audit_event(bot, guild, "Kurucu kayıt hedeflerini bağladı.\n" + preview, "bot")
 
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):

@@ -122,7 +122,8 @@ def create_bot(store, allowed, events=False):
     intents = discord.Intents(
         guilds=True,
         voice_states=True,
-        guild_messages=events,
+        # Silme bildirimleri içerik izni gerektirmez. XP ve filtreler Guard içinde ayrıca denetlenir.
+        guild_messages=True,
         invites=True,
         moderation=True,
         members=events,

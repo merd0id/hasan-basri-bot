@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v2.0.2
+
+- Tekli ve toplu silme kayıtları mesaj içeriği izninden ayrıldı. XP, filtre ve içerik düzenleme takibi mevcut ayarlarını korur.
+- Kurucu, `/ayarlar` içinden [eksik log hedeflerini](docs/kullanim.md#log-kanalları) önizleyip topluca bağlayabilir.
+
 ## v2.0.1
 
 - Dosya Ekle izni açıkken `/kullanıcıbilgi` komutunun profil görselini gönderememesine yol açan hata giderildi.

@@ -320,3 +320,51 @@ def test_image_commands(context, name, args):
         file.close()
 
     asyncio.run(exercise())
+
+
+def test_log_setup_and_deletions(context, monkeypatch):
+    from core.audit import missing_routes
+
+    async def exercise():
+        bot = context.client
+        await bot.load_modules()
+        assert bot.intents.guild_messages and not bot.intents.message_content
+        guild = context.guild
+        channel = Mock(spec=discord.TextChannel)
+        channel.guild = guild
+        channel.id = 77
+        channel.name = "mesaj-log"
+        channel.category = Obj(name="Loglar")
+        channel.mention = "<#77>"
+        channel.overwrites = {}
+        channel.send = AsyncMock()
+        guild.text_channels = [channel]
+        guild.get_channel = lambda cid: channel if cid == 77 else None
+        channel.permissions_for = lambda role: discord.Permissions.all()
+        assert not missing_routes(bot, guild)
+        channel.permissions_for = lambda role: (
+            discord.Permissions.all() if role == guild.me else discord.Permissions.none()
+        )
+        bot.store.put(1, "log:message", 0)
+        assert not missing_routes(bot, guild)
+        bot.store.put(1, "log:message", None)
+        assert missing_routes(bot, guild) == {"message": 77}
+        context.followup = AsyncMock()
+        view = SettingsView()
+        monkeypatch.setattr("core.audit.confirm", AsyncMock(return_value=True))
+        await view.connect_logs.callback(context)
+        assert not missing_routes(bot, guild)
+        monkeypatch.setattr(bot, "get_guild", lambda gid: guild)
+        guard = bot.get_cog("Guard")
+        payload = Obj(guild_id=1, channel_id=30, message_id=81, message_ids={81, 82})
+        await guard.on_raw_message_delete(payload)
+        await guard.on_raw_bulk_message_delete(payload)
+        assert [x.kwargs["embed"].description for x in channel.send.await_args_list] == [
+            "Mesaj silindi • <#30> • 81",
+            "Toplu silme • <#30> • 2 mesaj",
+        ]
+        payload.guild_id = 2
+        await guard.on_raw_message_delete(payload)
+        assert channel.send.await_count == 2
+
+    asyncio.run(exercise())

@@ -74,7 +74,8 @@ class Guard(commands.Cog):
     async def on_message(self, message):
         guild = message.guild
         if (
-            not guild
+            not self.bot.intents.message_content
+            or not guild
             or not isinstance(message.author, discord.Member)
             or message.author.bot
             or guild.id not in self.bot.allowed
@@ -88,8 +89,7 @@ class Guard(commands.Cog):
         store = self.bot.store
         roles = store.roles(guild.id)
         if (
-            self.bot.intents.message_content
-            and store.get(guild.id, "protect") == "1"
+            store.get(guild.id, "protect") == "1"
             and message.author.id != guild.owner_id
             and not (roles and message.author.get_role(roles[0]))
         ):
@@ -196,6 +196,7 @@ class Guard(commands.Cog):
     async def on_raw_message_edit(self, payload):
         if (
             payload.guild_id in self.bot.allowed
+            and self.bot.intents.message_content
             and "content" in payload.data
             and (guild := self.bot.get_guild(payload.guild_id))
         ):

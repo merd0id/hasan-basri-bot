@@ -20,6 +20,15 @@
 - Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve renk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir.
 - Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odadavet ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
 
+## Log kanalları
+
+1. Sunucu sahibi olarak `/ayarlar` yaz. **Kayıt kanalları** bölümünü kontrol et. Kanal oluşturmak tek başına bot ayarını değiştirmez.
+2. **Eksik logları bağla** düğmesi `loglar` kategorisindeki `mesaj-log`, `üye-log`, `rol-log`, `ses-log`, `davet-log`, `bot-log`, `moderasyon-log`, `ticket-log` ve `sunucu-log` kanallarını arar. Önerileri inceleyip onayla. Aynı isimde birden fazla hedef, herkese açık kanallar, mevcut hedefler ve elle kapatılan türler atlanır.
+3. **Yenile → Mesajlar → Test gönder** ile hedefe yazılabildiğini doğrula. Tür kapalıysa veya yanlış yere gidiyorsa **Mesajlar** altında özel metin kanalını elle seç.
+4. Botun görebildiği normal bir kanalda örnek bir mesaj gönderip sil. Yalnız sana görünen komut yanıtlarını bu test için kullanma. Tekli silmede kanal ve mesaj kimliği, toplu silmede kanal ve adet kaydedilir. Mesaj metni saklanmaz. Önceki silmeler geriye dönük alınmaz.
+
+Silme bildirimleri için `ENABLE_EVENTS=1` gerekmez. Hedef kanal yalnızca yetkililere açık olmalı. Botun kanalı görme, mesaj gönderme ve bağlantı yerleştirme izinleri gerekir.
+
 ## İsteğe bağlı olay takibi
 
 Varsayılan olarak ayrıcalıklı erişimler kapalıdır. Üye ve mesaj olayları için Developer Portal > Bot bölümünde Server Members Intent ve Message Content Intent açıldıktan sonra .env içine ENABLE_EVENTS=1 ekle ve yeniden başlat. Çevrimiçi üye sayaçları için ayrıca Presence Intent ve `ENABLE_PRESENCES=1` gerekir. Eski .env dosyan otomatik değişmez.
