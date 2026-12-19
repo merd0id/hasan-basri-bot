@@ -101,7 +101,10 @@ GUIDE = {
         "Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
     ),
     "ping": ("", "Yanıt gecikiyorsa ilk kontrolü bununla yap."),
-    "botbilgi": ("", "Bir sorun bildirirken sürümü de belirt."),
+    "botbilgi": (
+        "[düzenle]",
+        "Tek sunucuda kurucu, Profili düzenle ile durumu, durum metnini ve açıklamayı değiştirebilir.",
+    ),
     "sunucubilgi": (
         "",
         "Aktif üye sayacındaki toplam, botları da içerir.",

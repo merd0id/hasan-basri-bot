@@ -1,0 +1,156 @@
+"""Discord uygulamasının ortak profilini tek sunucunun sahibine açar."""
+
+import discord
+
+DEFAULT = "🌐 Web sitesi • /botbilgi"
+STATES = {
+    "online": "🟢 Çevrimiçi",
+    "idle": "🌙 Boşta",
+    "dnd": "⛔ Rahatsız etmeyin",
+    "invisible": "⚪ Görünmez",
+}
+
+
+def permitted(i):
+    # Profil her sunucuda değişir. Birden fazla kurucuya yetki devretme.
+    return bool(i.guild and i.client.allowed == {i.guild.id} and i.user.id == i.guild.owner_id)
+
+
+def presence(store, allowed):
+    if len(allowed) != 1:
+        return discord.Status.online, DEFAULT
+    gid = next(iter(allowed))
+    state = store.get(gid, "profile_status", "online")
+    return discord.Status(state if state in STATES else "online"), store.get(
+        gid, "profile_text", DEFAULT
+    )
+
+
+def activity(text):
+    return discord.CustomActivity(name=text) if text else None
+
+
+async def open_editor(i):
+    if not permitted(i):
+        await i.response.send_message(
+            "Bu panel yalnızca tek yetkili sunucunun sahibine açık.", ephemeral=True
+        )
+        return
+    await i.response.defer(ephemeral=True, thinking=True)
+    view = Editor(i.client)
+    try:
+        view.app = await i.client.application_info()
+    except discord.HTTPException:
+        pass
+    await i.followup.send(embed=view.preview(), view=view, ephemeral=True)
+
+
+class Editor(discord.ui.View):
+    def __init__(self, bot):
+        super().__init__(timeout=300)
+        self.bot = bot
+        self.app = None
+
+    def preview(self):
+        state, text = presence(self.bot.store, self.bot.allowed)
+        card = discord.Embed(
+            title="Bot profili",
+            description="Değişiklikler tüm sunucularda görünür. Görünmez modda komutlar çalışmaya devam eder.",
+            color=0x8176EF,
+        )
+        if self.bot.user:
+            card.set_thumbnail(url=self.bot.user.display_avatar.url)
+        card.add_field(name="Durum", value=STATES[state.value])
+        card.add_field(
+            name="Durum metni", value=discord.utils.escape_markdown(text) or "Yok", inline=False
+        )
+        self.bio.disabled = self.app is None
+        card.add_field(
+            name="Profil açıklaması",
+            value=(discord.utils.escape_markdown(self.app.description or "") or "Yok")
+            if self.app
+            else "Discord’dan okunamadı. Paneli tekrar aç.",
+            inline=False,
+        )
+        return card
+
+    async def interaction_check(self, i):
+        if permitted(i):
+            return True
+        await i.response.send_message("Profil düzenleme yetkin yok.", ephemeral=True)
+        return False
+
+    async def save(self, i, key, value):
+        if not await self.interaction_check(i):
+            return
+        await i.response.defer()
+        bot = self.bot
+        async with bot.profile_lock:
+            if not permitted(i):
+                return await i.followup.send("Yetkin değişti.", ephemeral=True)
+            try:
+                if key == "description":
+                    self.app = await self.app.edit(description=value)
+                else:
+                    state, text = presence(bot.store, bot.allowed)
+                    if key == "profile_status":
+                        state = discord.Status(value)
+                    else:
+                        text = value
+                    current = activity(text)
+                    await bot.change_presence(status=state, activity=current)
+                    # Yeni Gateway oturumunda IDENTIFY da son seçimi taşımalı.
+                    bot.status = state
+                    bot.activity = current
+                    bot.store.put(i.guild.id, key, value)
+            except (discord.DiscordException, OSError, RuntimeError):
+                await i.followup.send(
+                    "Discord değişikliği doğrulamadı. Profili yeniden açıp kontrol et.",
+                    ephemeral=True,
+                )
+                return
+            await i.edit_original_response(
+                embed=self.preview().set_footer(text="✓ Profil güncellendi"), view=self
+            )
+
+    @discord.ui.select(
+        placeholder="Çevrimiçi durumunu seç",
+        options=[discord.SelectOption(label=v, value=k) for k, v in STATES.items()],
+    )
+    async def status(self, i, select):
+        await self.save(i, "profile_status", select.values[0])
+
+    @discord.ui.button(label="Durum metni", style=discord.ButtonStyle.primary)
+    async def text(self, i, button):
+        await i.response.send_modal(
+            EditText(self, "profile_text", presence(self.bot.store, self.bot.allowed)[1])
+        )
+
+    @discord.ui.button(label="Profil açıklaması")
+    async def bio(self, i, button):
+        await i.response.send_modal(EditText(self, "description", self.app.description))
+
+    @discord.ui.button(label="Varsayılan metne dön")
+    async def reset(self, i, button):
+        await self.save(i, "profile_text", DEFAULT)
+
+
+class EditText(discord.ui.Modal):
+    def __init__(self, editor, key, current):
+        bio = key == "description"
+        super().__init__(title="Profil açıklaması" if bio else "Durum metni", timeout=300)
+        self.editor, self.key = editor, key
+        self.field = discord.ui.TextInput(
+            default=current,
+            required=False,
+            max_length=400 if bio else 128,
+            style=discord.TextStyle.paragraph if bio else discord.TextStyle.short,
+        )
+        self.add_item(
+            discord.ui.Label(
+                text="Yeni metin", description="Kaldırmak için boş bırak.", component=self.field
+            )
+        )
+
+    async def on_submit(self, i):
+        await self.editor.save(i, self.key, self.field.value.strip())

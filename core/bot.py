@@ -1,5 +1,6 @@
 """Discord bağlantısı, modül yükleme ve süreç kilidi."""
 
+import asyncio
 import json
 import logging
 import os
@@ -18,6 +19,7 @@ from cogs.arcade import Arcade
 from cogs.arena import Arena
 from cogs.automation import Automation
 from cogs.board import Board
+from cogs.bot_profile import activity, presence
 from cogs.community import Community
 from cogs.controls import Controls
 from cogs.dashboard import Dashboard
@@ -201,9 +203,11 @@ def create_bot(store, allowed, events=False):
         presences=events and os.getenv("ENABLE_PRESENCES") == "1",
         message_content=events,
     )
+    state, text = presence(store, allowed)
     bot = Bot(
         command_prefix=(),
-        activity=discord.CustomActivity(name="🌐 Web sitesi • /botbilgi"),
+        activity=activity(text),
+        status=state,
         tree_cls=PolicyTree,
         help_command=None,
         intents=intents,
@@ -211,6 +215,7 @@ def create_bot(store, allowed, events=False):
     )
     bot.availability = Availability(bot)
     bot.synced = set()
+    bot.profile_lock = asyncio.Lock()
     bot.allowed = allowed
     bot.command_stats = deque(maxlen=100)
     bot.timings = deque(maxlen=100)

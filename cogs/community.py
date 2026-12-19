@@ -11,6 +11,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.bot_profile import open_editor, permitted
 from cogs.profile import ProfileView, pages
 from core.config import BOT_NAME, VERSION
 from core.help_panel import HelpView
@@ -75,9 +76,13 @@ class Community(commands.Cog):
         )
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
-    async def info(self, interaction):
+    @ac.rename(edit="düzenle")
+    @ac.describe(edit="Sunucu sahibi için bot profili düzenleyicisini açar.")
+    async def info(self, interaction, edit: bool = False):
         """Sürümü ve çalışma süresini gösterir."""
         public(interaction)
+        if edit:
+            return await open_editor(interaction)
         bot = interaction.client
         elapsed = max(0, int(monotonic() - bot.started))
         started = int(time.time()) - elapsed
@@ -91,6 +96,10 @@ class Community(commands.Cog):
         card.add_field(name="Sürüm", value=f"v{VERSION}")
         card.add_field(name="Başlatıldı", value=f"<t:{started}:R>")
         view = discord.ui.View(timeout=300)
+        if permitted(interaction):
+            button = discord.ui.Button(label="Profili düzenle", style=discord.ButtonStyle.primary)
+            button.callback = open_editor
+            view.add_item(button)
         view.add_item(website_button())
         view.add_item(
             discord.ui.Button(

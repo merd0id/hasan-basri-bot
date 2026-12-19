@@ -51,6 +51,8 @@ Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabi
 
 Botun durumunda görünen `/botbilgi` komutu sürümü, başlangıç zamanını ve site bağlantılarını gösterir. `/yardım` kartındaki **Web sitesini ziyaret et** düğmesi de tanıtım sayfasını açar.
 
+Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya **Profili düzenle** düğmesinden botun çevrimiçi durumunu, durum metnini ve Discord uygulama açıklamasını değiştirebilir. Değişiklikler tüm sunucularda görünür.
+
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
 **İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. 24 renkten birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.

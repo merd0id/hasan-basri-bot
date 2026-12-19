@@ -58,8 +58,8 @@ const guide = [
     "botbilgi",
     "İlk adımlar",
     "Sürümü ve çalışma süresini gösterir.",
-    "",
-    "Bir sorun bildirirken sürümü de belirt."
+    "[düzenle]",
+    "Tek sunucuda kurucu, Profili düzenle ile durumu, durum metnini ve açıklamayı değiştirebilir."
   ],
   [
     "sunucubilgi",

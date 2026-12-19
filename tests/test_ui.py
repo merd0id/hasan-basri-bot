@@ -462,7 +462,10 @@ def test_website_shortcuts(context):
         sent = context.response.send_message.call_args.kwargs
         assert sent["ephemeral"]
         site = "https://hasanbasribot.merd0id.com/"
-        assert [button.url for button in sent["view"].children] == [site, site + "#kesfet"]
+        assert [button.url for button in sent["view"].children if button.url] == [
+            site,
+            site + "#kesfet",
+        ]
         assert any(getattr(item, "url", None) == site for item in HelpView(context).children)
 
     asyncio.run(exercise())
@@ -489,5 +492,40 @@ def test_color_role_separation(context):
         automation.panel.assert_awaited_once_with(context)
         with pytest.raises(Denied):
             await setup.callback(setup.binding, context, Obj(id=30), True, panel=True)
+
+    asyncio.run(exercise())
+
+
+def test_bot_profile_editor(context):
+    from cogs.bot_profile import EditText, open_editor
+
+    async def exercise():
+        bot = context.client
+        context.response = AsyncMock()
+        context.followup = AsyncMock()
+        context.edit_original_response = AsyncMock()
+        bot.change_presence = AsyncMock()
+        updated = Obj(description="Yeni")
+        app = Obj(description="Eski", edit=AsyncMock(return_value=updated))
+        bot.application_info = AsyncMock(return_value=app)
+        await open_editor(context)
+        view = context.followup.send.call_args.kwargs["view"]
+        assert EditText(view, "description", "Eski").field.default == "Eski"
+        await view.save(context, "profile_text", "Yeni durum")
+        await view.save(context, "profile_status", "idle")
+        restored = create_bot(bot.store, {1})
+        assert restored.activity.to_dict()["state"] == "Yeni durum"
+        assert restored.status.value == "idle"
+        await view.save(context, "description", "Yeni")
+        app.edit.assert_awaited_once_with(description="Yeni")
+        assert view.preview().fields[-1].value == "Yeni"
+        context.user.id = 11
+        await view.save(context, "profile_text", "İzinsiz")
+        await open_editor(context)
+        bot.application_info.assert_awaited_once()
+        assert bot.store.get(1, "profile_text") == "Yeni durum"
+        context.user.id = 10
+        bot.allowed = {1, 2}
+        assert not await view.interaction_check(context)
 
     asyncio.run(exercise())
