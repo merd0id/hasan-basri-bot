@@ -221,7 +221,7 @@ function details(s) {
     row(item("span","Veritabanı"),item("b",number.format(h.db)+" MiB")),
     row(item("span","Discord gecikmesi"),item("b",h.ping==null?"—":h.ping+" ms")));
   el("economy").replaceChildren(...[["Toplam BC",e.cash],["Bankada BC",e.bank],["Hesaplar",e.accounts],["Kozmetikler",e.items]].map(([key,value])=>{
-    const tile=item("div","","metric");
+    const tile=item("div","",number.format(value).length > 8 ? "metric wide" : "metric");
     tile.append(item("span",key),item("b",number.format(value)));
     return tile;
   }));

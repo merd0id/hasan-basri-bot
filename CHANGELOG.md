@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v3.4.0
+
+- Bot loguna çevrimdışı ve yeniden bağlantı kartları, kesinti süresi ve systemd duruş bildirimi eklendi.
+- Mobil panelde navigasyon, dokunma alanları, filtreler ve onay ekranı güncellendi.
+- README, proje tanıtımı ve teknik mimariye göre düzenlendi.
+
 ## v3.3.1
 
 - `/temizle` eski mesajları kimlikleriyle siler. Sabitlenenler liste üzerinden kontrol edilir ve sabitleme olayı geldiğinde liste yenilenir.

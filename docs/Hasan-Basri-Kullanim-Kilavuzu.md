@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.3.1"
+version: "3.4.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.3.1 · 100 komut · 25 konu
+v3.4.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.3.1 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.4.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -122,6 +122,8 @@ ssh -o ExitOnForwardFailure=yes -N -L 127.0.0.1:8765:127.0.0.1:8765 hasan-basri-
 ~~~
 
 Pencere sessiz kalabilir. İşin bitene kadar açık tut. Bot aynı bilgisayarda doğrudan çalışıyorsa bu adımı atla. Docker ağ ayarları farklı olabilir.
+
+**Telefondan erişim** · Telefonundaki SSH uygulamasında VPS bağlantısına local port forwarding ekle. Dinleme adresi ve uzak hedef için `127.0.0.1`, her iki port için `8765` kullan. Tünel açıkken aynı telefonda `http://127.0.0.1:8765` adresine git. Mac’teki tünel telefona aktarılmaz. SSH uygulamasının arka planda bağlantıyı koruması gerekir. VPS’te 8765 portunu internete açma.
 
 ### 2   Discord’da kod al
 
@@ -195,6 +197,8 @@ Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki
 
 
 ## Log kanallarını doğrulama
+
+**Bot bağlantısı** · Bot logu açıkken bağlantı kesildiğinde kırmızı, yeniden bağlandığında yeşil kart gönderilir. Dönüş kartında gün, saat, dakika ve saniye yer alır. Ağ veya VPS erişilemiyorsa anlık bildirim ulaşmayabilir. Kesinti başlangıcı kaydedilemediyse son bağlantı örneğine göre tahmini süre gösterilir.
 
 ### 1   Özel kanalları hazırla
 

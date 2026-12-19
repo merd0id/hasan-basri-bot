@@ -65,3 +65,11 @@ Aynı token ile iki kopyayı birlikte çalıştırma.
 Mac’te proje kökünde `bash yayinla.sh --stage` çalıştırmak son commit’i gönderir ve iki ortamda test eder. Komut sonunda yazdırılan `sudo bash ~/hb-stage/…/deploy/install.sh` satırını VPS terminalinde çalıştır. Kurulum öncesi prova yeni banka, sezon, ilan ve duyuru tablolarındaki satır sayılarını da kontrol eder. Eski sürüme dönmeden önce bekleyen duyuruları iptal et ve bankadaki bakiyeleri dikkate al. Eski kod banka tutarlarını cüzdan bakiyesine dahil etmez.
 
 Yayın sonrasında /botbilgi, /kullanıcıbilgi, /bakiye ve /webpanel ekranlarını kontrol et. Haftalık raporlar, log metni, moderatör özeti ve hareketli profil ilk kurulumda kapalıdır.
+
+## Bot logu ve bağlantı takibi
+
+`/ayarlar` içinde Bot kategorisine özel bir log kanalı bağla. Gateway koptuğunda ve servis normal kapandığında bot, Discord REST API üzerinden çevrimdışı kartı göndermeye çalışır. systemd servisinde `ExecStopPost` işlemi kapanış kaydı yoksa aynı kanalın güncel izinlerini kontrol eder ve bildirimi göndermeyi dener. Bu işlem ikinci bir Gateway bağlantısı kurmaz.
+
+Her sunucu için `preferences` tablosundaki `bot_availability` kaydı 30 saniyede bir güncellenir. Bir kesintide ilk kopma zamanı korunur. Kesintinin başlangıcı kaydedilemeden VPS kapanırsa geri dönüşte son örnekten hesaplanan yaklaşık süre gösterilir. Ağ, Discord veya VPS tamamen erişilemezken anlık uyarı garanti edilemez. Makine dışından izleme ayrı bir servis gerektirir.
+
+İlk kurulumda önceki sürümün kesinti kaydı olmadığı için yalnızca açılış kartı gelir. Bir sonraki planlı bakım sırasında bot logunda kapanış ve dönüş kartlarını kontrol et.

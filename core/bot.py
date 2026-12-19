@@ -27,7 +27,7 @@ from cogs.registration import Registration
 from cogs.safety import Safety
 from cogs.utilities import Utilities
 from cogs.welcome import Welcome
-from core.audit import audit_event
+from core.availability import Availability
 from core.config import VERSION, settings
 from core.errors import error
 from core.permissions import PolicyTree, initial_setup
@@ -110,14 +110,35 @@ class Bot(commands.Bot):
         """Rol değişikliğinden sonra kurulumu yeniden doğrula."""
         self.check_setup(after.guild)
 
+    @tasks.loop(seconds=30)
+    async def heartbeat(self):
+        """Ani kesinti halinde kullanılacak son bağlantı zamanını kaydet."""
+        self.availability.heartbeat()
+
+    async def on_resumed(self):
+        """Yeni oturum ve devam ettirilen oturum aynı bağlantı kaydını kullanır."""
+        if not self.heartbeat.is_running():
+            self.heartbeat.start()
+        await self.availability.change(True, [g for g in self.guilds if not g.unavailable])
+
+    async def on_disconnect(self):
+        """İlk kopma anını, yeniden bağlanma denemeleri başlamadan kaydet."""
+        await self.availability.change(False, self.guilds)
+
+    async def close(self):
+        """Discord HTTP istemcisi kapanmadan önce planlı duruşu bildir."""
+        self.heartbeat.cancel()
+        try:
+            await self.on_disconnect()
+        finally:
+            await super().close()
+
     async def on_ready(self):
         """Bağlantı hazır olduğunda yayın doğrulamasını bildir."""
         for guild in self.guilds:
             if not guild.unavailable:
                 self.check_setup(guild)
-                if guild.id in self.allowed and guild.id not in self.announced:
-                    self.announced.add(guild.id)
-                    await audit_event(self, guild, f"Çevrimiçi • v{VERSION}", "bot")
+        await self.on_resumed()
         # Kurulum betiği tüm sunucular hazır olduğunda bu günlük satırını arar.
         if self.synced == self.allowed and all(
             self.get_guild(g) and not self.get_guild(g).unavailable for g in self.allowed
@@ -148,7 +169,7 @@ def create_bot(store, allowed, events=False):
         intents=intents,
         allowed_mentions=discord.AllowedMentions.none(),
     )
-    bot.announced = set()
+    bot.availability = Availability(bot)
     bot.synced = set()
     bot.allowed = allowed
     bot.store = store

@@ -16,7 +16,7 @@ ROUTES = {
     "role": ("🏷️", "Roller", 0xAD85F5, "Üyelerin aldığı ve bıraktığı roller"),
     "voice": ("🎧", "Ses", 0x2FCAC7, "Odaya katılma, geçiş ve ayrılma"),
     "invite": ("🔗", "Davetler", 0xF6AC4C, "Davet oluşturma ve silme"),
-    "bot": ("🤖", "Bot", 0x7284EA, "Başlatma, ayar değişiklikleri ve hatalar"),
+    "bot": ("🤖", "Bot", 0x7284EA, "Bağlantı, kesinti süresi, ayar değişiklikleri ve hatalar"),
 }
 
 
@@ -53,11 +53,12 @@ def missing_routes(bot, guild):
     return found
 
 
-def usable(channel, guild, store):
+def usable(channel, guild, store, *, member=None):
     """Kanalın log için kullanılabilirliğini denetle."""
-    if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id or not guild.me:
+    member = member or guild.me
+    if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id or not member:
         return False
-    perms = channel.permissions_for(guild.me)
+    perms = channel.permissions_for(member)
     if not (perms.view_channel and perms.send_messages and perms.embed_links):
         return False
     if channel.permissions_for(guild.default_role).view_channel:
@@ -67,11 +68,11 @@ def usable(channel, guild, store):
         if (
             not isinstance(subject, discord.Role)
             and overwrite.view_channel
-            and subject.id not in (guild.owner_id, guild.me.id)
+            and subject.id not in (guild.owner_id, member.id)
         ):
             return False
     for role in guild.roles:
-        if (role.tags and role.tags.bot_id == guild.me.id) or (roles and role.id == roles[0]):
+        if (role.tags and role.tags.bot_id == member.id) or (roles and role.id == roles[0]):
             continue
         if channel.permissions_for(role).view_channel and not (
             role.permissions.administrator or role.permissions.view_audit_log

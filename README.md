@@ -22,39 +22,38 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
-## v3.3.1 • Geliştirici rehberi
+## Hasan Basri neler yapar?
 
-[İlk değişikliğini yap](docs/gelistirme.md) · [Mimari şemayı incele](docs/mimari.md) · [SQLite tablolarını bul](docs/veri.md)
+Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabileceği açık kaynaklı bir bottur. Üyeler kayıt başvurusu yapabilir, oyun için takım bulabilir ve geçici ses odalarını yönetebilir. Moderatörler başvuruları, destek taleplerini ve ihlalleri Discord üzerinden takip eder. Sunucu sahibi aynı verileri web panelinde inceleyebilir.
 
-### Topluluk
+| Alan | Öne çıkan işlevler | Başlangıç |
+| --- | --- | --- |
+| Üyelik | Başvuru kuyruğu, rol atama, karşılama mesajı | `/kayıt` · `/kayıtlar` |
+| Oyun odaları | Takım ilanı, hazır kontrolü, özel oda ve erişim izinleri | `/oyuncuara` · `/odapaneli` |
+| Moderasyon | Vaka geçmişi, içerik filtresi, itiraz ve kanal temizliği | `/sicil` · `/filtre` · `/temizle` |
+| Etkinlik | Anket, çekiliş, etkinlik duyurusu ve katılım takibi | `/oylama` · `/çekiliş` |
+| Profil ve ekonomi | XP, sezon sıralaması, rozetler, Basri Coin ve banka | `/kullanıcıbilgi` · `/bakiye` |
+| Yönetim | Modül ayarları, log yönlendirme, bağlantı durumu ve yayın takvimi | `/panel` · `/ayarlar` · `/webpanel` |
 
-Discord sunucu etiketi için 100 Basri Coin ve 100 XP, adındaki **∮** için 50 Basri Coin, 50 XP ve kalıcı rozet kazan. Her ödül bir kez verilir. [Etiket ödülleri](docs/Hasan-Basri-Kullanim-Kilavuzu.md#etiket-ödülleri)
+### Üye deneyimi
 
-Kurucu, `/temizle` menüsünden 11 kapsam arasından seçim yapabilir. [Önizleme ve onay adımları](docs/Hasan-Basri-Kullanim-Kilavuzu.md#temizle)
+`/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
+
+Profil kartında seviye, XP ilerlemesi ve Basri Coin bakiyesi yer alır. Üyeler sekmelerden etkinliklerini, rozetlerini ve sezon sıralamasını inceleyebilir.
 
 ![Örnek animasyonlu profil kartı](docs/assets/profile-v3.gif)
 
-- `/kullanıcıbilgi` ile beş sekmeli profil, aktivite ve sezon ekranlarını aç.
-- `/bakiye` ile bankayı yönet. `/market` ile günlük indirimi gör.
-- `/oyuncuara` ile yedekli bir kadro kur ve herkes hazır olduğunda özel oda aç.
-- `/webpanel` ile yayınları planla, logları filtrele ve sistem sağlığını izle.
+### Web paneli
 
-[Geçiş ve yayın](docs/yayin.md) · [Özellikler ve örnekler](docs/Hasan-Basri-Kullanim-Kilavuzu.md#v30-ile-başla)
+Kurucu, `/webpanel` ile tek kullanımlık kod alır. Panelde üye araması, log filtreleri, etkinlik grafikleri, sistem sağlığı ve duyuru planlama bulunur. İsteğe bağlı OAuth2 ile moderatörlere salt okunur bir özet açılabilir. Panel varsayılan olarak `127.0.0.1:8765` üzerinden çalışır. VPS'e bilgisayardan veya telefondan [SSH tüneliyle bağlan](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş).
 
-## İçerik denetimi
+[![Örnek sunucu verileriyle yönetim paneli](docs/assets/panel-v3.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
 
-[Kurucu ve moderatör kılavuzu](docs/icerik-denetimi.md) · [Sunucu kuralları](docs/kurallar.md)
+### Teknik mimari
 
-Kurucu, özel moderasyon kanalını ayarladıktan sonra `/filtre nsfw:izle` ile bağlantı ve görsel denetimini deneyebilir. Otomatik kaldırma ayrıca açılır. Üyeler botun özel mesajından karara itiraz edebilir.
+Discord Gateway olaylarını ve slash komutlarını **discord.py** işler. Komutlar `cogs/`, iş kuralları `services/`, yetki ve bağlantı yönetimi `core/` altında bulunur. Sunucu ayarları, üyelik kayıtları ve ekonomi hareketleri **SQLite** üzerinde saklanır. **aiohttp** web panelini sunar, **Pillow** profil kartlarını üretir.
 
-## Nereden başlamalıyım?
-
-| Amacım | İlk adım |
-| --- | --- |
-| Botu Discord’da kullanmak | `/yardım` → **Ara** → `dogum gunu` yazarak örnek bir komut kartı aç. |
-| Sunucumu yapılandırmak | `/kurulum` ile rolleri seç, `/panel` ile [topluluk özelliklerini](docs/topluluk.md) yönet. |
-| Kendi botumu çalıştırmak | [Discord izinlerini ve ortam değişkenlerini ayarla](docs/kurulum.md). |
-| Koda katkıda bulunmak | [Mimariyi incele](docs/mimari.md) ve [katkı rehberini](CONTRIBUTING.md) takip et. |
+[Mimari şema](docs/mimari.md) · [Veri modeli](docs/veri.md) · [Geliştirici rehberi](docs/gelistirme.md) · [Katkıda bulun](CONTRIBUTING.md)
 
 <a id="kurulum"></a>
 
@@ -68,11 +67,16 @@ cd hasan-basri-bot
 bash kontrol.sh
 ```
 
-Windows PowerShell’de son satır yerine `.\kontrol.bat` çalıştır. Betik Python 3.13 ortamını hazırlar ve `uv.lock` içindeki sürümleri kurar.
+Windows PowerShell için `bash kontrol.sh` yerine `.\kontrol.bat` çalıştır. Bu adım Python 3.13 ortamını hazırlar, `uv.lock` ile bağımlılıkları eşitler ve testleri çalıştırır.
 
-[Kurulum rehberindeki](docs/kurulum.md) adımlarla `.env.example` dosyasından yerel bir `.env` oluştur. Ayrı bir test uygulaması kullan ve token’ı gizli tut. macOS ve Linux’ta `bash baslat.command`, Windows’ta `.\baslat.bat` ile başlat. Discord’da `/ping` ile bağlantıyı doğrula.
+[Kurulum rehberine](docs/kurulum.md) göre ayrı bir Discord test uygulaması oluştur ve `.env.example` dosyasını yerel `.env` dosyana kopyala. Token’ı Git’e ekleme.
 
-Windows’ta yerel botu kapatmak için ikinci bir PowerShell penceresinde proje klasöründen `.\durdur.bat` çalıştır. [Üç Windows betiği neden proje kökünde?](docs/kurulum.md#windows-betikleri)
+| Platform | Başlat | Durdur |
+| --- | --- | --- |
+| macOS ve Linux | `bash baslat.command` | `Ctrl+C` |
+| Windows PowerShell | `.\baslat.bat` | İkinci terminalden `.\durdur.bat` |
+
+Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve üye rollerini seç. Log kanallarını `/ayarlar` üzerinden yapılandır. [İçerik denetimi](docs/icerik-denetimi.md) ve [sunucu kuralları](docs/kurallar.md) için ilgili rehberlere bak.
 
 <a id="komutlar"></a>
 
@@ -101,14 +105,6 @@ Windows’ta yerel botu kapatmak için ikinci bir PowerShell penceresinde proje 
 <img src="docs/assets/basri-coin.png" width="560" alt="Basri Coin cüzdanı. 12.450 Basri Coin, 126 oyun, 79 galibiyet ve yüzde 63 kazanma oranı.">
 
 Zar atmak için `/oyun` komutunda **tür** olarak **zar**, **tahmin** olarak **tek** veya **çift** seç. Tahmin girmezsen ücret alınmaz. Görseller için botun ilgili kanalda **Dosya Ekle** izni olmalı. Animasyonu oynatmayan istemcilerde de sonuç yazıyla gösterilir.
-
-## v2.0.0 • Oyun odaları ve sunucu yönetimi
-
-[Özel Oda 2.0 rehberi](docs/v2.md) ile geçici ses odalarını kur. Oda sahipleri kanal sohbetinden erişim, kapasite ve sahiplik yönetebilir. Arkadaşlarınla `/arena` üzerinden turnuva düzenle veya `/topluluk` ile öneri oylaması aç.
-
-Sunucu sahibiysen `/webpanel` ile tek kullanımlık giriş kodu al. Başvuru ve destek yoğunluğunu gör, sohbet korumasını ve ek özellikleri yönet. VPS bağlantısı için [SSH tüneli ve panel rehberini](docs/v2.md) kullan.
-
-[![Hasan Basri v3.0.0 yönetim paneli, örnek sunucu verileri](docs/assets/panel-v3.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
 
 ## Yayın ve güvenlik
 

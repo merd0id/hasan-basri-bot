@@ -93,3 +93,46 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 @media(max-width:520px){#hours{grid-template-columns:repeat(6,1fr)}}
 
 [hidden]{display:none!important}.reader .split{grid-template-columns:1fr}
+
+/* Telefonda filtre ve onay işlemleri tek elle kullanılabilsin. */
+@media (max-width: 760px) {
+  button, input, select, textarea { min-height:44px; max-width:100%; min-width:0 }
+  input, select, textarea { font-size:16px }
+  header .wrap { min-height:68px; height:auto; flex-wrap:wrap; padding:10px 0 }
+  header strong { white-space:nowrap }
+  #exit, .headline button { padding-inline:12px }
+  .headline { margin:14px 0; gap:8px }
+  .headline > div, .switch > div, .entry > * { min-width:0; overflow-wrap:anywhere }
+  .headline button, .switch button { flex-shrink:0 }
+  #tabs { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); margin:14px 0; gap:4px }
+  #tabs button { grid-column:span 2; padding:6px 2px; line-height:1.2 }
+  #tabs button:nth-child(-n+2) { grid-column:span 3 }
+  #metrics, #economy, #modules, .split { gap:10px }
+  #metrics .metric, #economy .metric, #modules .switch { padding:14px }
+  .metric b { font-size:clamp(21px,6vw,28px); font-variant-numeric:tabular-nums }
+  #members .entry, #leaders .entry { display:grid; grid-template-columns:auto minmax(0,1fr) }
+  #members .entry a, #leaders .entry a { max-width:100% }
+  #members .entry b, #leaders .entry b { grid-column:2; margin:0 }
+  #members .entry .coin { grid-column:2; margin:0; text-align:left }
+  #logs .entry { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  #logs .entry a { display:flex; align-items:center; min-height:44px; max-width:100% }
+  #members .filters > *, #records .filters > * { width:100%; flex:1 1 100% }
+  #publish form button, #xpform button { width:100% }
+  #chart { scroll-snap-type:x proximity }
+  #chart .bar { scroll-snap-align:start }
+  dialog { padding:16px; max-height:85dvh; overflow:auto }
+  .actions { gap:8px; flex-wrap:wrap }
+  .actions button { flex:1; padding-inline:6px }
+  footer { padding-bottom:calc(20px + env(safe-area-inset-bottom)) }
+}
+@media (max-width:360px) {
+  header .wrap { gap:6px }
+  header strong { font-size:14px }
+  #tabs button { font-size:13px }
+  #overview .filters { display:grid; grid-template-columns:minmax(0,1fr) auto auto }
+  #overview select { padding-inline:4px }
+}
+@media (max-width: 760px) {
+  #economy .wide { grid-column:1 / -1 }
+  #economy .wide b { font-size:clamp(20px,5vw,26px) }
+}
