@@ -15,7 +15,7 @@ from core.ui import reply
 from database.rewards import badges, series
 from database.store import Denied
 from services.cards import profile_card
-from services.ranking import Score, duration, level, placement
+from services.ranking import Score, duration, level, level_progress, placement
 
 
 def public(interaction):
@@ -107,6 +107,8 @@ class Community(commands.Cog):
         )
         avatar = member.display_avatar
         card.set_thumbnail(url=avatar.url)
+        card.description += f"  ·  Kullanıcı ID `{member.id}`"
+        card.url = f"https://discord.com/users/{member.id}"
         card.add_field(name="Hesap açılışı", value=discord.utils.format_dt(member.created_at, "D"))
         card.add_field(
             name="Sunucuya katılım",
@@ -118,18 +120,32 @@ class Community(commands.Cog):
             ranks = interaction.client.get_cog("Ranks")
             scores = ranks.data.scores(interaction.guild_id)
             score = next((s for s in scores if s.user == member.id), Score(member.id))
+            earned, required = level_progress(score.xp)
+            wallet = store.db.execute(
+                "SELECT balance FROM wallet WHERE guild=? AND user=?",
+                (interaction.guild_id, member.id),
+            ).fetchone()
+            coins = wallet[0] if wallet else 0
             card.add_field(
                 name="Tüm zamanlar",
-                value=f"Seviye **{level(score.xp)}**  ·  **{score.xp} XP**  ·  Sıra **{placement(scores, score)}**",
+                value=f"Seviye **{level(score.xp)}**  ·  **{score.xp} XP**  ·  Sıra **{placement(scores, score)}**\nSonraki seviyeye **{required - earned} XP** kaldı · %{earned * 100 // required}",
                 inline=False,
             )
+            card.add_field(name="Basri Coin", value=f"🪙 **{coins:,}**".replace(",", "."))
             card.add_field(name="Puanlı mesaj", value=str(score.messages))
             card.add_field(name="Ses süresi", value=duration(score.seconds))
             card.add_field(name="Aktif gün", value=str(score.days))
+            card.add_field(
+                name="Üyelik süresi",
+                value=f"{(discord.utils.utcnow() - member.joined_at).days} gün"
+                if member.joined_at
+                else "—",
+            )
             medals = badges(store.db, interaction.guild_id, member.id)
             days, _ = series(store.db, interaction.guild_id, member.id)
+            card.add_field(name="Ödül serisi", value=f"{days} gün")
             card.add_field(
-                name=f"Ödül serisi • {days} gün",
+                name=f"Rozetler ({len(medals)})",
                 value=" · ".join(medals) or "Henüz rozet yok",
                 inline=False,
             )
@@ -152,6 +168,7 @@ class Community(commands.Cog):
                     medals,
                     store.get(interaction.guild_id, f"theme:{member.id}"),
                     store.get(interaction.guild_id, f"frame:{member.id}"),
+                    coins,
                 )
                 with buf, closing(discord.File(buf, filename="profil.png")) as file:
                     card.set_image(url="attachment://profil.png")

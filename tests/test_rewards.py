@@ -43,3 +43,13 @@ def test_profile_frames():
     for buf in data:
         with Image.open(buf) as img:
             assert img.size == (960, 340)
+
+
+def test_profile_xp_thresholds():
+    from services.ranking import level_progress
+
+    assert level_progress(0) == (0, 100)
+    assert level_progress(99) == (99, 100)
+    assert level_progress(100) == (0, 300)
+    assert level_progress(187) == (87, 300)
+    assert level_progress(400) == (0, 500)

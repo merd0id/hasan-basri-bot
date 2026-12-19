@@ -52,6 +52,13 @@ def level(xp):
     return isqrt(xp // 100) + 1
 
 
+def level_progress(xp):
+    """Mevcut seviyede kazanılan XP ve bu seviyeyi tamamlamak için gereken XP."""
+    current = level(xp)
+    base = 100 * (current - 1) ** 2
+    return xp - base, 100 * current**2 - base
+
+
 def streak(days):
     best = current = 0
     last = None

@@ -262,12 +262,16 @@ def test_profile_attachment(context, monkeypatch, failure):
         )
         context.app_permissions = discord.Permissions(attach_files=True)
         context.response = AsyncMock()
+        context.client.store.db.execute("INSERT INTO wallet(guild,user,balance) VALUES(1,11,1250)")
         if failure == "render":
             monkeypatch.setattr("cogs.community.profile_card", Mock(side_effect=OSError()))
 
         async def edit(*, embed, view, attachments):
             assert view.children[0].url == avatar.with_size.return_value.url
             assert "0 XP" in embed.fields[2].value
+            assert f"`{member.id}`" in embed.description
+            assert "1.250" in next(f.value for f in embed.fields if f.name == "Basri Coin")
+            assert "100 XP" in embed.fields[2].value
             if attachments:
                 (file,) = attachments
                 assert isinstance(file, discord.File)

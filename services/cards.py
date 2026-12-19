@@ -5,7 +5,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from core.config import BOT_NAME
-from services.ranking import MONTHS, duration, level, streak
+from services.ranking import MONTHS, duration, level, level_progress, streak
 
 INK = "#17152A"
 LIME = "#CAFF61"
@@ -65,12 +65,11 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
     label(54, 328, f"{rank}   /   Sunucu sıralaması", 27, colors.get("rank", WHITE))
     if not year:
         current = level(score.xp)
-        base = 100 * (current - 1) ** 2
-        goal = 100 * current**2
+        earned, required = level_progress(score.xp)
         label(54, 399, f"Seviye {current}", 28, LILAC)
-        label(510, 402, f"Sonraki seviyeye {goal - score.xp} XP", 24, WHITE, 390)
+        label(510, 402, f"Sonraki seviyeye {required - earned} XP", 24, WHITE, 390)
         draw.rounded_rectangle((54, 460, 906, 484), 12, fill="#383250")
-        progress = int(852 * (score.xp - base) / (goal - base))
+        progress = int(852 * earned / required)
         if progress:
             draw.rounded_rectangle(
                 (54, 460, 54 + progress, 484), min(12, progress // 2), fill=colors.get("bar", LIME)
@@ -245,7 +244,7 @@ def activity_chart(days, values, label):
     return buf
 
 
-def profile_card(name, xp, streak_days, medals, theme, frame):
+def profile_card(name, xp, streak_days, medals, theme, frame, coins=0):
     """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur."""
     accent = {
         "kutup": "#94e8ff",
@@ -270,23 +269,56 @@ def profile_card(name, xp, streak_days, medals, theme, frame):
     if edge:
         pen.rounded_rectangle((9, 9, 950, 330), radius=28, outline=edge, width=5)
         pen.rounded_rectangle((20, 20, 939, 319), radius=19, outline=edge)
-    pen.text((52, 40), "HASAN BASRİ    /    ÜYE PROFİLİ", font=font(20), fill=accent)
-    title = name[:32]
-    while title and pen.textlength(title, font=font(46)) > 820:
+    pen.rounded_rectangle((40, 34, 920, 304), 26, fill="#15182B")
+    gold = "#FFD480"
+    amount = f"{coins:,}".replace(",", ".")
+    size = 34
+    while size > 16 and pen.textlength(amount, font=font(size)) > 350:
+        size -= 1
+    pen.text((888, 64), "BASRİ COIN", font=font(19), fill=gold, anchor="rm")
+    pen.text((888, 103), amount, font=font(size), fill=gold, anchor="rm")
+    pen.text((72, 64), "HASAN BASRİ   /   PROFİL", font=font(19), fill=accent, anchor="lm")
+    # Desteklenmeyen simgeleri kartta boş kutu olarak çizme. Tam ad Discord başlığında kalır.
+    face = font(36)
+    missing = bytes(face.getmask(chr(0x10FFFF)))
+    display = "".join(c for c in name[:32] if bytes(face.getmask(c)) != missing).strip() or "Üye"
+    title = display
+    limit = min(560, 780 - pen.textlength(amount, font=font(size)))
+    while title and pen.textlength(title + "…", font=font(36)) > limit:
         title = title[:-1]
-    pen.text((50, 83), title, font=font(46), fill=WHITE)
     pen.text(
-        (52, 164),
-        f"Seviye {level(xp)}     /     {xp} XP     /     {streak_days} günlük seri",
-        font=font(26),
-        fill=WHITE,
+        (72, 103), title + ("…" if title != display else ""), font=font(36), fill=WHITE, anchor="lm"
     )
-    x = 52
-    for label in medals or ["İlk zaferini kazan"]:
-        w = int(pen.textlength(label, font=font(20))) + 36
-        pen.rounded_rectangle((x, 236, x + w, 282), radius=22, fill=accent)
-        pen.text((x + 18, 245), label, font=font(20), fill=INK)
-        x += w + 12
+    earned, required = level_progress(xp)
+    pct = earned * 100 // required
+    pen.text((72, 163), f"Seviye {level(xp)}   ·   %{pct}", font=font(24), fill=WHITE, anchor="lm")
+    pen.text((888, 163), f"{earned} / {required} XP", font=font(23), fill="#CAD0EA", anchor="rm")
+    pen.rounded_rectangle((72, 191, 888, 211), 10, fill="#373B55")
+    width = 816 * earned // required
+    if width:
+        bar = Image.new("RGB", (width, 20))
+        brush = ImageDraw.Draw(bar)
+        for x in range(width):
+            brush.line(
+                (x, 0, x, 19), fill=tuple(int(c + (255 - c) * 0.42 * x / width) for c in rgb)
+            )
+        mask = Image.new("L", (width, 20))
+        ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, 19), min(10, width // 2), fill=255)
+        image.paste(bar, (72, 191), mask)
+    pen.text(
+        (72, 258),
+        f"{level(xp) + 1}. seviyeye {required - earned} XP kaldı",
+        font=font(22),
+        fill=accent,
+        anchor="lm",
+    )
+    pen.text(
+        (888, 258),
+        f"{streak_days} gün seri   ·   {len(medals)} rozet",
+        font=font(21),
+        fill=WHITE,
+        anchor="rm",
+    )
     buf = BytesIO()
     image.save(buf, "PNG")
     buf.seek(0)
