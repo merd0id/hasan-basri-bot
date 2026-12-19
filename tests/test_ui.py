@@ -58,14 +58,19 @@ def test_help(context):
         ], "Web rehberini python -m tools.render_guide ile güncelle."
         assert view.palette in view.children
         context.guild.name, context.guild.icon = "Deneme", None
-        assert not bot.tree.get_command("rol").parameters[0].required
+        assert bot.tree.get_command("rol").parameters[0].required
+        assert not bot.tree.get_command("renk").parameters
+        assert bot.tree.get_command("roltanımla").parameters[-1].name == "panel"
+        cmd = bot.tree.get_command("renk")
+        await cmd.callback(cmd.binding, context)
+        assert context.response.send_message.call_args.kwargs["ephemeral"]
         await view.palette.callback(context)
         picker = context.response.send_message.call_args.kwargs["view"]
         assert len(picker.choose.options) == 25
         assert picker.choose.options[-1].label == "Varsayılan"
         context.response.reset_mock()
         await view.show(context, None, query="renk al")
-        assert list(view.topics.values()) == [["rol"]]
+        assert list(view.topics.values()) == [["renk"]]
         await view.home.callback(context)
         names = [n for group in TOPICS.values() for n in group]
         assert sorted(names) == sorted(GUIDE) == sorted(CATEGORY)
@@ -92,7 +97,7 @@ def test_help(context):
             return {n for ns in visible_topics(context).values() for n in ns}
 
         assert "kayıtlar" in visible()
-        assert not visible().intersection({"rol", "oda", "talep", "uyar", "kurulum"})
+        assert not visible().intersection({"rol", "renk", "oda", "talep", "uyar", "kurulum"})
         store.db.execute("INSERT INTO tickets(guild,channel,user) VALUES(1,12,11)")
         assert "talep" in visible()
         context.user.get_role = lambda role: role == 5
@@ -459,5 +464,30 @@ def test_website_shortcuts(context):
         site = "https://hasanbasribot.merd0id.com/"
         assert [button.url for button in sent["view"].children] == [site, site + "#kesfet"]
         assert any(getattr(item, "url", None) == site for item in HelpView(context).children)
+
+    asyncio.run(exercise())
+
+
+def test_color_role_separation(context):
+    from database.store import Denied
+
+    async def exercise():
+        bot = context.client
+        await bot.load_modules()
+        context.user.get_role = lambda rid: rid == 2
+        bot.store.put(1, "palette:Mavi", 30)
+        bot.store.put(1, "role:30", "1")
+        cmd = bot.tree.get_command("rol")
+        with pytest.raises(Denied, match="/renk"):
+            await cmd.callback(cmd.binding, context, Obj(id=30))
+        setup = bot.tree.get_command("roltanımla")
+        with pytest.raises(Denied, match="/renk"):
+            await setup.callback(setup.binding, context, Obj(id=30), True)
+        automation = bot.get_cog("Automation")
+        automation.panel = AsyncMock()
+        await setup.callback(setup.binding, context, panel=True)
+        automation.panel.assert_awaited_once_with(context)
+        with pytest.raises(Denied):
+            await setup.callback(setup.binding, context, Obj(id=30), True, panel=True)
 
     asyncio.run(exercise())

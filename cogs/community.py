@@ -30,6 +30,15 @@ def public(interaction):
     return interaction.client.store
 
 
+def reject_palette_role(store, guild_id, role_id):
+    """Eski izin listelerinde kalan palet rollerini de renk menüsüne yönlendir."""
+    if store.db.execute(
+        "SELECT 1 FROM preferences WHERE guild=? AND key LIKE 'palette:%' AND value=?",
+        (guild_id, str(role_id)),
+    ).fetchone():
+        raise Denied("İsim renkleri için /renk kullan.")
+
+
 _photos = {}
 
 
@@ -320,16 +329,34 @@ class Community(commands.Cog):
         )
 
     @ac.command(
-        name="roltanımla", description="Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer."
+        name="roltanımla",
+        description="Kurucu, seçilebilir rolleri düzenler veya rol panelini yayınlar.",
     )
     @ac.rename(role="rol", enabled="etkin")
     @ac.describe(
-        role="Özel kanal erişimi olmayan kozmetik rol", enabled="Üyeler bu rolü seçebilsin mi?"
+        role="Özel kanal erişimi olmayan kozmetik rol",
+        enabled="Üyeler bu rolü seçebilsin mi?",
+        panel="Yalnızca rol seçim panelini bu kanala gönder",
     )
-    async def allow_role(self, interaction, role: discord.Role, enabled: bool):
-        """Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer."""
+    async def allow_role(
+        self,
+        interaction,
+        role: discord.Role | None = None,
+        enabled: bool | None = None,
+        panel: bool = False,
+    ):
+        """Kurucu, seçilebilir rolleri düzenler veya rol panelini yayınlar."""
         guild, _, roles = access(interaction, True)
+        if panel:
+            if role is not None or enabled is not None:
+                raise Denied("Panel göndermek için yalnızca /roltanımla panel:True kullan.")
+            return await interaction.client.get_cog("Automation").panel(interaction)
+        if role is None or enabled is None:
+            raise Denied(
+                "Rol ve etkin alanlarını birlikte doldur veya /roltanımla panel:True kullan."
+            )
         if enabled:
+            reject_palette_role(interaction.client.store, guild.id, role.id)
             self.validate(guild, role, roles)
         interaction.client.store.put(guild.id, f"role:{role.id}", "1" if enabled else None)
         await reply(interaction, "Rol seçimi", "Liste güncellendi.")
@@ -350,18 +377,15 @@ class Community(commands.Cog):
 
     @ac.command(
         name="rol",
-        description="Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın.",
+        description="İzin verilen oyun veya topluluk rolünü alır ya da bırakır.",
     )
     @ac.rename(role="rol")
-    @ac.describe(role="İsim rengi için boş bırak. Oyun rolünü almak veya bırakmak için seç.")
-    async def toggle(self, interaction, role: discord.Role | None = None):
-        """Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın."""
+    @ac.describe(role="Almak veya bırakmak istediğin oyun ya da topluluk rolü")
+    async def toggle(self, interaction, role: discord.Role):
+        """İzin verilen oyun veya topluluk rolünü alır ya da bırakır."""
         store = public(interaction)
         roles = store.roles(interaction.guild_id)
-        if role is None:
-            from cogs.registration import show_palette
-
-            return await show_palette(interaction)
+        reject_palette_role(store, interaction.guild_id, role.id)
         if (
             not store.get(interaction.guild_id, f"role:{role.id}")
             or not roles

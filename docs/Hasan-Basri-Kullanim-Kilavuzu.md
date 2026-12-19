@@ -505,7 +505,7 @@ Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
 
 `/kayıt`
 
-Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /rol ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
+Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /renk ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
 
 #### /kayıtlar
 
@@ -969,31 +969,31 @@ Alanlar · `rol*`
 
 #### /roltanımla
 
-**Sunucu sahibi** · Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer.
+**Sunucu sahibi** · Seçilebilir rolleri düzenler veya rol panelini yayınlar.
 
 `/roltanımla rol:@Valorant etkin:True`
 
-Alanlar · `rol* · etkin*`
+Alanlar · `rol · etkin · panel`
 
-Seçilebilir listesinden kaldırmak için False kullan.
+Listeden kaldırmak için etkin:False kullan. Paneli göndermek için yalnızca `/roltanımla panel:True` yaz.
 
-#### /rolpaneli
+#### /renk
 
-**Sunucu sahibi** · İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir.
+**Onaylı üye** · İsim rengini seç, değiştir veya varsayılana dön.
 
-`/rolpaneli`
+`/renk`
 
-Önce /roltanımla ile seçenekleri belirle. Paneli üyelerin görebildiği kanala gönder.
+24 seçenekten birini seç. Varsayılan ile renk tercihini kaldır. Üstteki renkli roller önceliklidir.
 
 #### /rol
 
-**Onaylı üye** · Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın.
+**Onaylı üye** · İzin verilen oyun veya topluluk rolünü alır ya da bırakır.
 
-`/rol`
+`/rol rol:@Valorant`
 
-Alanlar · `rol` (isteğe bağlı)
+Alanlar · `rol*`
 
-İsim rengi için /rol komutunu boş gönder veya /yardım → İsim rengi seçeneğini aç. Varsayılan ile renk tercihini kaldır. Oyun rolü için /rol rol:@Valorant yaz. Tekrar seçersen rolü bırakırsın.
+Aynı rolü tekrar seçerek bırakabilirsin.
 
 ### Rol dağıtımı ve tag
 

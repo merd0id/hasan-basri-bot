@@ -120,9 +120,9 @@ const guide = [
   [
     "kayıt",
     "Üyelik başvuruları",
-    "Üyeliğe başvur, başvurunu takip et veya isim rengini değiştir.",
+    "Üyeliğe başvur veya başvuru durumunu takip et.",
     "",
-    "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /rol ile renk seç."
+    "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç."
   ],
   [
     "kayıtlar",
@@ -442,23 +442,23 @@ const guide = [
   [
     "roltanımla",
     "Roller ve isim rengi",
-    "Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer.",
+    "Kurucu, seçilebilir rolleri düzenler veya rol panelini yayınlar.",
     "rol:@Valorant etkin:True",
-    "Seçilebilir listesinden kaldırmak için False kullan."
+    "Kaldırmak için etkin:False kullan. Panel yayınlamak için yalnızca /roltanımla panel:True yaz."
   ],
   [
-    "rolpaneli",
+    "renk",
     "Roller ve isim rengi",
-    "İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir.",
+    "İsim rengini seç, değiştir veya varsayılana dön.",
     "",
-    "Önce /roltanımla ile seçenekleri belirle. Paneli üyelerin görebildiği kanala gönder."
+    "24 renkten birini seç. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir."
   ],
   [
     "rol",
     "Roller ve isim rengi",
-    "Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın.",
-    "",
-    "Renk için /rol yaz ve menüden seç. Varsayılan rengi sıfırlar. Oyun rolü için /rol rol:@Valorant yaz. Tekrar seçersen bırakırsın."
+    "İzin verilen oyun veya topluluk rolünü alır ya da bırakır.",
+    "rol:@Valorant",
+    "Aynı rolü tekrar seçerek bırakabilirsin."
   ],
   [
     "rolyönet",
@@ -727,7 +727,7 @@ function lookup(){
   const q=normalize(input.value);
   results.replaceChildren();
   if(!q)return;
-  const exact=name=>normalize(name)===q||(name==="rol"&&["renk","renkal","isimrengi"].includes(q));
+  const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
   const matches=guide.filter(([name,topic,desc])=>exact(name)||normalize(name+" "+topic+" "+desc).includes(q));
   matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
   results.textContent=matches.length?matches.length+" komut bulundu. Kullanım için birini aç.":"Komut bulunamadı. Örneğin renk veya ses yaz.";

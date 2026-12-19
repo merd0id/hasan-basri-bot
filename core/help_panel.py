@@ -35,7 +35,7 @@ def visible_topics(i):
             names.add("webpanel")
     roles = store.roles(gid)
     if not roles or not user.get_role(roles[1]):
-        names.discard("rol")
+        names.difference_update({"rol", "renk"})
     room = getattr(getattr(user, "voice", None), "channel", None)
     if not room or store.get(gid, f"room:{room.id}") != str(user.id):
         names.difference_update({"oda", "odadavet", "odapaneli"})
@@ -106,7 +106,7 @@ def search(topics, tree, query):
         found = []
         for name in entries:
             if term == normalize(name) or (
-                name == "rol" and term in {"renk", "renkal", "isimrengi", "renkdegistir"}
+                name == "renk" and term in {"renk", "renkal", "isimrengi", "renkdegistir"}
             ):
                 return {topic: [name]}
             if any(term in normalize(t) for t in (name, topic, summary(tree.get_command(name)))):
@@ -150,7 +150,7 @@ class HelpView(discord.ui.View):
         self.original = i
         self.query = ""
         self.topics = visible_topics(i)
-        if not any("rol" in entries for entries in self.topics.values()):
+        if not any("renk" in entries for entries in self.topics.values()):
             self.remove_item(self.palette)
         self.topic = next(iter(self.topics))
         self.menu = discord.ui.Select(placeholder="Konu seç", row=0)

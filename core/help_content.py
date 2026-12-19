@@ -24,7 +24,7 @@ TOPICS = {
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
     "Sıralamalar": ["grafik", "sıralama", "enler", "istatistik", "yılözeti"],
     "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
-    "Roller ve isim rengi": ["otorol", "rolbilgi", "roltanımla", "rolpaneli", "rol"],
+    "Roller ve isim rengi": ["otorol", "rolbilgi", "roltanımla", "renk", "rol"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
     "Ses odaları": ["sesyönet", "odakur", "oda", "odadavet", "odapaneli"],
     "Üye sayacı": ["sayaç"],
@@ -125,7 +125,7 @@ GUIDE = {
     ),
     "kayıt": (
         "",
-        "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /rol ile renk seç.",
+        "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç.",
     ),
     "kayıtlar": (
         "",
@@ -268,16 +268,13 @@ GUIDE = {
     "rolbilgi": ("rol:@Mavi", "Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et."),
     "roltanımla": (
         "rol:@Valorant etkin:True",
-        "Seçilebilir listesinden kaldırmak için False kullan.",
+        "Kaldırmak için etkin:False kullan. Panel yayınlamak için yalnızca /roltanımla panel:True yaz.",
     ),
-    "rolpaneli": (
+    "renk": (
         "",
-        "Önce /roltanımla ile seçenekleri belirle. Paneli üyelerin görebildiği kanala gönder.",
+        "24 renkten birini seç. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir.",
     ),
-    "rol": (
-        "",
-        "Renk için /rol yaz ve menüden seç. Varsayılan rengi sıfırlar. Oyun rolü için /rol rol:@Valorant yaz. Tekrar seçersen bırakırsın.",
-    ),
+    "rol": ("rol:@Valorant", "Aynı rolü tekrar seçerek bırakabilirsin."),
     "rolyönet": (
         "rol:@Mavi işlem:ver üye:@Deniz",
         "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",

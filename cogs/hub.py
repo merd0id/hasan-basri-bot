@@ -32,7 +32,7 @@ MODULES = {
         "/destekkur /destekrol /destekayar /destekpuan /destekraporu /destek /talep",
     ),
     "counter": ("📊", "Sayaçlar", "/sayaç /istatistik"),
-    "roles": ("🎭", "Roller", "/otorol /roltanımla /rolpaneli /rolyönet /rolbilgi"),
+    "roles": ("🎭", "Roller", "/otorol /roltanımla /rol /renk /rolyönet /rolbilgi"),
     "birthday": ("🎂", "Doğum günü", "/kutlama /doğumgünü /takvim"),
     "guard": (
         "🛡️",

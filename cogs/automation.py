@@ -150,10 +150,6 @@ class Automation(commands.Cog):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.tick.cancel()
 
-    @ac.command(
-        name="rolpaneli",
-        description="İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir.",
-    )
     async def panel(self, i):
         """İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir."""
         access(i, True)

@@ -17,7 +17,7 @@
 - /kilitle ve /kilitaç sadece @everyone mesaj iznini değiştirir. Ayrı izin verilen roller yazmaya devam edebilir. /yavaşmod için Kanalları Yönet gerekir. /temizle için Mesaj Geçmişini Oku ve Mesajları Yönet gerekir. Silme kalıcıdır, sabitlenmiş mesajlar atlanır. `/temizle` ile önizleme menüsünü aç. Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1/3/6/12 ay veya tüm geçmiş seçeneklerinden birini seç. İki onay gerekir. Devam eden işlemi aynı komutla görüntüleyip durdurabilirsin.
 - /acildurum etkin:True botun moderatör işlemlerini ve yeni özel oda açılmasını durdurur. Kurucu işlemleri ve Discord üzerinden yapılan işlemler devam eder. Kapatmak için aynı komutta False seç.
 - /oyuncuara ekip ilanı açar. Düğmeler 30 dakika hareketsizlik veya botun yeniden başlamasıyla devre dışı kalır. /oylama için Anket Oluştur gerekir. /afk durumu /kullanıcıbilgi üzerinden görünür. /doğumgünü gün ve ayı saklar. İki değer de 0 olursa kaydı siler.
-- Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /rol komutunu parametresiz gönder veya /yardım → İsim rengi düğmesini seç.
+- Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /renk komutunu kullan veya /yardım → İsim rengi düğmesini seç.
 - Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odadavet ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
 
 ## Log kanalları

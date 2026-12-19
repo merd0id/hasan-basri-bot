@@ -60,7 +60,7 @@ def welcome(guild, cfg, text=None):
     )
     embed.add_field(
         name="🎨  Opsiyonel bilgiler",
-        value="• Oynadığın oyunlar ve platformlar\n• İsim rengi (24 seçenek)\nOnaydan sonra **/rol** ile rengini değiştirebilirsin.",
+        value="• Oynadığın oyunlar ve platformlar\n• İsim rengi (24 seçenek)\nOnaydan sonra **/renk** ile rengini değiştirebilirsin.",
         inline=False,
     )
     embed.add_field(
@@ -124,7 +124,7 @@ class Form(discord.ui.Modal):
 
 async def show_palette(i):
     """Komut ve düğmeler aynı kişisel paleti açar."""
-    if not policy_allows(i, "rol"):
+    if not policy_allows(i, "renk"):
         raise Denied("Bu kanalda renk seçimi kullanılamıyor.")
     module(i)
     store = i.client.store
@@ -148,20 +148,16 @@ async def show_palette(i):
     card.add_field(name="Seçili renk", value=current)
     card.add_field(name="Renk paleti", value=f"{len(PALETTE)} seçenek")
     card.set_footer(text="Daha üstteki renkli roller görünür rengini belirleyebilir.")
-    await i.response.send_message(embed=card, view=ColorPicker(shortcut=True), ephemeral=True)
+    await i.response.send_message(embed=card, view=ColorPicker(), ephemeral=True)
 
 
 class ColorPicker(View):
-    def __init__(self, *, shortcut=False):
-        super().__init__()
-        self.shortcut = shortcut
-
     @discord.ui.select(
         placeholder="İsim rengini değiştir",
         options=[*options(), discord.SelectOption(label="Varsayılan", emoji="⚪")],
     )
     async def choose(self, i, select):
-        if self.shortcut and not policy_allows(i, "rol"):
+        if not policy_allows(i, "renk"):
             raise Denied("Renk seçimi iznin değişti.")
         cog = module(i)
         await i.response.defer(ephemeral=True)
@@ -437,7 +433,7 @@ class Registration(commands.Cog):
             async with self.registry.locks[guild.id, 0]:
                 refresh = self.bot.store.get(
                     guild.id, "registration_panel"
-                ) and not self.bot.store.get(guild.id, "palette_panel_v3")
+                ) and not self.bot.store.get(guild.id, "palette_panel_v4")
                 if not refresh and self.bot.store.get(guild.id, "publish_registration") != "1":
                     continue
                 try:
@@ -446,7 +442,7 @@ class Registration(commands.Cog):
                     logging.getLogger(__name__).exception("Kayıt paneli yayımlanamadı.")
                 else:
                     self.bot.store.put(guild.id, "publish_registration", None)
-                    self.bot.store.put(guild.id, "palette_panel_v3", 1)
+                    self.bot.store.put(guild.id, "palette_panel_v4", 1)
                     logging.getLogger(__name__).info("Kayıt paneli hazır • %s", guild.id)
 
     def check_new(self, interaction, user):
@@ -503,10 +499,10 @@ class Registration(commands.Cog):
             embed = panel(
                 guild,
                 "✅  Üyeliğin aktif",
-                f"{member.mention} rolün hazır.\n\n🎨 Aşağıdan isim rengini seç veya sıfırla.\n🎮 **/oyuncuara** ile ekip kur.\n🧭 **/yardım** ile komutları keşfet.",
+                f"{member.mention} rolün hazır.\n\n🎨 **/renk** ile isim rengini seç veya sıfırla.\n🎮 **/oyuncuara** ile ekip kur.\n🧭 **/yardım** ile komutları keşfet.",
                 GREEN,
             )
-            view = ColorPicker()
+            return await interaction.response.send_message(embed=embed, ephemeral=True)
         elif row and row.state == "rejected":
             embed = panel(
                 guild,
@@ -548,13 +544,13 @@ class Registration(commands.Cog):
                 await apply_color(self, guild, target.id, choice)
             except (Denied, discord.HTTPException):
                 feedback.append(
-                    "Üyelik onaylandı. Renk uygulanamadı, üye /rol ile yeniden seçebilir."
+                    "Üyelik onaylandı. Renk uygulanamadı, üye /renk ile yeniden seçebilir."
                 )
         if row:
             try:
                 title = "✅  Üyeliğin onaylandı" if approve else "📩  Başvurun hakkında"
                 body = (
-                    "Artık üye kanallarına katılabilirsin. İsim rengini /rol ile seçebilirsin. İyi oyunlar!"
+                    "Artık üye kanallarına katılabilirsin. İsim rengini /renk ile seçebilirsin. İyi oyunlar!"
                     if approve
                     else f"{clean(reason)}\n\nBeş dakika sonra tekrar başvurabilirsin."
                 )
@@ -587,11 +583,14 @@ class Registration(commands.Cog):
                 self.requests.finish(row, "left", None)
                 await self.close_card(guild, row, "Üye ayrıldı")
 
-    @ac.command(
-        name="kayıt", description="Üyeliğe başvur, başvurunu takip et veya isim rengini değiştir."
-    )
+    @ac.command(name="renk", description="İsim rengini seç, değiştir veya varsayılana dön.")
+    async def color(self, interaction):
+        """Onaylı üyeye kişisel renk paletini göster."""
+        await show_palette(interaction)
+
+    @ac.command(name="kayıt", description="Üyeliğe başvur veya başvuru durumunu takip et.")
     async def entry(self, interaction):
-        """Üyeliğe başvur, başvurunu takip et veya isim rengini değiştir."""
+        """Üyeliğe başvur veya başvuru durumunu takip et."""
         module(interaction)
         await self.status(interaction)
 
@@ -637,7 +636,7 @@ async def publish_panel(bot, guild):
     channel = guild.get_channel(cfg.public)
     if not channel or not guild.get_channel(cfg.rules):
         raise Denied("Kayıt veya kurallar kanalı bulunamadı.")
-    guide = "Kayıt • Zorunlu: oyun adı ve kural onayı. İsteğe bağlı: oyunlar, platform ve isim rengi. Üye: /kayıt. İsim rengi: /rol. Yetkili: /kayıtlar → başvuruyu incele → onayla veya gerekçeyle geri gönder."
+    guide = "Kayıt • Zorunlu: oyun adı ve kural onayı. İsteğe bağlı: oyunlar, platform ve isim rengi. Üye: /kayıt. İsim rengi: /renk. Yetkili: /kayıtlar → başvuruyu incele → onayla veya gerekçeyle geri gönder."
     topic = channel.topic or ""
     if guide not in topic:
         updated = (topic + "\n" + guide).strip()
