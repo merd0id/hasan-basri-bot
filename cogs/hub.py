@@ -41,7 +41,7 @@ MODULES = {
     "games": (
         "🎮",
         "Ekonomi ve oyunlar",
-        "/görev /bakiye /günlük /çalış /market /satınal /envanter /transfer /oyun /hamle /zenginler",
+        "/görev /bakiye /günlük /çalış /market /satınal /envanter /transfer /arena /oyun /hamle /zenginler",
     ),
 }
 # Switches control new features only. Existing subsystems retain their own settings.

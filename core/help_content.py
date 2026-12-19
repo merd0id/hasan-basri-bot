@@ -34,10 +34,14 @@ TOPICS = {
     "Destek talepleri": ["destek", "talep", "destekpuan", "destekraporu"],
     "Basri Coin": ["görev", "bakiye", "günlük", "çalış", "transfer", "zenginler"],
     "Tema mağazası": ["market", "satınal", "envanter"],
-    "Oyunlar": ["oyun", "hamle"],
+    "Oyunlar": ["oyun", "hamle", "arena"],
 }
 
 GUIDE = {
+    "arena": (
+        "tür:düello rakip:@Deniz",
+        "Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir.",
+    ),
     "kur": (
         "",
         "USD, EUR, BTC ve altın onsu için günlük TL karşılığını gösterir. Kaynağın tarihini kontrol et.",

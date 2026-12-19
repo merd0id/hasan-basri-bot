@@ -8,6 +8,7 @@ from discord.ext import commands, tasks
 
 from cogs.admin import Admin
 from cogs.arcade import Arcade
+from cogs.arena import Arena
 from cogs.automation import Automation
 from cogs.community import Community
 from cogs.controls import Controls
@@ -50,6 +51,7 @@ class Bot(commands.Bot):
             Hub(),
             Events(self),
             Arcade(),
+            Arena(),
             Safety(self),
             Automation(self),
             Controls(),

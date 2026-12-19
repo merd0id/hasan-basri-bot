@@ -12,6 +12,7 @@ from database.store import Denied
 def install(db):
     rewards.install(db)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS arena(guild INTEGER,season TEXT,user INTEGER,points INTEGER,PRIMARY KEY(guild,season,user));
     CREATE TABLE IF NOT EXISTS module_versions(name TEXT PRIMARY KEY, version INTEGER);
     CREATE TABLE IF NOT EXISTS giveaways(
       guild INTEGER, message INTEGER PRIMARY KEY, channel INTEGER, prize TEXT, deadline INTEGER,
