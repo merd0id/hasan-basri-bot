@@ -181,6 +181,9 @@ def test_public_owner_login(monkeypatch):
             r = await get(path, cookies)
             assert r.headers["Location"] == "/panel"
             token = r.cookies[COOKIE]
+            html = await (await get("/panel", {COOKIE: token.value})).text()
+            footer = html.split("<footer>")[1].split("</footer>")[0]
+            assert "Discord ile yeniden giriş yap" in footer and "kod" not in footer
             assert token["secure"] and token["httponly"]
             assert (await get(path, cookies)).headers["Location"] == "/?login=expired"
 

@@ -195,6 +195,13 @@ class Dashboard(commands.Cog):
                 "/app.css": ("app.css", "text/css"),
             }[request.path]
             content = (STATIC / filename).read_text(encoding="utf8")
+            if filename == "index.html":
+                hint = (
+                    "Süre dolduğunda Discord ile yeniden giriş yap."
+                    if public
+                    else "Sayfayı kapattığında /webpanel üzerinden yeni kod al."
+                )
+                content = content.replace("{{SESSION_HINT}}", hint)
             if public and filename == "index.html":
                 content = content.replace('<section id="sign">', '<section id="sign" hidden>')
             return web.Response(text=content, content_type=mime)
