@@ -139,8 +139,8 @@ async def review(i, member, number, decision):
             raise Denied("Moderatör yetkisi değişti.")
     access(i)
     total = cases.decide(db, guild.id, member.id, number, actor.id, decision)
-    text = f"#{number} • {decision} • Üye {member.id} • İnceleyen {actor.id} • Doğrulanmış ihlal {total}"
-    await audit_event(i.client, guild, text, "moderation")
+    text = f"#{number} • {decision} • Üye <@{member.id}> • Doğrulanmış ihlal {total}"
+    await audit_event(i.client, guild, text, "moderation", actor_id=i.user.id)
     advice = (
         "Kısıtlama uygulanmışsa /susturmakaldır ile ayrıca değerlendir."
         if decision == "iptal"

@@ -82,7 +82,11 @@ class Admin(commands.Cog):
         )
         if log or lobby or protect is not None:
             await audit_event(
-                interaction.client, guild, "Kurucu sunucu ayarlarını güncelledi.", "bot"
+                interaction.client,
+                guild,
+                "Kurucu sunucu ayarlarını güncelledi.",
+                "bot",
+                actor_id=interaction.user.id,
             )
 
     @ac.command(
@@ -94,6 +98,7 @@ class Admin(commands.Cog):
             interaction.client,
             interaction.guild,
             f"{interaction.channel.mention} • Kanal kilitlendi",
+            actor_id=interaction.user.id,
         )
         await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
 
@@ -103,7 +108,10 @@ class Admin(commands.Cog):
     async def unlock(self, interaction):
         await set_lock(owner_channel(interaction), interaction.client.store, False)
         await audit_event(
-            interaction.client, interaction.guild, f"{interaction.channel.mention} • Kilit açıldı"
+            interaction.client,
+            interaction.guild,
+            f"{interaction.channel.mention} • Kilit açıldı",
+            actor_id=interaction.user.id,
         )
         await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
 
@@ -113,7 +121,10 @@ class Admin(commands.Cog):
     async def slowmode(self, interaction, seconds: ac.Range[int, 0, 21600]):
         await owner_channel(interaction).edit(slowmode_delay=seconds)
         await audit_event(
-            interaction.client, interaction.guild, f"{interaction.channel.mention} • Yavaş mod"
+            interaction.client,
+            interaction.guild,
+            f"{interaction.channel.mention} • Yavaş mod",
+            actor_id=interaction.user.id,
         )
         await reply(interaction, "Yavaş mod", f"{seconds} saniye")
 
@@ -137,6 +148,7 @@ class Admin(commands.Cog):
             interaction.guild,
             f"{channel.mention} • {len(deleted)} mesaj silindi.",
             "message",
+            actor_id=interaction.user.id,
         )
 
     @ac.command(
@@ -149,7 +161,10 @@ class Admin(commands.Cog):
         guild, _, _ = access(interaction, True)
         interaction.client.store.put(guild.id, "emergency", "1" if enabled else None)
         await audit_event(
-            interaction.client, guild, "Acil durum açıldı." if enabled else "Acil durum kapatıldı."
+            interaction.client,
+            guild,
+            "Acil durum açıldı." if enabled else "Acil durum kapatıldı.",
+            actor_id=interaction.user.id,
         )
         await reply(
             interaction,

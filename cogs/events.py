@@ -154,7 +154,7 @@ class Events(commands.Cog):
                 allowed_mentions=discord.AllowedMentions.none(),
             )
             await audit_event(
-                self.bot, i.guild, f"Yeniden çekiliş • {kimlik} • {winner} • {i.user.id}"
+                self.bot, i.guild, f"Yeniden çekiliş • {kimlik} • {winner}", actor_id=i.user.id
             )
             return
         if işlem == "liste":
@@ -369,7 +369,7 @@ class Events(commands.Cog):
                 ephemeral=True,
             )
             await audit_event(
-                self.bot, i.guild, f"Talep dışa aktarıldı • {cid} • {i.user.id}", "support"
+                self.bot, i.guild, f"Talep dışa aktarıldı • {cid}", "support", actor_id=i.user.id
             )
             return
         if işlem in ("ekle", "çıkar", "aktar", "devret"):
@@ -471,7 +471,9 @@ class Events(commands.Cog):
         await send(
             f"{category} • {işlem} • Yetkili {handler or '—'} • Öncelik {priority} • <t:{deadline}:R>"
         )
-        await audit_event(self.bot, i.guild, f"Talep {cid} • {işlem} • {i.user.id}", "support")
+        await audit_event(
+            self.bot, i.guild, f"Talep {cid} • {işlem}", "support", actor_id=i.user.id
+        )
 
     async def end_ticket(self, g, cid, actor):
         if (
@@ -496,7 +498,13 @@ class Events(commands.Cog):
                 (g.id, cid, *row),
             )
             self.db.execute("DELETE FROM tickets WHERE guild=? AND channel=?", (g.id, cid))
-        await audit_event(self.bot, g, f"Talep kapandı • {cid} • {actor}", "support")
+        await audit_event(
+            self.bot,
+            g,
+            f"Talep kapandı • {cid} • {actor}",
+            "support",
+            actor_id=actor if isinstance(actor, int) else None,
+        )
 
     @ac.command(
         name="destekpuan", description="Son 30 gündeki son kapalı talebine bir kez puan ver."

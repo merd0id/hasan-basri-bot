@@ -359,12 +359,63 @@ def test_log_setup_and_deletions(context, monkeypatch):
         payload = Obj(guild_id=1, channel_id=30, message_id=81, message_ids={81, 82})
         await guard.on_raw_message_delete(payload)
         await guard.on_raw_bulk_message_delete(payload)
-        assert [x.kwargs["embed"].description for x in channel.send.await_args_list] == [
-            "Mesaj silindi • <#30> • 81",
-            "Toplu silme • <#30> • 2 mesaj",
-        ]
+        single, bulk = [x.kwargs["embed"] for x in channel.send.await_args_list]
+        assert single.title.endswith("Mesaj silindi")
+        assert [f.value for f in single.fields][:3] == ["Belirlenemedi", "<#30>", "`81`"]
+        assert bulk.title.endswith("Toplu silme")
+        assert bulk.fields[1].value == "2"
         payload.guild_id = 2
         await guard.on_raw_message_delete(payload)
         assert channel.send.await_count == 2
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("bulk", [False, True])
+def test_delete_audit_separates_moderator_and_author(monkeypatch, bulk):
+    from cogs.safety import Safety
+
+    bot = Obj(allowed={1})
+    channel = Obj(send=AsyncMock())
+    monkeypatch.setattr("core.audit.destination", lambda *_: (channel, "ok"))
+    entry = Obj(
+        guild=Obj(id=1),
+        action=Obj(name="message_bulk_delete" if bulk else "message_delete"),
+        user_id=42,
+        target=Obj(id=30 if bulk else 93),
+        extra=Obj(count=2, channel=Obj(id=30)),
+    )
+    asyncio.run(Safety.on_audit_log_entry_create(Obj(bot=bot), entry))
+    sent = channel.send.await_args.kwargs
+    fields = {f.name: f.value for f in sent["embed"].fields}
+    assert fields["İşlemi yapan"] == "<@42>\n[Profili aç](https://discord.com/users/42)"
+    assert fields["Kanal"] == "<#30>"
+    assert ("Mesaj yazarı" in fields) is not bulk
+    if not bulk:
+        assert fields["Mesaj yazarı"].startswith("<@93>")
+    assert sent["allowed_mentions"].users is False
+
+
+def test_message_edit_card(monkeypatch):
+    from cogs.guard import Guard
+
+    channel = Obj(send=AsyncMock())
+    monkeypatch.setattr("core.audit.destination", lambda *_: (channel, "ok"))
+    bot = Obj(allowed={1}, intents=Obj(message_content=True), get_guild=lambda gid: Obj(id=gid))
+    guard = Obj(bot=bot, content_guard=AsyncMock())
+    payload = Obj(
+        guild_id=1,
+        channel_id=2,
+        message_id=3,
+        message=Obj(author=Obj(id=4)),
+        cached_message=Obj(content="önce"),
+        data={"content": "sonra"},
+    )
+    asyncio.run(Guard.on_raw_message_edit(guard, payload))
+    card = channel.send.await_args.kwargs["embed"]
+    assert card.url == "https://discord.com/channels/1/2/3"
+    assert card.fields[0].value.startswith("<@4>")
+    assert "sonra" not in str(card.to_dict())
+    payload.data["content"] = "önce"
+    asyncio.run(Guard.on_raw_message_edit(guard, payload))
+    channel.send.assert_awaited_once()

@@ -140,7 +140,9 @@ class QuickSetup(View):
         else:
             store.put(i.guild_id, "level_channel", picked.id)
         await i.response.edit_message(content=f"Kaydedildi • {picked.mention}", view=None)
-        await audit_event(i.client, i.guild, f"Panel • {self.key} • {picked.id}", "bot")
+        await audit_event(
+            i.client, i.guild, f"Panel • {self.key} • {picked.id}", "bot", actor_id=i.user.id
+        )
 
 
 ACTIONS = {
@@ -200,7 +202,9 @@ class Panel(View):
         value = int(not enabled(store, i.guild_id, self.key))
         store.put(i.guild_id, "module:" + self.key, value)
         await i.response.edit_message(embed=self.card(i), view=self)
-        await audit_event(i.client, i.guild, f"Panel • {self.key} • {value} • {i.user.id}", "bot")
+        await audit_event(
+            i.client, i.guild, f"Panel • {self.key} • {value}", "bot", actor_id=i.user.id
+        )
 
     @discord.ui.button(label="Log ayarları", row=1)
     async def logs(self, i, button):
@@ -255,7 +259,9 @@ class Panel(View):
 
     @discord.ui.button(label="Test kaydı", row=2)
     async def test(self, i, button):
-        sent = await audit_event(i.client, i.guild, f"Panel testi • {self.key or 'genel'}", "bot")
+        sent = await audit_event(
+            i.client, i.guild, f"Panel testi • {self.key or 'genel'}", "bot", actor_id=i.user.id
+        )
         await reply(
             i,
             "Kayıt testi",
@@ -273,7 +279,9 @@ class Panel(View):
             return
         access(i, True)
         i.client.store.put(i.guild_id, "module:" + key, None)
-        await audit_event(i.client, i.guild, f"Anahtar sıfırlandı • {key}", "bot")
+        await audit_event(
+            i.client, i.guild, f"Anahtar sıfırlandı • {key}", "bot", actor_id=i.user.id
+        )
         await reply(i, "Varsayılan durum", "Açık. Paneli yenile.")
 
     @discord.ui.button(label="Yenile", row=2)

@@ -138,8 +138,9 @@ class Request(discord.ui.Modal, title="Destek talebi"):
             await audit_event(
                 i.client,
                 g,
-                f"Talep açıldı • {channel.id} • {self.category} • {i.user.id}",
+                f"Talep açıldı • {channel.id} • {self.category}",
                 "support",
+                actor_id=i.user.id,
             )
 
 

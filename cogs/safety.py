@@ -10,7 +10,7 @@ from discord.ext import commands
 
 from cogs.content_guard import require_log
 from cogs.hub import enabled, module
-from core.audit import audit_event
+from core.audit import audit_event, profile
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
@@ -103,7 +103,7 @@ class Safety(commands.Cog):
         )
         if nsfw or alanlar:
             await audit_event(
-                i.client, guild, f"İçerik filtresi • {mode} • Yetkili {i.user.id}", "bot"
+                i.client, guild, f"İçerik filtresi • {mode}", "bot", actor_id=i.user.id
             )
 
     @ac.command(
@@ -130,6 +130,27 @@ class Safety(commands.Cog):
         g = entry.guild
         if g.id not in self.bot.allowed:
             return
+        # Discord silme kayıtlarını gruplayabilir. Tek bir mesajla eşleştirme.
+        if entry.action.name in ("message_delete", "message_bulk_delete"):
+            bulk = entry.action.name == "message_bulk_delete"
+            channel = entry.target if bulk else getattr(entry.extra, "channel", None)
+            fields = []
+            if not bulk:
+                fields.append(("Mesaj yazarı", profile(getattr(entry.target, "id", None))))
+            if channel:
+                fields.append(("Kanal", f"<#{channel.id}>"))
+            fields.append(("Mesaj sayısı", getattr(entry.extra, "count", "—")))
+            await audit_event(
+                self.bot,
+                g,
+                "Discord denetim kaydı · Tekil mesaj kimliği sağlanmıyor.",
+                "message",
+                title="Toplu silme kaydı" if bulk else "Yetkili silme kaydı",
+                color=0xF59E0B,
+                actor_id=entry.user_id,
+                fields=fields,
+            )
+            return
         action = entry.action.name.replace("member_role_update", "role_assignment")
         kind = {
             "channel": "kanal",
@@ -146,8 +167,29 @@ class Safety(commands.Cog):
         await audit_event(
             self.bot,
             g,
-            f"{action} • İşlemi yapan {uid} • Hedef {getattr(entry.target, 'id', '—')}",
-            "server",
+            "",
+            "role" if action == "role_assignment" else "server",
+            actor_id=uid,
+            title={
+                "role_assignment": "Üye rolleri değişti",
+                "ban": "Üye yasaklandı",
+                "kick": "Üye atıldı",
+                "channel_create": "Kanal oluşturuldu",
+                "channel_update": "Kanal güncellendi",
+                "channel_delete": "Kanal silindi",
+                "role_update": "Rol güncellendi",
+                "role_create": "Rol oluşturuldu",
+                "role_delete": "Rol silindi",
+                "bot_add": "Bot eklendi",
+            }.get(action, action.replace("_", " ").capitalize()),
+            fields=(
+                (
+                    "Hedef",
+                    profile(entry.target.id)
+                    if entry.target and action in ("role_assignment", "ban", "kick", "bot_add")
+                    else getattr(entry.target, "id", "—"),
+                ),
+            ),
         )
         limit = int(self.s.get(g.id, "limit:" + kind, 0))
         actor = g.get_member(uid) if uid else None

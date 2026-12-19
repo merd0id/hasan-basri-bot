@@ -94,7 +94,9 @@ class Controls(commands.Cog):
             "Kayıt ayarları",
             "Önizleme için /kayıtpaneli kullan. Eski panel başka kanaldaysa kaldır.",
         )
-        await audit_event(i.client, g, "Kayıt kanalları ve roller güncellendi.", "bot")
+        await audit_event(
+            i.client, g, "Kayıt kanalları ve roller güncellendi.", "bot", actor_id=i.user.id
+        )
 
     @ac.command(
         name="çekilişşart",

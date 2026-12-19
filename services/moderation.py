@@ -95,8 +95,9 @@ async def perform(interaction, member, action, reason, minutes=None):
     await audit_event(
         interaction.client,
         guild,
-        f"#{case} • {ACTION_LABELS[action]} • Yetkili {interaction.user.id} • Üye {target.id}",
+        f"#{case} • {ACTION_LABELS[action]} • Üye <@{target.id}>",
         "member" if action == "approve" else "moderation",
+        actor_id=interaction.user.id,
     )
     await interaction.followup.send(
         embed=command_card(interaction, "İşlem tamamlandı", result), ephemeral=True

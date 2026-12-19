@@ -62,7 +62,7 @@ class Policy(commands.Cog):
         )
         await reply(i, "Komut erişimi", f"/{name} • {info}")
         if işlem != "göster":
-            await audit_event(i.client, g, f"{i.user.id} • /{name} • {info}", "server")
+            await audit_event(i.client, g, f"/{name} • {info}", "server", actor_id=i.user.id)
 
     @policy.autocomplete("komut")
     async def names(self, i, current):

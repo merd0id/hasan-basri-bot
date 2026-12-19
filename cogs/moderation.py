@@ -149,7 +149,12 @@ class Moderation(commands.Cog):
             store.finish(case, "rejected" if exc.status < 500 else "unknown")
             raise
         store.finish(case, "completed")
-        await audit_event(interaction.client, guild, f"#{case} • {member_id} yasağı kaldırıldı.")
+        await audit_event(
+            interaction.client,
+            guild,
+            f"#{case} • {member_id} yasağı kaldırıldı.",
+            actor_id=interaction.user.id,
+        )
         await reply(interaction, "Yasak kaldırıldı", f"#{case} • {member_id}")
 
     @ac.command(
@@ -160,7 +165,12 @@ class Moderation(commands.Cog):
     async def revoke(self, interaction, case: ac.Range[int, 1]):
         guild, _, _ = access(interaction, True)
         interaction.client.store.revoke(guild.id, interaction.user.id, case)
-        await audit_event(interaction.client, guild, f"#{case} • Uyarı iptal edildi.")
+        await audit_event(
+            interaction.client,
+            guild,
+            f"#{case} • Uyarı iptal edildi.",
+            actor_id=interaction.user.id,
+        )
         await reply(interaction, "Uyarı iptal edildi", f"#{case}")
 
     @ac.command(name="sicil", description="Üye için son sekiz işlem ve gerekçelerini gösterir.")

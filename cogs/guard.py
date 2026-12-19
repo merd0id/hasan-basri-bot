@@ -13,9 +13,16 @@ from cogs.content_guard import Appeal, ContentGuard
 from cogs.hub import enabled
 from cogs.rooms import RoomControls, forget, owned, reconcile, send_panel
 from cogs.safety import extra_filter
-from core.audit import audit_event
+from core.audit import audit_event, profile
 from core.ui import reply
 from database.store import Denied
+
+
+def message_author(message):
+    # Webhook kimliği bir Discord kullanıcı profiline ait değildir.
+    if message is None or getattr(message, "webhook_id", None):
+        return None
+    return getattr(message.author, "id", None)
 
 
 def join_limit(arrivals, now, limit, window):
@@ -137,10 +144,13 @@ class Guard(commands.Cog):
                 guild,
                 f"Toplu giriş • {window} saniyede {limit} katılım • {state} • /acildurum",
             )
-        await audit_event(self.bot, guild, f"Katıldı • {member.mention} • {member.id}", "member")
+        await audit_event(self.bot, guild, "Sunucuya katıldı", "member", actor_id=member.id)
         if (discord.utils.utcnow() - member.created_at).days < 2:
             await audit_event(
-                self.bot, guild, f"Yeni hesap • {member.id} • Hesap yaşı iki günden az.", "member"
+                self.bot,
+                guild,
+                f"Yeni hesap • <@{member.id}> • Hesap yaşı iki günden az.",
+                "member",
             )
 
         welcome = self.bot.get_cog("Welcome")
@@ -150,7 +160,7 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_member_remove(self, member):
         if member.guild.id in self.bot.allowed:
-            await audit_event(self.bot, member.guild, f"Ayrıldı • {member.id}", "member")
+            await audit_event(self.bot, member.guild, f"Ayrıldı • <@{member.id}>", "member")
 
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
@@ -164,7 +174,15 @@ class Guard(commands.Cog):
         if invite.guild and invite.guild.id in self.bot.allowed:
             guild = self.bot.get_guild(invite.guild.id)
             if guild:
-                await audit_event(self.bot, guild, f"{status} • <#{invite.channel.id}>", "invite")
+                await audit_event(
+                    self.bot,
+                    guild,
+                    f"{status} • <#{invite.channel.id}>",
+                    "invite",
+                    actor_id=getattr(invite.inviter, "id", None)
+                    if status == "Oluşturuldu"
+                    else None,
+                )
 
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload):
@@ -172,8 +190,15 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 guild,
-                f"Toplu silme • <#{payload.channel_id}> • {len(payload.message_ids)} mesaj",
+                "",
                 "message",
+                title="Toplu silme",
+                color=0xF97362,
+                fields=(
+                    ("Kanal", f"<#{payload.channel_id}>"),
+                    ("Silinen mesaj", len(payload.message_ids)),
+                    ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
+                ),
             )
 
     @commands.Cog.listener()
@@ -182,7 +207,7 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 after.guild,
-                f"Rol değişimi • {after.id}\nÖnce • {', '.join(r.name for r in before.roles)}\nSonra • {', '.join(r.name for r in after.roles)}",
+                f"Rol değişimi • <@{after.id}>\nÖnce • {', '.join(r.name for r in before.roles)}\nSonra • {', '.join(r.name for r in after.roles)}",
                 "role",
             )
 
@@ -192,8 +217,19 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 guild,
-                f"Mesaj silindi • <#{payload.channel_id}> • {payload.message_id}",
+                "",
                 "message",
+                title="Mesaj silindi",
+                color=0xF97362,
+                fields=(
+                    (
+                        "Mesaj yazarı",
+                        profile(message_author(getattr(payload, "cached_message", None))),
+                    ),
+                    ("Kanal", f"<#{payload.channel_id}>"),
+                    ("Mesaj kimliği", f"`{payload.message_id}`"),
+                    ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
+                ),
             )
 
     @commands.Cog.listener()
@@ -210,11 +246,24 @@ class Guard(commands.Cog):
             and "content" in payload.data
             and (guild := self.bot.get_guild(payload.guild_id))
         ):
+            cached = getattr(payload, "cached_message", None)
+            if (cached and cached.content == payload.data["content"]) or (
+                not cached and not payload.data.get("edited_timestamp")
+            ):
+                return
             await audit_event(
                 self.bot,
                 guild,
-                f"Mesaj düzenlendi • <#{payload.channel_id}> • {payload.message_id}",
+                "",
                 "message",
+                title="Mesaj düzenlendi ↗",
+                color=0x60A5FA,
+                url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id}",
+                actor_id=message_author(payload.message) or message_author(cached),
+                fields=(
+                    ("Kanal", f"<#{payload.channel_id}>"),
+                    ("Mesaj kimliği", f"`{payload.message_id}`"),
+                ),
             )
 
     @commands.Cog.listener()
@@ -239,8 +288,16 @@ class Guard(commands.Cog):
         await audit_event(
             self.bot,
             guild,
-            f"Ses • {member.id} • {before.channel or 'Dışarı'} → {after.channel or 'Dışarı'}",
+            "",
             "voice",
+            title="Oda değişti"
+            if before.channel and after.channel
+            else ("Sese katıldı" if after.channel else "Sesten ayrıldı"),
+            fields=(
+                ("Üye", profile(member.id)),
+                ("Önce", before.channel.mention if before.channel else "—"),
+                ("Sonra", after.channel.mention if after.channel else "—"),
+            ),
         )
 
     async def cog_load(self):

@@ -282,7 +282,9 @@ class Dashboard(commands.Cog):
                     "DELETE FROM panel_history WHERE guild=? AND id NOT IN (SELECT id FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 100)",
                     (gid, gid),
                 )
-            await audit_event(self.bot, g, f"Web paneli • {owner} • {name} • {int(value)}", "bot")
+            await audit_event(
+                self.bot, g, f"Web paneli • {name} • {int(value)}", "bot", actor_id=owner
+            )
         elif action != "status":
             raise web.HTTPBadRequest()
         return web.json_response({"state": self.snapshot(g)})

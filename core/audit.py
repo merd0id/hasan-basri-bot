@@ -91,20 +91,45 @@ def destination(bot, guild, kind):
     return channel, channel.mention
 
 
-async def audit_event(bot, guild, text, kind="moderation"):
+def profile(user_id):
+    if not user_id:
+        return "Belirlenemedi"
+    return f"<@{user_id}>\n[Profili aç](https://discord.com/users/{user_id})"
+
+
+async def audit_event(
+    bot,
+    guild,
+    text,
+    kind="moderation",
+    *,
+    actor_id=None,
+    fields=(),
+    title=None,
+    color=None,
+    url=None,
+):
     if guild.id not in bot.allowed:
         return
     channel, _ = destination(bot, guild, kind)
     if not channel:
         return
-    icon, label, color, _ = ROUTES[kind]
+    icon, label, color_default, _ = ROUTES[kind]
     embed = discord.Embed(
-        title=f"{icon}  {label}",
-        description=text[:3900],
-        color=color,
+        title=f"{icon}  {title or label}",
+        description=text[:3900] or None,
+        color=color or color_default,
+        url=url,
         timestamp=discord.utils.utcnow(),
     )
-    embed.set_footer(text=f"{BOT_NAME}   /   Sunucu kaydı")
+    if actor_id:
+        embed.add_field(name="İşlemi yapan", value=profile(actor_id))
+        member = guild.get_member(actor_id) if hasattr(guild, "get_member") else None
+        if member:
+            embed.set_thumbnail(url=str(member.display_avatar.url))
+    for name, value in fields:
+        embed.add_field(name=name, value=str(value)[:1024])
+    embed.set_footer(text=f"{BOT_NAME}  ·  {label if title else 'Sunucu kaydı'}")
     try:
         return await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
     except discord.HTTPException:
@@ -211,6 +236,7 @@ class SettingsView(discord.ui.View):
             interaction.guild,
             f"{ROUTES[self.kind][1]} kayıt ayarı değiştirildi.",
             "bot",
+            actor_id=interaction.user.id,
         )
 
     @discord.ui.button(
@@ -233,6 +259,7 @@ class SettingsView(discord.ui.View):
             interaction.guild,
             "Kurucu tarafından başlatılan bağlantı testi.",
             self.kind,
+            actor_id=interaction.user.id,
         )
         await interaction.followup.send(
             f"✅ Test gönderildi • {status}"
@@ -274,7 +301,13 @@ class SettingsView(discord.ui.View):
             f"{len(proposed)} hedef bağlandı. Yenile → Mesajlar → Test gönder ile kontrol et.",
             ephemeral=True,
         )
-        await audit_event(bot, guild, "Kurucu kayıt hedeflerini bağladı.\n" + preview, "bot")
+        await audit_event(
+            bot,
+            guild,
+            "Kurucu kayıt hedeflerini bağladı.\n" + preview,
+            "bot",
+            actor_id=interaction.user.id,
+        )
 
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):

@@ -184,7 +184,9 @@ class Automation(commands.Cog):
                         "DELETE FROM timed_roles WHERE guild=? AND user=? AND role=?", args
                     )
             done += 1
-        await audit_event(self.bot, g, f"Rol {rol.id} • {işlem} • {done} üye", "role")
+        await audit_event(
+            self.bot, g, f"Rol {rol.id} • {işlem} • {done} üye", "role", actor_id=i.user.id
+        )
         await reply(i, "Rol yönetimi", f"{done} işlem tamamlandı.")
 
     @ac.command(
