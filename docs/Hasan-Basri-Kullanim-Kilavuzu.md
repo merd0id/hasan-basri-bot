@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.1.0"
+version: "3.2.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.1.0 · 100 komut · 25 konu
+v3.2.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -26,6 +26,14 @@ v3.1.0 · 100 komut · 25 konu
 ## v3.0 ile başla
 
 ![Örnek profil kartı](assets/profile-v3.gif)
+
+### Etiket ödülleri
+
+Discord profilinde bu sunucunun gerçek etiketini etkinleştirince **100 Basri Coin ve 100 XP** kazanırsın. Kullanıcı adında, genel görünen adında veya sunucu takma adında **∮** varsa ayrıca **50 Basri Coin, 50 XP ve ∮ Herdaim rozeti** alırsın. İki ödül birbirinden bağımsızdır. Aynı simgeyi birden çok ad alanına koymak fazladan ödül vermez.
+
+Her ödül sunucu ve Discord hesabı başına bir kez verilir. Etiketi kaldırıp yeniden takmak, ayrılıp geri dönmek veya botun yeniden başlaması ödülü yenilemez. Kazandığın rozet kalır. Durumu `/kullanıcıbilgi` içindeki **Rozetler** sekmesinde görebilirsin.
+
+Bot açılışta ve yaklaşık beş dakikada bir mevcut üyeleri kontrol eder. Üye olayları ve Tag, Oyunlar, Seviye modülleri açık olmalıdır. `/tag` ile kozmetik rol tanımlamak gerekmez. Ödül XP’si sezon sıralamasına eklenir. Tek başına etkin gün veya günlük etkinlik ödemesi oluşturmaz.
 
 ### Profil ve ödüller
 
@@ -47,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.1.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.2.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım

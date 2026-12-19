@@ -29,7 +29,7 @@ def insights(bot, g):
     members = {m.id: m.display_name for m in getattr(g, "members", []) if not m.bot}
     xp = dict(
         db.execute(
-            "SELECT user,sum(messages*10+adjustment)+sum(seconds)/30 FROM rank_daily WHERE guild=? AND day>=? GROUP BY user",
+            "SELECT user,sum(messages*10+adjustment+bonus)+sum(seconds)/30 FROM rank_daily WHERE guild=? AND day>=? GROUP BY user",
             (g.id, str(today().replace(day=1))),
         )
     )

@@ -5,6 +5,7 @@ from datetime import timedelta
 import discord
 
 from core.errors import error
+from database.rewards import TAG_BONUSES, tag_claims
 from services.ranking import Score, bounds, duration, placement, today
 
 
@@ -46,7 +47,7 @@ def pages(i, member, score, medals, coins):
     daily = {
         d: m * 10 + adjust + sec // 30
         for d, m, sec, adjust in data.db.execute(
-            "SELECT day,messages,seconds,adjustment FROM rank_daily WHERE guild=? AND user=? AND day BETWEEN ? AND ?",
+            "SELECT day,messages,seconds,adjustment+bonus FROM rank_daily WHERE guild=? AND user=? AND day BETWEEN ? AND ?",
             (gid, member.id, str(now - timedelta(days=6)), str(now)),
         )
     }
@@ -59,6 +60,10 @@ def pages(i, member, score, medals, coins):
     stats.add_field(name="Son yedi gün", value="```\n" + "\n".join(lines) + "\n```", inline=False)
     awards = page("Başarı koleksiyonu", 0xFFC56D)
     awards.description = "  ·  ".join(medals) or "Henüz rozet yok."
+    claimed = tag_claims(data.db, gid, member.id)
+    for kind, (label, amount, xp) in TAG_BONUSES.items():
+        state = "✅ Alındı" if kind in claimed else "Henüz alınmadı"
+        awards.add_field(name=label, value=f"{state}\n{amount} BC · {xp} XP", inline=True)
     for name, n, goal in (
         ("Acemi", score.messages, 100),
         ("Geveze", score.messages, 1000),

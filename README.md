@@ -22,7 +22,9 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
-## v3.1.0 • Topluluk
+## v3.2.0 • Topluluk
+
+Discord sunucu etiketi için 100 Basri Coin ve 100 XP, adındaki **∮** için 50 Basri Coin, 50 XP ve kalıcı rozet kazan. Her ödül bir kez verilir. [Etiket ödülleri](docs/Hasan-Basri-Kullanim-Kilavuzu.md#etiket-ödülleri)
 
 Kurucu, `/temizle` menüsünden 11 kapsam arasından seçim yapabilir. [Önizleme ve onay adımları](docs/Hasan-Basri-Kullanim-Kilavuzu.md#temizle)
 

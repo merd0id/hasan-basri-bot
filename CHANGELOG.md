@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v3.2.0
+
+- Discord sunucu etiketi ve ∮ simgesi için birbirinden bağımsız tek seferlik ödüller eklendi. Mevcut üyeler de otomatik taranır.
+- Ödeme kaydı, bakiye ve bonus XP tek veritabanı işlemiyle güncellenir. Profilin Rozetler sekmesi iki ödülün durumunu gösterir.
+
 ## v3.1.0
 
 - Kurucu için `/temizle` menüsü, 11 kapsam, çift onay, ilerleme ve durdurma desteği eklendi.

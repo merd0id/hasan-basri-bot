@@ -21,6 +21,7 @@ from core.audit import audit_event
 from core.permissions import access
 from core.ui import confirm, reply
 from database.release import activity_reward, prune
+from database.rewards import award_tags
 from database.store import Denied
 from services.cards import birthday_card
 from services.insights import record_health
@@ -52,6 +53,19 @@ def tagged(member, tag):
     return bool(tag and not member.bot and tag.casefold() in member.name.casefold())
 
 
+def tag_matches(member, gid):
+    """Sunucu simgesini metinden değil Discord kimliğinden doğrula."""
+    if member.bot:
+        return []
+    primary = getattr(member, "primary_guild", None)
+    matches = []
+    if primary and primary.id == gid and primary.identity_enabled is True and primary.tag:
+        matches.append("server")
+    if any("∮" in (getattr(member, key, None) or "") for key in ("name", "global_name", "nick")):
+        matches.append("symbol")
+    return matches
+
+
 class Roles(View):
     def __init__(self):
         super().__init__(timeout=None)
@@ -78,6 +92,35 @@ class Automation(commands.Cog):
     async def on_ready(self):
         if not self.tick.is_running():
             self.tick.start()
+
+    def bonuses_enabled(self, g):
+        return (
+            g.id in self.bot.allowed
+            and self.bot.intents.members
+            and all(enabled(self.s, g.id, k) for k in ("tag", "games", "rank"))
+        )
+
+    def grant(self, g, member):
+        if kinds := tag_matches(member, g.id):
+            award_tags(self.db, g.id, member.id, kinds)
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        if self.bonuses_enabled(member.guild):
+            self.grant(member.guild, member)
+
+    @commands.Cog.listener()
+    async def on_member_update(self, before, after):
+        if before.nick != after.nick and self.bonuses_enabled(after.guild):
+            self.grant(after.guild, after)
+
+    @commands.Cog.listener()
+    async def on_user_update(self, before, after):
+        if after.bot:
+            return
+        for g in self.bot.guilds:
+            if self.bonuses_enabled(g) and (member := g.get_member(after.id)):
+                self.grant(g, member)
 
     def cog_unload(self):
         self.tick.cancel()
@@ -538,7 +581,7 @@ class Automation(commands.Cog):
         if self.s.get(g.id, "report_sent") == day:
             return
         active, messages, seconds = self.db.execute(
-            "SELECT count(distinct user),coalesce(sum(messages),0),coalesce(sum(seconds),0) FROM rank_daily WHERE guild=? AND day>=date(?,'-7 days') AND day<?",
+            "SELECT count(distinct CASE WHEN messages>0 OR seconds>0 THEN user END),coalesce(sum(messages),0),coalesce(sum(seconds),0) FROM rank_daily WHERE guild=? AND day>=date(?,'-7 days') AND day<?",
             (g.id, day, day),
         ).fetchone()
         if await audit_event(
@@ -582,6 +625,10 @@ class Automation(commands.Cog):
     async def members(self, g):
         if not self.bot.intents.members:
             return
+        # İlk açılışta mevcut üyeleri de tara. Kozmetik rol yapılandırması zorunlu değil.
+        if self.bonuses_enabled(g):
+            for member in g.members:
+                self.grant(g, member)
         tag = self.s.get(g.id, "tag") if enabled(self.s, g.id, "tag") else None
         tagrole = g.get_role(int(self.s.get(g.id, "tag_role", 0)))
         cid, rid, text = json.loads(self.s.get(g.id, "celebrate", "[0,0,null]"))

@@ -50,7 +50,7 @@ class Join(View):
         db = module(i, "draw").db
         conditions(i.client.store, i)
         xp = db.execute(
-            "SELECT coalesce(sum(messages)*10+sum(adjustment)+sum(seconds)/30,0) FROM rank_daily WHERE guild=? AND user=?",
+            "SELECT coalesce(sum(messages)*10+sum(adjustment+bonus)+sum(seconds)/30,0) FROM rank_daily WHERE guild=? AND user=?",
             (i.guild_id, i.user.id),
         ).fetchone()[0]
         count = enter(db, i.guild_id, i.message.id, i.user.id, {r.id for r in i.user.roles}, xp)

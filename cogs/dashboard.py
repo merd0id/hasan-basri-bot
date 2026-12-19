@@ -180,7 +180,7 @@ class Dashboard(commands.Cog):
         activity = {
             day: [messages, seconds // 60, active]
             for day, messages, seconds, active in db.execute(
-                """SELECT day,sum(messages),sum(seconds),count(distinct user) FROM rank_daily
+                """SELECT day,sum(messages),sum(seconds),count(distinct CASE WHEN messages>0 OR seconds>0 THEN user END) FROM rank_daily
             WHERE guild=? AND day BETWEEN ? AND ? GROUP BY day""",
                 (g.id, period[0].isoformat(), period[-1].isoformat()),
             )

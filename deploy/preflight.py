@@ -30,6 +30,7 @@ async def check(source):
                     "rank_daily",
                     "applications",
                     "wallet",
+                    "tag_claims",
                     "vault",
                     "podium",
                     "lobby",

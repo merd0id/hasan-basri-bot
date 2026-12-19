@@ -80,7 +80,7 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
                 ("PUANLI MESAJ", score.messages, LILAC),
                 ("SESTE", duration(score.seconds), CORAL),
                 ("AKTİF GÜN", score.days, LIME),
-                ("EN UZUN SERİ", f"{streak(days)} gün", WHITE),
+                ("EN UZUN SERİ", f"{streak(d for d, v in days.items() if v.days)} gün", WHITE),
             ]
         ):
             x = 54 + 434 * (index % 2)
@@ -125,7 +125,7 @@ def monthly_scores(days):
     messages = [0] * 12
     seconds = [0] * 12
     for day, score in days.items():
-        messages[day.month - 1] += score.messages * 10 + score.adjustment
+        messages[day.month - 1] += score.messages * 10 + score.adjustment + score.bonus
         seconds[day.month - 1] += score.seconds
     return [m + s // 30 for m, s in zip(messages, seconds)]
 

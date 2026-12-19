@@ -4,10 +4,50 @@ import secrets
 from datetime import datetime, timedelta
 
 from database.release import credit
-from services.ranking import LOCAL
+from services.ranking import LOCAL, today
+
+TAG_BONUSES = {
+    "server": ("Sunucu etiketi", 100, 100),
+    "symbol": ("∮ Herdaim", 50, 50),
+}
+
+
+def tag_claims(db, gid, uid):
+    return {
+        kind
+        for (kind,) in db.execute(
+            "SELECT kind FROM tag_claims WHERE guild=? AND user=?", (gid, uid)
+        )
+    }
+
+
+def award_tags(db, gid, uid, kinds):
+    """Hak kaydı, cüzdan, işlem geçmişi ve XP birlikte yazılır veya birlikte geri alınır."""
+    day = today().isoformat()
+    with db:
+        for kind in kinds:
+            label, coins, xp = TAG_BONUSES[kind]
+            # Ödeme geçmişi düzenli temizlenir. Kalıcı benzersiz anahtar burada kalır.
+            if not db.execute(
+                """INSERT INTO tag_claims(guild,user,kind,coins,xp)
+                VALUES(?,?,?,?,?) ON CONFLICT(guild,user,kind) DO NOTHING""",
+                (gid, uid, kind, coins, xp),
+            ).rowcount:
+                continue
+            credit(db, gid, uid, coins, label)
+            db.execute(
+                """INSERT INTO rank_daily(guild,user,day,messages,seconds,bonus)
+                VALUES(?,?,?,0,0,?) ON CONFLICT(guild,user,day)
+                DO UPDATE SET bonus=bonus+excluded.bonus""",
+                (gid, uid, day, xp),
+            )
 
 
 def install(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS tag_claims(
+        guild INTEGER NOT NULL,user INTEGER NOT NULL,kind TEXT NOT NULL,
+        coins INTEGER NOT NULL,xp INTEGER NOT NULL,created INTEGER DEFAULT (unixepoch()),
+        PRIMARY KEY(guild,user,kind))""")
     db.execute("""CREATE TABLE IF NOT EXISTS rewards(
     guild INTEGER,user INTEGER,last INTEGER,streak INTEGER DEFAULT 0,best INTEGER DEFAULT 0,
     opened TEXT, PRIMARY KEY(guild,user))""")
@@ -41,6 +81,7 @@ def badges(db, gid, uid):
     collection = db.execute(
         "SELECT count(*) FROM inventory WHERE guild=? AND user=?", (gid, uid)
     ).fetchone()[0]
+    symbol = "symbol" in tag_claims(db, gid, uid)
     champion = db.execute(
         "SELECT 1 FROM podium WHERE guild=? AND user=? AND place=1 LIMIT 1", (gid, uid)
     ).fetchone()
@@ -54,6 +95,7 @@ def badges(db, gid, uid):
             (best >= 30, "Müdavim +"),
             (wins >= 100, "Oyuncu"),
             (collection >= 20, "Koleksiyoncu"),
+            (symbol, TAG_BONUSES["symbol"][0]),
             (champion, "Sezon şampiyonu"),
         ]
         if ok

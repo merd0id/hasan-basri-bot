@@ -170,6 +170,8 @@ def summary_pages(member, score, rank, year, days):
         if score.messages * 10 + score.adjustment > score.seconds // 30
         else "Ses odalarının müdavimi"
     )
+    if not score.days:
+        style = "Topluluk destekçisi"
     pages = [
         (
             "Senin yılın",
@@ -177,7 +179,7 @@ def summary_pages(member, score, rank, year, days):
         ),
         (
             "Sohbet ve ses",
-            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10 + score.adjustment} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\n\nEn uzun serin **{streak(days)} gün**.",
+            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10 + score.adjustment} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\nEtiket ödülleri • **{score.bonus} XP**\n\nEn uzun serin **{streak(d for d, v in days.items() if v.days)} gün**.",
         ),
         (
             "Zirve günün",
@@ -491,7 +493,7 @@ class Ranks(commands.Cog):
         gid = scope(i)
         self.refresh(i.guild)
         days = [today() - timedelta(days=k) for k in reversed(range(gün))]
-        query = """SELECT day,sum(messages),sum(seconds),sum(adjustment) FROM rank_daily
+        query = """SELECT day,sum(messages),sum(seconds),sum(adjustment+bonus) FROM rank_daily
           WHERE guild=? AND day BETWEEN ? AND ? AND (? OR user=?) GROUP BY day"""
         values = {}
         for dt, msg, seconds, adjust in i.client.store.db.execute(
