@@ -1,0 +1,24 @@
+name: Proje kontrolleri
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: "0.13.17"
+          enable-cache: false
+      - run: bash kontrol.sh
+      - run: .runtime/bin/python -m deploy.preflight
+      - run: .runtime/bin/python tools/check_docs.py
