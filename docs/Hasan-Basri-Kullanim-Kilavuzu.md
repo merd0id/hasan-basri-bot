@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "4.0.0"
+version: "4.1.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v4.0.0 · 100 komut · 25 konu
+v4.1.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v4.0.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v4.1.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -1360,3 +1360,7 @@ Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kel
 Alanlar · `tür* · rakip · kişi`
 
 Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir.
+
+## Kurucu için kaynak takibi
+
+Web panelinde Sunucu durumu ekranındaki zaman çubuğunu sürükleyerek son 24 saatin CPU, RAM ve disk ortalamalarını incele. Grafikte boşluk varsa ölçüm alınmamıştır. Disk tahmini için en az 49 saatlik ölçüm noktası gerekir. Komut süresi bölümünde son 100 başarılı çalıştırmadan medyan süresi en yüksek beş komutu görebilirsin. Animasyon süreleri de hesaba katılır.

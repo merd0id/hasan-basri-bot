@@ -9,6 +9,8 @@ from pathlib import Path
 
 import aiohttp
 
+from services.health_history import chart, daily, forecast, status
+from services.health_history import record as record_sample
 from services.system_health import sample
 from services.webhooks import ROUTES, Event, Target, WebhookManager
 
@@ -69,9 +71,9 @@ def observe(state: dict, metrics: dict, service: dict, boot: str, signals: dict,
         and (last.get("Result"), last.get("NRestarts"))
         != (service["Result"], service.get("NRestarts"))
     ):
-        add("system", "🔴 Bot servis hatası", service["Result"])
+        add("system", "🔴 Bot servis hatası", status(service["Result"]))
     elif active != "active" and active != last.get("ActiveState"):
-        add("system", "🟠 Bot servisi çalışmıyor", active)
+        add("system", "🟠 Bot servisi çalışmıyor", status(active))
     elif (
         active == "active"
         and last
@@ -131,7 +133,13 @@ def collect() -> tuple:
     signals = {}
     if SIGNALS.exists() and time.time() - SIGNALS.stat().st_mtime < 100:
         signals = json.loads(SIGNALS.read_text())
-    return values, Path("/proc/sys/kernel/random/boot_id").read_text().strip(), signals
+    return (
+        report["free"],
+        report["total"],
+        values,
+        Path("/proc/sys/kernel/random/boot_id").read_text().strip(),
+        signals,
+    )
 
 
 def write(state: dict) -> None:
@@ -191,6 +199,11 @@ class Monitor:
                 k: "blocked" if t.blocked else "on" if t.enabled else "off"
                 for k, t in self.hooks.targets.items()
             },
+            "free": self.state.get("free"),
+            "total": self.state.get("capacity"),
+            "forecast": forecast(self.state),
+            "history": chart(self.state),
+            "performance": self.state.get("performance", {}),
             "metrics": self.state.get("metrics", {}),
             "sampled": self.state.get("sampled"),
             "backup": self.state.get("backup_status", "—"),
@@ -213,12 +226,20 @@ class Monitor:
             writer.close()
 
     async def tick(self) -> None:
-        metrics, boot, signals = await asyncio.to_thread(collect)
+        free, total, metrics, boot, signals = await asyncio.to_thread(collect)
         service = await unit("hasan-basri-bot.service")
         backup = await unit("hasan-basri-backup.service")
         now = int(time.time())
         s = self.state
         s.update(metrics=metrics, sampled=now, signals=bool(signals))
+        record_sample(s, now, metrics, free, total)
+        s["performance"] = {}
+        try:
+            perf = json.loads(Path("/run/hb-ready/performance.json").read_text())
+            if 0 <= now - perf["time"] < 95:
+                s["performance"] = perf
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
         events = observe(s, metrics, service, boot, signals, now)
         active = self.hooks.targets.get("system")
         marker = SOCKET.with_name("disk-watch")
@@ -238,7 +259,7 @@ class Monitor:
             if backup["Result"] == "success":
                 s["success"] = int(now - time.monotonic() + int(stamp) / 1e6)
                 s.pop("stale", None)
-            events.append(["backup", "💾 Yedekleme sonucu", backup["Result"], now])
+            events.append(["backup", "💾 Yedekleme sonucu", status(backup["Result"]), now])
         if now - s.get("success", s.setdefault("started", now)) > 26 * 3600 and not s.get("stale"):
             events.append(
                 [
@@ -249,6 +270,8 @@ class Monitor:
                 ]
             )
             s["stale"] = True
+        if active and active.enabled and not active.blocked and (summary := daily(s, now)):
+            events.append(["system", "📊 Günlük VPS raporu", summary, now])
         for entry in events:
             target = self.hooks.targets.get(entry[0])
             if target and target.enabled:

@@ -89,10 +89,16 @@ class WebhookManager:
                     return "disabled"
                 status = 0
                 try:
+                    payload = event.payload(target)
+                    if key in ROUTES and not target.avatar:
+                        payload["avatar_url"] = (
+                            "https://raw.githubusercontent.com/merd0id/hasan-basri-bot/"
+                            f"main/docs/assets/webhook-{key}.png"
+                        )
                     async with self.session.post(
                         target.url,
                         params={"wait": "true"},
-                        json=event.payload(target),
+                        json=payload,
                         allow_redirects=False,
                         timeout=aiohttp.ClientTimeout(total=10, connect=3),
                     ) as res:

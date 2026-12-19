@@ -1,0 +1,66 @@
+name: VPS dış erişim
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency: hb-uptime
+jobs:
+  check:
+    if: vars.HB_UPTIME == '1' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: TCP erişimi
+        id: probe
+        env:
+          HOST: ${{ secrets.HB_UPTIME_HOST }}
+        run: |
+          python3 - <<'PY'
+          import os, socket, time
+          for attempt in range(3):
+              try:
+                  with socket.create_connection((os.environ["HOST"],22),timeout=6):
+                      state="success"
+                      break
+              except OSError:
+                  state="failure"
+                  if attempt<2: time.sleep(10)
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              print("state="+state,file=f)
+          PY
+      - name: VPS ulaşılamıyor
+        if: steps.probe.outputs.state == 'failure'
+        run: echo "TCP bağlantısı kurulamadı"
+      - id: change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ steps.probe.outputs.state }}
+        run: |
+          run_id=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/uptime.yml/runs?status=completed&branch=main&per_page=1" --jq '.workflow_runs[0].id // empty')
+          previous=unknown
+          if [[ -n "$run_id" ]]; then
+            previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '.jobs[].steps[] | select(.name=="VPS ulaşılamıyor") | .conclusion')
+            case "$previous" in success) previous=failure ;; skipped) previous=success ;; *) previous=unknown ;; esac
+          fi
+          if [[ "$STATE" != "$previous" && ( "$STATE" == failure || "$previous" == failure ) ]]; then
+            echo "alert=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        if: steps.change.outputs.alert == 'true'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9
+        if: steps.change.outputs.alert == 'true'
+        with:
+          version: "0.13.17"
+          enable-cache: false
+      - if: steps.change.outputs.alert == 'true'
+        env:
+          HB_DEVELOPMENT_WEBHOOK: ${{ secrets.HB_DEVELOPMENT_WEBHOOK }}
+          STATE: ${{ steps.probe.outputs.state }}
+        run: uv run --locked --no-dev python -m deploy.uptime
+      - if: steps.probe.outputs.state == 'failure'
+        run: exit 1

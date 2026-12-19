@@ -1,5 +1,7 @@
 name: Onaylı yayın
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       publish:
@@ -37,7 +39,7 @@ jobs:
           uvx --python 3.13 pip-audit==2.9.0 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
   publish:
     needs: verify
-    if: inputs.publish && vars.HB_DEPLOY == '1' && github.ref == 'refs/heads/main'
+    if: (inputs.publish || github.event_name == 'push') && vars.HB_DEPLOY == '1' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
     timeout-minutes: 35

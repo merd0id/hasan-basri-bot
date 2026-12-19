@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v4.1.0
+
+- Kurucu panelinde dokunmatik 24 saat grafikleri, disk eğilimi ve komut bazında medyan süreler gösterilir.
+- Discord kartları renkli göstergeler, Türkçe servis durumları ve dört webhook simgesi kullanır. Sistem özeti her gün İstanbul saatiyle 09.00 sonrasında gönderilir.
+- GitHub Actions üzerinden isteğe bağlı dış erişim kontrolü ve main güncellendiğinde production onayına giden yayın akışı eklendi.
+
 ## v4.0.0
 
 - Manuel Actions yayını için korumalı ortam, bağımlılık taraması ve yalnızca onaylı main SHA’sını kabul eden ayrıcalıksız kurulum eklendi.

@@ -9,6 +9,7 @@ from pathlib import Path
 import discord
 
 from core.audit import audit_event
+from services.health_history import GIB, meter, status
 from services.webhooks import ROUTES
 
 LABEL = {"cpu": "CPU", "ram": "RAM", "disk": "Disk"}
@@ -134,16 +135,38 @@ async def display(i: discord.Interaction, action: str = "status", **kwargs) -> N
             ephemeral=True,
         )
     card = discord.Embed(
-        title="📡 Sistem ve entegrasyonlar",
-        color=0x26BD96,
-        description=f"Bot • {data['service']}  ·  Yedek • {data['backup']}  ·  Kuyruk • {data['queue']}",
+        title="📡 Sunucu sağlığı",
+        color=(0x26BD96, 0xFFB347, 0xED4245)[
+            max(
+                (
+                    sum(data["metrics"].get(k, 0) >= v for v in pair)
+                    for k, pair in data["limits"].items()
+                ),
+                default=0,
+            )
+        ],
+        description=f"Bot • {status(data['service'])}  ·  Yedek • {status(data['backup'])}  ·  Kuyruk • {data['queue']}",
     )
     for key, label in LABEL.items():
         low, high = data["limits"][key]
         value = data["metrics"].get(key)
         card.add_field(
             name=label,
-            value=(f"**%{value:.1f}**" if value is not None else "—") + f"\n🟠 %{low} · 🔴 %{high}",
+            value=(f"**%{value:.1f}**  {meter(value, [low, high])}" if value is not None else "—")
+            + f" · Uyarı %{low} / Kritik %{high}",
+            inline=False,
+        )
+    if data.get("free") is not None:
+        card.add_field(
+            name=f"💾 {data['free'] / GIB:.2f} GiB boş  /  {data['total'] / GIB:.2f} GiB toplam",
+            value=data["forecast"],
+            inline=False,
+        )
+    if (p := data.get("performance")) and p.get("n"):
+        card.add_field(
+            name=f"Son {p['n']} başarılı komut",
+            value=f"Medyan {p['median']} ms  ·  P95 {p['p95']} ms",
+            inline=False,
         )
     card.add_field(
         name="Webhook hedefleri",

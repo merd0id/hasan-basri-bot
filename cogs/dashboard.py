@@ -336,6 +336,25 @@ class Dashboard(commands.Cog):
                     getattr(self.bot, "latency", float("nan")),
                     list(getattr(self.bot, "timings", ())),
                 )
+                from statistics import median
+
+                from cogs.integrations import control
+
+                samples = {}
+                for name, elapsed in getattr(self.bot, "command_stats", ()):
+                    samples.setdefault(name, []).append(elapsed)
+                report["slow"] = sorted(
+                    [[name, len(v), round(median(v))] for name, v in samples.items()],
+                    key=lambda x: -x[2],
+                )[:5]
+                try:
+                    async with asyncio.timeout(2):
+                        overview = await control(action="status")
+                    report["trends"] = {
+                        k: overview.get(k) for k in ("history", "forecast", "sampled")
+                    }
+                except (OSError, TimeoutError, ValueError):
+                    report["trends"] = None
                 return web.json_response({"system": report})
             code = "preview"
             if action == "clean":

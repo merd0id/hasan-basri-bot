@@ -1,7 +1,10 @@
 """Discord bağlantısı, modül yükleme ve süreç kilidi."""
 
+import json
 import logging
 import os
+import statistics
+import time
 from collections import deque
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -43,7 +46,9 @@ class Bot(commands.Bot):
         """Yalnızca başarılı komutların süresini tut, kimlik ve içerik kaydetme."""
         start = interaction.extras.get("hb_start")
         if start is not None:
-            self.timings.append((monotonic() - start) * 1000)
+            elapsed = (monotonic() - start) * 1000
+            self.timings.append(elapsed)
+            self.command_stats.append((command.qualified_name, round(elapsed)))
 
     @tasks.loop(seconds=2)
     async def local_stop(self):
@@ -123,6 +128,21 @@ class Bot(commands.Bot):
     async def heartbeat(self):
         """Ani kesinti halinde kullanılacak son bağlantı zamanını kaydet."""
         self.availability.heartbeat()
+        if os.getenv("RUNTIME_DIRECTORY") == "/run/hb-ready":
+            try:
+                values = sorted(self.timings)
+                perf = {"time": int(time.time()), "n": len(values)}
+                if values:
+                    perf.update(
+                        median=round(statistics.median(values)),
+                        p95=round(values[(95 * len(values) - 1) // 100]),
+                    )
+                tmp = Path("/run/hb-ready/performance.tmp")
+                tmp.write_text(json.dumps(perf))
+                tmp.chmod(0o640)
+                tmp.replace(tmp.with_suffix(".json"))
+            except OSError:
+                logging.getLogger(__name__).warning("Komut ölçümü yazılamadı.")
 
     async def on_resumed(self):
         """Yeni oturum ve devam ettirilen oturum aynı bağlantı kaydını kullanır."""
@@ -191,6 +211,7 @@ def create_bot(store, allowed, events=False):
     bot.availability = Availability(bot)
     bot.synced = set()
     bot.allowed = allowed
+    bot.command_stats = deque(maxlen=100)
     bot.timings = deque(maxlen=100)
     bot.store = store
     bot.started = monotonic()

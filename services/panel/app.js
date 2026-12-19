@@ -15,7 +15,7 @@ function item(tag, text, cls) {
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   clearTimeout(timeout);
-  for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed"]) el(id).replaceChildren();
+  for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
   el("space").removeAttribute("value");
   session = "";
   records = people = [];
@@ -314,7 +314,42 @@ function bytes(value){
   const unit=Math.min(4,Math.floor(Math.log2(Math.max(1,value))/10));
   return (value/1024**unit).toLocaleString("tr-TR",{maximumFractionDigits:2})+" "+["B","KiB","MiB","GiB","TiB"][unit];
 }
+function renderTrends(data){
+  const root=el("trends"), rows=data?.history || [];
+  root.replaceChildren();
+  el("forecast").textContent=data?.forecast ? "Disk eğilimi · "+data.forecast : "";
+  if(!rows.length){root.textContent="İlk ölçüm bekleniyor.";return;}
+  const end=rows.at(-1)[0], start=end-287*300;
+  const slider=document.createElement("input"), detail=document.createElement("output");
+  slider.type="range"; slider.min=0; slider.max=rows.length-1; slider.value=slider.max;
+  slider.setAttribute("aria-label","Ölçüm zamanı");
+  const ns="http://www.w3.org/2000/svg", svg=tag=>document.createElementNS(ns,tag);
+  const markers=[];
+  for(const [i,name] of ["CPU","RAM","Disk"].entries()){
+    const graph=svg("svg"), curve=svg("path"), dot=svg("circle"), label=document.createElement("strong");
+    graph.setAttribute("viewBox","-4 -5 582 110");
+    graph.setAttribute("aria-hidden","true");
+    let d="";
+    rows.forEach(([t,...v],k)=>{
+      const x=(t-start)/150,y=100-v[i];
+      d+=(k && t-rows[k-1][0]===300?"L":"M")+x+" "+y+"h0.1";
+    });
+    curve.setAttribute("d",d); dot.setAttribute("r","4");
+    graph.append(curve,dot);root.append(label,graph);
+    markers.push(row=>{
+      label.textContent=name+" · %"+row[i+1].toFixed(1);
+      dot.setAttribute("cx",(row[0]-start)/150);dot.setAttribute("cy",100-row[i+1]);
+    });
+  }
+  slider.oninput=()=>{
+    const row=rows[slider.value];
+    detail.textContent=new Date(row[0]*1000).toLocaleString("tr-TR");
+    markers.forEach(update=>update(row));
+  };
+  root.append(slider,detail);slider.oninput();
+}
 function renderHost(s){
+  renderTrends(s.trends);
   el("sampled").textContent=new Date().toLocaleTimeString("tr-TR")+" · Bu sekme açıkken 15 saniyede bir yenilenir.";
   el("capacity").textContent=bytes(s.free)+" boş · %"+s.percent+" kullanım";
   el("space").value=s.percent;
@@ -342,6 +377,7 @@ function renderHost(s){
   el("memory").append(line("Kullanılabilir",bytes(m.MemAvailable)),line("Bot RSS",bytes(m.VmRSS)),line("Swap",m.SwapTotal?bytes(m.SwapTotal-m.SwapFree)+" / "+bytes(m.SwapTotal):"—"));
   const ms=v=>v==null?"—":v+" ms";
   el("rates").replaceChildren(line("Gateway gecikmesi",ms(s.ping)),...["Gelen","Giden"].map((k,i)=>line(k,s.rates.length?bytes(s.rates[i])+"/sn":"—")));
+  el("slow").replaceChildren(...(s.slow||[]).map(([name,n,value])=>line("/"+name+" × "+n,value+" ms medyan")));
   el("speed").replaceChildren(line("Örnek sayısı",s.n),line("Medyan",ms(s.median)),line("P95",ms(s.p95)));
 }
 function refreshHost(){
