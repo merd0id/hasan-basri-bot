@@ -111,3 +111,7 @@ n kanalın ilgili gün ve saatteki etkinlik sayısıdır.
 
 **health** · `guild, stamp, ping, size, members`<br>
 stamp ölçüm anı, ping milisaniye cinsinden gecikme, size bayt cinsinden veritabanı boyutu, members üye sayısıdır.
+
+## Geçici ses oturumları ve kesinti takibi
+
+`preferences` içinde `voice_session:<üye kimliği>` anahtarı yalnızca devam eden oturum için oda adlarını, kimliklerini, sürelerini ve oturumun karşılaştırma özetini tutar. Ses içeriği kaydedilmez. Oturum sonlanınca bu satır kaldırılır. Açılışta artık bağlı olmayan üyelerin eski oturumları temizlenir. `bot_availability` her sunucunun son bağlantı veya kesinti zamanını tutar.

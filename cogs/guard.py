@@ -19,6 +19,7 @@ from cogs.safety import extra_filter
 from core.audit import audit_event, profile
 from core.ui import reply
 from database.store import Denied
+from services import voice_log
 
 
 def excerpts(bot, guild, cached, new=None):
@@ -361,29 +362,21 @@ class Guard(commands.Cog):
                 async with self.room_locks[guild.id]:
                     await reconcile(self.bot.store, before.channel)
             return
-        async with self.room_locks[guild.id]:
-            await self.update_rooms(member, before, after)
+        # Oda taşınmadan veya geçici kanal silinmeden önce olayı kaydet.
         store = self.bot.store
+        report = voice_log.transition(store, member.id, guild.id, before, after)
         key = guild.id, member.id
         now = time.monotonic()
         if key in self.voice:
             register(store, guild.id, member.id, "voice", int(now - self.voice.pop(key)))
         if after.channel:
             self.voice[key] = now
-        await audit_event(
-            self.bot,
-            guild,
-            "",
-            "voice",
-            title="Oda değişti"
-            if before.channel and after.channel
-            else ("Sese katıldı" if after.channel else "Sesten ayrıldı"),
-            fields=(
-                ("Üye", profile(member.id)),
-                ("Önce", before.channel.mention if before.channel else "—"),
-                ("Sonra", after.channel.mention if after.channel else "—"),
-            ),
-        )
+        try:
+            async with self.room_locks[guild.id]:
+                await self.update_rooms(member, before, after)
+        finally:
+            if report:
+                await audit_event(self.bot, guild, kind="voice", **report)
 
     async def cog_load(self):
         """Yeniden başlatma sonrası oda ve itiraz düğmelerini tekrar kaydet."""
@@ -397,6 +390,7 @@ class Guard(commands.Cog):
             if guild.id not in self.bot.allowed or guild.unavailable:
                 continue
             store = self.bot.store
+            voice_log.restore(store, guild)
             async with self.room_locks[guild.id]:
                 keys = list(
                     store.db.execute(

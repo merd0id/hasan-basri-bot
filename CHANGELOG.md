@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v3.5.0
+
+- Ses kanalına giriş ve oda değişimi bildirimleri tek çıkış kartında birleştirildi. Kartta oda bazında süre, toplam süre ve üye profili gösterilir.
+- Bot bağlantı kartlarına saniye hassasiyetinde zamanlar ve önceki kaydın bulunmadığı durumlar için açıklama eklendi. Geç hazır olan sunucularda bağlantı bildirimi tamamlanır.
+
 ## v3.4.0
 
 - Bot loguna çevrimdışı ve yeniden bağlantı kartları, kesinti süresi ve systemd duruş bildirimi eklendi.

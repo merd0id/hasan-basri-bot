@@ -35,7 +35,7 @@ def offline_card(stamp):
     return {
         "title": "Bot çevrimdışı",
         "color": 0xED626C,
-        "text": f"Bağlantı kesildi  ·  <t:{stamp}:F>\nHasan Basri  ·  v{VERSION}",
+        "text": f"Bağlantı kesildi  ·  <t:{stamp}:D> · <t:{stamp}:T>\nHasan Basri  ·  v{VERSION}",
     }
 
 
@@ -70,7 +70,12 @@ class Availability:
                         "color": 0x36CBAB,
                         "text": f"Hasan Basri  ·  v{VERSION}",
                     }
-                    if last:
+                    if not last:
+                        card["fields"] = [
+                            ("Kapalı kaldığı süre", "Önceki bağlantı kaydı yok. Takip başladı."),
+                            ("Bağlantı zamanı", f"<t:{now}:D> · <t:{now}:T>"),
+                        ]
+                    else:
                         stamp = last["stamp"]
                         approximate = last["online"]
                         card.update(
@@ -78,9 +83,9 @@ class Availability:
                             fields=[
                                 (
                                     "Son bağlantı" if approximate else "Kesinti başlangıcı",
-                                    f"<t:{stamp}:F>",
+                                    f"<t:{stamp}:D> · <t:{stamp}:T>",
                                 ),
-                                ("Yeniden bağlandı", f"<t:{now}:F>"),
+                                ("Yeniden bağlandı", f"<t:{now}:D> · <t:{now}:T>"),
                                 (
                                     "Tahmini kesinti" if approximate else "Kapalı kaldığı süre",
                                     duration(now - stamp),

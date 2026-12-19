@@ -121,6 +121,11 @@ class Bot(commands.Bot):
             self.heartbeat.start()
         await self.availability.change(True, [g for g in self.guilds if not g.unavailable])
 
+    async def on_guild_available(self, guild):
+        """READY sırasında henüz erişilemeyen sunucunun dönüş kartını tamamla."""
+        if self.is_ready():
+            await self.availability.change(True, [guild])
+
     async def on_disconnect(self):
         """İlk kopma anını, yeniden bağlanma denemeleri başlamadan kaydet."""
         await self.availability.change(False, self.guilds)

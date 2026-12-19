@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.4.0"
+version: "3.5.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.4.0 · 100 komut · 25 konu
+v3.5.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.4.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.5.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -198,7 +198,9 @@ Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki
 
 ## Log kanallarını doğrulama
 
-**Bot bağlantısı** · Bot logu açıkken bağlantı kesildiğinde kırmızı, yeniden bağlandığında yeşil kart gönderilir. Dönüş kartında gün, saat, dakika ve saniye yer alır. Ağ veya VPS erişilemiyorsa anlık bildirim ulaşmayabilir. Kesinti başlangıcı kaydedilemediyse son bağlantı örneğine göre tahmini süre gösterilir.
+**Ses oturumu** · Üye sesten tamamen ayrıldığında tek kart gönderilir. Kartta üye profili, giriş ve çıkış zamanı, toplam süre ve oda süreleri bulunur. Aynı odaya dönüşler birleştirilir. Mikrofon değişiklikleri oturumu bölmez. Bot açıldığında zaten seste olanların giriş zamanı bilinmiyorsa yalnızca gözlenen süre gösterilir. Bu süre XP hesabından bağımsızdır.
+
+**Bot bağlantısı** · İlk açılışta önceki kayıt yoksa süre alanında takibin başladığı belirtilir. Bot logu açıkken bağlantı kesildiğinde kırmızı, yeniden bağlandığında yeşil kart gönderilir. Dönüş kartında gün, saat, dakika ve saniye yer alır. Ağ veya VPS erişilemiyorsa anlık bildirim ulaşmayabilir. Kesinti başlangıcı kaydedilemediyse son bağlantı örneğine göre tahmini süre gösterilir.
 
 ### 1   Özel kanalları hazırla
 

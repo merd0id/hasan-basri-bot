@@ -1,0 +1,130 @@
+"""Sadece açık ses oturumlarını sakla. Son çıkışta oda sürelerini tek karta dönüştür."""
+
+import hashlib
+import json
+import time
+
+import discord
+
+from core.audit import profile
+
+PREFIX = "voice_session:"
+
+
+def session_key(state):
+    """Yeniden bağlantıyı karşılaştırabilmek için Discord oturum değerinin özetini tut."""
+    value = getattr(state, "session_id", None)
+    return hashlib.sha256(value.encode()).hexdigest() if value else None
+
+
+def start(channel, stamp, identity, partial=False):
+    """İlk giriş ve mevcut odanın başlangıcı ayrı tutulur."""
+    return {
+        "joined": stamp,
+        "since": stamp,
+        "channel": channel.id,
+        "rooms": {},
+        "partial": partial,
+        "identity": identity,
+    }
+
+
+def restore(store, guild):
+    """Bot açıldığında devam eden oturumu koru, çevrimdışıyken bitenleri temizle."""
+    active = {}
+    for channel in [*guild.voice_channels, *guild.stage_channels]:
+        for uid, state in channel.voice_states.items():
+            member = guild.get_member(uid)
+            if member and not member.bot:
+                active[uid] = (channel, session_key(state))
+    rows = store.db.execute(
+        "SELECT key,value FROM preferences WHERE guild=? AND key GLOB 'voice_session:[0-9]*'",
+        (guild.id,),
+    ).fetchall()
+    now = int(time.time())
+    for key, raw in rows:
+        uid = int(key.removeprefix(PREFIX))
+        if uid not in active:
+            store.put(guild.id, key, None)
+            continue
+        channel, identity = active[uid]
+        saved = json.loads(raw)
+        if identity and saved["identity"] == identity and saved["channel"] == channel.id:
+            # Kesinti sırasında oda değişimleri gözden kaçmış olabilir.
+            saved["estimated"] = True
+            store.put(guild.id, key, json.dumps(saved))
+            active.pop(uid)
+    for uid, (channel, identity) in active.items():
+        store.put(guild.id, PREFIX + str(uid), json.dumps(start(channel, now, identity, True)))
+
+
+def transition(store, uid, gid, before, after):
+    """Oda değişiminde süreyi biriktir. Yalnızca sesten tamamen çıkıldığında özet döndür."""
+    old, new = before.channel, after.channel
+    if old == new:
+        return None
+    key = PREFIX + str(uid)
+    now = int(time.time())
+    state = json.loads(store.get(gid, key, "null"))
+    if old is None:
+        state = start(new, now, session_key(after))
+    else:
+        if not state or state["channel"] != old.id:
+            state = start(old, now, session_key(before), True)
+        elapsed = max(0, now - state["since"])
+        rooms = state["rooms"]
+        previous = rooms.get(str(old.id), [None, 0])[1]
+        rooms[str(old.id)] = [old.name, previous + elapsed]
+        if new is None:
+            store.put(gid, key, None)
+            return summary(uid, state, now)
+        state.update(channel=new.id, since=now, identity=session_key(after))
+    store.put(gid, key, json.dumps(state))
+    return None
+
+
+def clock(seconds):
+    """Uzun oturumları da 24 saatte sıfırlamadan göster."""
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return f"{hours:02}:{minutes:02}:{seconds:02}"
+
+
+def summary(uid, state, end):
+    """Silinmiş geçici kanallar için oda adını koru. Discord kart boyutunu aşma."""
+    rooms = state["rooms"]
+    total = sum(seconds for _, seconds in rooms.values())
+    partial = state["partial"]
+    unknown = partial and state["joined"] == end
+    fields = [
+        ("Üye", profile(uid)),
+        (
+            "İlk gözlem" if partial else "Giriş",
+            f"<t:{state['joined']}:D> · <t:{state['joined']}:T>",
+        ),
+        ("Çıkış", f"<t:{end}:D> · <t:{end}:T>"),
+    ]
+    lines = []
+    for cid, (name, seconds) in sorted(rooms.items(), key=lambda item: -item[1][1]):
+        safe = discord.utils.escape_markdown(
+            discord.utils.escape_mentions(name), ignore_links=False
+        )
+        lines.append(f"`{clock(seconds) if not unknown else '—'}`  {safe}  ·  <#{cid}>")
+    block = ""
+    for index, line in enumerate(lines):
+        if len(block) + len(line) > 900:
+            fields.append(("Oda süreleri" if len(fields) == 3 else "Devamı", block))
+            block = ""
+            if len(fields) == 7:
+                block = f"{len(lines) - index} oda daha toplam süreye dahil."
+                break
+        block += line + "\n"
+    fields.append(("Oda süreleri" if len(fields) == 3 else "Devamı", block))
+    text = f"**{clock(total)}**  ·  {len(rooms)} oda  ·  Saat / dakika / saniye"
+    if unknown:
+        text = "Giriş kaydı bulunamadı. Süre hesaplanamadı."
+    elif partial:
+        text += "\nGiriş gözlemlenemedi. Yalnızca izlenen süre gösteriliyor."
+    elif state.get("estimated"):
+        text += "\nBot yeniden bağlandı. Oda süreleri yaklaşık olabilir."
+    return {"title": "Ses oturumu sona erdi", "text": text, "fields": fields, "color": 0x38C9BC}

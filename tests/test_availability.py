@@ -122,3 +122,32 @@ def test_stop_hook_checks_private_route(env, public):
     assert store.db.execute("SELECT count(*) FROM audit_index").fetchone()[0] == int(not public)
     store.put(1, "log:bot", 0)
     assert not list(pending(store, {1}))
+
+
+def test_connection_cards_survive_database_reopen(tmp_path, monkeypatch):
+    """İlk kaydın eksikliğini açıkla, servis tekrar açılınca gerçek süreyi göster."""
+    path = tmp_path / "bot.sqlite3"
+    guild = Obj(id=1)
+    now = Obj(value=100)
+    monkeypatch.setattr(status, "time", Obj(time=lambda: now.value))
+    send = AsyncMock(return_value=True)
+    monkeypatch.setattr(status, "audit_event", send)
+
+    async def run():
+        store = Store(path)
+        first = status.Availability(Obj(store=store, allowed={1}))
+        await first.change(True, [guild])
+        assert "Takip başladı" in dict(send.await_args.kwargs["fields"])["Kapalı kaldığı süre"]
+        now.value = 205
+        await first.change(False, [guild])
+        store.db.close()
+        now.value = 270
+        store = Store(path)
+        await status.Availability(Obj(store=store, allowed={1})).change(True, [guild])
+        assert (
+            dict(send.await_args.kwargs["fields"])["Kapalı kaldığı süre"]
+            == "0 gün 0 saat 1 dakika 5 saniye"
+        )
+        store.db.close()
+
+    asyncio.run(run())

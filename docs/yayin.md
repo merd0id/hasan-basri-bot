@@ -72,4 +72,4 @@ Yayın sonrasında /botbilgi, /kullanıcıbilgi, /bakiye ve /webpanel ekranları
 
 Her sunucu için `preferences` tablosundaki `bot_availability` kaydı 30 saniyede bir güncellenir. Bir kesintide ilk kopma zamanı korunur. Kesintinin başlangıcı kaydedilemeden VPS kapanırsa geri dönüşte son örnekten hesaplanan yaklaşık süre gösterilir. Ağ, Discord veya VPS tamamen erişilemezken anlık uyarı garanti edilemez. Makine dışından izleme ayrı bir servis gerektirir.
 
-İlk kurulumda önceki sürümün kesinti kaydı olmadığı için yalnızca açılış kartı gelir. Bir sonraki planlı bakım sırasında bot logunda kapanış ve dönüş kartlarını kontrol et.
+İlk kurulumda önceki sürümün kesinti kaydı olmadığı için süre alanında takibin başladığı belirtilir. Bir sonraki planlı bakım sırasında bot logunda kapanış ve dönüş kartlarını kontrol et.
