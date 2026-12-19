@@ -1,0 +1,125 @@
+"""Sadece Discord webhook hedeflerine sınırlı ve maskeli gönderim."""
+
+import asyncio
+import logging
+import random
+import re
+import time
+from dataclasses import dataclass, field
+
+import aiohttp
+
+from core.security import redact
+
+LOG = logging.getLogger(__name__)
+ROUTES = {
+    "system": ("sistem-log", "Sistem"),
+    "development": ("geliştirme-log", "Geliştirme"),
+    "backup": ("yedek-log", "Yedekleme"),
+    "security": ("güvenlik-log", "Güvenlik"),
+}
+URL = re.compile(
+    r"https://discord\.com/api/(?:v10/)?webhooks/[1-9][0-9]{15,19}/[A-Za-z0-9_-]{40,200}"
+)
+AVATAR = re.compile(
+    r"https://(?:cdn\.discordapp\.com|media\.discordapp\.net)/[a-zA-Z0-9_/.-]+\.(?:png|jpg|webp|gif)"
+)
+
+
+@dataclass
+class Target:
+    url: str = field(repr=False)
+    name: str
+    avatar: str = ""
+    enabled: bool = False
+    blocked: bool = False
+
+    def __post_init__(self) -> None:
+        if (
+            not URL.fullmatch(self.url)
+            or not 1 <= len(self.name) <= 80
+            or (self.avatar and not AVATAR.fullmatch(self.avatar))
+        ):
+            raise ValueError("Webhook yapılandırması geçersiz.")
+
+
+@dataclass(frozen=True)
+class Event:
+    title: str
+    body: str
+    color: int = 0x7284EA
+    link: str = ""
+
+    def payload(self, target: Target) -> dict:
+        embed = {
+            "title": redact(self.title[:4096])[:256],
+            "description": redact(self.body[:8192])[:4000],
+            "color": self.color,
+        }
+        if re.fullmatch(r"https://github\.com/[a-zA-Z0-9_./-]+", self.link):
+            embed["url"] = self.link
+        data = {"username": target.name, "embeds": [embed], "allowed_mentions": {"parse": []}}
+        if target.avatar:
+            data["avatar_url"] = target.avatar
+        return data
+
+
+class WebhookManager:
+    def __init__(self, session: aiohttp.ClientSession, targets: dict[str, Target]):
+        self.session = session
+        self.targets = targets
+        self.locks = {key: asyncio.Lock() for key in targets}
+        self.until = {}
+        self.slots = asyncio.Semaphore(3)
+
+    async def send(self, key: str, event: Event) -> str:
+        target = self.targets.get(key)
+        if not target or not target.enabled or target.blocked:
+            return "disabled"
+        async with self.locks[key], self.slots:
+            for attempt in range(4):
+                delay = max(self.until.get(key, 0), self.until.get("*", 0)) - time.monotonic()
+                if delay > 30:
+                    return "limited"
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                if not target.enabled or target.blocked:
+                    return "disabled"
+                status = 0
+                try:
+                    async with self.session.post(
+                        target.url,
+                        params={"wait": "true"},
+                        json=event.payload(target),
+                        allow_redirects=False,
+                        timeout=aiohttp.ClientTimeout(total=10, connect=3),
+                    ) as res:
+                        status = res.status
+                        if status in (200, 204):
+                            LOG.info("Webhook %s • %s", key, status)
+                            return "sent"
+                        if status == 429:
+                            body = await res.json(content_type=None)
+                            seconds = max(
+                                0.1,
+                                float(body.get("retry_after", res.headers.get("Retry-After", 2))),
+                            )
+                            self.until["*" if body.get("global") else key] = (
+                                time.monotonic() + seconds
+                            )
+                        elif status < 500:
+                            target.blocked = status in (401, 403, 404)
+                            LOG.warning("Webhook %s • %s", key, status)
+                            return "rejected"
+                except (aiohttp.ClientError, TimeoutError, ValueError, TypeError, AttributeError):
+                    # HTTP istisnasının metni tam URL içerebilir.
+                    status = 0
+                LOG.warning("Webhook %s • %s • deneme %s", key, status, attempt + 1)
+                if attempt < 3 and status != 429:
+                    await asyncio.sleep(2**attempt + random.uniform(0, 0.4))
+            return "retry"
+
+    async def test(self, key: str) -> str:
+        return await self.send(
+            key, Event("🔔 Bağlantı testi", "Hasan Basri • Bildirim kanalı doğrulandı.", 0x26BD96)
+        )

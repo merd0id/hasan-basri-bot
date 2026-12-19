@@ -1,0 +1,27 @@
+[Unit]
+Description=Hasan Basri independent monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=hb-monitor
+Group=discordbot
+WorkingDirectory=/opt/hasan-basri-bot/monitor
+ExecStart=/opt/hasan-basri-bot/monitor/.venv/bin/python -B -m deploy.monitor
+EnvironmentFile=-/etc/hasan-basri-bot/monitor.env
+Restart=on-failure
+RestartSec=15
+StateDirectory=hb-monitor
+StateDirectoryMode=0700
+RuntimeDirectory=hb-monitor
+RuntimeDirectoryMode=0750
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+InaccessiblePaths=/var/lib/hasan-basri-bot /var/backups/hasan-basri-bot /etc/hasan-basri-bot
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

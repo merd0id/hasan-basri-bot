@@ -1,0 +1,21 @@
+[Unit]
+Description=Hasan Basri journal counters
+
+[Service]
+DynamicUser=yes
+User=hb-signals
+SupplementaryGroups=systemd-journal
+ExecStart=/usr/bin/python3 -I -B /usr/local/lib/hasan-basri/signals.py
+RuntimeDirectory=hb-signals
+RuntimeDirectoryMode=0755
+UMask=0022
+PrivateNetwork=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

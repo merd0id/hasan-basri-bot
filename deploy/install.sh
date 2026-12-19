@@ -121,6 +121,7 @@ echo "$sha çevrimiçi. İlk yedekleme tamamlandı."
 # Yalnızca bu yükleyicinin oluşturduğu sürümleri temizle.
 touch "$release/.managed-release"
 for old in "$app"/releases/*; do
+    [[ ! "$old" -ef "$app/monitor" ]] || continue
     [[ $old != "$release" && $old != "$previous" ]] || continue
     [[ ${old##*/} =~ ^[a-f0-9]{40}\.[a-zA-Z0-9]{6}$ ]] || continue
     [[ ! -L $old && -f $old/.managed-release ]] || continue

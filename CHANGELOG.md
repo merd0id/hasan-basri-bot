@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v3.8.0
+
+- Bağımsız systemd izleyicisi, sınırlı bildirim kuyruğu, SSH ve hata sayaçları eklendi.
+- Discord webhook gönderimleri için hedef doğrulama, hız sınırları, kontrollü tekrar deneme ve mention engeli eklendi. Hedefler varsayılan olarak kapalıdır.
+
 ## v3.7.0
 
 - Tek sunucu varsayılan oldu. Çoklu kurulumlarda güncellemeden önce `ALLOW_MULTIPLE_GUILDS=1` ayarla.
