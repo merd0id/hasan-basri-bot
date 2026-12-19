@@ -1,4 +1,4 @@
-"""Günlük seri ve pazartesi başlayan haftalık sandıklar."""
+"""Günlük seri, haftalık sandık ve kalıcı etiket hakları."""
 
 import secrets
 from datetime import datetime, timedelta
@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from database.release import credit
 from services.ranking import LOCAL, today
 
+# Anahtar kalıcı hak kimliğidir. Sıra etiket, Basri Coin, XP. Adı değiştirirken anahtarı koru.
 TAG_BONUSES = {
     "server": ("Sunucu etiketi", 100, 100),
     "symbol": ("∮ Herdaim", 50, 50),
@@ -13,6 +14,7 @@ TAG_BONUSES = {
 
 
 def tag_claims(db, gid, uid):
+    """Üyenin daha önce aldığı etiket ödülü türlerini döndür."""
     return {
         kind
         for (kind,) in db.execute(
@@ -22,7 +24,10 @@ def tag_claims(db, gid, uid):
 
 
 def award_tags(db, gid, uid, kinds):
-    """Hak kaydı, cüzdan, işlem geçmişi ve XP birlikte yazılır veya birlikte geri alınır."""
+    """Hak kaydı, cüzdan, işlem geçmişi ve XP birlikte yazılır veya birlikte geri alınır.
+
+    gid sunucuyu, uid hesabı, kinds uygun ödül türlerini belirtir. Çakışan hak atlanır. Dönüş değeri yoktur.
+    """
     day = today().isoformat()
     with db:
         for kind in kinds:
@@ -44,6 +49,7 @@ def award_tags(db, gid, uid, kinds):
 
 
 def install(db):
+    """Seri ve tek seferlik hak tablolarını hazırla."""
     db.execute("""CREATE TABLE IF NOT EXISTS tag_claims(
         guild INTEGER NOT NULL,user INTEGER NOT NULL,kind TEXT NOT NULL,
         coins INTEGER NOT NULL,xp INTEGER NOT NULL,created INTEGER DEFAULT (unixepoch()),
@@ -55,6 +61,7 @@ def install(db):
 
 def advance(db, gid, uid, now):
     # Son talebin üzerinden 48 saat geçmeden alınan ödüller seriyi sürdürür.
+    """Son talep zamanına göre ödül serisini ilerlet."""
     db.execute(
         """INSERT INTO rewards(guild,user,last,streak,best) VALUES(?,?,?,1,1)
     ON CONFLICT(guild,user) DO UPDATE SET last=excluded.last,
@@ -67,6 +74,7 @@ def advance(db, gid, uid, now):
 
 
 def series(db, gid, uid):
+    """Güncel seri ve rekoru döndür."""
     return db.execute(
         "SELECT CASE WHEN last>unixepoch()-172800 THEN streak ELSE 0 END,best FROM rewards WHERE guild=? AND user=?",
         (gid, uid),
@@ -74,6 +82,7 @@ def series(db, gid, uid):
 
 
 def badges(db, gid, uid):
+    """Üyenin kazanmış olduğu rozetleri derle."""
     _, best = series(db, gid, uid)
     played, wins = db.execute(
         "SELECT played,won FROM wallet WHERE guild=? AND user=?", (gid, uid)
@@ -103,6 +112,7 @@ def badges(db, gid, uid):
 
 
 def weekly(db, gid, uid, games):
+    """Haftalık sandığın tekrar açılmasını önleyerek ödülü işle."""
     now = datetime.now(LOCAL)
     monday = (now - timedelta(days=now.weekday())).replace(
         hour=0, minute=0, second=0, microsecond=0

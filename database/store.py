@@ -1,3 +1,5 @@
+"""Sunucu ayarları ve moderasyon vakaları için SQLite erişimi."""
+
 import sqlite3
 import time
 
@@ -8,10 +10,13 @@ class Denied(Exception):
 
 class Store:
     def __init__(self, path):
+        """SQLite bağlantısını aç, tabloları kur ve eski kayıtları dönüştür."""
         self.db = sqlite3.connect(path)
         from database.modules import install
 
         install(self.db)
+        # settings rol kimliklerini, preferences modül tercihlerini tutar.
+        # expiry.id ilgili cases.id değeridir. İki tabloyu birleştirirken bu alanı kullan.
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS settings(
                 guild INTEGER PRIMARY KEY, mod INTEGER, member INTEGER);
@@ -24,7 +29,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS recent ON cases(guild, created);
         """)
 
-        # Normalize legacy values before enforcing limits on existing cases.
+        # Sınırları uygulamadan önce eski vakaları güncel işlem adlarına dönüştür.
         if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
             with self.db:
                 self.db.executemany(
@@ -48,18 +53,22 @@ class Store:
                 self.db.execute("PRAGMA user_version=1")
 
     def setup(self, guild, mod, member):
+        """Moderatör ve üye rol kimliklerini sakla."""
         with self.db:
             self.db.execute("INSERT OR REPLACE INTO settings VALUES(?,?,?)", (guild, mod, member))
 
     def roles(self, guild):
+        """Sunucunun kayıtlı rol çiftini getir."""
         return self.db.execute("SELECT mod,member FROM settings WHERE guild=?", (guild,)).fetchone()
 
     def reserve(self, guild, actor, target, action, reason, owner=False):
+        """İşlem sınırlarını yazma kilidi altında denetleyip vaka aç."""
         now = time.time()
         with self.db:
+            # Limit kontrolü ile vaka ekleme arasına başka bir yazıcı girmesin.
             self.db.execute("BEGIN IMMEDIATE")
             if not owner:
-                # Pending attempts count too, including after a restart.
+                # Yeniden başlatma, sonuçlanmamış vaka denemelerini limitten düşürmemeli.
                 for seconds, personal, total in [(600, 3, 5), (86400, 6, 10)]:
                     count, mine = self.db.execute(
                         """
@@ -84,10 +93,12 @@ class Store:
             ).lastrowid
 
     def finish(self, case, status):
+        """Vakanın işlem sonucunu güncelle."""
         with self.db:
             self.db.execute("UPDATE cases SET status=? WHERE id=?", (status, case))
 
     def history(self, guild, target=None):
+        """Üyenin vaka geçmişini getir."""
         return self.db.execute(
             """
             SELECT id,actor,target,action,reason,created,status FROM cases
@@ -97,12 +108,17 @@ class Store:
         ).fetchall()
 
     def get(self, guild, key, default=None):
+        """Sunucu tercihini veya varsayılan değeri döndür."""
         row = self.db.execute(
             "SELECT value FROM preferences WHERE guild=? AND key=?", (guild, key)
         ).fetchone()
         return row[0] if row else default
 
     def put(self, guild, key, value):
+        """Tercihi yaz, değer None ise kaldır.
+
+        guild ve key birlikte kayıt anahtarını oluşturur. None ile boş metin farklı işlemlerdir.
+        """
         with self.db:
             if value is None:
                 self.db.execute("DELETE FROM preferences WHERE guild=? AND key=?", (guild, key))
@@ -112,12 +128,14 @@ class Store:
                 )
 
     def expire(self, case, minutes):
+        """Süreli işlem için bitiş zamanını kaydet."""
         with self.db:
             self.db.execute(
                 "INSERT OR REPLACE INTO expiry VALUES(?,?)", (case, time.time() + 60 * minutes)
             )
 
     def revoke(self, guild, actor, case):
+        """Tamamlanmış uyarıyı geri alıp hedef hesabı belirle."""
         with self.db:
             row = self.db.execute(
                 "UPDATE cases SET status='revoked' WHERE guild=? AND id=? AND action='warn' AND status='completed' RETURNING target",
@@ -131,6 +149,7 @@ class Store:
             )
 
     def penalties(self, guild):
+        """Sunucuya ait uyarı ve geçerli yaptırım kayıtlarını getir."""
         return self.db.execute(
             """
             SELECT id,target,action FROM cases c WHERE guild=? AND status='completed'

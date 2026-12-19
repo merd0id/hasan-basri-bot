@@ -1,3 +1,5 @@
+"""Modül paneli ve hızlı kurulum formları."""
+
 import discord
 from discord import app_commands as ac
 from discord.ext import commands
@@ -44,7 +46,7 @@ MODULES = {
         "/görev /bakiye /günlük /çalış /market /satınal /envanter /transfer /arena /oyun /hamle /zenginler",
     ),
 }
-# Switches control new features only. Existing subsystems retain their own settings.
+# Anahtarlar ek özellikleri yönetir. Önceki modüller kendi ayarlarını korur.
 SWITCHES = {
     "draw",
     "ticket",
@@ -62,10 +64,12 @@ SWITCHES = {
 
 
 def enabled(store, gid, key):
+    """Modülün sunucuda etkin olup olmadığını döndür."""
     return store.get(gid, "module:" + key, "1") == "1"
 
 
 def module(i, key):
+    """Modül erişimini doğrulayıp depoyu döndür."""
     store = public(i)
     if not enabled(store, i.guild_id, key):
         raise Denied("Bu ek özellik sunucu sahibi tarafından kapatıldı.")
@@ -74,6 +78,7 @@ def module(i, key):
 
 class View(discord.ui.View):
     async def on_error(self, i, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
 
@@ -85,9 +90,11 @@ class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
     minimum = discord.ui.TextInput(label="Gerekli XP", default="0")
 
     async def on_error(self, i, exc):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
     async def on_submit(self, i):
+        """Çekiliş formundaki sayı sınırlarını doğrula."""
         access(i)
         args = []
         for field, low, high in [
@@ -108,6 +115,7 @@ class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
 
 class QuickSetup(View):
     def __init__(self, key):
+        """Hızlı ayar menüsünü seçili modül anahtarına bağla."""
         super().__init__(timeout=120)
         self.key = key
         if key == "roles":
@@ -120,6 +128,7 @@ class QuickSetup(View):
         self.add_item(select)
 
     async def apply(self, i):
+        """Seçilen hızlı ayarı uygula."""
         access(i, True)
         store = module(i, self.key)
         picked = self.select.values[0]
@@ -157,6 +166,7 @@ ACTIONS = {
 
 class Panel(View):
     def __init__(self):
+        """Modül seçilmeden açılan yönetim menüsünü hazırla."""
         super().__init__(timeout=300)
         self.key = None
         self.menu = discord.ui.Select(
@@ -170,10 +180,12 @@ class Panel(View):
         self.add_item(self.menu)
 
     async def interaction_check(self, i):
+        """Panel düğmelerini yalnızca sunucu sahibine aç."""
         access(i, True)
         return True
 
     def card(self, i):
+        """Seçili modülün yönetim kartını oluştur."""
         store = i.client.store
         self.quick.disabled = self.key not in ACTIONS
         self.quick.label = ACTIONS.get(self.key, "Hızlı ayar")
@@ -191,11 +203,13 @@ class Panel(View):
         return discord.Embed(title=f"{icon}  {label}", description=desc, color=0x26BD96)
 
     async def select(self, i):
+        """Panelde gösterilen modülü değiştir."""
         self.key = self.menu.values[0]
         await i.response.edit_message(embed=self.card(i), view=self)
 
     @discord.ui.button(label="Ek özellikler", row=1)
     async def switch(self, i, button):
+        """Özelliğin açık veya kapalı durumunu değiştir."""
         if self.key not in SWITCHES:
             raise Denied("Önce bir sistem seç.")
         store = i.client.store
@@ -208,12 +222,14 @@ class Panel(View):
 
     @discord.ui.button(label="Log ayarları", row=1)
     async def logs(self, i, button):
+        """Log ayarlarına geç."""
         await i.response.send_message(
             embed=dashboard(i.client, i.guild), view=SettingsView(), ephemeral=True
         )
 
     @discord.ui.button(label="Sistem durumu", row=1)
     async def status(self, i, button):
+        """Modül durumunu göster."""
         store = i.client.store
         lines = [
             f"{label} • {'Açık' if enabled(store, i.guild_id, k) else 'Kapalı'}"
@@ -233,6 +249,7 @@ class Panel(View):
 
     @discord.ui.button(label="Hızlı ayar", row=1, style=discord.ButtonStyle.primary)
     async def quick(self, i, button):
+        """Seçilen özellik için hızlı kurulumu aç."""
         module(i, self.key)
         if self.key == "draw":
             return await i.response.send_modal(DrawForm())
@@ -247,6 +264,7 @@ class Panel(View):
 
     @discord.ui.button(label="Önizle", row=2)
     async def preview(self, i, button):
+        """Ayarın önizlemesini göster."""
         if not self.key:
             raise Denied("Önce bir sistem seç.")
         names = MODULES[self.key][2].split()
@@ -259,6 +277,7 @@ class Panel(View):
 
     @discord.ui.button(label="Test kaydı", row=2)
     async def test(self, i, button):
+        """Bot loguna deneme olayı gönder."""
         sent = await audit_event(
             i.client, i.guild, f"Panel testi • {self.key or 'genel'}", "bot", actor_id=i.user.id
         )
@@ -270,6 +289,7 @@ class Panel(View):
 
     @discord.ui.button(label="Anahtarı sıfırla", row=2)
     async def reset(self, i, button):
+        """Seçili özellik için varsayılanı geri yükle."""
         key = self.key
         if key not in SWITCHES:
             raise Denied("Bir ek özellik seç.")
@@ -286,15 +306,18 @@ class Panel(View):
 
     @discord.ui.button(label="Yenile", row=2)
     async def refresh(self, i, button):
+        """Güncel ayarlarla paneli yenile."""
         await i.response.edit_message(embed=self.card(i), view=self)
 
     @discord.ui.button(label="Kapat", row=2, style=discord.ButtonStyle.danger)
     async def close_panel(self, i, button):
+        """Panel etkileşimini bitir."""
         await i.response.edit_message(content="Panel kapatıldı.", embed=None, view=None)
         self.stop()
 
     @discord.ui.button(label="Ana menü", row=1)
     async def home(self, i, button):
+        """Panelin başlangıç görünümüne dön."""
         self.key = None
         await i.response.edit_message(embed=self.card(i), view=self)
 
@@ -302,6 +325,7 @@ class Panel(View):
 class Hub(commands.Cog):
     @ac.command(name="panel", description="Sunucu sahibi sistemleri ve ek özellikleri yönetir.")
     async def panel(self, i):
+        """Sunucu sahibi sistemleri ve ek özellikleri yönetir."""
         access(i, True)
         view = Panel()
         await i.response.send_message(embed=view.card(i), view=view, ephemeral=True)
@@ -312,6 +336,7 @@ class Hub(commands.Cog):
     )
     @ac.describe(üye="İşlem yapılacak sunucu üyesi")
     async def report(self, i, üye: discord.Member | None = None):
+        """Onaylanan kayıtları yetkiliye göre sıralar veya üye geçmişini gösterir."""
         access(i)
         db = module(i, "registration").db
         if üye:

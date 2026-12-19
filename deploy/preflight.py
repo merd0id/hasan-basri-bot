@@ -13,6 +13,7 @@ from services.content_filter import classifier
 
 
 async def check(source):
+    """Kurulumu canlı veriden ayrı bir ortamda doğrula."""
     classifier()
     with TemporaryDirectory() as folder:
         target = Path(folder) / "check.sqlite3"

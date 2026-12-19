@@ -1,7 +1,10 @@
+"""Discord komut simgeleri ve ortak kart biçimi."""
+
 import discord
 
 from core.config import BOT_NAME, VERSION
 
+# Simge, başlık, Discord rengi ve boşlukla ayrılan komutlar. Yetkiyi komutta da doğrula.
 GROUPS = {
     "registration": ("📥", "Kayıt masası", 0x26BD96, "kayıtlar"),
     "community": (
@@ -136,6 +139,7 @@ CATEGORY = {name: key for key, (_, _, _, names) in GROUPS.items() for name in na
 
 
 def decorate(tree):
+    """Komut açıklamalarına ilgili simgeleri ekle."""
     for command in tree.get_commands():
         icon = ICONS.get(command.name)
         if icon and not command.description.startswith(icon):
@@ -143,6 +147,7 @@ def decorate(tree):
 
 
 def command_card(interaction, title, body):
+    """Komut için ortak başlık ve alt bilgiyle kart oluştur."""
     name = getattr(getattr(interaction, "command", None), "name", "")
     _, label, color, _ = GROUPS[CATEGORY.get(name, "info")]
     card = discord.Embed(title=f"{ICONS.get(name, '✨')}  {title}", description=body, color=color)

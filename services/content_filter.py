@@ -42,6 +42,7 @@ LOG = logging.getLogger(__name__)
 
 
 def blocked(text, extra=()):
+    """Metni normalleştirip engellenen içeriği ara."""
     text = "".join(
         c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
     )
@@ -60,12 +61,14 @@ def blocked(text, extra=()):
 
 def age_restricted(channel):
     # Konu başlıkları üst kanalın yaş kısıtlamasını devralır.
+    """Kanalın yaş sınırlamasını denetle."""
     parent = getattr(channel, "parent", None)
     return bool(getattr(parent or channel, "nsfw", False))
 
 
 @lru_cache(maxsize=1)
 def classifier():
+    """Görsel sınıflandırma modelini hazırla."""
     import onnxruntime as rt
 
     rt.disable_telemetry_events()
@@ -79,6 +82,7 @@ def classifier():
 
 
 def score(data):
+    """Görsel verisini modelle puanla."""
     import numpy as np
 
     peak = 0.0
@@ -103,6 +107,7 @@ def score(data):
 
 
 async def inspect_message(message, slots, extra=()):
+    """Mesajı ve eklerini sınırlı eşzamanlılıkla incele."""
     if blocked(message.content, extra):
         return "Yetişkin içerik bağlantısı", True
     snapshots = getattr(message, "message_snapshots", ())

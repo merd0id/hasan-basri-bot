@@ -23,6 +23,7 @@ from services.publishing import drafts, schedule
 from services.ranking import today
 
 STATIC = Path(__file__).resolve().parents[1] / "services" / "panel"
+# Paneli yalnızca yerel arayüzde dinle. Uzak yönetim için SSH tüneli kullan.
 HOST = "127.0.0.1"
 PORT = 8765
 ORIGIN = f"http://{HOST}:{PORT}"
@@ -36,6 +37,7 @@ HEADERS = {
 
 class Dashboard(commands.Cog):
     def __init__(self, bot):
+        """Giriş kodları ve oturumlar için bellekte ayrı kayıtlar oluştur."""
         self.bot = bot
         self.codes = {}
         self.secret = os.getenv("DISCORD_OAUTH_SECRET", "").strip()
@@ -45,12 +47,14 @@ class Dashboard(commands.Cog):
         self.lock = asyncio.Lock()
 
     def cleanup(self):
+        """Süresi geçen erişim kayıtlarını temizle."""
         for mapping in (self.codes, self.sessions, self.pending):
             for key, (_, _, _, expires) in list(mapping.items()):
                 if expires <= monotonic():
                     del mapping[key]
 
     def reader(self, g, uid):
+        """Okuma yetkisini sunucu ve kullanıcı için denetle."""
         roles = self.bot.store.roles(g.id)
         return bool(
             self.secret
@@ -62,6 +66,7 @@ class Dashboard(commands.Cog):
         )
 
     def issue(self, g, uid=None):
+        """Kısa ömürlü giriş kodunu hesaba ve sunucuya bağla."""
         uid = uid or g.owner_id
         if uid != g.owner_id and not self.reader(g, uid):
             raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
@@ -75,8 +80,11 @@ class Dashboard(commands.Cog):
         return code
 
     def app(self):
+        """HTTP yollarını uygulamaya kaydet."""
+
         @web.middleware
         async def local(request, handler):
+            """Yerel erişim şartlarını doğrula."""
             if request.headers.get("Host") != f"{HOST}:{PORT}":
                 raise web.HTTPForbidden()
             if request.method == "POST" and (
@@ -91,6 +99,7 @@ class Dashboard(commands.Cog):
         app = web.Application(middlewares=[local], client_max_size=2048)
 
         async def page(request):
+            """Tarayıcıya panel sayfasını gönder."""
             filename, mime = {
                 "/": ("index.html", "text/html"),
                 "/app.js": ("app.js", "application/javascript"),
@@ -106,6 +115,7 @@ class Dashboard(commands.Cog):
         return app
 
     async def start(self):
+        """Yerel HTTP dinleyicisini başlat."""
         async with self.lock:
             if self.runner:
                 return
@@ -119,6 +129,7 @@ class Dashboard(commands.Cog):
             self.runner = runner
 
     async def cog_unload(self):
+        """Modül kaldırılırken arka plan işlerini sonlandır."""
         if self.runner:
             await self.runner.cleanup()
             self.runner = None
@@ -131,6 +142,7 @@ class Dashboard(commands.Cog):
         description="Kurucu veya izinli moderatör için iki dakikalık panel kodu üretir.",
     )
     async def open_panel(self, i):
+        """Kurucu veya izinli moderatör için iki dakikalık panel kodu üretir."""
         g, _, _ = access(i)
         if i.user.id != g.owner_id and not self.reader(g, i.user.id):
             raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
@@ -143,6 +155,7 @@ class Dashboard(commands.Cog):
         )
 
     def state(self, g, readonly):
+        """Salt okunur oturum için panel verisini sınırla."""
         data = self.snapshot(g)
         if not readonly:
             return data
@@ -163,10 +176,12 @@ class Dashboard(commands.Cog):
         return {**public, "readonly": True}
 
     def snapshot(self, g):
+        """Panelde gösterilecek verileri derle."""
         store = self.bot.store
         db = store.db
 
         def count(query):
+            """Özet sorgusunun sayısal sonucunu al."""
             return db.execute(query, (g.id,)).fetchone()[0]
 
         days = [today() - timedelta(days=n) for n in reversed(range(7))]
@@ -219,6 +234,7 @@ class Dashboard(commands.Cog):
         }
 
     async def api(self, request):
+        """Oturum ve yetkiye göre API isteğini işle."""
         self.cleanup()
         try:
             data = await request.json()

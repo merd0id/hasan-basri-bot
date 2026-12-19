@@ -15,6 +15,7 @@ from database.store import Denied
 
 
 def vote(db, gid, channel, message, user, kind, value):
+    """Üyenin seçeneğini anket kaydına işle."""
     args = (gid, channel, message, user, kind)
     with db:
         if value:
@@ -37,6 +38,7 @@ def vote(db, gid, channel, message, user, kind, value):
 
 class Ballot(View):
     def __init__(self, event=False):
+        """Etkinlik ve anket için kalıcı oy seçeneklerini hazırla."""
         super().__init__(timeout=None)
         self.kind = "event" if event else "idea"
         for n, label in enumerate(
@@ -51,6 +53,7 @@ class Ballot(View):
             )
 
             async def click(i, v=n):
+                """Düğmedeki seçeneği oy işleyicisine gönder."""
                 db = public(i).db
                 card = i.message.embeds[0]
                 if not card.timestamp or card.timestamp <= discord.utils.utcnow():
@@ -67,6 +70,7 @@ class Ballot(View):
 
 class Board(commands.Cog):
     def __init__(self, bot):
+        """Eski mesajların oy düğmelerini tekrar bota bağla."""
         bot.add_view(Ballot())
         bot.add_view(Ballot(True))
 
@@ -85,6 +89,7 @@ class Board(commands.Cog):
         metin: ac.Range[str, 3, 900] | None = None,
         mesaj: str | None = None,
     ):
+        """Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele."""
         db = public(i).db
         if işlem == "öneri":
             if not metin or not metin.strip():

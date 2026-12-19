@@ -1,4 +1,4 @@
-"""Generate coin flip assets offline from procedural geometry."""
+"""Yazı tura animasyonu üretimi."""
 
 from math import cos, pi, sin
 from pathlib import Path
@@ -11,6 +11,7 @@ OUT = Path(__file__).resolve().parents[1] / "services" / "assets"
 
 
 def frame(t, side):
+    """Dönen paranın tek karesini çiz."""
     image = Image.new("RGB", (800, 380), "#18142F")
     draw = ImageDraw.Draw(image)
     flip = cos(5 * pi * (1 - t) ** 1.5)

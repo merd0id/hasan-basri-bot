@@ -1,3 +1,5 @@
+"""Üye başvuruları, kayıt formları ve inceleme kuyruğu."""
+
 import logging
 
 import discord
@@ -31,12 +33,14 @@ STATES = {
 
 
 def panel(guild, title, body, color=PURPLE):
+    """Sunucuya özgü kayıt kartı hazırla."""
     embed = discord.Embed(title=title, description=body, color=color)
     embed.set_author(name=guild.name, icon_url=guild.icon.url if guild.icon else None)
     return embed.set_footer(text=f"{BOT_NAME}   /   Üye kaydı")
 
 
 def welcome(guild, cfg, text=None):
+    """Üye karşılama kartını oluştur."""
     embed = panel(
         guild,
         "🎮  Aramıza hoş geldin!",
@@ -62,6 +66,7 @@ def welcome(guild, cfg, text=None):
 
 
 def queue_card(guild, row):
+    """Bekleyen başvuruları sayfalı karta yerleştir."""
     return panel(
         guild,
         f"🕓  Kayıt talebi   /   #{row.id}",
@@ -71,10 +76,12 @@ def queue_card(guild, row):
 
 
 def clean(value):
+    """Form metnini gösterime hazırla."""
     return discord.utils.escape_markdown(discord.utils.escape_mentions(" ".join(value.split())))
 
 
 def detail(guild, row):
+    """Tek başvurunun ayrıntılarını hazırla."""
     embed = panel(
         guild,
         f"🔎  Başvuru #{row.id}",
@@ -92,17 +99,20 @@ def detail(guild, row):
 
 
 def module(interaction):
+    """Kayıt modülünün erişilebilir olduğunu doğrula."""
     config(interaction.client, interaction.guild)
     return interaction.client.get_cog("Registration")
 
 
 class View(discord.ui.View):
     async def on_error(self, interaction, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(interaction, exc)
 
 
 class Form(discord.ui.Modal):
     async def on_error(self, interaction, exc):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(interaction, exc)
 
 
@@ -137,6 +147,7 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
     )
 
     async def on_submit(self, interaction):
+        """Form yanıtlarını başvuru işlemine aktar."""
         if not self.consent.component.value:
             raise Denied("Başvurmak için kuralları okuyup kutuyu işaretle.")
         alias = self.alias.component.value.strip()
@@ -151,6 +162,7 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
 
 class Entry(View):
     def __init__(self, guild_id=None, rules_id=None):
+        """Kalıcı kayıt düğmelerini kurallar kanalına bağla."""
         super().__init__(timeout=None)
         # Eski panellerin kalıcı düğmesi bot açılışında hâlâ kaydedilir.
         if guild_id and rules_id:
@@ -170,16 +182,19 @@ class Entry(View):
         style=discord.ButtonStyle.primary,
     )
     async def apply(self, interaction, button):
+        """Yeni başvuru formunu aç."""
         cog = module(interaction)
         cog.check_new(interaction, interaction.user)
         await interaction.response.send_modal(ApplicationForm(timeout=600))
 
     @discord.ui.button(label="Durumum", emoji="📬", custom_id="registration:status")
     async def status(self, interaction, button):
+        """Başvuru durumunu göster."""
         await module(interaction).status(interaction)
 
     @discord.ui.button(label="Kurallar", emoji="📖", custom_id="registration:rules")
     async def rules(self, interaction, button):
+        """Üyeyi kurallara yönlendir."""
         cfg = config(interaction.client, interaction.guild)
         await interaction.response.send_message(
             f"📖 Sunucu kuralları • <#{cfg.rules}>", ephemeral=True
@@ -188,11 +203,13 @@ class Entry(View):
 
 class Withdraw(View):
     def __init__(self, number):
+        """Geri çekme düğmesini tek bir başvuruyla sınırla."""
         super().__init__(timeout=180)
         self.number = number
 
     @discord.ui.button(label="Başvurumu geri çek", emoji="↩️", style=discord.ButtonStyle.danger)
     async def withdraw(self, interaction, button):
+        """Açık başvuruyu geri çek."""
         cog = module(interaction)
         guild = interaction.guild
         async with cog.registry.locks[guild.id, interaction.user.id]:
@@ -211,6 +228,7 @@ class Withdraw(View):
 
 class Review(View):
     def __init__(self):
+        """Yeniden başlatma sonrasında da çalışan inceleme düğmesini kur."""
         super().__init__(timeout=None)
 
     @discord.ui.button(
@@ -220,6 +238,7 @@ class Review(View):
         style=discord.ButtonStyle.primary,
     )
     async def review(self, interaction, button):
+        """İnceleme ekranını aç."""
         cog = module(interaction)
         staff_access(interaction.client, interaction.guild, interaction.user)
         row = cog.requests.from_message(interaction.guild_id, interaction.message.id)
@@ -240,10 +259,12 @@ class ReasonForm(Form, title="Başvuruyu geri gönder"):
     )
 
     def __init__(self, number):
+        """Ret gerekçesini ilgili başvuru numarasına bağla."""
         super().__init__(timeout=300)
         self.number = number
 
     async def on_submit(self, interaction):
+        """Karar gerekçesini kaydetmek üzere ilet."""
         await module(interaction).resolve(
             interaction, self.number, False, self.reason.component.value.strip()
         )
@@ -251,21 +272,25 @@ class ReasonForm(Form, title="Başvuruyu geri gönder"):
 
 class Decision(View):
     def __init__(self, number):
+        """Karar düğmelerini tek bir başvuru için hazırla."""
         super().__init__(timeout=300)
         self.number = number
 
     @discord.ui.button(label="Üyeliği onayla", emoji="✅", style=discord.ButtonStyle.success)
     async def approve(self, interaction, button):
+        """Onay akışını başlat."""
         await module(interaction).resolve(interaction, self.number, True)
 
     @discord.ui.button(label="Gerekçeyle reddet", emoji="↩️", style=discord.ButtonStyle.danger)
     async def reject(self, interaction, button):
+        """Ret akışını başlat."""
         staff_access(interaction.client, interaction.guild, interaction.user)
         await interaction.response.send_modal(ReasonForm(self.number))
 
 
 class Queue(View):
     def __init__(self, cog, guild, page=0):
+        """Başvuruları getir ve sayfa sınırlarındaki gezinme düğmelerini kapat."""
         super().__init__(timeout=300)
         rows, self.page, count = cog.requests.queue(guild.id, page)
         self.previous.disabled = self.page == 0
@@ -295,6 +320,7 @@ class Queue(View):
             )
 
             async def choose(interaction):
+                """Kuyruktan bir başvuru seç."""
                 row = cog.requests.open(interaction.guild_id, int(select.values[0]))
                 await interaction.response.send_message(
                     embed=detail(guild, row), view=Decision(row.id), ephemeral=True
@@ -304,29 +330,35 @@ class Queue(View):
             self.add_item(select)
 
     async def interaction_check(self, interaction):
+        """Etkileşimi işleme almadan önce erişimi denetle."""
         staff_access(interaction.client, interaction.guild, interaction.user)
         return True
 
     async def redraw(self, interaction, offset):
+        """Kuyruğu güncel kayıtlarla yeniden çiz."""
         view = Queue(module(interaction), interaction.guild, self.page + offset)
         await interaction.response.edit_message(embed=view.embed, view=view)
         self.stop()
 
     @discord.ui.button(label="Önceki", emoji="◀️", row=1)
     async def previous(self, interaction, button):
+        """Önceki başvurulara git."""
         await self.redraw(interaction, -1)
 
     @discord.ui.button(label="Yenile", emoji="🔄", row=1, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):
+        """Kuyruğu yeniden yükle."""
         await self.redraw(interaction, 0)
 
     @discord.ui.button(label="Sonraki", emoji="▶️", row=1)
     async def next_page(self, interaction, button):
+        """Sonraki başvurulara git."""
         await self.redraw(interaction, 1)
 
 
 class Registration(commands.Cog):
     def __init__(self, bot):
+        """Botu kayıt hizmeti ve başvuru deposuyla birleştir."""
         self.bot = bot
         self.registry = Registry(bot)
         self.requests = self.registry.requests
@@ -335,6 +367,7 @@ class Registration(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """Bağlantı kurulunca kayıt panellerini hazırla."""
         for guild in self.bot.guilds:
             if guild.id not in self.bot.allowed or guild.unavailable:
                 continue
@@ -350,6 +383,7 @@ class Registration(commands.Cog):
                     logging.getLogger(__name__).info("Kayıt paneli hazır • %s", guild.id)
 
     def check_new(self, interaction, user):
+        """Acil durum ve üyelik koşullarını başvuru öncesi denetle."""
         guild = interaction.guild
         if self.bot.store.get(guild.id, "emergency"):
             raise Denied("Acil durum sırasında yeni başvuru alınmıyor.")
@@ -361,6 +395,7 @@ class Registration(commands.Cog):
         return private_channel(self.bot, guild, "review")
 
     async def submit(self, interaction, alias, games):
+        """Başvuruyu kaydet ve inceleme kanalına ilet."""
         guild = interaction.guild
         async with self.registry.locks[guild.id, interaction.user.id]:
             user = await guild.fetch_member(interaction.user.id)
@@ -382,6 +417,7 @@ class Registration(commands.Cog):
         )
 
     async def status(self, interaction):
+        """Üyenin güncel kayıt durumunu yanıtla."""
         guild = interaction.guild
         member, _, _ = registration_roles(self.bot, guild)
         row = self.requests.latest(guild.id, interaction.user.id)
@@ -416,6 +452,7 @@ class Registration(commands.Cog):
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
     async def close_card(self, guild, row, label):
+        """Sonuçlanan başvurunun kartını kapat."""
         if row.message:
             try:
                 channel = private_channel(self.bot, guild, "review")
@@ -428,6 +465,7 @@ class Registration(commands.Cog):
                 )
 
     async def resolve(self, interaction, number, approve, reason="", manual=None):
+        """Yetkili kararını başvuruya uygula."""
         await interaction.response.defer(ephemeral=True, thinking=True)
         guild = interaction.guild
         target, row, text = await self.registry.decide(interaction, number, approve, reason, manual)
@@ -461,6 +499,7 @@ class Registration(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):
+        """Sunucudan ayrılan üyenin başvurusunu güncelle."""
         guild = member.guild
         if guild.id not in self.bot.allowed:
             return
@@ -474,6 +513,7 @@ class Registration(commands.Cog):
         name="kayıt", description="Üyelik başvurusu yap veya mevcut başvurunun durumunu öğren."
     )
     async def entry(self, interaction):
+        """Üyelik başvurusu yap veya mevcut başvurunun durumunu öğren."""
         module(interaction)
         await self.status(interaction)
 
@@ -481,6 +521,7 @@ class Registration(commands.Cog):
         name="kayıtlar", description="Yetkili kayıt masasını aç ve bekleyen başvuruları incele."
     )
     async def pending(self, interaction):
+        """Yetkili kayıt masasını aç ve bekleyen başvuruları incele."""
         staff_access(self.bot, interaction.guild, interaction.user)
         view = Queue(self, interaction.guild)
         await interaction.response.send_message(embed=view.embed, view=view, ephemeral=True)
@@ -492,6 +533,7 @@ class Registration(commands.Cog):
     @ac.rename(publish="yayımla")
     @ac.describe(publish="Mevcut paneli güncelle veya silindiyse tekrar oluştur.")
     async def publish(self, interaction, publish: bool = False):
+        """Kurucu, kayıt panelini önizler veya kayıt kanalında yayımlar."""
         guild, _, _ = access(interaction, True)
         cfg = config(self.bot, guild)
         if not publish:
@@ -509,6 +551,7 @@ class Registration(commands.Cog):
 
 
 async def publish_panel(bot, guild):
+    """Kayıt panelini hedef kanala gönder."""
     cfg = config(bot, guild)
     registration_roles(bot, guild)
     private_channel(bot, guild, "review")

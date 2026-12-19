@@ -5,12 +5,14 @@ let activity=[];
 let busy = false;
 let timeout;
 const number = new Intl.NumberFormat("tr-TR");
+// Metni HTML olarak yorumlamadan yeni DOM düğümüne yaz.
 function item(tag, text, cls) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
   node.textContent = text;
   return node;
 }
+// Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   clearTimeout(timeout);
   session = "";
@@ -30,6 +32,7 @@ function reset() {
   el("confirm").close();
   for (const id of ["guild","metrics","chart","modules","security","history","summary"]) el(id).replaceChildren();
 }
+// Ayarın açık veya kapalı görünümünü oluştur.
 function setting(key, title, on, hint) {
   const row = item("div", "", "switch");
   const label = item("div",title);
@@ -51,6 +54,7 @@ function setting(key, title, on, hint) {
   row.append(label,button);
   return row;
 }
+// API yanıtından ana ekranı yenile.
 function paint(s) {
   el("sign").hidden = true;
   el("dashboard").hidden = el("exit").hidden = false;
@@ -92,6 +96,7 @@ function paint(s) {
   );
   el("modules").replaceChildren(...s.modules.map(m => setting(m.key,m.title,m.on)));
 }
+// Seçilen dönem ve ölçütle grafiği tekrar çiz.
 function chart(){
   const metric=Number(el("metric").value);
   const rows=activity.slice(-Number(el("period").value));
@@ -108,6 +113,7 @@ function chart(){
 }
 el("metric").onchange=el("period").onchange=chart;
 el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
+// İstekleri tek noktadan gönder. Oturum bilgisini konsola yazma.
 async function request(action,more={},state="") {
   if (busy) return;
   busy=true;
@@ -151,11 +157,13 @@ if(location.search){
 }
 
 let records = [], people = [];
+// Sekme seçimini ilgili içerik bölümüyle eşleştir.
 function show(id) {
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === id)));
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.page));
+// Gezinme bağlantısını oluştur.
 function link(text, url) {
   const a = item("a", text);
   a.href = url;
@@ -163,11 +171,13 @@ function link(text, url) {
   a.rel = "noopener noreferrer";
   return a;
 }
+// Hücreleri tek satırda birleştir.
 function row(...nodes) {
   const line = item("div", "", "entry");
   line.append(...nodes);
   return line;
 }
+// Üye satırında kimlik, puan ve bakiyeyi gösterime hazırla.
 function person([id,name,xp,coins],index,compact=false) {
   const profile=link(name,"https://discord.com/users/"+id);
   if (!compact) profile.append(item("small",id));
@@ -176,12 +186,14 @@ function person([id,name,xp,coins],index,compact=false) {
   return result;
 }
 const lower = str => str.toLocaleLowerCase("tr-TR");
+// Arama ve sıralamayı sunucudan gelen üye listesine uygula.
 function filterMembers() {
   const q=lower(el("membersearch").value.trim()), key=Number(el("sort").value);
   const matches=people.filter(([id,name])=>lower(name+" "+id).includes(q)).sort((a,b)=>b[key]-a[key]);
   el("members").replaceChildren(...matches.map((m,i)=>person(m,i)));
   if (!matches.length) el("members").textContent="Eşleşen üye yok.";
 }
+// Kategori ve arama alanını birlikte değerlendir.
 function filterLogs() {
   const q=lower(el("logsearch").value.trim()), type=el("logtype").value;
   const names=new Map(people.map(([id,name])=>[id,name]));
@@ -194,6 +206,7 @@ function filterLogs() {
 }
 el("membersearch").oninput=el("sort").onchange=filterMembers;
 el("logsearch").oninput=el("logtype").onchange=filterLogs;
+// Panel ayrıntılarını gelen veriyle eşitle.
 function details(s) {
   const h=s.health, e=s.economy;
   records=s.logs;
@@ -239,6 +252,7 @@ function details(s) {
   filterLogs();
 }
 
+// İşlemi göndermeden önce ayrıntıları onay için göster.
 function review(title,detail,action,data){
   const d=el("confirm");
   d.returnValue="";
@@ -247,6 +261,7 @@ function review(title,detail,action,data){
   d.onclose=()=>{if(d.returnValue==="ok" && session)request(action,data);};
   d.showModal();
 }
+// Duyuru ayarlarını ve yayın seçeneklerini güncelle.
 function publishing(s){
   const channels=new Map(s.channels || []);
   el("target").replaceChildren(new Option("Kanal seç",""),...Array.from(channels,([id,name])=>new Option("#"+name,id)));

@@ -1,3 +1,5 @@
+"""Komut sınırları ve hedef üye kontrolleri."""
+
 import json
 from typing import Literal
 
@@ -13,10 +15,12 @@ from database.store import Denied
 
 
 def editable(name):
+    """Değiştirilebilir komutları belirle."""
     return name in CATEGORY and CATEGORY[name] != "owner" and name != "yardım"
 
 
 def target(i, member):
+    """Hedef üyeye işlem yapılabileceğini denetle."""
     guild, owner, roles = access(i)
     if not roles:
         raise Denied("Önce /kurulum gerekli.")
@@ -41,6 +45,7 @@ class Policy(commands.Cog):
         rol: discord.Role | None = None,
         kanal: discord.TextChannel | None = None,
     ):
+        """Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır."""
         g, _, _ = access(i, True)
         name = komut.strip().lstrip("/")
         if not editable(name):
@@ -66,6 +71,7 @@ class Policy(commands.Cog):
 
     @policy.autocomplete("komut")
     async def names(self, i, current):
+        """Seçenek adlarını hazırla."""
         return [
             ac.Choice(name="/" + n, value=n)
             for n in sorted(CATEGORY)
@@ -82,6 +88,7 @@ class Policy(commands.Cog):
     async def raid(
         self, i, eşik: ac.Range[int, 2, 100], saniye: ac.Range[int, 5, 300] = 30, acil: bool = False
     ):
+        """Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla."""
         g, _, _ = access(i, True)
         if not i.client.intents.members:
             raise Denied("Önce üye olaylarını etkinleştir.")
@@ -100,6 +107,7 @@ class Policy(commands.Cog):
     async def nickname(
         self, i, üye: discord.Member, isim: ac.Range[str, 1, 32], sebep: ac.Range[str, 1, 150]
     ):
+        """Üyenin bu sunucudaki takma adını onayla değiştir."""
         target(i, üye)
         if not isim.strip():
             raise Denied("Bir takma ad yaz.")
@@ -120,10 +128,12 @@ class Policy(commands.Cog):
         sebep: ac.Range[str, 1, 150],
         kanal: discord.VoiceChannel | None = None,
     ):
+        """Ses kanalındaki üyeyi taşı veya bağlantısını kes."""
         if (işlem == "taşı") != bool(kanal):
             raise Denied("Sadece taşıma işleminde hedef kanal seç.")
 
         def verify():
+            """Taşıma öncesi hedefi ve kaynak kanalı tekrar doğrula."""
             target(i, üye)
             source = üye.voice and üye.voice.channel
             if not source or not source.permissions_for(i.user).view_channel:

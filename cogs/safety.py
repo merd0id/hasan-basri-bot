@@ -1,3 +1,5 @@
+"""Denetim kayıtları, sohbet filtreleri ve davet eşleştirme."""
+
 import asyncio
 import re
 import time
@@ -17,6 +19,7 @@ from database.store import Denied
 
 
 def attribution(before, after):
+    """Davet listesi sabitse ve tek kod bir kez kullanılmışsa davet edeni döndür."""
     changes = [
         (uses - before[code][0], owner)
         for code, (uses, owner) in after.items()
@@ -27,6 +30,7 @@ def attribution(before, after):
 
 
 def extra_filter(store, gid, member, text):
+    """Muaf rolü ve etkin sohbet sınırlarını denetle."""
     if not enabled(store, gid, "guard") or member.get_role(int(store.get(gid, "filter_exempt", 0))):
         return
     caps = int(store.get(gid, "caps", 0))
@@ -46,6 +50,7 @@ def extra_filter(store, gid, member, text):
 
 class Safety(commands.Cog):
     def __init__(self, bot):
+        """Davet kullanımını karşılaştırmak için önbellek oluştur."""
         self.bot = bot
         self.s = bot.store
         self.cache = {}
@@ -74,6 +79,7 @@ class Safety(commands.Cog):
         nsfw: Literal["kapalı", "izle", "kaldır"] | None = None,
         alanlar: ac.Range[str, 1, 400] | None = None,
     ):
+        """Sohbet ve yetişkin içerik filtrelerini ayarlar. NSFW denetimi bağımsızdır."""
         guild, _, _ = access(i, True)
         gid = guild.id
         if nsfw in ("izle", "kaldır"):
@@ -117,6 +123,7 @@ class Safety(commands.Cog):
         tür: Literal["kanal", "rol", "emoji", "webhook", "ban", "at", "bot"],
         limit: ac.Range[int, 0, 100],
     ):
+        """Bir yetkilinin 60 saniyedeki aynı tür işlem sayısı için uyarı sınırı belirler."""
         access(i, True)
         self.s.put(i.guild_id, "limit:" + tür, limit)
         await reply(
@@ -127,6 +134,7 @@ class Safety(commands.Cog):
 
     @commands.Cog.listener()
     async def on_audit_log_entry_create(self, entry):
+        """Yeni denetim olayını güvenlik kurallarına göre değerlendir."""
         g = entry.guild
         if g.id not in self.bot.allowed:
             return
@@ -213,10 +221,12 @@ class Safety(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
+        """Değişen takma adı üye loguna bildir."""
         if before.nick != after.nick and after.guild.id in self.bot.allowed:
             await audit_event(self.bot, after.guild, f"Takma ad değişti • {after.id}", "member")
 
     def active(self, g):
+        """Sunucunun davet takibine uygunluğunu denetle."""
         return (
             g.id in self.bot.allowed
             and enabled(self.s, g.id, "invites")
@@ -224,11 +234,13 @@ class Safety(commands.Cog):
         )
 
     async def snapshot(self, g):
+        """Davet kullanım sayılarını karşılaştırma için al."""
         invites = await g.invites()
         return {v.code: (v.uses or 0, v.inviter.id if v.inviter else None) for v in invites}
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """İlk davet sayılarını yükle."""
         for g in self.bot.guilds:
             if self.active(g):
                 try:
@@ -253,6 +265,7 @@ class Safety(commands.Cog):
         üye: discord.Member | None = None,
         bonus: ac.Range[int, 0, 10000] = 0,
     ):
+        """Davet takibini, hedefini ve üyeye ek bonusu düzenler."""
         g, _, _ = access(i, True)
         if etkin:
             if not self.bot.intents.members:
@@ -266,6 +279,7 @@ class Safety(commands.Cog):
 
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
+        """Yeni daveti takibe al."""
         if invite.guild and invite.guild.id in self.cache:
             self.cache[invite.guild.id][invite.code] = (
                 invite.uses or 0,
@@ -274,6 +288,7 @@ class Safety(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
+        """Katılımı davet kullanımındaki değişimle eşleştir."""
         g = member.guild
         if not self.active(g) or member.bot:
             return
@@ -301,6 +316,7 @@ class Safety(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):
+        """Ayrılan üyeyi davet istatistiğine işle."""
         if member.guild.id in self.bot.allowed:
             with self.s.db:
                 self.s.db.execute(
@@ -318,6 +334,7 @@ class Safety(commands.Cog):
     async def stats(
         self, i, üye: discord.Member | None = None, sayfa: ac.Range[int, 1, 10000] | None = None
     ):
+        """Davet tahminlerini, ayrılanları, hedefi ve sıralamayı gösterir."""
         s = module(i, "invites")
         gid = i.guild_id
         uid = (üye or i.user).id

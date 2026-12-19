@@ -1,3 +1,5 @@
+"""Yeni üyelere karşılama iletimi."""
+
 import json
 import logging
 import time
@@ -19,6 +21,7 @@ log = logging.getLogger(__name__)
 
 class Welcome(commands.Cog):
     def __init__(self, bot):
+        """Karşılama akışına botu ve sunucu tercihlerini bağla."""
         self.bot = bot
         self.store = bot.store
         self.db = self.store.db
@@ -32,13 +35,16 @@ class Welcome(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """Karşılama döngüsünü başlat."""
         if not self.deliver.is_running():
             self.deliver.start()
 
     def cog_unload(self):
+        """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.deliver.cancel()
 
     def owner(self, i):
+        """Sunucu sahibini ve üye olaylarının açık olduğunu doğrula."""
         g, _, _ = access(i, True)
         if not self.bot.intents.members:
             raise Denied("Üye olaylarını etkinleştir ve botu yeniden başlat.")
@@ -60,6 +66,7 @@ class Welcome(commands.Cog):
         mesaj: ac.Range[str, 1, 300] | None = None,
         dm: bool = False,
     ):
+        """Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat."""
         g = self.owner(i)
         if not kanal and (dm or mesaj):
             raise Denied("Karşılama için bir kanal seç.")
@@ -87,6 +94,7 @@ class Welcome(commands.Cog):
     @ac.command(name="otorol", description="Yeni üyelere kozmetik rol ver. Rol vermeden kapat.")
     @ac.describe(rol="Üye rolünün altında yetkisiz bir rol")
     async def auto(self, i, rol: discord.Role | None = None):
+        """Yeni üyelere kozmetik rol ver. Rol vermeden kapat."""
         g = self.owner(i)
         if rol:
             validate(self.store, g, rol)
@@ -94,6 +102,7 @@ class Welcome(commands.Cog):
         await reply(i, "Otomatik rol", rol.mention if rol else "Kapatıldı.")
 
     async def welcome_member(self, member):
+        """Yeni üyeyi karşılama akışına al."""
         g = member.guild
         if member.bot or g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
             return
@@ -144,6 +153,7 @@ class Welcome(commands.Cog):
         mesaj: ac.Range[str, 1, 240] | None = None,
         numara: ac.Range[int, 1, 9007199254740991] | None = None,
     ):
+        """Özel mesajla hatırlatıcı kur, listele veya iptal et."""
         public(i)
         ids = i.guild_id, i.user.id
         with self.db:
@@ -176,6 +186,7 @@ class Welcome(commands.Cog):
 
     @tasks.loop(seconds=20)
     async def deliver(self):
+        """Bekleyen karşılama iletilerini işle."""
         if not self.bot.is_ready():
             return
         rows = self.db.execute(

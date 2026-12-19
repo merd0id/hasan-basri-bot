@@ -17,6 +17,7 @@ TOPICS = ["Başvuru", "Teknik destek", "Şikayet", "Ceza itirazı", "Öneri", "D
 
 
 def topics(value):
+    """Destek konularını yükle."""
     result = list(dict.fromkeys(p.strip() for p in value.split(",") if p.strip()))
     if not 1 <= len(result) <= 20 or any(len(p) > 40 for p in result):
         raise Denied("Virgülle ayırarak 1–20 kategori gir. Her ad en çok 40 karakter olabilir.")
@@ -24,6 +25,7 @@ def topics(value):
 
 
 def staff_role(g, s, category):
+    """Talep için yetkili rolünü bul."""
     rid = int(s.get(g.id, "staff:" + category, 0))
     if not rid:
         return None
@@ -42,6 +44,7 @@ def staff_role(g, s, category):
 
 
 def ticket_access(i):
+    """Destek talebine erişimi denetle."""
     try:
         access(i)
     except Denied:
@@ -67,13 +70,16 @@ class Request(discord.ui.Modal, title="Destek talebi"):
     )
 
     def __init__(self, category):
+        """Destek formunu seçilen konuyla ilişkilendir."""
         super().__init__()
         self.category = category
 
     async def on_error(self, i, exc):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
     async def on_submit(self, i):
+        """Form yanıtıyla destek talebi oluştur."""
         store = module(i, "ticket")
         g = i.guild
         roles = store.roles(g.id)
@@ -147,6 +153,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
 # Eski mesajlardaki düğmeler yeniden başlatmadan sonra da aynı custom_id ile eşleşir.
 class Open(View):
     def __init__(self, options=None):
+        """Kalıcı konu seçim menüsünü oluştur."""
         super().__init__(timeout=None)
         if options:
             self.choose.options = [discord.SelectOption(label=name) for name in options]
@@ -160,6 +167,7 @@ class Open(View):
         ],
     )
     async def choose(self, i, select):
+        """Seçilen konuda talep formunu aç."""
         store = module(i, "ticket")
         if str(i.message.id) != store.get(i.guild_id, "support_panel"):
             raise Denied("Güncel destek panelini kullan.")
@@ -170,14 +178,17 @@ class Open(View):
 
 class Close(View):
     def __init__(self):
+        """Destek kanalına kalıcı kapatma düğmesi ekle."""
         super().__init__(timeout=None)
 
     @discord.ui.button(label="Talebi kapat", custom_id="hb:close", style=discord.ButtonStyle.danger)
     async def close_ticket(self, i, button):
+        """Kapatma akışını başlat."""
         await close_request(i)
 
 
 async def close_request(i):
+    """Destek talebinin kapanışını işle."""
     row = i.client.store.db.execute(
         "SELECT user FROM tickets WHERE guild=? AND channel=?", (i.guild_id, i.channel_id)
     ).fetchone()

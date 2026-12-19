@@ -1,3 +1,5 @@
+"""Discord bağlantısı, modül yükleme ve süreç kilidi."""
+
 import logging
 import os
 from logging.handlers import RotatingFileHandler
@@ -36,6 +38,7 @@ from database.store import Denied, Store
 class Bot(commands.Bot):
     @tasks.loop(seconds=2)
     async def local_stop(self):
+        """Yerel durdurma dosyası oluşturulduğunda botu kapat."""
         if self.stop_file.exists():
             self.stop_file.unlink(missing_ok=True)
             logging.getLogger(__name__).info("Yerel durdurma isteği alındı.")
@@ -43,6 +46,7 @@ class Bot(commands.Bot):
             await self.close()
 
     async def load_modules(self):
+        """Komut ve olay modüllerini bota ekle."""
         for module in (
             Moderation(),
             Admin(),
@@ -68,6 +72,7 @@ class Bot(commands.Bot):
         decorate(self.tree)
 
     async def setup_hook(self):
+        """Bağlantı hazırlığında modülleri yükleyip komutları eşitle."""
         if hasattr(self, "stop_file"):
             self.local_stop.start()
         await self.load_modules()
@@ -84,10 +89,11 @@ class Bot(commands.Bot):
                 logging.getLogger(__name__).error("Sunucuya erişilemiyor: %s", guild_id)
 
     async def on_message(self, message):
-        # Commands are slash-only. Message events are handled by the Guard cog.
+        """Metin komutu işleme, mesaj olaylarını modül dinleyicilerine bırak."""
         return
 
     def check_setup(self, guild):
+        """Sunucu rollerinin kurulumla uyumunu denetle."""
         if guild.id not in self.allowed:
             return
         value = os.getenv(f"INITIAL_ROLES_{guild.id}", "")
@@ -101,9 +107,11 @@ class Bot(commands.Bot):
             logging.getLogger(__name__).warning("Rol kurulumu bekliyor: %s", exc)
 
     async def on_guild_role_update(self, before, after):
+        """Rol değişikliğinden sonra kurulumu yeniden doğrula."""
         self.check_setup(after.guild)
 
     async def on_ready(self):
+        """Bağlantı hazır olduğunda yayın doğrulamasını bildir."""
         for guild in self.guilds:
             if not guild.unavailable:
                 self.check_setup(guild)
@@ -121,6 +129,7 @@ class Bot(commands.Bot):
 
 
 def create_bot(store, allowed, events=False):
+    """Yapılandırmadan bot nesnesini oluştur."""
     intents = discord.Intents(
         guilds=True,
         voice_states=True,
@@ -149,6 +158,7 @@ def create_bot(store, allowed, events=False):
 
 
 def run():
+    """Botu veri dizini kilidiyle başlat."""
     token, allowed, folder = settings()
     with (folder / ".bot.lock").open("a+b") as lock:
         lock.seek(0)
@@ -167,6 +177,7 @@ def run():
 
 
 def run_locked(token, allowed, folder):
+    """Kilit alınmışken botun çalışma döngüsünü yönet."""
     logging.basicConfig(
         level=logging.INFO,
         handlers=[

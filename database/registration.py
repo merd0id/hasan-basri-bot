@@ -1,3 +1,5 @@
+"""Başvurular ve inceleme mesajları arasındaki bağlantı."""
+
 import time
 from dataclasses import dataclass
 
@@ -21,6 +23,7 @@ class Application:
 
 class Applications:
     def __init__(self, store):
+        """Başvuru sorgularını verilen veritabanına bağla."""
         self.db = store.db
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS applications(
@@ -31,6 +34,7 @@ class Applications:
         """)
 
     def latest(self, guild, user):
+        """Üyenin son başvurusunu getir."""
         row = self.db.execute(
             "SELECT * FROM applications WHERE guild=? AND user=? ORDER BY id DESC LIMIT 1",
             (guild, user),
@@ -38,6 +42,7 @@ class Applications:
         return Application(*row) if row else None
 
     def open(self, guild, number):
+        """Açık başvuruyu bul."""
         row = self.db.execute(
             "SELECT * FROM applications WHERE guild=? AND id=? AND state='pending'", (guild, number)
         ).fetchone()
@@ -46,6 +51,7 @@ class Applications:
         return Application(*row)
 
     def submit(self, guild, user, alias, games):
+        """Yeni başvuruyu kaydet."""
         now = int(time.time())
         with self.db:
             self.db.execute("BEGIN IMMEDIATE")
@@ -62,6 +68,7 @@ class Applications:
         return self.open(guild, number)
 
     def link(self, request, message):
+        """Başvuruya inceleme mesajının kimliğini bağla."""
         with self.db:
             self.db.execute(
                 "UPDATE applications SET message=? WHERE id=? AND guild=?",
@@ -69,6 +76,7 @@ class Applications:
             )
 
     def from_message(self, guild, message):
+        """İnceleme mesajından başvuruyu bul."""
         row = self.db.execute(
             "SELECT id FROM applications WHERE guild=? AND message=?", (guild, message)
         ).fetchone()
@@ -77,6 +85,7 @@ class Applications:
         return self.open(guild, row[0])
 
     def finish(self, request, state, actor, reason=""):
+        """Başvuruyu nihai duruma geçir."""
         if state not in {"approved", "rejected", "cancelled", "left"}:
             raise ValueError(state)
         with self.db:
@@ -89,6 +98,7 @@ class Applications:
                 raise Denied("Bu başvuru zaten sonuçlandı.")
 
     def queue(self, guild, page=0):
+        """Bekleyen başvuruları sırayla getir."""
         count = self.db.execute(
             "SELECT count(*) FROM applications WHERE guild=? AND state='pending'", (guild,)
         ).fetchone()[0]

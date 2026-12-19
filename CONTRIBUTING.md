@@ -1,5 +1,7 @@
 # Hasan Basri Bot’a katkı
 
+[İlk geliştirme](docs/gelistirme.md) · [Veri sözlüğü](docs/veri.md)
+
 Bir hata için önce açık kayıtları ara. Yeni kayıt açarken komutu, beklenen sonucu ve tekrar adımlarını yaz. Güvenlik sorunları için [özel bildirim yolunu](SECURITY.md) kullan.
 
 ## Yerel geliştirme

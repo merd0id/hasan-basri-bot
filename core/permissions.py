@@ -1,3 +1,5 @@
+"""Komut, rol ve hedef üye için yetki sınırları."""
+
 import discord
 
 from core.config import BOT_NAME
@@ -5,6 +7,10 @@ from database.store import Denied
 
 
 def access(interaction, owner_only=False):
+    """Sunucu, kurucu ve rol bilgilerini yetki denetiminden sonra döndür.
+
+    owner_only=True yalnızca kurucuya izin verir. Başarıda (sunucu, kurucu_mu, roller) döner. Ret durumunda Denied yükselir.
+    """
     guild = interaction.guild
     if not guild or guild.id not in interaction.client.allowed:
         raise Denied("Bu sunucu etkin değil.")
@@ -22,9 +28,10 @@ def access(interaction, owner_only=False):
 
 
 def safe_role(guild, role, *, moderator=False):
+    """Yönetilecek rolün güvenli olduğunu doğrula."""
     if not role or role.is_default() or role.managed:
         raise Denied("Normal bir sunucu rolü seç.")
-    # Only ordinary chat, voice and viewing permissions may be granted.
+    # Yalnızca temel sohbet, ses ve görüntüleme izinlerini kabul et.
     safe = discord.Permissions.none()
     safe.update(
         view_audit_log=moderator,
@@ -56,6 +63,7 @@ def safe_role(guild, role, *, moderator=False):
 
 
 def configure_roles(guild, store, moderator, member):
+    """Moderatör ve üye rollerini doğrulayıp kaydet."""
     safe_role(guild, moderator, moderator=True)
     safe_role(guild, member)
     if not guild.me.top_role > moderator > member:
@@ -64,6 +72,7 @@ def configure_roles(guild, store, moderator, member):
 
 
 def initial_setup(guild, store, role_ids):
+    """İlk kurulum ayarlarını uygula."""
     if not role_ids or store.roles(guild.id):
         return False
     moderator, member = (guild.get_role(role_id) for role_id in role_ids)
@@ -72,6 +81,7 @@ def initial_setup(guild, store, role_ids):
 
 
 def check_target(guild, actor, target, owner, moderator_id):
+    """İşlem hedefini rol hiyerarşisine göre denetle."""
     if target.bot or target.id in (guild.owner_id, actor.id):
         raise Denied("Bu üyeye işlem yapılamaz.")
     if target.top_role >= guild.me.top_role:
@@ -85,6 +95,7 @@ def check_target(guild, actor, target, owner, moderator_id):
 
 
 def policy_allows(i, name):
+    """Komuta özgü rol ve kanal koşullarını değerlendir."""
     import json
 
     if not i.guild or i.guild_id not in i.client.allowed:
@@ -101,6 +112,7 @@ def policy_allows(i, name):
 
 class PolicyTree(discord.app_commands.CommandTree):
     async def interaction_check(self, interaction):
+        """Etkileşimi işleme almadan önce erişimi denetle."""
         if interaction.type != discord.InteractionType.application_command:
             return True
         if not policy_allows(interaction, interaction.data.get("name", "")):

@@ -1,3 +1,5 @@
+"""Mesaj, üye ve ses olaylarının takibi."""
+
 import asyncio
 import json
 import logging
@@ -21,6 +23,7 @@ from database.store import Denied
 
 def excerpts(bot, guild, cached, new=None):
     # İzin verilen herkese açık düz metin kanallarında bile ek ve bağlantı kopyalama.
+    """Mesaj alıntısı gösterme koşullarını uygula."""
     if not cached or not getattr(bot, "store", None) or not bot.intents.message_content:
         return ()
     if bot.store.get(guild.id, "log_preview") != "1" or cached.author.bot or cached.webhook_id:
@@ -37,6 +40,7 @@ def excerpts(bot, guild, cached, new=None):
         rows.append(("Sonra", new))
 
     def clean(value):
+        """Log metnini gösterime hazırla."""
         if re.search(r"(?i)https?://|www\.|token|password|şifre|[a-z0-9_-]{24,}|@", value):
             return "Hassas olabilecek metin gizlendi."
         return discord.utils.escape_markdown(value[:280]) or "—"
@@ -46,12 +50,14 @@ def excerpts(bot, guild, cached, new=None):
 
 def message_author(message):
     # Webhook kimliği bir Discord kullanıcı profiline ait değildir.
+    """Erişilebilir olay verisinden mesaj yazarını belirle."""
     if message is None or getattr(message, "webhook_id", None):
         return None
     return getattr(message.author, "id", None)
 
 
 def join_limit(arrivals, now, limit, window):
+    """Toplu katılım sınırını denetle."""
     while arrivals and arrivals[0] < now - window:
         arrivals.popleft()
     arrivals.append(now)
@@ -63,6 +69,7 @@ def join_limit(arrivals, now, limit, window):
 
 def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, flood=6):
     # Görünmez karakter ve farklı Unicode biçimleriyle yinelenen gönderileri birleştir.
+    """Mesajdaki kural ihlalini belirle."""
     cleaned = "".join(
         c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
     )
@@ -81,6 +88,7 @@ def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, 
 
 
 def register(store, guild, user, kind, amount, channel_id=None):
+    """Günlük etkinliği sunucu ve kullanıcı bazında kaydet."""
     day = int(time.time() // 86400)
     key = f"activity:{day}:{kind}:{user}"
     with store.db:
@@ -107,6 +115,7 @@ def register(store, guild, user, kind, amount, channel_id=None):
 
 class Guard(commands.Cog):
     def __init__(self, bot):
+        """Mesaj ve katılım olaylarının takibini başlat."""
         self.bot = bot
         self.content_guard = ContentGuard(bot)
         self.messages = defaultdict(lambda: deque(maxlen=20))
@@ -117,6 +126,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_message(self, message):
+        """Gelen mesajı filtre ve etkinlik akışına al."""
         guild = message.guild
         if self.bot.intents.message_content and await self.content_guard.check(message):
             return
@@ -170,6 +180,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
+        """Katılımı kaydet ve giriş sınırını denetle."""
         guild = member.guild
         if guild.id not in self.bot.allowed:
             return
@@ -200,18 +211,22 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):
+        """Üye ayrılışını kaydet."""
         if member.guild.id in self.bot.allowed:
             await audit_event(self.bot, member.guild, f"Ayrıldı • <@{member.id}>", "member")
 
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
+        """Davet oluşturmayı logla."""
         await self.invite_log(invite, "Oluşturuldu")
 
     @commands.Cog.listener()
     async def on_invite_delete(self, invite):
+        """Davet silmeyi logla."""
         await self.invite_log(invite, "Silindi")
 
     async def invite_log(self, invite, status):
+        """Davet olayını ilgili log kanalına ilet."""
         if invite.guild and invite.guild.id in self.bot.allowed:
             guild = self.bot.get_guild(invite.guild.id)
             if guild:
@@ -227,6 +242,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload):
+        """Toplu silme olayını tek kayıtta özetle."""
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
             admin = self.bot.get_cog("Admin")
             if admin and all(
@@ -249,6 +265,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
+        """Üyelik değişikliklerini karşılaştır."""
         if after.guild.id in self.bot.allowed and before.roles != after.roles:
             await audit_event(
                 self.bot,
@@ -270,6 +287,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
+        """Önbellekte bulunmayan silmeleri de işle."""
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
             admin = self.bot.get_cog("Admin")
             if admin and all(
@@ -298,6 +316,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload):
+        """Düzenleme olayını erişilebilen verilerle kaydet."""
         if (
             self.bot.intents.message_content
             and payload.guild_id in self.bot.allowed
@@ -333,6 +352,7 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
+        """Ses geçişini kaydet ve oda durumunu güncelle."""
         guild = member.guild
         if guild.id not in self.bot.allowed or before.channel == after.channel:
             return
@@ -366,11 +386,13 @@ class Guard(commands.Cog):
         )
 
     async def cog_load(self):
+        """Yeniden başlatma sonrası oda ve itiraz düğmelerini tekrar kaydet."""
         self.bot.add_view(RoomControls())
         self.bot.add_view(Appeal())
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """Bağlantı sonrası oda kayıtlarını denetle."""
         for guild in self.bot.guilds:
             if guild.id not in self.bot.allowed or guild.unavailable:
                 continue
@@ -397,10 +419,12 @@ class Guard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
+        """Silinen odanın kaydını temizle."""
         if channel.guild.id in self.bot.allowed:
             forget(self.bot.store, channel.guild.id, channel.id)
 
     async def update_rooms(self, member, before, after):
+        """Ses hareketine göre özel odaları yönet."""
         guild = member.guild
         store = self.bot.store
         if before.channel:
@@ -454,6 +478,7 @@ class Guard(commands.Cog):
     @ac.rename(member="üye")
     @ac.describe(member="Odaya girebilecek üye")
     async def invite(self, interaction, member: discord.Member):
+        """Kendi özel ses odana onaylı bir üyeyi davet eder."""
         guild = interaction.guild
         room = interaction.user.voice and interaction.user.voice.channel
         store = interaction.client.store
@@ -482,6 +507,7 @@ class Guard(commands.Cog):
         description="Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.",
     )
     async def stats(self, interaction):
+        """Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir."""
         if interaction.guild_id not in interaction.client.allowed:
             raise Denied("Sunucu etkin değil.")
         totals = defaultdict(lambda: [0, 0])

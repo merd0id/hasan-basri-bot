@@ -22,7 +22,11 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
-## v3.2.0 • Topluluk
+## v3.3.0 • Geliştirici rehberi
+
+[İlk değişikliğini yap](docs/gelistirme.md) · [Mimari şemayı incele](docs/mimari.md) · [SQLite tablolarını bul](docs/veri.md)
+
+### Topluluk
 
 Discord sunucu etiketi için 100 Basri Coin ve 100 XP, adındaki **∮** için 50 Basri Coin, 50 XP ve kalıcı rozet kazan. Her ödül bir kez verilir. [Etiket ödülleri](docs/Hasan-Basri-Kullanim-Kilavuzu.md#etiket-ödülleri)
 

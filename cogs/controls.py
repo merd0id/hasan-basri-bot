@@ -1,3 +1,5 @@
+"""Davet ödülleri ve topluluk ayarları."""
+
 import json
 import time
 from typing import Literal
@@ -20,6 +22,7 @@ class Controls(commands.Cog):
         name="odapaneli", description="Özel odanda davetleri yönetir ve üye erişimini düzenler."
     )
     async def room(self, i):
+        """Özel odanda davetleri yönetir ve üye erişimini düzenler."""
         room = current_room(i)
         await i.response.send_message(
             f"🎧 {room.mention} • İsim, kapasite ve devir için /oda",
@@ -30,6 +33,7 @@ class Controls(commands.Cog):
     @ac.command(name="odakur", description="Özel oda oluşturma kanalını seçilen kategoriye kurar.")
     @ac.describe(kategori="Yeni geçici odaların oluşturulacağı kategori")
     async def lobby(self, i, kategori: discord.CategoryChannel):
+        """Özel oda oluşturma kanalını seçilen kategoriye kurar."""
         g, _, roles = access(i, True)
         store = module(i, "room")
         if not roles or not g.get_role(roles[1]):
@@ -74,6 +78,7 @@ class Controls(commands.Cog):
         ziyaretçi: discord.Role,
         karşılama: ac.Range[str, 1, 500] | None = None,
     ):
+        """Kayıt panelinin kanallarını, yetkilisini ve ziyaretçi rolünü ayarlar."""
         g, _, _ = access(i, True)
         store = module(i, "registration")
         if {başvuru.id, kurallar.id} & {inceleme.id, sonuç.id}:
@@ -118,6 +123,7 @@ class Controls(commands.Cog):
         mesaj: ac.Range[int, 0, 1000000] = 0,
         ses: ac.Range[int, 0, 1000000] = 0,
     ):
+        """Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler."""
         access(i)
         s = module(i, "draw")
         row = s.db.execute(
@@ -137,6 +143,7 @@ class Controls(commands.Cog):
     )
     @ac.describe(rol="Kozmetik rol. Boş bırakarak kaldır.")
     async def reward(self, i, rol: discord.Role | None = None):
+        """Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar."""
         from cogs.automation import validate
 
         access(i, True)
@@ -168,6 +175,7 @@ class Controls(commands.Cog):
         acil: bool = False,
         muaf: discord.Role | None = None,
     ):
+        """Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar."""
         access(i, True)
         s = module(i, "guard")
         if acil and not await confirm(
@@ -218,6 +226,7 @@ class Controls(commands.Cog):
         | None = None,
         etkin: bool = True,
     ):
+        """Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler."""
         access(i, True)
         s = module(i, "ticket")
         if dakika is not None:
@@ -232,6 +241,7 @@ class Controls(commands.Cog):
 
 
 def conditions(s, i):
+    """Çekilişe katılım için etiket, kıdem, mesaj ve ses koşullarını denetle."""
     raw = s.get(i.guild_id, f"rules:{i.message.id}")
     if not raw:
         return
@@ -251,6 +261,7 @@ def conditions(s, i):
 
 
 async def invite_rewards(cog, g):
+    """Davet hedeflerine ulaşan üyelerin ödülünü işle."""
     s = cog.s
     role = g.get_role(int(s.get(g.id, "invite_reward", 0)))
     goal = int(s.get(g.id, "goal", 0))

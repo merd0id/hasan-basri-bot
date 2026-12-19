@@ -1,3 +1,5 @@
+"""Kanal kilitleri ve toplu temizlik görevleri."""
+
 import time
 
 import discord
@@ -12,6 +14,7 @@ from database.store import Denied
 
 
 async def set_lock(channel, store, locked):
+    """Kanalın mesaj iznini değiştir veya eski değerini yükle."""
     guild = channel.guild
     key = f"lock:{channel.id}"
     previous = store.get(guild.id, key)
@@ -40,6 +43,7 @@ async def set_lock(channel, store, locked):
 
 
 def owner_channel(interaction):
+    """Kurucunun metin kanalında işlem yaptığını doğrula."""
     access(interaction, True)
     if not isinstance(interaction.channel, discord.TextChannel):
         raise Denied("Bir metin kanalında kullan.")
@@ -65,6 +69,7 @@ class Admin(commands.Cog):
         lobby: discord.VoiceChannel | None = None,
         disable_log: bool = False,
     ):
+        """Sunucu sahibi bot ayarlarını görüntüler veya değiştirir."""
         guild, _, _ = access(interaction, True)
         store = interaction.client.store
         if log and not usable(log, guild, store):
@@ -96,6 +101,7 @@ class Admin(commands.Cog):
         name="kilitle", description="Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."
     )
     async def lock(self, interaction):
+        """Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."""
         await set_lock(owner_channel(interaction), interaction.client.store, True)
         await audit_event(
             interaction.client,
@@ -109,6 +115,7 @@ class Admin(commands.Cog):
         name="kilitaç", description="Botun değiştirdiği mesaj iznini eski durumuna döndürür."
     )
     async def unlock(self, interaction):
+        """Botun değiştirdiği mesaj iznini eski durumuna döndürür."""
         await set_lock(owner_channel(interaction), interaction.client.store, False)
         await audit_event(
             interaction.client,
@@ -122,6 +129,7 @@ class Admin(commands.Cog):
     @ac.rename(seconds="saniye")
     @ac.describe(seconds="Kapatmak için sıfır gir.")
     async def slowmode(self, interaction, seconds: ac.Range[int, 0, 21600]):
+        """Metin kanalının mesaj aralığını ayarlar."""
         await owner_channel(interaction).edit(slowmode_delay=seconds)
         await audit_event(
             interaction.client,
@@ -132,10 +140,12 @@ class Admin(commands.Cog):
         await reply(interaction, "Yavaş mod", f"{seconds} saniye")
 
     def __init__(self):
+        """Kanal başına temizlik görevlerini ve yakın silmeleri bellekte izle."""
         self.cleanups = {}
         self.recent_deletions = {}
 
     def track_deleted(self, messages):
+        """Yakın zamanda silinen mesajları yinelenen logları ayırt etmek için izle."""
         now = time.monotonic()
         while self.recent_deletions:
             first = next(iter(self.recent_deletions))
@@ -156,6 +166,7 @@ class Admin(commands.Cog):
     async def purge(
         self, interaction, scope: str | None = None, count: ac.Range[int, 1, 50] | None = None
     ):
+        """Kapsama göre kanal geçmişini önizle ve iki onayla temizle."""
         verify(interaction)
         if scope is not None and count is not None:
             raise Denied("Kapsam ve adet seçeneklerinden yalnızca birini kullan.")
@@ -179,6 +190,7 @@ class Admin(commands.Cog):
         await self.start_cleanup(interaction, scope or str(count))
 
     async def start_cleanup(self, interaction, scope, from_menu=False):
+        """Kanal için temizlik görevini başlat."""
         cid = interaction.channel_id
         current = self.cleanups.get(cid)
         if current:
@@ -209,6 +221,7 @@ class Admin(commands.Cog):
     @ac.rename(enabled="etkin")
     @ac.describe(enabled="Açıkken sadece kurucu üye işlemi yapabilir.")
     async def emergency(self, interaction, enabled: bool):
+        """Bot üzerinden yeni üye onayını ve moderatör işlemlerini durdurur veya açar."""
         guild, _, _ = access(interaction, True)
         interaction.client.store.put(guild.id, "emergency", "1" if enabled else None)
         await audit_event(

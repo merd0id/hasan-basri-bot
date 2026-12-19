@@ -4,6 +4,7 @@ from database.store import Denied
 
 
 def install(db):
+    """İnceleme tablosunu oluştur."""
     db.executescript("""
     CREATE TABLE IF NOT EXISTS content_reviews(
       message INTEGER PRIMARY KEY, channel INTEGER NOT NULL, case_id INTEGER UNIQUE NOT NULL,
@@ -12,6 +13,7 @@ def install(db):
 
 
 def flag(db, gid, actor, uid, cid, mid, reason):
+    """Aynı mesajın iki kez işlenmesini önleyerek vaka aç."""
     with db:
         if db.execute("SELECT 1 FROM content_reviews WHERE message=?", (mid,)).fetchone():
             return None
@@ -26,6 +28,7 @@ def flag(db, gid, actor, uid, cid, mid, reason):
 
 
 def count(db, gid, uid):
+    """Üyenin tamamlanmış içerik ihlallerini say."""
     return db.execute(
         """SELECT count(*) FROM cases WHERE guild=? AND target=? AND action='content' AND status='completed'""",
         (gid, uid),
@@ -33,6 +36,7 @@ def count(db, gid, uid):
 
 
 def appeal(db, dm, uid, allowed):
+    """Vakayla bağlantılı itirazı kaydet."""
     with db:
         row = db.execute(
             """SELECT guild,id FROM cases JOIN content_reviews ON cases.id=case_id
@@ -46,6 +50,7 @@ def appeal(db, dm, uid, allowed):
 
 
 def decide(db, gid, uid, number, actor, decision):
+    """İnceleme sonucunu kaydet."""
     if uid == actor:
         raise Denied("Kendi kaydını inceleyemezsin.")
     with db:

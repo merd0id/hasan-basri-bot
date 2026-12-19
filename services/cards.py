@@ -1,3 +1,5 @@
+"""Pillow ile profil, seviye ve etkinlik kartları."""
+
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
@@ -7,6 +9,7 @@ from PIL import Image, ImageDraw, ImageFont
 from core.config import BOT_NAME
 from services.ranking import MONTHS, duration, level, level_progress, streak
 
+# Kartın koyu zemini, vurgu renkleri ve açık metin rengi. Tema bunları geçersiz kılabilir.
 INK = "#17152A"
 LIME = "#CAFF61"
 LILAC = "#B7ABFF"
@@ -16,6 +19,7 @@ CORAL = "#FF946C"
 
 @lru_cache(maxsize=40)
 def font(size, bold=True):
+    """Yazı tipini platforma göre seçip boyut ve kalınlıkla önbelleğe al."""
     for name in ("arialbd.ttf", "DejaVuSans-Bold.ttf") if bold else ("arial.ttf", "DejaVuSans.ttf"):
         for path in (Path("C:/Windows/Fonts"), Path("/usr/share/fonts/truetype/dejavu")):
             if (path / name).exists():
@@ -27,6 +31,10 @@ def font(size, bold=True):
 
 
 def render(name, score, rank, year=None, days=None, theme=None, colors=None):
+    """960 piksel genişlikte özet veya yıllık kart çiz.
+
+    year verilirse takvim için yüksekliği 540 pikselden 1280 piksele çıkar.
+    """
     colors = colors or {}
     ink, accent = {
         "kutup": ("#122C49", "#9AF9FF"),
@@ -41,6 +49,7 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
     draw = ImageDraw.Draw(image)
 
     def label(x, y, text, size, color=WHITE, width=850, bold=True):
+        """Uzun metni ayrılan genişliğe sığdırarak çiz."""
         text = str(text).replace("\n", " ")[:60]
         while size > 16 and draw.textlength(text, font=font(size, bold)) > width:
             size -= 2
@@ -122,6 +131,7 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
 
 
 def monthly_scores(days):
+    """Aylık puanları kart için derle."""
     messages = [0] * 12
     seconds = [0] * 12
     for day, score in days.items():
@@ -131,6 +141,7 @@ def monthly_scores(days):
 
 
 def birthday_card(name):
+    """Doğum günü görseli oluştur."""
     image = Image.new("RGB", (900, 320), INK)
     draw = ImageDraw.Draw(image)
     for index, color in enumerate([CORAL, LILAC, LIME]):
@@ -163,6 +174,7 @@ def wallet_card(coins, total, wins):
         d.ellipse((809 - r, 110 - r, 809 + r, 110 + r), outline="#493578", width=2)
 
     def label(pos, text, size, color=WHITE, width=490):
+        """Metni konumuna göre küçültüp çiz."""
         while size > 14 and d.textlength(text, font=font(size)) > width:
             size -= 2
         d.text(pos, text, font=font(size), anchor="lt", fill=color)
@@ -213,6 +225,7 @@ def wallet_card(coins, total, wins):
 
 
 def activity_chart(days, values, label):
+    """Etkinliği grafik olarak çiz."""
     image = Image.new("RGB", (1000, 490), INK)
     d = ImageDraw.Draw(image)
     peak = max(values)
@@ -257,7 +270,11 @@ def profile_card(
     bar_color=None,
     honor=None,
 ):
-    """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur."""
+    """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur.
+
+    xp toplam puandır. bar_color verilirse #RRGGBB biçiminde olmalıdır.
+    animated ile GIF, aksi durumda PNG içeren bir bellek tamponu döner.
+    """
     accent = {
         "kutup": "#94e8ff",
         "lav": "#ff7959",
@@ -324,6 +341,7 @@ def profile_card(
     pen.text((72, 163), f"Seviye {level(xp)}   ·   %{pct}", font=font(24), fill=WHITE, anchor="lm")
     pen.text((888, 163), f"{earned} / {required} XP", font=font(23), fill="#CAD0EA", anchor="rm")
     pen.rounded_rectangle((72, 191, 888, 211), 10, fill="#373B55")
+    # Çubuk x=72 ile x=888 arasında. Sıfır XP için sıfır genişlikte görsel üretme.
     width = 816 * earned // required
     if width:
         if bar_color:
@@ -334,6 +352,7 @@ def profile_card(
             brush.line(
                 (x, 0, x, 19), fill=tuple(int(c + (255 - c) * 0.42 * x / width) for c in rgb)
             )
+        # Dar dolgularda yarıçap genişliğin yarısını aşarsa uçlar çakışır.
         mask = Image.new("L", (width, 20))
         ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, 19), min(10, width // 2), fill=255)
         image.paste(bar, (72, 191), mask)

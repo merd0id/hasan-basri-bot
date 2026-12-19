@@ -1,3 +1,5 @@
+"""Hesap makinesi, QR kod ve döviz kurları."""
+
 import ast
 import asyncio
 import operator
@@ -32,11 +34,13 @@ ENDPOINTS = (
 
 
 def calculate(text):
+    """İfadeyi yalnızca izin verilen işlemlerle hesapla."""
     text = text.strip().replace(",", ".").replace("×", "*").replace("÷", "/")
     if not re.fullmatch(r"[0-9 .+*/%()-]{1,90}", text):
         raise Denied("Yalnızca sayı ve işlem işaretleri kullan.")
 
     def value(node):
+        """İfade ağacındaki bir düğümü değerlendir."""
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
             return Decimal(ast.get_source_segment(text, node))
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
@@ -60,6 +64,7 @@ def calculate(text):
 
 
 def qr_image(text):
+    """Metinden QR görseli üret."""
     out = BytesIO()
     qrcode.make(text).save(out, format="PNG")
     out.seek(0)
@@ -67,6 +72,7 @@ def qr_image(text):
 
 
 def rate_text(data):
+    """Kurları tarih bilgisiyle biçimlendir."""
     when = date.fromisoformat(data["date"])
     lines = []
     for name, key in (
@@ -88,6 +94,7 @@ def rate_text(data):
 
 class Utilities(commands.Cog):
     def __init__(self):
+        """Eşzamanlı kur isteklerinin tek veri çekimini paylaşması için kilit oluştur."""
         self.lock = asyncio.Lock()
         self.until = 0
         self.rates = None
@@ -95,6 +102,7 @@ class Utilities(commands.Cog):
     @ac.command(name="hesap", description="Ondalık sayılar ve parantezlerle işlem yapar.")
     @ac.describe(ifade="Örnek • (10,5 + 2) * 3")
     async def calculator(self, i, ifade: ac.Range[str, 1, 90]):
+        """Ondalık sayılar ve parantezlerle işlem yapar."""
         public(i)
         await reply(i, "Hesap makinesi", f"`{ifade}`\n**{calculate(ifade)}**")
 
@@ -102,6 +110,7 @@ class Utilities(commands.Cog):
     @ac.describe(metin="Kodlanacak metin veya bağlantı")
     @ac.checks.cooldown(2, 15)
     async def qr(self, i, metin: ac.Range[str, 1, 300]):
+        """Yazdığın metni QR kodlu bir PNG dosyasına dönüştürür."""
         public(i)
         if not i.app_permissions.attach_files:
             raise Denied("Botun Dosya Ekle izni gerekiyor.")
@@ -110,6 +119,7 @@ class Utilities(commands.Cog):
         await i.followup.send(file=discord.File(image, filename="qr.png"), ephemeral=True)
 
     async def fetch(self):
+        """Önbellek süresi dolduğunda kurları kilit altında yenile."""
         async with self.lock:
             if monotonic() >= self.until:
                 self.rates = None
@@ -139,6 +149,7 @@ class Utilities(commands.Cog):
         description="Dolar, euro, Bitcoin ve altın onsu için tarihli günlük TL değerleri.",
     )
     async def rates_card(self, i):
+        """Dolar, euro, Bitcoin ve altın onsu için tarihli günlük TL değerleri."""
         public(i)
         await i.response.defer(ephemeral=True)
         await reply(i, "Günlük kurlar", await self.fetch())

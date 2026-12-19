@@ -10,16 +10,19 @@ from services.ranking import Score, bounds, duration, placement, today
 
 
 def meter(value, goal):
+    """İlerlemeyi metin göstergesine çevir."""
     n = min(10, value * 10 // goal)
     return "▰" * n + "▱" * (10 - n)
 
 
 def pages(i, member, score, medals, coins):
+    """Üye verilerinden profil sekmelerini oluştur."""
     data = i.client.get_cog("Ranks").data
     gid = i.guild_id
     now = today()
 
     def period(key, anchor):
+        """Dönem verilerini hazırla."""
         rows = data.scores(gid, key, anchor)
         return next((s for s in rows if s.user == member.id), Score(member.id)), rows
 
@@ -29,6 +32,7 @@ def pages(i, member, score, medals, coins):
     result = []
 
     def page(label, color):
+        """Seçilen profil sayfasını oluştur."""
         card = discord.Embed(title=label, color=color, url=f"https://discord.com/users/{member.id}")
         card.set_author(name=member.display_name, icon_url=member.display_avatar.url)
         card.set_footer(text="Hasan Basri   ·   " + now.strftime("%d.%m.%Y"))
@@ -119,6 +123,7 @@ def pages(i, member, score, medals, coins):
 
 class ProfileView(discord.ui.View):
     def __init__(self, i, member, card, extra):
+        """Sekme seçimini komutu çağıran hesaba bağla."""
         super().__init__(timeout=300)
         self.owner = i.user.id
         self.add_item(
@@ -139,6 +144,7 @@ class ProfileView(discord.ui.View):
             )
 
             async def select(interaction, index=idx):
+                """Seçilen sekmeyle profil mesajını yenile."""
                 for j, tab in enumerate(self.tabs):
                     tab.style = (
                         discord.ButtonStyle.primary if index == j else discord.ButtonStyle.secondary
@@ -155,7 +161,9 @@ class ProfileView(discord.ui.View):
             self.add_item(button)
 
     async def interaction_check(self, i):
+        """Etkileşimi işleme almadan önce erişimi denetle."""
         return i.user.id == self.owner
 
     async def on_error(self, i, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)

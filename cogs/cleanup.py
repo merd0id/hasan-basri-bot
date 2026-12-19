@@ -36,6 +36,7 @@ WINDOWS = {
 
 
 def interval(end, scope):
+    """Kapsamdan (adet sınırı, başlangıç zamanı) üret. None o sınırı kaldırır."""
     if scope.isdecimal() and 1 <= int(scope) <= 50:
         return int(scope), None
     if scope == "all":
@@ -51,6 +52,7 @@ def interval(end, scope):
 
 
 def verify(i):
+    """Silme yetkilerini ve hedef kanalı denetle."""
     g, _, _ = access(i, True)
     ch = i.channel
     if not isinstance(ch, discord.TextChannel) or not policy_allows(i, "temizle"):
@@ -64,11 +66,13 @@ def verify(i):
 
 class ScopeMenu(discord.ui.View):
     def __init__(self, admin, owner):
+        """Temizliği başlatan kurucunun kapsam seçeneklerini hazırla."""
         super().__init__(timeout=120)
         self.admin = admin
         self.owner = owner
 
     async def on_error(self, i, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
     @discord.ui.select(
@@ -83,6 +87,7 @@ class ScopeMenu(discord.ui.View):
         ],
     )
     async def pick(self, i, select):
+        """Seçilen kapsamla önizlemeyi başlat."""
         if i.user.id != self.owner:
             raise Denied("Bu menü sana ait değil.")
         verify(i)
@@ -93,6 +98,7 @@ class ScopeMenu(discord.ui.View):
 
 class CleanupView(discord.ui.View):
     def __init__(self, job):
+        """Durdurma ve onay düğmelerini çalışan temizlik görevine bağla."""
         super().__init__(timeout=None)
         self.job = job
         if job.phase not in ("review", "confirm"):
@@ -103,6 +109,7 @@ class CleanupView(discord.ui.View):
             self.accept.style = discord.ButtonStyle.danger
 
     async def interaction_check(self, i):
+        """Etkileşimi işleme almadan önce erişimi denetle."""
         return (
             i.user.id == self.job.origin.user.id
             and i.channel_id == self.job.origin.channel_id
@@ -110,10 +117,12 @@ class CleanupView(discord.ui.View):
         )
 
     async def on_error(self, i, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
     @discord.ui.button(label="İncele ve devam et", style=discord.ButtonStyle.primary)
     async def accept(self, i, button):
+        """Geçerli onay adımını ilerlet."""
         verify(i)
         if self.job.view is not self or self.job.cancelled:
             return
@@ -125,6 +134,7 @@ class CleanupView(discord.ui.View):
 
     @discord.ui.button(label="Vazgeç")
     async def cancel(self, i, button):
+        """Bekleyen işlemi iptal et veya durdurma isteği ver."""
         self.job.cancelled = True
         self.job.approved.set()
         self.stop()
@@ -133,6 +143,7 @@ class CleanupView(discord.ui.View):
 
 class Cleanup:
     def __init__(self, i, scope):
+        """Temizlik kapsamını ve ilerleme sayaçlarını başlat."""
         self.origin = self.ui = i
         self.scope = scope
         self.label = SCOPES.get(scope, f"Son {scope} mesaj")
@@ -147,6 +158,7 @@ class Cleanup:
         self.started = time.monotonic()
 
     def card(self, title):
+        """Kapsam ve ilerleme bilgilerini karta yerleştir."""
         e = discord.Embed(
             title="🗑️  " + title,
             color={
@@ -189,6 +201,7 @@ class Cleanup:
         return e
 
     async def show(self, title, *, buttons=True):
+        """Temizlik ekranını güncelle."""
         if self.view:
             self.view.stop()
         self.title = title
@@ -198,6 +211,7 @@ class Cleanup:
         self.last = time.monotonic()
 
     async def progress(self):
+        """Silme sayaçlarını kullanıcıya yansıt."""
         if time.monotonic() - self.last < 5 or self.cancelled:
             return
         self.last = time.monotonic()
@@ -205,6 +219,7 @@ class Cleanup:
             await self.ui.edit_original_response(embed=self.card(self.title))
 
     async def scan(self, ids):
+        """Seçim anındaki geçmişi tara ve sabit mesajları koru."""
         async for m in self.origin.channel.history(
             limit=self.limit, before=self.end, after=self.start, oldest_first=False
         ):
@@ -219,6 +234,7 @@ class Cleanup:
             await self.progress()
 
     async def ask(self, phase, title):
+        """Silmeden önce kapsamı onaya sun."""
         self.phase = phase
         self.approved.clear()
         await self.show(title)
@@ -229,6 +245,7 @@ class Cleanup:
         return not self.cancelled
 
     async def delete(self, ids):
+        """Mesajları uygun silme yöntemiyle işle."""
         ch = self.origin.channel
         ids.seek(0)
         while not self.cancelled and (chunk := ids.read(800)):
@@ -261,11 +278,13 @@ class Cleanup:
 
     def track(self, messages):
         # Tek tek silinen eski mesajlar için yüzlerce ayrı kart yerine sonuç kaydı gönder.
+        """Silinen iletileri log tekrarı kontrolüne bildir."""
         admin = self.origin.client.get_cog("Admin")
         if admin:
             admin.track_deleted(messages)
 
     async def single(self, key):
+        """Bir mesajı tek başına sil."""
         try:
             m = await self.origin.channel.fetch_message(key)
             if m.pinned or not m.type.is_deletable():
@@ -283,6 +302,7 @@ class Cleanup:
             self.missing += 1
 
     async def run(self):
+        """Tarama, onay ve silme adımlarını yönet."""
         with SpooledTemporaryFile(max_size=1024 * 1024) as ids:
             await self.show("Geçmiş taranıyor")
             await self.scan(ids)

@@ -1,3 +1,5 @@
+"""XOX ve Sudoku kuralları."""
+
 import secrets
 
 from database.store import Denied
@@ -6,11 +8,13 @@ rng = secrets.SystemRandom()
 
 
 def xox(game, text):
+    """XOX hamlesini oyun tahtasına uygula."""
     n = 5 if game["kind"] == "xox5" else 3
     length = 4 if n == 5 else 3
     cells = game.setdefault("cells", [""] * (n * n))
 
     def wins(mark):
+        """Tahtada kazandıran dizilimi denetle."""
         for j in range(n * n):
             for dx, dy in ((1, 0), (0, 1), (1, 1), (-1, 1)):
                 if all(
@@ -53,14 +57,17 @@ def xox(game, text):
 
 
 def sudoku_start(difficulty):
+    """Sudoku başlangıç tablosunu oluştur."""
+
     def order():
+        """Üçlü blokları bozmadan satır veya sütun sırasını karıştır."""
         return [3 * b + i for b in rng.sample(range(3), 3) for i in rng.sample(range(3), 3)]
 
     digits = rng.sample("123456789", 9)
     rows, cols = order(), order()
     solved = [digits[(3 * r + r // 3 + c) % 9] for r in rows for c in cols]
     cells = solved.copy()
-    # Each deletion is a forced single when replayed in reverse.
+    # Silme sırası tersten izlendiğinde her boşluğun tek bir zorunlu cevabı vardır.
     missing = {"kolay": 24, "orta": 36, "zor": 48}[difficulty]
     for k in rng.sample(range(81), 81):
         r, c = divmod(k, 9)
@@ -78,6 +85,7 @@ def sudoku_start(difficulty):
 
 
 def sudoku(game, text):
+    """Sudoku hamlesini değerlendir."""
     cells = game["cells"]
     if text:
         pick = text.replace(" ", "")

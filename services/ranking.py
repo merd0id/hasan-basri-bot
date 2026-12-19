@@ -1,3 +1,5 @@
+"""Günlük puanlar, ses süresi ve seviye hesabı."""
+
 import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -23,10 +25,12 @@ METRICS = {"xp": "XP", "messages": "Puanlı mesaj", "seconds": "Ses süresi", "d
 
 
 def today():
+    """Botun yerel saat dilimindeki günü döndür."""
     return datetime.now(LOCAL).date()
 
 
 def bounds(period, anchor):
+    """Dönem ve referans tarihten sorgu aralığını hesapla."""
     if period == "day":
         return anchor, anchor + timedelta(days=1)
     if period == "week":
@@ -41,6 +45,7 @@ def bounds(period, anchor):
 
 
 def duration(seconds):
+    """Saniyeyi saat ve dakika metnine çevir."""
     return (
         f"{seconds // 3600} sa {seconds // 60 % 60} dk"
         if seconds >= 3600
@@ -49,6 +54,10 @@ def duration(seconds):
 
 
 def level(xp):
+    """Tam sayı kareköküyle toplam XP’den seviyeyi bul.
+
+    xp toplam puandır. Örneğin 99 XP için 1, 100 XP için 2 döner.
+    """
     return isqrt(xp // 100) + 1
 
 
@@ -60,6 +69,7 @@ def level_progress(xp):
 
 
 def streak(days):
+    """Aktif günlerdeki en uzun kesintisiz seriyi döndür."""
     best = current = 0
     last = None
     for day in sorted(days):
@@ -80,10 +90,12 @@ class Score:
 
     @property
     def xp(self):
+        """Mesaj, düzeltme, bonus ve ses puanlarını topla."""
         return self.messages * 10 + self.adjustment + self.bonus + self.seconds // 30
 
 
 def placement(scores, score, metric="xp"):
+    """Seçilen ölçüte göre sıralamadaki yeri hesapla."""
     value = getattr(score, metric)
     if not value:
         return "—"
@@ -92,6 +104,7 @@ def placement(scores, score, metric="xp"):
 
 class Ranking:
     def __init__(self, store):
+        """Günlük puan tablolarını hazırla ve etkin ses takibini başlat."""
         self.store = store
         self.db = store.db
         self.db.executescript("""
@@ -103,6 +116,7 @@ class Ranking:
         CREATE TABLE IF NOT EXISTS rank_last(
             guild INTEGER,user INTEGER,stamp INTEGER,message INTEGER,PRIMARY KEY(guild,user));
         """)
+        # CREATE TABLE eski tabloyu değiştirmez. Eksik sütunları veriyi koruyarak ekle.
         if "adjustment" not in {row[1] for row in self.db.execute("PRAGMA table_info(rank_daily)")}:
             with self.db:
                 self.db.execute(
@@ -116,6 +130,7 @@ class Ranking:
         self.active = {}
 
     def message(self, guild, user, message, now=None):
+        """Mesajın puan koşullarını denetleyip günlük sayacı güncelle."""
         now = int(time.time()) if now is None else now
         day = datetime.fromtimestamp(now, LOCAL).date().isoformat()
         with self.db:
@@ -134,9 +149,10 @@ class Ranking:
         return bool(changed)
 
     def update_voice(self, guild, users, now=None):
+        """Önceki ses örneğinden bu yana kazanılan süreyi işle."""
         now = int(time.time()) if now is None else now
         previous, participants = self.active.get(guild, (now, set()))
-        # Do not count an offline or suspended machine as a live voice session.
+        # Kesinti veya uyku süresini ses katılımına ekleme.
         if 0 < now - previous <= 60 and participants:
             with self.db:
                 while previous < now:
@@ -157,6 +173,7 @@ class Ranking:
         self.active[guild] = (now, set(users))
 
     def scores(self, guild, period="all", anchor=None):
+        """Sunucunun dönem puanlarını getir."""
         start, end = bounds(period, anchor or today())
         rows = self.db.execute(
             """SELECT user,sum(messages),sum(seconds),sum(messages>0 OR seconds>0),sum(adjustment),sum(bonus) FROM rank_daily
@@ -166,6 +183,7 @@ class Ranking:
         return [Score(*row) for row in rows]
 
     def calendar(self, guild, user, year):
+        """Üyenin yıl içindeki günlük etkinliklerini getir."""
         rows = self.db.execute(
             """SELECT day,messages,seconds,adjustment,bonus FROM rank_daily
           WHERE guild=? AND user=? AND day>=? AND day<? ORDER BY day""",

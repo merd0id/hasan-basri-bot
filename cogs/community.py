@@ -1,3 +1,5 @@
+"""Üye bilgileri ve topluluk komutları."""
+
 import asyncio
 import json
 import time
@@ -21,6 +23,7 @@ from services.ranking import Score, duration, level, level_progress, placement
 
 
 def public(interaction):
+    """İzin verilen sunucunun veri deposunu döndür."""
     if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
         raise Denied("Sunucu etkin değil.")
     return interaction.client.store
@@ -29,6 +32,7 @@ def public(interaction):
 class Community(commands.Cog):
     @ac.command(name="ping", description="Discord bağlantısının gecikmesini gösterir.")
     async def ping(self, interaction):
+        """Discord bağlantısının gecikmesini gösterir."""
         public(interaction)
         await reply(interaction, "Gecikme", f"{interaction.client.latency * 1000:.0f} ms")
 
@@ -36,6 +40,7 @@ class Community(commands.Cog):
         name="yardım", description="Yetkine uygun komutları ve kullanım örneklerini gösterir."
     )
     async def help_menu(self, interaction):
+        """Yetkine uygun komutları ve kullanım örneklerini gösterir."""
         public(interaction)
         view = HelpView(interaction)
         await interaction.response.send_message(
@@ -44,6 +49,7 @@ class Community(commands.Cog):
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
     async def info(self, interaction):
+        """Sürümü ve çalışma süresini gösterir."""
         public(interaction)
         await reply(
             interaction,
@@ -53,6 +59,7 @@ class Community(commands.Cog):
 
     @ac.command(name="sunucubilgi", description="Üye ve kanal sayısını gösterir.")
     async def server(self, interaction):
+        """Üye ve kanal sayısını gösterir."""
         public(interaction)
         guild = interaction.guild
         await reply(
@@ -68,6 +75,10 @@ class Community(commands.Cog):
     @ac.rename(member="üye")
     @ac.describe(member="Boş bırakırsan kendi profilin açılır")
     async def user_info(self, interaction, member: discord.Member | None = None):
+        """Üyenin profil kartını ve sekmelerini yalnızca sorgulayana gönder.
+
+        member boşsa interaction.user kullanılır. Discord yanıtı dışında değer dönmez.
+        """
         store = public(interaction)
         member = member or interaction.user
         status = store.get(interaction.guild_id, f"afk:{member.id}")
@@ -185,6 +196,7 @@ class Community(commands.Cog):
     @ac.rename(reason="sebep")
     @ac.describe(reason="Diğer üyelere gösterilecek durum")
     async def away(self, interaction, reason: ac.Range[str, 1, 100] | None = None):
+        """Uzakta durumunu kaydeder. Boş gönderirsen kaldırır."""
         public(interaction).put(interaction.guild_id, f"afk:{interaction.user.id}", reason)
         await reply(interaction, "Uzakta", reason or "Durum kaldırıldı.")
 
@@ -200,6 +212,7 @@ class Community(commands.Cog):
         size: ac.Range[int, 2, 25],
         mod: ac.Range[str, 1, 60] = "Serbest",
     ):
+        """30 dakika boyunca katılım düğmeli ekip ilanı açar."""
         public(interaction)
         await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod)
 
@@ -214,6 +227,7 @@ class Community(commands.Cog):
         first: ac.Range[str, 1, 55],
         second: ac.Range[str, 1, 55],
     ):
+        """İki seçenekli bir saatlik oylama başlatır."""
         public(interaction)
         poll = discord.Poll(question=question, duration=timedelta(hours=1))
         poll.add_answer(text=first)
@@ -228,6 +242,7 @@ class Community(commands.Cog):
     async def event(
         self, interaction, title: ac.Range[str, 1, 80], minutes: ac.Range[int, 1, 43200]
     ):
+        """Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur."""
         from datetime import UTC, datetime
 
         from cogs.board import Ballot
@@ -245,6 +260,7 @@ class Community(commands.Cog):
     @ac.rename(day="gün", month="ay")
     @ac.describe(day="Herkesin görebileceği gün", month="Ay numarası")
     async def birthday(self, interaction, day: int | None = None, month: int | None = None):
+        """Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir."""
         store = public(interaction)
         key = f"birthday:{interaction.user.id}"
         if day == month == 0:
@@ -276,6 +292,7 @@ class Community(commands.Cog):
         role="Özel kanal erişimi olmayan kozmetik rol", enabled="Üyeler bu rolü seçebilsin mi?"
     )
     async def allow_role(self, interaction, role: discord.Role, enabled: bool):
+        """Kurucu, üyelere sunulacak oyun veya renk rolünü seçer."""
         guild, _, roles = access(interaction, True)
         if enabled:
             self.validate(guild, role, roles)
@@ -284,6 +301,7 @@ class Community(commands.Cog):
 
     @staticmethod
     def validate(guild, role, roles):
+        """Rolün üyeye güvenle verilebildiğini doğrula."""
         safe_role(guild, role)
         if (
             not roles
@@ -301,6 +319,7 @@ class Community(commands.Cog):
     @ac.rename(role="rol")
     @ac.describe(role="Seçilecek oyun veya renk rolü")
     async def toggle(self, interaction, role: discord.Role):
+        """İzin verilen bir oyun veya renk rolünü alır ya da bırakır."""
         store = public(interaction)
         roles = store.roles(interaction.guild_id)
         if (

@@ -45,6 +45,7 @@ RNG = secrets.SystemRandom()
 
 
 def new_game(kind, difficulty="orta"):
+    """Seçilen oyun için ilk durumu oluştur."""
     state = {"kind": kind, "moves": [], "id": secrets.token_hex(8)}
     if kind == "sudoku":
         state.update(sudoku_start(difficulty))
@@ -59,6 +60,10 @@ def new_game(kind, difficulty="orta"):
 
 
 def move(state, text=""):
+    """Oyuncu seçimini mevcut duruma uygulayıp sonucu hesapla.
+
+    state oyun durumunu, text oyuncunun hamlesini taşır. Dönen ikilide metne eşlik eden None oyunun sürdüğünü, True galibiyeti, False yenilgiyi belirtir.
+    """
     kind = state["kind"]
     moves = state["moves"]
     if kind in ("xox", "xox5"):

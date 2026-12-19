@@ -10,6 +10,7 @@ from core.audit import audit_event
 
 
 def destinations(g):
+    """Yayın yapılabilecek metin kanallarını seç."""
     return [
         ch
         for ch in getattr(g, "text_channels", [])
@@ -18,6 +19,7 @@ def destinations(g):
 
 
 def drafts(store, g):
+    """Kayıtlı duyuruları listele."""
     raw = store.get(g.id, "greet")
     return {
         "channels": [[str(c.id), c.name] for c in destinations(g)],
@@ -33,6 +35,7 @@ def drafts(store, g):
 
 
 def schedule(store, g, action, data):
+    """Duyuruyu yayın zamanı ile kaydet."""
     db = store.db
     if action == "cancel":
         with db:
@@ -72,6 +75,7 @@ def schedule(store, g, action, data):
 
 
 async def publish_due(bot, g):
+    """Süresi gelen duyuruları hedef kanala ilet."""
     db = bot.store.db
     # Aynı duyuruyu iki kez göndermemek için işlenmeden önce kuyruktan al.
     with db:

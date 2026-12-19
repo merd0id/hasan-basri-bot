@@ -1,3 +1,5 @@
+"""Moderasyon işlemlerinin yetki, onay ve sonuç takibi."""
+
 from datetime import timedelta
 
 import discord
@@ -31,6 +33,7 @@ STATUS_LABELS = {
 
 
 async def perform(interaction, member, action, reason, minutes=None):
+    """Yetki ve hedefi denetle, vakayı açıp Discord işleminin sonucunu kaydet."""
     guild, owner, roles = access(interaction)
     if not roles:
         raise Denied("Önce /kurulum çalıştır.")

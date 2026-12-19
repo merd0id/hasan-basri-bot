@@ -14,6 +14,7 @@ from database.store import Denied
 
 
 def change(s, uid, action):
+    """İlanın katılım durumunu değiştir."""
     roster = s["players"]
     ready = s["ready"]
     if action == "join":
@@ -38,6 +39,7 @@ def change(s, uid, action):
 
 
 def card(s, closed=False):
+    """Oyuncuları ve hazır durumunu kartta göster."""
     n = s["size"]
     team = s["players"][:n]
     full = len(s["ready"]) == n
@@ -77,6 +79,7 @@ def card(s, closed=False):
 
 
 async def room_for(i, s):
+    """İlana bağlı takım odasını yönet."""
     store = module(i, "room")
     g = i.guild
     roles = store.roles(g.id)
@@ -113,6 +116,7 @@ async def room_for(i, s):
 
 class LobbyView(View):
     def __init__(self, timeout=None):
+        """Zaman aşımı verilmezse kalıcı ilan düğmelerini kullan."""
         super().__init__(timeout=timeout)
         for key, label, style in (
             ("join", "Katıl", 3),
@@ -125,12 +129,14 @@ class LobbyView(View):
             )
 
             async def handle(i, action=key):
+                """Üyenin ilan üzerindeki işlemini uygula."""
                 await self.press(i, action)
 
             b.callback = handle
             self.add_item(b)
 
     async def press(self, i, action):
+        """Düğme seçimini ilan işleyicisine ilet."""
         if i.guild_id not in i.client.allowed or not policy_allows(i, "oyuncuara"):
             raise Denied("Bu kanalda ekip işlemi yapamazsın.")
         await i.response.defer()
@@ -169,14 +175,17 @@ class LobbyView(View):
 
 class Lobbies(commands.Cog):
     def __init__(self, bot):
+        """Oyun ilanı yönetimini bota bağla."""
         self.bot = bot
         self.lock = asyncio.Lock()
 
     async def cog_load(self):
+        """Kalıcı ilan kontrollerini yükle."""
         self.bot.add_view(LobbyView())
 
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
+        """Mesajı silinen ilanı temizle."""
         if payload.guild_id in self.bot.allowed:
             with self.bot.store.db:
                 self.bot.store.db.execute(
@@ -186,14 +195,17 @@ class Lobbies(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """Bağlantı sonrası ilan takibini başlat."""
         if not self.cleanup.is_running():
             self.cleanup.start()
 
     def cog_unload(self):
+        """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.cleanup.cancel()
 
     @tasks.loop(seconds=60)
     async def cleanup(self):
+        """Ömrü biten ilanları temizle."""
         db = self.bot.store.db
         async with self.lock:
             rows = db.execute(
@@ -212,6 +224,7 @@ class Lobbies(commands.Cog):
                     continue
 
     async def publish(self, i, game, size, mode):
+        """İlanı Discord kanalında yayınla."""
         db = self.bot.store.db
         async with self.lock:
             if db.execute(

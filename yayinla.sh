@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+# --stage testleri ve aktarımı yapar, sudo ile kurulumu VPS kullanıcısına bırakır.
 stage_only=0
 if [[ ${1:-} == --stage ]]; then
     stage_only=1
@@ -18,6 +19,7 @@ bash kontrol.sh
   exit 1
 }
 git push origin "$sha:refs/heads/main"
+# Çalışma dizinini değil, test edilen commit içindeki seçili yolları aktar.
 git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.lock tests |
     ssh -o StrictHostKeyChecking=yes -- "$host" "bash -ec '
         umask 077

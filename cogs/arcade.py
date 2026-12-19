@@ -26,6 +26,7 @@ from services.ranking import today
 
 class GameControls(View):
     def __init__(self, user, state):
+        """Hamleleri oyuncuya ve gösterilen oyun durumuna bağla."""
         super().__init__(timeout=900)
         self.actor = user
         self.snapshot = state
@@ -59,12 +60,14 @@ class GameControls(View):
             )
 
             async def press(i, pick=text):
+                """Düğme seçimini oyun hamlesine dönüştür."""
                 await self.play_move(i, pick)
 
             button.callback = press
             self.add_item(button)
 
     async def play_move(self, i, pick):
+        """Hamleyi uygula ve sonucu ekrana aktar."""
         db = module(i, "games").db
         row = db.execute(
             "SELECT state FROM games WHERE guild=? AND user=? AND expires>unixepoch()",
@@ -78,6 +81,7 @@ class GameControls(View):
 
 
 def game_view(db, i):
+    """Oyun durumuna uygun kontrolleri oluştur."""
     row = db.execute(
         "SELECT state FROM games WHERE guild=? AND user=?", (i.guild_id, i.user.id)
     ).fetchone()
@@ -88,6 +92,7 @@ DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
 
 
 def game_card(turn, coins):
+    """Hamle sonucunu Discord kartına dönüştür."""
     status, color = "Sıra sende", 0x9574FA
     if turn.won is not None:
         status, color = (
@@ -104,6 +109,7 @@ def game_card(turn, coins):
 
 
 async def show_game(i, db, turn, *, update=False):
+    """Kart ve kontrolleri birlikte göster."""
     coins = balance(db, i.guild_id, i.user.id)[0]
     card = game_card(turn, coins)
     view = game_view(db, i) if turn.won is None else None
@@ -115,7 +121,7 @@ async def show_game(i, db, turn, *, update=False):
             await i.response.send_message(embed=card, view=view, ephemeral=True)
         return
 
-    # The transaction is already complete. Never replay it on a failed upload.
+    # Ödeme tamamlandı. Dosya yüklenemezse oyunu veya ödemeyi tekrarlama.
     if update:
         await i.response.defer()
     else:
@@ -124,7 +130,10 @@ async def show_game(i, db, turn, *, update=False):
 
 
 async def roll_animation(i, face, card, second=None, coin=None):
+    """Zar sonucuna geçmeden önce ara kareleri göster."""
+
     async def frame(embed, extension):
+        """Bir animasyon karesini hazırla."""
         with ExitStack() as stack:
             files = []
             embeds = [embed]
@@ -150,7 +159,7 @@ async def roll_animation(i, face, card, second=None, coin=None):
         if coin:
             rolling = discord.Embed(title="🪙  Basri Coin havada…", color=0xF3B64A)
         await frame(rolling, "gif")
-        # Update only text so the client keeps the same GIF, even on slow links.
+        # Yavaş bağlantılarda GIF yeniden yüklenmesin diye yalnızca metni düzenle.
         await asyncio.sleep(1.35)
         await i.edit_original_response(
             content="🪙 Para düşüyor…" if coin else "·   ·   🎲   ·   ·    Zar yavaşlıyor…"
@@ -171,6 +180,7 @@ class Arcade(commands.Cog):
         description="Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur.",
     )
     async def wallet(self, i):
+        """Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur."""
         db = module(i, "games").db
         coins, total, wins = balance(db, i.guild_id, i.user.id)
         deadline = daily_deadline(db, i.guild_id, i.user.id)
@@ -211,6 +221,7 @@ class Arcade(commands.Cog):
 
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
+        """Her 24 saatte bir 50 Basri Coin al."""
         try:
             coins, *_ = balance(module(i, "games").db, i.guild_id, i.user.id, True)
         except DailyCooldown as wait:
@@ -231,6 +242,7 @@ class Arcade(commands.Cog):
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")
     @ac.describe(üye="İşlem yapılacak sunucu üyesi", miktar="Gönderilecek Basri Coin miktarı")
     async def send(self, i, üye: discord.Member, miktar: ac.Range[int, 1, 100000]):
+        """Sunucudaki başka bir üyeye Basri Coin gönderir."""
         if üye.bot:
             raise Denied("Bir kullanıcı seç.")
         transfer(module(i, "games").db, i.guild_id, i.user.id, üye.id, miktar)
@@ -239,6 +251,7 @@ class Arcade(commands.Cog):
     @ac.command(name="zenginler", description="Sunucunun en yüksek on bakiyesini gösterir.")
     @ac.describe(dönem="Toplam varlık veya son 7 ve 30 günün brüt kazancı")
     async def top(self, i, dönem: Literal["toplam", "hafta", "ay"] = "toplam"):
+        """Sunucunun en yüksek on bakiyesini gösterir."""
         db = module(i, "games").db
         if dönem == "toplam":
             rows = db.execute(
@@ -293,6 +306,7 @@ class Arcade(commands.Cog):
         toplam: ac.Range[int, 2, 12] | None = None,
         zorluk: Literal["kolay", "orta", "zor"] | None = None,
     ):
+        """Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç."""
         db = module(i, "games").db
         if tür == "zar" and tahmin not in ("tek", "çift"):
             raise Denied(
@@ -322,12 +336,14 @@ class Arcade(commands.Cog):
     )
     @ac.describe(seçim="Kare numarası, harf, kelime veya oyun seçimi")
     async def step(self, i, seçim: ac.Range[str, 1, 30] | None = None):
+        """Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."""
         text = (seçim or "").strip().replace("I", "ı").replace("İ", "i").lower()
         db = module(i, "games").db
         await show_game(i, db, play(db, i.guild_id, i.user.id, text=text))
 
     @ac.command(name="çalış", description="Saatte bir 15 Basri Coin kazan.")
     async def work(self, i):
+        """Saatte bir 15 Basri Coin kazan."""
         store = module(i, "games")
         key = f"work:{i.user.id}"
         with store.db:
@@ -343,6 +359,7 @@ class Arcade(commands.Cog):
 
     @ac.command(name="market", description="Kart temalarını ve fiyatlarını gösterir.")
     async def shop(self, i):
+        """Kart temalarını ve fiyatlarını gösterir."""
         db = module(i, "games").db
         catalog, sale = prices(today())
         owned = {
@@ -372,6 +389,7 @@ class Arcade(commands.Cog):
     async def buy(
         self, i, tema: Literal["kutup", "lav", "galaksi"], alıcı: discord.Member | None = None
     ):
+        """Kendine veya başka bir üyeye marketten kart teması al."""
         db = module(i, "games").db
         price = prices(today())[0][tema]
         target = alıcı or i.user
@@ -394,6 +412,7 @@ class Arcade(commands.Cog):
         name="envanter", description="Sahip olduğun temaları ve son on bakiye işlemini görüntüler."
     )
     async def inventory(self, i):
+        """Sahip olduğun temaları ve son on bakiye işlemini görüntüler."""
         db = module(i, "games").db
         args = (i.guild_id, i.user.id)
         items = ", ".join(
@@ -413,6 +432,7 @@ class Arcade(commands.Cog):
         name="görev", description="Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."
     )
     async def quest(self, i):
+        """Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."""
         db = module(i, "games").db
         gid, uid = i.guild_id, i.user.id
         with db:

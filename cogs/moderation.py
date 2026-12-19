@@ -1,3 +1,5 @@
+"""Moderasyon komutlarını yetki ve vaka hizmetlerine bağlar."""
+
 from typing import Literal
 
 import discord
@@ -26,6 +28,7 @@ class Moderation(commands.Cog):
     async def setup(
         self, interaction: discord.Interaction, moderator: discord.Role, member: discord.Role
     ):
+        """Sunucu sahibi moderatör ve onaylı üye rollerini belirler."""
         guild, _, _ = access(interaction, True)
         configure_roles(guild, interaction.client.store, moderator, member)
         await reply(interaction, "Roller kaydedildi", f"{moderator.mention}  ·  {member.mention}")
@@ -34,6 +37,7 @@ class Moderation(commands.Cog):
     @ac.rename(member="üye")
     @ac.describe(member="Onaylanacak üye")
     async def approve(self, interaction: discord.Interaction, member: discord.Member):
+        """Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir."""
         if interaction.guild_id and interaction.client.store.get(
             interaction.guild_id, "registration"
         ):
@@ -47,6 +51,7 @@ class Moderation(commands.Cog):
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Uyarılacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
     async def warn(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
+        """Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener."""
         await perform(interaction, member, "warn", reason)
 
     @ac.command(
@@ -66,6 +71,7 @@ class Moderation(commands.Cog):
         minutes: ac.Range[int, 1, 10080],
         reason: Reason,
     ):
+        """Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir."""
         access(interaction)
         if minutes > 1440 and (
             minutes != 10080
@@ -82,12 +88,14 @@ class Moderation(commands.Cog):
         member="Sunucudan çıkarılacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)"
     )
     async def kick(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
+        """Üyeyi sunucudan çıkarır."""
         await perform(interaction, member, "kick", reason)
 
     @ac.command(name="yasakla", description="Üyeyi mesajlarını silmeden yasaklar.")
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Yasaklanacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
     async def ban(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
+        """Üyeyi mesajlarını silmeden yasaklar."""
         await perform(interaction, member, "ban", reason)
 
     @ac.command(
@@ -97,6 +105,7 @@ class Moderation(commands.Cog):
     @ac.rename(member_id="üye_kimliği")
     @ac.describe(member_id="Geçmişi gösterilecek kişinin Discord kullanıcı kimliği")
     async def history(self, interaction: discord.Interaction, member_id: str | None = None):
+        """Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir."""
         guild, _, _ = access(interaction)
         if member_id and (
             not member_id.isdecimal() or len(member_id) > 19 or int(member_id) >= 2**63
@@ -121,6 +130,7 @@ class Moderation(commands.Cog):
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Kısıtlaması kaldırılacak üye", reason="İşlemin gerekçesi")
     async def untimeout(self, interaction, member: discord.Member, reason: Reason):
+        """Üyenin iletişim kısıtlamasını kaldırır."""
         await perform(interaction, member, "untimeout", reason)
 
     @ac.command(
@@ -130,12 +140,14 @@ class Moderation(commands.Cog):
     @ac.rename(member="üye", reason="not")
     @ac.describe(member="Hakkında not yazılacak üye", reason="Yetkili notu")
     async def note(self, interaction, member: discord.Member, reason: Reason):
+        """Üyenin siciline sadece yetkililerin görebileceği bir not ekler."""
         await perform(interaction, member, "note", reason)
 
     @ac.command(name="yasakkaldır", description="Sunucu sahibi bir kullanıcının yasağını kaldırır.")
     @ac.rename(member_id="üye_kimliği", reason="sebep")
     @ac.describe(member_id="Yasaklanan kişinin sayısal kimliği", reason="İşlemin gerekçesi")
     async def unban(self, interaction, member_id: ac.Range[str, 16, 19], reason: Reason):
+        """Sunucu sahibi bir kullanıcının yasağını kaldırır."""
         guild, _, _ = access(interaction, True)
         if not member_id.isdecimal() or not 0 < int(member_id) < 2**63:
             raise Denied("Geçerli bir kimlik gir.")
@@ -163,6 +175,7 @@ class Moderation(commands.Cog):
     @ac.rename(case="işlem")
     @ac.describe(case="Uyarının işlem numarası")
     async def revoke(self, interaction, case: ac.Range[int, 1]):
+        """Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder."""
         guild, _, _ = access(interaction, True)
         interaction.client.store.revoke(guild.id, interaction.user.id, case)
         await audit_event(
@@ -184,6 +197,7 @@ class Moderation(commands.Cog):
         vaka: ac.Range[int, 1] | None = None,
         karar: Literal["doğrula", "iptal", "itirazı-reddet"] | None = None,
     ):
+        """Üye için son sekiz işlem ve gerekçelerini gösterir."""
         if vaka or karar:
             return await review(interaction, member, vaka, karar)
         await self.history.callback(self, interaction, str(member.id))
@@ -192,6 +206,7 @@ class Moderation(commands.Cog):
         name="cezalar", description="Bot kayıtlarına göre devam eden son 20 cezayı gösterir."
     )
     async def penalties(self, interaction):
+        """Bot kayıtlarına göre devam eden son 20 cezayı gösterir."""
         guild, _, _ = access(interaction)
         rows = interaction.client.store.penalties(guild.id)
         await reply(

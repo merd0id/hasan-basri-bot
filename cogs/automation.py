@@ -1,3 +1,5 @@
+"""Zamanlanmış sunucu işleri ve üyelik ödülleri."""
+
 import asyncio
 import json
 import logging
@@ -33,6 +35,10 @@ logger = logging.getLogger(__name__)
 
 def active_title(g):
     # Üye listesi eksikken kanal adını düşük bir sayıyla değiştirme.
+    """Tüm üyeler yüklenince botlar dahil aktif ve toplam sayıyı biçimlendir.
+
+    g bir Discord sunucusudur. Üye önbelleği eksikse None döner.
+    """
     if not g.chunked:
         return None
     members = g.members
@@ -44,12 +50,14 @@ def active_title(g):
 
 
 def validate(store, g, role):
+    """Panel rolünün güvenli ve bot rolünün altında olduğunu doğrula."""
     Community.validate(g, role, store.roles(g.id))
     if role >= g.me.top_role:
         raise Denied("Botun rolü seçtiğin rolden yukarıda olmalı.")
 
 
 def tagged(member, tag):
+    """Kozmetik rol için kullanıcı adındaki etiketi ara."""
     return bool(tag and not member.bot and tag.casefold() in member.name.casefold())
 
 
@@ -68,12 +76,14 @@ def tag_matches(member, gid):
 
 class Roles(View):
     def __init__(self):
+        """Kalıcı rol seçim menüsünü hazırla."""
         super().__init__(timeout=None)
 
     @discord.ui.select(
         cls=discord.ui.RoleSelect, placeholder="Oyun veya renk rolünü seç", custom_id="hb:roles"
     )
     async def pick(self, i, select):
+        """Panelde hâlâ etkin olan rolü üyenin seçimine göre güncelle."""
         store = module(i, "roles")
         role = select.values[0]
         if store.get(i.guild_id, f"role:{role.id}") != "1":
@@ -83,6 +93,7 @@ class Roles(View):
 
 class Automation(commands.Cog):
     def __init__(self, bot):
+        """Dönemsel işlemler için bot ve veri deposunu bağla."""
         self.bot = bot
         self.s = bot.store
         self.db = self.s.db
@@ -90,10 +101,12 @@ class Automation(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """Bağlantı hazır olduğunda otomasyon döngüsünü başlat."""
         if not self.tick.is_running():
             self.tick.start()
 
     def bonuses_enabled(self, g):
+        """Etiket ödülü için gereken modülleri birlikte denetle."""
         return (
             g.id in self.bot.allowed
             and self.bot.intents.members
@@ -101,21 +114,25 @@ class Automation(commands.Cog):
         )
 
     def grant(self, g, member):
+        """Üyenin uygun olduğu ödülleri tek seferlik ödeme katmanına ilet."""
         if kinds := tag_matches(member, g.id):
             award_tags(self.db, g.id, member.id, kinds)
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
+        """Üye katıldığında etiket ve isim ödüllerini denetle."""
         if self.bonuses_enabled(member.guild):
             self.grant(member.guild, member)
 
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
+        """Sunucuya özgü üye değişikliklerinde ödül koşullarını yeniden denetle."""
         if before.nick != after.nick and self.bonuses_enabled(after.guild):
             self.grant(after.guild, after)
 
     @commands.Cog.listener()
     async def on_user_update(self, before, after):
+        """Hesap değişikliğinde ortak sunuculardaki üyelikleri denetle."""
         if after.bot:
             return
         for g in self.bot.guilds:
@@ -123,6 +140,7 @@ class Automation(commands.Cog):
                 self.grant(g, member)
 
     def cog_unload(self):
+        """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.tick.cancel()
 
     @ac.command(
@@ -130,6 +148,7 @@ class Automation(commands.Cog):
         description="İzin verilen oyun ve renk rolleri için kalıcı seçim menüsü gönderir.",
     )
     async def panel(self, i):
+        """İzin verilen oyun ve renk rolleri için kalıcı seçim menüsü gönderir."""
         access(i, True)
         rows = module(i, "roles").db.execute(
             "SELECT key FROM preferences WHERE guild=? AND key LIKE 'role:%' AND value='1'",
@@ -150,6 +169,7 @@ class Automation(commands.Cog):
     )
     @ac.describe(rol="İlgili sunucu rolü")
     async def info(self, i, rol: discord.Role):
+        """Rolün rengini, kimliğini, üye sayısını ve yetkilerini gösterir."""
         module(i, "roles")
         perms = ", ".join(p for p, v in rol.permissions if v)
         await reply(
@@ -178,6 +198,7 @@ class Automation(commands.Cog):
         dakika: ac.Range[int, 1, 43200] | None = None,
         adet: ac.Range[int, 1, 50] = 1,
     ):
+        """Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye."""
         g, _, roles = access(i, True)
         validate(module(i, "roles"), g, rol)
         if işlem in ("rastgele", "toplu"):
@@ -248,6 +269,7 @@ class Automation(commands.Cog):
         limit: ac.Range[int, 0, 99] | None = None,
         devret: discord.Member | None = None,
     ):
+        """Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir."""
         s = module(i, "room")
         room = i.user.voice and i.user.voice.channel
         if not room or s.get(i.guild_id, f"room:{room.id}") != str(i.user.id):
@@ -273,6 +295,7 @@ class Automation(commands.Cog):
     async def tag(
         self, i, metin: ac.Range[str, 2, 20] | None = None, rol: discord.Role | None = None
     ):
+        """Kullanıcı adında belirli metin olanlara kozmetik rol verir. Boş göndererek kapat."""
         g, _, _ = access(i, True)
         if metin:
             validate(self.s, g, rol)
@@ -285,6 +308,7 @@ class Automation(commands.Cog):
     @ac.command(name="taglılar", description="Tag kullanan üyeleri sayfa halinde listeler.")
     @ac.describe(sayfa="Birden başlayan sayfa numarası")
     async def tag_list(self, i, sayfa: ac.Range[int, 1, 10000] = 1):
+        """Tag kullanan üyeleri sayfa halinde listeler."""
         tag = module(i, "tag").get(i.guild_id, "tag")
         names = [m.mention for m in i.guild.members if tagged(m, tag)]
         await reply(
@@ -304,6 +328,7 @@ class Automation(commands.Cog):
         rol: discord.Role | None = None,
         mesaj: ac.Range[str, 1, 300] = "İyi ki doğdun {üye}! 🎂",
     ):
+        """Kutlama kanalı ve geçici rol ayarlar. Kanal vermeden kapat."""
         g, _, _ = access(i, True)
         if rol:
             validate(self.s, g, rol)
@@ -316,6 +341,7 @@ class Automation(commands.Cog):
 
     @ac.command(name="takvim", description="Yaklaşan 15 doğum gününü gösterir.")
     async def calendar(self, i):
+        """Yaklaşan 15 doğum gününü gösterir."""
         today = datetime.now(LOCAL).date()
         rows = module(i, "birthday").db.execute(
             "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'birthday:%'",
@@ -355,6 +381,7 @@ class Automation(commands.Cog):
         ],
         rol: discord.Role | None = None,
     ):
+        """Otomatik adlandırılacak ses kanalını seç. Kaldır ile güncellemeyi durdur."""
         access(i, True)
         if (
             tür in ("çevrimiçi", "meşgul", "boşta", "aktif", "aktif-toplam")
@@ -398,6 +425,7 @@ class Automation(commands.Cog):
         sıra: str | None = None,
         çerçeve: Literal["yok", "altın", "buz", "neon"] | None = None,
     ):
+        """Seviye kartının renk temasını seçer."""
         colors = {}
         for key, value in (("xp", xp), ("bar", çubuk), ("rank", sıra)):
             if value is not None:
@@ -456,6 +484,7 @@ class Automation(commands.Cog):
         ölçüt: Literal["seviye", "mesaj", "dakika", "boost", "sezon"],
         eşik: ac.Range[int, 0, 1000000],
     ):
+        """Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır."""
         g, _, _ = access(i, True)
         if eşik:
             validate(self.s, g, rol)
@@ -465,6 +494,7 @@ class Automation(commands.Cog):
         await reply(i, "Otomatik rol", f"{rol.mention} • {ölçüt} • {eşik}")
 
     async def expire(self, g):
+        """Süresi dolan geçici rolleri kaldır."""
         for uid, rid in self.db.execute(
             "SELECT user,role FROM timed_roles WHERE guild=? AND expires<=unixepoch()", (g.id,)
         ).fetchall():
@@ -488,6 +518,7 @@ class Automation(commands.Cog):
                 )
 
     async def active_counter(self, g):
+        """Aktif üye kanalını güncelle."""
         if not enabled(self.s, g.id, "counter") or not self.bot.intents.presences:
             return
         raw = os.getenv("ACTIVE_MEMBER_CHANNEL", "")
@@ -514,6 +545,7 @@ class Automation(commands.Cog):
                 await channel.edit(name=title, reason="Aktif üye sayacı")
 
     async def counters(self, g):
+        """Yapılandırılmış sayaçları yenile."""
         if not enabled(self.s, g.id, "counter"):
             return
         rows = self.db.execute(
@@ -548,6 +580,7 @@ class Automation(commands.Cog):
                 await channel.edit(name=title)
 
     async def sync_role(self, g, m, role, key, wanted):
+        """Üyenin rolünü istenen durumla eşitle."""
         prior = int(self.s.get(g.id, key, 0))
         if prior and (not wanted or not role or prior != role.id):
             old = g.get_role(prior)
@@ -563,15 +596,19 @@ class Automation(commands.Cog):
             await audit_event(self.bot, g, f"Otomatik rol verildi • {m.id} • {role.id}", "role")
 
     async def invites(self, g):
+        """Davet ödüllerini işle."""
         await invite_rewards(self, g)
 
     async def sample(self, g):
+        """Panel için sunucu sağlık ölçümü kaydet."""
         record_health(self.bot, g)
 
     async def announce(self, g):
+        """Zamanı gelen duyuruları yayınla."""
         await publish_due(self.bot, g)
 
     async def digest(self, g):
+        """Açık sunucularda pazartesi raporunu hazırla."""
         if self.s.get(g.id, "weekly_report") != "1":
             return
         now = datetime.now(LOCAL)
@@ -599,6 +636,7 @@ class Automation(commands.Cog):
             self.s.put(g.id, "report_sent", day)
 
     async def storage(self, g):
+        """Disk doluluğunu denetle."""
         disk = shutil.disk_usage(
             self.bot.stop_file.parent if hasattr(self.bot, "stop_file") else "."
         )
@@ -612,6 +650,7 @@ class Automation(commands.Cog):
             self.s.put(g.id, "disk_alert", threshold)
 
     async def coins(self, g):
+        """Günlük etkinlikten doğan ödemeleri işle."""
         if not enabled(self.s, g.id, "games"):
             return
         day = datetime.now(LOCAL).date().isoformat()
@@ -623,6 +662,7 @@ class Automation(commands.Cog):
                 activity_reward(self.db, g.id, uid, day, xp)
 
     async def members(self, g):
+        """Mevcut üyeleri ödül ve rol koşulları için tara."""
         if not self.bot.intents.members:
             return
         # İlk açılışta mevcut üyeleri de tara. Kozmetik rol yapılandırması zorunlu değil.
@@ -717,6 +757,7 @@ class Automation(commands.Cog):
 
     @tasks.loop(minutes=1)
     async def tick(self):
+        """Sunucu başına dönemsel görevleri çalıştır."""
         if not self.bot.is_ready():
             return
         if self.tick.current_loop % 60 == 0:

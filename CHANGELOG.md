@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v3.3.0
+
+- Bot koduna Türkçe işlev açıklamaları, web paneline bakım notları eklendi.
+- Geliştirme örnekleri, mimari şema ve SQLite veri sözlüğü eklendi. Komutlar ve ödül kuralları aynı kaldı.
+
 ## v3.2.0
 
 - Discord sunucu etiketi ve ∮ simgesi için birbirinden bağımsız tek seferlik ödüller eklendi. Mevcut üyeler de otomatik taranır.

@@ -1,3 +1,5 @@
+"""Canlı veritabanının tutarlı yedeğini alma."""
+
 import fcntl
 import re
 import shutil
@@ -10,6 +12,7 @@ GIB = 1024**3
 
 
 def prune(destination, newest, budget=2 * GIB):
+    """Yaş ve boyut sınırına göre eski yedekleri temizle."""
     used = newest.stat().st_size
     cutoff = time.time() - 30 * 86400
     others = sorted(
@@ -33,6 +36,7 @@ def prune(destination, newest, budget=2 * GIB):
 
 
 def backup(source, destination):
+    """Eşzamanlı yedeklemeyi kilitle önleyip kopyayı doğrula."""
     with (destination / ".backup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         target = destination / f"bot-{time.time_ns()}.sqlite3"

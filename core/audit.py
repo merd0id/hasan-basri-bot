@@ -1,3 +1,5 @@
+"""Log kartları ve kategoriye göre kanal yönlendirme."""
+
 import logging
 
 import discord
@@ -52,6 +54,7 @@ def missing_routes(bot, guild):
 
 
 def usable(channel, guild, store):
+    """Kanalın log için kullanılabilirliğini denetle."""
     if not isinstance(channel, discord.TextChannel) or channel.guild.id != guild.id or not guild.me:
         return False
     perms = channel.permissions_for(guild.me)
@@ -78,6 +81,7 @@ def usable(channel, guild, store):
 
 
 def destination(bot, guild, kind):
+    """Kayıt türüne göre hedef kanalı seç."""
     value = bot.store.get(guild.id, f"log:{kind}")
     if value is None:
         value = bot.store.get(guild.id, "log")
@@ -92,6 +96,7 @@ def destination(bot, guild, kind):
 
 
 def profile(user_id):
+    """Kimlik varsa profil bağlantısı oluştur, yoksa belirsizliği göster."""
     if not user_id:
         return "Belirlenemedi"
     return f"<@{user_id}>\n[Profili aç](https://discord.com/users/{user_id})"
@@ -109,6 +114,7 @@ async def audit_event(
     color=None,
     url=None,
 ):
+    """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
         return
     channel, _ = destination(bot, guild, kind)
@@ -144,6 +150,7 @@ async def audit_event(
 
 
 def dashboard(bot, guild, kind=None):
+    """Log ayarlarını özetleyen kartı hazırla."""
     store = bot.store
     lines = []
     for key, (icon, label, _, _) in ROUTES.items():
@@ -179,6 +186,7 @@ def dashboard(bot, guild, kind=None):
 
 class SettingsView(discord.ui.View):
     def __init__(self, kind=None):
+        """Seçili log türüyle beş dakikalık ayar panelini aç."""
         super().__init__(timeout=300)
         self.kind = kind
         menu = discord.ui.Select(
@@ -193,6 +201,7 @@ class SettingsView(discord.ui.View):
         )
 
         async def select(interaction):
+            """Seçilen kayıt türüne geç."""
             await self.redraw(interaction, menu.values[0])
 
         menu.callback = select
@@ -205,6 +214,7 @@ class SettingsView(discord.ui.View):
             )
 
             async def assign(interaction):
+                """Seçilen kanalı log hedefine ata."""
                 channel = interaction.guild.get_channel(picker.values[0].id)
                 if not usable(channel, interaction.guild, interaction.client.store):
                     return await interaction.response.send_message(
@@ -219,6 +229,7 @@ class SettingsView(discord.ui.View):
         self.test_route.disabled = not kind
 
     async def interaction_check(self, interaction):
+        """Etkileşimi işleme almadan önce erişimi denetle."""
         if (
             interaction.guild_id not in interaction.client.allowed
             or interaction.user.id != interaction.guild.owner_id
@@ -230,12 +241,14 @@ class SettingsView(discord.ui.View):
         return True
 
     async def redraw(self, interaction, kind):
+        """Güncel yönlendirmeleri panelde göster."""
         await interaction.response.edit_message(
             embed=dashboard(interaction.client, interaction.guild, kind), view=SettingsView(kind)
         )
         self.stop()
 
     async def save(self, interaction, value):
+        """Log hedefini sunucu ayarlarına yaz."""
         interaction.client.store.put(interaction.guild_id, f"log:{self.kind}", value)
         await self.redraw(interaction, self.kind)
         await audit_event(
@@ -250,11 +263,13 @@ class SettingsView(discord.ui.View):
         label="Bu kaydı kapat", emoji="⏸️", row=2, style=discord.ButtonStyle.secondary
     )
     async def disable_route(self, interaction, button):
+        """Seçili yönlendirmeyi kapat."""
         if self.kind:
             await self.save(interaction, 0)
 
     @discord.ui.button(label="Test gönder", emoji="📨", row=2, style=discord.ButtonStyle.success)
     async def test_route(self, interaction, button):
+        """Hedef kanala test kaydı gönder."""
         if not self.kind:
             return
         channel, status = destination(interaction.client, interaction.guild, self.kind)
@@ -277,6 +292,7 @@ class SettingsView(discord.ui.View):
 
     @discord.ui.button(label="Eksik logları bağla", row=2, style=discord.ButtonStyle.secondary)
     async def connect_logs(self, interaction, button):
+        """Log kanallarını yönlendirmelere bağla."""
         bot, guild = interaction.client, interaction.guild
         proposed = missing_routes(bot, guild)
         if not proposed:
@@ -318,4 +334,5 @@ class SettingsView(discord.ui.View):
 
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):
+        """Log panelinin ana görünümünü yenile."""
         await self.redraw(interaction, None)

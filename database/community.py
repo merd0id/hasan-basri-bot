@@ -8,6 +8,7 @@ from services.ranking import bounds, today
 
 
 def install(db):
+    """Topluluk tablolarını hazırla."""
     db.executescript("""
     CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,guild INTEGER,owner INTEGER,channel INTEGER,due INTEGER,body TEXT);
     CREATE TABLE IF NOT EXISTS traffic(guild INTEGER,day TEXT,hour INTEGER,channel INTEGER,n INTEGER,PRIMARY KEY(guild,day,hour,channel));
@@ -21,6 +22,7 @@ def install(db):
 
 
 def funds(db, gid, uid):
+    """Cüzdan ve banka tutarlarını sorgula."""
     return db.execute(
         "SELECT coalesce((SELECT balance FROM wallet WHERE guild=? AND user=?),0),coalesce((SELECT amount FROM vault WHERE guild=? AND user=?),0)",
         (gid, uid, gid, uid),
@@ -28,6 +30,7 @@ def funds(db, gid, uid):
 
 
 def bank(db, gid, uid, amount, deposit):
+    """Para yatırma veya çekme işlemini uygula."""
     if type(amount) is not int or not 1 <= amount <= 1000000:
         raise Denied("1 ile 1.000.000 arasında tam sayı gir.")
     with db:
@@ -53,6 +56,7 @@ def bank(db, gid, uid, amount, deposit):
 
 
 def prices(day):
+    """Tarihe göre indirimli ürünün fiyatını hesapla."""
     items = {"kutup": 50, "lav": 75, "galaksi": 100}
     sale = list(items)[day.toordinal() % 3]
     items[sale] = items[sale] * 4 // 5
@@ -60,6 +64,7 @@ def prices(day):
 
 
 def gift(db, gid, uid, target, item, cost):
+    """Hediyeyi üyeler arasında aktar."""
     if target == uid or item not in prices(today())[0] or cost != prices(today())[0][item]:
         raise Denied("Alıcıyı ve güncel fiyatı kontrol et.")
     with db:
@@ -76,6 +81,7 @@ def gift(db, gid, uid, target, item, cost):
 
 
 def close_month(data, gid, anchor):
+    """Dönem sıralamasını arşivle."""
     db = data.db
     first, _ = bounds("month", anchor)
     last = first - timedelta(days=1)

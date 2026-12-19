@@ -1,3 +1,5 @@
+"""Ortam değişkenleri ve sürüm bilgisi."""
+
 import os
 from pathlib import Path
 
@@ -5,10 +7,14 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 BOT_NAME = "Hasan Basri Bot"
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 
 
 def settings():
+    """Botun çalışma ayarlarını ortamdan oku ve doğrula.
+
+    Sırasıyla erişim anahtarı, izinli sunucular ve veri dizini döner. Anahtarı günlüğe yazma.
+    """
     load_dotenv(ROOT / ".env")
     token = os.getenv("DISCORD_TOKEN", "").strip()
     ids = [value.strip() for value in os.getenv("GUILD_IDS", "").split(",")]

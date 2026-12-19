@@ -1,3 +1,5 @@
+"""Yetkiye göre filtrelenen yardım ekranı."""
+
 import unicodedata
 
 import discord
@@ -11,6 +13,7 @@ from services.registration import staff_access
 
 
 def visible_topics(i):
+    """Kullanıcının görebileceği konuları seç."""
     store, gid, user = i.client.store, i.guild_id, i.user
     groups = {"community", "rank", "info"}
     if user.id == i.guild.owner_id:
@@ -60,10 +63,12 @@ def visible_topics(i):
 
 
 def summary(command):
+    """Komut açıklamasından menü simgesini çıkar."""
     return command.description.removeprefix(ICONS[command.name]).strip()
 
 
 def parameter_text(option):
+    """Komut seçeneklerini okunabilir metne çevir."""
     choices = option.get("choices")
     if choices:
         return ", ".join(str(c["name"]) for c in choices)
@@ -86,11 +91,13 @@ def parameter_text(option):
 
 
 def normalize(text):
+    """Aramada karşılaştırılacak yazımı sadeleştir."""
     text = unicodedata.normalize("NFKD", text.casefold().replace("ı", "i"))
     return "".join(c for c in text if c.isalnum())
 
 
 def search(topics, tree, query):
+    """Arama ifadesine uyan komutları bul."""
     term = normalize(query)
     if not term:
         return {}
@@ -116,10 +123,12 @@ class SearchForm(discord.ui.Modal, title="Komut ara"):
     )
 
     def __init__(self, panel):
+        """Arama sonucunun döneceği yardım panelini sakla."""
         super().__init__(timeout=180)
         self.panel = panel
 
     async def on_submit(self, i):
+        """Formdaki sorguyla yardım ekranını aç."""
         if self.panel.is_finished():
             return await i.response.send_message(
                 "Panelin süresi doldu. /yardım ile yeniden aç.", ephemeral=True
@@ -127,11 +136,13 @@ class SearchForm(discord.ui.Modal, title="Komut ara"):
         await self.panel.show(i, None, query=self.query.component.value)
 
     async def on_error(self, i, exc):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
 
 class HelpView(discord.ui.View):
     def __init__(self, i):
+        """Yardım menüsünü komutu açan kullanıcının erişimine göre kur."""
         super().__init__(timeout=300)
         self.actor = i.user.id
         self.original = i
@@ -146,6 +157,7 @@ class HelpView(discord.ui.View):
         self.add_item(self.commands)
 
     def card(self, i, name=None):
+        """Geçerli yardım görünümünün kartını oluştur."""
         entries = self.topics[self.topic]
         tree = i.client.tree
         self.menu.options = [
@@ -206,24 +218,30 @@ class HelpView(discord.ui.View):
         )
 
     async def select_group(self, i):
+        """Seçilen konuya geç."""
         await self.show(i, self.menu.values[0])
 
     async def select_command(self, i):
+        """Komutun ayrıntılarını göster."""
         await self.show(i, self.topic, self.commands.values[0])
 
     @discord.ui.button(label="Ara", emoji="🔎", style=discord.ButtonStyle.primary, row=2)
     async def find(self, i, button):
+        """Arama formunu aç."""
         await i.response.send_modal(SearchForm(self))
 
     @discord.ui.button(label="Liste", emoji="↩️", row=2)
     async def back(self, i, button):
+        """Konu listesine geri dön."""
         await self.show(i, self.topic)
 
     @discord.ui.button(label="Başlangıç", emoji="🏠", row=2)
     async def home(self, i, button):
+        """Aramayı sıfırlayıp ana sayfayı aç."""
         await self.show(i, None, query="")
 
     async def on_timeout(self):
+        """Süresi dolan panelin kontrollerini kaldır."""
         try:
             await self.original.edit_original_response(
                 content="Panel kapandı. Yeniden açmak için /yardım yaz.", embed=None, view=None
@@ -232,9 +250,11 @@ class HelpView(discord.ui.View):
             pass
 
     async def on_error(self, i, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
     async def show(self, i, topic, name=None, *, query=None):
+        """Seçimle uyumlu kart ve denetimleri göster."""
         if i.user.id != self.actor or i.guild_id not in i.client.allowed:
             return await i.response.send_message("Kendi panelini /yardım ile aç.", ephemeral=True)
         visible = visible_topics(i)

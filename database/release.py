@@ -7,6 +7,7 @@ from database.store import Denied
 
 
 def migrate(db):
+    """Sürümle eklenen tablo ve indeksleri hazırla."""
     db.executescript("""
     CREATE TABLE IF NOT EXISTS ledger(
         id INTEGER PRIMARY KEY, guild INTEGER, user INTEGER, delta INTEGER,
@@ -30,6 +31,7 @@ def migrate(db):
 
 
 def record(db, guild, user, delta, reason):
+    """Bakiye değişimini gerekçesi ve son tutarla kaydet."""
     db.execute(
         """INSERT INTO ledger(guild,user,delta,total,reason)
         SELECT guild,user,?,balance,? FROM wallet WHERE guild=? AND user=?""",
@@ -38,6 +40,7 @@ def record(db, guild, user, delta, reason):
 
 
 def credit(db, gid, uid, amount, reason):
+    """Cüzdanı ve işlem geçmişini güncelle."""
     db.execute(
         """INSERT INTO wallet(guild,user,balance) VALUES(?,?,?)
         ON CONFLICT(guild,user) DO UPDATE SET balance=balance+excluded.balance""",
@@ -47,6 +50,7 @@ def credit(db, gid, uid, amount, reason):
 
 
 def purchase(db, gid, uid, item, price):
+    """Ücreti düşüp ürünü envantere ekle."""
     with db:
         if (
             price <= 0
@@ -64,6 +68,7 @@ def purchase(db, gid, uid, item, price):
 
 
 def activity_reward(db, gid, uid, day, points):
+    """Günlük etkinlik ödülünü işle."""
     key = f"activity_coin:{uid}"
     row = db.execute("SELECT value FROM preferences WHERE guild=? AND key=?", (gid, key)).fetchone()
     previous, paid = json.loads(row[0]) if row else ("", 0)
@@ -81,6 +86,7 @@ def activity_reward(db, gid, uid, day, points):
 
 
 def archive(db, gid, mid, channel, prize, result):
+    """Çekiliş katılımcılarını ve sonucunu sakla."""
     with db:
         if result:
             users = [u for (u,) in db.execute("SELECT user FROM entries WHERE message=?", (mid,))]
@@ -93,6 +99,7 @@ def archive(db, gid, mid, channel, prize, result):
 
 
 def reroll(db, gid, mid, eligible):
+    """Arşivlenen çekilişten yeniden kazanan seç."""
     with db:
         row = db.execute(
             "SELECT winners,participants FROM draw_archive WHERE guild=? AND message=? AND created>=unixepoch()-604800",
@@ -112,6 +119,7 @@ def reroll(db, gid, mid, eligible):
 
 
 def prune(db):
+    """Saklama süresi dolan geçici kayıtları temizle."""
     with db:
         db.execute("DELETE FROM traffic WHERE day<date('now','+3 hours','-6 days')")
         db.execute("DELETE FROM health WHERE stamp<unixepoch()-2592000")

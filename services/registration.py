@@ -1,3 +1,5 @@
+"""Kayıt yetkisi, kanal gizliliği ve rol atama."""
+
 import asyncio
 from collections import defaultdict
 from dataclasses import dataclass
@@ -21,6 +23,7 @@ class Setup:
 
 
 def config(bot, guild):
+    """Sunucuya özgü kayıt ayarlarını oku."""
     if not guild or guild.id not in bot.allowed:
         raise Denied("Sunucu etkin değil.")
     raw = bot.store.get(guild.id, "registration")
@@ -30,6 +33,7 @@ def config(bot, guild):
 
 
 def staff_access(bot, guild, actor):
+    """Kayıt yetkilisinin erişimini doğrula."""
     cfg = config(bot, guild)
     roles = bot.store.roles(guild.id)
     if not roles:
@@ -44,6 +48,7 @@ def staff_access(bot, guild, actor):
 
 
 def private_channel(bot, guild, key):
+    """İnceleme kanalının gizlilik koşullarını denetle."""
     cfg = config(bot, guild)
     channel = guild.get_channel(getattr(cfg, key))
     roles = bot.store.roles(guild.id)
@@ -71,6 +76,7 @@ def private_channel(bot, guild, key):
 
 
 def registration_roles(bot, guild):
+    """Kayıtta kullanılacak rolleri çözümle."""
     cfg = config(bot, guild)
     roles = bot.store.roles(guild.id)
     if not roles:
@@ -93,6 +99,7 @@ def registration_roles(bot, guild):
 
 
 def validate_applicant(guild, user, member, staff):
+    """Başvuru sahibinin kayıt koşullarını denetle."""
     if user.bot or user.id == guild.owner_id or user.get_role(member.id):
         raise Denied("Bu hesap zaten kayıtlı veya başvuruya uygun değil.")
     if user.top_role >= staff or user.guild_permissions.administrator:
@@ -101,11 +108,13 @@ def validate_applicant(guild, user, member, staff):
 
 class Registry:
     def __init__(self, bot):
+        """Başvuru kayıtlarını ve Discord rol işlemlerini birleştir."""
         self.bot = bot
         self.requests = Applications(bot.store)
         self.locks = defaultdict(asyncio.Lock)
 
     async def decide(self, interaction, number, approve, reason="", manual=None):
+        """Yetkili kararını rol ve başvuru kayıtlarına uygula."""
         guild = interaction.guild
         bot = self.bot
         staff_access(bot, guild, interaction.user)

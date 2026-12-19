@@ -6,6 +6,7 @@ data=/var/lib/hasan-basri-bot
 config=/etc/hasan-basri-bot
 unit=hasan-basri-bot.service
 [[ $EUID == 0 && -n ${SUDO_USER:-} && -f revision ]]
+# İki kurulumun aynı anda current bağlantısını değiştirmesini engelle.
 exec 9>/run/hasan-basri-deploy.lock
 flock -n 9 || exit 1
 sha=$(cat revision)

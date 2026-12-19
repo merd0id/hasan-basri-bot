@@ -17,12 +17,14 @@ log = logging.getLogger(__name__)
 
 class Appeal(discord.ui.View):
     def __init__(self):
+        """Önceki inceleme mesajları için kalıcı itiraz denetimini kur."""
         super().__init__(timeout=None)
 
     @discord.ui.button(
         label="İtiraz et", custom_id="hb:content:appeal", style=discord.ButtonStyle.secondary
     )
     async def appeal(self, i, button):
+        """İlgili vaka için itiraz kaydet."""
         result = (
             cases.appeal(i.client.store.db, i.message.id, i.user.id, i.client.allowed)
             if not i.guild
@@ -48,10 +50,12 @@ class Appeal(discord.ui.View):
 
 class ContentGuard:
     def __init__(self, bot):
+        """İçerik incelemesini botun olay akışına bağla."""
         self.bot = bot
         self.slots = asyncio.Semaphore(2)
 
     async def check(self, message):
+        """Mesajı içerik denetiminden geçir."""
         guild = message.guild
         if not guild or guild.id not in self.bot.allowed or message.author.id == self.bot.user.id:
             return False
@@ -123,6 +127,7 @@ class ContentGuard:
 
 
 async def review(i, member, number, decision):
+    """Yetkilinin vaka kararını işle."""
     guild, _, _ = access(i)
     db = i.client.store.db
     if not number or not decision:
@@ -154,6 +159,7 @@ async def review(i, member, number, decision):
 
 
 def require_log(bot, guild):
+    """İnceleme için log kanalının kullanılabildiğini doğrula."""
     if not bot.intents.message_content:
         raise Denied("Önce ENABLE_EVENTS ve Discord Message Content Intent ayarlarını aç.")
     if not destination(bot, guild, "moderation")[0]:

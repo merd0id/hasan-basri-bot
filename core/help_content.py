@@ -1,5 +1,6 @@
 """Konu sırası, örnek seçenekler ve kullanım ipuçları."""
 
+# Menü sırasını koru. Komut adlarını simge ve kategori tablolarıyla birlikte güncelle.
 TOPICS = {
     "İlk adımlar": [
         "kur",

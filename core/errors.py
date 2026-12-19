@@ -1,3 +1,5 @@
+"""Komut hatalarını kullanıcı yanıtlarına dönüştürme."""
+
 import logging
 
 import discord
@@ -7,6 +9,7 @@ from database.store import Denied
 
 
 async def error(interaction, exc):
+    """Beklenen hataları kullanıcıya bildir ve beklenmeyenleri işle."""
     cause = getattr(exc, "original", exc)
     if isinstance(cause, Denied):
         message = str(cause)

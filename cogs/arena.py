@@ -29,6 +29,7 @@ def resolve(players, picks):
 
 class Match(View):
     def __init__(self, host, size, target=None):
+        """Maç katılımcılarını ve başlangıç durumunu sakla."""
         super().__init__(timeout=300)
         self.players = [host]
         self.size = size
@@ -42,6 +43,7 @@ class Match(View):
         self.buttons()
 
     def buttons(self):
+        """Maç durumuna uygun düğmeleri kur."""
         self.clear_items()
         for index, label in enumerate(MOVES if self.started else ("Katıl", "Ayrıl")):
             button = discord.ui.Button(
@@ -51,12 +53,14 @@ class Match(View):
             )
 
             async def click(i, choice=index):
+                """Seçilen düğmeyi hamle işleyicisine bağla."""
                 await self.act(i, choice)
 
             button.callback = click
             self.add_item(button)
 
     def text(self):
+        """Maç durumunu okunabilir metne dönüştür."""
         if not self.started:
             target = f" • Rakip <@{self.target}>" if self.target else ""
             return (
@@ -70,12 +74,14 @@ class Match(View):
         return f"{self.results}\n**Eşleşmeler**\n{pairs}\nGizli seçimler • {len(self.picks)}/{len(self.players)}"
 
     async def on_timeout(self):
+        """Yanıtsız maçı sonlandır."""
         if self.message:
             await self.message.edit(
                 content="Arena süresi doldu. /arena ile yeniden başlat.", view=None
             )
 
     async def act(self, i, choice):
+        """Oyuncunun seçimini maç kurallarına göre işle."""
         db = module(i, "games").db
         user = i.user.id
         if (
@@ -149,6 +155,7 @@ class Arena(commands.Cog):
         rakip: discord.Member | None = None,
         kişi: Literal[4, 8] = 4,
     ):
+        """Düello başlat, turnuva kur veya aylık sıralamayı aç."""
         db = module(i, "games").db
         if tür == "sezon":
             season = today().isoformat()[:7]

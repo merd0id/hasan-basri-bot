@@ -8,6 +8,7 @@ from services.ranking import today
 
 
 def insights(bot, g):
+    """Sunucunun yönetim özetini derle."""
     db = bot.store.db
     disk = shutil.disk_usage(bot.stop_file.parent if hasattr(bot, "stop_file") else ".")
     size = (
@@ -16,6 +17,7 @@ def insights(bot, g):
     latency = getattr(bot, "latency", math.nan)
 
     def total(sql):
+        """Sunucuya bağlı sorgunun toplamını boşsa sıfır olarak döndür."""
         return db.execute(sql, (g.id,)).fetchone()[0] or 0
 
     logs = [
@@ -62,6 +64,7 @@ def insights(bot, g):
 
 
 def trends(db, gid):
+    """Etkinlik dönemlerini karşılaştır."""
     hourly = dict(
         db.execute(
             "SELECT hour,sum(n) FROM traffic WHERE guild=? AND day>=date('now','+3 hours','-6 days') GROUP BY hour",
@@ -96,6 +99,7 @@ def trends(db, gid):
 
 
 def record_health(bot, g):
+    """Sağlık ölçümünü sunucu için kaydet."""
     db = bot.store.db
     now = db.execute("SELECT unixepoch()/3600*3600").fetchone()[0]
     size = (

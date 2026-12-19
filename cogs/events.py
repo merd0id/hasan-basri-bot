@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 
 def drawing(prize, deadline, winners, cap, role, xp):
+    """Çekiliş bilgilerini karta dönüştür."""
     return discord.Embed(
         title="🎉 " + prize,
         description=f"Bitiş <t:{deadline}:R> • {winners} kazanan\nKapasite • {cap or 'Sınırsız'}\nXP • {xp}  /  Rol • "
@@ -43,10 +44,12 @@ def drawing(prize, deadline, winners, cap, role, xp):
 
 class Join(View):
     def __init__(self):
+        """Kalıcı çekiliş katılım düğmesini kur."""
         super().__init__(timeout=None)
 
     @discord.ui.button(label="Katıl", style=discord.ButtonStyle.success, custom_id="hb:join")
     async def join(self, i, button):
+        """Katılım koşullarını denetleyip üyeyi kaydet."""
         db = module(i, "draw").db
         conditions(i.client.store, i)
         xp = db.execute(
@@ -59,6 +62,7 @@ class Join(View):
 
 class Events(commands.Cog):
     def __init__(self, bot):
+        """Çekiliş sonuçlandırma kilidini ve bot bağlantısını hazırla."""
         self.bot = bot
         self.db = bot.store.db
         self.ticket_lock = asyncio.Lock()
@@ -68,10 +72,12 @@ class Events(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        """Bağlantı hazırken olay takibini başlat."""
         if not self.timer.is_running():
             self.timer.start()
 
     def cog_unload(self):
+        """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.timer.cancel()
 
     @ac.command(
@@ -95,6 +101,7 @@ class Events(commands.Cog):
         rol: discord.Role | None = None,
         xp: ac.Range[int, 0, 10000000] = 0,
     ):
+        """Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar."""
         access(i)
         module(i, "draw")
         if limit and limit < kazanan:
@@ -134,6 +141,7 @@ class Events(commands.Cog):
         şart: discord.Role | None = None,
         kaldır: bool = False,
     ):
+        """Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir."""
         access(i)
         gid = i.guild_id
         if işlem == "yeniden":
@@ -203,6 +211,7 @@ class Events(commands.Cog):
         await reply(i, "Çekiliş", "İşlem tamamlandı.")
 
     async def finish(self, g, mid, cancel=False):
+        """Aynı çekilişin iki kez sonuçlanmasını kilitle önle."""
         async with self.draw_lock:
             row = self.db.execute(
                 "SELECT channel,prize FROM giveaways WHERE guild=? AND message=?", (g.id, mid)
@@ -250,6 +259,7 @@ class Events(commands.Cog):
         kategoriler: ac.Range[str, 1, 800] | None = None,
         mesaj: ac.Range[str, 1, 400] = "Destek merkezi",
     ):
+        """Bu kanala destek paneli kurar. Süre bitiminde talep kanalı silinir."""
         access(i, True)
         store = module(i, "ticket")
         choices = topics(kategoriler or ",".join(TOPICS))
@@ -267,6 +277,7 @@ class Events(commands.Cog):
     )
     @ac.describe(kategori="Paneldeki kategori adı", rol="Özel talepleri görebilecek destek ekibi")
     async def staff(self, i, kategori: ac.Range[str, 1, 40], rol: discord.Role | None = None):
+        """Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır."""
         access(i, True)
         store = module(i, "ticket")
         if kategori not in topics(store.get(i.guild_id, "topics", ",".join(TOPICS))):
@@ -301,6 +312,7 @@ class Events(commands.Cog):
         i,
         konu: ac.Range[str, 1, 40],
     ):
+        """Özel bir destek talebi açar. Süre sonunda kanal silinir."""
         store = module(i, "ticket")
         if not store.get(i.guild_id, "support_panel"):
             raise Denied("Önce kurucu /destekkur ile bir panel oluşturmalı.")
@@ -335,6 +347,7 @@ class Events(commands.Cog):
         üye: discord.Member | None = None,
         kategori: ac.Range[str, 1, 40] | None = None,
     ):
+        """Bu destek kanalını yönetir. Kapatma kanalı siler."""
         if işlem == "kapat":
             return await close_request(i)
         ticket_access(i)
@@ -476,6 +489,7 @@ class Events(commands.Cog):
         )
 
     async def end_ticket(self, g, cid, actor):
+        """Destek talebini kapat."""
         if (
             actor == "Süre doldu"
             and not self.db.execute(
@@ -511,6 +525,7 @@ class Events(commands.Cog):
     )
     @ac.describe(puan="1 en düşük, 5 en yüksek")
     async def rate(self, i, puan: ac.Range[int, 1, 5]):
+        """Son 30 gündeki son kapalı talebine bir kez puan ver."""
         module(i, "ticket")
         with self.db:
             if not self.db.execute(
@@ -526,6 +541,7 @@ class Events(commands.Cog):
         description="Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.",
     )
     async def report(self, i):
+        """Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir."""
         access(i)
         rows = self.db.execute(
             "SELECT handler,count(*),avg(rating) FROM support_history WHERE guild=? AND closed>unixepoch()-2592000 GROUP BY handler ORDER BY count(*) DESC LIMIT 30",
@@ -542,6 +558,7 @@ class Events(commands.Cog):
         )
 
     async def clear_voice(self, g, cid):
+        """Talebe bağlı ses kanalını temizle."""
         key = f"support_voice:{cid}"
         vid = self.bot.store.get(g.id, key)
         if vid:
@@ -552,6 +569,7 @@ class Events(commands.Cog):
 
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
+        """Silinen kanalın ilişkili kayıtlarını güncelle."""
         if channel.guild.id not in self.bot.allowed:
             return
         await self.clear_voice(channel.guild, channel.id)
@@ -565,6 +583,7 @@ class Events(commands.Cog):
 
     @tasks.loop(seconds=20)
     async def timer(self):
+        """Süresi dolan işlemleri denetle."""
         if not self.bot.is_ready():
             return
         with self.db:

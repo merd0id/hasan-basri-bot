@@ -10,6 +10,7 @@ from database.store import Denied
 
 
 def install(db):
+    """Modüllerin kullandığı tabloları hazırla."""
     community.install(db)
     rewards.install(db)
     content_cases.install(db)
@@ -45,6 +46,7 @@ def install(db):
 
 
 def enter(db, guild, message, user, roles, xp):
+    """Süre, kapasite, rol ve XP koşullarını denetleyerek katılımı kaydet."""
     with db:
         row = db.execute(
             """SELECT deadline,capacity,role,minimum FROM giveaways
@@ -67,6 +69,7 @@ def enter(db, guild, message, user, roles, xp):
 
 
 def draw(db, guild, message, cancel=False, eligible=None):
+    """Çekilişi sonuçlandır veya iptal et."""
     with db:
         row = db.execute(
             "SELECT winners,result FROM giveaways WHERE guild=? AND message=?", (guild, message)
@@ -93,6 +96,7 @@ DAILY_SECONDS = 24 * 60 * 60
 
 class DailyCooldown(Denied):
     def __init__(self, claimed_at):
+        """Bir sonraki günlük ödül zamanını hata üzerinde taşı."""
         self.available_at = claimed_at + DAILY_SECONDS
         super().__init__("Günlük ödülünü zaten aldın.")
 
@@ -107,6 +111,11 @@ def daily_deadline(db, guild, user):
 
 
 def balance(db, guild, user, daily=False):
+    """Eksik cüzdanı oluşturup bakiyeyi oku.
+
+    daily etkinse ödülü de işle. Bekleme süresi dolmamışsa DailyCooldown yükselt.
+    Sonuç sırasıyla bakiye, oynanan oyun ve galibiyet sayısıdır.
+    """
     with db:
         db.execute("INSERT OR IGNORE INTO wallet(guild,user) VALUES(?,?)", (guild, user))
         if (
@@ -137,6 +146,7 @@ def balance(db, guild, user, daily=False):
 
 
 def transfer(db, guild, user, target, amount):
+    """Gönderenin bakiyesini denetleyip aktarımı uygula."""
     if amount <= 0 or user == target:
         raise Denied("Başka bir üye ve pozitif bir tutar seç.")
     with db:

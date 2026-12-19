@@ -1,4 +1,4 @@
-"""Build the looping dice clips and matching result images offline with Pillow."""
+"""Zar animasyonu üretimi."""
 
 from math import cos, pi, sin
 from pathlib import Path
@@ -19,6 +19,7 @@ PIPS = {
 
 
 def backdrop():
+    """Zarın arka planını hazırla."""
     image = Image.new("RGB", SIZE, "#100E25")
     d = ImageDraw.Draw(image)
     for n in range(100, 0, -1):
@@ -46,13 +47,15 @@ def backdrop():
 
 
 def frame(bg, face, t):
-    # A decelerating tumble with a short second bounce.
+    # Zar yavaşlayarak döner ve ikinci kez hafifçe sıçrar.
+    """Zarın bir animasyon karesini oluştur."""
     u = 1 - (1 - t) ** 2
     hop = abs(sin(t * pi * 2)) * (1 - t) * 30
     cx, cy = 240 - 65 * (1 - u), 121 - hop
     ax, ay, az = 6.6 * (1 - u) + 0.20, 9.1 * (1 - u) - 0.28, 3.5 * (1 - u) - 0.08
 
     def rotate(x, y, z):
+        """Zar geometrisini döndür."""
         y, z = y * cos(ax) - z * sin(ax), y * sin(ax) + z * cos(ax)
         x, z = x * cos(ay) + z * sin(ay), z * cos(ay) - x * sin(ay)
         return x * cos(az) - y * sin(az), x * sin(az) + y * cos(az), z
@@ -63,7 +66,7 @@ def frame(bg, face, t):
     ImageDraw.Draw(shadow).ellipse((cx * S - w, 356, cx * S + w, 414), fill=210 - int(hop * 3))
     image.paste("#0B0325", (0, 0, *SIZE), shadow.filter(ImageFilter.GaussianBlur(14)))
     d = ImageDraw.Draw(image)
-    # Opposite faces always add to seven.
+    # Karşılıklı yüzlerin toplamını yedi tut.
     a, b = [n for n in (1, 2, 3) if n not in (face, 7 - face)]
     if face in (2, 4, 6):
         a, b = b, a
@@ -76,6 +79,7 @@ def frame(bg, face, t):
     for depth, axis, sign, num in sorted(sides):
 
         def pt(x, y, axis=axis, sign=sign):
+            """Koordinatları çizim düzlemine aktar."""
             xyz = [x, y]
             xyz.insert(axis, sign)
             X, Y, _ = rotate(*xyz)

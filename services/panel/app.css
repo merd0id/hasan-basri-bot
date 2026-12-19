@@ -1,3 +1,4 @@
+/* Ortak renkleri burada değiştir. --hint açıklamalarda, --accent vurgularda kullanılır. */
 :root{color-scheme:dark;--bg:#11111c;--surface:#1b1b2c;--line:#343449;--hint:#b4b4ce;--accent:#c1aeff;--mint:#80ebc5}
 *{box-sizing:border-box}
 body{margin:0;background:radial-gradient(ellipse at top right,#2e2350 0,transparent 52%),var(--bg);min-height:100vh;color:#faf9ff;font:16px/1.5 system-ui,sans-serif}

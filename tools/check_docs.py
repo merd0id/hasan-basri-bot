@@ -9,6 +9,7 @@ LINK = re.compile(r'\]\(([^)]+)\)|(?:href|src)="([^"]+)"')
 
 
 def main():
+    """Markdown dosyalarında bulunamayan yerel hedefleri raporla."""
     errors = []
     for pattern in ("*.md", "docs/**/*.md", ".github/**/*.md"):
         for source in ROOT.glob(pattern):
