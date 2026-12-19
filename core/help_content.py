@@ -226,7 +226,7 @@ GUIDE = {
         "kanal:Aktif Üye tür:aktif-toplam",
         (
             "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri "
-            "kapsar. İki sayıdan da botlar çıkarılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
+            "kapsar. Hasan Basri iki sayıya da dahildir. Diğer botlar sayılmaz. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
             "dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç."
         ),
     ),

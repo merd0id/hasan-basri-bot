@@ -33,7 +33,9 @@ def active_title(g):
     active = sum(
         m.status in (discord.Status.online, discord.Status.idle, discord.Status.dnd) for m in humans
     )
-    return f"Aktif Üye: {active} / {len(humans)}"
+    # Bağlı botun kendi durumu üye önbelleğinde çevrimdışı görünebilir.
+    # İnsanlardan ayrı sayarak diğer botları dışarıda tut.
+    return f"Aktif Üye: {active + 1} / {len(humans) + 1}"
 
 
 def validate(store, g, role):
