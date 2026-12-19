@@ -28,6 +28,12 @@ STATIC = Path(__file__).resolve().parents[1] / "services" / "panel"
 HOST = "127.0.0.1"
 PORT = 8765
 ORIGIN = f"http://{HOST}:{PORT}"
+PUBLIC_REQUEST = web.RequestKey("hb_public", bool)
+DOMAIN = "hasanbasribot.merd0id.com"
+PUBLIC = "https://" + DOMAIN
+CALLBACK = PUBLIC + "/auth/callback"
+COOKIE = "__Host-hb_session"
+BIND = "__Host-hb_login"
 HEADERS = {
     "Cache-Control": "no-store",
     "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -47,6 +53,9 @@ class Dashboard(commands.Cog):
         self.sessions = {}
         self.runner = None
         self.lock = asyncio.Lock()
+        self.public_runner = None
+        self.logins = {}
+        self.public_enabled = os.getenv("HB_PUBLIC_PANEL") == "1"
 
     def cleanup(self):
         """Süresi geçen erişim kayıtlarını temizle."""
@@ -84,20 +93,89 @@ class Dashboard(commands.Cog):
         self.codes[code] = (g.id, g.owner_id, uid, monotonic() + 120)
         return code
 
-    def app(self):
+    def public_guild(self):
+        """Tek sunucu kurulumunda yalnızca mevcut kurucu yönetebilir."""
+        if not self.secret or len(self.bot.allowed) != 1 or not self.bot.is_ready():
+            raise web.HTTPServiceUnavailable(text="Panel henüz hazır değil.")
+        guild = self.bot.get_guild(next(iter(self.bot.allowed)))
+        if not guild or guild.unavailable or not guild.owner_id:
+            raise web.HTTPServiceUnavailable()
+        return guild
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if not self.public_enabled or not self.secret:
+            return
+        async with self.lock:
+            if self.public_runner:
+                return
+            runner = web.AppRunner(self.app(public=True), access_log=None, handle_signals=False)
+            await runner.setup()
+            try:
+                await web.TCPSite(runner, HOST, 8766).start()
+            except OSError:
+                await runner.cleanup()
+                raise
+            self.public_runner = runner
+
+    async def begin_login(self, request):
+        g = self.public_guild()
+        now = monotonic()
+        self.logins = {k: v for k, v in self.logins.items() if v[2] > now}
+        if len(self.logins) >= 256:
+            raise web.HTTPTooManyRequests()
+        state = secrets.token_urlsafe(32)
+        bind = secrets.token_urlsafe(32)
+        self.logins[state + "." + bind] = (g.id, g.owner_id, now + 180)
+        response = web.HTTPFound(authorize(self.bot.application_id, CALLBACK, state))
+        response.set_cookie(
+            BIND, bind, secure=True, httponly=True, samesite="Lax", max_age=180, path="/"
+        )
+        raise response
+
+    async def finish_login(self, request):
+        # Kod, tarayıcı çerezi ve tek kullanımlık state aynı akıştan gelmeli.
+        bind = request.cookies.get(BIND, "")
+        pending = self.logins.pop(request.query.get("state", "") + "." + bind, None)
+        code = request.query.get("code", "")
+        if not pending or pending[2] <= monotonic() or not code or len(code) > 512:
+            raise web.HTTPFound("/?login=expired")
+        try:
+            uid = await identity(self.bot.application_id, self.secret, CALLBACK, code)
+        except (ClientError, TimeoutError, ValueError, KeyError, TypeError):
+            raise web.HTTPFound("/?login=expired") from None
+        g = self.public_guild()
+        if (g.id, g.owner_id) != pending[:2] or uid != g.owner_id:
+            raise web.HTTPFound("/?login=denied")
+        self.cleanup()
+        token = secrets.token_urlsafe(32)
+        self.sessions["public:" + token] = (g.id, uid, uid, monotonic() + 900)
+        response = web.HTTPFound("/panel")
+        response.del_cookie(BIND, path="/", secure=True, httponly=True, samesite="Lax")
+        response.set_cookie(
+            COOKIE, token, secure=True, httponly=True, samesite="Lax", max_age=900, path="/"
+        )
+        raise response
+
+    def app(self, public=False):
         """HTTP yollarını uygulamaya kaydet."""
 
         @web.middleware
         async def local(request, handler):
             """Yerel erişim şartlarını doğrula."""
-            if request.headers.get("Host") != f"{HOST}:{PORT}":
+            request[PUBLIC_REQUEST] = public
+            if request.headers.get("Host") != (DOMAIN if public else f"{HOST}:{PORT}"):
                 raise web.HTTPForbidden()
             if request.method == "POST" and (
-                request.headers.get("Origin") != ORIGIN
+                request.headers.get("Origin") != (PUBLIC if public else ORIGIN)
                 or request.content_type != "application/json"
             ):
                 raise web.HTTPForbidden()
-            response = await handler(request)
+            try:
+                response = await handler(request)
+            except web.HTTPException as exc:
+                exc.headers.update(HEADERS)
+                raise
             response.headers.update(HEADERS)
             return response
 
@@ -105,16 +183,26 @@ class Dashboard(commands.Cog):
 
         async def page(request):
             """Tarayıcıya panel sayfasını gönder."""
+            if public and request.path == "/panel":
+                self.cleanup()
+                entry = self.sessions.get("public:" + request.cookies.get(COOKIE, ""))
+                if not entry or entry[1] != self.public_guild().owner_id:
+                    raise web.HTTPFound("/auth/login")
             filename, mime = {
+                "/panel": ("index.html", "text/html"),
                 "/": ("index.html", "text/html"),
                 "/app.js": ("app.js", "application/javascript"),
                 "/app.css": ("app.css", "text/css"),
             }[request.path]
-            return web.Response(
-                text=(STATIC / filename).read_text(encoding="utf8"), content_type=mime
-            )
+            content = (STATIC / filename).read_text(encoding="utf8")
+            if public and filename == "index.html":
+                content = content.replace('<section id="sign">', '<section id="sign" hidden>')
+            return web.Response(text=content, content_type=mime)
 
-        for path in ("/", "/app.js", "/app.css"):
+        if public:
+            app.router.add_get("/auth/login", self.begin_login, allow_head=False)
+            app.router.add_get("/auth/callback", self.finish_login, allow_head=False)
+        for path in ("/panel" if public else "/", "/app.js", "/app.css"):
             app.router.add_get(path, page)
         app.router.add_post("/api", self.api)
         return app
@@ -138,19 +226,31 @@ class Dashboard(commands.Cog):
         if self.runner:
             await self.runner.cleanup()
             self.runner = None
+        if self.public_runner:
+            await self.public_runner.cleanup()
+            self.public_runner = None
+        self.logins.clear()
         self.sessions.clear()
         self.codes.clear()
         self.pending.clear()
 
     @ac.command(
         name="webpanel",
-        description="Kurucu veya izinli moderatör için iki dakikalık panel kodu üretir.",
+        description="Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.",
     )
-    async def open_panel(self, i):
-        """Kurucu veya izinli moderatör için iki dakikalık panel kodu üretir."""
+    @ac.describe(yerel="SSH tüneli için yerel giriş kodu oluştur")
+    async def open_panel(self, i, yerel: bool = False):
+        """Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir."""
         g, _, _ = access(i)
         if i.user.id != g.owner_id and not self.reader(g, i.user.id):
             raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
+        if (
+            not yerel
+            and self.public_runner
+            and len(self.bot.allowed) == 1
+            and i.user.id == g.owner_id
+        ):
+            return await reply(i, "Yönetim paneli", f"Discord ile giriş yap · <{PUBLIC}/panel>")
         await self.start()
         code = self.issue(g, i.user.id)
         await reply(
@@ -254,10 +354,16 @@ class Dashboard(commands.Cog):
         if not isinstance(data, dict):
             raise web.HTTPBadRequest()
         action = data.get("action")
-        auth = request.headers.get("Authorization", "")
-        if not auth.startswith("Bearer "):
-            raise web.HTTPUnauthorized()
-        key = auth[7:]
+        public = request.get(PUBLIC_REQUEST, False)
+        if public:
+            if action in ("login", "oauth"):
+                raise web.HTTPForbidden()
+            key = "public:" + request.cookies.get(COOKIE, "")
+        else:
+            auth = request.headers.get("Authorization", "")
+            if not auth.startswith("Bearer ") or ":" in auth:
+                raise web.HTTPUnauthorized()
+            key = auth[7:]
         if action == "login":
             entry = self.codes.pop(key, None)
         elif action == "oauth":
@@ -285,7 +391,10 @@ class Dashboard(commands.Cog):
             raise web.HTTPForbidden()
         if action == "logout":
             self.sessions.pop(key, None)
-            return web.json_response({})
+            response = web.json_response({})
+            if public:
+                response.del_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="Lax")
+            return response
         if readonly and action not in ("login", "oauth", "status"):
             raise web.HTTPForbidden()
         redirect = ORIGIN + "/"

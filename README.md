@@ -46,7 +46,7 @@ Profil kartında seviye, XP ilerlemesi ve Basri Coin bakiyesi yer alır. Üyeler
 
 ### Web paneli
 
-Kurucu, `/webpanel` ile tek kullanımlık kod alır. Panelde üye araması, log filtreleri, etkinlik grafikleri, sistem sağlığı ve duyuru planlama bulunur. İsteğe bağlı OAuth2 ile moderatörlere salt okunur bir özet açılabilir. Panel varsayılan olarak `127.0.0.1:8765` üzerinden çalışır. VPS'e bilgisayardan veya telefondan [SSH tüneliyle bağlan](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş).
+[Tanıtım sitesi ve Discord OAuth2 kurulumu](docs/web-site.md) etkinleştirildiğinde kurucu telefondan veya bilgisayardan Discord hesabıyla giriş yapabilir. Panelde üye araması, log filtreleri, etkinlik grafikleri, sistem sağlığı ve duyuru planlama bulunur. Ayrı yerel erişim yolu için `/webpanel yerel:True` ve [SSH tüneli](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş) kullanılabilir.
 
 [![Örnek sunucu verileriyle yönetim paneli](docs/assets/panel-v3.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
 

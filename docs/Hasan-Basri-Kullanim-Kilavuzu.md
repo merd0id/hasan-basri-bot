@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "4.2.0"
+version: "4.3.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v4.2.0 · 100 komut · 25 konu
+v4.3.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v4.2.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v4.3.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -113,6 +113,10 @@ Mevcut ses kanalını seç. Botun Kanalları Yönet izni olmalı. Çevrimiçi, b
 
 ## Web paneline giriş
 
+### Telefonda ve bilgisayarda Discord ile giriş
+
+Web sitesi kurulduğunda https://hasanbasribot.merd0id.com adresinden **Discord ile giriş** seç. Sunucu sahibi hesabını onayla. Oturum 15 dakika geçerlidir. Diğer hesaplar tanıtım sayfasını kullanabilir. Yerel erişim gerekiyorsa aşağıdaki adımları izle.
+
 ### 1   Mac’te tüneli aç
 
 Bot VPS’te çalışıyorsa Mac’te yeni bir Terminal penceresi aç. Aşağıdaki örnekte hasan-basri-bot bir SSH takma adıdır. Kendi bağlantı tanımın farklıysa son kelimeyi değiştir.
@@ -130,7 +134,7 @@ Pencere sessiz kalabilir. İşin bitene kadar açık tut. Bot aynı bilgisayarda
 Sunucu sahibi olarak yönetmek istediğin sunucuda şu komutu çalıştır.
 
 ~~~text
-/webpanel
+/webpanel yerel:True
 ~~~
 
 Bot yerel dinleyiciyi başlatır. Yalnızca sana gösterilen kod iki dakika geçerlidir. Yeni kod bu sunucudaki önceki kodunu ve oturumunu geçersiz kılar.
@@ -501,7 +505,7 @@ Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
 
 `/kayıt`
 
-Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /kayıt ile rengini değiştir veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı komutla izle.
+Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /kayıt ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı komutla izle.
 
 #### /kayıtlar
 
@@ -535,11 +539,11 @@ Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.
 
 #### /webpanel
 
-**Kurucu veya izinli moderatör** · İki dakika geçerli tek kullanımlık panel kodu oluşturur.
+**Kurucu veya izinli moderatör** · Kurucu için Discord giriş bağlantısını veya yerel kodu gösterir.
 
 `/webpanel`
 
-SSH tüneliyle yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.
+Yedek erişim için /webpanel yerel:True ile tünelden yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.
 
 #### /komutayar
 

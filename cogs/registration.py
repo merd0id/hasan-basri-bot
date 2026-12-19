@@ -54,13 +54,13 @@ def welcome(guild, cfg, text=None):
         inline=False,
     )
     embed.add_field(
-        name="📝  2. Zorunlu bilgiler",
-        value="Oyun adı (2–32 karakter) ve kuralları kabul onayı. Gerçek ad, yaş veya iletişim bilgisi paylaşma.",
+        name="📝  2. Kendini tanıt · Zorunlu",
+        value="• Oyun adı (2–32 karakter)\n• Sunucu kurallarını kabul onayı",
         inline=False,
     )
     embed.add_field(
-        name="🎨  İsteğe bağlı",
-        value="Oyunlar, platformlar ve isim rengi. Onaydan sonra /kayıt ile rengini değiştirebilirsin.",
+        name="🎨  Opsiyonel bilgiler",
+        value="• Oynadığın oyunlar ve platformlar\n• İsim rengi (24 seçenek)\nOnaydan sonra **/kayıt** ile rengini değiştirebilirsin.",
         inline=False,
     )
     embed.add_field(
@@ -140,20 +140,20 @@ class ColorPicker(View):
 
 class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
     alias = discord.ui.Label(
-        text="Sana nasıl hitap edelim?",
+        text="Oyun adın · zorunlu",
         description="Sadece oyun adını yaz.",
         component=discord.ui.TextInput(
             placeholder="Oyundaki takma adın", min_length=2, max_length=32
         ),
     )
     games = discord.ui.Label(
-        text="Hangi oyunları oynuyorsun?",
+        text="Oynadığın oyunlar · opsiyonel",
         component=discord.ui.TextInput(
             required=False, max_length=120, placeholder="Örneğin Valorant, CS2, Minecraft"
         ),
     )
     platform = discord.ui.Label(
-        text="Oyun platformu",
+        text="Oyun platformu · opsiyonel",
         component=discord.ui.Select(
             options=[
                 discord.SelectOption(label=name)
@@ -169,7 +169,7 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
         component=discord.ui.Select(options=options(), required=False, min_values=0, max_values=1),
     )
     consent = discord.ui.Label(
-        text="Sunucu kurallarını okudum ve kabul ediyorum.", component=discord.ui.Checkbox()
+        text="Kuralları kabul ediyorum · zorunlu", component=discord.ui.Checkbox()
     )
 
     async def on_submit(self, interaction):
@@ -402,7 +402,7 @@ class Registration(commands.Cog):
             async with self.registry.locks[guild.id, 0]:
                 refresh = self.bot.store.get(
                     guild.id, "registration_panel"
-                ) and not self.bot.store.get(guild.id, "palette_panel_v1")
+                ) and not self.bot.store.get(guild.id, "palette_panel_v2")
                 if not refresh and self.bot.store.get(guild.id, "publish_registration") != "1":
                     continue
                 try:
@@ -411,7 +411,7 @@ class Registration(commands.Cog):
                     logging.getLogger(__name__).exception("Kayıt paneli yayımlanamadı.")
                 else:
                     self.bot.store.put(guild.id, "publish_registration", None)
-                    self.bot.store.put(guild.id, "palette_panel_v1", 1)
+                    self.bot.store.put(guild.id, "palette_panel_v2", 1)
                     logging.getLogger(__name__).info("Kayıt paneli hazır • %s", guild.id)
 
     def check_new(self, interaction, user):

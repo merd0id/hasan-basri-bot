@@ -14,6 +14,22 @@ PALETTE = {
     "Mavi": 0x529BFF,
     "Mor": 0xAD80FA,
     "Pembe": 0xF77CB5,
+    "Bordo": 0x992442,
+    "Yakut": 0xEC174B,
+    "Şeftali": 0xFFAB91,
+    "Bakır": 0xB86E41,
+    "Altın": 0xFFD700,
+    "Adaçayı": 0xA9C9A4,
+    "Nane": 0x74F9C4,
+    "Orman": 0x18844B,
+    "Buz": 0xB6E8FF,
+    "Okyanus": 0x007EAE,
+    "Lacivert": 0x4056A1,
+    "Lavanta": 0xC7B4FF,
+    "Fuşya": 0xEB30C0,
+    "Gül": 0xFB7185,
+    "Gümüş": 0xACB6C7,
+    "İnci": 0xFFF6EA,
 }
 
 
@@ -21,7 +37,7 @@ def options():
     return [
         discord.SelectOption(label=name, emoji=icon)
         for name, icon in zip(
-            PALETTE, ("🔴", "🟠", "🟡", "🟢", "🩵", "🔵", "🟣", "🩷"), strict=True
+            PALETTE, "🔴🟠🟡🟢🩵🔵🟣🩷🍷💎🍑🟤🌟🌿🍃🌲🧊🌊🌌🪻🌺🌹🩶⚪", strict=True
         )
     ]
 

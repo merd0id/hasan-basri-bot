@@ -13,6 +13,7 @@ from discord.ext import commands
 from cogs.filter_panel import domains, update
 from cogs.hub import enabled, module
 from core.audit import audit_event, profile
+from core.audit_details import details
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
@@ -142,6 +143,9 @@ class Safety(commands.Cog):
         action = entry.action.name.replace("member_role_update", "role_assignment")
         kind = {
             "channel": "kanal",
+            "overwrite": "kanal",
+            "thread": "kanal",
+            "guild": "sunucu",
             "role": "rol",
             "emoji": "emoji",
             "webhook": "webhook",
@@ -159,6 +163,19 @@ class Safety(commands.Cog):
             "role" if action == "role_assignment" else "server",
             actor_id=uid,
             title={
+                "guild_update": "Sunucu ayarları değişti",
+                "overwrite_create": "Kanal izni eklendi",
+                "overwrite_update": "Kanal izni değişti",
+                "overwrite_delete": "Kanal izni kaldırıldı",
+                "thread_create": "Başlık açıldı",
+                "thread_update": "Başlık düzenlendi",
+                "thread_delete": "Başlık silindi",
+                "webhook_create": "Webhook oluşturuldu",
+                "webhook_update": "Webhook değişti",
+                "webhook_delete": "Webhook silindi",
+                "emoji_create": "Emoji eklendi",
+                "emoji_update": "Emoji değişti",
+                "emoji_delete": "Emoji silindi",
                 "role_assignment": "Üye rolleri değişti",
                 "ban": "Üye yasaklandı",
                 "kick": "Üye atıldı",
@@ -170,15 +187,11 @@ class Safety(commands.Cog):
                 "role_delete": "Rol silindi",
                 "bot_add": "Bot eklendi",
             }.get(action, action.replace("_", " ").capitalize()),
-            fields=(
-                (
-                    "Hedef",
-                    profile(entry.target.id)
-                    if entry.target and action in ("role_assignment", "ban", "kick", "bot_add")
-                    else getattr(entry.target, "id", "—"),
-                ),
-            ),
+            fields=details(entry, action),
         )
+        # İzin ve başlık olayları kanal koruma sayacını tetiklemesin.
+        if action.startswith(("overwrite_", "thread_", "guild_")):
+            return
         limit = int(self.s.get(g.id, "limit:" + kind, 0))
         actor = g.get_member(uid) if uid else None
         exempt = int(self.s.get(g.id, "audit_exempt", 0))

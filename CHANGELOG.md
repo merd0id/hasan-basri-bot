@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v4.3.0
+
+- Mobil tanıtım sitesi, örnek komutlar ve Discord ile sunucu sahibi girişi eklendi. HTTPS kurulumu isteğe bağlıdır.
+- Denetim kartları işlem zamanı, hedef kimliği, gerekçe ve Discord'un sağladığı değişiklikleri gösterir.
+- Kayıt formu ve başvuru paneli zorunlu ve opsiyonel alanları belirtir. İsim rengi seçenekleri 24'e çıktı.
+
 ## v4.2.0
 
 - /filtre ayarları değiştirmeden açılır. Yetişkin sitesi denetimi yalnızca alan adlarını inceler. Yerel görüntü modeli ve bağımlılıkları çıkarıldı.

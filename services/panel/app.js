@@ -1,5 +1,6 @@
 "use strict";
 const el = id => document.getElementById(id);
+const remote=location.pathname==="/panel";
 let session = "";
 let activity=[];
 let busy = false;
@@ -30,7 +31,7 @@ function reset() {
   activity=[]; el("xp").value="";
   el("code").value = "";
   el("dashboard").hidden = el("exit").hidden = true;
-  el("sign").hidden = false;
+  el("sign").hidden = remote;
   el("confirm").close();
   for (const id of ["guild","metrics","chart","modules","security","history","summary"]) el(id).replaceChildren();
 }
@@ -124,9 +125,10 @@ async function request(action,more={},state="") {
   const auth=state || (action==="login" ? el("code").value.trim() : session);
   el("code").value="";
   try {
-    const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json","Authorization":"Bearer "+auth},body:JSON.stringify({action,...more})});
+    const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
     if ([401,403].includes(result.status)) {
       reset();
+      if(remote){location.replace("/?login=expired");return;}
       throw Error("Kod veya oturum geçersiz. /webpanel ile yenisini al.");
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
@@ -154,9 +156,9 @@ async function request(action,more={},state="") {
     el("message").textContent=["set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
-    el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. SSH tünelini kontrol et." : err.message;
+    el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. Bağlantını kontrol edip sayfayı yenile." : err.message;
   } finally {
-    if (action==="logout") reset();
+    if (action==="logout"){reset();if(remote)location.replace("/");}
     busy=false;
   }
 }
@@ -166,7 +168,7 @@ el("refresh").onclick=()=>request(el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
-if(location.search){
+if(!remote && location.search){
   history.replaceState(null,"","/");
   if(params.get("code") && params.get("state")) request("oauth",{code:params.get("code")},params.get("state"));
   else el("message").textContent="Discord onayı alınamadı. /webpanel ile yeni kod al.";
@@ -385,3 +387,11 @@ function refreshHost(){
 }
 el("scan").onclick=()=>request("preview");
 setInterval(refreshHost,15000);
+
+if(remote){
+  el("sign").hidden=true;
+  session="cookie";
+  timeout=setTimeout(()=>{reset();location.replace("/?login=expired");},900000);
+  request("status");
+  window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+}

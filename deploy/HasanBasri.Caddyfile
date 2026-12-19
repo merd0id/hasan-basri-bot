@@ -1,0 +1,24 @@
+hasanbasribot.merd0id.com {
+    encode gzip
+    header {
+        Strict-Transport-Security "max-age=86400"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "no-referrer"
+        X-Frame-Options "DENY"
+    }
+    @panel path /panel /auth/login /auth/callback /app.js /app.css /api
+    handle @panel {
+        reverse_proxy 127.0.0.1:8766 {
+            header_up Host hasanbasribot.merd0id.com
+        }
+    }
+    @site path / /site.css /site.js /mascot.png
+    handle @site {
+        root * /srv/hasan-basri
+        header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        file_server
+    }
+    handle {
+        respond 404
+    }
+}

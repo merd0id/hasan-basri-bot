@@ -142,3 +142,63 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
         store.db.close()
 
     asyncio.run(exercise())
+
+
+def test_public_owner_login(monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+
+    from cogs.dashboard import BIND, CALLBACK, COOKIE, DOMAIN, PUBLIC
+
+    async def run():
+        guild = Obj(id=7, owner_id=6, unavailable=False)
+        bot = Obj(
+            allowed={7}, is_ready=lambda: True, get_guild=lambda gid: guild, application_id=123
+        )
+        panel = Dashboard(bot)
+        panel.secret = "test"
+        monkeypatch.setattr(panel, "state", lambda g, readonly: {"ok": True})
+        identify = AsyncMock(return_value=6)
+        monkeypatch.setattr("cogs.dashboard.identity", identify)
+        h = {"Host": DOMAIN}
+        async with TestClient(TestServer(panel.app(public=True))) as c:
+
+            async def get(path, cookies=None):
+                return await c.get(path, headers=h, cookies=cookies, allow_redirects=False)
+
+            async def start():
+                response = await get("/auth/login")
+                query = parse_qs(urlsplit(response.headers["Location"]).query)
+                assert query["redirect_uri"] == [CALLBACK] and query["scope"] == ["identify"]
+                return "/auth/callback?code=mock&state=" + query["state"][0], {
+                    BIND: response.cookies[BIND].value
+                }
+
+            assert (await get("/panel")).headers["Location"] == "/auth/login"
+            assert (await c.get("/auth/login", headers={"Host": "127.0.0.1:8765"})).status == 403
+            path, cookies = await start()
+            assert (await get(path)).headers["Location"] == "/?login=expired"
+            identify.assert_not_awaited()
+            r = await get(path, cookies)
+            assert r.headers["Location"] == "/panel"
+            token = r.cookies[COOKIE]
+            assert token["secure"] and token["httponly"]
+            assert (await get(path, cookies)).headers["Location"] == "/?login=expired"
+
+            async def api(action, origin=PUBLIC):
+                return await c.post(
+                    "/api",
+                    headers={**h, "Origin": origin},
+                    cookies={COOKIE: token.value},
+                    json={"action": action},
+                )
+
+            assert (await api("status")).status == 200
+            assert (await api("status", ORIGIN)).status == 403
+            assert (await api("login")).status == 403
+            assert (await api("logout")).status == 200
+            assert (await api("status")).status == 401
+            identify.return_value = 42
+            assert (await get(*await start())).headers["Location"] == "/?login=denied"
+            assert not panel.sessions
+
+    asyncio.run(run())
