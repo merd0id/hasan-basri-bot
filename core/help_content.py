@@ -4,7 +4,7 @@ TOPICS = {
     "İlk adımlar": ["yardım", "ping", "botbilgi", "sunucubilgi", "kullanıcıbilgi"],
     "Sohbet ve etkinlik": ["hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
-    "Sunucu ayarları": ["komutayar", "kurulum", "ayarlar", "panel"],
+    "Sunucu ayarları": ["webpanel", "komutayar", "kurulum", "ayarlar", "panel"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
@@ -29,6 +29,10 @@ TOPICS = {
 }
 
 GUIDE = {
+    "webpanel": (
+        "",
+        "SSH tüneliyle yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
+    ),
     "sesyönet": (
         "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
         "Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.",

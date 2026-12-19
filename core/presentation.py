@@ -27,10 +27,11 @@ GROUPS = {
         "⚙️",
         "Kurucu",
         0x9678FF,
-        "kurulum kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolpaneli rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın",
+        "kurulum kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolpaneli rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel",
     ),
 }
 ICONS = {
+    "webpanel": "🖥️",
     "sesyönet": "🎙️",
     "isimdeğiştir": "🏷️",
     "baskın": "🚧",

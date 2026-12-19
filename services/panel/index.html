@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hasan Basri · Yönetim</title>
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap"><b class="logo">HB</b><strong>Hasan Basri</strong><small id="version">Yönetim</small><button id="exit" hidden>Çıkış</button></div></header>
+<main class="wrap">
+<section id="sign">
+<div class="orb" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<span class="eyebrow">KURUCU ERİŞİMİ</span>
+<h1>Sunucunu yönet</h1>
+<p>Discord’da <b>/webpanel</b> yaz. Yalnızca sana görünen giriş kodunu iki dakika içinde buraya yapıştır.</p>
+<form id="login">
+<label for="code">Tek kullanımlık kod</label>
+<input id="code" type="password" maxlength="64" autocomplete="off" required>
+<button class="primary">Paneli aç →</button>
+</form>
+<small>Bot token’ını veya SSH parolanı buraya girme.</small>
+</section>
+<div id="message" role="status"></div>
+<section id="dashboard" hidden>
+<div class="headline"><div><span class="eyebrow">SUNUCU ÖZETİ</span><h1 id="guild"></h1></div><button id="refresh">↻ Yenile</button></div>
+<div id="metrics"></div>
+<div class="split">
+<article><h2>Puanlı mesajlar</h2><small>Son 7 gün · Türkiye saati</small><div id="chart"></div></article>
+<article><h2>Koruma</h2><div id="security"></div></article>
+</div>
+<h2>Ek özellikler</h2><p>Seçimler yalnızca bu sunucuda geçerlidir. Temel komutlar ve bekleyen işlemler kendi kurallarını korur.</p>
+<div id="modules"></div>
+<footer>Oturum 15 dakika sürer. Sayfayı kapattığında yeniden kod alman gerekir.</footer>
+</section>
+</main>
+<dialog id="confirm"><form method="dialog"><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
+</body>
+</html>

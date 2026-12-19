@@ -1,0 +1,70 @@
+import asyncio
+from types import SimpleNamespace as Obj
+from unittest.mock import AsyncMock
+
+from aiohttp.test_utils import TestClient, TestServer
+
+from cogs.dashboard import ORIGIN, Dashboard
+from database.registration import Applications
+from database.store import Store
+from services.ranking import Ranking
+
+
+def test_dashboard_scoped_and_expiring(monkeypatch):
+    async def exercise():
+        store = Store(":memory:")
+        Ranking(store)
+        Applications(store)
+        guild = Obj(id=7, owner_id=6, member_count=69, name="Test", unavailable=False)
+        bot = Obj(
+            store=store,
+            allowed={7},
+            is_ready=lambda: True,
+            get_guild=lambda gid: guild,
+            intents=Obj(message_content=False),
+        )
+        panel = Dashboard(bot)
+        audit = AsyncMock()
+        monkeypatch.setattr("cogs.dashboard.audit_event", audit)
+        now = [100]
+        monkeypatch.setattr("cogs.dashboard.monotonic", lambda: now[0])
+        host = {"Host": "127.0.0.1:8765"}
+        async with TestClient(TestServer(panel.app())) as client:
+
+            async def call(code, action="login", origin=ORIGIN, **kwargs):
+                return await client.post(
+                    "/api",
+                    json={"action": action, **kwargs},
+                    headers={**host, "Origin": origin, "Authorization": "Bearer " + code},
+                )
+
+            for path in ["/", "/app.css", "/app.js"]:
+                res = await client.get(path, headers=host)
+                assert res.status == 200 and res.headers["Cache-Control"] == "no-store"
+                assert len(await res.text()) > 300
+            assert (await client.get("/", headers={"Host": "invalid.test"})).status == 403
+            code = panel.issue(guild)
+            assert (await call(code, origin="https://example.org")).status == 403
+            now[0] += 121
+            assert (await call(code)).status == 401
+            code = panel.issue(guild)
+            result = await (await call(code)).json()
+            assert result["state"]["members"] == 69
+            assert (await call(code)).status == 401
+            key = result["session"]
+            assert (await call(key, "set", key="secret", value=True)).status == 400
+            assert (await call(key, "set", key="protect", value=True)).status == 409
+            assert (await call(key, "set", key="games", value=False, guild=999)).status == 200
+            assert store.get(7, "module:games") == "0" and store.get(999, "module:games") is None
+            audit.assert_awaited_once()
+            assert (await call(key, "logout")).status == 200
+            assert (await call(key, "status")).status == 401
+            key = (await (await call(panel.issue(guild))).json())["session"]
+            now[0] += 901
+            assert (await call(key, "status")).status == 401
+            key = (await (await call(panel.issue(guild))).json())["session"]
+            guild.owner_id = 3
+            assert (await call(key, "status")).status == 403
+        store.db.close()
+
+    asyncio.run(exercise())

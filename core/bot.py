@@ -11,6 +11,7 @@ from cogs.arcade import Arcade
 from cogs.automation import Automation
 from cogs.community import Community
 from cogs.controls import Controls
+from cogs.dashboard import Dashboard
 from cogs.events import Events
 from cogs.guard import Guard
 from cogs.hub import Hub
@@ -53,6 +54,7 @@ class Bot(commands.Bot):
             Controls(),
             Welcome(self),
             Policy(),
+            Dashboard(self),
         ):
             await self.add_cog(module)
         decorate(self.tree)
