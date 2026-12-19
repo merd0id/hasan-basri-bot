@@ -1,3 +1,4 @@
+import json
 import re
 import time
 from collections import defaultdict, deque
@@ -10,6 +11,16 @@ from cogs.safety import extra_filter
 from core.audit import audit_event
 from core.ui import reply
 from database.store import Denied
+
+
+def join_limit(arrivals, now, limit, window):
+    while arrivals and arrivals[0] < now - window:
+        arrivals.popleft()
+    arrivals.append(now)
+    if len(arrivals) < limit:
+        return False
+    arrivals.clear()
+    return True
 
 
 def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, flood=6):
@@ -51,7 +62,7 @@ class Guard(commands.Cog):
         self.bot = bot
         self.messages = defaultdict(lambda: deque(maxlen=20))
         self.last_cleanup = time.monotonic()
-        self.joins = defaultdict(lambda: deque(maxlen=10))
+        self.joins = defaultdict(lambda: deque(maxlen=100))
         self.voice = {}
 
     @commands.Cog.listener()
@@ -107,15 +118,17 @@ class Guard(commands.Cog):
             return
         await audit_event(self.bot, guild, f"Katıldı • {member.mention} • {member.id}", "member")
         arrivals = self.joins[guild.id]
-        now = time.monotonic()
-        arrivals.append(now)
-        if len(arrivals) == 10 and now - arrivals[0] <= 30:
+        store = self.bot.store
+        limit, window, emergency = json.loads(store.get(guild.id, "raid", "[10,30,false]"))
+        if join_limit(arrivals, time.monotonic(), limit, window):
+            if emergency:
+                store.put(guild.id, "emergency", 1)
+            state = "Acil durum açıldı" if emergency else "Yalnızca uyarı"
             await audit_event(
                 self.bot,
                 guild,
-                "Toplu giriş uyarısı • 30 saniyede 10 katılım. /acildurum ile üye onaylarını durdurabilirsin.",
+                f"Toplu giriş • {window} saniyede {limit} katılım • {state} • /acildurum",
             )
-            arrivals.clear()
         if (discord.utils.utcnow() - member.created_at).days < 2:
             await audit_event(
                 self.bot, guild, f"Yeni hesap • {member.id} • Hesap yaşı iki günden az.", "member"

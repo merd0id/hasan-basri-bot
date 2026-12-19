@@ -82,3 +82,29 @@ def check_target(guild, actor, target, owner, moderator_id):
         or target.guild_permissions.administrator
     ):
         raise Denied("Yetkililere veya eşit ve üst rollere işlem yapamazsın.")
+
+
+def policy_allows(i, name):
+    import json
+
+    if not i.guild or i.guild_id not in i.client.allowed:
+        return False
+    if i.user.id == i.guild.owner_id:
+        return True
+    raw = i.client.store.get(i.guild_id, "policy:" + name)
+    if not raw:
+        return True
+    role, channel = json.loads(raw)
+    return (not role or bool(i.user.get_role(role))) and (not channel or i.channel_id == channel)
+
+
+class PolicyTree(discord.app_commands.CommandTree):
+    async def interaction_check(self, interaction):
+        if interaction.type != discord.InteractionType.application_command:
+            return True
+        if not policy_allows(interaction, interaction.data.get("name", "")):
+            await interaction.response.send_message(
+                "Bu komut mevcut rolünle veya bu kanalda kullanılamıyor.", ephemeral=True
+            )
+            return False
+        return True

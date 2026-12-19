@@ -15,6 +15,7 @@ from cogs.events import Events
 from cogs.guard import Guard
 from cogs.hub import Hub
 from cogs.moderation import Moderation
+from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
@@ -22,7 +23,7 @@ from cogs.welcome import Welcome
 from core.audit import audit_event
 from core.config import VERSION, settings
 from core.errors import error
-from core.permissions import initial_setup
+from core.permissions import PolicyTree, initial_setup
 from core.presentation import decorate
 from database.store import Denied, Store
 
@@ -51,6 +52,7 @@ class Bot(commands.Bot):
             Automation(self),
             Controls(),
             Welcome(self),
+            Policy(),
         ):
             await self.add_cog(module)
         decorate(self.tree)
@@ -119,6 +121,7 @@ def create_bot(store, allowed, events=False):
     )
     bot = Bot(
         command_prefix=(),
+        tree_cls=PolicyTree,
         help_command=None,
         intents=intents,
         allowed_mentions=discord.AllowedMentions.none(),

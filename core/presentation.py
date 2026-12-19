@@ -21,16 +21,20 @@ GROUPS = {
         "🛡️",
         "Moderasyon",
         0xFC765D,
-        "onayla uyar sustur susturmakaldır at yasakla geçmiş sicil cezalar notekle etkinlik çekiliş çekilişyönet talep çekilişşart destekraporu kayıtraporu",
+        "onayla uyar sustur susturmakaldır at yasakla geçmiş sicil cezalar notekle etkinlik çekiliş çekilişyönet talep çekilişşart destekraporu kayıtraporu isimdeğiştir sesyönet",
     ),
     "owner": (
         "⚙️",
         "Kurucu",
         0x9678FF,
-        "kurulum kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolpaneli rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol",
+        "kurulum kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolpaneli rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın",
     ),
 }
 ICONS = {
+    "sesyönet": "🎙️",
+    "isimdeğiştir": "🏷️",
+    "baskın": "🚧",
+    "komutayar": "🔐",
     "görev": "🎯",
     "grafik": "📈",
     "hatırlat": "⏰",

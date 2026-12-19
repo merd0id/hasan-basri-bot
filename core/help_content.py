@@ -4,19 +4,19 @@ TOPICS = {
     "İlk adımlar": ["yardım", "ping", "botbilgi", "sunucubilgi", "kullanıcıbilgi"],
     "Sohbet ve etkinlik": ["hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
-    "Sunucu ayarları": ["kurulum", "ayarlar", "panel"],
+    "Sunucu ayarları": ["komutayar", "kurulum", "ayarlar", "panel"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
-    "Moderasyon kayıtları": ["geçmiş", "sicil", "notekle", "cezalar"],
+    "Moderasyon kayıtları": ["isimdeğiştir", "geçmiş", "sicil", "notekle", "cezalar"],
     "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
-    "Koruma ve acil durum": ["filtre", "güvenlik", "korumaayar", "acildurum"],
+    "Koruma ve acil durum": ["baskın", "filtre", "güvenlik", "korumaayar", "acildurum"],
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
     "Sıralamalar": ["grafik", "sıralama", "enler", "istatistik", "yılözeti"],
     "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
     "Rol seçimi": ["otorol", "rolbilgi", "roltanımla", "rolpaneli", "rol"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
-    "Ses odaları": ["odakur", "oda", "odadavet", "odapaneli"],
+    "Ses odaları": ["sesyönet", "odakur", "oda", "odadavet", "odapaneli"],
     "Üye sayacı": ["sayaç"],
     "Davetler": ["davetayar", "davetödül", "davetler"],
     "Doğum günleri": ["doğumgünü", "kutlama", "takvim"],
@@ -29,6 +29,22 @@ TOPICS = {
 }
 
 GUIDE = {
+    "sesyönet": (
+        "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
+        "Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.",
+    ),
+    "isimdeğiştir": (
+        "üye:@Deniz isim:Deniz sebep:Üye talebi",
+        "Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izni gerekir.",
+    ),
+    "baskın": (
+        "eşik:10 saniye:30 acil:False",
+        "Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
+    ),
+    "komutayar": (
+        "komut:oyun işlem:ayarla kanal:#oyun",
+        "Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır.",
+    ),
     "görev": ("", "Türkiye saatine göre aynı gün üç oyun kazan. Ödülünü almak için /görev yaz."),
     "grafik": (
         "gün:7 ölçüt:XP",

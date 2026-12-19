@@ -4,7 +4,7 @@ import discord
 
 from core.errors import error
 from core.help_content import GUIDE, TOPICS
-from core.permissions import access
+from core.permissions import access, policy_allows
 from core.presentation import CATEGORY, GROUPS, ICONS
 from database.store import Denied
 from services.registration import staff_access
@@ -47,6 +47,7 @@ def visible_topics(i):
                     names.add("talep")
                 except Denied:
                     pass
+    names = {n for n in names if policy_allows(i, n)}
     return {
         topic: [n for n in entries if n in names]
         for topic, entries in TOPICS.items()
