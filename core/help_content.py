@@ -12,7 +12,7 @@ TOPICS = {
     "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
     "Koruma ve acil durum": ["filtre", "güvenlik", "korumaayar", "acildurum"],
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
-    "Sıralamalar": ["sıralama", "enler", "istatistik", "yılözeti"],
+    "Sıralamalar": ["grafik", "sıralama", "enler", "istatistik", "yılözeti"],
     "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
     "Rol seçimi": ["otorol", "rolbilgi", "roltanımla", "rolpaneli", "rol"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
@@ -29,6 +29,10 @@ TOPICS = {
 }
 
 GUIDE = {
+    "grafik": (
+        "gün:7 ölçüt:XP",
+        "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.",
+    ),
     "hatırlat": (
         "işlem:kur dakika:30 mesaj:Etkinlik",
         "DM açık olmalı. Liste ile numarayı bul, iptal ile sil.",
@@ -183,7 +187,7 @@ GUIDE = {
     ),
     "seviye": ("üye:@Deniz", "Kendi kartını görmek için üye seçmeden çalıştır."),
     "kart": (
-        "tema:orman",
+        "tema:orman xp:#FFD580 çubuk:#99FFCC",
         "Kutup, lav ve galaksi için önce /satınal kullan. Kartı /seviye ile kontrol et.",
     ),
     "sıralama": (

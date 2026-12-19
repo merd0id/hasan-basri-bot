@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import secrets
 import shutil
 import time
@@ -337,10 +338,26 @@ class Automation(commands.Cog):
         )
 
     @ac.command(name="kart", description="Seviye kartının renk temasını seçer.")
-    @ac.describe(tema="Kartın arka planı ve XP rengi")
+    @ac.describe(
+        tema="Tema seçimi özel renkleri yeniden ayarlar",
+        xp="XP rengi • #FFD580",
+        çubuk="İlerleme çubuğu • #99FFCC",
+        sıra="Sıralama rengi • #FFFFFF",
+    )
     async def card(
-        self, i, tema: Literal["gece", "orman", "okyanus", "günbatımı", "kutup", "lav", "galaksi"]
+        self,
+        i,
+        tema: Literal["gece", "orman", "okyanus", "günbatımı", "kutup", "lav", "galaksi"],
+        xp: str | None = None,
+        çubuk: str | None = None,
+        sıra: str | None = None,
     ):
+        colors = {}
+        for key, value in (("xp", xp), ("bar", çubuk), ("rank", sıra)):
+            if value is not None:
+                if not re.fullmatch("#?[a-fA-F0-9]{6}", value):
+                    raise Denied("Renk için altı haneli bir kod gir. Örneğin #FFDA88.")
+                colors[key] = "#" + value.lstrip("#").upper()
         if (
             tema in ("kutup", "lav", "galaksi")
             and not self.db.execute(
@@ -350,6 +367,9 @@ class Automation(commands.Cog):
         ):
             raise Denied("Önce /market üzerinden bu temayı edin.")
         module(i, "rank").put(i.guild_id, f"theme:{i.user.id}", tema)
+        self.bot.store.put(
+            i.guild_id, f"palette:{i.user.id}", json.dumps(colors) if colors else None
+        )
         await reply(i, "Seviye kartı", f"{tema} • /seviye ile görüntüle.")
 
     @ac.command(

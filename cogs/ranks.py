@@ -1,9 +1,11 @@
 import asyncio
+import json
 import re
 import time
 from collections import defaultdict, deque
 from datetime import date, timedelta
 from hashlib import blake2s
+from typing import Literal
 
 import discord
 from discord import app_commands as ac
@@ -14,7 +16,7 @@ from core.permissions import access
 from core.presentation import command_card
 from core.ui import reply
 from database.store import Denied
-from services.cards import monthly_scores, render
+from services.cards import activity_chart, monthly_scores, render
 from services.ranking import (
     METRICS,
     MONTHS,
@@ -328,6 +330,11 @@ class Ranks(commands.Cog):
                     year,
                     days,
                     interaction.client.store.get(interaction.guild_id, f"theme:{member.id}"),
+                    json.loads(
+                        interaction.client.store.get(
+                            interaction.guild_id, f"palette:{member.id}", "{}"
+                        )
+                    ),
                 )
                 kwargs["file"] = discord.File(
                     buffer, filename=f"hasan-basri-bot-{year or 'seviye'}.png"
@@ -458,4 +465,49 @@ class Ranks(commands.Cog):
             interaction,
             "Nasıl seviye atlarım?",
             f"45 saniyede bir özgün mesaj • {self.bot.store.get(interaction.guild_id, 'message_xp', 10)} XP\nEn az iki kişiyle seste her 30 saniye • 1 XP\nAFK odası, sağırlaştırılmış üyeler ve botlar sayılmaz.\nSeviye 2 için 100, seviye 3 için 400 XP gerekir.\nDönemler Türkiye saatine göre hesaplanır. Toplam seviyen sıfırlanmaz.",
+        )
+
+    @ac.command(
+        name="grafik", description="Son 7 veya 30 günün XP, mesaj veya ses grafiğini gösterir."
+    )
+    @ac.describe(
+        gün="Bugün dahil dönem",
+        ölçüt="Grafikte gösterilecek değer",
+        sunucu="Kişisel veriler yerine sunucu toplamını göster",
+    )
+    async def graph(
+        self,
+        i,
+        gün: Literal[7, 30] = 7,
+        ölçüt: Literal["XP", "mesaj", "ses"] = "XP",
+        sunucu: bool = False,
+    ):
+        gid = scope(i)
+        self.refresh(i.guild)
+        days = [today() - timedelta(days=k) for k in reversed(range(gün))]
+        query = """SELECT day,sum(messages),sum(seconds),sum(adjustment) FROM rank_daily
+          WHERE guild=? AND day BETWEEN ? AND ? AND (? OR user=?) GROUP BY day"""
+        values = {}
+        for dt, msg, seconds, adjust in i.client.store.db.execute(
+            query, (gid, days[0].isoformat(), days[-1].isoformat(), sunucu, i.user.id)
+        ):
+            values[dt] = {"XP": msg * 10 + seconds // 30 + adjust, "mesaj": msg, "ses": seconds}[
+                ölçüt
+            ]
+        series = [values.get(day.isoformat(), 0) for day in days]
+        label = {"XP": "Günlük XP", "mesaj": "Puanlı mesaj", "ses": "Ses • saniye"}[ölçüt]
+        total = duration(sum(series)) if ölçüt == "ses" else str(sum(series))
+        best = days[series.index(max(series))].strftime("%d.%m") if any(series) else "—"
+        card = command_card(
+            i,
+            "Sunucu" if sunucu else "Aktivitem",
+            f"{label} • Son {gün} gün\n**Toplam** {total}  ·  **En yoğun gün** {best}",
+        )
+        if not i.app_permissions.attach_files:
+            return await i.response.send_message(embed=card, ephemeral=True)
+        await i.response.defer(ephemeral=True)
+        buf = await asyncio.to_thread(activity_chart, days, series, label)
+        card.set_image(url="attachment://aktivite.png")
+        await i.followup.send(
+            embed=card, file=discord.File(buf, filename="aktivite.png"), ephemeral=True
         )

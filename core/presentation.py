@@ -14,7 +14,7 @@ GROUPS = {
         "🏆",
         "Seviye ve istatistik",
         0xECA936,
-        "seviye sıralama enler yılözeti puanbilgi istatistik kart",
+        "seviye sıralama enler yılözeti puanbilgi istatistik kart grafik",
     ),
     "info": ("🧭", "Bilgi", 0x6095FF, "yardım kayıt ping botbilgi sunucubilgi kullanıcıbilgi"),
     "mod": (
@@ -31,6 +31,7 @@ GROUPS = {
     ),
 }
 ICONS = {
+    "grafik": "📈",
     "hatırlat": "⏰",
     "otorol": "🎫",
     "karşılama": "👋",

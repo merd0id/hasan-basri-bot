@@ -26,7 +26,8 @@ def font(size, bold=True):
     return ImageFont.load_default(size=size)
 
 
-def render(name, score, rank, year=None, days=None, theme=None):
+def render(name, score, rank, year=None, days=None, theme=None, colors=None):
+    colors = colors or {}
     ink, accent = {
         "kutup": ("#122C49", "#9AF9FF"),
         "lav": ("#391514", "#FF8654"),
@@ -60,8 +61,8 @@ def render(name, score, rank, year=None, days=None, theme=None):
         LIME,
     )
     label(52, 116, name, 65, WHITE, 540)
-    label(54, 225, f"{score.xp:,} XP".replace(",", "."), 76, accent)
-    label(54, 328, f"{rank}   /   Sunucu sıralaması", 27)
+    label(54, 225, f"{score.xp:,} XP".replace(",", "."), 76, colors.get("xp", accent))
+    label(54, 328, f"{rank}   /   Sunucu sıralaması", 27, colors.get("rank", WHITE))
     if not year:
         current = level(score.xp)
         base = 100 * (current - 1) ** 2
@@ -71,7 +72,9 @@ def render(name, score, rank, year=None, days=None, theme=None):
         draw.rounded_rectangle((54, 460, 906, 484), 12, fill="#383250")
         progress = int(852 * (score.xp - base) / (goal - base))
         if progress:
-            draw.rounded_rectangle((54, 460, 54 + progress, 484), min(12, progress // 2), fill=LIME)
+            draw.rounded_rectangle(
+                (54, 460, 54 + progress, 484), min(12, progress // 2), fill=colors.get("bar", LIME)
+            )
     else:
         for index, (title, value, color) in enumerate(
             [
@@ -204,6 +207,38 @@ def wallet_card(coins, total, wins):
     ]:
         label((x, 308), key, 23, "#BFB5DE")
         label((x, 348), value, 38, width=245)
+    buf = BytesIO()
+    image.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def activity_chart(days, values, label):
+    image = Image.new("RGB", (1000, 490), INK)
+    d = ImageDraw.Draw(image)
+    peak = max(values)
+    d.text((45, 34), f"Son {len(days)} gün   /   {label}", font=font(30), fill=WHITE)
+    d.text((45, 88), f"{days[0]:%d.%m.%Y} – {days[-1]:%d.%m.%Y}", font=font(21), fill=LILAC)
+    d.text((950, 44), f"Zirve   {peak:,}".replace(",", "."), font=font(24), fill=LIME, anchor="ra")
+    for y in (150, 215, 280, 345, 410):
+        d.line((42, y, 958, y), fill="#393454", width=2)
+    step = 912 / len(days)
+    for j, (day, value) in enumerate(zip(days, values, strict=True)):
+        x = round(44 + (j + 0.5) * step)
+        width = min(38, round(step * 0.36))
+        h = round(255 * value / max(1, peak))
+        if value:
+            d.rounded_rectangle(
+                (x - width, 410 - max(3, h), x + width, 410),
+                min(9, h // 2),
+                fill=LIME if value == peak else LILAC,
+            )
+        else:
+            d.ellipse((x - 3, 407, x + 3, 413), fill=LILAC)
+        if len(days) == 7 or j in (0, 5, 10, 15, 20, 25, 29):
+            d.text((x, 437), day.strftime("%d.%m"), font=font(18), fill=WHITE, anchor="ma")
+        if len(days) == 7 and value:
+            d.text((x, 380 - h), str(value), font=font(18), fill=WHITE, anchor="ma")
     buf = BytesIO()
     image.save(buf, format="PNG")
     buf.seek(0)

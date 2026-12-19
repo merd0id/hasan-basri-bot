@@ -114,3 +114,16 @@ def test_audit_read_only_moderator():
     role.permissions.kick_members = True
     with pytest.raises(Denied):
         safe_role(guild, role, moderator=True)
+
+
+def test_palette_and_activity_graph():
+    from datetime import timedelta
+
+    from services.cards import activity_chart
+
+    with Image.open(render("Ada", Score(1, 5), 1, colors={"bar": "#FF00FF"})) as img:
+        assert img.convert("RGB").getpixel((90, 470)) == (255, 0, 255)
+    for length in (7, 30):
+        dates = [date(2026, 12, 1) + timedelta(days=k) for k in range(length)]
+        with Image.open(activity_chart(dates, [0] * length, "XP")) as img:
+            assert img.size == (1000, 490)
