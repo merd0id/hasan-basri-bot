@@ -157,13 +157,13 @@ class Bot(commands.Bot):
 
     async def on_disconnect(self):
         """İlk kopma anını, yeniden bağlanma denemeleri başlamadan kaydet."""
-        await self.availability.change(False, self.guilds)
+        await self.availability.change(False, self.guilds, gateway=True)
 
     async def close(self):
         """Discord HTTP istemcisi kapanmadan önce planlı duruşu bildir."""
         self.heartbeat.cancel()
         try:
-            await self.on_disconnect()
+            await self.availability.change(False, self.guilds)
         finally:
             await super().close()
 

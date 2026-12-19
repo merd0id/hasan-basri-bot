@@ -151,3 +151,44 @@ def test_connection_cards_survive_database_reopen(tmp_path, monkeypatch):
         store.db.close()
 
     asyncio.run(run())
+
+
+def test_brief_gateway_flap_and_shutdown(env):
+    bot, clock, sender = env
+    state = bot.availability
+    guilds = [Obj(id=1)]
+
+    async def check():
+        await state.change(True, guilds)
+        for delay in (0, 14):
+            await state.change(False, guilds, gateway=True)
+            await state.change(False, guilds, gateway=True)
+            clock.now += delay
+            await state.change(True, guilds)
+            assert not state.waiting and status.read(bot.store, 1)["online"]
+            assert sender.await_count == 1
+        await state.change(False, guilds, gateway=True)
+        await state.change(False, guilds)
+        assert not state.waiting and sender.await_count == 2
+        assert status.read(bot.store, 1)["sent"]
+
+    asyncio.run(check())
+
+
+def test_sustained_gateway_loss(env, monkeypatch):
+    bot, clock, sender = env
+    state = bot.availability
+    guilds = [Obj(id=1)]
+    monkeypatch.setattr(status, "GRACE", 0)
+
+    async def check():
+        await state.change(True, guilds)
+        await state.change(False, guilds, gateway=True)
+        clock.now += 21
+        await state.waiting[1]
+        assert sender.await_count == 2 and status.read(bot.store, 1)["stamp"] == 100
+        await state.change(True, guilds)
+        assert sender.await_count == 3
+        assert sender.await_args.kwargs["fields"][-1][1].endswith("21 saniye")
+
+    asyncio.run(check())
