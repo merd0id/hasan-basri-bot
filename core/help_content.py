@@ -23,12 +23,13 @@ TOPICS = {
     "Çekiliş": ["çekiliş", "çekilişşart", "çekilişyönet"],
     "Destek kurulumu": ["destekkur", "destekrol", "destekayar"],
     "Destek talepleri": ["destek", "talep", "destekpuan", "destekraporu"],
-    "Basri Coin": ["bakiye", "günlük", "çalış", "transfer", "zenginler"],
+    "Basri Coin": ["görev", "bakiye", "günlük", "çalış", "transfer", "zenginler"],
     "Tema mağazası": ["market", "satınal", "envanter"],
     "Oyunlar": ["oyun", "hamle"],
 }
 
 GUIDE = {
+    "görev": ("", "Türkiye saatine göre aynı gün üç oyun kazan. Ödülünü almak için /görev yaz."),
     "grafik": (
         "gün:7 ölçüt:XP",
         "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.",
@@ -324,7 +325,7 @@ GUIDE = {
     "oyun": (
         "tür:zar tahmin:tek",
         (
-            "Zar için tahmin alanında tek veya çift seç. Tek sayılar 1, 3 ve 5. Çift sayılar 2, 4 ve 6. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
+            "Zar için tahmin alanında tek veya çift seç. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
             "erer."
         ),
     ),
@@ -332,7 +333,7 @@ GUIDE = {
         "seçim:tek",
         (
             "Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt "
-            "veya makas yaz. Mayında 1–25 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan."
+            "veya makas yaz. Sudoku için satır sütun rakam gir (2 3 7). Mayında 1–25 veya 1–100 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan."
         ),
     ),
 }

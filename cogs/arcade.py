@@ -1,7 +1,7 @@
 import asyncio
 import json
 import secrets
-from contextlib import closing
+from contextlib import ExitStack, closing
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -17,6 +17,7 @@ from database.modules import DailyCooldown, balance, transfer
 from database.release import credit, purchase, record
 from database.store import Denied
 from services.cards import wallet_card
+from services.puzzles import sudoku, sudoku_start, xox
 
 WORDS = (
     "gezegen",
@@ -39,8 +40,12 @@ WORDS = (
 RNG = secrets.SystemRandom()
 
 
-def new_game(kind):
+def new_game(kind, difficulty="orta"):
     state = {"kind": kind, "moves": [], "id": secrets.token_hex(8)}
+    if kind == "sudoku":
+        state.update(sudoku_start(difficulty))
+    if kind == "mayın10":
+        state["mines"] = RNG.sample(range(1, 101), 16)
     if kind == "mayın":
         state["mines"] = RNG.sample(range(1, 26), 4)
     if kind in ("kelime", "asmaca"):
@@ -52,18 +57,33 @@ def new_game(kind):
 def move(state, text=""):
     kind = state["kind"]
     moves = state["moves"]
-    if kind == "mayın":
+    if kind in ("xox", "xox5"):
+        return xox(state, text)
+    if kind == "sudoku":
+        return sudoku(state, text)
+    if kind == "iki-zar":
+        if text not in map(str, range(2, 13)):
+            raise Denied("Toplam tahminini 2 ile 12 arasında seç.")
+        first = state["face"] = secrets.randbelow(6) + 1
+        second = state["second"] = secrets.randbelow(6) + 1
+        return (
+            f"**{first} + {second} = {first + second}**  •  Tahminin {text}",
+            first + second == int(text),
+        )
+    if kind in ("mayın", "mayın10"):
+        n = 10 if kind == "mayın10" else 5
         if text:
-            if text not in map(str, range(1, 26)) or int(text) in moves:
-                raise Denied("Açılmamış bir kare seç (1–25).")
+            if text not in map(str, range(1, n * n + 1)) or int(text) in moves:
+                raise Denied("Açılmamış bir kare seç (tahtadaki numaralardan).")
             if int(text) in state["mines"]:
                 return "Mayına bastın.", False
             moves.append(int(text))
-        cells = [" ·" if n in moves else f"{n:02}" for n in range(1, 26)]
-        grid = "\n".join(" ".join(cells[k : k + 5]) for k in range(0, 25, 5))
-        return f"10 güvenli kare aç. Dört mayın var.\n```\n{grid}\n```", True if len(
-            moves
-        ) == 10 else None
+        cells = [" ·" if j in moves else f"{j:02}" for j in range(1, n * n + 1)]
+        grid = "\n".join(" ".join(cells[k : k + n]) for k in range(0, n * n, n))
+        return (
+            f"10 güvenli kare aç. {len(state['mines'])} mayın var.\n```\n{grid}\n```",
+            True if len(moves) == 10 else None,
+        )
     if kind in ("kelime", "asmaca"):
         word = state["word"]
         if text:
@@ -94,6 +114,7 @@ def move(state, text=""):
         return "Seç • " + " / ".join(options), None
     rival = secrets.choice(options)
     if kind == "para":
+        state["coin"] = "Y" if rival == "yazı" else "T"
         return f"Sonuç • {rival}", text == rival
     if text == rival:
         return "Berabere, tekrar seç.", None
@@ -106,9 +127,11 @@ class Turn:
     message: str
     won: bool | None
     face: int | None = None
+    second: int | None = None
+    coin: str | None = None
 
 
-def play(db, gid, uid, kind=None, text=""):
+def play(db, gid, uid, kind=None, text="", difficulty="orta"):
     with db:
         db.execute("DELETE FROM games WHERE expires<=unixepoch()")
         row = db.execute("SELECT state FROM games WHERE guild=? AND user=?", (gid, uid)).fetchone()
@@ -121,7 +144,7 @@ def play(db, gid, uid, kind=None, text=""):
             ).rowcount:
                 raise Denied("5 Basri Coin gerekiyor. /günlük ile ödül al.")
             record(db, gid, uid, -5, kind)
-            state = new_game(kind)
+            state = new_game(kind, difficulty)
         elif row:
             state = json.loads(row[0])
         else:
@@ -140,7 +163,9 @@ def play(db, gid, uid, kind=None, text=""):
         )
         if won:
             record(db, gid, uid, 10, state["kind"])
-        return Turn(state["kind"], result, won, state.get("face"))
+        return Turn(
+            state["kind"], result, won, state.get("face"), state.get("second"), state.get("coin")
+        )
 
 
 class GameControls(View):
@@ -153,6 +178,8 @@ class GameControls(View):
         kind = game["kind"]
         if kind == "mayın":
             options = [str(n) for n in range(1, 26)]
+        elif kind in ("xox", "xox5"):
+            options = [str(j + 1) for j in range(len(game["cells"]))]
         elif kind == "zar":
             options = ["tek", "çift"]
         elif kind == "para":
@@ -162,12 +189,14 @@ class GameControls(View):
         else:
             options = ["bırak"]
         for idx, text in enumerate(options):
+            mark = game["cells"][idx] if kind in ("xox", "xox5") else ""
             button = discord.ui.Button(
-                label={"tek": "Tek  •  1, 3, 5", "çift": "Çift  •  2, 4, 6"}.get(
+                label=mark
+                or {"tek": "Tek  •  1, 3, 5", "çift": "Çift  •  2, 4, 6"}.get(
                     text, text.capitalize()
                 ),
-                row=idx // 5,
-                disabled=kind == "mayın" and int(text) in game["moves"],
+                row=idx // (3 if kind == "xox" else 5),
+                disabled=bool(mark) or kind == "mayın" and int(text) in game["moves"],
                 style=discord.ButtonStyle.primary
                 if kind == "zar"
                 else discord.ButtonStyle.secondary,
@@ -201,6 +230,11 @@ def game_view(db, i):
 
 DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
 GAMES = {
+    "iki-zar": "🎲  İki zar",
+    "mayın10": "💣  Mayın • 10×10",
+    "sudoku": "🔢  Sudoku",
+    "xox": "⭕  XOX • 3×3",
+    "xox5": "⭕  XOX • 5×5",
     "zar": "🎲  Zar",
     "para": "🪙  Yazı tura",
     "mayın": "💣  Mayın",
@@ -231,7 +265,7 @@ async def show_game(i, db, turn, *, update=False):
     card = game_card(turn, coins)
     view = game_view(db, i) if turn.won is None else None
 
-    if not turn.face:
+    if not turn.face and not turn.coin:
         if update:
             await i.response.edit_message(embed=card, view=view)
         else:
@@ -243,30 +277,41 @@ async def show_game(i, db, turn, *, update=False):
         await i.response.defer()
     else:
         await i.response.defer(ephemeral=True, thinking=True)
-    await roll_animation(i, turn.face, card)
+    await roll_animation(i, turn.face, card, turn.second, turn.coin)
 
 
-async def roll_animation(i, face, card):
+async def roll_animation(i, face, card, second=None, coin=None):
     async def frame(embed, extension):
-        path = DICE / f"die-{face}.{extension}"
-        filename = f"zar-{face}.{extension}"
-        if i.app_permissions.attach_files and path.is_file():
-            with closing(discord.File(path, filename=filename)) as file:
-                embed.set_image(url=f"attachment://{filename}")
-                await i.edit_original_response(
-                    content=None, embed=embed, view=None, attachments=[file]
-                )
-        else:
-            await i.edit_original_response(content=None, embed=embed, view=None, attachments=[])
+        with ExitStack() as stack:
+            files = []
+            embeds = [embed]
+            for idx, value in enumerate((coin or face, second)):
+                if not value or not i.app_permissions.attach_files:
+                    continue
+                prefix = "coin" if coin else "die"
+                path = DICE / f"{prefix}-{value}.{extension}"
+                if not path.is_file():
+                    continue
+                filename = f"{prefix}-{idx}.{extension}"
+                files.append(stack.enter_context(closing(discord.File(path, filename=filename))))
+                if len(files) > 1:
+                    embeds.append(discord.Embed(color=0x9574FA))
+                embeds[-1].set_image(url=f"attachment://{filename}")
+            visual = {"embeds": embeds} if len(embeds) > 1 else {"embed": embed}
+            await i.edit_original_response(content=None, view=None, attachments=files, **visual)
 
     try:
         rolling = discord.Embed(
             title="🎲  Zar dönüyor…", description="⚁   ·   ·   ·   ·", color=0x9574FA
         )
+        if coin:
+            rolling = discord.Embed(title="🪙  Basri Coin havada…", color=0xF3B64A)
         await frame(rolling, "gif")
         # Update only text so the client keeps the same GIF, even on slow links.
         await asyncio.sleep(1.35)
-        await i.edit_original_response(content="·   ·   🎲   ·   ·    Zar yavaşlıyor…")
+        await i.edit_original_response(
+            content="🪙 Para düşüyor…" if coin else "·   ·   🎲   ·   ·    Zar yavaşlıyor…"
+        )
         await asyncio.sleep(1.45)
         await frame(card, "png")
     except (OSError, discord.HTTPException):
@@ -344,12 +389,31 @@ class Arcade(commands.Cog):
         name="oyun",
         description="Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.",
     )
-    @ac.describe(tür="Oyun seç", tahmin="Zar için zorunlu • Tek mi çift mi?")
+    @ac.describe(
+        tür="Oyun seç",
+        tahmin="Zar için zorunlu • Tek mi çift mi?",
+        toplam="İki zar için toplam tahmini",
+        zorluk="Sudoku • varsayılan orta",
+    )
     async def start(
         self,
         i,
-        tür: Literal["zar", "mayın", "asmaca", "kelime", "taş-kağıt-makas", "para"],
+        tür: Literal[
+            "iki-zar",
+            "sudoku",
+            "xox",
+            "xox5",
+            "mayın10",
+            "zar",
+            "mayın",
+            "asmaca",
+            "kelime",
+            "taş-kağıt-makas",
+            "para",
+        ],
         tahmin: Literal["tek", "çift"] | None = None,
+        toplam: ac.Range[int, 2, 12] | None = None,
+        zorluk: Literal["kolay", "orta", "zor"] | None = None,
     ):
         db = module(i, "games").db
         if tür == "zar" and tahmin not in ("tek", "çift"):
@@ -358,7 +422,22 @@ class Arcade(commands.Cog):
             )
         if tür != "zar" and tahmin is not None:
             raise Denied("Tahmin alanı yalnızca zar oyununda kullanılır.")
-        await show_game(i, db, play(db, i.guild_id, i.user.id, tür, text=tahmin or ""))
+        if (tür == "iki-zar") != (toplam is not None):
+            raise Denied("Yalnızca iki zar için toplam seç. Örnek • /oyun tür:iki-zar toplam:7")
+        if zorluk and tür != "sudoku":
+            raise Denied("Zorluk yalnızca Sudoku için geçerli.")
+        await show_game(
+            i,
+            db,
+            play(
+                db,
+                i.guild_id,
+                i.user.id,
+                tür,
+                text=str(toplam) if toplam else tahmin or "",
+                difficulty=zorluk or "orta",
+            ),
+        )
 
     @ac.command(
         name="hamle", description="Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."
@@ -418,3 +497,34 @@ class Arcade(commands.Cog):
             )
         )
         await reply(i, "Envanter", f"{items or 'Henüz tema yok'}\n\n{history}")
+
+    @ac.command(
+        name="görev", description="Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."
+    )
+    async def quest(self, i):
+        db = module(i, "games").db
+        gid, uid = i.guild_id, i.user.id
+        with db:
+            start = db.execute(
+                "SELECT unixepoch('now','+3 hours','start of day','-3 hours')"
+            ).fetchone()[0]
+            rows = db.execute(
+                "SELECT reason FROM ledger WHERE guild=? AND user=? AND created>=? AND delta=10",
+                (gid, uid, start),
+            )
+            wins = sum(r in GAMES for (r,) in rows)
+            paid = db.execute(
+                "SELECT 1 FROM ledger WHERE guild=? AND user=? AND reason='Günlük görev' AND created>=?",
+                (gid, uid, start),
+            ).fetchone()
+            result = "Üç oyun kazanıp tekrar /görev yaz."
+            if paid:
+                result = "Bugünkü ödülü aldın."
+            elif wins >= 3:
+                credit(db, gid, uid, 25, "Günlük görev")
+                result = "Ödülün • +25 Basri Coin"
+        await reply(
+            i,
+            "Günlük görev",
+            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>",
+        )
