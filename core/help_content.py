@@ -41,7 +41,7 @@ GUIDE = {
     ),
     "kullanıcıbilgi": (
         "üye:@Deniz",
-        "Kayıt öncesinde hesabın açılış ve sunucuya giriş tarihlerini ayrı ayrı kontrol et.",
+        "Kendi profilin için üye seçme. Avatarı aç düğmesi görseli büyütür.",
     ),
     "afk": ("sebep:Moladayım", "Döndüğünde /afk komutunu sebep girmeden çalıştır."),
     "oyuncuara": ("oyun:Valorant kişi:5", "Katılmak isteyenler ilandaki düğmeyi kullanır."),
@@ -179,7 +179,7 @@ GUIDE = {
     ),
     "sıralama": (
         "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
-        "Boş çalıştırırsan haftalık XP gelir. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
+        "Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
     ),
     "enler": ("dönem:Gün tarih:2026-12-18", "Tarih seçmeden günlük liderlere bakabilirsin."),
     "istatistik": (

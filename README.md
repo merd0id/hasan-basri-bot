@@ -132,9 +132,10 @@ Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının ge�
 | --- | --- | --- |
 | `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
 | `/oyun tür:zar tahmin:tek` | Oyunlar açıkken herkes | Tek veya çift seç. Giriş 5 Basri Coin, doğru tahminin ödülü 10. Animasyon için botun Dosya Ekle izni gerekir. |
+| `/kullanıcıbilgi` | Herkes | Kendi profilini aç. Başka bir üye için üye alanını doldur. **Avatarı aç** ile görseli büyüt. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
 | `/oyuncuara oyun:Valorant kişi:5` | Herkes | Beş kişilik ekip ilanı açar. |
-| `/sıralama dönem:Hafta ölçüt:Ses süresi` | Herkes | Haftalık ses sıralamasını ve yerini gösterir. |
+| `/sıralama dönem:Hafta ölçüt:Ses süresi` | Herkes | Haftalık ses sıralamasında gezin. Birden fazla sayfa varsa **Sıram** ile yerini bul. |
 | `/rol rol:@Mavi` | Onaylı üye | İzin verilen renk rolünü alır veya bırakır. |
 | `/kayıtlar` | Kayıt yetkilisi, moderatör veya kurucu | Bekleyen başvuruları açar. |
 | `/sicil üye:@Deniz` | Moderatör veya kurucu | Son sekiz işlemi gerekçeleriyle gösterir. |

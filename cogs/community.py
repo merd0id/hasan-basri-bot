@@ -11,6 +11,7 @@ from core.permissions import access, safe_role
 from core.presentation import command_card
 from core.ui import reply
 from database.store import Denied
+from services.ranking import Score, duration, level, placement
 
 
 def public(interaction):
@@ -88,18 +89,48 @@ class Community(commands.Cog):
         )
 
     @ac.command(
-        name="kullanıcıbilgi", description="Hesap ve sunucuya katılım tarihlerini gösterir."
+        name="kullanıcıbilgi",
+        description="Profil kartını, avatarı ve sunucudaki ilerlemeyi gösterir.",
     )
     @ac.rename(member="üye")
-    @ac.describe(member="Bilgilerini görmek istediğin üye")
-    async def user_info(self, interaction, member: discord.Member):
+    @ac.describe(member="Boş bırakırsan kendi profilin açılır")
+    async def user_info(self, interaction, member: discord.Member | None = None):
         store = public(interaction)
-        status = store.get(interaction.guild_id, f"afk:{member.id}", "Yok")
-        await reply(
-            interaction,
-            member.display_name,
-            f"Hesap • {member.created_at:%d.%m.%Y}\nKatılım • {member.joined_at.strftime('%d.%m.%Y') if member.joined_at else 'Bilinmiyor'}\nUzakta • {status}",
+        member = member or interaction.user
+        status = store.get(interaction.guild_id, f"afk:{member.id}")
+        card = command_card(
+            interaction, member.display_name, "Bot hesabı" if member.bot else "Üye profili"
         )
+        avatar = member.display_avatar
+        card.set_thumbnail(url=avatar.url)
+        card.add_field(name="Hesap açılışı", value=discord.utils.format_dt(member.created_at, "D"))
+        card.add_field(
+            name="Sunucuya katılım",
+            value=discord.utils.format_dt(member.joined_at, "D")
+            if member.joined_at
+            else "Bilinmiyor",
+        )
+        if not member.bot:
+            ranks = interaction.client.get_cog("Ranks")
+            scores = ranks.data.scores(interaction.guild_id)
+            score = next((s for s in scores if s.user == member.id), Score(member.id))
+            card.add_field(
+                name="Tüm zamanlar",
+                value=f"Seviye **{level(score.xp)}**  ·  **{score.xp} XP**  ·  Sıra **{placement(scores, score)}**",
+                inline=False,
+            )
+            card.add_field(name="Puanlı mesaj", value=str(score.messages))
+            card.add_field(name="Ses süresi", value=duration(score.seconds))
+            card.add_field(name="Aktif gün", value=str(score.days))
+        if status:
+            card.add_field(
+                name="Uzakta",
+                value=discord.utils.escape_markdown(discord.utils.escape_mentions(status)),
+                inline=False,
+            )
+        view = discord.ui.View()
+        view.add_item(discord.ui.Button(label="Avatarı aç", url=avatar.with_size(1024).url))
+        await interaction.response.send_message(embed=card, view=view, ephemeral=True)
 
     @ac.command(name="afk", description="Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.")
     @ac.rename(reason="sebep")

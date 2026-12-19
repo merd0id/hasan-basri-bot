@@ -184,3 +184,59 @@ def test_registration_link_and_error_card(context):
         assert sent["ephemeral"] and "/kurulum" in sent["embed"].description
 
     asyncio.run(exercise())
+
+
+def test_profile_and_avatar(context):
+    from cogs.community import Community
+
+    async def exercise():
+        await context.client.load_modules()
+        avatar = Mock(url="https://example.org/avatar.png")
+        avatar.with_size.return_value.url = "https://example.org/large.png"
+        context.user = Obj(
+            id=11,
+            bot=False,
+            display_name="Deniz",
+            display_avatar=avatar,
+            created_at=discord.utils.utcnow(),
+            joined_at=None,
+        )
+        context.response = AsyncMock()
+        await Community.user_info.callback(None, context)
+        sent = context.response.send_message.await_args.kwargs
+        assert sent["ephemeral"]
+        assert sent["view"].children[0].url == avatar.with_size.return_value.url
+        assert "0 XP" in sent["embed"].fields[2].value
+        assert sent["embed"].fields[1].value == "Bilinmiyor"
+        context.user.bot = True
+        await Community.user_info.callback(None, context, context.user)
+        assert len(context.response.send_message.await_args.kwargs["embed"].fields) == 2
+
+    asyncio.run(exercise())
+
+
+def test_leaderboard_navigation(context):
+    from cogs.ranks import Leaderboard
+    from services.ranking import Score, today
+
+    async def exercise():
+        context.response = AsyncMock()
+        context.user.id = 11
+        scores = [Score(uid, 10) for uid in range(1, 12)] + [Score(12, 0)]
+        view = Leaderboard(context, scores, "week", "xp", today())
+        assert view.card().description.count("<@") == 10 and view.pages == 2
+        assert view.previous.disabled and not view.personal.disabled
+        await view.personal.callback(context)
+        assert "**#1**  <@11>" in view.card().description
+        assert view.next_page.disabled and view.personal.disabled
+        await view.previous.callback(context)
+        assert view.page == 0
+        await view.next_page.callback(context)
+        assert view.page == 1
+        context.user.id = 12
+        assert not await view.interaction_check(context)
+        assert Leaderboard(context, scores, "week", "xp", today()).mine is None
+        empty = Leaderboard(context, [], "week", "xp", today())
+        assert "kayıt yok" in empty.card().description
+
+    asyncio.run(exercise())

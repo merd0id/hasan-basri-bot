@@ -85,15 +85,77 @@ def progress(score):
     return f"Seviye {current}  •  {score.xp} XP\n{'▰' * blocks}{'▱' * (15 - blocks)}  {goal - score.xp} XP kaldı"
 
 
-def board(scores, metric):
-    leaders = sorted((s for s in scores if getattr(s, metric)), key=lambda s: -getattr(s, metric))
+def board(scores, metric, page=0):
+    return board_page(ordered(scores, metric), metric, page)
+
+
+def ordered(scores, metric):
+    return sorted(
+        (s for s in scores if getattr(s, metric)), key=lambda s: (-getattr(s, metric), s.user)
+    )
+
+
+def board_page(leaders, metric, page):
     return (
         "\n".join(
-            f"**{placement(scores, s, metric)}**  <@{s.user}>  ·  {readable(s, metric)}"
-            for s in leaders[:10]
+            f"**{placement(leaders, s, metric)}**  <@{s.user}>  ·  {readable(s, metric)}"
+            for s in leaders[page * 10 : page * 10 + 10]
         )
         or "Bu dönem için kayıt yok."
     )
+
+
+class Leaderboard(discord.ui.View):
+    def __init__(self, interaction, scores, period, metric, anchor):
+        super().__init__(timeout=300)
+        self.original = interaction
+        self.actor = interaction.user.id
+        self.metric = metric
+        self.title = f"{METRICS[metric]}  /  {PERIODS[period]}"
+        self.dates = period_label(period, anchor)
+        self.scores = ordered(scores, metric)
+        self.page = 0
+        self.pages = max(1, (len(self.scores) + 9) // 10)
+        index = next((j for j, s in enumerate(self.scores) if s.user == self.actor), None)
+        self.mine = None if index is None else index // 10
+        own = Score(self.actor) if index is None else self.scores[index]
+        self.summary = f"Sen  •  {placement(scores, own, metric)}  •  {readable(own, metric)}"
+
+    def card(self):
+        self.previous.disabled = self.page == 0
+        self.next_page.disabled = self.page == self.pages - 1
+        self.personal.disabled = self.mine is None or self.mine == self.page
+        body = board_page(self.scores, self.metric, self.page)
+        card = command_card(self.original, self.title, f"{self.dates}\n\n{body}\n\n{self.summary}")
+        return card.set_footer(
+            text=f"Sayfa {self.page + 1} / {self.pages}  •  {len(self.scores)} kişi  •  Yenilemek için /sıralama"
+        )
+
+    async def interaction_check(self, i):
+        return i.user.id == self.actor and i.guild_id in i.client.allowed
+
+    async def change(self, i, target):
+        self.page = max(0, min(target, self.pages - 1))
+        await i.response.edit_message(embed=self.card(), view=self)
+
+    @discord.ui.button(label="Önceki", emoji="◀️")
+    async def previous(self, i, button):
+        await self.change(i, self.page - 1)
+
+    @discord.ui.button(label="Sıram", style=discord.ButtonStyle.primary)
+    async def personal(self, i, button):
+        if self.mine is not None:
+            await self.change(i, self.mine)
+
+    @discord.ui.button(label="Sonraki", emoji="▶️")
+    async def next_page(self, i, button):
+        await self.change(i, self.page + 1)
+
+    async def on_timeout(self):
+        try:
+            await self.original.edit_original_response(view=None)
+        except discord.HTTPException:
+            pass
 
 
 def summary_pages(member, score, rank, year, days):
@@ -275,7 +337,7 @@ class Ranks(commands.Cog):
         await interaction.followup.send(**kwargs)
 
     @ac.command(
-        name="sıralama", description="Dönem ve ölçüt seçerek ilk 10 üyeyi ve kendi sıranı gör."
+        name="sıralama", description="Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git."
     )
     @ac.rename(period="dönem", metric="ölçüt", reference="tarih")
     @ac.describe(
@@ -291,11 +353,9 @@ class Ranks(commands.Cog):
         anchor = anchor_date(reference)
         self.refresh(interaction.guild)
         scores = self.data.scores(guild, period, anchor)
-        own = next((s for s in scores if s.user == interaction.user.id), Score(interaction.user.id))
-        await reply(
-            interaction,
-            f"{METRICS[metric]}  /  {PERIODS[period]}",
-            f"{period_label(period, anchor)}\n\n{board(scores, metric)}\n\nSen  •  {placement(scores, own, metric)}  •  {readable(own, metric)}",
+        view = Leaderboard(interaction, scores, period, metric, anchor)
+        await interaction.response.send_message(
+            embed=view.card(), view=view if view.pages > 1 else None, ephemeral=True
         )
 
     @ac.command(

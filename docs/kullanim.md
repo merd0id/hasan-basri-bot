@@ -35,7 +35,7 @@ Mesaj XP için ENABLE_EVENTS=1 ve yukarıdaki iki portal izni gerekir. Ses XP i�
 | Komut | Kullanım |
 | --- | --- |
 | /seviye | Kendi kartın veya üye seçerek başka birinin toplam seviyesi |
-| /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün ilk 10 ve kişisel sıran |
+| /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün sıralaması. Sıram düğmesiyle kendi sayfana git |
 | /enler | Seçilen dönemin liderleri. Eşit puanlar aynı sırayı paylaşır. |
 | /yılözeti | Kişiye özel dört sayfa, istenirse geçmiş yıl. Geri ve İleri düğmeleri 5 dakika kullanılabilir. |
 | /puanayar | Kurucu, kanal seçerek yeni puan kazanımını kapatabilir veya açabilir. Eski puanlar korunur. |
