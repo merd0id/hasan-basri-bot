@@ -1,0 +1,210 @@
+import json
+import logging
+import time
+from typing import Literal
+
+import discord
+from discord import app_commands as ac
+from discord.ext import commands, tasks
+
+from cogs.automation import validate
+from cogs.community import public
+from core.audit import audit_event
+from core.permissions import access
+from core.ui import reply
+from database.store import Denied
+
+log = logging.getLogger(__name__)
+
+
+class Welcome(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+        self.store = bot.store
+        self.db = self.store.db
+        self.db.executescript("""
+        CREATE TABLE IF NOT EXISTS reminders(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, guild INTEGER NOT NULL,user INTEGER NOT NULL,
+        due INTEGER NOT NULL,body TEXT NOT NULL,attempt INTEGER NOT NULL DEFAULT 0);
+        CREATE INDEX IF NOT EXISTS reminders_due ON reminders(due);
+        CREATE INDEX IF NOT EXISTS reminders_owner ON reminders(guild,user);
+        """)
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        if not self.deliver.is_running():
+            self.deliver.start()
+
+    def cog_unload(self):
+        self.deliver.cancel()
+
+    def owner(self, i):
+        g, _, _ = access(i, True)
+        if not self.bot.intents.members:
+            raise Denied("Üye olaylarını etkinleştir ve botu yeniden başlat.")
+        return g
+
+    @ac.command(
+        name="karşılama",
+        description="Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat.",
+    )
+    @ac.describe(
+        kanal="Üyelerin göreceği giriş kanalı",
+        mesaj="Şablon • {üye} ve {sunucu}",
+        dm="Ayrıca özel mesaj gönder",
+    )
+    async def greet(
+        self,
+        i,
+        kanal: discord.TextChannel | None = None,
+        mesaj: ac.Range[str, 1, 300] | None = None,
+        dm: bool = False,
+    ):
+        g = self.owner(i)
+        if not kanal and (dm or mesaj):
+            raise Denied("Karşılama için bir kanal seç.")
+        if kanal and not kanal.permissions_for(g.me).send_messages:
+            raise Denied("Bot bu kanala yazamıyor.")
+        self.store.put(
+            g.id,
+            "greet",
+            json.dumps(
+                [
+                    kanal.id,
+                    mesaj or "Hoş geldin {üye}! {sunucu} ekibine katılmak için /kayıt yaz.",
+                    dm,
+                ]
+            )
+            if kanal
+            else None,
+        )
+        await reply(
+            i,
+            "Karşılama",
+            f"{kanal.mention} • DM {'açık' if dm else 'kapalı'}" if kanal else "Kapatıldı.",
+        )
+
+    @ac.command(name="otorol", description="Yeni üyelere kozmetik rol ver. Rol vermeden kapat.")
+    @ac.describe(rol="Üye rolünün altında yetkisiz bir rol")
+    async def auto(self, i, rol: discord.Role | None = None):
+        g = self.owner(i)
+        if rol:
+            validate(self.store, g, rol)
+        self.store.put(g.id, "join_role", rol.id if rol else None)
+        await reply(i, "Otomatik rol", rol.mention if rol else "Kapatıldı.")
+
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        g = member.guild
+        if member.bot or g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
+            return
+        rid = self.store.get(g.id, "join_role")
+        if rid:
+            try:
+                role = g.get_role(int(rid))
+                validate(self.store, g, role)
+                await member.add_roles(role, reason="Katılım rolü")
+            except (Denied, discord.HTTPException):
+                await audit_event(
+                    self.bot, g, "Otomatik rol verilemedi. /otorol ayarını denetle.", "role"
+                )
+        raw = self.store.get(g.id, "greet")
+        if not raw:
+            return
+        cid, template, dm = json.loads(raw)
+        text = template.replace("{üye}", member.mention).replace("{sunucu}", g.name)[:1900]
+        channel = g.get_channel(cid)
+        if channel:
+            try:
+                await channel.send(
+                    text,
+                    allowed_mentions=discord.AllowedMentions(
+                        everyone=False, roles=False, users=[member]
+                    ),
+                )
+            except discord.HTTPException:
+                await audit_event(self.bot, g, "Karşılama gönderilemedi.", "member")
+        if dm:
+            try:
+                await member.send(text, allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                pass
+
+    @ac.command(name="hatırlat", description="Özel mesajla hatırlatıcı kur, listele veya iptal et.")
+    @ac.describe(
+        işlem="Yapılacak işlem",
+        dakika="1 dakika ile 30 gün arası",
+        mesaj="Özel mesajla gönderilecek metin",
+        numara="Listeden hatırlatıcı numarası",
+    )
+    async def remind(
+        self,
+        i,
+        işlem: Literal["kur", "liste", "iptal"],
+        dakika: ac.Range[int, 1, 43200] | None = None,
+        mesaj: ac.Range[str, 1, 240] | None = None,
+        numara: ac.Range[int, 1, 9007199254740991] | None = None,
+    ):
+        public(i)
+        ids = i.guild_id, i.user.id
+        with self.db:
+            rows = self.db.execute(
+                "SELECT id,due,body FROM reminders WHERE guild=? AND user=? ORDER BY due", ids
+            ).fetchall()
+            if işlem == "liste":
+                text = (
+                    "\n".join(
+                        f"**#{n}** <t:{due}:R> • {discord.utils.escape_markdown(body[:90])}"
+                        for n, due, body in rows
+                    )
+                    or "Planlanmış hatırlatıcı yok."
+                )
+            elif işlem == "iptal":
+                if not self.db.execute(
+                    "DELETE FROM reminders WHERE guild=? AND user=? AND id=?", (*ids, numara)
+                ).rowcount:
+                    raise Denied("Kendi listenden geçerli bir numara seç.")
+                text = f"#{numara} iptal edildi."
+            else:
+                if not dakika or not mesaj or not mesaj.strip() or len(rows) >= 10:
+                    raise Denied("Dakika ve mesaj gir. En fazla 10 bekleyen hatırlatıcın olabilir.")
+                due = int(time.time()) + 60 * dakika
+                key = self.db.execute(
+                    "INSERT INTO reminders(guild,user,due,body) VALUES(?,?,?,?)", (*ids, due, mesaj)
+                ).lastrowid
+                text = f"#{key} • <t:{due}:F> özel mesaj göndereceğim. DM erişimini açık tut."
+        await reply(i, "Hatırlatıcılar", text)
+
+    @tasks.loop(seconds=20)
+    async def deliver(self):
+        if not self.bot.is_ready():
+            return
+        rows = self.db.execute(
+            "SELECT id,guild,user,body,attempt FROM reminders WHERE due<=unixepoch() ORDER BY due LIMIT 20"
+        ).fetchall()
+        for key, gid, uid, text, attempt in rows:
+            g = self.bot.get_guild(gid)
+            if not self.db.execute("SELECT 1 FROM reminders WHERE id=?", (key,)).fetchone():
+                continue
+            try:
+                if g and gid in self.bot.allowed:
+                    member = g.get_member(uid) or await g.fetch_member(uid)
+                    await member.send(
+                        f"⏰ **Hatırlatıcı #{key}** • {g.name}\n{text}",
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+            except (discord.Forbidden, discord.NotFound):
+                pass
+            except discord.HTTPException:
+                if attempt < 2:
+                    with self.db:
+                        self.db.execute(
+                            "UPDATE reminders SET due=unixepoch()+60,attempt=attempt+1 WHERE id=?",
+                            (key,),
+                        )
+                    continue
+            except Exception:
+                log.exception("Hatırlatıcı görevi başarısız.")
+                continue
+            with self.db:
+                self.db.execute("DELETE FROM reminders WHERE id=?", (key,))

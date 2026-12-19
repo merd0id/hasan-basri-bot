@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 85 komut · 25 yardım konusu
+  <strong>Python 3.13</strong> · discord.py · SQLite · 88 komut · 25 yardım konusu
 </p>
 
 <p align="center">

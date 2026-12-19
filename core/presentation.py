@@ -8,7 +8,7 @@ GROUPS = {
         "🎮",
         "Topluluk",
         0x16B8A6,
-        "oyuncuara oylama odapaneli destekpuan çalış market satınal envanter afk oda taglılar takvim rolbilgi destek davetler bakiye günlük transfer zenginler oyun hamle doğumgünü rol odadavet",
+        "oyuncuara oylama odapaneli destekpuan çalış market satınal envanter afk oda taglılar takvim rolbilgi destek davetler bakiye günlük transfer zenginler oyun hamle doğumgünü rol odadavet hatırlat",
     ),
     "rank": (
         "🏆",
@@ -27,10 +27,13 @@ GROUPS = {
         "⚙️",
         "Kurucu",
         0x9678FF,
-        "kurulum kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolpaneli rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar",
+        "kurulum kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolpaneli rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol",
     ),
 }
 ICONS = {
+    "hatırlat": "⏰",
+    "otorol": "🎫",
+    "karşılama": "👋",
     "davetödül": "🔹",
     "korumaayar": "🔹",
     "kayıtkur": "🔹",

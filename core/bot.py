@@ -18,6 +18,7 @@ from cogs.moderation import Moderation
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
+from cogs.welcome import Welcome
 from core.audit import audit_event
 from core.config import VERSION, settings
 from core.errors import error
@@ -49,6 +50,7 @@ class Bot(commands.Bot):
             Safety(self),
             Automation(self),
             Controls(),
+            Welcome(self),
         ):
             await self.add_cog(module)
         decorate(self.tree)

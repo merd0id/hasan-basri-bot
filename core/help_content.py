@@ -2,10 +2,10 @@
 
 TOPICS = {
     "İlk adımlar": ["yardım", "ping", "botbilgi", "sunucubilgi", "kullanıcıbilgi"],
-    "Sohbet ve etkinlik": ["afk", "oyuncuara", "oylama", "etkinlik"],
+    "Sohbet ve etkinlik": ["hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
     "Sunucu ayarları": ["kurulum", "ayarlar", "panel"],
-    "Kayıt kurulumu": ["kayıtkur", "kayıtpaneli"],
+    "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
     "Moderasyon kayıtları": ["geçmiş", "sicil", "notekle", "cezalar"],
@@ -14,7 +14,7 @@ TOPICS = {
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
     "Sıralamalar": ["sıralama", "enler", "istatistik", "yılözeti"],
     "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
-    "Rol seçimi": ["rolbilgi", "roltanımla", "rolpaneli", "rol"],
+    "Rol seçimi": ["otorol", "rolbilgi", "roltanımla", "rolpaneli", "rol"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
     "Ses odaları": ["odakur", "oda", "odadavet", "odapaneli"],
     "Üye sayacı": ["sayaç"],
@@ -29,6 +29,15 @@ TOPICS = {
 }
 
 GUIDE = {
+    "hatırlat": (
+        "işlem:kur dakika:30 mesaj:Etkinlik",
+        "DM açık olmalı. Liste ile numarayı bul, iptal ile sil.",
+    ),
+    "otorol": ("rol:@Yeni", "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat."),
+    "karşılama": (
+        "kanal:#giriş dm:True",
+        "Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.",
+    ),
     "yardım": (
         "",
         "Önce konuyu, ardından komutu seç. Aynı menülerden başka bir örneğe geçebilirsin.",
