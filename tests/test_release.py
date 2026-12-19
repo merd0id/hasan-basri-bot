@@ -194,10 +194,12 @@ def test_storage_threshold(store, monkeypatch):
         monkeypatch.setattr(automation, "audit_event", sent)
         for n in (14, 70, 79, 80, 90, 95, 12):
             monkeypatch.setattr(
-                automation.shutil, "disk_usage", lambda _, n=n: Obj(total=100, used=n, free=100 - n)
+                automation.shutil,
+                "disk_usage",
+                lambda _, n=n: Obj(total=100 * 1024**3, used=n * 1024**3, free=(100 - n) * 1024**3),
             )
             await c.storage(Obj(id=1))
-        assert sent.await_count == 3
+        assert sent.await_count == 4
         assert store.get(1, "disk_alert") == "0"
 
     asyncio.run(run())

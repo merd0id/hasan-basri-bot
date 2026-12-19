@@ -58,6 +58,18 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             assert (await call(key, "set", key="games", value=False, guild=999)).status == 200
             assert store.get(7, "module:games") == "0" and store.get(999, "module:games") is None
             audit.assert_awaited_once()
+            assert result["state"]["canMonitor"]
+            assert (await call(key, "system")).status == 200
+            helper = AsyncMock(side_effect=[{"digest": "abc", "count": 1}, {"count": 1}])
+            monkeypatch.setattr("cogs.dashboard.maintenance", helper)
+            plan = await (await call(key, "preview")).json()
+            assert "digest" not in plan["plan"]
+            assert (await call(key, "clean", nonce=plan["nonce"])).status == 200
+            assert (await call(key, "clean", nonce=plan["nonce"])).status == 409
+            helper.assert_awaited_with("abc")
+            bot.allowed.add(8)
+            assert (await call(key, "preview")).status == 403
+            bot.allowed.remove(8)
             assert (await call(key, "set", key="message_xp", value=True)).status == 400
             assert (await call(key, "set", key="message_xp", value=101)).status == 400
             state = (await (await call(key, "set", key="message_xp", value=40)).json())["state"]
@@ -121,6 +133,8 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
                 & auth["state"].keys()
             )
             key = auth["session"]
+            for action in ("system", "preview", "clean"):
+                assert (await call(key, action)).status == 403
             assert (await call(key, "set", key="games", value=True)).status == 403
             assert (await call(key, "schedule")).status == 403
             store.put(7, "reader", 0)

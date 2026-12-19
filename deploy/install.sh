@@ -9,6 +9,8 @@ unit=hasan-basri-bot.service
 # İki kurulumun aynı anda current bağlantısını değiştirmesini engelle.
 exec 9>/run/hasan-basri-deploy.lock
 flock -n 9 || exit 1
+exec 8<..
+flock -s 8
 sha=$(cat revision)
 [[ $sha =~ ^[0-9a-f]{40}$ ]]
 previous=$(readlink "$app/current" || true)
@@ -123,3 +125,13 @@ for old in "$app"/releases/*; do
     [[ ! -L $old && -f $old/.managed-release ]] || continue
     rm -rf --one-file-system -- "$old"
 done
+
+# Botun ev dizinine veya sudo'ya erişimi yoktur. Yardımcı yalnızca yayın hesabıyla çalışır.
+home_dir=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+if [[ $SUDO_USER =~ ^[a-z_][a-z0-9_-]*$ && $home_dir =~ ^/home/[a-z_][a-z0-9_-]*$ && "$PWD" == "$home_dir/hb-stage/$sha" ]]; then
+    install -m 755 "$release/deploy/maintenance.py" /usr/local/bin/hb-temizle
+    sed -e "s|@ACCOUNT@|$SUDO_USER|g" -e "s|@HOME@|$home_dir|g" "$release/deploy/stage.service.in" > /etc/systemd/system/hasan-basri-stage@.service
+    install -m 644 "$release/deploy/stage.socket.in" /etc/systemd/system/hasan-basri-stage.socket
+    systemctl daemon-reload
+    systemctl enable --now hasan-basri-stage.socket
+fi

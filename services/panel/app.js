@@ -15,6 +15,8 @@ function item(tag, text, cls) {
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   clearTimeout(timeout);
+  for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed"]) el(id).replaceChildren();
+  el("space").removeAttribute("value");
   session = "";
   records = people = [];
   el("announce").reset();
@@ -56,6 +58,7 @@ function setting(key, title, on, hint) {
 }
 // API yanıtından ana ekranı yenile.
 function paint(s) {
+  el("hostTab").hidden=!s.canMonitor;
   el("sign").hidden = true;
   el("dashboard").hidden = el("exit").hidden = false;
   el("version").textContent = "v" + s.version;
@@ -126,9 +129,21 @@ async function request(action,more={},state="") {
       reset();
       throw Error("Kod veya oturum geçersiz. /webpanel ile yenisini al.");
     }
+    if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session && data.system) renderHost(data.system);
+    if(session && data.plan){
+      const p=data.plan;
+      const note=p.count+" eski paket · yaklaşık "+bytes(p.bytes);
+      el("estimate").textContent=p.packages+" doğrulanmış paket ("+bytes(p.total)+") · "+note;
+      if(p.count) review("Eski paketler silinsin mi?",note+" silinecek. Bu işlem geri alınamaz. Onay 60 saniye geçerli.","clean",{nonce:data.nonce});
+    }
+    if(session && data.cleaned!==undefined){
+      el("estimate").textContent=data.cleaned+" paket temizlendi.";
+      setTimeout(refreshHost,100);
+    }
     if(data.authorize){location.assign(data.authorize);return;}
     if (data.session) {
       session=data.session;
@@ -138,6 +153,7 @@ async function request(action,more={},state="") {
     if (data.state && session) paint(data.state);
     el("message").textContent=["set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
+    if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
     el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. SSH tünelini kontrol et." : err.message;
   } finally {
     if (action==="logout") reset();
@@ -146,7 +162,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>request("status");
+el("refresh").onclick=()=>request(el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -159,6 +175,7 @@ if(location.search){
 let records = [], people = [];
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
 function show(id) {
+  if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === id)));
 }
@@ -291,3 +308,44 @@ el("greet").onsubmit=e=>{
   e.preventDefault();
   review("Karşılama değiştirilsin mi?",el("sample").textContent,"welcome",{body:el("template").value.trim()});
 };
+
+function bytes(value){
+  if(value==null) return "—";
+  const unit=Math.min(4,Math.floor(Math.log2(Math.max(1,value))/10));
+  return (value/1024**unit).toLocaleString("tr-TR",{maximumFractionDigits:2})+" "+["B","KiB","MiB","GiB","TiB"][unit];
+}
+function renderHost(s){
+  el("sampled").textContent=new Date().toLocaleTimeString("tr-TR")+" · Bu sekme açıkken 15 saniyede bir yenilenir.";
+  el("capacity").textContent=bytes(s.free)+" boş · %"+s.percent+" kullanım";
+  el("space").value=s.percent;
+  const critical=s.free<6*1024**3 || s.percent>=90 || s.inode>=90;
+  el("warning").className=critical?"danger":"";
+  el("warning").textContent=critical?"Kritik eşik aşıldı. Boş alanı ve inode kullanımını kontrol et.":s.percent>=70?"Disk dolmaya başladı. Eski yayınları kontrol et.":"Yayın için gereken 6 GiB boş alan mevcut.";
+  const line=(label,value)=>{
+    const d=item("div","","hostLine");
+    d.append(item("span",label),item("strong",value));
+    return d;
+  };
+  const bar=(label,value)=>{
+    const b=document.createElement("progress");
+    b.max=100;b.value=value;b.setAttribute("aria-label",label);
+    return b;
+  };
+  el("volumes").replaceChildren(line("Kullanılan / toplam",bytes(s.used)+" / "+bytes(s.total)),line("Inode",s.inode==null?"—":"%"+s.inode),line("SQLite ve günlükleri",bytes(s.db?.size)),line("Bot logları",bytes(s.logs?.size)),line("Yedekler",s.backups?s.backups.count+" adet · "+bytes(s.backups.size):"—"),line("Son yedek",s.backups?.last?new Date(s.backups.last*1000).toLocaleString("tr-TR"):"Doğrulanamadı"));
+  el("cores").replaceChildren(line("Yük · 1 / 5 / 15 dk",s.load.join(" · ")||"—"));
+  for(const [i,v,hz] of s.cpu){
+    el("cores").append(line("CPU "+i,(hz?Math.round(hz)+" MHz · ":"")+(v==null?"—":"%"+v)),bar("CPU "+i,v));
+  }
+  const m=s.mem;
+  el("memory").replaceChildren(line("Kullanılan / toplam",m.MemTotal?bytes(m.MemTotal-m.MemAvailable)+" / "+bytes(m.MemTotal):"—"));
+  if(m.MemTotal) el("memory").append(bar("RAM",100*(1-m.MemAvailable/m.MemTotal)));
+  el("memory").append(line("Kullanılabilir",bytes(m.MemAvailable)),line("Bot RSS",bytes(m.VmRSS)),line("Swap",m.SwapTotal?bytes(m.SwapTotal-m.SwapFree)+" / "+bytes(m.SwapTotal):"—"));
+  const ms=v=>v==null?"—":v+" ms";
+  el("rates").replaceChildren(line("Gateway gecikmesi",ms(s.ping)),...["Gelen","Giden"].map((k,i)=>line(k,s.rates.length?bytes(s.rates[i])+"/sn":"—")));
+  el("speed").replaceChildren(line("Örnek sayısı",s.n),line("Medyan",ms(s.median)),line("P95",ms(s.p95)));
+}
+function refreshHost(){
+  if(session && !document.hidden && !el("system").hidden && !el("confirm").open) request("system");
+}
+el("scan").onclick=()=>request("preview");
+setInterval(refreshHost,15000);

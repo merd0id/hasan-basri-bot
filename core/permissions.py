@@ -1,5 +1,7 @@
 """Komut, rol ve hedef üye için yetki sınırları."""
 
+from time import monotonic
+
 import discord
 
 from core.config import BOT_NAME
@@ -115,6 +117,8 @@ class PolicyTree(discord.app_commands.CommandTree):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         if interaction.type != discord.InteractionType.application_command:
             return True
+        if hasattr(interaction, "extras"):
+            interaction.extras["hb_start"] = monotonic()
         if not policy_allows(interaction, interaction.data.get("name", "")):
             await interaction.response.send_message(
                 "Bu komut mevcut rolünle veya bu kanalda kullanılamıyor.", ephemeral=True

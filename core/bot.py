@@ -2,6 +2,7 @@
 
 import logging
 import os
+from collections import deque
 from logging.handlers import RotatingFileHandler
 from time import monotonic
 
@@ -36,6 +37,12 @@ from database.store import Denied, Store
 
 
 class Bot(commands.Bot):
+    async def on_app_command_completion(self, interaction, command):
+        """Yalnızca başarılı komutların süresini tut, kimlik ve içerik kaydetme."""
+        start = interaction.extras.get("hb_start")
+        if start is not None:
+            self.timings.append((monotonic() - start) * 1000)
+
     @tasks.loop(seconds=2)
     async def local_stop(self):
         """Yerel durdurma dosyası oluşturulduğunda botu kapat."""
@@ -177,6 +184,7 @@ def create_bot(store, allowed, events=False):
     bot.availability = Availability(bot)
     bot.synced = set()
     bot.allowed = allowed
+    bot.timings = deque(maxlen=100)
     bot.store = store
     bot.started = monotonic()
     bot.tree.error(error)

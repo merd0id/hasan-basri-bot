@@ -23,7 +23,7 @@ def pages(i, member, score, medals, coins):
 
     def period(key, anchor):
         """Dönem verilerini hazırla."""
-        rows = data.scores(gid, key, anchor)
+        rows = data.scores(gid, key, anchor, user=member.id if key == "week" else None)
         return next((s for s in rows if s.user == member.id), Score(member.id)), rows
 
     week, _ = period("week", now)

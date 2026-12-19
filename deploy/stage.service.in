@@ -1,0 +1,18 @@
+[Unit]
+Description=Hasan Basri hazırlık paketleri bakımı
+
+[Service]
+User=@ACCOUNT@
+Environment=HOME=@HOME@
+ExecStart=/usr/bin/python3 -I /usr/local/bin/hb-temizle --socket
+StandardInput=socket
+StandardOutput=socket
+RuntimeMaxSec=30
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@HOME@/hb-stage
+PrivateNetwork=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX

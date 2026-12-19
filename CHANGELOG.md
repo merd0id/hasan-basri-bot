@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v3.6.0
+
+- Web panelindeki Sunucu sekmesi disk, yedek, işlemci, RAM, trafik ve Discord yanıt sürelerini gösterir. 6 GiB altına düşen boş alan bot loguna bildirilir.
+- Kurucu eski yayın paketlerini önizleyip temizleyebilir. SSH için aynı kuralları kullanan hb-temizle eklendi.
+- Profildeki haftalık sorgular üyeyle sınırlandı. Avatar indirmeleri kısa süreli önbellekle azaltıldı.
+
 ## v3.5.0
 
 - Ses kanalına giriş ve oda değişimi bildirimleri tek çıkış kartında birleştirildi. Kartta oda bazında süre, toplam süre ve üye profili gösterilir.

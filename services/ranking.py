@@ -172,13 +172,15 @@ class Ranking:
                     previous = end
         self.active[guild] = (now, set(users))
 
-    def scores(self, guild, period="all", anchor=None):
+    def scores(self, guild, period="all", anchor=None, *, user=None):
         """Sunucunun dönem puanlarını getir."""
         start, end = bounds(period, anchor or today())
         rows = self.db.execute(
             """SELECT user,sum(messages),sum(seconds),sum(messages>0 OR seconds>0),sum(adjustment),sum(bonus) FROM rank_daily
-            WHERE guild=? AND day>=? AND day<? GROUP BY user ORDER BY user""",
-            (guild, start.isoformat(), end.isoformat()),
+            WHERE guild=? AND day>=? AND day<? """
+            + ("AND user=? " if user is not None else "")
+            + "GROUP BY user ORDER BY user",
+            (guild, start.isoformat(), end.isoformat()) + ((user,) if user is not None else ()),
         )
         return [Score(*row) for row in rows]
 

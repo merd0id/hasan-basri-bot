@@ -5,6 +5,7 @@ import json
 import time
 from contextlib import closing
 from datetime import date, timedelta
+from time import monotonic
 
 import discord
 from discord import app_commands as ac
@@ -27,6 +28,23 @@ def public(interaction):
     if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
         raise Denied("Sunucu etkin değil.")
     return interaction.client.store
+
+
+_photos = {}
+
+
+async def profile_photo(avatar):
+    """Yeni Discord avatarı farklı URL alır. En çok 32 küçük PNG sakla."""
+    asset = avatar.with_size(128).with_format("png")
+    expires, photo = _photos.get(asset.url, (0, None))
+    if expires > monotonic():
+        return photo
+    photo = await asyncio.wait_for(asset.read(), timeout=2)
+    if len(photo) <= 131072:
+        if len(_photos) >= 32:
+            del _photos[next(iter(_photos))]
+        _photos[asset.url] = (monotonic() + 300, photo)
+    return photo
 
 
 class Community(commands.Cog):
@@ -81,6 +99,8 @@ class Community(commands.Cog):
         """
         store = public(interaction)
         member = member or interaction.user
+        if not member.bot and interaction.app_permissions.attach_files:
+            await interaction.response.defer(ephemeral=True, thinking=True)
         status = store.get(interaction.guild_id, f"afk:{member.id}")
         card = command_card(
             interaction, member.display_name, "Bot hesabı" if member.bot else "Üye profili"
@@ -152,14 +172,11 @@ class Community(commands.Cog):
             [] if member.bot else pages(interaction, member, score, medals, coins),
         )
         if not member.bot and interaction.app_permissions.attach_files:
-            await interaction.response.defer(ephemeral=True, thinking=True)
             try:
                 photo = None
                 if isinstance(avatar, discord.Asset):
                     try:
-                        photo = await asyncio.wait_for(
-                            avatar.with_size(128).with_format("png").read(), timeout=2
-                        )
+                        photo = await profile_photo(avatar)
                     except (discord.HTTPException, TimeoutError):
                         pass
                 animated = store.get(interaction.guild_id, f"animated:{member.id}") == "1"

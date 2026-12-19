@@ -1,0 +1,12 @@
+[Unit]
+Description=Hasan Basri hazırlık paketleri için yerel bakım bağlantısı
+
+[Socket]
+ListenStream=/run/hasan-basri-stage.sock
+SocketUser=discordbot
+SocketMode=0600
+Accept=yes
+MaxConnections=2
+
+[Install]
+WantedBy=sockets.target

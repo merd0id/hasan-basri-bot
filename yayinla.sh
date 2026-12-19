@@ -24,6 +24,8 @@ git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.
     ssh -o StrictHostKeyChecking=yes -- "$host" "bash -ec '
         umask 077
         cd ~/hb-stage
+        exec 8<.
+        flock -s 8
         mkdir -p $sha
         cd $sha
         tar xf -

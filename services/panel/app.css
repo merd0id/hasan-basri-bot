@@ -136,3 +136,15 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
   #economy .wide { grid-column:1 / -1 }
   #economy .wide b { font-size:clamp(20px,5vw,26px) }
 }
+
+.hostGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:16px}
+#system article{margin:16px 0 0;min-width:0;overflow-wrap:anywhere}
+.hostLine{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 14px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.hostLine span{color:var(--hint)}
+.hostLine strong{font-variant-numeric:tabular-nums}
+#system progress{width:100%;height:10px;accent-color:var(--accent)}
+#system #space{height:18px;accent-color:var(--mint)}
+#system .danger{color:#ff9b9b}
+#system article:has(.danger) #space{accent-color:#ff9b9b}
+#system small{display:block;margin-top:12px}
+@media(max-width:700px){#tabs button{grid-column:span 3}}

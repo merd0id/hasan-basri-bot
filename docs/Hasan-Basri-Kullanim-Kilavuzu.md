@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.5.0"
+version: "3.6.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.5.0 · 100 komut · 25 konu
+v3.6.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.5.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.6.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -195,6 +195,14 @@ sudo systemctl restart hasan-basri-bot
 
 Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki girişte kodun ardından Discord identify iznini onayla. Hesap kodu isteyen kişiyle eşleşmelidir.
 
+
+### Sunucu ve disk bakımı
+
+Kurucu olarak /webpanel ile giriş yapıp Sunucu sekmesini aç. Ölçümler sekme görünürken 15 saniyede bir yenilenir. Disk yüzdesi ayrılmış alanı dışarıda bırakır. Yedekler ayrı bir diskteyse boyutları veri diskinin kullanımına dahil olmayabilir. Boş alan 6 GiB altına düşerse yeni yayın durur. Yedek için ayrıca veritabanı boyutuna ek olarak 5 GiB boşluk bırak.
+
+Temizliği önizle ile eski yayın paketlerinin tahmini boyutunu gör. Onay 60 saniye geçerli. SSH üzerinden sudo kullanmadan önce hb-temizle, ardından hb-temizle --uygula çalıştır. Yalnızca hb-stage altındaki doğrulanmış paketler temizlenir. Çalışan sürüm, en yeni üç paket ve son bir saatte değişenler korunur. Veritabanı, yedekler ve canlı kurulum bu işlemin dışındadır.
+
+Gateway gecikmesi bağlantıyı gösterir. Komut medyanı ve P95 bot açıldıktan sonra tamamlanan son 100 başarılı komutu kapsar. P95, ölçümlerin en az yüzde 95’inin tamamlandığı süreyi gösterir. Veri yoksa çizgi görünür.
 
 ## Log kanallarını doğrulama
 

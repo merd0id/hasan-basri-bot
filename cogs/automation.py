@@ -640,8 +640,10 @@ class Automation(commands.Cog):
         disk = shutil.disk_usage(
             self.bot.stop_file.parent if hasattr(self.bot, "stop_file") else "."
         )
-        percent = 100 * disk.used // disk.total
+        percent = 100 * disk.used // max(1, disk.used + disk.free)
         threshold = max(n for n in (0, 70, 80, 90) if percent >= n)
+        if disk.free < 6 * 1024**3:
+            threshold += 100
         if int(self.s.get(g.id, "disk_alert", 0)) == threshold:
             return
         if not threshold or await audit_event(

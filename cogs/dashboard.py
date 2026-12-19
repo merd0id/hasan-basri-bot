@@ -21,6 +21,7 @@ from services.insights import insights
 from services.oauth import authorize, identity
 from services.publishing import drafts, schedule
 from services.ranking import today
+from services.system_health import maintenance, sample
 
 STATIC = Path(__file__).resolve().parents[1] / "services" / "panel"
 # Paneli yalnızca yerel arayüzde dinle. Uzak yönetim için SSH tüneli kullan.
@@ -40,6 +41,7 @@ class Dashboard(commands.Cog):
         """Giriş kodları ve oturumlar için bellekte ayrı kayıtlar oluştur."""
         self.bot = bot
         self.codes = {}
+        self.plans = {}
         self.secret = os.getenv("DISCORD_OAUTH_SECRET", "").strip()
         self.pending = {}
         self.sessions = {}
@@ -48,6 +50,9 @@ class Dashboard(commands.Cog):
 
     def cleanup(self):
         """Süresi geçen erişim kayıtlarını temizle."""
+        for token, (_, _, expires) in list(self.plans.items()):
+            if expires <= monotonic():
+                del self.plans[token]
         for mapping in (self.codes, self.sessions, self.pending):
             for key, (_, _, _, expires) in list(mapping.items()):
                 if expires <= monotonic():
@@ -154,10 +159,16 @@ class Dashboard(commands.Cog):
             f"VPS için önce SSH tünelini aç. Tarayıcıda <{ORIGIN}/> adresine git.\n\nTek kullanımlık kod • 2 dakika\n`{code}`\n\nKodu paylaşma. Yeni kod önceki oturumu kapatır.",
         )
 
+    def can_monitor(self, g):
+        """Çok sunuculu kurulumda makine yöneticisi açıkça seçilmeli."""
+        admin = os.getenv("HOST_ADMIN_ID", "").strip()
+        return admin == str(g.owner_id) if admin else len(self.bot.allowed) == 1
+
     def state(self, g, readonly):
         """Salt okunur oturum için panel verisini sınırla."""
         data = self.snapshot(g)
         if not readonly:
+            data["canMonitor"] = self.can_monitor(g)
             return data
         # Tarayıcıya gizli alanları hiç göndermeyiz.
         public = {
@@ -314,6 +325,39 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action in ("system", "preview", "clean"):
+            if readonly or not self.can_monitor(g):
+                raise web.HTTPForbidden()
+            if action == "system":
+                folder = getattr(self.bot, "stop_file", Path(".stop")).parent
+                report = await asyncio.to_thread(
+                    sample,
+                    folder,
+                    getattr(self.bot, "latency", float("nan")),
+                    list(getattr(self.bot, "timings", ())),
+                )
+                return web.json_response({"system": report})
+            code = "preview"
+            if action == "clean":
+                nonce, code, expires = self.plans.pop(key, ("", None, 0))
+                if not code or nonce != data.get("nonce") or expires <= monotonic():
+                    raise web.HTTPConflict()
+            try:
+                result = await maintenance(code)
+            except (OSError, ValueError, NotImplementedError, AttributeError):
+                raise web.HTTPServiceUnavailable() from None
+            if action == "preview":
+                nonce = secrets.token_urlsafe(24)
+                self.plans[key] = (nonce, result.pop("digest"), monotonic() + 60)
+                return web.json_response({"plan": result, "nonce": nonce})
+            await audit_event(
+                self.bot,
+                g,
+                f"Web paneli • {result['count']} eski yayın paketi temizlendi",
+                "bot",
+                actor_id=owner,
+            )
+            return web.json_response({"cleaned": result["count"]})
         if action == "set":
             name = data.get("key")
             value = data.get("value")
