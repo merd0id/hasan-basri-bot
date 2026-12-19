@@ -4,6 +4,7 @@ ConditionPathExists=/var/lib/hasan-basri-bot/bot.sqlite3
 
 [Service]
 Type=oneshot
+EnvironmentFile=-/etc/hasan-basri-bot/backup.env
 User=discordbot
 Group=discordbot
 UMask=0077

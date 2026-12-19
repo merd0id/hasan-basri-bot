@@ -1,0 +1,167 @@
+"""Kurucunun yalnızca sabit izleme işlemlerini çağırabildiği kontrol paneli."""
+
+import asyncio
+import json
+import os
+import re
+from pathlib import Path
+
+import discord
+
+from core.audit import audit_event
+from services.webhooks import ROUTES
+
+LABEL = {"cpu": "CPU", "ram": "RAM", "disk": "Disk"}
+STATUS = {"on": "🟢 Açık", "off": "⚪ Kapalı", "blocked": "🔴 Hedef reddetti"}
+
+
+def allowed(i: discord.Interaction) -> bool:
+    admin = os.getenv("HOST_ADMIN_ID", "").strip()
+    return bool(
+        i.guild
+        and i.guild_id in i.client.allowed
+        and i.guild.owner_id == i.user.id
+        and (str(i.user.id) == admin if admin else len(i.client.allowed) == 1)
+    )
+
+
+async def control(**request) -> dict:
+    async with asyncio.timeout(70):
+        if not Path("/run/hb-monitor/control.sock").is_socket():
+            raise OSError
+        reader, writer = await asyncio.open_unix_connection("/run/hb-monitor/control.sock")
+        try:
+            writer.write(json.dumps(request).encode() + b"\n")
+            await writer.drain()
+            data = json.loads(await reader.readline())
+            if data.get("error"):
+                raise ValueError
+            return data
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+
+class Threshold(discord.ui.Modal, title="Bildirim eşikleri"):
+    warning = discord.ui.TextInput(label="Uyarı yüzdesi", max_length=2)
+    critical = discord.ui.TextInput(label="Kritik yüzde", max_length=3)
+
+    def __init__(self, key: str, values: list[int]):
+        super().__init__(timeout=180)
+        self.key = key
+        self.warning.default = str(values[0])
+        self.critical.default = str(values[1])
+
+    async def on_submit(self, i: discord.Interaction) -> None:
+        low, high = self.warning.value, self.critical.value
+        if not low.isdecimal() or not high.isdecimal() or not 0 < int(low) < int(high) <= 100:
+            return await i.response.send_message(
+                "Uyarı ve kritik yüzdeleri 1–100 arasında artan sırada gir.", ephemeral=True
+            )
+        await display(i, "threshold", key=self.key, warn=int(low), critical=int(high))
+
+
+class Controls(discord.ui.View):
+    def __init__(self, data: dict):
+        super().__init__(timeout=180)
+        for key, label in LABEL.items():
+            button = discord.ui.Button(label=label + " eşikleri", row=0)
+
+            async def edit(i, k=key):
+                await i.response.send_modal(Threshold(k, data["limits"][k]))
+
+            button.callback = edit
+            self.add_item(button)
+        for row, (key, value) in enumerate(data["targets"].items(), 1):
+            for action in ("toggle", "test"):
+                label = (
+                    ROUTES[key][1]
+                    + " · "
+                    + ("Test" if action == "test" else "Kapat" if value == "on" else "Aç")
+                )
+                button = discord.ui.Button(
+                    label=label,
+                    row=row,
+                    disabled=action == "test" and value != "on",
+                    style=discord.ButtonStyle.primary
+                    if action == "test"
+                    else discord.ButtonStyle.secondary,
+                )
+
+                async def send(i, k=key, a=action, enabled=value != "on"):
+                    await display(i, a, key=k, enabled=enabled)
+
+                button.callback = send
+                self.add_item(button)
+        repo = os.getenv("HB_GITHUB_REPOSITORY", "")
+        if re.fullmatch(r"[\w-]+/[\w.-]+", repo):
+            for title, url in (
+                ("GitHub ayarları", "settings/variables/actions"),
+                ("Bildirim testi", "actions/workflows/notifications.yml"),
+            ):
+                self.add_item(
+                    discord.ui.Button(label=title, url=f"https://github.com/{repo}/{url}", row=4)
+                )
+
+    async def interaction_check(self, i: discord.Interaction) -> bool:
+        return allowed(i)
+
+
+async def display(i: discord.Interaction, action: str = "status", **kwargs) -> None:
+    if not allowed(i):
+        return await i.response.send_message(
+            "Bu işlem VPS yöneticisine ayrılmıştır.", ephemeral=True
+        )
+    await i.response.defer(ephemeral=True, thinking=True)
+    try:
+        data = await control(action=action, **kwargs)
+    except (ValueError, OSError):
+        return await i.followup.send(
+            "İzleyiciye ulaşılamadı veya istek reddedildi. Servisi kontrol et. Testler arasında 60 saniye bekle.",
+            ephemeral=True,
+        )
+    if action != "status":
+        await audit_event(
+            i.client,
+            i.guild,
+            f"Entegrasyon • {action} • {kwargs['key']}",
+            "bot",
+            actor_id=i.user.id,
+        )
+    if action == "test":
+        return await i.followup.send(
+            "✅ Test iletildi." if data["result"] == "sent" else "Gönderim doğrulanamadı.",
+            ephemeral=True,
+        )
+    card = discord.Embed(
+        title="📡 Sistem ve entegrasyonlar",
+        color=0x26BD96,
+        description=f"Bot • {data['service']}  ·  Yedek • {data['backup']}  ·  Kuyruk • {data['queue']}",
+    )
+    for key, label in LABEL.items():
+        low, high = data["limits"][key]
+        value = data["metrics"].get(key)
+        card.add_field(
+            name=label,
+            value=(f"**%{value:.1f}**" if value is not None else "—") + f"\n🟠 %{low} · 🔴 %{high}",
+        )
+    card.add_field(
+        name="Webhook hedefleri",
+        value="\n".join(
+            f"{label} · {STATUS.get(data['targets'].get(key), 'Yapılandırılmadı')}"
+            for key, (_, label) in ROUTES.items()
+            if key != "development"
+        ),
+        inline=False,
+    )
+    if data["sampled"]:
+        card.add_field(
+            name="Ölçüm",
+            value=f"<t:{data['sampled']}:R> · Günlük sayaçları "
+            + ("aktif" if data["signals"] else "bekleniyor"),
+            inline=False,
+        )
+    card.set_footer(
+        text="GitHub bildirimleri Actions üzerinden yönetilir • Test gerçek mesaj gönderir"
+    )
+    await i.followup.send(embed=card, view=Controls(data), ephemeral=True)

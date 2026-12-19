@@ -6,6 +6,7 @@ import random
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
 import aiohttp
 
@@ -55,6 +56,7 @@ class Event:
             "title": redact(self.title[:4096])[:256],
             "description": redact(self.body[:8192])[:4000],
             "color": self.color,
+            "timestamp": datetime.now(UTC).isoformat(),
         }
         if re.fullmatch(r"https://github\.com/[a-zA-Z0-9_./-]+", self.link):
             embed["url"] = self.link

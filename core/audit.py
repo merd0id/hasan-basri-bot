@@ -227,6 +227,14 @@ class SettingsView(discord.ui.View):
 
             picker.callback = assign
             self.add_item(picker)
+        if not kind:
+            from cogs.integrations import display
+
+            button = discord.ui.Button(
+                label="Entegrasyonlar", emoji="📡", row=1, style=discord.ButtonStyle.primary
+            )
+            button.callback = display
+            self.add_item(button)
         self.disable_route.disabled = not kind
         self.test_route.disabled = not kind
 

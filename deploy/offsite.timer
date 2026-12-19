@@ -1,0 +1,9 @@
+[Unit]
+Description=Hasan Basri daily off-site backup
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -54,7 +54,15 @@ runuser -u discordbot -- "$release/.venv/bin/python" -B -c "import sys;sys.path.
 (
     cd "$release"
     if [[ -f $data/bot.sqlite3 ]]; then
-        snapshot=$(runuser -u discordbot -- bash -c 'umask 077; python3 -B "$1"' _ "$release/deploy/backup.py")
+        retention=()
+        if [[ -f $config/backup.env ]]; then
+            while IFS= read -r line || [[ -n $line ]]; do
+                [[ -z $line || $line == '#'* ]] && continue
+                [[ $line =~ ^HB_BACKUP_(DAYS|GIB)=[0-9]+$ ]] || exit 1
+                retention+=("$line")
+            done < "$config/backup.env"
+        fi
+        snapshot=$(runuser -u discordbot -- env "${retention[@]}" bash -c 'umask 077; python3 -B "$1"' _ "$release/deploy/backup.py")
         runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.restore_check "$snapshot"
     else
         runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.preflight

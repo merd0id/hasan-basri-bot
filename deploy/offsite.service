@@ -1,0 +1,16 @@
+[Unit]
+Description=Hasan Basri encrypted off-site backup
+ConditionPathExists=/etc/hasan-basri-bot/restic.env
+
+[Service]
+Type=oneshot
+User=discordbot
+EnvironmentFile=/etc/hasan-basri-bot/restic.env
+LoadCredential=restic:/etc/hasan-basri-bot/restic.password
+ExecStart=/usr/bin/restic --no-cache --password-file %d/restic backup --exclude=*.partial --exclude=.backup.lock /var/backups/hasan-basri-bot
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+InaccessiblePaths=/var/lib/hasan-basri-bot /etc/hasan-basri-bot

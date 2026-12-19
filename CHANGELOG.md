@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v3.9.0
+
+- /ayarlar menüsüne sistem sağlığı, hedef testi ve bildirim eşikleri eklendi.
+- Özel operasyon kanalları için önizlemeli kurulum, GitHub Actions bildirimleri, yapılandırılabilir yedek bütçesi ve isteğe bağlı Restic aktarımı eklendi.
+
 ## v3.8.0
 
 - Bağımsız systemd izleyicisi, sınırlı bildirim kuyruğu, SSH ve hata sayaçları eklendi.

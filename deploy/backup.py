@@ -1,6 +1,7 @@
 """Canlı veritabanının tutarlı yedeğini alma."""
 
 import fcntl
+import os
 import re
 import shutil
 import sqlite3
@@ -11,10 +12,10 @@ from pathlib import Path
 GIB = 1024**3
 
 
-def prune(destination, newest, budget=2 * GIB):
+def prune(destination, newest, budget=2 * GIB, days=30):
     """Yaş ve boyut sınırına göre eski yedekleri temizle."""
     used = newest.stat().st_size
-    cutoff = time.time() - 30 * 86400
+    cutoff = time.time() - days * 86400
     others = sorted(
         (
             p
@@ -37,6 +38,10 @@ def prune(destination, newest, budget=2 * GIB):
 
 def backup(source, destination):
     """Eşzamanlı yedeklemeyi kilitle önleyip kopyayı doğrula."""
+    days = int(os.getenv("HB_BACKUP_DAYS", "30"))
+    budget = int(os.getenv("HB_BACKUP_GIB", "2"))
+    if not 1 <= days <= 365 or not 1 <= budget <= 1024:
+        raise ValueError("Yedek saklama ayarları geçersiz.")
     with (destination / ".backup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         target = destination / f"bot-{time.time_ns()}.sqlite3"
@@ -47,7 +52,7 @@ def backup(source, destination):
                 db.execute("PRAGMA page_count").fetchone()[0]
                 * db.execute("PRAGMA page_size").fetchone()[0]
             )
-            if size > 2 * GIB or shutil.disk_usage(destination).free < size + 5 * GIB:
+            if size > budget * GIB or shutil.disk_usage(destination).free < size + 5 * GIB:
                 raise RuntimeError(
                     "Yedek sınırı aşıldı veya boş alan yetersiz. Eski yedekler korundu."
                 )
@@ -59,7 +64,7 @@ def backup(source, destination):
                 partial.replace(target)
             finally:
                 partial.unlink(missing_ok=True)
-        prune(destination, target)
+        prune(destination, target, budget * GIB, days)
         return target
 
 
