@@ -204,4 +204,12 @@ def test_public_owner_login(monkeypatch):
             assert (await get(*await start())).headers["Location"] == "/?login=denied"
             assert not panel.sessions
 
+            # Sunucu devredildiğinde önceki sahibin açık oturumu da geçersiz olmalı.
+            identify.return_value = guild.owner_id
+            token = (await get(*await start())).cookies[COOKIE]
+            guild.owner_id = 42
+            assert (await get("/panel", {COOKIE: token.value})).headers["Location"] == "/auth/login"
+            assert (await api("status")).status == 403
+            assert not panel.sessions
+
     asyncio.run(run())

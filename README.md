@@ -5,7 +5,13 @@
 <h1 align="center">Hasan Basri Bot</h1>
 
 <p align="center">
-  Discord oyun toplulukları için Türkçe kayıt, moderasyon ve etkinlik botu.
+  Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
+</p>
+
+<p align="center">
+  <strong><a href="https://hasanbasribot.merd0id.com/">Tanıtım sitesini aç ↗</a></strong> &nbsp; · &nbsp;
+  <a href="https://hasanbasribot.merd0id.com/#kesfet">Komutları keşfet</a> &nbsp; · &nbsp;
+  <a href="docs/web-site.md">Web kurulumu</a>
 </p>
 
 <p align="center">
@@ -21,6 +27,11 @@
   <a href="docs/entegrasyonlar.md">Entegrasyonlar ve CI/CD</a> ·
   <a href="docs/yayin.md">Linux VPS</a> ·
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
+</p>
+
+<p align="center">
+  <a href="docs/assets/landing-1366.png"><img src="docs/assets/landing-1366.png" width="74%" alt="Hasan Basri tanıtım sayfası ve komut rehberi, masaüstü"></a>
+  <a href="docs/assets/landing-390.png"><img src="docs/assets/landing-390.png" width="21%" alt="Hasan Basri tanıtım sayfası ve komut rehberi, telefon"></a>
 </p>
 
 ## Hasan Basri neler yapar?
@@ -46,9 +57,19 @@ Profil kartında seviye, XP ilerlemesi ve Basri Coin bakiyesi yer alır. Üyeler
 
 ### Web paneli
 
-[Tanıtım sitesi ve Discord OAuth2 kurulumu](docs/web-site.md) etkinleştirildiğinde kurucu telefondan veya bilgisayardan Discord hesabıyla giriş yapabilir. Panelde üye araması, log filtreleri, etkinlik grafikleri, sistem sağlığı ve duyuru planlama bulunur. Ayrı yerel erişim yolu için `/webpanel yerel:True` ve [SSH tüneli](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş) kullanılabilir.
+[Tanıtım sitesinde](https://hasanbasribot.merd0id.com/) herkes komutları inceleyebilir. **Discord ile giriş** üzerinden web panelini yalnızca bağlı Discord sunucusunun mevcut sahibi açabilir. Kurucu veya yönetici adlı bir rol tek başına erişim sağlamaz. Oturum 15 dakika sürer.
 
-[![Örnek sunucu verileriyle yönetim paneli](docs/assets/panel-v3.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
+Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
+
+<p align="center">
+  <a href="docs/assets/dashboard-1366.png"><img src="docs/assets/dashboard-1366.png" width="74%" alt="Örnek topluluğun etkinlik grafiği ve yönetim paneli, masaüstü"></a>
+  <a href="docs/assets/dashboard-390.png"><img src="docs/assets/dashboard-390.png" width="21%" alt="Örnek topluluğun etkinlik grafiği ve yönetim paneli, telefon"></a>
+</p>
+
+[Kendi alan adında Discord OAuth2 kurulumu](docs/web-site.md) · [SSH tüneliyle yerel erişim](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
+
+Yerel panel ayrı çalışır. İsteğe bağlı salt okunur erişim etkinleştirilirse yetkili kullanıcılar SSH tüneli üzerinden sınırlı bir özet görebilir.
+
 
 ### Teknik mimari
 
