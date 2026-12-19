@@ -4,7 +4,7 @@
 
 ## Kullanım
 
-- /uyar, /sustur (1–1440 dakika), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
+- /uyar, /sustur (1–1440 dakika, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 10080 dakika), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
 - /geçmiş son 8 işlemi gösterir. İsteğe bağlı üye_kimliği ile filtreler. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
 - Atma, yasaklama ve susturma toplamı moderatör başına 10 dakikada 3, 24 saatte 6. Sunucu genelinde 10 dakikada 5, 24 saatte 10. Kurucu limitlerden muaftır ancak işlemleri toplamda sayılır. Başarısız girişimler de sayılır. Moderatör başına tüm kayıtlı işlemler için dakikada 5 sınırı vardır.
 - bot.sqlite3 yerel ayarları, kullanıcı kimliklerini ve işlem gerekçelerini tutar. Otomatik silme yoktur. Hassas bilgi yazma. Bekliyor veya belirsiz durumunda Discord denetim kaydını kontrol et.

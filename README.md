@@ -22,6 +22,12 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
+## v2.1.0 • İçerik denetimi
+
+[Kurucu ve moderatör kılavuzu](docs/icerik-denetimi.md) · [Sunucu kuralları](docs/kurallar.md)
+
+Kurucu, özel moderasyon kanalını ayarladıktan sonra `/filtre nsfw:izle` ile bağlantı ve görsel denetimini deneyebilir. Otomatik kaldırma ayrıca açılır. Üyeler botun özel mesajından karara itiraz edebilir. Yukarıdaki PDF ve komut dizini v2.0.2 sürümünü kapsar.
+
 ## Nereden başlamalıyım?
 
 | Amacım | İlk adım |

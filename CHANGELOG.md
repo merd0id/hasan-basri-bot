@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v2.1.0
+
+- [Yetişkin içerik denetimi](docs/icerik-denetimi.md) için isteğe bağlı izleme ve kaldırma modları, yerel görsel modeli ve özel moderasyon bildirimleri eklendi.
+- İçerik incelemeleri, DM üzerinden itiraz ve doğrulanmış tekrarlar için ayrı yaptırım seçeneği eklendi.
+- [Sunucu kuralları](docs/kurallar.md) iki mesaj halinde hazırlandı.
+
 ## v2.0.2
 
 - Tekli ve toplu silme kayıtları mesaj içeriği izninden ayrıldı. XP, filtre ve içerik düzenleme takibi mevcut ayarlarını korur.
