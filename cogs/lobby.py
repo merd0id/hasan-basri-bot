@@ -72,6 +72,8 @@ def card(s, closed=False):
         )
     e.add_field(name="Hazır", value=f"{len(s['ready'])} / {n}")
     e.add_field(name="Bitiş", value=f"<t:{s['end']}:R>")
+    for label, team_ids in zip(("🔵 Mavi takım", "🟠 Turuncu takım"), s.get("teams", [])):
+        e.add_field(name=label, value=" ".join(f"<@{uid}>" for uid in team_ids), inline=False)
     if s.get("room"):
         e.add_field(name="Ekip odası", value=f"<#{s['room']}>")
     e.set_footer(text="İlan sahibi ayrılırsa ilan kapanır.   ·   5 yedek")
@@ -122,6 +124,7 @@ class LobbyView(View):
             ("join", "Katıl", 3),
             ("ready", "Hazırım", 1),
             ("leave", "Ayrıl", 2),
+            ("teams", "Takımları böl", 2),
             ("room", "Ekip odası aç", 2),
         ):
             b = discord.ui.Button(
@@ -151,7 +154,15 @@ class LobbyView(View):
             s = json.loads(row[0])
             host = s["players"][0] == i.user.id
             close = host and action == "leave"
-            if action == "room":
+            if action == "teams":
+                if not host or len(s["players"]) < s["size"]:
+                    raise Denied("Kadro dolduğunda ilan sahibi takımları oluşturabilir.")
+                import random
+
+                roster = s["players"][: s["size"]]
+                random.SystemRandom().shuffle(roster)
+                s["teams"] = [roster[::2], roster[1::2]]
+            elif action == "room":
                 if not host or len(s["ready"]) != s["size"]:
                     raise Denied("Tüm kadro hazır olduğunda ilan sahibi oda açabilir.")
                 async with i.client.get_cog("Guard").room_locks[i.guild_id]:
@@ -159,6 +170,8 @@ class LobbyView(View):
                 close = True
             elif not close:
                 change(s, i.user.id, action)
+                if action in ("join", "leave"):
+                    s.pop("teams", None)
             with db:
                 if close:
                     db.execute("DELETE FROM lobby WHERE message=?", (i.message.id,))

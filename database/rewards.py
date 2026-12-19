@@ -99,6 +99,8 @@ def badges(db, gid, uid):
         for ok, name in [
             (wins >= 1, "İlk zafer"),
             (played >= 25, "Müdavim"),
+            (wins >= 10, "Seri galip"),
+            (played >= 100, "Deneyimli"),
             (wins >= 50, "Usta"),
             (best >= 7, "Sadık"),
             (best >= 30, "Müdavim +"),

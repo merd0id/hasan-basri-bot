@@ -101,7 +101,7 @@ const guide = [
     "Sohbet ve etkinlik",
     "30 dakika boyunca katılım düğmeli ekip ilanı açar.",
     "oyun:Valorant kişi:5",
-    "Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir."
+    "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir."
   ],
   [
     "oylama",
@@ -150,7 +150,7 @@ const guide = [
     "Sunucu ayarları",
     "Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.",
     "",
-    "SSH tüneliyle yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma."
+    "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma."
   ],
   [
     "komutayar",
@@ -178,7 +178,7 @@ const guide = [
     "Sunucu ayarları",
     "Sunucu sahibi sistemleri ve ek özellikleri yönetir.",
     "",
-    "İlgili sistemi seç ve seçeneklerini kontrol et. Ek özellik anahtarları temel komutları kapatmaz."
+    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Ek özellik anahtarları temel komutları kapatmaz."
   ],
   [
     "karşılama",
@@ -451,7 +451,7 @@ const guide = [
     "Roller ve isim rengi",
     "İsim rengini seç, değiştir veya varsayılana dön.",
     "",
-    "24 renkten birini seç. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir."
+    "İsim önizlemesini kontrol et, Uygula ile kaydet. Favorilerine renk ekleyebilirsin. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir."
   ],
   [
     "rol",
@@ -696,7 +696,7 @@ const guide = [
     "Tema mağazası",
     "Sahip olduğun temaları ve son on bakiye işlemini görüntüler.",
     "",
-    "Satın aldığın temayı ve bakiye hareketini buradan doğrula."
+    "Tema ve sandık unvanını menüden seç. Son on hareketini incele."
   ],
   [
     "oyun",

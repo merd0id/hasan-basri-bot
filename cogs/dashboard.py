@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 from time import monotonic
 
+import discord
 from aiohttp import ClientError, web
 from discord import app_commands as ac
 from discord.ext import commands
@@ -441,6 +442,32 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action in ("inspect", "palette"):
+            from services.inspection import inspect_guild
+            from services.member_colors import custom_colors, manage_color
+
+            if action == "palette":
+                try:
+                    await manage_color(self.bot, g, actor, data)
+                except Denied as exc:
+                    return web.json_response({"problem": str(exc)}, status=400)
+                except discord.HTTPException:
+                    return web.json_response(
+                        {"problem": "Rol sırasını ve Rolleri Yönet iznini kontrol et."}, status=400
+                    )
+                await audit_event(
+                    self.bot,
+                    g,
+                    "Renk paleti güncellendi · " + data["operation"],
+                    "bot",
+                    actor_id=owner,
+                )
+            return web.json_response(
+                {
+                    "inspection": inspect_guild(self.bot, g),
+                    "palette": custom_colors(self.bot.store, g.id),
+                }
+            )
         if action in ("system", "preview", "clean"):
             if readonly or not self.can_monitor(g):
                 raise web.HTTPForbidden()
@@ -467,7 +494,16 @@ class Dashboard(commands.Cog):
                     async with asyncio.timeout(2):
                         overview = await control(action="status")
                     report["trends"] = {
-                        k: overview.get(k) for k in ("history", "forecast", "sampled")
+                        k: overview.get(k)
+                        for k in (
+                            "history",
+                            "forecast",
+                            "sampled",
+                            "timeline",
+                            "service",
+                            "backup",
+                            "success",
+                        )
                     }
                 except (OSError, TimeoutError, ValueError):
                     report["trends"] = None

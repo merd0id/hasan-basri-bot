@@ -324,9 +324,33 @@ class Panel(View):
 
 class Hub(commands.Cog):
     @ac.command(name="panel", description="Sunucu sahibi sistemleri ve ek özellikleri yönetir.")
-    async def panel(self, i):
+    @ac.describe(denetim="Rol sırasını, izinleri ve log hedeflerini denetle")
+    async def panel(self, i, denetim: bool = False):
         """Sunucu sahibi sistemleri ve ek özellikleri yönetir."""
         access(i, True)
+        if denetim:
+            from core.security import permissions_card
+            from services.inspection import inspect_guild
+
+            result = inspect_guild(i.client, i.guild)
+            card = permissions_card(i.client, i.guild)
+            card.add_field(
+                name="Dikkat gerektirenler",
+                value="\n".join(result["issues"])[:1024]
+                or "Kontrol edilen ayarlarda sorun bulunmadı.",
+                inline=False,
+            )
+            card.add_field(
+                name="Log hedefleri",
+                value="\n".join(f"{key} · {val}" for key, val in result["routes"].items())[:1024],
+                inline=False,
+            )
+            card.add_field(
+                name="Boş renk rolleri",
+                value=str(len(result["unused"])) if result["complete"] else "Üye listesi eksik",
+                inline=False,
+            )
+            return await i.response.send_message(embed=card, ephemeral=True)
         view = Panel()
         await i.response.send_message(embed=view.card(i), view=view, ephemeral=True)
 

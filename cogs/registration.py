@@ -18,6 +18,7 @@ from services.member_colors import (
     add_color,
     apply_color,
     custom_colors,
+    name_preview,
     options,
     palette_png,
 )
@@ -219,6 +220,9 @@ class Mixer(View):
 class ColorPicker(View):
     def __init__(self, i=None, extra=None, current="Varsayılan"):
         super().__init__(timeout=300)
+        self.origin = i
+        self.pending = None
+        self.favorites = False
         self.extra = extra or {}
         self.current = current
         self.custom = current in self.extra
@@ -229,27 +233,40 @@ class ColorPicker(View):
 
     async def render(self, i, initial=False, updated=False, blocker=None):
         colors = self.extra if self.custom else PALETTE
+        store = i.client.store
+        key = f"favorite_colors:{i.user.id}"
+        favorites = set((store.get(i.guild_id, key) or "").split("|"))
+        if self.favorites:
+            colors = {n: c for n, c in (PALETTE | self.extra).items() if n in favorites}
+        self.favorite_list.label = "Tüm renkler" if self.favorites else "Favoriler"
+        self.favorite.label = "Favoriden çıkar" if self.pending in favorites else "Favoriye ekle"
+        self.favorite.disabled = self.pending in (None, "Varsayılan")
+        self.apply.disabled = self.pending is None
         self.switch.label = "Standart renkler" if self.custom else "Özel renkler"
         choices = (
             [discord.SelectOption(label=n, description=f"#{v:06X}") for n, v in colors.items()]
-            if self.custom
+            if self.custom or self.favorites
             else options()
         )
         self.choose.options = choices + [discord.SelectOption(label="Varsayılan", emoji="⚪")]
         for option in self.choose.options:
-            option.default = option.value == self.current
-        title = "🎨  İsim rengin"
+            option.default = option.value == (self.pending or self.current)
+        title = f"Önizleme · {self.pending}" if self.pending else "🎨  İsim rengin"
         if updated:
             title = "⚠️  Renk seçildi ama görünmüyor" if blocker else "✅  Renk tercihi güncellendi"
         card = panel(
             i.guild,
             title,
-            "Menüden bir renk seç. **Varsayılan** renk tercihini kaldırır.",
-            (PALETTE | self.extra).get(self.current, PURPLE),
+            "Önce rengi seç, ardından **Uygula** düğmesine bas. **Varsayılan** renk tercihini kaldırır.",
+            (PALETTE | self.extra).get(self.pending or self.current, PURPLE),
         )
         card.add_field(name="Seçili renk", value=self.current)
         card.add_field(
-            name="Özel renkler" if self.custom else "Standart renkler",
+            name="Favoriler"
+            if self.favorites
+            else "Özel renkler"
+            if self.custom
+            else "Standart renkler",
             value=f"{len(colors)} seçenek",
         )
         card.set_footer(text="Hasan Basri  •  İsim renkleri")
@@ -260,7 +277,17 @@ class ColorPicker(View):
                 inline=False,
             )
         if i.app_permissions.attach_files:
-            data = await asyncio.to_thread(palette_png, tuple(colors.items()))
+            if self.pending and self.pending != "Varsayılan":
+                data = await asyncio.to_thread(
+                    name_preview, i.user.display_name, colors[self.pending]
+                )
+            elif colors:
+                data = await asyncio.to_thread(palette_png, tuple(colors.items()))
+            else:
+                card.description = (
+                    "Favori renk yok. Tüm renklerden birini seçip Favoriye ekle düğmesine bas."
+                )
+                return await i.edit_original_response(embed=card, view=self, attachments=[])
             card.set_image(url="attachment://renkler.png")
             with closing(discord.File(BytesIO(data), filename="renkler.png")) as file:
                 if initial:
@@ -282,18 +309,87 @@ class ColorPicker(View):
     async def choose(self, i, select):
         if not policy_allows(i, "renk"):
             raise Denied("Renk seçimi iznin değişti.")
-        cog = i.client.get_cog("Registration")
-        choice = select.values[0]
+        self.pending = select.values[0]
         await i.response.defer()
+        await self.render(i)
+
+    async def interaction_check(self, i):
+        return (
+            self.origin is not None
+            and self.origin.user.id == i.user.id
+            and policy_allows(i, "renk")
+        )
+
+    async def on_timeout(self):
+        if self.origin:
+            try:
+                await self.origin.edit_original_response(
+                    content="Renk seçimi sona erdi. Yenilemek için /renk yaz.",
+                    attachments=[],
+                    embed=None,
+                    view=None,
+                )
+            except discord.HTTPException:
+                pass
+
+    @discord.ui.button(label="Uygula", style=discord.ButtonStyle.success, row=2)
+    async def apply(self, i, button):
+        choice = self.pending
+        if not choice:
+            raise Denied("Önce renk seç.")
+        await i.response.defer()
+        cog = i.client.get_cog("Registration")
+        if self.extra != custom_colors(i.client.store, i.guild_id):
+            raise Denied("Palet değişti. /renk ile yenile.")
         blocker = await apply_color(cog, i.guild, i.user.id, choice)
+        self.pending = None
         self.current = choice
+        if choice != "Varsayılan":
+            user = await i.guild.fetch_member(i.user.id)
+            rid = int(i.client.store.get(i.guild_id, "palette:" + choice, 0))
+            if not user.get_role(rid):
+                raise Denied("Renk rolü doğrulanamadı. /renk ile kontrol et.")
+            visible = next((r for r in reversed(user.roles) if r.colour.value), None)
+            if visible is None or (
+                visible.id == rid and visible.colour.value != (PALETTE | self.extra)[choice]
+            ):
+                raise Denied("Rolün rengi paletle uyuşmuyor. Renk rolünü kontrol et.")
+            blocker = visible if visible.id != rid else None
         await self.render(i, updated=True, blocker=blocker)
+
+    @discord.ui.button(label="Favoriye ekle", row=2)
+    async def favorite(self, i, button):
+        key = f"favorite_colors:{i.user.id}"
+        store = i.client.store
+        names = set((store.get(i.guild_id, key) or "").split("|")) & (PALETTE | self.extra).keys()
+        if self.pending not in (PALETTE | self.extra):
+            raise Denied("Önce bir renk seç.")
+        if self.pending in names:
+            names.remove(self.pending)
+            if self.favorites:
+                self.pending = None
+        elif len(names) < 24:
+            names.add(self.pending)
+        else:
+            raise Denied("Önce 24 favorinden birini çıkar.")
+        store.put(i.guild_id, key, "|".join(sorted(names)) or None)
+        await i.response.defer()
+        await self.render(i)
+
+    @discord.ui.button(label="Favoriler", row=1)
+    async def favorite_list(self, i, button):
+        self.favorites = not self.favorites
+        self.pending = None
+        await i.response.defer()
+        await self.render(i)
 
     @discord.ui.button(label="Özel renkler", row=1)
     async def switch(self, i, button):
         if not policy_allows(i, "renk"):
             raise Denied("Renk seçimi iznin değişti.")
         await i.response.defer()
+        self.pending = None
+        self.favorites = False
         self.custom = not self.custom
         await self.render(i)
 
@@ -354,6 +450,28 @@ class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
         )
 
 
+class RegistrationPalette(View):
+    async def open_form(self, i, custom):
+        module(i).check_new(i, i.user)
+        form = ApplicationForm(timeout=600)
+        if custom:
+            extra = custom_colors(i.client.store, i.guild_id)
+            if not extra:
+                raise Denied("Özel palet boş. Standart renkleri seç.")
+            form.color_choice.component.options = [
+                discord.SelectOption(label=n, description=f"#{v:06X}") for n, v in extra.items()
+            ]
+        await i.response.send_modal(form)
+
+    @discord.ui.button(label="Standart renkler")
+    async def standard(self, i, button):
+        await self.open_form(i, False)
+
+    @discord.ui.button(label="Özel renkler")
+    async def custom(self, i, button):
+        await self.open_form(i, True)
+
+
 class Entry(View):
     def __init__(self, guild_id=None, rules_id=None):
         """Kalıcı kayıt düğmelerini kurallar kanalına bağla."""
@@ -379,6 +497,13 @@ class Entry(View):
         """Yeni başvuru formunu aç."""
         cog = module(interaction)
         cog.check_new(interaction, interaction.user)
+        extra = custom_colors(cog.bot.store, interaction.guild_id)
+        if extra:
+            return await interaction.response.send_message(
+                "Başvuru için renk paletini seç. Renk seçimi isteğe bağlıdır.",
+                view=RegistrationPalette(),
+                ephemeral=True,
+            )
         await interaction.response.send_modal(ApplicationForm(timeout=600))
 
     @discord.ui.button(label="Durumum", emoji="📬", custom_id="registration:status")

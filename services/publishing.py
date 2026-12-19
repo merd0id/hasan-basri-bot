@@ -62,16 +62,31 @@ def schedule(store, g, action, data):
     due = data.get("due")
     if not channel or type(due) is not int or not time.time() < due <= time.time() + 30 * 86400:
         raise web.HTTPBadRequest()
+    repeat = data.get("repeat", 1)
+    lead = data.get("lead", 0)
+    if (
+        type(repeat) is not int
+        or repeat not in range(1, 5)
+        or type(lead) is not int
+        or lead not in (0, 15, 60, 1440)
+        or due + (repeat - 1) * 604800 > time.time() + 30 * 86400
+    ):
+        raise web.HTTPBadRequest()
     with db:
         if (
             db.execute("SELECT count(*) FROM announcements WHERE guild=?", (g.id,)).fetchone()[0]
-            >= 20
+            + repeat
+            > 20
         ):
             raise web.HTTPBadRequest()
-        db.execute(
-            "INSERT INTO announcements(guild,owner,channel,due,body) VALUES(?,?,?,?,?)",
-            (g.id, g.owner_id, channel.id, due, body.strip()),
-        )
+        for n in range(repeat):
+            when = due + n * 604800
+            ident = db.execute(
+                "INSERT INTO announcements(guild,owner,channel,due,body) VALUES(?,?,?,?,?)",
+                (g.id, g.owner_id, channel.id, when, body.strip()),
+            ).lastrowid
+            if lead:
+                db.execute("INSERT INTO event_starts VALUES(?,?)", (ident, when + lead * 60))
 
 
 async def publish_due(bot, g):
@@ -80,20 +95,43 @@ async def publish_due(bot, g):
     # Aynı duyuruyu iki kez göndermemek için işlenmeden önce kuyruktan al.
     with db:
         row = db.execute(
-            "DELETE FROM announcements WHERE id=(SELECT id FROM announcements WHERE guild=? AND due<=unixepoch() ORDER BY due LIMIT 1) RETURNING owner,channel,body,due",
+            "SELECT id,owner,channel,body,due,starts FROM announcements LEFT JOIN event_starts ON announcement=id WHERE guild=? AND due<=unixepoch() ORDER BY due,id LIMIT 1",
             (g.id,),
         ).fetchone()
+        if row and not db.execute("DELETE FROM announcements WHERE id=?", (row[0],)).rowcount:
+            return
     if not row:
         return
-    owner, cid, body, due = row
+    _, owner, cid, body, due, starts = row
     channel = g.get_channel(cid)
     status = "Gönderilemedi"
     if owner == g.owner_id and channel in destinations(g) and time.time() - due < 3600:
         try:
-            await channel.send(
-                body, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True
-            )
-            status = "Gönderildi"
+            if starts:
+                from datetime import UTC, datetime
+
+                from cogs.board import Ballot
+
+                if starts > time.time():
+                    embed = discord.Embed(
+                        title="📅  Etkinlik",
+                        description=body + f"\n\nBaşlangıç · <t:{starts}:F> · <t:{starts}:R>",
+                        timestamp=datetime.fromtimestamp(starts, UTC),
+                        color=0x8176EF,
+                    )
+                    await channel.send(
+                        embed=embed,
+                        view=Ballot(True),
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
+                    status = "Etkinlik gönderildi"
+                else:
+                    status = "Etkinlik süresi geçti"
+            else:
+                await channel.send(
+                    body, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True
+                )
+                status = "Gönderildi"
         except discord.HTTPException:
             pass
     await audit_event(bot, g, f"Planlı duyuru · <#{cid}> · {status}", "bot", actor_id=owner)

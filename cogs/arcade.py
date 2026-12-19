@@ -13,6 +13,8 @@ from discord.ext import commands
 from cogs.bank import BankView
 from cogs.hub import View, module
 from core.config import BOT_NAME
+from core.permissions import policy_allows
+from core.presentation import command_card
 from core.ui import confirm, reply
 from database.community import funds, gift, prices
 from database.modules import DailyCooldown, balance, daily_deadline, transfer
@@ -22,6 +24,56 @@ from database.store import Denied
 from services.cards import wallet_card
 from services.games import GAMES, play
 from services.ranking import today
+
+FREE = ("gece", "orman", "okyanus", "günbatımı")
+PAID = ("kutup", "lav", "galaksi")
+
+
+def wardrobe_items(db, gid, uid):
+    items = [
+        item
+        for (item,) in db.execute(
+            "SELECT item FROM inventory WHERE guild=? AND user=? ORDER BY item", (gid, uid)
+        )
+    ]
+    return {
+        "theme": [*FREE, *(v for v in items if v in PAID)],
+        "honor": ["-", *(v for v in items if v not in PAID)],
+    }
+
+
+class Wardrobe(View):
+    """Yalnızca menüyü açan üyenin hâlâ sahip olduğu öğeleri uygula."""
+
+    def __init__(self, i):
+        super().__init__(timeout=180)
+        self.actor = i.user.id
+        for key, values in wardrobe_items(i.client.store.db, i.guild_id, self.actor).items():
+            menu = discord.ui.Select(
+                custom_id=key,
+                placeholder="Tema seç" if key == "theme" else "Unvan seç",
+                options=[
+                    discord.SelectOption(label="Unvanı kaldır" if v == "-" else v, value=v)
+                    for v in values[:25]
+                ],
+            )
+            menu.callback = self.apply
+            self.add_item(menu)
+
+    async def apply(self, i):
+        if i.user.id != self.actor or not all(policy_allows(i, n) for n in ("kart", "envanter")):
+            raise Denied("Kendi /envanter menünü aç ve komut izinlerini kontrol et.")
+        store = module(i, "rank")
+        key = i.data["custom_id"]
+        value = i.data["values"][0]
+        if value not in wardrobe_items(module(i, "games").db, i.guild_id, self.actor).get(key, ()):
+            raise Denied("Envanterini yenile.")
+        store.put(i.guild_id, f"{key}:{self.actor}", None if value == "-" else value)
+        await reply(
+            i,
+            "Profil güncellendi",
+            "Unvan kaldırıldı." if value == "-" else f"Seçimin • **{value}** · /kullanıcıbilgi",
+        )
 
 
 class GameControls(View):
@@ -426,7 +478,16 @@ class Arcade(commands.Cog):
                 args,
             )
         )
-        await reply(i, "Envanter", f"{items or 'Henüz tema yok'}\n\n{history}")
+        store = i.client.store
+        theme = store.get(i.guild_id, f"theme:{i.user.id}") or "gece"
+        honor = store.get(i.guild_id, f"honor:{i.user.id}") or "Yok"
+        card = command_card(
+            i,
+            "Envanter",
+            f"**Tema** · {theme}   **Unvan** · {honor}\n{items or 'Henüz ek öğe yok'}\n\n{history}",
+        )
+        send = i.followup.send if i.response.is_done() else i.response.send_message
+        await send(embed=card, view=Wardrobe(i), ephemeral=True)
 
     @ac.command(
         name="görev", description="Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."
@@ -480,9 +541,26 @@ class Arcade(commands.Cog):
                 if current >= goal:
                     challenge += " ✓ Alındı"
         loot = weekly(db, gid, uid, GAMES)
+        total = (
+            db.execute("SELECT won FROM wallet WHERE guild=? AND user=?", (gid, uid)).fetchone()
+            or (0,)
+        )[0]
+        goal = next(
+            (
+                f"{total}/{target} · {label}"
+                for target, label in [
+                    (1, "İlk zafer"),
+                    (10, "Seri galip"),
+                    (50, "Usta"),
+                    (100, "Oyuncu"),
+                ]
+                if total < target
+            ),
+            "Tüm zafer rozetleri tamamlandı",
+        )
         medals = ", ".join(badges(db, gid, uid)) or "İlk zaferini kazan"
         await reply(
             i,
             "Görevler ve başarımlar",
-            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>\n\n{challenge}\n\n{loot}\n\nRozetler • {medals}",
+            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>\n\n{challenge}\n\n{loot}\n\nRozetler • {medals}\nZafer hedefi • {goal}",
         )

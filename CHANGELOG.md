@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## v5.0.0
+
+Bu sürümde birleştirilen geliştirmeler
+
+- **4.4–4.5** · İsim rengini uygulamadan önce önizle, favorilerine ekle. Kurucu özel renkleri web panelinde yönetebilir.
+- **4.6** · `/panel denetim:True` ile rol, izin ve log hedeflerini kontrol et. Web panelinden servis geçmişini incele.
+- **4.7** · Duyuru şablonları, haftalık tekrar ve erken etkinlik bildirimi eklendi.
+- **4.8** · `/envanter` ile tema ve unvan seçimi, `/görev` ile zafer hedefleri eklendi.
+- **4.9** · Dolu ekipleri takımlara ayırma ve haftalık karşılaştırma eklendi.
+- **5.0** · Duyuru kuyruğu indekslendi. Yardım ve kullanım kılavuzu güncellendi.
+
 ## v4.3.0
 
 - Mobil tanıtım sitesi, örnek komutlar ve Discord ile sunucu sahibi girişi eklendi. HTTPS kurulumu isteğe bağlıdır.

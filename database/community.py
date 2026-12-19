@@ -11,6 +11,11 @@ def install(db):
     """Topluluk tablolarını hazırla."""
     db.executescript("""
     CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,guild INTEGER,owner INTEGER,channel INTEGER,due INTEGER,body TEXT);
+    CREATE INDEX IF NOT EXISTS scheduled_due ON announcements(guild,due,id);
+    CREATE TABLE IF NOT EXISTS event_starts(announcement INTEGER PRIMARY KEY, starts INTEGER NOT NULL);
+    CREATE TRIGGER IF NOT EXISTS remove_event_start AFTER DELETE ON announcements BEGIN
+        DELETE FROM event_starts WHERE announcement=OLD.id;
+    END;
     CREATE TABLE IF NOT EXISTS traffic(guild INTEGER,day TEXT,hour INTEGER,channel INTEGER,n INTEGER,PRIMARY KEY(guild,day,hour,channel));
     CREATE TABLE IF NOT EXISTS health(guild INTEGER,stamp INTEGER,ping INTEGER,size INTEGER,members INTEGER,PRIMARY KEY(guild,stamp));
     CREATE TABLE IF NOT EXISTS vault(guild INTEGER,user INTEGER,amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0),PRIMARY KEY(guild,user));

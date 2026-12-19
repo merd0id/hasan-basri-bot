@@ -625,6 +625,14 @@ class Automation(commands.Cog):
             "SELECT count(distinct CASE WHEN messages>0 OR seconds>0 THEN user END),coalesce(sum(messages),0),coalesce(sum(seconds),0) FROM rank_daily WHERE guild=? AND day>=date(?,'-7 days') AND day<?",
             (g.id, day, day),
         ).fetchone()
+        prev = self.db.execute(
+            "SELECT coalesce(sum(messages),0) FROM rank_daily WHERE guild=? AND day>=date(?,'-14 days') AND day<date(?,'-7 days')",
+            (g.id, day, day),
+        ).fetchone()[0]
+        peak = self.db.execute(
+            "SELECT day,sum(messages) FROM rank_daily WHERE guild=? AND day>=date(?,'-7 days') AND day<? GROUP BY day ORDER BY sum(messages) DESC,day LIMIT 1",
+            (g.id, day, day),
+        ).fetchone()
         if await audit_event(
             self.bot,
             g,
@@ -634,6 +642,8 @@ class Automation(commands.Cog):
             fields=(
                 ("Aktif üye", active),
                 ("Puanlı mesaj", messages),
+                ("Önceki haftaya göre", f"{messages - prev:+} mesaj"),
+                ("En hareketli gün", f"{peak[0]} · {peak[1]} mesaj" if peak and peak[1] else "—"),
                 ("Ses süresi", f"{seconds // 3600} sa {seconds % 3600 // 60} dk"),
             ),
         ):

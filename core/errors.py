@@ -15,6 +15,8 @@ async def error(interaction, exc):
         message = str(cause)
     elif isinstance(cause, discord.app_commands.CommandOnCooldown):
         message = f"Tekrar denemeden önce {int(cause.retry_after) + 1} saniye bekle."
+    elif isinstance(cause, discord.Forbidden):
+        message = "Botun kanal erişimini ve rol sırasını kontrol et. Kurucu /panel denetim:True ile eksikleri görebilir."
     elif isinstance(cause, discord.HTTPException):
         message = (
             f"Discord hatası ({cause.code}). İşlem durumunu, izinleri ve rol sırasını kontrol et."

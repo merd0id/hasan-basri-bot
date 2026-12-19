@@ -203,6 +203,7 @@ class Monitor:
             "total": self.state.get("capacity"),
             "forecast": forecast(self.state),
             "history": chart(self.state),
+            "timeline": self.state.get("timeline", []),
             "performance": self.state.get("performance", {}),
             "metrics": self.state.get("metrics", {}),
             "sampled": self.state.get("sampled"),
@@ -272,6 +273,10 @@ class Monitor:
             s["stale"] = True
         if active and active.enabled and not active.blocked and (summary := daily(s, now)):
             events.append(["system", "📊 Günlük VPS raporu", summary, now])
+        # Son 40 servis ve yedek sonucunu sakla. Webhook adreslerini kaydetme.
+        for category, title, body, ts in events:
+            if category == "backup" or "Bot servisi" in title or "VPS yeniden" in title:
+                s["timeline"] = (s.get("timeline", []) + [[ts, title, body]])[-40:]
         for entry in events:
             target = self.hooks.targets.get(entry[0])
             if target and target.enabled:

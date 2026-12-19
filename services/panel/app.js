@@ -20,6 +20,9 @@ function reset() {
   el("space").removeAttribute("value");
   session = "";
   records = people = [];
+  el("studio").reset();
+  el("hex").textContent="#5588FF";
+  for(const id of ["customList","unused","routes","findings","timeline"])el(id).replaceChildren();
   el("announce").reset();
   el("greet").reset();
   el("confirm").onclose=null;
@@ -133,8 +136,10 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
+    if (action==="palette" && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session && data.inspection) renderInspection(data);
     if(session && data.system) renderHost(data.system);
     if(session && data.plan){
       const p=data.plan;
@@ -153,7 +158,7 @@ async function request(action,more={},state="") {
     }
     if(action==="schedule") el("announce").reset();
     if (data.state && session) paint(data.state);
-    el("message").textContent=["set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
     el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. Bağlantını kontrol edip sayfayı yenile." : err.message;
@@ -164,7 +169,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>request(el("system").hidden?"status":"system");
+el("refresh").onclick=()=>request(!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -177,6 +182,7 @@ if(!remote && location.search){
 let records = [], people = [];
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
 function show(id) {
+  if(id==="inspect" && session) request("inspect");
   if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === id)));
@@ -288,7 +294,7 @@ function publishing(s){
   el("greet").hidden=!s.welcome;
   el("template").oninput=()=>{el("sample").textContent=el("template").value.replaceAll("{üye}","@YeniÜye").replaceAll("{sunucu}",s.name);};
   el("template").oninput();
-  el("body").oninput=()=>{el("preview").textContent=el("body").value || "Mesaj önizlemesi";};
+  el("format").onchange=el("body").oninput=()=>{el("preview").textContent=announcement() || "Mesaj önizlemesi";};
   el("body").oninput();
   el("queue").replaceChildren(...(s.announcements||[]).map(([id,cid,due,text])=>{
     const cancel=item("button","İptal");
@@ -303,8 +309,11 @@ el("announce").onsubmit=e=>{
   if(!Number.isFinite(due) || due<=Date.now() || due>Date.now()+2592000000){
     el("preview").textContent="Önümüzdeki 30 gün içinde bir zaman seç.";return;
   }
-  const body=el("body").value.trim();
-  review("Duyuru planlansın mı?",el("target").selectedOptions[0].text+" · "+new Date(due).toLocaleString("tr-TR")+" · "+body,"schedule",{body,due:Math.floor(due/1000),channel:el("target").value});
+  const body=announcement();
+  if(body.length>300 || !el("body").value.trim()){el("preview").textContent="Başlık dahil 1–300 karakter gir.";return;}
+  const lead=Number(el("lead").value),repeat=Number(el("repeat").value);
+  if(due+(repeat-1)*604800000>Date.now()+2592000000){el("preview").textContent="Son yayın da 30 gün içinde olmalı.";return;}
+  review("Duyuru planlansın mı?",el("repeat").selectedOptions[0].text+" · "+el("lead").selectedOptions[0].text+" · "+el("target").selectedOptions[0].text+" · "+new Date(due).toLocaleString("tr-TR")+" · "+body,"schedule",{body,repeat,lead,due:Math.floor(due/1000),channel:el("target").value});
 };
 el("greet").onsubmit=e=>{
   e.preventDefault();
@@ -351,6 +360,8 @@ function renderTrends(data){
   root.append(slider,detail);slider.oninput();
 }
 function renderHost(s){
+  const t=s.trends||{};
+  el("timeline").replaceChildren(item("p","Bot · "+(t.service||"—")+" / Yedek · "+(t.backup||"—")+" / Son başarı · "+(t.success?new Date(t.success*1000).toLocaleString("tr-TR"):"—")),...(t.timeline||[]).slice(-10).reverse().map(([ts,title,body])=>item("p",new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+body)));
   renderTrends(s.trends);
   el("sampled").textContent=new Date().toLocaleTimeString("tr-TR")+" · Bu sekme açıkken 15 saniyede bir yenilenir.";
   el("capacity").textContent=bytes(s.free)+" boş · %"+s.percent+" kullanım";
@@ -394,4 +405,34 @@ if(remote){
   timeout=setTimeout(()=>{reset();location.replace("/?login=expired");},900000);
   request("status");
   window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
+}
+
+function announcement(){
+  const title=el("format").value;
+  return (title?"**"+title+"**\n":"")+el("body").value.trim();
+}
+el("swatch").oninput=()=>{el("hex").textContent=el("swatch").value.toUpperCase();};
+function paletteAction(operation,name){
+  const code=el("swatch").value;
+  const title={add:"Palete eklensin mi?",edit:"Tüm kullananların rengi değişsin mi?",delete:"Özel renk ve varsa boş rol silinsin mi?",clean:"Boş rol veya eski bağlantı kaldırılsın mı?"};
+  review(title[operation],name+(["edit","add"].includes(operation)?" · "+code:""),"palette",{operation,name,code});
+}
+el("studio").onsubmit=e=>{e.preventDefault();paletteAction("add",el("swatchName").value.trim());};
+function renderInspection({inspection:s,palette}){
+  const action=(label,op,name)=>{
+    const b=item("button",label);
+    b.onclick=()=>paletteAction(op,name);
+    return b;
+  };
+  el("findings").replaceChildren(...(s.issues.length?s.issues:["Kontrol edilen ayarlarda sorun bulunmadı."]).map(v=>item("p",v)));
+  el("routes").replaceChildren(...Object.entries(s.routes).map(([k,v])=>row(item("b",k),item("span",v))));
+  el("customList").replaceChildren(...Object.entries(palette).map(([name,rgb])=>{
+    const code="#"+rgb.toString(16).padStart(6,"0");
+    const chip=item("input","");
+    chip.type="color";chip.value=code;chip.disabled=true;chip.setAttribute("aria-label",name);
+    return row(chip,item("b",name+" "+code),action("Uygula","edit",name),action("Sil","delete",name));
+  }));
+  const empty=[...s.unused,...s.stale];
+  el("unused").replaceChildren(...empty.map(name=>row(item("b",name),action("Temizle","clean",name))));
+  if(!empty.length) el("unused").textContent=s.complete?"Temizlenecek kayıt yok.":"Üye listesi eksik. Boş roller doğrulanamadı.";
 }

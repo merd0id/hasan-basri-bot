@@ -61,7 +61,7 @@ GUIDE = {
     ),
     "webpanel": (
         "",
-        "SSH tüneliyle yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
+        "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
     ),
     "sesyönet": (
         "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
@@ -116,7 +116,7 @@ GUIDE = {
     "afk": ("sebep:Moladayım", "Döndüğünde /afk komutunu sebep girmeden çalıştır."),
     "oyuncuara": (
         "oyun:Valorant kişi:5",
-        "Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
+        "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
     ),
     "oylama": (
         "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00",
@@ -149,7 +149,7 @@ GUIDE = {
     ),
     "panel": (
         "",
-        "İlgili sistemi seç ve seçeneklerini kontrol et. Ek özellik anahtarları temel komutları kapatmaz.",
+        "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Ek özellik anahtarları temel komutları kapatmaz.",
     ),
     "kayıtkur": (
         "başvuru:#başvuru inceleme:#inceleme sonuç:#sonuç kurallar:#kurallar yetkili:@Kayıt ziyaretçi:@Ziyaretçi",
@@ -275,7 +275,7 @@ GUIDE = {
     ),
     "renk": (
         "",
-        "24 renkten birini seç. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir.",
+        "İsim önizlemesini kontrol et, Uygula ile kaydet. Favorilerine renk ekleyebilirsin. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir.",
     ),
     "rol": ("rol:@Valorant", "Aynı rolü tekrar seçerek bırakabilirsin."),
     "rolyönet": (
@@ -382,7 +382,7 @@ GUIDE = {
         "tema:kutup",
         "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
     ),
-    "envanter": ("", "Satın aldığın temayı ve bakiye hareketini buradan doğrula."),
+    "envanter": ("", "Tema ve sandık unvanını menüden seç. Son on hareketini incele."),
     "oyun": (
         "tür:zar tahmin:tek",
         (

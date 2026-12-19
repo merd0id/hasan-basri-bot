@@ -30,6 +30,7 @@
 <button data-page="overview" aria-pressed="true">Genel bakış</button>
 <button data-page="community">Üyeler ve ekonomi</button>
 <button data-page="records">Loglar</button>
+<button data-page="inspect">Denetim ve renkler</button>
 <button data-page="publish">Yayınlar</button>
 <button data-page="settings">Ayarlar</button>
 <button id="hostTab" data-page="system" hidden>Sunucu</button>
@@ -56,11 +57,21 @@
 <article><span class="eyebrow">DENETİM</span><h2>Discord kayıtları</h2><p>Son 7 gün içindeki en yeni 200 kayıt. Ayrıntılar Discord kanalında açılır.</p>
 <div class="filters"><input id="logsearch" type="search" placeholder="İşlemi yapan kişinin ID’si veya adı" aria-label="Log ara"><select id="logtype" aria-label="Kayıt türü"></select></div>
 <div id="logs" class="scroll"></div></article><article><h2>Yetkili işlemleri</h2><p>Son 30 gün · En çok işlem kaydı bulunan 10 yetkili</p><div id="staff"></div></article></section>
+<section id="inspect" class="page" hidden>
+<div class="hostGrid">
+<article><span class="eyebrow">SUNUCU SAĞLIĞI</span><h2>Yapılandırma</h2><div id="findings" role="status"></div><h3>Log hedefleri</h3><div id="routes"></div></article>
+<article><span class="eyebrow">KURUCU · 24 ÖZEL RENK</span><h2>Renk stüdyosu</h2>
+<form id="studio"><label for="swatchName">Renk adı</label><input id="swatchName" required maxlength="16" placeholder="Kobalt">
+<label for="swatch">Ton seç</label><input id="swatch" type="color" value="#5588ff"><output id="hex">#5588FF</output>
+<button class="primary">Palete ekle</button></form><p>Bir rengi düzenlemek için yeni tonu seçip ilgili satırda Uygula’ya bas. Bu rengi kullanan herkes etkilenir.</p>
+<div id="customList"></div><h3>Boş roller ve eski kayıtlar</h3><p>Temizlik paleti korur. Kullanılan roller silinmez.</p><div id="unused"></div></article></div></section>
 <section id="publish" class="page" hidden>
 <div class="split">
 <article><span class="eyebrow">DUYURU</span><h2>Yeni yayın planla</h2>
-<form id="announce"><label for="target">Kanal</label><select id="target" required></select>
+<form id="announce"><label for="format">Duyuru biçimi</label><select id="format"><option value="">Düz metin</option><option>📣 Duyuru</option><option>🎮 Oyun gecesi</option><option>🛠️ Bakım</option></select><label for="target">Kanal</label><select id="target" required></select>
 <label for="due">Gönderim · cihazının yerel saati</label><input type="datetime-local" required id="due">
+<label for="lead">Katılım kartı</label><select id="lead"><option value="0">Sadece duyuru</option><option value="15">Yayından 15 dakika sonra başlar</option><option value="60">Yayından 1 saat sonra başlar</option><option value="1440">Yayından 1 gün sonra başlar</option></select>
+<label for="repeat">Yayın sıklığı</label><select id="repeat"><option value="1">Bir kez</option><option value="2">Haftada bir · 2 yayın</option><option value="3">Haftada bir · 3 yayın</option><option value="4">Haftada bir · 4 yayın</option></select>
 <label for="body">Mesaj · en fazla 300 karakter</label><textarea id="body" maxlength="300" required rows="4"></textarea>
 <small>En fazla 30 gün ileriye planla. Etiketler bildirim göndermez.</small>
 <p class="preview" id="preview"></p><button class="primary">Planı gözden geçir</button></form></article>
@@ -77,7 +88,7 @@
 <p id="warning"></p><div id="volumes"></div>
 <h3>Yayın paketleri</h3>
 <p>Çalışan sürüm, en yeni üç paket ve son bir saatte değişen paketler korunur. Yedeklere ve bot verilerine dokunulmaz.</p>
-<button id="scan">Temizliği önizle</button><p id="estimate" role="status"></p></article>
+<h3>Servis ve yedek geçmişi</h3><div id="timeline"></div><button id="scan">Temizliği önizle</button><p id="estimate" role="status"></p></article>
 <article><span class="eyebrow">SON 24 SAAT · 5 DAKİKALIK ORTALAMALAR</span>
 <h2>Kaynak kullanımı</h2><div id="trends"></div><p id="forecast"></p></article>
 <div class="hostGrid">

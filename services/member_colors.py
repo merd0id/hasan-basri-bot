@@ -108,10 +108,10 @@ def validate(guild, role, staff, member):
 
 
 async def apply_color(cog, guild, user_id, choice):
-    colors = PALETTE | custom_colors(cog.bot.store, guild.id)
-    if choice not in colors and choice != "Varsayılan":
-        raise Denied("Listeden bir renk seç.")
     async with cog.registry.locks[guild.id, "palette"]:
+        colors = PALETTE | custom_colors(cog.bot.store, guild.id)
+        if choice not in colors and choice != "Varsayılan":
+            raise Denied("Listeden bir renk seç.")
         store = cog.bot.store
         if store.get(guild.id, "registration"):
             member, visitor, staff = registration_roles(cog.bot, guild)
@@ -175,3 +175,67 @@ async def apply_color(cog, guild, user_id, choice):
         if old:
             await user.remove_roles(*old, reason="Önceki renk tercihini kaldır")
         return blocker
+
+
+async def manage_color(bot, g, actor, data):
+    """Yalnızca açıkça seçilen palet rolünü yönet. Toplu silme yapma."""
+    name = data.get("name")
+    op = data.get("operation")
+    code = data.get("code", "")
+    store = bot.store
+    if not isinstance(name, str) or not isinstance(code, str):
+        raise Denied("Renk adı ve kodunu kontrol et.")
+    async with bot.get_cog("Registration").registry.locks[g.id, "palette"]:
+        if actor != g.owner_id or g.id not in bot.allowed:
+            raise Denied("Yalnızca kurucu renkleri yönetebilir.")
+        if op == "add":
+            add_color(store, g.id, name, code)
+            return
+        custom = custom_colors(store, g.id)
+        if name not in custom and not (op == "clean" and name in PALETTE):
+            raise Denied("Paleti yenile.")
+        key = "palette:" + name
+        rid = store.get(g.id, key)
+        role = g.get_role(int(rid)) if rid else None
+        if role:
+            ids = store.roles(g.id)
+            if not ids or not all(map(g.get_role, ids)):
+                raise Denied("Önce /kurulum rollerini denetle.")
+            staff, member = map(g.get_role, ids)
+            if store.get(g.id, "registration"):
+                member, _, staff = registration_roles(bot, g)
+            validate(g, role, staff, member)
+            if role.name != "🎨 " + name or not role.is_assignable() or role.id in ids:
+                raise Denied("Rol bot tarafından güvenle yönetilemiyor.")
+        if op == "edit":
+            if not re.fullmatch("#[0-9a-fA-F]{6}", code):
+                raise Denied("Geçerli HEX rengi seç.")
+            rgb = int(code[1:], 16)
+            if not rgb or rgb in (PALETTE | custom).values():
+                raise Denied("Farklı bir renk seç.")
+            if role:
+                await role.edit(colour=discord.Colour(rgb), reason="Kurucu palet değişikliği")
+            custom[name] = rgb
+        elif op in ("delete", "clean"):
+            if role:
+                if not g.chunked or role.members:
+                    raise Denied("Üyesi olan veya boşluğu doğrulanamayan rol silinemez.")
+                await role.delete(reason="Kurucu boş renk temizliği")
+            store.put(g.id, key, None)
+            if op == "delete":
+                del custom[name]
+        else:
+            raise Denied("İşlem tanınmadı.")
+        store.put(g.id, "custom_colors", json.dumps(custom))
+
+
+def name_preview(name, rgb):
+    """Kişisel önizlemeyi ortak palet önbelleğinin dışında üret."""
+    image = Image.new("RGB", (840, 138), "#202127")
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((24, 26, 110, 112), fill=f"#{rgb:06X}")
+    draw.text((134, 21), name[:32], font=font(34), fill=f"#{rgb:06X}")
+    draw.text((134, 74), "Bugün hangi oyuna giriyoruz?", font=font(26, False), fill="#DDDDE3")
+    data = BytesIO()
+    image.save(data, "PNG")
+    return data.getvalue()
