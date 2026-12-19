@@ -1,6 +1,8 @@
 """Üye başvuruları, kayıt formları ve inceleme kuyruğu."""
 
 import logging
+from contextlib import closing
+from io import BytesIO
 
 import discord
 from discord import app_commands as ac
@@ -10,7 +12,7 @@ from core.config import BOT_NAME
 from core.errors import error
 from core.permissions import access, policy_allows
 from database.store import Denied
-from services.member_colors import PALETTE, apply_color, options
+from services.member_colors import PALETTE, apply_color, options, palette_png
 from services.registration import (
     Registry,
     config,
@@ -126,11 +128,7 @@ async def show_palette(i):
     """Komut ve düğmeler aynı kişisel paleti açar."""
     if not policy_allows(i, "renk"):
         raise Denied("Bu kanalda renk seçimi kullanılamıyor.")
-    module(i)
     store = i.client.store
-    roles = store.roles(i.guild_id)
-    if not roles or not i.user.get_role(roles[1]):
-        raise Denied("Önce /kayıt ile üyeliğini tamamla.")
     current = next(
         (
             name
@@ -139,19 +137,36 @@ async def show_palette(i):
         ),
         "Varsayılan",
     )
-    card = panel(
-        i.guild,
-        "🎨  İsim rengin",
-        "Menüden bir renk seç. **Varsayılan** seçeneği renk tercihini kaldırır.",
-        PALETTE.get(current, PURPLE),
-    )
-    card.add_field(name="Seçili renk", value=current)
-    card.add_field(name="Renk paleti", value=f"{len(PALETTE)} seçenek")
-    card.set_footer(text="Daha üstteki renkli roller görünür rengini belirleyebilir.")
-    await i.response.send_message(embed=card, view=ColorPicker(), ephemeral=True)
+    view = ColorPicker()
+    card = view.preview(i, current)
+    if i.app_permissions.attach_files:
+        card.set_image(url="attachment://renkler.png")
+        with closing(discord.File(BytesIO(palette_png()), filename="renkler.png")) as file:
+            await i.response.send_message(embed=card, view=view, file=file, ephemeral=True)
+    else:
+        card.add_field(
+            name="Önizleme",
+            value="Görsel için botun Dosya Ekle izni gerekiyor. Menüden renk seçebilirsin.",
+            inline=False,
+        )
+        await i.response.send_message(embed=card, view=view, ephemeral=True)
 
 
 class ColorPicker(View):
+    def preview(self, i, current):
+        for option in self.choose.options:
+            option.default = option.value == current
+        card = panel(
+            i.guild,
+            "🎨  İsim rengin",
+            "Menüden bir renk seç. **Varsayılan** seçeneği renk tercihini kaldırır.",
+            PALETTE.get(current, PURPLE),
+        )
+        card.add_field(name="Seçili renk", value=current)
+        card.add_field(name="Renk paleti", value=f"{len(PALETTE)} seçenek")
+        card.set_footer(text="Daha üstteki renkli roller görünür rengini belirleyebilir.")
+        return card
+
     @discord.ui.select(
         placeholder="İsim rengini değiştir",
         options=[*options(), discord.SelectOption(label="Varsayılan", emoji="⚪")],
@@ -159,14 +174,15 @@ class ColorPicker(View):
     async def choose(self, i, select):
         if not policy_allows(i, "renk"):
             raise Denied("Renk seçimi iznin değişti.")
-        cog = module(i)
-        await i.response.defer(ephemeral=True)
+        cog = i.client.get_cog("Registration")
         choice = select.values[0]
+        await i.response.defer()
         await apply_color(cog, i.guild, i.user.id, choice)
-        await i.followup.send(
-            f"🎨 İsim rengin güncellendi · **{choice}**. Üstteki renkli roller önceliklidir.",
-            ephemeral=True,
-        )
+        card = self.preview(i, choice)
+        card.title = "✅  İsim rengi güncellendi"
+        if i.message.attachments:
+            card.set_image(url="attachment://renkler.png")
+        await i.edit_original_response(embed=card, view=self)
 
 
 class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):

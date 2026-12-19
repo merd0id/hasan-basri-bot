@@ -1,8 +1,13 @@
 """Üyelerin yalnızca botun oluşturduğu, yetkisiz renk rollerini değiştirmesini sağla."""
 
+from functools import lru_cache
+from io import BytesIO
+
 import discord
+from PIL import Image, ImageDraw
 
 from database.store import Denied
+from services.cards import font
 from services.registration import registration_roles
 
 PALETTE = {
@@ -33,6 +38,24 @@ PALETTE = {
 }
 
 
+@lru_cache(maxsize=1)
+def palette_png():
+    """Menü sırasındaki gerçek rol renklerini bir kez çiz."""
+    image = Image.new("RGB", (900, 760), "#161623")
+    draw = ImageDraw.Draw(image)
+    for index, (name, rgb) in enumerate(PALETTE.items()):
+        x = 12 + 292 * (index % 3)
+        y = 12 + 92 * (index // 3)
+        code = f"#{rgb:06X}"
+        draw.rounded_rectangle((x, y, x + 282, y + 82), 16, fill="#252539")
+        draw.rounded_rectangle((x + 12, y + 12, x + 70, y + 70), 14, fill=code)
+        draw.text((x + 86, y + 10), name, font=font(27), fill="#FAFAFF")
+        draw.text((x + 87, y + 46), code, font=font(21, False), fill="#BDBDD4")
+    data = BytesIO()
+    image.save(data, "PNG")
+    return data.getvalue()
+
+
 def options():
     return [
         discord.SelectOption(label=name, emoji=icon, description=f"#{PALETTE[name]:06X}")
@@ -60,9 +83,28 @@ async def apply_color(cog, guild, user_id, choice):
         raise Denied("Listeden bir renk seç.")
     async with cog.registry.locks[guild.id, "palette"]:
         store = cog.bot.store
-        member, visitor, staff = registration_roles(cog.bot, guild)
+        if store.get(guild.id, "registration"):
+            member, visitor, staff = registration_roles(cog.bot, guild)
+        else:
+            # Kayıt paneli olmayan sunucularda /kurulum rolleri sınırı belirler.
+            ids = store.roles(guild.id)
+            if not ids:
+                raise Denied("Sunucu sahibi /kurulum ile Üye ve Moderatör rollerini tanımlamalı.")
+            staff, member = map(guild.get_role, ids)
+            visitor = None
+            if not (
+                staff
+                and member
+                and not member.is_default()
+                and not member.managed
+                and guild.me.guild_permissions.manage_roles
+                and guild.me.top_role > staff > member
+            ):
+                raise Denied(
+                    "Rolleri Yönet iznini ve Hasan Basri > Moderatör > Üye sırasını kontrol et."
+                )
         user = await guild.fetch_member(user_id)
-        if not user.get_role(member.id) or user.bot:
+        if user.bot or (not user.get_role(member.id) and user_id != guild.owner_id):
             raise Denied("Önce üyeliğini tamamla.")
         old = []
         selected = None
@@ -72,7 +114,7 @@ async def apply_color(cog, guild, user_id, choice):
             role = guild.get_role(rid)
             if role and (name == choice or user.get_role(role.id)):
                 validate(guild, role, staff, member)
-                if role.id == visitor.id:
+                if visitor and role.id == visitor.id:
                     raise Denied("Ziyaretçi rolü renk olamaz.")
                 if name == choice:
                     selected = role

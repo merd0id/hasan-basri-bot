@@ -26,6 +26,7 @@ def context():
         guild=guild,
         guild_id=1,
         channel_id=12,
+        app_permissions=Obj(attach_files=True),
         client=bot,
         user=Obj(id=10, get_role=lambda role: None),
     )
@@ -527,5 +528,39 @@ def test_bot_profile_editor(context):
         context.user.id = 10
         bot.allowed = {1, 2}
         assert not await view.interaction_check(context)
+
+    asyncio.run(exercise())
+
+
+def test_palette_without_registration(context):
+    from io import BytesIO
+
+    from PIL import Image
+
+    from services.member_colors import PALETTE, palette_png
+
+    async def exercise():
+        bot = context.client
+        await bot.load_modules()
+        context.guild.name = "Test"
+        context.guild.icon = None
+        context.response = AsyncMock()
+        context.app_permissions = Obj(attach_files=True)
+        command = bot.tree.get_command("renk")
+        await command.callback(command.binding, context)
+        sent = context.response.send_message.call_args.kwargs
+        assert sent["ephemeral"] and sent["file"].filename == "renkler.png"
+        assert sent["embed"].image.url == "attachment://renkler.png"
+        options = sent["view"].choose.options
+        assert [item.value for item in options] == [*PALETTE, "Varsayılan"]
+        assert options[-1].default
+        with Image.open(BytesIO(palette_png())) as image:
+            for index, rgb in enumerate(PALETTE.values()):
+                assert image.getpixel((50 + 292 * (index % 3), 50 + 92 * (index // 3))) == tuple(
+                    rgb.to_bytes(3, "big")
+                )
+        context.app_permissions.attach_files = False
+        await command.callback(command.binding, context)
+        assert "file" not in context.response.send_message.call_args.kwargs
 
     asyncio.run(exercise())

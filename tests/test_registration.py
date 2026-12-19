@@ -197,3 +197,38 @@ def test_color_switch_and_reset(store, monkeypatch):
     roles[4].permissions = Obj(value=8)
     with pytest.raises(Denied):
         asyncio.run(apply_color(cog, g, 12, "Mor"))
+
+
+def test_palette_standalone_roles(store):
+    from collections import defaultdict
+
+    from services.member_colors import apply_color
+
+    class Role(int):
+        managed = False
+        permissions = Obj(value=0)
+        id = property(int)
+
+        def is_default(self):
+            return False
+
+    store.put(1, "registration", None)
+    store.put(1, "palette:Mavi", 6)
+    roles = {n: Role(n) for n in (5, 6, 8)}
+    user = Obj(bot=False, get_role=lambda rid: rid == 5, add_roles=AsyncMock())
+    guild = Obj(
+        id=1,
+        owner_id=10,
+        channels=[],
+        me=Obj(top_role=Role(9), guild_permissions=Obj(manage_roles=True)),
+        get_role=roles.get,
+        fetch_member=AsyncMock(return_value=user),
+    )
+    cog = Obj(bot=Obj(store=store), registry=Obj(locks=defaultdict(asyncio.Lock)))
+    asyncio.run(apply_color(cog, guild, 11, "Mavi"))
+    user.add_roles.assert_awaited_once_with(roles[6], reason="Üye renk tercihi")
+    user.get_role = lambda rid: False
+    with pytest.raises(Denied):
+        asyncio.run(apply_color(cog, guild, 11, "Mavi"))
+    asyncio.run(apply_color(cog, guild, 10, "Mavi"))
+    assert user.add_roles.await_count == 2
