@@ -2,6 +2,7 @@ import asyncio
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
+import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
 from cogs.dashboard import ORIGIN, Dashboard
@@ -144,7 +145,8 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
     asyncio.run(exercise())
 
 
-def test_public_owner_login(monkeypatch):
+@pytest.mark.parametrize("suffix", ["", "?renk=1"])
+def test_public_owner_login(monkeypatch, suffix):
     from urllib.parse import parse_qs, urlsplit
 
     from cogs.dashboard import BIND, CALLBACK, COOKIE, DOMAIN, PUBLIC
@@ -166,20 +168,20 @@ def test_public_owner_login(monkeypatch):
                 return await c.get(path, headers=h, cookies=cookies, allow_redirects=False)
 
             async def start():
-                response = await get("/auth/login")
+                response = await get("/auth/login" + suffix)
                 query = parse_qs(urlsplit(response.headers["Location"]).query)
                 assert query["redirect_uri"] == [CALLBACK] and query["scope"] == ["identify"]
                 return "/auth/callback?code=mock&state=" + query["state"][0], {
                     BIND: response.cookies[BIND].value
                 }
 
-            assert (await get("/panel")).headers["Location"] == "/auth/login"
+            assert (await get("/panel" + suffix)).headers["Location"] == "/auth/login" + suffix
             assert (await c.get("/auth/login", headers={"Host": "127.0.0.1:8765"})).status == 403
             path, cookies = await start()
             assert (await get(path)).headers["Location"] == "/?login=expired"
             identify.assert_not_awaited()
             r = await get(path, cookies)
-            assert r.headers["Location"] == "/panel"
+            assert r.headers["Location"] == "/panel" + suffix
             token = r.cookies[COOKIE]
             html = await (await get("/panel", {COOKIE: token.value})).text()
             footer = html.split("<footer>")[1].split("</footer>")[0]

@@ -127,7 +127,12 @@ class Dashboard(commands.Cog):
             raise web.HTTPTooManyRequests()
         state = secrets.token_urlsafe(32)
         bind = secrets.token_urlsafe(32)
-        self.logins[state + "." + bind] = (g.id, g.owner_id, now + 180)
+        self.logins[state + "." + bind] = (
+            g.id,
+            g.owner_id,
+            now + 180,
+            request.query.get("renk") == "1",
+        )
         response = web.HTTPFound(authorize(self.bot.application_id, CALLBACK, state))
         response.set_cookie(
             BIND, bind, secure=True, httponly=True, samesite="Lax", max_age=180, path="/"
@@ -151,7 +156,7 @@ class Dashboard(commands.Cog):
         self.cleanup()
         token = secrets.token_urlsafe(32)
         self.sessions["public:" + token] = (g.id, uid, uid, monotonic() + 900)
-        response = web.HTTPFound("/panel")
+        response = web.HTTPFound("/panel?renk=1" if pending[3] else "/panel")
         response.del_cookie(BIND, path="/", secure=True, httponly=True, samesite="Lax")
         response.set_cookie(
             COOKIE, token, secure=True, httponly=True, samesite="Lax", max_age=900, path="/"
@@ -188,7 +193,9 @@ class Dashboard(commands.Cog):
                 self.cleanup()
                 entry = self.sessions.get("public:" + request.cookies.get(COOKIE, ""))
                 if not entry or entry[1] != self.public_guild().owner_id:
-                    raise web.HTTPFound("/auth/login")
+                    raise web.HTTPFound(
+                        "/auth/login?renk=1" if request.query.get("renk") == "1" else "/auth/login"
+                    )
             filename, mime = {
                 "/panel": ("index.html", "text/html"),
                 "/": ("index.html", "text/html"),

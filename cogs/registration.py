@@ -181,6 +181,13 @@ class Mixer(View):
     def __init__(self):
         super().__init__(timeout=300)
         self.rgb = [85, 136, 255]
+        self.add_item(
+            discord.ui.Button(
+                label="Renk seçiciyi aç",
+                url="https://hasanbasribot.merd0id.com/panel?renk=1",
+                row=3,
+            )
+        )
         for index, label in enumerate(["🔴 Kırmızı", "🟢 Yeşil", "🔵 Mavi"]):
             menu = discord.ui.Select(
                 row=index,

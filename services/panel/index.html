@@ -62,7 +62,13 @@
 <article><span class="eyebrow">SUNUCU SAĞLIĞI</span><h2>Yapılandırma</h2><div id="findings" role="status"></div><h3>Log hedefleri</h3><div id="routes"></div></article>
 <article><span class="eyebrow">KURUCU · 24 ÖZEL RENK</span><h2>Renk stüdyosu</h2>
 <form id="studio"><label for="swatchName">Renk adı</label><input id="swatchName" required maxlength="16" placeholder="Kobalt">
-<label for="swatch">Ton seç</label><input id="swatch" type="color" value="#5588ff"><output id="hex">#5588FF</output>
+<div class="picker">
+<div class="spectrum"><div id="sampleColor"></div><div id="tone" tabindex="0" role="group" aria-label="Doygunluk ve parlaklık" aria-describedby="toneHelp"><span></span></div></div>
+<input type="range" min="0" max="360" step="any" value="44" id="hue" aria-label="Renk tonu">
+<div class="codeLine"><label for="hex">HEX</label><input id="hex" pattern="#?[0-9a-fA-F]{6}" required maxlength="7" value="#FCBA03" spellcheck="false" autocomplete="off"><button type="button" id="copyHex">Kopyala</button></div>
+<output id="rgb" for="hue hex"></output>
+</div>
+<small id="toneHelp">Renk alanında sürükle veya ok tuşlarını kullan. Shift ile daha büyük adımlar at.</small>
 <button class="primary">Palete ekle</button></form><p>Bir rengi düzenlemek için yeni tonu seçip ilgili satırda Uygula’ya bas. Bu rengi kullanan herkes etkilenir.</p>
 <div id="customList"></div><h3>Boş roller ve eski kayıtlar</h3><p>Temizlik paleti korur. Kullanılan roller silinmez.</p><div id="unused"></div></article></div></section>
 <section id="publish" class="page" hidden>

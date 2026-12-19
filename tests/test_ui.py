@@ -582,6 +582,9 @@ def test_owner_palette_mixer(context):
         mixer = Mixer()
         assert mixer.card().colour.value == 0x5588FF
         assert len(mixer.to_components()) == 4
+        assert any(
+            getattr(b, "url", "") and b.url.endswith("/panel?renk=1") for b in mixer.children
+        )
         assert SaveColor("#5588FF").code.default == "#5588FF"
         context.user.id = 11
         with pytest.raises(Denied):

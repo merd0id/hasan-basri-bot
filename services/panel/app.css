@@ -159,10 +159,23 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 @media(max-width:760px){#trends{grid-template-columns:minmax(0,1fr)}#trends strong{grid-row:auto}}
 
 .guide-link{color:#c7baff;font-size:14px;text-decoration:none;white-space:nowrap}.guide-link:hover{text-decoration:underline}@media(max-width:480px){header #version{display:none}.guide-link{font-size:12px;margin-left:auto}}
-#studio{display:grid;gap:12px;grid-template-columns:minmax(0,1fr) auto;align-items:center}
-#studio label,#studio button,#swatchName{grid-column:1/-1}
-#studio input[type=color]{width:100%;height:54px;padding:4px;cursor:pointer}
 #customList input{width:42px;height:42px;padding:2px;opacity:1}
 #inspect article{min-width:0;overflow-wrap:anywhere}
 #inspect article div>div{flex-wrap:wrap;gap:8px}
 #timeline{max-height:240px;overflow:auto;font-size:.9rem}
+#studio{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);scroll-margin:24px}
+#studio .picker{border:1px solid #484759;border-radius:18px;background:#202129;overflow:hidden;display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding-bottom:16px}
+#studio .spectrum{display:grid;grid-template-columns:29% 1fr;height:clamp(156px,26vw,242px);gap:0}
+#tone{position:relative;touch-action:none;cursor:crosshair;background:linear-gradient(transparent,#000),linear-gradient(to right,#fff,transparent)}
+#tone:focus-visible{outline:3px solid white;outline-offset:-3px}
+#tone span{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:21px;height:21px;border:3px solid white;border-radius:50%;box-shadow:0 1px 4px #0008}
+#hue{appearance:none;-webkit-appearance:none;cursor:pointer;align-self:center;width:90%;margin:0 auto;padding:0;border:0;height:32px;background:linear-gradient(90deg,red,#ff0,lime,cyan,blue,#f0f,red) center/100% 12px no-repeat}
+#hue::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:var(--thumb);width:25px;height:25px;border-radius:50%;border:3px solid white;box-shadow:0 1px 5px #0009}
+#hue::-moz-range-thumb{background:var(--thumb);border:3px solid white;border-radius:50%;width:19px;height:19px}
+#studio .codeLine{display:flex;align-items:center;margin:0 5%;gap:6px;flex-wrap:nowrap}
+#studio .codeLine button{width:auto;padding:10px;font-size:13px}
+#studio #hex{min-width:0;font:600 16px monospace;text-align:center;padding:10px 2px;color:white}
+#studio #rgb{text-align:center;color:#ccc9df;font:14px monospace}
+#studio .codeLine>*{flex:none;white-space:nowrap}
+#studio .codeLine #hex{flex:1;width:0}
+#tone span{box-sizing:border-box}

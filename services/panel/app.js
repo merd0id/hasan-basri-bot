@@ -21,7 +21,7 @@ function reset() {
   session = "";
   records = people = [];
   el("studio").reset();
-  el("hex").textContent="#5588FF";
+  loadHex("#FCBA03");
   for(const id of ["customList","unused","routes","findings","timeline"])el(id).replaceChildren();
   el("announce").reset();
   el("greet").reset();
@@ -157,7 +157,17 @@ async function request(action,more={},state="") {
       timeout=setTimeout(()=>{reset(); el("message").textContent="Oturum sona erdi.";},900000);
     }
     if(action==="schedule") el("announce").reset();
-    if (data.state && session) paint(data.state);
+    if (data.state && session) {
+      paint(data.state);
+      if(remote && !data.state.readonly && location.search==="?renk=1"){
+        history.replaceState(null,"","/panel");
+        setTimeout(()=>{
+          if(!session) return;
+          show("inspect");
+          el("studio").scrollIntoView({block:"center"});
+        },0);
+      }
+    }
     el("message").textContent=["palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
@@ -411,9 +421,77 @@ function announcement(){
   const title=el("format").value;
   return (title?"**"+title+"**\n":"")+el("body").value.trim();
 }
-el("swatch").oninput=()=>{el("hex").textContent=el("swatch").value.toUpperCase();};
+// HSV alanında x doygunluğu, y ise ters parlaklığı gösterir.
+let saturation=1, brightness=1;
+function paintPicker(){
+  const hue=Number(el("hue").value);
+  const tone=el("tone");
+  const base="hsl("+hue+" 100% 50%)";
+  tone.style.backgroundColor=base;
+  el("hue").style.setProperty("--thumb",base);
+  tone.firstElementChild.style.left= "clamp(11px, "+saturation*100+"%, 100% - 11px)";
+  tone.firstElementChild.style.top= "clamp(11px, "+(1-brightness)*100+"%, 100% - 11px)";
+  const rgb=[5,3,1].map(offset=>{
+    const k=(offset+hue/60)%6;
+    return Math.round(255*brightness*(1-saturation*Math.max(0,Math.min(k,4-k,1))));
+  });
+  const code="#"+rgb.map(v=>v.toString(16).padStart(2,"0")).join("").toUpperCase();
+  el("hex").value=code;
+  el("sampleColor").style.backgroundColor=code;
+  el("rgb").textContent="RGB  "+rgb.join(" · ");
+  el("copyHex").textContent="Kopyala";
+}
+function loadHex(text){
+  if(!/^#?[0-9a-f]{6}$/i.test(text)) return;
+  const [r,g,b]=text.replace("#","").match(/../g).map(v=>parseInt(v,16));
+  const max=Math.max(r,g,b), delta=max-Math.min(r,g,b);
+  if(delta){
+    const sector=max===r?(g-b)/delta:max===g?2+(b-r)/delta:4+(r-g)/delta;
+    el("hue").value=(sector*60+360)%360;
+  }
+  saturation=max?delta/max:0;
+  brightness=max/255;
+  paintPicker();
+}
+const toneArea=el("tone");
+const clampUnit=n=>Math.min(1,Math.max(0,n));
+function moveTone(e){
+  const bounds=toneArea.getBoundingClientRect();
+  saturation=clampUnit((e.clientX-bounds.left)/bounds.width);
+  brightness=1-clampUnit((e.clientY-bounds.top)/bounds.height);
+  paintPicker();
+}
+toneArea.onpointerdown=e=>{
+  if(!e.isPrimary || e.button!==0) return;
+  toneArea.setPointerCapture(e.pointerId);
+  moveTone(e);
+};
+toneArea.onpointermove=e=>{if(toneArea.hasPointerCapture(e.pointerId)) moveTone(e);};
+toneArea.onkeydown=e=>{
+  const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+  if(!delta) return;
+  e.preventDefault();
+  const step=e.shiftKey ? .1 : .01;
+  saturation=clampUnit(saturation+delta[0]*step);
+  brightness=clampUnit(brightness+delta[1]*step);
+  paintPicker();
+};
+el("hue").oninput=paintPicker;
+el("hex").oninput=e=>loadHex(e.target.value);
+el("copyHex").onclick=async()=>{
+  if(!el("hex").reportValidity()) return;
+  try{
+    await navigator.clipboard.writeText(el("hex").value);
+    el("copyHex").textContent="Kopyalandı";
+  }catch{
+    el("hex").select();
+    el("copyHex").textContent="Elle kopyala";
+  }
+};
+loadHex(el("hex").value);
 function paletteAction(operation,name){
-  const code=el("swatch").value;
+  if(["edit","add"].includes(operation) && !el("hex").reportValidity()) return;
+  const code=el("hex").value;
   const title={add:"Palete eklensin mi?",edit:"Tüm kullananların rengi değişsin mi?",delete:"Özel renk ve varsa boş rol silinsin mi?",clean:"Boş rol veya eski bağlantı kaldırılsın mı?"};
   review(title[operation],name+(["edit","add"].includes(operation)?" · "+code:""),"palette",{operation,name,code});
 }
