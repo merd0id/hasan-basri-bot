@@ -1,4 +1,6 @@
+import asyncio
 import json
+import logging
 import re
 import time
 from collections import defaultdict, deque
@@ -7,6 +9,8 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.hub import enabled
+from cogs.rooms import RoomControls, forget, owned, reconcile, send_panel
 from cogs.safety import extra_filter
 from core.audit import audit_event
 from core.ui import reply
@@ -64,6 +68,7 @@ class Guard(commands.Cog):
         self.last_cleanup = time.monotonic()
         self.joins = defaultdict(lambda: deque(maxlen=100))
         self.voice = {}
+        self.room_locks = defaultdict(asyncio.Lock)
 
     @commands.Cog.listener()
     async def on_message(self, message):
@@ -204,8 +209,15 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         guild = member.guild
-        if guild.id not in self.bot.allowed or before.channel == after.channel or member.bot:
+        if guild.id not in self.bot.allowed or before.channel == after.channel:
             return
+        if member.bot:
+            if before.channel:
+                async with self.room_locks[guild.id]:
+                    await reconcile(self.bot.store, before.channel)
+            return
+        async with self.room_locks[guild.id]:
+            await self.update_rooms(member, before, after)
         store = self.bot.store
         key = guild.id, member.id
         now = time.monotonic()
@@ -219,19 +231,64 @@ class Guard(commands.Cog):
             f"Ses • {member.id} • {before.channel or 'Dışarı'} → {after.channel or 'Dışarı'}",
             "voice",
         )
-        if (
-            before.channel
-            and not before.channel.members
-            and store.get(guild.id, f"room:{before.channel.id}")
-        ):
-            await before.channel.delete(reason="Boş özel oda")
-            store.put(guild.id, f"room:{before.channel.id}", None)
-            store.put(guild.id, f"locked_room:{before.channel.id}", None)
+
+    async def cog_load(self):
+        self.bot.add_view(RoomControls())
+
+    @commands.Cog.listener()
+    async def on_ready(self):
+        for guild in self.bot.guilds:
+            if guild.id not in self.bot.allowed or guild.unavailable:
+                continue
+            store = self.bot.store
+            async with self.room_locks[guild.id]:
+                keys = list(
+                    store.db.execute(
+                        "SELECT key FROM preferences WHERE guild=? AND key GLOB 'room:[0-9]*'",
+                        (guild.id,),
+                    )
+                )
+                for (key,) in keys:
+                    cid = int(key[5:])
+                    room = guild.get_channel(cid)
+                    if room is None:
+                        forget(store, guild.id, cid)
+                    elif isinstance(room, discord.VoiceChannel):
+                        try:
+                            await reconcile(store, room)
+                        except discord.HTTPException:
+                            logging.getLogger(__name__).warning("Oda kontrol edilemedi • %s", cid)
+
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel):
+        if channel.guild.id in self.bot.allowed:
+            forget(self.bot.store, channel.guild.id, channel.id)
+
+    async def update_rooms(self, member, before, after):
+        guild = member.guild
+        store = self.bot.store
+        if before.channel:
+            await reconcile(store, before.channel)
+        if after.channel and store.get(guild.id, f"room:{after.channel.id}"):
+            await reconcile(store, after.channel)
+            return
         if not after.channel or str(after.channel.id) != store.get(guild.id, "lobby"):
             return
         roles = store.roles(guild.id)
         if not roles or not member.get_role(roles[1]) or store.get(guild.id, "emergency"):
             return
+        if (
+            not enabled(store, guild.id, "room")
+            or not member.voice
+            or member.voice.channel != after.channel
+        ):
+            return
+        for cid in owned(store, guild.id, member.id):
+            existing = guild.get_channel(cid)
+            if existing:
+                await member.move_to(existing)
+                return
+            forget(store, guild.id, cid)
         room = await guild.create_voice_channel(
             f"{member.display_name} • Oda",
             category=after.channel.category,
@@ -245,7 +302,12 @@ class Guard(commands.Cog):
         )
         store.put(guild.id, f"room:{room.id}", member.id)
         try:
+            if not member.voice or member.voice.channel != after.channel:
+                await room.delete(reason="Girişten ayrıldı")
+                forget(store, guild.id, room.id)
+                return
             await member.move_to(room)
+            await send_panel(room, member)
         except discord.HTTPException:
             if not room.members:
                 await room.delete()
@@ -268,6 +330,12 @@ class Guard(commands.Cog):
             or not member.get_role(roles[1])
         ):
             raise Denied("Kendi odandayken onaylı bir üye seç.")
+        if (
+            member.bot
+            or room.overwrites_for(member).connect is False
+            or not enabled(store, guild.id, "room")
+        ):
+            raise Denied("Özel oda ayarını ve üyenin oda yasağını kontrol et.")
         if store.get(guild.id, f"locked_room:{room.id}"):
             raise Denied("Önce /odapaneli üzerinden davet kilidini aç.")
         await room.set_permissions(member, view_channel=True, connect=True)

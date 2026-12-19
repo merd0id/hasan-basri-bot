@@ -6,59 +6,13 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from cogs.hub import View, enabled, module
+from cogs.hub import enabled, module
+from cogs.rooms import RoomControls, current_room
 from core.audit import audit_event
 from core.permissions import access
 from core.ui import confirm, reply
 from database.store import Denied
 from services.registration import private_channel, registration_roles
-
-
-def current_room(i):
-    s = module(i, "room")
-    room = i.user.voice and i.user.voice.channel
-    if not room or s.get(i.guild_id, f"room:{room.id}") != str(i.user.id):
-        raise Denied("Yalnızca bulunduğun odanın sahibi yönetebilir.")
-    return room
-
-
-class RoomControls(View):
-    async def interaction_check(self, i):
-        current_room(i)
-        return True
-
-    @discord.ui.button(label="Davetleri kilitle", emoji="🔒")
-    async def lock(self, i, button):
-        room = current_room(i)
-        i.client.store.put(i.guild_id, f"locked_room:{room.id}", 1)
-        await reply(i, "Oda kilitli", "Yeni davetler durduruldu. Mevcut üyeler erişimi korur.")
-
-    @discord.ui.button(label="Kilidi aç", emoji="🔓")
-    async def unlock(self, i, button):
-        room = current_room(i)
-        i.client.store.put(i.guild_id, f"locked_room:{room.id}", None)
-        await reply(i, "Özel oda", "Yeni davetlere açık.")
-
-    @discord.ui.select(cls=discord.ui.UserSelect, placeholder="Onaylı üyeyi davet et")
-    async def invite(self, i, select):
-        guard = i.client.get_cog("Guard")
-        await guard.invite.callback(guard, i, select.values[0])
-
-    @discord.ui.select(cls=discord.ui.UserSelect, placeholder="Bir üyenin oda erişimini kaldır")
-    async def revoke(self, i, select):
-        room = current_room(i)
-        user = select.values[0]
-        if (
-            user.bot
-            or user.id in (i.user.id, i.guild.owner_id)
-            or not isinstance(user, discord.Member)
-            or not room.overwrites_for(user).connect
-        ):
-            raise Denied("Bu odanın davetlilerinden birini seç.")
-        await room.set_permissions(user, overwrite=None)
-        if user.voice and user.voice.channel == room:
-            await user.move_to(None, reason="Özel oda daveti kaldırıldı")
-        await reply(i, "Özel oda", "Üyenin daveti kaldırıldı.")
 
 
 class Controls(commands.Cog):
@@ -69,7 +23,7 @@ class Controls(commands.Cog):
         room = current_room(i)
         await i.response.send_message(
             f"🎧 {room.mention} • İsim, kapasite ve devir için /oda",
-            view=RoomControls(timeout=180),
+            view=RoomControls(room.id),
             ephemeral=True,
         )
 

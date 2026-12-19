@@ -16,6 +16,7 @@ from discord.ext import commands, tasks
 from cogs.community import Community
 from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
+from cogs.rooms import transfer_room
 from core.audit import audit_event
 from core.permissions import access
 from core.ui import confirm, reply
@@ -210,16 +211,7 @@ class Automation(commands.Cog):
         if limit is not None:
             args["user_limit"] = limit
         if devret:
-            roles = s.roles(i.guild_id)
-            if (
-                not roles
-                or devret not in room.members
-                or devret.bot
-                or not devret.get_role(roles[1])
-            ):
-                raise Denied("Odada bulunan onaylı bir üye seç.")
-            await room.set_permissions(devret, view_channel=True, connect=True)
-            s.put(i.guild_id, f"room:{room.id}", devret.id)
+            await transfer_room(s, room, devret)
         if args:
             await room.edit(**args)
         await reply(
