@@ -37,7 +37,7 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 
 ## Aktif ve toplam üye sayacı
 
-`/sayaç` komutunda ses kanalını ve `aktif-toplam` türünü seç. Hasan Basri her iki sayıya da dahildir. Diğer botlar sayılmaz.
+`/sayaç` komutunda ses kanalını ve `aktif-toplam` türünü seç. Tüm botlar üyelerle aynı kurallara göre sayılır.
 Çevrimiçi, meşgul ve boşta üyeler aktif kabul edilir. Çevrimdışı veya görünmez
 üyeler yalnızca toplama katılır. Ad örneği `Aktif Üye: 12 / 63`.
 Tam üye listesi hazır olduğunda kontrol başlar ve beş dakikada bir yinelenir.

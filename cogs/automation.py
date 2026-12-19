@@ -29,13 +29,12 @@ logger = logging.getLogger(__name__)
 def active_title(g):
     if not g.chunked:
         return None
-    humans = [m for m in g.members if not m.bot]
+    members = g.members
     active = sum(
-        m.status in (discord.Status.online, discord.Status.idle, discord.Status.dnd) for m in humans
+        m.status in (discord.Status.online, discord.Status.idle, discord.Status.dnd)
+        for m in members
     )
-    # Bağlı botun kendi durumu üye önbelleğinde çevrimdışı görünebilir.
-    # İnsanlardan ayrı sayarak diğer botları dışarıda tut.
-    return f"Aktif Üye: {active + 1} / {len(humans) + 1}"
+    return f"Aktif Üye: {active} / {len(members)}"
 
 
 def validate(store, g, role):

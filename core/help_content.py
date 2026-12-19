@@ -37,7 +37,7 @@ GUIDE = {
     "botbilgi": ("", "Bir sorun bildirirken sürümü de belirt."),
     "sunucubilgi": (
         "",
-        "Toplam üye sayısını ses kanalındaki sayaçla karşılaştırırken botların hariç tutulabileceğini unutma.",
+        "Aktif üye sayacındaki toplam, botları da içerir.",
     ),
     "kullanıcıbilgi": (
         "üye:@Deniz",
@@ -226,7 +226,7 @@ GUIDE = {
         "kanal:Aktif Üye tür:aktif-toplam",
         (
             "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri "
-            "kapsar. Hasan Basri iki sayıya da dahildir. Diğer botlar sayılmaz. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
+            "kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
             "dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç."
         ),
     ),

@@ -23,16 +23,21 @@ def test_active_title():
     guild = Obj(chunked=False, members=members)
     assert active_title(guild) is None
     guild.chunked = True
-    assert active_title(guild) == "Aktif Üye: 4 / 6"
+    assert active_title(guild) == "Aktif Üye: 3 / 6"
     members.append(Obj(bot=True, status=discord.Status.online))
-    assert active_title(guild) == "Aktif Üye: 4 / 6"
+    assert active_title(guild) == "Aktif Üye: 4 / 7"
 
 
-def test_active_counter_with_hasan_basri():
+def test_active_counter_with_multiple_bots():
     members = [Obj(bot=False, status=discord.Status.online)] * 6
     members += [Obj(bot=False, status=discord.Status.offline)] * 62
     members.append(Obj(bot=True, status=discord.Status.online))
-    assert active_title(Obj(chunked=True, members=members)) == "Aktif Üye: 7 / 69"
+    guild = Obj(chunked=True, members=members)
+    assert active_title(guild) == "Aktif Üye: 7 / 69"
+    members.append(Obj(bot=True, status=discord.Status.idle))
+    assert active_title(guild) == "Aktif Üye: 8 / 70"
+    members[-1].status = discord.Status.offline
+    assert active_title(guild) == "Aktif Üye: 7 / 70"
 
 
 def test_active_counter(monkeypatch):
@@ -47,7 +52,10 @@ def test_active_counter(monkeypatch):
         g = Obj(
             id=1,
             chunked=True,
-            members=[Obj(bot=False, status=discord.Status.online)],
+            members=[
+                Obj(bot=False, status=discord.Status.online),
+                Obj(bot=True, status=discord.Status.online),
+            ],
             get_channel=lambda n: channel if n == 77 else None,
         )
         cog = Automation(bot)
