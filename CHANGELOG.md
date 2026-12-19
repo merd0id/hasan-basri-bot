@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## v1.5.1
+
+- `/bakiye` kartı günlük ödülün hazır olduğunu veya kalan süreyi ve alınabileceği saati gösterir. Dosya ekleme izni yoksa aynı bilgi metinle sunulur.
+
 ## v1.5.0
 
 - 98 slash komutu ve 25 yardım konusu. [Uygulamalı geçiş rehberi](docs/v1.5.md).

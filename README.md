@@ -70,7 +70,7 @@ Windows’ta yerel botu kapatmak için ikinci bir PowerShell penceresinde proje 
 
 ### Basri Coin cüzdanı
 
-`/bakiye` kişisel kartını gösterir. Aşağıdaki tutar ve oyun istatistikleri örnektir.
+`/bakiye` kişisel kartını ve günlük ödül durumunu gösterir. Ödül hazırsa `/günlük` ile 50 Basri Coin alabilirsin. Bekleme süresinde kartta geri sayım ve yerel saat görünür. Aşağıdaki tutar ve oyun istatistikleri örnektir.
 
 <img src="docs/assets/basri-coin.png" width="560" alt="Basri Coin cüzdanı. 12.450 Basri Coin, 126 oyun, 79 galibiyet ve yüzde 63 kazanma oranı.">
 

@@ -123,3 +123,38 @@ def test_upload_failure(monkeypatch):
         db.close()
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("images", [True, False])
+def test_wallet_daily_status(monkeypatch, images):
+    store = Store(":memory:")
+    db = store.db
+    monkeypatch.setattr("cogs.arcade.module", lambda i, key: store)
+    i = Obj(
+        guild_id=1,
+        user=Obj(id=2, display_name="Test", display_avatar="https://example.org/avatar.png"),
+        response=AsyncMock(),
+        edit_original_response=AsyncMock(),
+        app_permissions=Obj(attach_files=images),
+    )
+
+    def status():
+        asyncio.run(Arcade.wallet.callback(None, i))
+        result = i.edit_original_response.await_args.kwargs
+        assert bool(result["attachments"]) == images
+        return result["embed"].fields[0].value
+
+    try:
+        balance(db, 3, 2, True)
+        assert "hazır" in status()
+        assert balance(db, 1, 2)[0] == 0
+        balance(db, 1, 2, True)
+        claimed = db.execute("SELECT daily FROM wallet WHERE guild=1").fetchone()[0]
+        message = status()
+        assert f"<t:{claimed + 86400}:R>" in message
+        assert f"<t:{claimed + 86400}:f>" in message
+        db.execute("UPDATE wallet SET daily=unixepoch()-86400 WHERE guild=1")
+        assert "hazır" in status()
+        assert balance(db, 1, 2)[0] == 50
+    finally:
+        db.close()

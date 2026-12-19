@@ -13,7 +13,7 @@ from discord.ext import commands
 from cogs.hub import View, module
 from core.config import BOT_NAME
 from core.ui import reply
-from database.modules import DailyCooldown, balance, transfer
+from database.modules import DailyCooldown, balance, daily_deadline, transfer
 from database.release import credit, purchase
 from database.store import Denied
 from services.cards import wallet_card
@@ -180,13 +180,24 @@ class Arcade(commands.Cog):
         description="Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur.",
     )
     async def wallet(self, i):
-        coins, total, wins = balance(module(i, "games").db, i.guild_id, i.user.id)
+        db = module(i, "games").db
+        coins, total, wins = balance(db, i.guild_id, i.user.id)
+        deadline = daily_deadline(db, i.guild_id, i.user.id)
         rate = f"%{100 * wins / total:.0f}" if total else "—"
         amount = f"{coins:,}".replace(",", ".")
         summary = f"{amount} Basri Coin • {total} oyun • {wins} galibiyet • Kazanma oranı {rate}"
         card = discord.Embed(color=0xF3B64A)
         card.set_author(name=i.user.display_name, icon_url=str(i.user.display_avatar))
-        card.set_footer(text="/günlük  •  Ödül al     /market  •  Temaları keşfet")
+        card.add_field(
+            name="Günlük ödül · 50 Basri Coin",
+            value=(
+                f"<t:{deadline}:R> · <t:{deadline}:f> itibarıyla **/günlük** yaz."
+                if deadline
+                else "Ödülün hazır! Almak için **/günlük** yaz."
+            ),
+            inline=False,
+        )
+        card.set_footer(text="/market  •  Temaları keşfet")
         await i.response.defer(ephemeral=True, thinking=True)
         if i.app_permissions.attach_files:
             try:

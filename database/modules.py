@@ -87,6 +87,15 @@ class DailyCooldown(Denied):
         super().__init__("Günlük ödülünü zaten aldın.")
 
 
+def daily_deadline(db, guild, user):
+    """Ödül hazırsa None döndür. Hak kazanma anını ödeme ile aynı SQLite saatinden al."""
+    row = db.execute(
+        "SELECT daily FROM wallet WHERE guild=? AND user=? AND daily>unixepoch()-?",
+        (guild, user, DAILY_SECONDS),
+    ).fetchone()
+    return row[0] + DAILY_SECONDS if row else None
+
+
 def balance(db, guild, user, daily=False):
     with db:
         db.execute("INSERT OR IGNORE INTO wallet(guild,user) VALUES(?,?)", (guild, user))
