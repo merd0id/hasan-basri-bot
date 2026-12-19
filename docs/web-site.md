@@ -30,3 +30,21 @@ bash /opt/hasan-basri-bot/current/deploy/setup-site.sh --static
 Mevcut bir Caddy kurulumunda yalnızca statik dosyaları kur. deploy/HasanBasri.Caddyfile içindeki alan adı bloğunu kendi yapılandırmana ekle. systemd bot servisine ayrı bir EnvironmentFile ile HB_PUBLIC_PANEL=1 ve DISCORD_OAUTH_SECRET tanımla. Farklı alan adı kullanacaksan cogs/dashboard.py içindeki DOMAIN, Caddy, kurulum betiği ve Discord dönüş adresi birlikte değişmeli.
 
 Dış paneli devreden çıkarmak için sudoedit ile /etc/hasan-basri-bot/public-panel.env içinde HB_PUBLIC_PANEL=0 yap ve botu yeniden başlat. Web sunucusundan panel rotalarını kaldır. Tanıtım sayfası çalışmaya devam eder.
+
+## DNS beklerken GoDaddy üzerinde yayın
+
+Aşağıdaki iki yöntemden birini kullan. Mevcut WordPress kurulumunu korumak için yeni bir sayfa veya boş bir klasör seç. Bu paketler yalnızca tanıtım sayfasını içerir. Discord girişi her iki pakette de VPS üzerindeki `https://hasanbasribot.merd0id.com/panel` adresine yönlenir. DNS ve HTTPS kurulana kadar bu bağlantı çalışmaz.
+
+### WordPress ve Elementor
+
+1. [Eklenti ZIP dosyasını](downloads/hasan-basri-wordpress.zip) açmadan WordPress yönetiminde Eklentiler → Yeni eklenti ekle → Eklenti yükle ile kur ve etkinleştir.
+2. Sayfalar → Yeni sayfa ile Hasan Basri sayfasını oluştur. Kalıcı bağlantı kısa adını `hasan-basri` yap.
+3. Elementor ile düzenle. Sayfa düzeni olarak Elementor Canvas seç. Tam genişlikte bir kapsayıcı ekle. İç boşlukları ve dış kenar boşluklarını sıfırla.
+4. Shortcode (Kısa kod) bileşenine `[hasan_basri]` yaz. Önizlemede komutları ve SSS bölümünü dene, sonra yayınla.
+5. Eklenti kendi tasarımını iframe içinde gösterir. Elementor sayfa yerleşimini yönetir. İç kartları değiştirmek için services/site kaynaklarını güncelle ve `.runtime/bin/python tools/package_site.py` ile paketleri yeniden oluştur.
+
+### cPanel ile bağımsız sayfa
+
+Domains ekranında mevcut alan adının belge kökünü bul. File Manager içinde bu kökün altında boş bir `hasan-basri` dizini oluştur. [Statik ZIP dosyasını](downloads/hasan-basri-cpanel.zip) buraya yükle ve Extract ile aç. index.html dosyası doğrudan bu dizinde olmalı. Yüklenen ZIP dosyasını kaldır. WordPress ana dizinindeki index.php ve .htaccess dosyalarını değiştirme. Aynı yolu hem WordPress sayfası hem fiziksel klasör olarak kullanma.
+
+WordPress veya cPanel'e bot token'ı, OAuth secret ya da .env yükleme. Alt alan adını VPS'e yönlendirdiğinde ana alan adının DNS kaydını değiştirme.
