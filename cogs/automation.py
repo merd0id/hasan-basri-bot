@@ -23,6 +23,8 @@ from core.ui import confirm, reply
 from database.release import activity_reward, prune
 from database.store import Denied
 from services.cards import birthday_card
+from services.insights import record_health
+from services.publishing import publish_due
 from services.ranking import LOCAL, Score, level
 
 logger = logging.getLogger(__name__)
@@ -334,6 +336,8 @@ class Automation(commands.Cog):
 
     @ac.command(name="kart", description="Seviye kartının renk temasını seçer.")
     @ac.describe(
+        unvan="Envanterindeki unvanı gir. Otomatiğe dönmek için - kullan.",
+        hareketli="Profilde hareketli ışık efektini aç veya kapat",
         tema="Tema seçimi özel renkleri yeniden ayarlar",
         çerçeve="Profil kartının kenar süslemesi",
         xp="XP rengi • #FFD580",
@@ -344,6 +348,8 @@ class Automation(commands.Cog):
         self,
         i,
         tema: Literal["gece", "orman", "okyanus", "günbatımı", "kutup", "lav", "galaksi"],
+        hareketli: bool | None = None,
+        unvan: ac.Range[str, 1, 40] | None = None,
         xp: str | None = None,
         çubuk: str | None = None,
         sıra: str | None = None,
@@ -363,10 +369,26 @@ class Automation(commands.Cog):
             ).fetchone()
         ):
             raise Denied("Önce /market üzerinden bu temayı edin.")
+        if (
+            unvan
+            and unvan != "-"
+            and (
+                unvan in ("kutup", "lav", "galaksi")
+                or not self.db.execute(
+                    "SELECT 1 FROM inventory WHERE guild=? AND user=? AND item=?",
+                    (i.guild_id, i.user.id, unvan),
+                ).fetchone()
+            )
+        ):
+            raise Denied("Envanterinden bir sandık unvanı seç.")
         module(i, "rank").put(i.guild_id, f"theme:{i.user.id}", tema)
         self.bot.store.put(
             i.guild_id, f"palette:{i.user.id}", json.dumps(colors) if colors else None
         )
+        if unvan:
+            self.bot.store.put(i.guild_id, f"honor:{i.user.id}", None if unvan == "-" else unvan)
+        if hareketli is not None:
+            self.bot.store.put(i.guild_id, f"animated:{i.user.id}", int(hareketli))
         if çerçeve:
             self.bot.store.put(i.guild_id, f"frame:{i.user.id}", çerçeve)
         await reply(
@@ -388,12 +410,14 @@ class Automation(commands.Cog):
         self,
         i,
         rol: discord.Role,
-        ölçüt: Literal["seviye", "mesaj", "dakika", "boost"],
+        ölçüt: Literal["seviye", "mesaj", "dakika", "boost", "sezon"],
         eşik: ac.Range[int, 0, 1000000],
     ):
         g, _, _ = access(i, True)
         if eşik:
             validate(self.s, g, rol)
+        if ölçüt == "sezon" and eşik > 3:
+            raise Denied("Sezon sırası için 1, 2 veya 3 seç.")
         self.s.put(g.id, f"reward:{rol.id}", f"{ölçüt}:{eşik}" if eşik else None)
         await reply(i, "Otomatik rol", f"{rol.mention} • {ölçüt} • {eşik}")
 
@@ -498,6 +522,39 @@ class Automation(commands.Cog):
     async def invites(self, g):
         await invite_rewards(self, g)
 
+    async def sample(self, g):
+        record_health(self.bot, g)
+
+    async def announce(self, g):
+        await publish_due(self.bot, g)
+
+    async def digest(self, g):
+        if self.s.get(g.id, "weekly_report") != "1":
+            return
+        now = datetime.now(LOCAL)
+        if now.weekday() != 0 or now.hour < 9:
+            return
+        day = now.date().isoformat()
+        if self.s.get(g.id, "report_sent") == day:
+            return
+        active, messages, seconds = self.db.execute(
+            "SELECT count(distinct user),coalesce(sum(messages),0),coalesce(sum(seconds),0) FROM rank_daily WHERE guild=? AND day>=date(?,'-7 days') AND day<?",
+            (g.id, day, day),
+        ).fetchone()
+        if await audit_event(
+            self.bot,
+            g,
+            "Önceki hafta · Pazartesi – Pazar",
+            "bot",
+            title="Haftalık topluluk raporu",
+            fields=(
+                ("Aktif üye", active),
+                ("Puanlı mesaj", messages),
+                ("Ses süresi", f"{seconds // 3600} sa {seconds % 3600 // 60} dk"),
+            ),
+        ):
+            self.s.put(g.id, "report_sent", day)
+
     async def storage(self, g):
         disk = shutil.disk_usage(
             self.bot.stop_file.parent if hasattr(self.bot, "stop_file") else "."
@@ -551,6 +608,12 @@ class Automation(commands.Cog):
         celebrate = enabled(self.s, g.id, "birthday")
         if not (tag or cid or settings or level_channel):
             return
+        previous = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+        places = dict(
+            self.db.execute(
+                "SELECT user,place FROM podium WHERE guild=? AND month=?", (g.id, previous)
+            )
+        )
         for m in g.members:
             if m.bot:
                 continue
@@ -595,9 +658,14 @@ class Automation(commands.Cog):
                         "mesaj": score.messages,
                         "dakika": score.seconds // 60,
                         "boost": int(bool(m.premium_since)),
+                        "sezon": places.get(m.id, 0),
                     }[metric]
                     await self.sync_role(
-                        g, m, role, f"auto:rank:{m.id}:{role.id}", current >= int(n)
+                        g,
+                        m,
+                        role,
+                        f"auto:rank:{m.id}:{role.id}",
+                        current == int(n) if metric == "sezon" else current >= int(n),
                     )
 
     @tasks.loop(minutes=1)
@@ -612,12 +680,14 @@ class Automation(commands.Cog):
         for g in self.bot.guilds:
             if g.unavailable or g.id not in self.bot.allowed:
                 continue
-            jobs = [self.expire]
+            jobs = [self.expire, self.announce]
+            if self.tick.current_loop % 10 == 0:
+                jobs.append(self.sample)
             if self.tick.current_loop % 5 == 0:
                 jobs.extend([self.active_counter, self.coins, self.invites])
                 jobs.append(self.members)
             if self.tick.current_loop % 10 == 0:
-                jobs.extend([self.counters, self.storage])
+                jobs.extend([self.counters, self.storage, self.digest])
             for job in jobs:
                 try:
                     await job(g)

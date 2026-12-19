@@ -107,6 +107,24 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             state, cookie = await begin()
             assert "session" in await (await finish(state, cookie)).json()
             assert (await finish(state, cookie)).status == 401
+            store.setup(7, 15, 16)
+            store.put(7, "reader", 1)
+            guild.get_member = lambda uid: Obj(get_role=lambda rid: rid == 15)
+            who.return_value = 9
+            res = await call(panel.issue(guild, 9))
+            data = await res.json()
+            state = parse_qs(urlsplit(data["authorize"]).query)["state"][0]
+            auth = await (await finish(state, res.cookies["hb_bind"].value)).json()
+            assert auth["state"]["readonly"]
+            assert (
+                not {"logs", "health", "people", "history", "channels", "announcements"}
+                & auth["state"].keys()
+            )
+            key = auth["session"]
+            assert (await call(key, "set", key="games", value=True)).status == 403
+            assert (await call(key, "schedule")).status == 403
+            store.put(7, "reader", 0)
+            assert (await call(key, "status")).status == 403
         store.db.close()
 
     asyncio.run(exercise())

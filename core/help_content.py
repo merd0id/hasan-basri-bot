@@ -107,10 +107,13 @@ GUIDE = {
     ),
     "kullanıcıbilgi": (
         "üye:@Deniz",
-        "Kendi profilin için üye seçme. Avatarı aç düğmesi görseli büyütür.",
+        "Profilde Aktivite, Rozetler, Sezon ve Ekonomi sekmelerini kullan. /kart ile animasyonu aç.",
     ),
     "afk": ("sebep:Moladayım", "Döndüğünde /afk komutunu sebep girmeden çalıştır."),
-    "oyuncuara": ("oyun:Valorant kişi:5", "Katılmak isteyenler ilandaki düğmeyi kullanır."),
+    "oyuncuara": (
+        "oyun:Valorant kişi:5",
+        "Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
+    ),
     "oylama": (
         "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00",
         "İki seçeneğe de aynı saat dilimini uygula.",
@@ -263,7 +266,7 @@ GUIDE = {
     ),
     "seviyeödül": (
         "rol:@Deneyimli ölçüt:seviye eşik:10",
-        "Boost için 1 kullan. Kuralı kaldırmak için aynı rol ve ölçütle 0 gir.",
+        "Sezon için geçen ayın sırasını (1–3), boost için 1 seç. Kaldırmak için 0 gir.",
     ),
     "rolbilgi": ("rol:@Mavi", "Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et."),
     "roltanımla": ("rol:@Mavi etkin:True", "Seçilebilir listesinden kaldırmak için False kullan."),
@@ -362,7 +365,7 @@ GUIDE = {
     "destekraporu": ("", "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir."),
     "bakiye": (
         "",
-        "Günlük ödül zamanını kartında görebilirsin. Harcama geçmişi için /envanter kullan.",
+        "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.",
     ),
     "günlük": (
         "",
@@ -374,7 +377,7 @@ GUIDE = {
     "market": ("", "Satın almadan önce fiyatı /bakiye ile karşılaştır."),
     "satınal": (
         "tema:kutup",
-        "Kutup 50, lav 75, galaksi 100 Coin. Temayı seçmek için /kart kullan.",
+        "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
     ),
     "envanter": ("", "Satın aldığın temayı ve bakiye hareketini buradan doğrula."),
     "oyun": (

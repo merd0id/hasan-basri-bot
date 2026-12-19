@@ -1,0 +1,66 @@
+import discord
+
+from cogs.hub import View, module
+from core.errors import error
+from database.community import bank
+from database.store import Denied
+
+
+class Amount(discord.ui.Modal, title="Basri Coin"):
+    amount = discord.ui.TextInput(label="Miktar", placeholder="1 – 1.000.000", max_length=7)
+
+    def __init__(self, owner, deposit):
+        super().__init__(title="Bankaya yatır" if deposit else "Cüzdana çek")
+        self.owner = owner
+        self.deposit = deposit
+
+    async def on_error(self, i, exc):
+        await error(i, exc)
+
+    async def on_submit(self, i):
+        db = module(i, "games").db
+        if i.user.id != self.owner or not self.amount.value.isdecimal():
+            raise Denied("Geçerli bir miktar gir.")
+        cash, saved = bank(db, i.guild_id, i.user.id, int(self.amount.value), self.deposit)
+        card = discord.Embed(
+            title="✓  " + self.title,
+            description=f"**{self.amount.value} Basri Coin** aktarıldı.",
+            color=0x55DBAD,
+        )
+        for name, n in (("Cüzdan", cash), ("Banka", saved), ("Toplam", cash + saved)):
+            card.add_field(name=name, value=f"{n:,}".replace(",", "."))
+        await i.response.edit_message(embed=card, attachments=[], view=BankView(self.owner))
+
+
+class BankView(View):
+    def __init__(self, uid):
+        super().__init__(timeout=180)
+        self.uid = uid
+
+    async def interaction_check(self, i):
+        module(i, "games")
+        return i.user.id == self.uid
+
+    @discord.ui.button(label="Yatır", emoji="↗️", style=discord.ButtonStyle.primary)
+    async def deposit(self, i, b):
+        await i.response.send_modal(Amount(self.uid, True))
+
+    @discord.ui.button(label="Çek", emoji="↙️")
+    async def withdraw(self, i, b):
+        await i.response.send_modal(Amount(self.uid, False))
+
+    @discord.ui.button(label="Hesap hareketleri", emoji="🧾")
+    async def history(self, i, b):
+        rows = module(i, "games").db.execute(
+            "SELECT created,reason,delta,total FROM ledger WHERE guild=? AND user=? ORDER BY id DESC LIMIT 10",
+            (i.guild_id, self.uid),
+        )
+        card = discord.Embed(
+            title="Cüzdan  /  Son 10 işlem",
+            color=0xFFD480,
+            description="\n".join(
+                f"<t:{ts}:d>  ·  {name}  **{diff:+}**  →  {total}" for ts, name, diff, total in rows
+            )
+            or "Henüz işlem yok.",
+        )
+        await i.response.send_message(embed=card, ephemeral=True)

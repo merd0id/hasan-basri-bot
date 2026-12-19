@@ -1,0 +1,109 @@
+"""Yönetici görünümü. Mesaj içeriği ve özel konuşmalar burada tutulmaz."""
+
+import math
+import shutil
+
+from core.audit import ROUTES
+from services.ranking import today
+
+
+def insights(bot, g):
+    db = bot.store.db
+    disk = shutil.disk_usage(bot.stop_file.parent if hasattr(bot, "stop_file") else ".")
+    size = (
+        db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0]
+    )
+    latency = getattr(bot, "latency", math.nan)
+
+    def total(sql):
+        return db.execute(sql, (g.id,)).fetchone()[0] or 0
+
+    logs = [
+        [ts, ROUTES[k][1], str(uid or ""), f"https://discord.com/channels/{g.id}/{cid}/{mid}"]
+        for ts, k, uid, cid, mid in db.execute(
+            "SELECT created,kind,actor,channel,message FROM audit_index WHERE guild=? AND created>=unixepoch()-604800 ORDER BY created DESC,message DESC LIMIT 200",
+            (g.id,),
+        )
+        if k in ROUTES
+    ]
+    members = {m.id: m.display_name for m in getattr(g, "members", []) if not m.bot}
+    xp = dict(
+        db.execute(
+            "SELECT user,sum(messages*10+adjustment)+sum(seconds)/30 FROM rank_daily WHERE guild=? AND day>=? GROUP BY user",
+            (g.id, str(today().replace(day=1))),
+        )
+    )
+    wealth = dict(
+        db.execute(
+            "SELECT user,balance+coalesce(amount,0) FROM wallet LEFT JOIN vault USING(guild,user) WHERE guild=?",
+            (g.id,),
+        )
+    )
+    return {
+        **trends(db, g.id),
+        "health": {
+            "free": round(disk.free / 1024**3, 1),
+            "used": round(100 * disk.used / disk.total),
+            "db": round(size / 1024**2, 2),
+            "ping": round(latency * 1000) if math.isfinite(latency) else None,
+        },
+        "economy": {
+            "cash": sum(wealth.values()),
+            "bank": total("SELECT sum(amount) FROM vault WHERE guild=?"),
+            "accounts": len(wealth),
+            "items": total("SELECT count(*) FROM inventory WHERE guild=?"),
+        },
+        "people": [
+            [str(uid), members[uid], xp.get(uid, 0), wealth.get(uid, 0)]
+            for uid in sorted(members, key=lambda u: -xp.get(u, 0))[:2000]
+        ],
+        "logs": logs,
+    }
+
+
+def trends(db, gid):
+    hourly = dict(
+        db.execute(
+            "SELECT hour,sum(n) FROM traffic WHERE guild=? AND day>=date('now','+3 hours','-6 days') GROUP BY hour",
+            (gid,),
+        )
+    )
+    return {
+        "hourly": [hourly.get(h, 0) for h in range(24)],
+        "guildId": str(gid),
+        "traffic": [
+            [str(cid), count]
+            for cid, count in db.execute(
+                "SELECT channel,sum(n) FROM traffic WHERE guild=? AND day>=date('now','+3 hours','-6 days') GROUP BY channel ORDER BY sum(n) DESC LIMIT 5",
+                (gid,),
+            )
+        ],
+        "staff": [
+            [str(uid), n]
+            for uid, n in db.execute(
+                "SELECT actor,count(*) FROM cases WHERE guild=? AND created>=unixepoch()-2592000 GROUP BY actor ORDER BY count(*) DESC LIMIT 10",
+                (gid,),
+            )
+        ],
+        "samples": [
+            list(row)
+            for row in db.execute(
+                "SELECT stamp,ping,size,members FROM health WHERE guild=? ORDER BY stamp DESC LIMIT 168",
+                (gid,),
+            )
+        ][::-1],
+    }
+
+
+def record_health(bot, g):
+    db = bot.store.db
+    now = db.execute("SELECT unixepoch()/3600*3600").fetchone()[0]
+    size = (
+        db.execute("PRAGMA page_count").fetchone()[0] * db.execute("PRAGMA page_size").fetchone()[0]
+    )
+    ping = bot.latency
+    with db:
+        db.execute(
+            "INSERT OR IGNORE INTO health VALUES(?,?,?,?,?)",
+            (g.id, now, round(ping * 1000) if math.isfinite(ping) else None, size, g.member_count),
+        )

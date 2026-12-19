@@ -15,6 +15,7 @@ from core.config import BOT_NAME
 from core.permissions import access
 from core.presentation import command_card
 from core.ui import reply
+from database.community import close_month
 from database.store import Denied
 from services.cards import activity_chart, monthly_scores, render
 from services.ranking import (
@@ -223,6 +224,7 @@ class Ranks(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.data = Ranking(bot.store)
+        self.closed_month = {}
         self.recent = defaultdict(lambda: deque(maxlen=6))
 
     @commands.Cog.listener()
@@ -292,6 +294,10 @@ class Ranks(commands.Cog):
         if self.bot.is_ready():
             for guild in self.bot.guilds:
                 self.refresh(guild)
+                month = today().replace(day=1)
+                if guild.id in self.bot.allowed and self.closed_month.get(guild.id) != month:
+                    close_month(self.data, guild.id, month)
+                    self.closed_month[guild.id] = month
 
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):

@@ -14,6 +14,15 @@ function item(tag, text, cls) {
 function reset() {
   clearTimeout(timeout);
   session = "";
+  records = people = [];
+  el("announce").reset();
+  el("greet").reset();
+  el("confirm").onclose=null;
+  for(const id of ["sample","preview","target","queue","detail","question"]) el(id).replaceChildren();
+  for (const id of ["hours","peak","traffic","staff","members","logs","health","leaders","economy","logtype"]) el(id).replaceChildren();
+  el("logsearch").value = el("membersearch").value = "";
+  el("confirm").returnValue="";
+  show("overview");
   activity=[]; el("xp").value="";
   el("code").value = "";
   el("dashboard").hidden = el("exit").hidden = true;
@@ -52,11 +61,22 @@ function paint(s) {
     card.append(item("span",name),item("b",n == null ? "—" : number.format(n)));
     return card;
   }));
+  for(const id of ["controls","privateStats","heatmap","tabs"]) el(id).hidden=!!s.readonly;
+  el("overview").classList.toggle("reader",!!s.readonly);
+  if(s.readonly){
+    show("overview");
+    el("version").textContent="Salt okunur";
+    activity=s.activity;
+    chart();
+    return;
+  }
+  details(s);
+  publishing(s);
   activity=s.activity;
   chart();
   el("xp").value=s.xp;
   const labels=Object.fromEntries(s.modules.map(m=>[m.key,m.title]));
-  Object.assign(labels,{message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum"});
+  Object.assign(labels,{log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum"});
   el("history").replaceChildren(...s.history.map(([ts,actor,key,value])=>{
     const line=item("p",labels[key]+" · "+(key==="message_xp"?value:value?"Açık":"Kapalı"));
     line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+actor));
@@ -64,6 +84,9 @@ function paint(s) {
   }));
   if(!s.history.length) el("history").textContent="Henüz değişiklik yok.";
   el("security").replaceChildren(
+    setting("log_preview","Log metni",s.log_preview,"Açık kanallarda önbellekteki ilk 280 karakter özel Discord loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."),
+    setting("reader","Moderatör özeti",s.reader,"OAuth2 ile yalnızca genel istatistikleri açar."),
+    setting("weekly_report","Haftalık rapor",s.weekly_report,"Pazartesi 09.00’dan sonra bot log kanalına gönderilir."),
     setting("protect","Sohbet koruması",s.protect,"Kurallara aykırı mesajları siler."),
     setting("emergency","Acil durum",s.emergency,"Moderatör işlemlerini ve yeni başvuruları durdurur.")
   );
@@ -105,8 +128,9 @@ async function request(action,more={},state="") {
       session=data.session;
       timeout=setTimeout(()=>{reset(); el("message").textContent="Oturum sona erdi.";},900000);
     }
+    if(action==="schedule") el("announce").reset();
     if (data.state && session) paint(data.state);
-    el("message").textContent=action==="set" ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
     el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. SSH tünelini kontrol et." : err.message;
   } finally {
@@ -125,3 +149,130 @@ if(location.search){
   if(params.get("code") && params.get("state")) request("oauth",{code:params.get("code")},params.get("state"));
   else el("message").textContent="Discord onayı alınamadı. /webpanel ile yeni kod al.";
 }
+
+let records = [], people = [];
+function show(id) {
+  document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === id)));
+}
+document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.page));
+function link(text, url) {
+  const a = item("a", text);
+  a.href = url;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer";
+  return a;
+}
+function row(...nodes) {
+  const line = item("div", "", "entry");
+  line.append(...nodes);
+  return line;
+}
+function person([id,name,xp,coins],index,compact=false) {
+  const profile=link(name,"https://discord.com/users/"+id);
+  if (!compact) profile.append(item("small",id));
+  const result=row(item("span",String(index+1).padStart(2,"0"),"place"), profile, item("b",number.format(xp)+" XP"));
+  if (!compact) result.append(item("span",number.format(coins)+" BC","coin"));
+  return result;
+}
+const lower = str => str.toLocaleLowerCase("tr-TR");
+function filterMembers() {
+  const q=lower(el("membersearch").value.trim()), key=Number(el("sort").value);
+  const matches=people.filter(([id,name])=>lower(name+" "+id).includes(q)).sort((a,b)=>b[key]-a[key]);
+  el("members").replaceChildren(...matches.map((m,i)=>person(m,i)));
+  if (!matches.length) el("members").textContent="Eşleşen üye yok.";
+}
+function filterLogs() {
+  const q=lower(el("logsearch").value.trim()), type=el("logtype").value;
+  const names=new Map(people.map(([id,name])=>[id,name]));
+  const rows=records.filter(([,kind,id])=>(!type || kind===type) && lower(id+" "+(names.get(id)||"")).includes(q));
+  el("logs").replaceChildren(...rows.map(([ts,kind,id,url])=>row(
+    item("span",kind,"badge"),item("small",new Date(ts*1000).toLocaleString("tr-TR")),
+    id?link(names.get(id)||id,"https://discord.com/users/"+id):item("span","—"),
+    link("Kaydı aç ↗",url))));
+  if (!rows.length) el("logs").textContent="Bu filtreyle gösterilecek kayıt yok.";
+}
+el("membersearch").oninput=el("sort").onchange=filterMembers;
+el("logsearch").oninput=el("logtype").onchange=filterLogs;
+function details(s) {
+  const h=s.health, e=s.economy;
+  records=s.logs;
+  people=s.people;
+  const leaders=people.filter(p=>p[2]>0).slice(0,3);
+  el("leaders").replaceChildren(...leaders.map((m,i)=>person(m,i,true)));
+  if (!leaders.length) el("leaders").textContent="Sezonun ilk XP puanı bekleniyor.";
+  const meter=item("progress","");
+  meter.max=100; meter.value=h.used; meter.setAttribute("aria-label","Disk kullanımı");
+  el("health").replaceChildren(
+    row(item("span","Disk · "+number.format(h.free)+" GiB boş"), item("b","%"+h.used)),meter,
+    row(item("span","Veritabanı"),item("b",number.format(h.db)+" MiB")),
+    row(item("span","Discord gecikmesi"),item("b",h.ping==null?"—":h.ping+" ms")));
+  el("economy").replaceChildren(...[["Toplam BC",e.cash],["Bankada BC",e.bank],["Hesaplar",e.accounts],["Kozmetikler",e.items]].map(([key,value])=>{
+    const tile=item("div","","metric");
+    tile.append(item("span",key),item("b",number.format(value)));
+    return tile;
+  }));
+  const hours=s.hourly||[], peak=Math.max(0,...hours);
+  el("hours").replaceChildren(...hours.map((n,i)=>{
+    const cell=item("div",String(i).padStart(2,"0"),"hour");
+    cell.dataset.tone=String(Math.ceil(4*n/Math.max(1,peak)));
+    cell.title=i+".00 · "+n+" mesaj";
+    cell.setAttribute("aria-label",cell.title);
+    cell.tabIndex=0;
+    cell.onfocus=cell.onclick=()=>{el("peak").textContent=cell.title;};
+    return cell;
+  }));
+  el("peak").textContent=peak?"Zirve · "+hours.indexOf(peak)+".00 · "+number.format(peak)+" mesaj":"Henüz mesaj verisi yok.";
+  el("traffic").replaceChildren(...(s.traffic||[]).map(([id,count])=>row(link("#"+(new Map(s.channels).get(id)||id),"https://discord.com/channels/"+s.guildId+"/"+id),item("b",number.format(count)+" mesaj"))));
+  el("staff").replaceChildren(...(s.staff||[]).map(([id,n])=>row(link(id,"https://discord.com/users/"+id),item("b",number.format(n)+" kayıt"))));
+  if(!el("staff").childElementCount) el("staff").textContent="Henüz kayıt yok.";
+  if(s.samples?.length){
+    const first=s.samples[0], last=s.samples.at(-1);
+    const pings=s.samples.map(r=>r[1]).filter(Number.isFinite);
+    el("health").append(item("small",s.samples.length+" saatlik ölçüm · Üye farkı "+(last[3]-first[3])+" · DB farkı "+number.format((last[2]-first[2])/1048576)+" MiB"+(pings.length?" · En yüksek "+Math.max(...pings)+" ms":"")));
+  }
+  const selected=el("logtype").value;
+  const types=[...new Set(records.map(r=>r[1]))];
+  el("logtype").replaceChildren(new Option("Tüm kayıtlar",""),...types.map(t=>new Option(t,t)));
+  if(types.includes(selected)) el("logtype").value=selected;
+  filterMembers();
+  filterLogs();
+}
+
+function review(title,detail,action,data){
+  const d=el("confirm");
+  d.returnValue="";
+  el("question").textContent=title;
+  el("detail").textContent=detail;
+  d.onclose=()=>{if(d.returnValue==="ok" && session)request(action,data);};
+  d.showModal();
+}
+function publishing(s){
+  const channels=new Map(s.channels || []);
+  el("target").replaceChildren(new Option("Kanal seç",""),...Array.from(channels,([id,name])=>new Option("#"+name,id)));
+  el("template").value=s.welcome || "";
+  el("greet").hidden=!s.welcome;
+  el("template").oninput=()=>{el("sample").textContent=el("template").value.replaceAll("{üye}","@YeniÜye").replaceAll("{sunucu}",s.name);};
+  el("template").oninput();
+  el("body").oninput=()=>{el("preview").textContent=el("body").value || "Mesaj önizlemesi";};
+  el("body").oninput();
+  el("queue").replaceChildren(...(s.announcements||[]).map(([id,cid,due,text])=>{
+    const cancel=item("button","İptal");
+    cancel.onclick=()=>review("Duyuru iptal edilsin mi?",text,"cancel",{id});
+    return row(item("small",new Date(due*1000).toLocaleString("tr-TR")),item("b","#"+(channels.get(cid)||cid)),item("span",text),cancel);
+  }));
+  if(!el("queue").childElementCount) el("queue").textContent="Planlanmış duyuru yok.";
+}
+el("announce").onsubmit=e=>{
+  e.preventDefault();
+  const due=new Date(el("due").value).getTime();
+  if(!Number.isFinite(due) || due<=Date.now() || due>Date.now()+2592000000){
+    el("preview").textContent="Önümüzdeki 30 gün içinde bir zaman seç.";return;
+  }
+  const body=el("body").value.trim();
+  review("Duyuru planlansın mı?",el("target").selectedOptions[0].text+" · "+new Date(due).toLocaleString("tr-TR")+" · "+body,"schedule",{body,due:Math.floor(due/1000),channel:el("target").value});
+};
+el("greet").onsubmit=e=>{
+  e.preventDefault();
+  review("Karşılama değiştirilsin mi?",el("sample").textContent,"welcome",{body:el("template").value.trim()});
+};

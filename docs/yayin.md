@@ -58,3 +58,10 @@ Docker Compose kurulu bir sistemde .env bilgilerini doldurup `docker compose up 
 çalıştır. Durdurmak için `docker compose down` kullan. Docker ayrı ve başlangıçta boş
 bir bot-data birimi kullanır. Yerel rol ayarları ve ceza geçmişi otomatik taşınmaz.
 Aynı token ile iki kopyayı birlikte çalıştırma.
+
+
+## v3.0 geçişi
+
+Mac’te proje kökünde `bash yayinla.sh --stage` çalıştırmak son commit’i gönderir ve iki ortamda test eder. Komut sonunda yazdırılan `sudo bash ~/hb-stage/…/deploy/install.sh` satırını VPS terminalinde çalıştır. Kurulum öncesi prova yeni banka, sezon, ilan ve duyuru tablolarındaki satır sayılarını da kontrol eder. Eski sürüme dönmeden önce bekleyen duyuruları iptal et ve bankadaki bakiyeleri dikkate al. Eski kod banka tutarlarını cüzdan bakiyesine dahil etmez.
+
+Yayın sonrasında /botbilgi, /kullanıcıbilgi, /bakiye ve /webpanel ekranlarını kontrol et. Haftalık raporlar, log metni, moderatör özeti ve hareketli profil ilk kurulumda kapalıdır.

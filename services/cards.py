@@ -244,7 +244,19 @@ def activity_chart(days, values, label):
     return buf
 
 
-def profile_card(name, xp, streak_days, medals, theme, frame, coins=0):
+def profile_card(
+    name,
+    xp,
+    streak_days,
+    medals,
+    theme,
+    frame,
+    coins=0,
+    photo=None,
+    animated=False,
+    bar_color=None,
+    honor=None,
+):
     """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur."""
     accent = {
         "kutup": "#94e8ff",
@@ -277,17 +289,35 @@ def profile_card(name, xp, streak_days, medals, theme, frame, coins=0):
         size -= 1
     pen.text((888, 64), "BASRİ COIN", font=font(19), fill=gold, anchor="rm")
     pen.text((888, 103), amount, font=font(size), fill=gold, anchor="rm")
-    pen.text((72, 64), "HASAN BASRİ   /   PROFİL", font=font(19), fill=accent, anchor="lm")
+    left = 72
+    if photo:
+        try:
+            with Image.open(BytesIO(photo)) as source:
+                avatar = source.convert("RGBA").resize((78, 78), Image.Resampling.LANCZOS)
+            mask = Image.new("L", (78, 78))
+            ImageDraw.Draw(mask).ellipse((0, 0, 77, 77), fill=255)
+            pen.ellipse((68, 43, 153, 128), outline=accent, width=2)
+            image.paste(avatar, (72, 47), mask)
+            left = 172
+        except OSError:
+            pass
+    pen.text(
+        (left, 64), honor or "HASAN BASRİ   /   PROFİL", font=font(19), fill=accent, anchor="lm"
+    )
     # Desteklenmeyen simgeleri kartta boş kutu olarak çizme. Tam ad Discord başlığında kalır.
     face = font(36)
     missing = bytes(face.getmask(chr(0x10FFFF)))
     display = "".join(c for c in name[:32] if bytes(face.getmask(c)) != missing).strip() or "Üye"
     title = display
-    limit = min(560, 780 - pen.textlength(amount, font=font(size)))
+    limit = min(560, 780 - (left - 72) - pen.textlength(amount, font=font(size)))
     while title and pen.textlength(title + "…", font=font(36)) > limit:
         title = title[:-1]
     pen.text(
-        (72, 103), title + ("…" if title != display else ""), font=font(36), fill=WHITE, anchor="lm"
+        (left, 103),
+        title + ("…" if title != display else ""),
+        font=font(36),
+        fill=WHITE,
+        anchor="lm",
     )
     earned, required = level_progress(xp)
     pct = earned * 100 // required
@@ -296,6 +326,8 @@ def profile_card(name, xp, streak_days, medals, theme, frame, coins=0):
     pen.rounded_rectangle((72, 191, 888, 211), 10, fill="#373B55")
     width = 816 * earned // required
     if width:
+        if bar_color:
+            rgb = tuple(bytes.fromhex(bar_color[1:]))
         bar = Image.new("RGB", (width, 20))
         brush = ImageDraw.Draw(bar)
         for x in range(width):
@@ -320,6 +352,32 @@ def profile_card(name, xp, streak_days, medals, theme, frame, coins=0):
         anchor="rm",
     )
     buf = BytesIO()
-    image.save(buf, "PNG")
+    if animated:
+        # Sabit palet, yalnızca ışık şeridinin değiştiği kareleri küçük tutar.
+        palette = image.quantize(colors=240)
+        frames = []
+        for step in range(1, 17):
+            frame = image.copy()
+            if width:
+                shine = bar.copy()
+                glow = ImageDraw.Draw(shine)
+                center = int((width + 100) * step / 16) - 50
+                for x in range(max(0, center - 50), min(width, center + 51)):
+                    weight = 0.75 * (1 - abs(x - center) / 50) ** 2
+                    glow.line(
+                        (x, 0, x, 19),
+                        fill=tuple(int(c + (255 - c) * weight) for c in bar.getpixel((x, 0))),
+                    )
+                frame.paste(shine, (72, 191), mask)
+            else:
+                ImageDraw.Draw(frame).arc(
+                    (9, 9, 950, 330), step * 22, step * 22 + 14, fill=accent, width=3
+                )
+            frames.append(frame.quantize(palette=palette, dither=Image.Dither.NONE))
+        palette.save(
+            buf, "GIF", save_all=True, append_images=frames, duration=[900] + [80] * 16, loop=0
+        )
+    else:
+        image.save(buf, "PNG")
     buf.seek(0)
     return buf

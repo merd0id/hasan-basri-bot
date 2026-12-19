@@ -22,11 +22,22 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
-## v2.1.0 • İçerik denetimi
+## v3.0.0 • Topluluk
+
+![Örnek animasyonlu profil kartı](docs/assets/profile-v3.gif)
+
+- `/kullanıcıbilgi` ile beş sekmeli profil, aktivite ve sezon ekranlarını aç.
+- `/bakiye` ile bankayı yönet. `/market` ile günlük indirimi gör.
+- `/oyuncuara` ile yedekli bir kadro kur ve herkes hazır olduğunda özel oda aç.
+- `/webpanel` ile yayınları planla, logları filtrele ve sistem sağlığını izle.
+
+[Geçiş ve yayın](docs/yayin.md) · [Özellikler ve örnekler](docs/Hasan-Basri-Kullanim-Kilavuzu.md#v30-ile-başla)
+
+## İçerik denetimi
 
 [Kurucu ve moderatör kılavuzu](docs/icerik-denetimi.md) · [Sunucu kuralları](docs/kurallar.md)
 
-Kurucu, özel moderasyon kanalını ayarladıktan sonra `/filtre nsfw:izle` ile bağlantı ve görsel denetimini deneyebilir. Otomatik kaldırma ayrıca açılır. Üyeler botun özel mesajından karara itiraz edebilir. Yukarıdaki PDF ve komut dizini v2.0.2 sürümünü kapsar.
+Kurucu, özel moderasyon kanalını ayarladıktan sonra `/filtre nsfw:izle` ile bağlantı ve görsel denetimini deneyebilir. Otomatik kaldırma ayrıca açılır. Üyeler botun özel mesajından karara itiraz edebilir.
 
 ## Nereden başlamalıyım?
 
@@ -89,7 +100,7 @@ Zar atmak için `/oyun` komutunda **tür** olarak **zar**, **tahmin** olarak **t
 
 Sunucu sahibiysen `/webpanel` ile tek kullanımlık giriş kodu al. Başvuru ve destek yoğunluğunu gör, sohbet korumasını ve ek özellikleri yönet. VPS bağlantısı için [SSH tüneli ve panel rehberini](docs/v2.md) kullan.
 
-[![Hasan Basri v2.0.2 yönetim paneli, örnek sunucu verileri](docs/assets/panel-v2.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
+[![Hasan Basri v3.0.0 yönetim paneli, örnek sunucu verileri](docs/assets/panel-v3.png)](docs/Hasan-Basri-Kullanim-Kilavuzu.md#web-paneline-giriş)
 
 ## Yayın ve güvenlik
 

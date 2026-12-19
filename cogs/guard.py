@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 from collections import defaultdict, deque
 
 import discord
@@ -16,6 +17,31 @@ from cogs.safety import extra_filter
 from core.audit import audit_event, profile
 from core.ui import reply
 from database.store import Denied
+
+
+def excerpts(bot, guild, cached, new=None):
+    # İzin verilen herkese açık düz metin kanallarında bile ek ve bağlantı kopyalama.
+    if not cached or not getattr(bot, "store", None) or not bot.intents.message_content:
+        return ()
+    if bot.store.get(guild.id, "log_preview") != "1" or cached.author.bot or cached.webhook_id:
+        return ()
+    channel = guild.get_channel(cached.channel.id)
+    if (
+        not isinstance(channel, discord.TextChannel)
+        or channel.is_nsfw()
+        or not channel.permissions_for(guild.default_role).view_channel
+    ):
+        return ()
+    rows = [("Silinen metin" if new is None else "Önce", cached.content)]
+    if new is not None:
+        rows.append(("Sonra", new))
+
+    def clean(value):
+        if re.search(r"(?i)https?://|www\.|token|password|şifre|[a-z0-9_-]{24,}|@", value):
+            return "Hassas olabilecek metin gizlendi."
+        return discord.utils.escape_markdown(value[:280]) or "—"
+
+    return tuple((key, clean(value)) for key, value in rows)
 
 
 def message_author(message):
@@ -36,7 +62,11 @@ def join_limit(arrivals, now, limit, window):
 
 
 def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, flood=6):
-    normalized = " ".join(text.casefold().split())
+    # Görünmez karakter ve farklı Unicode biçimleriyle yinelenen gönderileri birleştir.
+    cleaned = "".join(
+        c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
+    )
+    normalized = " ".join(cleaned.casefold().split()).rstrip("!?., ")
     history.append((now, normalized))
     while history and history[0][0] < now - 8:
         history.popleft()
@@ -50,10 +80,16 @@ def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, 
         return "Hızlı mesaj gönderimi"
 
 
-def register(store, guild, user, kind, amount):
+def register(store, guild, user, kind, amount, channel_id=None):
     day = int(time.time() // 86400)
     key = f"activity:{day}:{kind}:{user}"
     with store.db:
+        if channel_id:
+            store.db.execute(
+                """INSERT INTO traffic VALUES(?,date('now','+3 hours'),CAST(strftime('%H','now','+3 hours') AS INTEGER),?,1)
+            ON CONFLICT(guild,day,hour,channel) DO UPDATE SET n=n+1""",
+                (guild, channel_id),
+            )
         store.db.execute(
             """INSERT INTO preferences VALUES(?,?,?) ON CONFLICT(guild,key)
         DO UPDATE SET value=CAST(value AS INTEGER)+excluded.value""",
@@ -120,12 +156,17 @@ class Guard(commands.Cog):
                     status = "Mesaj silindi"
                 except discord.HTTPException:
                     status = "Mesaj silinemedi"
-                await audit_event(self.bot, guild, f"{status} • {problem} • {message.author.id}")
+                await audit_event(
+                    self.bot,
+                    guild,
+                    f"{status} • {problem} • <@{message.author.id}>",
+                    actor_id=guild.me.id,
+                )
                 return
         ranks = self.bot.get_cog("Ranks")
         if ranks:
             ranks.credit_message(message)
-        register(store, guild.id, message.author.id, "message", 1)
+        register(store, guild.id, message.author.id, "message", 1, message.channel.id)
 
     @commands.Cog.listener()
     async def on_member_join(self, member):
@@ -207,8 +248,19 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 after.guild,
-                f"Rol değişimi • <@{after.id}>\nÖnce • {', '.join(r.name for r in before.roles)}\nSonra • {', '.join(r.name for r in after.roles)}",
+                f"<@{after.id}>",
                 "role",
+                title="Üyenin rolleri değişti",
+                fields=(
+                    (
+                        "Eklenen",
+                        " ".join(r.mention for r in after.roles if r not in before.roles) or "—",
+                    ),
+                    (
+                        "Kaldırılan",
+                        " ".join(r.mention for r in before.roles if r not in after.roles) or "—",
+                    ),
+                ),
             )
 
     @commands.Cog.listener()
@@ -229,6 +281,7 @@ class Guard(commands.Cog):
                     ("Kanal", f"<#{payload.channel_id}>"),
                     ("Mesaj kimliği", f"`{payload.message_id}`"),
                     ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
+                    *excerpts(self.bot, guild, getattr(payload, "cached_message", None)),
                 ),
             )
 
@@ -262,6 +315,7 @@ class Guard(commands.Cog):
                 actor_id=message_author(payload.message) or message_author(cached),
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
+                    *excerpts(self.bot, guild, cached, payload.data["content"]),
                     ("Mesaj kimliği", f"`{payload.message_id}`"),
                 ),
             )

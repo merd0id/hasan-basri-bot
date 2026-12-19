@@ -38,6 +38,12 @@ def badges(db, gid, uid):
     played, wins = db.execute(
         "SELECT played,won FROM wallet WHERE guild=? AND user=?", (gid, uid)
     ).fetchone() or (0, 0)
+    collection = db.execute(
+        "SELECT count(*) FROM inventory WHERE guild=? AND user=?", (gid, uid)
+    ).fetchone()[0]
+    champion = db.execute(
+        "SELECT 1 FROM podium WHERE guild=? AND user=? AND place=1 LIMIT 1", (gid, uid)
+    ).fetchone()
     return [
         name
         for ok, name in [
@@ -45,6 +51,10 @@ def badges(db, gid, uid):
             (played >= 25, "Müdavim"),
             (wins >= 50, "Usta"),
             (best >= 7, "Sadık"),
+            (best >= 30, "Müdavim +"),
+            (wins >= 100, "Oyuncu"),
+            (collection >= 20, "Koleksiyoncu"),
+            (champion, "Sezon şampiyonu"),
         ]
         if ok
     ]
@@ -76,4 +86,41 @@ def weekly(db, gid, uid, games):
                 amount = secrets.choice([25, 50, 75])
                 credit(db, gid, uid, amount, "Haftalık sandık")
                 status = f"Sandıktan {amount} Basri Coin çıktı!"
+                # Aynı hafta tekrar işlem yapılmaz. Kozmetikler bir kez kazanılır.
+                collection = {
+                    row[0]
+                    for row in db.execute(
+                        "SELECT item FROM inventory WHERE guild=? AND user=?", (gid, uid)
+                    )
+                }
+                available = [
+                    item
+                    for item in (
+                        "Kuzey yıldızı",
+                        "Ay taşı",
+                        "Kızıl şafak",
+                        "Gece kuşu",
+                        "Yıldız tozu",
+                        "Gök taşı",
+                        "Gümüş ok",
+                        "Sis avcısı",
+                        "Turkuaz",
+                        "Mercan",
+                        "Kutup ışığı",
+                        "İpek yolu",
+                        "Gün ışığı",
+                        "Lacivert",
+                        "Şimşek",
+                        "Pusula",
+                        "Anka",
+                        "Zümrüt",
+                        "Safir",
+                        "Yakut",
+                    )
+                    if item not in collection
+                ]
+                if available:
+                    item = secrets.choice(available)
+                    db.execute("INSERT INTO inventory VALUES(?,?,?)", (gid, uid, item))
+                    status += f" Yeni koleksiyon unvanı • {item}"
     return f"**Haftalık sandık** • {min(5, wins)}/5 galibiyet · {min(3, days)}/3 günlük ödül\n{status} Yenilenme <t:{int(monday.timestamp()) + 604800}:R>"

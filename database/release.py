@@ -113,6 +113,9 @@ def reroll(db, gid, mid, eligible):
 
 def prune(db):
     with db:
+        db.execute("DELETE FROM traffic WHERE day<date('now','+3 hours','-6 days')")
+        db.execute("DELETE FROM health WHERE stamp<unixepoch()-2592000")
+        db.execute("DELETE FROM audit_index WHERE created<unixepoch()-604800")
         db.execute("DELETE FROM draw_archive WHERE created<unixepoch()-604800")
         db.execute("DELETE FROM support_history WHERE closed<unixepoch()-2592000")
         db.execute("DELETE FROM ledger WHERE created<unixepoch()-2592000")

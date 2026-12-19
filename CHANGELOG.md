@@ -1,5 +1,18 @@
 # Sürüm geçmişi
 
+## v3.0.0
+
+Bu sürümde birlikte yayımlanan geliştirme aşamaları
+
+- 2.2 • Beş sekmeli profil, avatar, animasyon, renk ve unvan desteği
+- 2.3 • Banka, hediye, indirim, günlük bonus ve dönemsel kazanç listesi
+- 2.4 • Aylık kürsü arşivi, sezon rolleri ve sandık koleksiyonu
+- 2.5 • Kalıcı oyun ilanları, hazır kontrolü, yedekler ve takım odası
+- 2.6 • Haftalık karşılaştırma, saatlik yoğunluk ve kanal istatistikleri
+- 2.7 • Unicode spam kontrolü, rol farkı ve isteğe bağlı metin önizlemesi
+- 2.8 • Üye arama, kayıt dizini, yayın planlama ve OAuth2 ile sınırlı moderatör görünümü
+- 2.9 • Sağlık ölçümleri, haftalık rapor, ayrı hazırlama adımı ve geçiş testleri
+
 ## v2.1.0
 
 - [Yetişkin içerik denetimi](docs/icerik-denetimi.md) için isteğe bağlı izleme ve kaldırma modları, yerel görsel modeli ve özel moderasyon bildirimleri eklendi.

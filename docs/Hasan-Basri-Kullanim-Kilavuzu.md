@@ -1,14 +1,16 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "2.0.2"
+version: "3.0.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v2.0.2 · 100 komut · 25 konu
+v3.0.0 · 100 komut · 25 konu
 
 ## İçindekiler
+
+- [v3.0 ile başla](#v30-ile-başla)
 
 - [Discord’da ilk adımlar](#discordda-ilk-adımlar)
 - [Sunucuyu hazırlama](#sunucuyu-hazırlama)
@@ -21,11 +23,31 @@ v2.0.2 · 100 komut · 25 konu
 - [Sorun giderme](#sorun-giderme)
 - [Komut dizini](#komut-dizini)
 
+## v3.0 ile başla
+
+![Örnek profil kartı](assets/profile-v3.gif)
+
+### Profil ve ödüller
+
+`/kullanıcıbilgi` ile kendi profilini aç. Profil, Aktivite, Rozetler, Sezon ve Ekonomi sekmeleri beş dakika boyunca kullanılabilir. Aylık sıralama kalıcı XP’yi değiştirmez. Eşit puanda küçük kullanıcı ID’si kürsüde önce gelir. Önceki ayın ilk üçü arşivlenir.
+
+`/kart tema:orman hareketli:True çerçeve:neon` ile GIF’i aç. Haftalık sandıktan çıkan unvanı /envanter ile bul. /kart içindeki unvan alanına adını yaz. Otomatiğe dönmek için - gir. GIF yerine PNG için hareketli seçeneğini kapat.
+
+`/bakiye` ekranında Yatır ve Çek ile cüzdan ve banka arasında para taşı. Banka faiz vermez. /zenginler dönem:hafta veya dönem:ay son 7 ya da 30 günlük brüt kazancı gösterir. Transfer ve bankadan çekme bu hesaba katılmaz.
+
+`/satınal tema:lav alıcı:@Deniz` bir temayı hediye eder. Onaydan önce fiyatı ve alıcıyı kontrol et. Her gün bir tema %20 indirimlidir. /görev ile günlük aktivite bonusunu kontrol et. Gün içinde 50 oyun ödülüne ulaşınca yeni ücretli oyun ertesi gün açılır.
+
+### Ekip ve sezon
+
+`/oyuncuara oyun:Valorant kişi:5 mod:Rekabetçi` ile 30 dakikalık ilan aç. Bot yeniden başlasa da süre bitene kadar düğmeler çalışır. İlan sahibi ayrılırsa ilan kapanır. Tam kadro hazır olunca ilan sahibi bir ses kanalından ekip odası açabilir. Önce /odakur yapılandırılmalı, tüm oyuncular onaylı olmalı ve ilan sahibinin başka özel odası olmamalı. Diğer oyuncular oda bağlantısına kendileri tıklar.
+
+Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın birincisine otomatik rol tanımlayabilir. İkinci ve üçüncü için ayrı roller ve 2 veya 3 kullan. Üye erişimi ve gerekli rol izinleri açık olmalı.
+
 ## Discord’da ilk adımlar
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v2.0.2 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.0.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -41,7 +63,7 @@ Komutu seçtikten sonra seçenekleri Discord’un açtığı alanlara gir. @Deni
 /oyuncuara oyun:Valorant kişi:5
 ~~~
 
-İlanın düğmeleriyle ekibe katılabilir veya ayrılabilirsin. Özel ses odası açmak için sunucunun oda giriş kanalına bağlan.
+İlanın düğmeleriyle ekibe katılabilir veya ayrılabilirsin. Takım odası için herkes Hazırım düğmesine bassın. İlan sahibi bir ses kanalına bağlanıp Ekip odası aç seçeneğini kullanabilir.
 
 ### Kim ne yapabilir?
 
@@ -101,11 +123,11 @@ Sunucu sahibi olarak yönetmek istediğin sunucuda şu komutu çalıştır.
 /webpanel
 ~~~
 
-Bot yerel dinleyiciyi başlatır. Yalnızca sana gösterilen kod iki dakika geçerlidir. Yeni kod aynı sunucudaki önceki kodu ve açık oturumu geçersiz kılar.
+Bot yerel dinleyiciyi başlatır. Yalnızca sana gösterilen kod iki dakika geçerlidir. Yeni kod bu sunucudaki önceki kodunu ve oturumunu geçersiz kılar.
 
 ### 3   Tarayıcıda oturum aç
 
-Mac’te aşağıdaki adresi aç. Giriş alanına yalnızca Discord’un ürettiği tek kullanımlık kodu yapıştır. Paneli aç düğmesine bas. OAuth2 etkinse sunucu sahibi hesabıyla onay ver.
+Mac’te aşağıdaki adresi aç. Giriş alanına yalnızca Discord’un ürettiği tek kullanımlık kodu yapıştır. Paneli aç düğmesine bas. OAuth2 etkinse komutu kullandığın hesapla onay ver.
 
 ~~~text
 http://127.0.0.1:8765/
@@ -124,9 +146,19 @@ Sunucu adını kontrol et. Oturum 15 dakika sürer. Sayfayı yenilemek yerine pa
 
 Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen başvuruları, açık destek taleplerini ve devam eden çekilişleri gösterir. Aşağıdaki görünüm örnek verilerle hazırlanmıştır.
 
-![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/panel-v2.png)
+![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/panel-v3.png)
 
-[Örnek panel ekranını PDF sürümünde aç](https://github.com/merd0id/hasan-basri-bot/blob/main/docs/Hasan-Basri-Kullanim-Kilavuzu.pdf#page=5)
+### Beş panel bölümü
+
+- **Genel bakış** altında aktivite, XP liderleri, saatlik mesaj yoğunluğu ve sunucu sağlığı yer alır. Saat hücresine dokunarak son yedi gündeki toplamı gör. Sistem ölçümleri saatte bir kaydedilir ve 30 gün tutulur. Haftalık rapor isteğe bağlıdır. Pazartesi 09.00 sonrasında bot loguna gider.
+- **Üyeler ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
+- **Loglar** son yedi gündeki en yeni 200 kaydı filtreler. İşlemi yapan kişi biliniyorsa adı veya ID ile ara. Ayrıntılar Discord’da açılır. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
+- **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama şablonu için önce /karşılama ile kanal seç.
+- **Ayarlar** altında modülleri, XP değerini ve işlem geçmişini yönet.
+
+**Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Genel bakış bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
+
+**Log metni** kapalı başlar. Etkinleştirildiğinde herkesin görebildiği, yaş sınırlaması olmayan metin kanallarındaki önbelleğe alınmış mesajlardan en fazla 280 karakter Discord loguna eklenebilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
 
 
 ## Panel ayarları ve OAuth2
@@ -151,7 +183,7 @@ Uygulama yöneticisi Discord Developer Portal içinde OAuth2 yönlendirme adresl
 sudo systemctl restart hasan-basri-bot
 ~~~
 
-Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki girişte kodun ardından Discord identify iznini onayla. Hesap sunucu sahibiyle eşleşmelidir.
+Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki girişte kodun ardından Discord identify iznini onayla. Hesap kodu isteyen kişiyle eşleşmelidir.
 
 
 ## Log kanallarını doğrulama
@@ -176,7 +208,7 @@ Yenile → Mesajlar → Test gönder yolunu izle. Test mesajı hedefe ulaştıys
 
 ### 4   Sonucu yorumla
 
-Tekli silme kayıtlarında kanal ve mesaj kimliği, toplu silmede kanal ve adet görünür. Silinen metin saklanmaz. Geçmiş olaylar sonradan eklenmez. v2.0.2 ile silme bildirimleri içerik izninden bağımsızdır. Düzenleme takibi için ENABLE_EVENTS=1 gerekir.
+Tekli silme kayıtlarında kanal ve mesaj kimliği, toplu silmede kanal ve adet görünür. Varsayılan ayarda silinen metin kopyalanmaz. Geçmiş olaylar sonradan eklenmez. Silme bildirimleri içerik izninden bağımsızdır. Düzenleme takibi için ENABLE_EVENTS=1 gerekir.
 
 Test bile gitmiyorsa hedefi ve izinleri kontrol et. Test gidiyor ama olay görünmüyorsa çalışan sürümü, kaynak kanal erişimini ve bot günlüğünü incele.
 
@@ -405,9 +437,9 @@ Döndüğünde /afk komutunu sebep girmeden çalıştır.
 
 `/oyuncuara oyun:Valorant kişi:5`
 
-Alanlar · `oyun* · kişi*`
+Alanlar · `oyun* · kişi* · mod`
 
-Katılmak isteyenler ilandaki düğmeyi kullanır.
+Katıl ve Hazırım seçeneklerini kullan. Kadro dolduğunda beş kişi yedekte bekleyebilir.
 
 #### /oylama
 
@@ -471,7 +503,7 @@ Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.
 
 #### /webpanel
 
-**Sunucu sahibi** · Sunucu sahibi için iki dakika geçerli tek kullanımlık panel kodu oluşturur.
+**Kurucu veya izinli moderatör** · İki dakika geçerli tek kullanımlık panel kodu oluşturur.
 
 `/webpanel`
 
@@ -727,7 +759,7 @@ Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum
 
 `/filtre büyükharf:80 emoji:8 bağlantı:True`
 
-Alanlar · `büyükharf · emoji · bağlantı · muaf`
+Alanlar · `büyükharf · emoji · bağlantı · muaf · nsfw · alanlar`
 
 Önce /ayarlar koruma:True kullan. Boş alanlar önceki ayarları sıfırlayabilir. Koruyacağın değerleri yeniden gir.
 
@@ -787,7 +819,7 @@ Kendi kartını görmek için üye seçmeden çalıştır.
 
 `/kart tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC`
 
-Alanlar · `tema* · xp · çubuk · sıra · çerçeve`
+Alanlar · `tema* · hareketli · unvan · xp · çubuk · sıra · çerçeve`
 
 Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
 
@@ -1251,9 +1283,9 @@ Satın almadan önce fiyatı /bakiye ile karşılaştır.
 
 `/satınal tema:kutup`
 
-Alanlar · `tema*`
+Alanlar · `tema* · alıcı`
 
-Kutup 50, lav 75, galaksi 100 Coin. Temayı seçmek için /kart kullan.
+Kutup 50, lav 75, galaksi 100 Coin. Günlük indirim için /market yaz. Temayı seçmek için /kart kullan.
 
 #### /envanter
 

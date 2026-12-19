@@ -25,20 +25,54 @@
 <div id="message" role="status"></div>
 <section id="dashboard" hidden>
 <div class="headline"><div><span class="eyebrow">SUNUCU ÖZETİ</span><h1 id="guild"></h1></div><button id="refresh">↻ Yenile</button></div>
+<nav id="tabs" aria-label="Yönetim bölümleri">
+<button data-page="overview" aria-pressed="true">Genel bakış</button>
+<button data-page="community">Üyeler ve ekonomi</button>
+<button data-page="records">Loglar</button>
+<button data-page="publish">Yayınlar</button>
+<button data-page="settings">Ayarlar</button>
+</nav>
+<section id="overview" class="page">
 <div id="metrics"></div>
 <div class="split">
 <article><h2>Sunucu etkinliği</h2>
 <div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
 <select aria-label="Dönem" id="period"><option>7</option><option>30</option></select> gün</div>
 <p id="summary"></p><div id="chart"></div><small>Türkiye saati · Günlük değerler</small></article>
-<article><h2>Koruma</h2><div id="security"></div></article>
+<article id="controls"><h2>Koruma</h2><div id="security"></div></article>
 </div>
-<h2>Ek özellikler</h2><p>Seçimler yalnızca bu sunucuda geçerlidir. Temel komutlar ve bekleyen işlemler kendi kurallarını korur.</p>
+<div class="split" id="privateStats">
+<article><span class="eyebrow">AYLIK SEZON</span><h2>XP liderleri</h2><div id="leaders"></div></article>
+<article><span class="eyebrow">SİSTEM</span><h2>Sunucu sağlığı</h2><div id="health"></div></article>
+</div><article id="heatmap"><span class="eyebrow">SON 7 GÜN  /  TÜRKİYE SAATİ</span><h2>Mesaj yoğunluğu</h2><div id="hours"></div><small id="peak"></small><div id="traffic"></div></article></section>
+<section id="community" class="page" hidden>
+<div id="economy"></div>
+<article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>
+<div class="filters"><input id="membersearch" type="search" placeholder="Görünen ad veya kullanıcı ID" aria-label="Üye ara"><select id="sort" aria-label="Sıralama"><option value="2">Aylık XP</option><option value="3">Basri Coin</option></select></div>
+<div id="members" class="scroll"></div></article></section>
+<section id="records" class="page" hidden>
+<article><span class="eyebrow">DENETİM</span><h2>Discord kayıtları</h2><p>Son 7 gün içindeki en yeni 200 kayıt. Ayrıntılar Discord kanalında açılır.</p>
+<div class="filters"><input id="logsearch" type="search" placeholder="İşlemi yapan kişinin ID’si veya adı" aria-label="Log ara"><select id="logtype" aria-label="Kayıt türü"></select></div>
+<div id="logs" class="scroll"></div></article><article><h2>Yetkili işlemleri</h2><p>Son 30 gün · En çok işlem kaydı bulunan 10 yetkili</p><div id="staff"></div></article></section>
+<section id="publish" class="page" hidden>
+<div class="split">
+<article><span class="eyebrow">DUYURU</span><h2>Yeni yayın planla</h2>
+<form id="announce"><label for="target">Kanal</label><select id="target" required></select>
+<label for="due">Gönderim · cihazının yerel saati</label><input type="datetime-local" required id="due">
+<label for="body">Mesaj · en fazla 300 karakter</label><textarea id="body" maxlength="300" required rows="4"></textarea>
+<small>En fazla 30 gün ileriye planla. Etiketler bildirim göndermez.</small>
+<p class="preview" id="preview"></p><button class="primary">Planı gözden geçir</button></form></article>
+<article><span class="eyebrow">KARŞILAMA</span><h2>Üye mesajı</h2><p>Önce Discord’da /karşılama ile kanal seç. Kanal ve DM tercihin korunur.</p>
+<form id="greet"><label for="template">Şablon · {üye} ve {sunucu}</label><textarea id="template" required rows="4" maxlength="300"></textarea>
+<p class="preview" id="sample"></p><button>Şablonu kaydet</button></form></article>
+</div><article><h2>Bekleyen duyurular</h2><div id="queue"></div></article>
+</section>
+<section id="settings" class="page" hidden><h2>Ek özellikler</h2><p>Seçimler yalnızca bu sunucuda geçerlidir. Temel komutlar ve bekleyen işlemler kendi kurallarını korur.</p>
 <div id="modules"></div>
 <div class="split">
 <article><h2>Seviye ayarları</h2><form id="xpform"><label for="xp">Yeni mesaj başına XP (1–100)</label><input id="xp" type="number" min="1" max="100" required><button>Kaydet</button></form></article>
 <article><h2>Panel işlem geçmişi</h2><div id="history"></div></article></div>
-<footer>Oturum 15 dakika sürer. Sayfayı kapattığında yeniden kod alman gerekir.</footer>
+</section><footer>Oturum 15 dakika sürer. Sayfayı kapattığında yeniden kod alman gerekir.</footer>
 </section>
 </main>
 <dialog id="confirm"><form method="dialog"><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>

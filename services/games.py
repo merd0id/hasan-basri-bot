@@ -8,6 +8,21 @@ from database.release import record
 from database.store import Denied
 from services.puzzles import sudoku, sudoku_start, xox
 
+GAMES = {
+    "iki-zar": "🎲  İki zar",
+    "mayın10": "💣  Mayın • 10×10",
+    "sudoku": "🔢  Sudoku",
+    "xox": "⭕  XOX • 3×3",
+    "xox5": "⭕  XOX • 5×5",
+    "zar": "🎲  Zar",
+    "para": "🪙  Yazı tura",
+    "mayın": "💣  Mayın",
+    "asmaca": "🔤  Adam asmaca",
+    "kelime": "🧩  Kelime",
+    "taş-kağıt-makas": "✂️  Taş • Kağıt • Makas",
+}
+
+
 WORDS = (
     "gezegen",
     "orman",
@@ -128,6 +143,15 @@ def play(db, gid, uid, kind=None, text="", difficulty="orta"):
         if kind:
             if row:
                 raise Denied("Önce /hamle ile devam et veya bırak yaz.")
+            rewards = db.execute(
+                """SELECT reason FROM ledger WHERE guild=? AND user=? AND delta=10
+                AND created>=unixepoch('now','+3 hours','start of day','-3 hours')""",
+                (gid, uid),
+            )
+            if sum(reason in GAMES for (reason,) in rewards) >= 50:
+                raise Denied(
+                    "Bugün 50 oyun ödülüne ulaştın. Türkiye saatiyle gece yarısında tekrar oyna."
+                )
             if not db.execute(
                 "UPDATE wallet SET balance=balance-5 WHERE guild=? AND user=? AND balance>=5",
                 (gid, uid),

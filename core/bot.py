@@ -17,6 +17,7 @@ from cogs.dashboard import Dashboard
 from cogs.events import Events
 from cogs.guard import Guard
 from cogs.hub import Hub
+from cogs.lobby import Lobbies
 from cogs.moderation import Moderation
 from cogs.policy import Policy
 from cogs.ranks import Ranks
@@ -48,6 +49,7 @@ class Bot(commands.Bot):
             Community(),
             Ranks(self),
             Guard(self),
+            Lobbies(self),
             Registration(self),
             Hub(),
             Events(self),

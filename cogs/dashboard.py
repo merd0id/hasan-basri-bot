@@ -1,4 +1,4 @@
-"""Single-owner, loopback-only management over an SSH tunnel."""
+"""Kurucu yönetimi ve isteğe bağlı salt okunur moderatör özeti."""
 
 import asyncio
 import os
@@ -17,7 +17,9 @@ from core.config import VERSION
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services.insights import insights
 from services.oauth import authorize, identity
+from services.publishing import drafts, schedule
 from services.ranking import today
 
 STATIC = Path(__file__).resolve().parents[1] / "services" / "panel"
@@ -44,18 +46,32 @@ class Dashboard(commands.Cog):
 
     def cleanup(self):
         for mapping in (self.codes, self.sessions, self.pending):
-            for key, (_, _, expires) in list(mapping.items()):
+            for key, (_, _, _, expires) in list(mapping.items()):
                 if expires <= monotonic():
                     del mapping[key]
 
-    def issue(self, g):
+    def reader(self, g, uid):
+        roles = self.bot.store.roles(g.id)
+        return bool(
+            self.secret
+            and self.bot.store.get(g.id, "reader") == "1"
+            and not self.bot.store.get(g.id, "emergency")
+            and roles
+            and (member := g.get_member(uid))
+            and member.get_role(roles[0])
+        )
+
+    def issue(self, g, uid=None):
+        uid = uid or g.owner_id
+        if uid != g.owner_id and not self.reader(g, uid):
+            raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
         self.cleanup()
         for mapping in (self.codes, self.sessions, self.pending):
-            for key, (gid, _, _) in list(mapping.items()):
-                if gid == g.id:
+            for key, (gid, _, actor, _) in list(mapping.items()):
+                if gid == g.id and actor == uid:
                     del mapping[key]
         code = secrets.token_urlsafe(24)
-        self.codes[code] = (g.id, g.owner_id, monotonic() + 120)
+        self.codes[code] = (g.id, g.owner_id, uid, monotonic() + 120)
         return code
 
     def app(self):
@@ -112,17 +128,39 @@ class Dashboard(commands.Cog):
 
     @ac.command(
         name="webpanel",
-        description="Sunucu sahibi için iki dakika geçerli tek kullanımlık panel kodu oluşturur.",
+        description="Kurucu veya izinli moderatör için iki dakikalık panel kodu üretir.",
     )
     async def open_panel(self, i):
-        g, _, _ = access(i, True)
+        g, _, _ = access(i)
+        if i.user.id != g.owner_id and not self.reader(g, i.user.id):
+            raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
         await self.start()
-        code = self.issue(g)
+        code = self.issue(g, i.user.id)
         await reply(
             i,
             "Yönetim paneli",
             f"VPS için önce SSH tünelini aç. Tarayıcıda <{ORIGIN}/> adresine git.\n\nTek kullanımlık kod • 2 dakika\n`{code}`\n\nKodu paylaşma. Yeni kod önceki oturumu kapatır.",
         )
+
+    def state(self, g, readonly):
+        data = self.snapshot(g)
+        if not readonly:
+            return data
+        # Tarayıcıya gizli alanları hiç göndermeyiz.
+        public = {
+            key: data[key]
+            for key in (
+                "name",
+                "version",
+                "members",
+                "pending",
+                "tickets",
+                "draws",
+                "activity",
+                "hourly",
+            )
+        }
+        return {**public, "readonly": True}
 
     def snapshot(self, g):
         store = self.bot.store
@@ -148,6 +186,8 @@ class Dashboard(commands.Cog):
             )
         }
         return {
+            **insights(self.bot, g),
+            **drafts(store, g),
             "activity": [
                 [d.strftime("%d.%m"), *activity.get(d.isoformat(), [0, 0, 0])] for d in period
             ],
@@ -167,6 +207,9 @@ class Dashboard(commands.Cog):
             "draws": count("SELECT count(*) FROM giveaways WHERE guild=? AND result IS NULL"),
             "chart": [[d.strftime("%d.%m"), rows.get(d.isoformat(), 0)] for d in days],
             "emergency": bool(store.get(g.id, "emergency")),
+            "log_preview": store.get(g.id, "log_preview") == "1",
+            "reader": store.get(g.id, "reader") == "1",
+            "weekly_report": store.get(g.id, "weekly_report") == "1",
             "protect": store.get(g.id, "protect") == "1",
             "modules": [
                 {"key": k, "title": MODULES[k][1], "on": enabled(store, g.id, k)}
@@ -200,7 +243,8 @@ class Dashboard(commands.Cog):
             entry = self.sessions.get(key)
         if not entry:
             raise web.HTTPUnauthorized()
-        gid, owner, _ = entry
+        gid, owner, actor, _ = entry
+        readonly = owner != actor
         g = self.bot.get_guild(gid)
         if (
             not self.bot.is_ready()
@@ -208,17 +252,20 @@ class Dashboard(commands.Cog):
             or g.unavailable
             or gid not in self.bot.allowed
             or g.owner_id != owner
+            or (readonly and not self.reader(g, actor))
         ):
             self.sessions.pop(key, None)
             raise web.HTTPForbidden()
         if action == "logout":
             self.sessions.pop(key, None)
             return web.json_response({})
+        if readonly and action not in ("login", "oauth", "status"):
+            raise web.HTTPForbidden()
         redirect = ORIGIN + "/"
         if action == "login" and self.secret:
             state = secrets.token_urlsafe(32)
             bind = secrets.token_urlsafe(32)
-            self.pending[state + "." + bind] = (gid, owner, monotonic() + 180)
+            self.pending[state + "." + bind] = (gid, owner, actor, monotonic() + 180)
             response = web.json_response(
                 {"authorize": authorize(self.bot.application_id, redirect, state)}
             )
@@ -238,18 +285,19 @@ class Dashboard(commands.Cog):
             self.cleanup()
             if (
                 self.pending.pop(key, None) != entry
-                or uid != owner
+                or uid != actor
                 or not self.bot.is_ready()
                 or self.bot.get_guild(gid) != g
                 or g.unavailable
                 or g.owner_id != owner
+                or (readonly and not self.reader(g, actor))
                 or gid not in self.bot.allowed
             ):
                 raise web.HTTPForbidden()
         if action in ("login", "oauth"):
             token = secrets.token_urlsafe(32)
-            self.sessions[token] = (gid, owner, monotonic() + 900)
-            return web.json_response({"session": token, "state": self.snapshot(g)})
+            self.sessions[token] = (gid, owner, actor, monotonic() + 900)
+            return web.json_response({"session": token, "state": self.state(g, readonly)})
         if action == "set":
             name = data.get("key")
             value = data.get("value")
@@ -259,10 +307,15 @@ class Dashboard(commands.Cog):
             elif (
                 not isinstance(name, str)
                 or type(value) is not bool
-                or name not in SWITCHES | {"emergency", "protect"}
+                or name
+                not in SWITCHES | {"emergency", "protect", "weekly_report", "reader", "log_preview"}
             ):
                 raise web.HTTPBadRequest()
-            if value and name == "protect" and not self.bot.intents.message_content:
+            if (
+                value
+                and name in ("protect", "log_preview")
+                and not self.bot.intents.message_content
+            ):
                 raise web.HTTPConflict()
             db = self.bot.store.db
             setting = "module:" + name if name in SWITCHES else name
@@ -285,6 +338,14 @@ class Dashboard(commands.Cog):
             await audit_event(
                 self.bot, g, f"Web paneli • {name} • {int(value)}", "bot", actor_id=owner
             )
+        elif action in ("schedule", "cancel", "welcome"):
+            schedule(self.bot.store, g, action, data)
+            label = {
+                "schedule": "Duyuru planlandı",
+                "cancel": "Duyuru iptal edildi",
+                "welcome": "Karşılama değiştirildi",
+            }[action]
+            await audit_event(self.bot, g, label, "bot", actor_id=owner)
         elif action != "status":
             raise web.HTTPBadRequest()
-        return web.json_response({"state": self.snapshot(g)})
+        return web.json_response({"state": self.state(g, readonly)})

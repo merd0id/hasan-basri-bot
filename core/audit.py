@@ -131,7 +131,14 @@ async def audit_event(
         embed.add_field(name=name, value=str(value)[:1024])
     embed.set_footer(text=f"{BOT_NAME}  ·  {label if title else 'Sunucu kaydı'}")
     try:
-        return await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        sent = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        if isinstance(sent.id, int):
+            with bot.store.db:
+                bot.store.db.execute(
+                    "INSERT OR IGNORE INTO audit_index(guild,kind,actor,channel,message) VALUES(?,?,?,?,?)",
+                    (guild.id, kind, actor_id, channel.id, sent.id),
+                )
+        return sent
     except discord.HTTPException:
         logging.getLogger(__name__).warning("Kayıt gönderilemedi: %s / %s", guild.id, kind)
 

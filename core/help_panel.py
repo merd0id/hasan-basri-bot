@@ -26,6 +26,10 @@ def visible_topics(i):
     except Denied:
         pass
     names = {name for name, group in CATEGORY.items() if group in groups}
+    if "mod" in groups and "owner" not in groups and store.get(gid, "reader") == "1":
+        panel = i.client.get_cog("Dashboard")
+        if panel and panel.reader(i.guild, user.id):
+            names.add("webpanel")
     roles = store.roles(gid)
     if not roles or not user.get_role(roles[1]):
         names.discard("rol")

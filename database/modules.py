@@ -4,12 +4,13 @@ import json
 import secrets
 import time
 
-from database import content_cases, rewards
+from database import community, content_cases, rewards
 from database.release import migrate, record
 from database.store import Denied
 
 
 def install(db):
+    community.install(db)
     rewards.install(db)
     content_cases.install(db)
     db.executescript("""

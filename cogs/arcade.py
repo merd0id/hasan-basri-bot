@@ -10,15 +10,18 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.bank import BankView
 from cogs.hub import View, module
 from core.config import BOT_NAME
-from core.ui import reply
+from core.ui import confirm, reply
+from database.community import funds, gift, prices
 from database.modules import DailyCooldown, balance, daily_deadline, transfer
 from database.release import credit, purchase
 from database.rewards import badges, series, weekly
 from database.store import Denied
 from services.cards import wallet_card
-from services.games import play
+from services.games import GAMES, play
+from services.ranking import today
 
 
 class GameControls(View):
@@ -82,19 +85,6 @@ def game_view(db, i):
 
 
 DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
-GAMES = {
-    "iki-zar": "🎲  İki zar",
-    "mayın10": "💣  Mayın • 10×10",
-    "sudoku": "🔢  Sudoku",
-    "xox": "⭕  XOX • 3×3",
-    "xox5": "⭕  XOX • 5×5",
-    "zar": "🎲  Zar",
-    "para": "🪙  Yazı tura",
-    "mayın": "💣  Mayın",
-    "asmaca": "🔤  Adam asmaca",
-    "kelime": "🧩  Kelime",
-    "taş-kağıt-makas": "✂️  Taş • Kağıt • Makas",
-}
 
 
 def game_card(turn, coins):
@@ -198,7 +188,11 @@ class Arcade(commands.Cog):
             ),
             inline=False,
         )
-        card.set_footer(text="/market  •  Temaları keşfet")
+        saved = funds(db, i.guild_id, i.user.id)[1]
+        card.add_field(name="Banka", value=f"{saved:,} BC".replace(",", "."))
+        card.add_field(name="Toplam varlık", value=f"{saved + coins:,} BC".replace(",", "."))
+        card.set_footer(text="Oyun ve alışveriş için cüzdan kullanılır. Banka faiz vermez.")
+        view = BankView(i.user.id)
         await i.response.defer(ephemeral=True, thinking=True)
         if i.app_permissions.attach_files:
             try:
@@ -207,13 +201,13 @@ class Arcade(commands.Cog):
                     discord.File(buf, filename="basri-coin.png", description=summary)
                 ) as file:
                     card.set_image(url="attachment://basri-coin.png")
-                    await i.edit_original_response(embed=card, attachments=[file])
+                    await i.edit_original_response(embed=card, view=view, attachments=[file])
                 return
             except (OSError, discord.HTTPException):
                 card.set_image(url=None)
         card.title = "🪙  Basri Coin"
         card.description = summary
-        await i.edit_original_response(embed=card, attachments=[])
+        await i.edit_original_response(embed=card, view=view, attachments=[])
 
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
@@ -243,15 +237,29 @@ class Arcade(commands.Cog):
         await reply(i, "Transfer", f"{üye.mention} • {miktar} Basri Coin")
 
     @ac.command(name="zenginler", description="Sunucunun en yüksek on bakiyesini gösterir.")
-    async def top(self, i):
-        rows = module(i, "games").db.execute(
-            "SELECT user,balance FROM wallet WHERE guild=? ORDER BY balance DESC LIMIT 10",
-            (i.guild_id,),
-        )
+    @ac.describe(dönem="Toplam varlık veya son 7 ve 30 günün brüt kazancı")
+    async def top(self, i, dönem: Literal["toplam", "hafta", "ay"] = "toplam"):
+        db = module(i, "games").db
+        if dönem == "toplam":
+            rows = db.execute(
+                "SELECT user,balance+coalesce(amount,0) AS wealth FROM wallet LEFT JOIN vault USING(guild,user) WHERE guild=? ORDER BY wealth DESC,user LIMIT 10",
+                (i.guild_id,),
+            )
+            label = "Toplam varlık"
+        else:
+            days = 7 if dönem == "hafta" else 30
+            rows = db.execute(
+                """SELECT user,sum(delta) FROM ledger WHERE guild=? AND created>=unixepoch()-? AND delta>0 AND reason NOT LIKE 'Transfer%' AND reason!='Bankadan çekme' GROUP BY user ORDER BY sum(delta) DESC,user LIMIT 10""",
+                (i.guild_id, days * 86400),
+            )
+            label = f"Son {days} gün · Brüt kazanç"
         await reply(
             i,
-            "Basri Coin",
-            "\n".join(f"{rank}. <@{u}>  ·  **{n}**" for rank, (u, n) in enumerate(rows, 1))
+            label,
+            "\n".join(
+                f"{['🥇', '🥈', '🥉'][rank - 1] if rank <= 3 else str(rank) + '.'} <@{u}>  ·  **{n} BC**"
+                for rank, (u, n) in enumerate(rows, 1)
+            )
             or "Henüz kayıt yok.",
         )
 
@@ -335,19 +343,52 @@ class Arcade(commands.Cog):
 
     @ac.command(name="market", description="Kart temalarını ve fiyatlarını gösterir.")
     async def shop(self, i):
-        module(i, "games")
-        await reply(
-            i,
-            "Basri Coin • Kozmetik market",
-            "Kutup • 50\nLav • 75\nGalaksi • 100\n/satınal ile aç, /kart ile kullan.",
+        db = module(i, "games").db
+        catalog, sale = prices(today())
+        owned = {
+            row[0]
+            for row in db.execute(
+                "SELECT item FROM inventory WHERE guild=? AND user=?", (i.guild_id, i.user.id)
+            )
+        }
+        card = discord.Embed(
+            title="Kozmetik market",
+            description=f"Bugünün fırsatı  ·  **{sale.capitalize()} %20 indirimli**\nHer gece Türkiye saatiyle 00.00’da yenilenir.",
+            color=0xAD8BFF,
         )
+        for (name, price), icon in zip(catalog.items(), ["❄️", "🌋", "🌌"]):
+            card.add_field(
+                name=icon + "  " + name.capitalize(),
+                value=f"**{price} BC**\n"
+                + ("✓ Koleksiyonda" if name in owned else "Satın alınabilir"),
+            )
+        card.set_footer(text="/satınal ile al veya hediye et   ·   /kart ile kullan")
+        await i.response.send_message(embed=card, ephemeral=True)
 
-    @ac.command(name="satınal", description="Basri Coin karşılığında seviye kartı teması alır.")
-    @ac.describe(tema="Envantere eklenecek kart teması")
-    async def buy(self, i, tema: Literal["kutup", "lav", "galaksi"]):
-        price = {"kutup": 50, "lav": 75, "galaksi": 100}[tema]
-        purchase(module(i, "games").db, i.guild_id, i.user.id, tema, price)
-        await reply(i, "Satın alındı", f"{tema} • /kart ile etkinleştir.")
+    @ac.command(
+        name="satınal", description="Kendine veya başka bir üyeye marketten kart teması al."
+    )
+    @ac.describe(tema="Satın alınacak tema", alıcı="Hediye edilecek üye, boşsa kendine alırsın")
+    async def buy(
+        self, i, tema: Literal["kutup", "lav", "galaksi"], alıcı: discord.Member | None = None
+    ):
+        db = module(i, "games").db
+        price = prices(today())[0][tema]
+        target = alıcı or i.user
+        if target.bot:
+            raise Denied("Botlara tema gönderilemez.")
+        if not await confirm(
+            i, f"{target.mention} için {tema} temasına {price} Basri Coin harcanacak."
+        ):
+            return
+        db = module(i, "games").db
+        if price != prices(today())[0][tema]:
+            raise Denied("Fiyat değişti. /market ile yeniden kontrol et.")
+        if target.id == i.user.id:
+            purchase(db, i.guild_id, i.user.id, tema, price)
+        else:
+            gift(db, i.guild_id, i.user.id, target.id, tema, price)
+        await reply(i, "Tema teslim edildi", f"{target.mention} • {tema} • /kart ile etkinleştir.")
 
     @ac.command(
         name="envanter", description="Sahip olduğun temaları ve son on bakiye işlemini görüntüler."
@@ -393,10 +434,35 @@ class Arcade(commands.Cog):
             elif wins >= 3:
                 credit(db, gid, uid, 25, "Günlük görev")
                 result = "Ödülün • +25 Basri Coin"
+        challenge = ""
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='rank_daily'").fetchone():
+            day = today()
+            metric, goal, label = [
+                ("messages", 10, "puanlı mesaj"),
+                ("seconds", 900, "saniye ses"),
+                ("messages", 20, "puanlı mesaj"),
+            ][day.toordinal() % 3]
+            row = db.execute(
+                "SELECT messages,seconds FROM rank_daily WHERE guild=? AND user=? AND day=?",
+                (gid, uid, str(day)),
+            ).fetchone() or (0, 0)
+            current = row[metric == "seconds"]
+            challenge = f"**Günün bonusu** · {min(goal, current)}/{goal} {label} · 15 BC"
+            with db:
+                if (
+                    current >= goal
+                    and not db.execute(
+                        "SELECT 1 FROM ledger WHERE guild=? AND user=? AND created>=? AND reason='Aktivite bonusu'",
+                        (gid, uid, start),
+                    ).fetchone()
+                ):
+                    credit(db, gid, uid, 15, "Aktivite bonusu")
+                if current >= goal:
+                    challenge += " ✓ Alındı"
         loot = weekly(db, gid, uid, GAMES)
         medals = ", ".join(badges(db, gid, uid)) or "İlk zaferini kazan"
         await reply(
             i,
             "Görevler ve başarımlar",
-            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>\n\n{loot}\n\nRozetler • {medals}",
+            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>\n\n{challenge}\n\n{loot}\n\nRozetler • {medals}",
         )

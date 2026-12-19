@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")"
+stage_only=0
+if [[ ${1:-} == --stage ]]; then
+    stage_only=1
+    shift
+fi
 host=${1:-hasan-basri-bot}
 if [[ $(git branch --show-current) != main || -n $(git status --porcelain) ]]; then
   echo "main dalına geç ve bekleyen değişiklikleri kontrol edip commit et."
@@ -24,4 +29,8 @@ git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.
         UV_PROJECT_ENVIRONMENT=../.venv ../tools/bin/uv sync --locked --python 3.13
         ../.venv/bin/python -B -m pytest -q
     '"
+if (( stage_only )); then
+    printf 'VPS terminalinde çalıştırın\nsudo bash ~/hb-stage/%s/deploy/install.sh\n' "$sha"
+    exit 0
+fi
 ssh -t -o StrictHostKeyChecking=yes -- "$host" "cd ~/hb-stage/$sha && sudo bash deploy/install.sh"

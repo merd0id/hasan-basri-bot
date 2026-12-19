@@ -1,4 +1,5 @@
 import asyncio
+import json
 import time
 from contextlib import closing
 from datetime import date, timedelta
@@ -7,6 +8,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.profile import ProfileView, pages
 from core.config import BOT_NAME, VERSION
 from core.help_panel import HelpView
 from core.permissions import access, safe_role
@@ -22,39 +24,6 @@ def public(interaction):
     if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
         raise Denied("Sunucu etkin değil.")
     return interaction.client.store
-
-
-class Party(discord.ui.View):
-    def __init__(self, host, limit):
-        super().__init__(timeout=1800)
-        self.host = host
-        self.limit = limit
-        self.players = [host]
-
-    async def update(self, interaction):
-        await interaction.response.edit_message(
-            content=f"Katılım • {len(self.players)}/{self.limit}\n"
-            + " ".join(f"<@{user}>" for user in self.players),
-            view=self,
-        )
-
-    @discord.ui.button(label="Katıl", emoji="➕", style=discord.ButtonStyle.success)
-    async def join(self, interaction, button):
-        if interaction.user.id in self.players or len(self.players) >= self.limit:
-            return await reply(interaction, "Katılım", "Zaten katıldın veya ekip dolu.")
-        self.players.append(interaction.user.id)
-        await self.update(interaction)
-
-    @discord.ui.button(label="Ayrıl", emoji="🚪")
-    async def leave(self, interaction, button):
-        if interaction.user.id == self.host:
-            self.stop()
-            return await interaction.response.edit_message(
-                content="Ekip araması kapandı.", view=None
-            )
-        if interaction.user.id in self.players:
-            self.players.remove(interaction.user.id)
-        await self.update(interaction)
 
 
 class Community(commands.Cog):
@@ -142,6 +111,16 @@ class Community(commands.Cog):
                 else "—",
             )
             medals = badges(store.db, interaction.guild_id, member.id)
+            for name, value, goal in (
+                ("Acemi", score.messages, 100),
+                ("Geveze", score.messages, 1000),
+                ("Mikrofon ustası", score.seconds, 360000),
+                ("Daimi üye", score.days, 30),
+            ):
+                if value >= goal:
+                    medals.append(name)
+            if member.joined_at and (discord.utils.utcnow() - member.joined_at).days >= 365:
+                medals.append("Kıdemli")
             days, _ = series(store.db, interaction.guild_id, member.id)
             card.add_field(name="Ödül serisi", value=f"{days} gün")
             card.add_field(
@@ -155,11 +134,26 @@ class Community(commands.Cog):
                 value=discord.utils.escape_markdown(discord.utils.escape_mentions(status)),
                 inline=False,
             )
-        view = discord.ui.View()
-        view.add_item(discord.ui.Button(label="Avatarı aç", url=avatar.with_size(1024).url))
+        view = ProfileView(
+            interaction,
+            member,
+            card,
+            [] if member.bot else pages(interaction, member, score, medals, coins),
+        )
         if not member.bot and interaction.app_permissions.attach_files:
             await interaction.response.defer(ephemeral=True, thinking=True)
             try:
+                photo = None
+                if isinstance(avatar, discord.Asset):
+                    try:
+                        photo = await asyncio.wait_for(
+                            avatar.with_size(128).with_format("png").read(), timeout=2
+                        )
+                    except (discord.HTTPException, TimeoutError):
+                        pass
+                animated = store.get(interaction.guild_id, f"animated:{member.id}") == "1"
+                palette = json.loads(store.get(interaction.guild_id, f"palette:{member.id}", "{}"))
+                filename = "profil.gif" if animated else "profil.png"
                 buf = await asyncio.to_thread(
                     profile_card,
                     member.display_name,
@@ -169,9 +163,14 @@ class Community(commands.Cog):
                     store.get(interaction.guild_id, f"theme:{member.id}"),
                     store.get(interaction.guild_id, f"frame:{member.id}"),
                     coins,
+                    photo,
+                    animated,
+                    palette.get("bar"),
+                    store.get(interaction.guild_id, f"honor:{member.id}")
+                    or (medals[-1] if medals else None),
                 )
-                with buf, closing(discord.File(buf, filename="profil.png")) as file:
-                    card.set_image(url="attachment://profil.png")
+                with buf, closing(discord.File(buf, filename=filename)) as file:
+                    card.set_image(url="attachment://" + filename)
                     await interaction.edit_original_response(
                         embed=card, view=view, attachments=[file]
                     )
@@ -193,15 +192,16 @@ class Community(commands.Cog):
     @ac.rename(game="oyun", size="kişi")
     @ac.describe(game="Oyun adı", size="Sen dahil toplam oyuncu sayısı")
     @ac.checks.cooldown(1, 60)
-    async def party(self, interaction, game: ac.Range[str, 1, 60], size: ac.Range[int, 2, 25]):
+    @ac.describe(mod="Oyun modu, lig veya tercih edilen rütbe")
+    async def party(
+        self,
+        interaction,
+        game: ac.Range[str, 1, 60],
+        size: ac.Range[int, 2, 25],
+        mod: ac.Range[str, 1, 60] = "Serbest",
+    ):
         public(interaction)
-        await interaction.response.send_message(
-            f"Katılım • 1/{size} • {interaction.user.mention}",
-            embed=command_card(
-                interaction, game, "Oyuncu aranıyor • İlan sahibi ayrılırsa ilan kapanır."
-            ),
-            view=Party(interaction.user.id, size),
-        )
+        await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod)
 
     @ac.command(name="oylama", description="İki seçenekli bir saatlik oylama başlatır.")
     @ac.rename(question="soru", first="birinci", second="ikinci")

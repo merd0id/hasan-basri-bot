@@ -1,0 +1,156 @@
+"""Kişisel, kısa ömürlü profil sayfaları. Özel hesap hareketleri burada gösterilmez."""
+
+from datetime import timedelta
+
+import discord
+
+from core.errors import error
+from services.ranking import Score, bounds, duration, placement, today
+
+
+def meter(value, goal):
+    n = min(10, value * 10 // goal)
+    return "▰" * n + "▱" * (10 - n)
+
+
+def pages(i, member, score, medals, coins):
+    data = i.client.get_cog("Ranks").data
+    gid = i.guild_id
+    now = today()
+
+    def period(key, anchor):
+        rows = data.scores(gid, key, anchor)
+        return next((s for s in rows if s.user == member.id), Score(member.id)), rows
+
+    week, _ = period("week", now)
+    previous, _ = period("week", now - timedelta(days=7))
+    month, rows = period("month", now)
+    result = []
+
+    def page(label, color):
+        card = discord.Embed(title=label, color=color, url=f"https://discord.com/users/{member.id}")
+        card.set_author(name=member.display_name, icon_url=member.display_avatar.url)
+        card.set_footer(text="Hasan Basri   ·   " + now.strftime("%d.%m.%Y"))
+        result.append(card)
+        return card
+
+    stats = page("Aktivite  /  Haftalık karşılaştırma", 0x62DFCB)
+    for label, key, fmt in (
+        ("XP", "xp", str),
+        ("Puanlı mesaj", "messages", str),
+        ("Ses", "seconds", duration),
+    ):
+        a, b = getattr(week, key), getattr(previous, key)
+        stats.add_field(name=label, value=f"**{fmt(a)}**\nGeçen hafta · {fmt(b)}")
+    stats.description = f"Pazartesiden bugüne **{week.days} aktif gün** · Önceki haftanın toplamına göre **{week.xp - previous.xp:+} XP**"
+    daily = {
+        d: m * 10 + adjust + sec // 30
+        for d, m, sec, adjust in data.db.execute(
+            "SELECT day,messages,seconds,adjustment FROM rank_daily WHERE guild=? AND user=? AND day BETWEEN ? AND ?",
+            (gid, member.id, str(now - timedelta(days=6)), str(now)),
+        )
+    }
+    peak = max([1, *daily.values()])
+    lines = []
+    for n in reversed(range(7)):
+        d = now - timedelta(days=n)
+        xp = daily.get(str(d), 0)
+        lines.append(f"{d:%d.%m}  {meter(xp, peak)}  {xp:>5} XP")
+    stats.add_field(name="Son yedi gün", value="```\n" + "\n".join(lines) + "\n```", inline=False)
+    awards = page("Başarı koleksiyonu", 0xFFC56D)
+    awards.description = "  ·  ".join(medals) or "Henüz rozet yok."
+    for name, n, goal in (
+        ("Acemi", score.messages, 100),
+        ("Geveze", score.messages, 1000),
+        ("Mikrofon ustası", score.seconds // 3600, 100),
+        ("Daimi üye", score.days, 30),
+    ):
+        awards.add_field(
+            name=("🏅 " if n >= goal else "🔒 ") + name,
+            value=f"{meter(n, goal)}  {min(n, goal)}/{goal}",
+            inline=False,
+        )
+    season = page("Aylık sezon  /  " + now.strftime("%m.%Y"), 0xB59BFF)
+    first, end = bounds("month", now)
+    season.description = f"**{month.xp} XP**   ·   Sıra **{placement(rows, month)}**   ·   {month.days} aktif gün\nYeni sezon {end:%d.%m.%Y} tarihinde başlar. Kalıcı XP korunur."
+    for label, board in (
+        ("Bu ay", rows),
+        ("Geçen ay", data.scores(gid, "month", first - timedelta(days=1))),
+    ):
+        top = sorted((s for s in board if s.xp), key=lambda s: -s.xp)[:3]
+        season.add_field(
+            name=label,
+            value="\n".join(
+                f"{place} <@{s.user}>   ·   **{s.xp} XP**" for place, s in zip("🥇🥈🥉", top)
+            )
+            or "Henüz katılım yok.",
+            inline=False,
+        )
+    history = data.db.execute(
+        "SELECT month,place,xp FROM podium WHERE guild=? AND user=? ORDER BY month DESC LIMIT 6",
+        (gid, member.id),
+    ).fetchall()
+    if history:
+        season.add_field(
+            name="Kürsü geçmişi",
+            value="\n".join(
+                f"{month}   ·   #{place}   ·   {xp} XP" for month, place, xp in history
+            ),
+            inline=False,
+        )
+    wallet = page("Basri Coin  /  Oyun karnesi", 0xFFD480)
+    played, won = i.client.store.db.execute(
+        "SELECT played,won FROM wallet WHERE guild=? AND user=?", (gid, member.id)
+    ).fetchone() or (0, 0)
+    wallet.description = f"🪙 **{coins:,} Basri Coin**".replace(",", ".")
+    for label, val in (
+        ("Oyun", played),
+        ("Galibiyet", won),
+        ("Kazanma", f"%{100 * won // played}" if played else "—"),
+    ):
+        wallet.add_field(name=label, value=str(val))
+    return result
+
+
+class ProfileView(discord.ui.View):
+    def __init__(self, i, member, card, extra):
+        super().__init__(timeout=300)
+        self.owner = i.user.id
+        self.add_item(
+            discord.ui.Button(
+                label="Avatarı aç", url=member.display_avatar.with_size(1024).url, row=1
+            )
+        )
+        self.add_item(discord.ui.Button(label="Discord profili", url=card.url, row=1))
+        if not extra:
+            return
+        self.cards = [card, *extra]
+        self.tabs = []
+        for idx, label in enumerate(["Profil", "Aktivite", "Rozetler", "Sezon", "Ekonomi"]):
+            button = discord.ui.Button(
+                label=label,
+                row=0,
+                style=discord.ButtonStyle.primary if not idx else discord.ButtonStyle.secondary,
+            )
+
+            async def select(interaction, index=idx):
+                for j, tab in enumerate(self.tabs):
+                    tab.style = (
+                        discord.ButtonStyle.primary if index == j else discord.ButtonStyle.secondary
+                    )
+                selected = self.cards[index].copy()
+                if self.cards[0].image.url:
+                    selected.set_image(url=self.cards[0].image.url)
+                await interaction.response.edit_message(
+                    embed=selected, view=self, allowed_mentions=discord.AllowedMentions.none()
+                )
+
+            button.callback = select
+            self.tabs.append(button)
+            self.add_item(button)
+
+    async def interaction_check(self, i):
+        return i.user.id == self.owner
+
+    async def on_error(self, i, exc, item):
+        await error(i, exc)

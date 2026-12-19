@@ -1,0 +1,90 @@
+"""Sunucuya özel banka, kozmetik ve aylık sezon kayıtları."""
+
+from datetime import timedelta
+
+from database.release import credit, record
+from database.store import Denied
+from services.ranking import bounds, today
+
+
+def install(db):
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,guild INTEGER,owner INTEGER,channel INTEGER,due INTEGER,body TEXT);
+    CREATE TABLE IF NOT EXISTS traffic(guild INTEGER,day TEXT,hour INTEGER,channel INTEGER,n INTEGER,PRIMARY KEY(guild,day,hour,channel));
+    CREATE TABLE IF NOT EXISTS health(guild INTEGER,stamp INTEGER,ping INTEGER,size INTEGER,members INTEGER,PRIMARY KEY(guild,stamp));
+    CREATE TABLE IF NOT EXISTS vault(guild INTEGER,user INTEGER,amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0),PRIMARY KEY(guild,user));
+    CREATE TABLE IF NOT EXISTS podium(guild INTEGER,month TEXT,place INTEGER,user INTEGER,xp INTEGER,PRIMARY KEY(guild,month,place));
+    CREATE TABLE IF NOT EXISTS lobby(guild INTEGER,message INTEGER PRIMARY KEY,channel INTEGER,host INTEGER,expires INTEGER,state TEXT,UNIQUE(guild,host));
+    CREATE TABLE IF NOT EXISTS audit_index(guild INTEGER,created INTEGER DEFAULT(unixepoch()),kind TEXT,actor INTEGER,channel INTEGER,message INTEGER PRIMARY KEY);
+    CREATE INDEX IF NOT EXISTS audit_recent ON audit_index(guild,created);
+    """)
+
+
+def funds(db, gid, uid):
+    return db.execute(
+        "SELECT coalesce((SELECT balance FROM wallet WHERE guild=? AND user=?),0),coalesce((SELECT amount FROM vault WHERE guild=? AND user=?),0)",
+        (gid, uid, gid, uid),
+    ).fetchone()
+
+
+def bank(db, gid, uid, amount, deposit):
+    if type(amount) is not int or not 1 <= amount <= 1000000:
+        raise Denied("1 ile 1.000.000 arasında tam sayı gir.")
+    with db:
+        db.execute("INSERT OR IGNORE INTO vault(guild,user) VALUES(?,?)", (gid, uid))
+        if deposit:
+            if not db.execute(
+                "UPDATE wallet SET balance=balance-? WHERE guild=? AND user=? AND balance>=?",
+                (amount, gid, uid, amount),
+            ).rowcount:
+                raise Denied("Cüzdan bakiyesi yetersiz.")
+            db.execute(
+                "UPDATE vault SET amount=amount+? WHERE guild=? AND user=?", (amount, gid, uid)
+            )
+            record(db, gid, uid, -amount, "Bankaya yatırma")
+        else:
+            if not db.execute(
+                "UPDATE vault SET amount=amount-? WHERE guild=? AND user=? AND amount>=?",
+                (amount, gid, uid, amount),
+            ).rowcount:
+                raise Denied("Bankadaki bakiye yetersiz.")
+            credit(db, gid, uid, amount, "Bankadan çekme")
+    return funds(db, gid, uid)
+
+
+def prices(day):
+    items = {"kutup": 50, "lav": 75, "galaksi": 100}
+    sale = list(items)[day.toordinal() % 3]
+    items[sale] = items[sale] * 4 // 5
+    return items, sale
+
+
+def gift(db, gid, uid, target, item, cost):
+    if target == uid or item not in prices(today())[0] or cost != prices(today())[0][item]:
+        raise Denied("Alıcıyı ve güncel fiyatı kontrol et.")
+    with db:
+        if not db.execute(
+            "INSERT OR IGNORE INTO inventory VALUES(?,?,?)", (gid, target, item)
+        ).rowcount:
+            raise Denied("Bu tema alıcıda zaten var.")
+        if not db.execute(
+            "UPDATE wallet SET balance=balance-? WHERE guild=? AND user=? AND balance>=?",
+            (cost, gid, uid, cost),
+        ).rowcount:
+            raise Denied("Yeterli Basri Coin yok.")
+        record(db, gid, uid, -cost, "Hediye • " + item)
+
+
+def close_month(data, gid, anchor):
+    db = data.db
+    first, _ = bounds("month", anchor)
+    last = first - timedelta(days=1)
+    key = last.strftime("%Y-%m")
+    if db.execute("SELECT 1 FROM podium WHERE guild=? AND month=?", (gid, key)).fetchone():
+        return
+    leaders = sorted(
+        (s for s in data.scores(gid, "month", last) if s.xp > 0), key=lambda s: (-s.xp, s.user)
+    )[:3]
+    with db:
+        for place, s in enumerate(leaders, 1):
+            db.execute("INSERT INTO podium VALUES(?,?,?,?,?)", (gid, key, place, s.user, s.xp))
