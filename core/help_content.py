@@ -11,7 +11,7 @@ TOPICS = {
         "sunucubilgi",
         "kullanıcıbilgi",
     ],
-    "Sohbet ve etkinlik": ["hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
+    "Sohbet ve etkinlik": ["topluluk", "hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
     "Sunucu ayarları": ["webpanel", "komutayar", "kurulum", "ayarlar", "panel"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
@@ -38,6 +38,10 @@ TOPICS = {
 }
 
 GUIDE = {
+    "topluluk": (
+        "işlem:öneri metin:Oyun gecesi yapalım",
+        "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.",
+    ),
     "arena": (
         "tür:düello rakip:@Deniz",
         "Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir.",

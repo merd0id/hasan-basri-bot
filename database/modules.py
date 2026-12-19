@@ -12,6 +12,8 @@ from database.store import Denied
 def install(db):
     rewards.install(db)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS votes(guild INTEGER,channel INTEGER,message INTEGER,user INTEGER,
+      kind TEXT,value INTEGER,created INTEGER DEFAULT(unixepoch()),PRIMARY KEY(guild,channel,message,user,kind));
     CREATE TABLE IF NOT EXISTS arena(guild INTEGER,season TEXT,user INTEGER,points INTEGER,PRIMARY KEY(guild,season,user));
     CREATE TABLE IF NOT EXISTS module_versions(name TEXT PRIMARY KEY, version INTEGER);
     CREATE TABLE IF NOT EXISTS giveaways(

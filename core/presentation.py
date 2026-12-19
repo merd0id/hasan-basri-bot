@@ -8,7 +8,7 @@ GROUPS = {
         "🎮",
         "Topluluk",
         0x16B8A6,
-        "arena oyuncuara oylama odapaneli destekpuan çalış market satınal envanter afk oda taglılar takvim rolbilgi destek davetler bakiye günlük transfer zenginler oyun hamle doğumgünü rol odadavet hatırlat görev hesap qr kur",
+        "topluluk arena oyuncuara oylama odapaneli destekpuan çalış market satınal envanter afk oda taglılar takvim rolbilgi destek davetler bakiye günlük transfer zenginler oyun hamle doğumgünü rol odadavet hatırlat görev hesap qr kur",
     ),
     "rank": (
         "🏆",
@@ -31,6 +31,7 @@ GROUPS = {
     ),
 }
 ICONS = {
+    "topluluk": "⭐",
     "arena": "🏆",
     "kur": "📊",
     "qr": "🔳",

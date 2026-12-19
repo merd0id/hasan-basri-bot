@@ -10,6 +10,7 @@ from cogs.admin import Admin
 from cogs.arcade import Arcade
 from cogs.arena import Arena
 from cogs.automation import Automation
+from cogs.board import Board
 from cogs.community import Community
 from cogs.controls import Controls
 from cogs.dashboard import Dashboard
@@ -52,6 +53,7 @@ class Bot(commands.Bot):
             Events(self),
             Arcade(),
             Arena(),
+            Board(self),
             Safety(self),
             Automation(self),
             Controls(),

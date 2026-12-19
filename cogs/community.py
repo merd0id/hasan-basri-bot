@@ -210,12 +210,15 @@ class Community(commands.Cog):
     async def event(
         self, interaction, title: ac.Range[str, 1, 80], minutes: ac.Range[int, 1, 43200]
     ):
+        from datetime import UTC, datetime
+
+        from cogs.board import Ballot
+
         access(interaction)
-        await interaction.response.send_message(
-            embed=command_card(
-                interaction, title, f"Başlangıç • <t:{int(time.time()) + minutes * 60}:F>"
-            )
-        )
+        start = int(time.time()) + minutes * 60
+        card = command_card(interaction, title, f"Başlangıç • <t:{start}:F> (<t:{start}:R>)")
+        card.timestamp = datetime.fromtimestamp(start, UTC)
+        await interaction.response.send_message(embed=card, view=Ballot(True))
 
     @ac.command(
         name="doğumgünü",

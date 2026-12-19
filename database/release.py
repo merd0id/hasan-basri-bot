@@ -116,6 +116,7 @@ def prune(db):
         db.execute("DELETE FROM draw_archive WHERE created<unixepoch()-604800")
         db.execute("DELETE FROM support_history WHERE closed<unixepoch()-2592000")
         db.execute("DELETE FROM ledger WHERE created<unixepoch()-2592000")
+        db.execute("DELETE FROM votes WHERE created<unixepoch()-7776000")
         db.execute("DELETE FROM games WHERE expires<=unixepoch()")
         db.execute(
             "DELETE FROM preferences WHERE key GLOB 'ticket_cooldown:*' AND CAST(value AS INTEGER)<unixepoch()"
