@@ -20,6 +20,7 @@ from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
+from cogs.utilities import Utilities
 from cogs.welcome import Welcome
 from core.audit import audit_event
 from core.config import VERSION, settings
@@ -55,6 +56,7 @@ class Bot(commands.Bot):
             Welcome(self),
             Policy(),
             Dashboard(self),
+            Utilities(),
         ):
             await self.add_cog(module)
         decorate(self.tree)

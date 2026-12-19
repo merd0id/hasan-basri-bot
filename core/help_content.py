@@ -1,7 +1,16 @@
 """Konu sırası, örnek seçenekler ve kullanım ipuçları."""
 
 TOPICS = {
-    "İlk adımlar": ["yardım", "ping", "botbilgi", "sunucubilgi", "kullanıcıbilgi"],
+    "İlk adımlar": [
+        "kur",
+        "qr",
+        "hesap",
+        "yardım",
+        "ping",
+        "botbilgi",
+        "sunucubilgi",
+        "kullanıcıbilgi",
+    ],
     "Sohbet ve etkinlik": ["hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
     "Sunucu ayarları": ["webpanel", "komutayar", "kurulum", "ayarlar", "panel"],
@@ -29,6 +38,18 @@ TOPICS = {
 }
 
 GUIDE = {
+    "kur": (
+        "",
+        "USD, EUR, BTC ve altın onsu için günlük TL karşılığını gösterir. Kaynağın tarihini kontrol et.",
+    ),
+    "qr": (
+        "metin:Oyun gecesi",
+        "Kod botta üretilir. Özel bilgileri veya parolaları Discord’a yazma.",
+    ),
+    "hesap": (
+        "ifade:(50 + 25) * 3",
+        "Dört işlem, parantez, yüzde işaretiyle kalan ve çift yıldızla tam sayı üssü kullan.",
+    ),
     "webpanel": (
         "",
         "SSH tüneliyle yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
