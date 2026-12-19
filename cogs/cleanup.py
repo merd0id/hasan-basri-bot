@@ -64,6 +64,13 @@ def verify(i):
         )
 
 
+def bulk_cutoff():
+    """Discord’un iki haftalık sınırına yakın mesajları tekli silmeye ayır."""
+    return discord.utils.time_snowflake(
+        discord.utils.utcnow() - timedelta(days=13, hours=23, minutes=58)
+    )
+
+
 class ScopeMenu(discord.ui.View):
     def __init__(self, admin, owner):
         """Temizliği başlatan kurucunun kapsam seçeneklerini hazırla."""
@@ -156,6 +163,10 @@ class Cleanup:
         self.view = None
         self.last = 0
         self.started = time.monotonic()
+        self.scan_time = self.confirm_time = self.delete_time = 0.0
+        self.deleting = None
+        self.old = self.bulk = self.individual = 0
+        self.pin_revision = 0
 
     def card(self, title):
         """Kapsam ve ilerleme bilgilerini karta yerleştir."""
@@ -195,9 +206,38 @@ class Cleanup:
                 value="Silinen mesajlar geri alınamaz. Sabitlenenler ve yeni mesajlar korunur.",
                 inline=False,
             )
-        e.set_footer(
-            text=f"{int(time.monotonic() - self.started)} sn  ·  Uzun işlemlerde /temizle ile durumu aç."
-        )
+        if self.phase in ("review", "confirm") and self.count:
+            recent = self.count - self.old
+            single = self.old + int(recent == 1)
+            e.add_field(
+                name="Tahmini silme yöntemi",
+                value=f"Toplu {self.count - single}  ·  Tek tek {single}"
+                + (
+                    "\nEski mesajlar Discord sınırları nedeniyle uzun sürebilir."
+                    if self.old
+                    else ""
+                ),
+                inline=False,
+            )
+        if self.deleting is not None:
+            elapsed = (
+                self.delete_time
+                if self.phase in ("done", "error")
+                else time.monotonic() - self.deleting
+            )
+            info = f"Toplu {self.bulk}  ·  Tek tek {self.individual}"
+            done = self.deleted + self.missing + self.skipped - (self.scanned - self.count)
+            # Toplu silme hızından eski iletilere süre tahmini çıkarmak yanıltıcıdır.
+            if self.phase == "delete" and self.individual >= 3 and done < self.count:
+                remaining = round(
+                    (time.monotonic() - self.single_started) * (self.count - done) / self.individual
+                )
+                info += f"  ·  Yaklaşık {remaining // 60} dk {remaining % 60} sn kaldı"
+            e.add_field(name="Silme yöntemi", value=info, inline=False)
+            footer = f"Tarama {self.scan_time:.1f} sn  ·  Onay {self.confirm_time:.1f} sn  ·  Silme {elapsed:.1f} sn"
+        else:
+            footer = f"{int(time.monotonic() - self.started)} sn  ·  Durumu açmak için /temizle"
+        e.set_footer(text=footer)
         return e
 
     async def show(self, title, *, buttons=True):
@@ -220,6 +260,7 @@ class Cleanup:
 
     async def scan(self, ids):
         """Seçim anındaki geçmişi tara ve sabit mesajları koru."""
+        cutoff = bulk_cutoff()
         async for m in self.origin.channel.history(
             limit=self.limit, before=self.end, after=self.start, oldest_first=False
         ):
@@ -231,6 +272,7 @@ class Cleanup:
             else:
                 ids.write(m.id.to_bytes(8, "little"))
                 self.count += 1
+                self.old += int(m.id <= cutoff)
             await self.progress()
 
     async def ask(self, phase, title):
@@ -251,30 +293,43 @@ class Cleanup:
         while not self.cancelled and (chunk := ids.read(800)):
             # Discord toplu silmede eski mesajları kabul etmez. Sınırda güvenlik payı bırak.
             keys = [int.from_bytes(chunk[j : j + 8], "little") for j in range(0, len(chunk), 8)]
-            cutoff = discord.utils.time_snowflake(
-                discord.utils.utcnow() - timedelta(days=14) + timedelta(minutes=2)
-            )
-            if keys[0] > cutoff:
-                pins = {p.id async for p in ch.pins(limit=None)}
-                recent = [discord.Object(id=k) for k in keys if k > cutoff and k not in pins]
-                self.skipped += sum(k > cutoff and k in pins for k in keys)
-                if recent:
-                    verify(self.origin)
-                    if self.cancelled:
-                        return
-                    if len(recent) > 1:
-                        self.track(recent)
-                        await ch.delete_messages(recent, reason=f"/temizle • {self.origin.user.id}")
-                        self.deleted += len(recent)
-                    else:
-                        await self.single(recent[0].id)
-                    await self.progress()
-            for key in keys:
+            pins = await self.read_pins()
+            cutoff = bulk_cutoff()
+            recent = [discord.Object(id=k) for k in keys if k > cutoff and k not in pins]
+            self.skipped += sum(k > cutoff and k in pins for k in keys)
+            if len(recent) > 1:
+                verify(self.origin)
                 if self.cancelled:
                     return
-                if key <= cutoff:
+                self.track(recent)
+                await ch.delete_messages(recent, reason=f"/temizle • {self.origin.user.id}")
+                self.bulk += len(recent)
+                self.deleted += len(recent)
+                await self.progress()
+            singles = [k for k in keys if k <= cutoff]
+            if len(recent) == 1:
+                singles.insert(0, recent[0].id)
+            for key in singles:
+                if self.cancelled:
+                    return
+                # Sabitleme değiştiğinde veya uzun bir API beklemesinden sonra listeyi yenile.
+                if self.pin_revision != self.pins_read or time.monotonic() >= self.refresh_at:
+                    pins = await self.read_pins()
+                if key in pins:
+                    self.skipped += 1
+                else:
                     await self.single(key)
-                    await self.progress()
+                await self.progress()
+
+    async def read_pins(self):
+        """Tarama sonrası sabitlenenleri koru. Okuma başarısızsa silmeye devam etme."""
+        while True:
+            revision = self.pin_revision
+            pins = {p.id async for p in self.origin.channel.pins(limit=None)}
+            if self.cancelled or revision == self.pin_revision:
+                self.pins_read = revision
+                self.refresh_at = time.monotonic() + 5
+                return pins
 
     def track(self, messages):
         # Tek tek silinen eski mesajlar için yüzlerce ayrı kart yerine sonuç kaydı gönder.
@@ -286,15 +341,16 @@ class Cleanup:
     async def single(self, key):
         """Bir mesajı tek başına sil."""
         try:
-            m = await self.origin.channel.fetch_message(key)
-            if m.pinned or not m.type.is_deletable():
-                self.skipped += 1
-                return
+            # Türü taramada doğruladık. Kimlikten silmek ayrı bir GET gerektirmez.
+            m = self.origin.channel.get_partial_message(key)
             verify(self.origin)
             if self.cancelled:
                 return
             self.track([m])
+            if not self.individual:
+                self.single_started = time.monotonic()
             await m.delete()
+            self.individual += 1
             self.deleted += 1
         except discord.NotFound as exc:
             if exc.code != 10008:
@@ -310,10 +366,14 @@ class Cleanup:
                 return await self.show(
                     "İptal edildi" if self.cancelled else "Silinecek mesaj yok", buttons=False
                 )
+            scanned = time.monotonic()
+            self.scan_time = scanned - self.started
             if not await self.ask("review", "Kapsamı kontrol et") or not await self.ask(
                 "confirm", f"{self.count} mesaj silinsin mi?"
             ):
                 return await self.show("İptal edildi · Mesaj silinmedi", buttons=False)
+            self.deleting = time.monotonic()
+            self.confirm_time = self.deleting - scanned
             self.phase = "delete"
             title = "İşlem yarıda kaldı"
             try:
@@ -322,6 +382,7 @@ class Cleanup:
                 title = "Durduruldu" if self.cancelled else "Temizlik tamamlandı"
                 self.phase = "done"
             finally:
+                self.delete_time = time.monotonic() - self.deleting
                 if self.phase == "delete":
                     self.phase = "error"
                 await audit_event(

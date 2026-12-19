@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.3.0"
+version: "3.3.1"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.3.0 · 100 komut · 25 konu
+v3.3.1 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.3.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.3.1 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -749,7 +749,7 @@ Alanlar · `saniye*`
 
 Önizlemede kanalı ve aday sayısını kontrol et. Son 5 seçilirse beş ileti incelenir. Sabitlenenlerin yerine daha eski iletiler alınmaz. Kapsam seçildikten sonra gelen mesajlar korunur. Her onay için 90 saniyen var. Silme kalıcıdır.
 
-Eski mesajlar tek tek silindiği için işlem uzayabilir. Aynı kanalda tekrar /temizle yazarak durumu aç. Durdur düğmesi devam eden isteğin ardından işlemi keser. Önceki silmeleri geri almaz.
+Önizleme toplu ve tekli silme sayılarını tahmin eder. İki haftalık sınıra yakın ve daha eski iletiler tek tek silinir. Sabitleme olayları gecikebileceğinden işlem sırasında mesaj sabitleme. Sonuç kartında tarama, onay ve silme süreleri ayrıdır. Aynı kanalda tekrar /temizle yazarak durumu aç. Durdur düğmesi devam eden isteğin ardından işlemi keser. Önceki silmeleri geri almaz.
 
 ### Koruma ve acil durum
 

@@ -144,6 +144,12 @@ class Admin(commands.Cog):
         self.cleanups = {}
         self.recent_deletions = {}
 
+    @commands.Cog.listener()
+    async def on_guild_channel_pins_update(self, channel, last_pin):
+        """Temizlik sırasında sabitlenen mesajları bir sonraki istekte yeniden denetle."""
+        if job := self.cleanups.get(channel.id):
+            job.pin_revision += 1
+
     def track_deleted(self, messages):
         """Yakın zamanda silinen mesajları yinelenen logları ayırt etmek için izle."""
         now = time.monotonic()

@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v3.3.1
+
+- `/temizle` eski mesajları kimlikleriyle siler. Sabitlenenler liste üzerinden kontrol edilir ve sabitleme olayı geldiğinde liste yenilenir.
+- Önizlemede toplu ve tekli işlem sayıları, ilerlemede tekli silme tahmini, sonuçta ayrı tarama, onay ve silme süreleri gösterilir.
+
 ## v3.3.0
 
 - Bot koduna Türkçe işlev açıklamaları, web paneline bakım notları eklendi.

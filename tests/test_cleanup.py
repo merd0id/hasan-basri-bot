@@ -72,6 +72,7 @@ def history(i, ages):
             if m.pinned:
                 yield m
 
+    i.channel.get_partial_message.side_effect = {m.id: m for m in messages}.__getitem__
     i.channel.history = rows
     i.channel.pins = pins
     i.channel.fetch_message = AsyncMock(
@@ -155,3 +156,60 @@ def test_stop_partial(context):
     asyncio.run(job.run())
     assert job.deleted == 1
     messages[1].delete.assert_not_called()
+
+
+@pytest.mark.parametrize("age,bulk,single", [(1, 83, 0), (21, 0, 83)])
+def test_cleanup_83_without_message_reads(context, age, bulk, single):
+    _, i = context
+    history(i, [age] * 83)
+    pins = i.channel.pins
+    i.channel.pins = Mock(side_effect=pins)
+    job = Cleanup(i, "all")
+    job.ask = AsyncMock(return_value=True)
+    asyncio.run(job.run())
+    assert job.deleted == 83 and (job.bulk, job.individual) == (bulk, single)
+    assert i.channel.delete_messages.await_count == int(bool(bulk))
+    assert i.channel.get_partial_message.call_count == single
+    assert i.channel.pins.call_count == 1
+    i.channel.fetch_message.assert_not_called()
+    footer = job.card("Bitti").footer.text
+    assert all(name in footer for name in ("Tarama", "Onay", "Silme"))
+
+
+def test_pin_update_during_old_deletes(context):
+    admin, i = context
+    messages = history(i, [20, 21, 22])
+    job = admin.cleanups[i.channel_id] = Cleanup(i, "all")
+    job.ask = AsyncMock(return_value=True)
+
+    async def pin_next():
+        messages[1].pinned = True
+        await admin.on_guild_channel_pins_update(i.channel, None)
+
+    messages[0].delete.side_effect = pin_next
+    asyncio.run(job.run())
+    assert job.deleted == 2 and job.skipped == 1
+    messages[1].delete.assert_not_called()
+
+
+def test_missing_old_message_does_not_abort(context):
+    _, i = context
+    messages = history(i, [17, 18])
+    messages[0].delete.side_effect = discord.NotFound(
+        Obj(status=404, reason="Not Found"), {"code": 10008, "message": "Unknown Message"}
+    )
+    job = Cleanup(i, "all")
+    job.ask = AsyncMock(return_value=True)
+    asyncio.run(job.run())
+    assert job.missing == job.deleted == 1
+
+
+def test_pins_failure_stops_before_deletion(context):
+    _, i = context
+    messages = history(i, [20, 21])
+    i.channel.pins = Mock(side_effect=Denied("Sabitler okunamadı"))
+    job = Cleanup(i, "all")
+    job.ask = AsyncMock(return_value=True)
+    with pytest.raises(Denied):
+        asyncio.run(job.run())
+    assert job.phase == "error" and not any(m.delete.called for m in messages)

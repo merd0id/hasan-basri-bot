@@ -22,7 +22,7 @@
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
 
-## v3.3.0 • Geliştirici rehberi
+## v3.3.1 • Geliştirici rehberi
 
 [İlk değişikliğini yap](docs/gelistirme.md) · [Mimari şemayı incele](docs/mimari.md) · [SQLite tablolarını bul](docs/veri.md)
 
