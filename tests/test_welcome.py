@@ -1,5 +1,6 @@
 import asyncio
 import json
+import time
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, Mock
 
@@ -52,15 +53,41 @@ def test_join_skips_bots_and_emergency():
         member = Obj(bot=True, guild=guild, send=AsyncMock(), mention="<@2>", id=2)
         cog = Welcome(Obj(store=store, allowed={1}))
         store.put(1, "greet", json.dumps([1, "{üye} {sunucu}", True]))
-        await cog.on_member_join(member)
+        await cog.welcome_member(member)
         member.bot = False
         store.put(1, "emergency", 1)
-        await cog.on_member_join(member)
+        await cog.welcome_member(member)
         channel.send.assert_not_awaited()
         store.put(1, "emergency", None)
-        await cog.on_member_join(member)
+        await cog.welcome_member(member)
         assert channel.send.await_args.args[0] == "<@2> guild"
         member.send.assert_awaited_once()
+        store.db.close()
+
+    asyncio.run(run())
+
+
+def test_raid_stops_welcome_before_join_role(monkeypatch):
+    import discord
+
+    from cogs.guard import Guard
+
+    async def run():
+        store = Store(":memory:")
+        store.put(1, "raid", "[2,30,true]")
+        store.put(1, "join_role", 27)
+        guild = Obj(id=1, name="test", get_role=Mock())
+        member = Obj(
+            id=3, guild=guild, bot=False, mention="<@3>", created_at=discord.utils.utcnow()
+        )
+        bot = Obj(store=store, allowed={1})
+        bot.get_cog = Mock(return_value=Welcome(bot))
+        cog = Guard(bot)
+        cog.joins[1].append(time.monotonic())
+        monkeypatch.setattr("cogs.guard.audit_event", AsyncMock())
+        await cog.on_member_join(member)
+        assert store.get(1, "emergency") == "1"
+        guild.get_role.assert_not_called()
         store.db.close()
 
     asyncio.run(run())

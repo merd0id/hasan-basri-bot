@@ -13,6 +13,7 @@
 </p>
 
 <p align="center">
+  <a href="docs/v1.5.md">v1.5.0 ve web paneli</a> ·
   <a href="#kurulum">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -21,6 +22,12 @@
 </p>
 
 ---
+
+## v1.5.0 • Sunucu yönetimi
+
+Sunucu sahibiysen `/webpanel` ile tek kullanımlık giriş kodu al. Başvuru ve destek yoğunluğunu gör, sohbet korumasını ve ek özellikleri yönet. VPS bağlantısı için [SSH tüneli ve panel rehberini](docs/v1.5.md) kullan.
+
+[![Hasan Basri yönetim paneli, örnek sunucu verileri](docs/assets/yonetim-paneli.png)](docs/v1.5.md)
 
 ## Bot sunucunda zaten varsa
 

@@ -1,5 +1,28 @@
 # Sürüm geçmişi
 
+## v1.5.0
+
+- 98 slash komutu ve 25 yardım konusu. [Uygulamalı geçiş rehberi](docs/v1.5.md).
+- Yerel kurucu paneli, tek kullanımlık giriş, sunucu özeti, modül ve koruma ayarları.
+- Hesap makinesi, QR kartı ve kaynak tarihli günlük kur özeti.
+
+## v1.4.0
+
+- Komut bazında ek rol ve kanal denetimi, ayarlanabilir toplu giriş eşiği ve acil durum.
+- Onaylı takma ad düzenleme ve ses kanalı yönetimi.
+
+## v1.3.0
+
+- XOX, Sudoku, 10×10 mayın tarlası, iki zarın toplamı, para animasyonu ve günlük görev.
+
+## v1.2.0
+
+- Özel kart renkleri ve 7 veya 30 günlük kişisel ve sunucu aktivite grafikleri.
+
+## v1.1.0
+
+- Profil ve avatar görünümü, sayfalı sıralama, karşılama mesajları, otomatik kozmetik rol ve kalıcı hatırlatıcılar.
+
 ## v1.0.1
 
 - Aktif ve toplam insan üye sayısını aynı ses kanalında gösteren beş dakikalık sayaç eklendi.

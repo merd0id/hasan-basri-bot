@@ -1,4 +1,6 @@
-# Hasan Basri Bot 1.0.0 • Topluluk rehberi
+# Hasan Basri Bot 1.5.0 • Topluluk rehberi
+
+[Web paneli, yeni komutlar ve kullanım örnekleri](docs/v1.5.md)
 
 Kurucu önce `/kurulum` ile moderatör ve üye rollerini seçer. `/panel` yalnızca
 kurucuya görünür. Kategori seçimi komutları, hızlı işlemleri ve ek özellik
@@ -14,7 +16,7 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 
 | Sistem | Kurulum ve kullanım |
 |---|---|
-| Seviye | `/xpayar` ile yeni mesajların puanını (1–100), muaf rolü ve seviye duyurusunu birlikte ayarla. Şablonda {üye} ve {seviye} kullanılabilir. `/seviyeödül` ile seviye, mesaj sayısı, ses dakikası veya boost (eşik 1) için ayrı kozmetik roller seç. `/kart` dört tema sunar. |
+| Seviye | `/xpayar` ile yeni mesajların puanını (1–100), muaf rolü ve seviye duyurusunu birlikte ayarla. Şablonda {üye} ve {seviye} kullanılabilir. `/seviyeödül` ile seviye, mesaj sayısı, ses dakikası veya boost (eşik 1) için ayrı kozmetik roller seç. `/kart` yedi tema ve üç özel renk alanı sunar. |
 | Çekiliş | Panelden form aç veya `/çekiliş` ile ödül, dakika, kazanan sayısı, limit, rol ve XP gir. `/çekilişyönet` ile listele, mesaj kimliğinden katılımcıları incele, düzenle, bitir veya iptal et. Yeni şartlar sonraki katılımlara uygulanır. Kazananlı çekilişlerde yeniden çekim için aday kimlikleri yedi gün saklanır. |
 | Kayıt | `/kayıtpaneli` ve `/kayıtlar` mevcut akışı yönetir. `/kayıtraporu` onay sayısına göre yetkilileri sıralar. Üye seçildiğinde son 15 başvuruyu gösterir. |
 | Özel oda | Panelden giriş kanalını belirle. Onaylı üye giriş kanalına bağlanınca özel oda açılır. `/oda` ile isim, limit ve sahiplik, `/odadavet` ile erişim yönetilir. |

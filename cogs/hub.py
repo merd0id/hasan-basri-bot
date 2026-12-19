@@ -10,9 +10,17 @@ from core.ui import confirm, reply
 from database.store import Denied
 
 MODULES = {
-    "rank": ("🏆", "Seviye", "/puanayar /xpayar /seviyeödül /kart /seviye /sıralama /enler"),
+    "rank": (
+        "🏆",
+        "Seviye",
+        "/grafik /puanayar /xpayar /seviyeödül /kart /seviye /sıralama /enler",
+    ),
     "draw": ("🎉", "Çekiliş", "/çekiliş /çekilişyönet /çekilişşart"),
-    "registration": ("📝", "Kayıt", "/kayıtkur /kayıtpaneli /kayıtlar /kayıtraporu /onayla"),
+    "registration": (
+        "📝",
+        "Kayıt",
+        "/karşılama /kayıtkur /kayıtpaneli /kayıtlar /kayıtraporu /onayla",
+    ),
     "room": ("🎧", "Özel oda", "/ayarlar /odakur /odapaneli /oda /odadavet"),
     "invites": ("🔗", "Davet", "/davetler /davetayar /davetödül"),
     "log": ("📜", "Günlükler", "/ayarlar • Tür seçerek hedef kanalı ve test mesajını ayarla."),
@@ -22,14 +30,18 @@ MODULES = {
         "/destekkur /destekrol /destekayar /destekpuan /destekraporu /destek /talep",
     ),
     "counter": ("📊", "Sayaçlar", "/sayaç /istatistik"),
-    "roles": ("🎭", "Roller", "/roltanımla /rolpaneli /rolyönet /rolbilgi"),
+    "roles": ("🎭", "Roller", "/otorol /roltanımla /rolpaneli /rolyönet /rolbilgi"),
     "birthday": ("🎂", "Doğum günü", "/kutlama /doğumgünü /takvim"),
-    "guard": ("🛡️", "Koruma", "/ayarlar /filtre /korumaayar /güvenlik /acildurum"),
+    "guard": (
+        "🛡️",
+        "Koruma",
+        "/baskın /komutayar /ayarlar /filtre /korumaayar /güvenlik /acildurum",
+    ),
     "tag": ("🏷️", "Tag", "/tag /taglılar"),
     "games": (
         "🎮",
         "Ekonomi ve oyunlar",
-        "/bakiye /günlük /çalış /market /satınal /envanter /transfer /oyun /hamle /zenginler",
+        "/görev /bakiye /günlük /çalış /market /satınal /envanter /transfer /oyun /hamle /zenginler",
     ),
 }
 # Switches control new features only. Existing subsystems retain their own settings.

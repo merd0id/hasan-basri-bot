@@ -116,7 +116,6 @@ class Guard(commands.Cog):
         guild = member.guild
         if guild.id not in self.bot.allowed:
             return
-        await audit_event(self.bot, guild, f"Katıldı • {member.mention} • {member.id}", "member")
         arrivals = self.joins[guild.id]
         store = self.bot.store
         limit, window, emergency = json.loads(store.get(guild.id, "raid", "[10,30,false]"))
@@ -129,10 +128,15 @@ class Guard(commands.Cog):
                 guild,
                 f"Toplu giriş • {window} saniyede {limit} katılım • {state} • /acildurum",
             )
+        await audit_event(self.bot, guild, f"Katıldı • {member.mention} • {member.id}", "member")
         if (discord.utils.utcnow() - member.created_at).days < 2:
             await audit_event(
                 self.bot, guild, f"Yeni hesap • {member.id} • Hesap yaşı iki günden az.", "member"
             )
+
+        welcome = self.bot.get_cog("Welcome")
+        if welcome:
+            await welcome.welcome_member(member)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):

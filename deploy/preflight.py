@@ -29,6 +29,10 @@ async def check(source):
                     "wallet",
                     "tickets",
                     "giveaways",
+                    "reminders",
+                    "ledger",
+                    "games",
+                    "inventory",
                 ):
                     if trial.execute(
                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)

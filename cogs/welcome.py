@@ -93,8 +93,7 @@ class Welcome(commands.Cog):
         self.store.put(g.id, "join_role", rol.id if rol else None)
         await reply(i, "Otomatik rol", rol.mention if rol else "Kapatıldı.")
 
-    @commands.Cog.listener()
-    async def on_member_join(self, member):
+    async def welcome_member(self, member):
         g = member.guild
         if member.bot or g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
             return
@@ -187,6 +186,12 @@ class Welcome(commands.Cog):
             if not self.db.execute("SELECT 1 FROM reminders WHERE id=?", (key,)).fetchone():
                 continue
             try:
+                if gid in self.bot.allowed and (not g or getattr(g, "unavailable", False)):
+                    with self.db:
+                        self.db.execute(
+                            "UPDATE reminders SET due=unixepoch()+60 WHERE id=?", (key,)
+                        )
+                    continue
                 if g and gid in self.bot.allowed:
                     member = g.get_member(uid) or await g.fetch_member(uid)
                     await member.send(
@@ -195,7 +200,9 @@ class Welcome(commands.Cog):
                     )
             except (discord.Forbidden, discord.NotFound):
                 pass
-            except discord.HTTPException:
+            except Exception as exc:
+                if not isinstance(exc, discord.HTTPException):
+                    log.exception("Hatırlatıcı görevi başarısız.")
                 if attempt < 2:
                     with self.db:
                         self.db.execute(
@@ -203,8 +210,5 @@ class Welcome(commands.Cog):
                             (key,),
                         )
                     continue
-            except Exception:
-                log.exception("Hatırlatıcı görevi başarısız.")
-                continue
             with self.db:
                 self.db.execute("DELETE FROM reminders WHERE id=?", (key,))
