@@ -341,6 +341,7 @@ class Automation(commands.Cog):
     @ac.command(name="kart", description="Seviye kartının renk temasını seçer.")
     @ac.describe(
         tema="Tema seçimi özel renkleri yeniden ayarlar",
+        çerçeve="Profil kartının kenar süslemesi",
         xp="XP rengi • #FFD580",
         çubuk="İlerleme çubuğu • #99FFCC",
         sıra="Sıralama rengi • #FFFFFF",
@@ -352,6 +353,7 @@ class Automation(commands.Cog):
         xp: str | None = None,
         çubuk: str | None = None,
         sıra: str | None = None,
+        çerçeve: Literal["yok", "altın", "buz", "neon"] | None = None,
     ):
         colors = {}
         for key, value in (("xp", xp), ("bar", çubuk), ("rank", sıra)):
@@ -371,7 +373,13 @@ class Automation(commands.Cog):
         self.bot.store.put(
             i.guild_id, f"palette:{i.user.id}", json.dumps(colors) if colors else None
         )
-        await reply(i, "Seviye kartı", f"{tema} • /seviye ile görüntüle.")
+        if çerçeve:
+            self.bot.store.put(i.guild_id, f"frame:{i.user.id}", çerçeve)
+        await reply(
+            i,
+            "Kart ayarları",
+            f"{tema} • /kullanıcıbilgi ile profilini, /seviye ile seviye kartını gör.",
+        )
 
     @ac.command(
         name="seviyeödül",

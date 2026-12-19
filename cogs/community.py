@@ -1,3 +1,4 @@
+import asyncio
 import time
 from datetime import date, timedelta
 
@@ -10,7 +11,9 @@ from core.help_panel import HelpView
 from core.permissions import access, safe_role
 from core.presentation import command_card
 from core.ui import reply
+from database.rewards import badges, series
 from database.store import Denied
+from services.cards import profile_card
 from services.ranking import Score, duration, level, placement
 
 
@@ -122,6 +125,13 @@ class Community(commands.Cog):
             card.add_field(name="Puanlı mesaj", value=str(score.messages))
             card.add_field(name="Ses süresi", value=duration(score.seconds))
             card.add_field(name="Aktif gün", value=str(score.days))
+            medals = badges(store.db, interaction.guild_id, member.id)
+            days, _ = series(store.db, interaction.guild_id, member.id)
+            card.add_field(
+                name=f"Ödül serisi • {days} gün",
+                value=" · ".join(medals) or "Henüz rozet yok",
+                inline=False,
+            )
         if status:
             card.add_field(
                 name="Uzakta",
@@ -130,6 +140,28 @@ class Community(commands.Cog):
             )
         view = discord.ui.View()
         view.add_item(discord.ui.Button(label="Avatarı aç", url=avatar.with_size(1024).url))
+        if not member.bot and interaction.app_permissions.attach_files:
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            try:
+                buf = await asyncio.to_thread(
+                    profile_card,
+                    member.display_name,
+                    score.xp,
+                    days,
+                    medals,
+                    store.get(interaction.guild_id, f"theme:{member.id}"),
+                    store.get(interaction.guild_id, f"frame:{member.id}"),
+                )
+                with discord.File(buf, filename="profil.png") as file:
+                    card.set_image(url="attachment://profil.png")
+                    await interaction.edit_original_response(
+                        embed=card, view=view, attachments=[file]
+                    )
+                return
+            except (OSError, discord.HTTPException):
+                card.set_image(url=None)
+                await interaction.edit_original_response(embed=card, view=view, attachments=[])
+                return
         await interaction.response.send_message(embed=card, view=view, ephemeral=True)
 
     @ac.command(name="afk", description="Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.")

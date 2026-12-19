@@ -28,3 +28,18 @@ def test_chest_once():
     assert "açtın" not in weekly(db, 2, 2, {"zar"})
     assert balance(db, 1, 2)[0] in (225, 250, 275)
     db.close()
+
+
+def test_profile_frames():
+    from PIL import Image
+
+    from services.cards import profile_card
+
+    data = [
+        profile_card("İ" * 32, 160, 7, ["Sadık", "İlk zafer"], "lav", f)
+        for f in ("buz", "altın", "neon", "yok")
+    ]
+    assert len({buf.getvalue() for buf in data}) == 4
+    for buf in data:
+        with Image.open(buf) as img:
+            assert img.size == (960, 340)

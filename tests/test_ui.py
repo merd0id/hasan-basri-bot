@@ -202,6 +202,7 @@ def test_profile_and_avatar(context):
             joined_at=None,
         )
         context.response = AsyncMock()
+        context.app_permissions = Obj(attach_files=False)
         await Community.user_info.callback(None, context)
         sent = context.response.send_message.await_args.kwargs
         assert sent["ephemeral"]
@@ -209,6 +210,7 @@ def test_profile_and_avatar(context):
         assert "0 XP" in sent["embed"].fields[2].value
         assert sent["embed"].fields[1].value == "Bilinmiyor"
         context.user.bot = True
+        context.app_permissions = Obj(attach_files=False)
         await Community.user_info.callback(None, context, context.user)
         assert len(context.response.send_message.await_args.kwargs["embed"].fields) == 2
 

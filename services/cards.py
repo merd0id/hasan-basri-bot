@@ -243,3 +243,51 @@ def activity_chart(days, values, label):
     image.save(buf, format="PNG")
     buf.seek(0)
     return buf
+
+
+def profile_card(name, xp, streak_days, medals, theme, frame):
+    """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur."""
+    accent = {
+        "kutup": "#94e8ff",
+        "lav": "#ff7959",
+        "galaksi": "#d7a2ff",
+        "orman": "#65e5b0",
+        "okyanus": "#48cfff",
+        "günbatımı": "#ffc670",
+    }.get(theme, LIME)
+    rgb = tuple(bytes.fromhex(accent[1:]))
+    image = Image.new("RGB", (960, 340), INK)
+    pen = ImageDraw.Draw(image)
+    for x in range(960):
+        pen.line(
+            (x, 0, x, 340), fill=tuple(12 + int(c * (0.08 + 0.28 * (x / 960) ** 2)) for c in rgb)
+        )
+    for r in range(110, 410, 32):
+        pen.ellipse(
+            (860 - r, -80 - r, 860 + r, -80 + r), outline=tuple(c // 3 for c in rgb), width=2
+        )
+    edge = {"altın": "#ffd077", "buz": "#bceaff", "neon": accent}.get(frame)
+    if edge:
+        pen.rounded_rectangle((9, 9, 950, 330), radius=28, outline=edge, width=5)
+        pen.rounded_rectangle((20, 20, 939, 319), radius=19, outline=edge)
+    pen.text((52, 40), "HASAN BASRİ    /    ÜYE PROFİLİ", font=font(20), fill=accent)
+    title = name[:32]
+    while title and pen.textlength(title, font=font(46)) > 820:
+        title = title[:-1]
+    pen.text((50, 83), title, font=font(46), fill=WHITE)
+    pen.text(
+        (52, 164),
+        f"Seviye {level(xp)}     /     {xp} XP     /     {streak_days} günlük seri",
+        font=font(26),
+        fill=WHITE,
+    )
+    x = 52
+    for label in medals or ["İlk zaferini kazan"]:
+        w = int(pen.textlength(label, font=font(20))) + 36
+        pen.rounded_rectangle((x, 236, x + w, 282), radius=22, fill=accent)
+        pen.text((x + 18, 245), label, font=font(20), fill=INK)
+        x += w + 12
+    buf = BytesIO()
+    image.save(buf, "PNG")
+    buf.seek(0)
+    return buf
