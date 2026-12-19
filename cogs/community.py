@@ -302,14 +302,14 @@ class Community(commands.Cog):
         )
 
     @ac.command(
-        name="roltanımla", description="Kurucu, üyelere sunulacak oyun veya renk rolünü seçer."
+        name="roltanımla", description="Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer."
     )
     @ac.rename(role="rol", enabled="etkin")
     @ac.describe(
         role="Özel kanal erişimi olmayan kozmetik rol", enabled="Üyeler bu rolü seçebilsin mi?"
     )
     async def allow_role(self, interaction, role: discord.Role, enabled: bool):
-        """Kurucu, üyelere sunulacak oyun veya renk rolünü seçer."""
+        """Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer."""
         guild, _, roles = access(interaction, True)
         if enabled:
             self.validate(guild, role, roles)
@@ -331,14 +331,19 @@ class Community(commands.Cog):
             raise Denied("Üye rolünün altında, ek izin taşımayan bir rol seç.")
 
     @ac.command(
-        name="rol", description="İzin verilen bir oyun veya renk rolünü alır ya da bırakır."
+        name="rol",
+        description="Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın.",
     )
     @ac.rename(role="rol")
-    @ac.describe(role="Seçilecek oyun veya renk rolü")
-    async def toggle(self, interaction, role: discord.Role):
-        """İzin verilen bir oyun veya renk rolünü alır ya da bırakır."""
+    @ac.describe(role="İsim rengi için boş bırak. Oyun rolünü almak veya bırakmak için seç.")
+    async def toggle(self, interaction, role: discord.Role | None = None):
+        """Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın."""
         store = public(interaction)
         roles = store.roles(interaction.guild_id)
+        if role is None:
+            from cogs.registration import show_palette
+
+            return await show_palette(interaction)
         if (
             not store.get(interaction.guild_id, f"role:{role.id}")
             or not roles

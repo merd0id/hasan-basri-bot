@@ -105,7 +105,9 @@ def search(topics, tree, query):
     for topic, entries in topics.items():
         found = []
         for name in entries:
-            if term == normalize(name):
+            if term == normalize(name) or (
+                name == "rol" and term in {"renk", "renkal", "isimrengi", "renkdegistir"}
+            ):
                 return {topic: [name]}
             if any(term in normalize(t) for t in (name, topic, summary(tree.get_command(name)))):
                 found.append(name)
@@ -148,9 +150,11 @@ class HelpView(discord.ui.View):
         self.original = i
         self.query = ""
         self.topics = visible_topics(i)
+        if not any("rol" in entries for entries in self.topics.values()):
+            self.remove_item(self.palette)
         self.topic = next(iter(self.topics))
-        self.menu = discord.ui.Select(placeholder="1 • Konu seç", row=0)
-        self.commands = discord.ui.Select(placeholder="2 • Komut seç", row=1)
+        self.menu = discord.ui.Select(placeholder="Konu seç", row=0)
+        self.commands = discord.ui.Select(placeholder="Kullanım örneği için komut seç", row=1)
         self.menu.callback = self.select_group
         self.commands.callback = self.select_command
         self.add_item(self.menu)
@@ -162,7 +166,10 @@ class HelpView(discord.ui.View):
         tree = i.client.tree
         self.menu.options = [
             discord.SelectOption(
-                label=t, description=f"{len(ns)} komut", emoji=ICONS[ns[0]], default=t == self.topic
+                label=t,
+                description=" · ".join("/" + n for n in ns)[:100],
+                emoji=ICONS[ns[0]],
+                default=t == self.topic,
             )
             for t, ns in self.topics.items()
         ]
@@ -181,7 +188,8 @@ class HelpView(discord.ui.View):
             lines = [f"{ICONS[n]} **/{n}**\n{summary(tree.get_command(n))}" for n in entries]
             embed = discord.Embed(
                 title=self.topic,
-                description="Örnek görmek için ikinci menüden komut seç.\n\n" + "\n\n".join(lines),
+                description="Komutu seçerek örneğini gör veya **Ara** ile bul.\n\n"
+                + "\n\n".join(lines),
                 color=color,
             )
         else:
@@ -201,7 +209,7 @@ class HelpView(discord.ui.View):
                 if hint and hint != "…":
                     detail += "\n" + hint
                 embed.add_field(name=f"{opt['name']} • {kind}", value=detail, inline=False)
-            embed.add_field(name="İpucu", value=tip, inline=False)
+            embed.add_field(name="💡 İpucu", value=tip, inline=False)
         self.back.disabled = not name
         self.home.disabled = not self.query and not name and self.topic == next(iter(self.topics))
         count = sum(map(len, self.topics.values()))
@@ -224,6 +232,12 @@ class HelpView(discord.ui.View):
     async def select_command(self, i):
         """Komutun ayrıntılarını göster."""
         await self.show(i, self.topic, self.commands.values[0])
+
+    @discord.ui.button(label="İsim rengi", emoji="🎨", row=3)
+    async def palette(self, i, button):
+        from cogs.registration import show_palette
+
+        await show_palette(i)
 
     @discord.ui.button(label="Ara", emoji="🔎", style=discord.ButtonStyle.primary, row=2)
     async def find(self, i, button):

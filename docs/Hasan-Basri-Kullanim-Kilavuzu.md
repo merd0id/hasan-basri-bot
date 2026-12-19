@@ -10,7 +10,7 @@ v4.3.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
-- [v3.0 ile başla](#v30-ile-başla)
+- [Hızlı başlangıç](#hızlı-başlangıç)
 
 - [Discord’da ilk adımlar](#discordda-ilk-adımlar)
 - [Sunucuyu hazırlama](#sunucuyu-hazırlama)
@@ -23,9 +23,9 @@ v4.3.0 · 100 komut · 25 konu
 - [Sorun giderme](#sorun-giderme)
 - [Komut dizini](#komut-dizini)
 
-## v3.0 ile başla
+## Hızlı başlangıç
 
-![Örnek profil kartı](assets/profile-v3.gif)
+![Örnek profil kartı](assets/profile-current.gif)
 
 ### Etiket ödülleri
 
@@ -160,7 +160,7 @@ Sunucu adını kontrol et. Oturum 15 dakika sürer. Sayfayı yenilemek yerine pa
 
 Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen başvuruları, açık destek taleplerini ve devam eden çekilişleri gösterir. Aşağıdaki görünüm örnek verilerle hazırlanmıştır.
 
-![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/panel-v3.png)
+![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/dashboard-1366.png)
 
 ### Beş panel bölümü
 
@@ -399,7 +399,7 @@ Dört işlem, parantez, yüzde işaretiyle kalan ve çift yıldızla tam sayı �
 
 `/yardım`
 
-Önce konuyu, ardından komutu seç. Aynı menülerden başka bir örneğe geçebilirsin.
+Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.
 
 #### /ping
 
@@ -501,11 +501,11 @@ Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
 
 #### /kayıt
 
-**Başvuru sahibi** · Üyelik başvurusu yap veya mevcut başvurunun durumunu öğren.
+**Başvuru sahibi** · Üyeliğe başvur, başvurunu takip et veya isim rengini değiştir.
 
 `/kayıt`
 
-Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /kayıt ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı komutla izle.
+Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /rol ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
 
 #### /kayıtlar
 
@@ -969,9 +969,9 @@ Alanlar · `rol*`
 
 #### /roltanımla
 
-**Sunucu sahibi** · Kurucu, üyelere sunulacak oyun veya renk rolünü seçer.
+**Sunucu sahibi** · Kurucu, üyelere sunulacak oyun veya topluluk rolünü seçer.
 
-`/roltanımla rol:@Mavi etkin:True`
+`/roltanımla rol:@Valorant etkin:True`
 
 Alanlar · `rol* · etkin*`
 
@@ -979,7 +979,7 @@ Seçilebilir listesinden kaldırmak için False kullan.
 
 #### /rolpaneli
 
-**Sunucu sahibi** · İzin verilen oyun ve renk rolleri için kalıcı seçim menüsü gönderir.
+**Sunucu sahibi** · İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir.
 
 `/rolpaneli`
 
@@ -987,13 +987,13 @@ Seçilebilir listesinden kaldırmak için False kullan.
 
 #### /rol
 
-**Onaylı üye** · İzin verilen bir oyun veya renk rolünü alır ya da bırakır.
+**Onaylı üye** · Boş bırakınca isim renklerini açar. Rol seçersen o rolü alır veya bırakırsın.
 
-`/rol rol:@Mavi`
+`/rol`
 
-Alanlar · `rol*`
+Alanlar · `rol` (isteğe bağlı)
 
-Aynı rolü yeniden seçersen bırakırsın.
+İsim rengi için /rol komutunu boş gönder veya /yardım → İsim rengi seçeneğini aç. Varsayılan ile renk tercihini kaldır. Oyun rolü için /rol rol:@Valorant yaz. Tekrar seçersen rolü bırakırsın.
 
 ### Rol dağıtımı ve tag
 

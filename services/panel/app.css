@@ -157,3 +157,5 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 #trends :nth-child(5),#trends :nth-child(6){color:#ffca82}
 #trends input,#trends output{grid-column:1/-1;width:100%;accent-color:#83e7c6}
 @media(max-width:760px){#trends{grid-template-columns:minmax(0,1fr)}#trends strong{grid-row:auto}}
+
+.guide-link{color:#c7baff;font-size:14px;text-decoration:none;white-space:nowrap}.guide-link:hover{text-decoration:underline}@media(max-width:480px){header #version{display:none}.guide-link{font-size:12px;margin-left:auto}}

@@ -1,0 +1,52 @@
+"""Yerel komut tanımlarından web rehberi ve örnek Discord kartlarını üret."""
+
+import asyncio
+import json
+from pathlib import Path
+
+from core.bot import create_bot
+from core.help_content import GUIDE, TOPICS
+from core.help_panel import summary
+from database.store import Store
+from services.cards import profile_card, wallet_card
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+async def main():
+    store = Store(":memory:")
+    bot = create_bot(store, {1})
+    await bot.load_modules()
+    entries = [
+        [name, topic, summary(bot.tree.get_command(name)), *GUIDE[name]]
+        for topic, names in TOPICS.items()
+        for name in names
+    ]
+    store.db.close()
+    script = ROOT / "services/site/site.js"
+    source = script.read_text(encoding="utf8")
+    start, end = source.split("// catalog:start")[0], source.split("// catalog:end")[1]
+    data = json.dumps(entries, ensure_ascii=False, indent=2)
+    script.write_text(
+        start + "// catalog:start\nconst guide = " + data + ";\n// catalog:end" + end,
+        encoding="utf8",
+    )
+    assets = ROOT / "docs/assets"
+    with profile_card(
+        "Hasan Basri",
+        287,
+        7,
+        ["İlk adım", "Takım", "Seri"],
+        "galaksi",
+        "neon",
+        12450,
+        (assets / "hasan-basri.png").read_bytes(),
+        True,
+    ) as image:
+        (assets / "profile-current.gif").write_bytes(image.read())
+    with wallet_card(12450, 126, 79) as image:
+        (assets / "basri-coin.png").write_bytes(image.read())
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

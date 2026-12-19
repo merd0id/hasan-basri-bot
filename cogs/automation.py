@@ -79,8 +79,15 @@ class Roles(View):
         """Kalıcı rol seçim menüsünü hazırla."""
         super().__init__(timeout=None)
 
+    @discord.ui.button(label="İsim rengi", emoji="🎨", custom_id="hb:roles:color", row=1)
+    async def color(self, i, button):
+        from cogs.registration import show_palette
+
+        module(i, "roles")
+        await show_palette(i)
+
     @discord.ui.select(
-        cls=discord.ui.RoleSelect, placeholder="Oyun veya renk rolünü seç", custom_id="hb:roles"
+        cls=discord.ui.RoleSelect, placeholder="Oyun veya topluluk rolü seç", custom_id="hb:roles"
     )
     async def pick(self, i, select):
         """Panelde hâlâ etkin olan rolü üyenin seçimine göre güncelle."""
@@ -145,10 +152,10 @@ class Automation(commands.Cog):
 
     @ac.command(
         name="rolpaneli",
-        description="İzin verilen oyun ve renk rolleri için kalıcı seçim menüsü gönderir.",
+        description="İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir.",
     )
     async def panel(self, i):
-        """İzin verilen oyun ve renk rolleri için kalıcı seçim menüsü gönderir."""
+        """İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir."""
         access(i, True)
         rows = module(i, "roles").db.execute(
             "SELECT key FROM preferences WHERE guild=? AND key LIKE 'role:%' AND value='1'",
@@ -158,7 +165,8 @@ class Automation(commands.Cog):
         if not names:
             raise Denied("Önce /roltanımla kullan.")
         await i.response.send_message(
-            "**Rol seçimi** • Tekrar seçerek bırak.\n" + " ".join(names[:60]),
+            "**Rol seçimi** • Aynı rolü tekrar seçerek bırak. İsim rengini 🎨 düğmesinden değiştir.\n"
+            + " ".join(names[:60]),
             view=Roles(),
             allowed_mentions=discord.AllowedMentions.none(),
         )

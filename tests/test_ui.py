@@ -1,4 +1,6 @@
 import asyncio
+import json
+from pathlib import Path
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, Mock
 
@@ -8,7 +10,7 @@ import pytest
 from core.audit import ROUTES, SettingsView, audit_event, destination
 from core.bot import create_bot
 from core.help_content import GUIDE, TOPICS
-from core.help_panel import HelpView, visible_topics
+from core.help_panel import HelpView, summary, visible_topics
 from core.presentation import CATEGORY, ICONS
 from database.store import Store
 
@@ -47,6 +49,24 @@ def test_help(context):
         context.response = AsyncMock()
         view = HelpView(context)
         assert view.topics == TOPICS
+        script = Path("services/site/site.js").read_text(encoding="utf8")
+        catalog = json.loads(script.split("const guide = ")[1].split(";\n// catalog:end")[0])
+        assert catalog == [
+            [n, topic, summary(bot.tree.get_command(n)), *GUIDE[n]]
+            for topic, names in TOPICS.items()
+            for n in names
+        ], "Web rehberini python -m tools.render_guide ile güncelle."
+        assert view.palette in view.children
+        context.guild.name, context.guild.icon = "Deneme", None
+        assert not bot.tree.get_command("rol").parameters[0].required
+        await view.palette.callback(context)
+        picker = context.response.send_message.call_args.kwargs["view"]
+        assert len(picker.choose.options) == 25
+        assert picker.choose.options[-1].label == "Varsayılan"
+        context.response.reset_mock()
+        await view.show(context, None, query="renk al")
+        assert list(view.topics.values()) == [["rol"]]
+        await view.home.callback(context)
         names = [n for group in TOPICS.values() for n in group]
         assert sorted(names) == sorted(GUIDE) == sorted(CATEGORY)
         for topic, entries in TOPICS.items():
@@ -161,6 +181,7 @@ def test_help_search_and_navigation(context):
         context.user.id = 11
         context.guild.get_role = lambda role: role
         guest = HelpView(context)
+        assert guest.palette not in guest.children
         await guest.show(context, None, query="sayac")
         context.response.send_message.assert_awaited_once()
         assert not guest.query

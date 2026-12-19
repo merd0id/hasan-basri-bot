@@ -35,7 +35,7 @@ PALETTE = {
 
 def options():
     return [
-        discord.SelectOption(label=name, emoji=icon)
+        discord.SelectOption(label=name, emoji=icon, description=f"#{PALETTE[name]:06X}")
         for name, icon in zip(
             PALETTE, "🔴🟠🟡🟢🩵🔵🟣🩷🍷💎🍑🟤🌟🌿🍃🌲🧊🌊🌌🪻🌺🌹🩶⚪", strict=True
         )

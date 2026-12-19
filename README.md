@@ -51,9 +51,15 @@ Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabi
 
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
-Profil kartında seviye, XP ilerlemesi ve Basri Coin bakiyesi yer alır. Üyeler sekmelerden etkinliklerini, rozetlerini ve sezon sıralamasını inceleyebilir.
+**İsim rengi** için onaylı üyeler `/rol` komutunu boş gönderir veya `/yardım → İsim rengi` düğmesini açar. 24 renkten birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır.
 
-![Örnek animasyonlu profil kartı](docs/assets/profile-v3.gif)
+[Web komut rehberinde](https://hasanbasribot.merd0id.com/#kesfet) komut, konu veya açıklamaya göre ara. Discord’daki yardım menüsü yalnızca sana açık komutları gösterir.
+
+![Renk araması ve kullanım örneği](docs/assets/guide-search.png)
+
+Profil kartı seçilen temayı, avatarı, Basri Coin bakiyesini ve seviye ilerledikçe renk değiştiren XP çubuğunu gösterir. Üyeler sekmelerden etkinliklerini, rozetlerini ve sezon sıralamasını inceleyebilir.
+
+![Örnek animasyonlu profil kartı](docs/assets/profile-current.gif)
 
 ### Web paneli
 

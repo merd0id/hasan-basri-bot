@@ -24,7 +24,7 @@ TOPICS = {
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
     "Sıralamalar": ["grafik", "sıralama", "enler", "istatistik", "yılözeti"],
     "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
-    "Rol seçimi": ["otorol", "rolbilgi", "roltanımla", "rolpaneli", "rol"],
+    "Roller ve isim rengi": ["otorol", "rolbilgi", "roltanımla", "rolpaneli", "rol"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
     "Ses odaları": ["sesyönet", "odakur", "oda", "odadavet", "odapaneli"],
     "Üye sayacı": ["sayaç"],
@@ -98,7 +98,7 @@ GUIDE = {
     ),
     "yardım": (
         "",
-        "Önce konuyu, ardından komutu seç. Aynı menülerden başka bir örneğe geçebilirsin.",
+        "Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
     ),
     "ping": ("", "Yanıt gecikiyorsa ilk kontrolü bununla yap."),
     "botbilgi": ("", "Bir sorun bildirirken sürümü de belirt."),
@@ -125,10 +125,7 @@ GUIDE = {
     ),
     "kayıt": (
         "",
-        (
-            "Formda takma adını, oyunlarını ve platformlarını belirt. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı "
-            "komutla izle."
-        ),
+        "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /rol ile renk seç.",
     ),
     "kayıtlar": (
         "",
@@ -269,12 +266,18 @@ GUIDE = {
         "Sezon için geçen ayın sırasını (1–3), boost için 1 seç. Kaldırmak için 0 gir.",
     ),
     "rolbilgi": ("rol:@Mavi", "Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et."),
-    "roltanımla": ("rol:@Mavi etkin:True", "Seçilebilir listesinden kaldırmak için False kullan."),
+    "roltanımla": (
+        "rol:@Valorant etkin:True",
+        "Seçilebilir listesinden kaldırmak için False kullan.",
+    ),
     "rolpaneli": (
         "",
         "Önce /roltanımla ile seçenekleri belirle. Paneli üyelerin görebildiği kanala gönder.",
     ),
-    "rol": ("rol:@Mavi", "Aynı rolü yeniden seçersen bırakırsın."),
+    "rol": (
+        "",
+        "Renk için /rol yaz ve menüden seç. Varsayılan rengi sıfırlar. Oyun rolü için /rol rol:@Valorant yaz. Tekrar seçersen bırakırsın.",
+    ),
     "rolyönet": (
         "rol:@Mavi işlem:ver üye:@Deniz",
         "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",

@@ -156,4 +156,4 @@ def command_card(interaction, title, body):
         card.set_author(
             name=f"{guild.name}  •  {label}", icon_url=str(guild.icon) if guild.icon else None
         )
-    return card.set_footer(text=f"{BOT_NAME}  •  v{VERSION}     /yardım  •  Komut rehberi")
+    return card.set_footer(text=f"{BOT_NAME}  ·  v{VERSION}  •  /yardım → Ara")
