@@ -1,5 +1,6 @@
 import asyncio
 import time
+from contextlib import closing
 from datetime import date, timedelta
 
 import discord
@@ -152,7 +153,7 @@ class Community(commands.Cog):
                     store.get(interaction.guild_id, f"theme:{member.id}"),
                     store.get(interaction.guild_id, f"frame:{member.id}"),
                 )
-                with discord.File(buf, filename="profil.png") as file:
+                with buf, closing(discord.File(buf, filename="profil.png")) as file:
                     card.set_image(url="attachment://profil.png")
                     await interaction.edit_original_response(
                         embed=card, view=view, attachments=[file]

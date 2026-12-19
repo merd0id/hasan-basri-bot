@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## v2.0.1
+
+- Dosya Ekle izni açıkken `/kullanıcıbilgi` komutunun profil görselini gönderememesine yol açan hata giderildi.
+- Profil, seviye, yıl özeti, grafik ve QR komutlarının dosya gönderme yolları için testler eklendi.
+
 ## v2.0.0
 
 [Kurulum, komutlar ve geçiş](docs/v2.md) · 100 komut, 25 yardım konusu.

@@ -242,3 +242,81 @@ def test_leaderboard_navigation(context):
         assert "kayıt yok" in empty.card().description
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("failure", [None, "render", "upload"])
+def test_profile_attachment(context, monkeypatch, failure):
+    from cogs.community import Community
+
+    async def exercise():
+        await context.client.load_modules()
+        avatar = Mock(url="https://example.org/avatar.png")
+        avatar.with_size.return_value.url = "https://example.org/large.png"
+        member = Obj(
+            id=11,
+            bot=False,
+            display_name="Çağrı 🎮",
+            display_avatar=avatar,
+            created_at=discord.utils.utcnow(),
+            joined_at=discord.utils.utcnow(),
+        )
+        context.app_permissions = discord.Permissions(attach_files=True)
+        context.response = AsyncMock()
+        if failure == "render":
+            monkeypatch.setattr("cogs.community.profile_card", Mock(side_effect=OSError()))
+
+        async def edit(*, embed, view, attachments):
+            assert view.children[0].url == avatar.with_size.return_value.url
+            assert "0 XP" in embed.fields[2].value
+            if attachments:
+                (file,) = attachments
+                assert isinstance(file, discord.File)
+                assert file.filename == "profil.png"
+                assert embed.image.url == "attachment://profil.png"
+                assert file.fp.read(8) == b"\x89PNG\r\n\x1a\n"
+                if failure == "upload":
+                    raise discord.Forbidden(Obj(status=403, reason="Forbidden"), "Denied")
+            else:
+                assert failure and not embed.image.url
+
+        context.edit_original_response = AsyncMock(side_effect=edit)
+        if failure is None:
+            context.user = member
+            await Community.user_info.callback(None, context)
+        else:
+            await Community.user_info.callback(None, context, member)
+        context.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
+        assert context.edit_original_response.await_count == (2 if failure == "upload" else 1)
+        assert bool(context.edit_original_response.await_args.kwargs["attachments"]) == (
+            failure is None
+        )
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    "name,args",
+    [("seviye", ()), ("yılözeti", (2026,)), ("grafik", (30, "ses", True)), ("qr", ("Örnek",))],
+)
+def test_image_commands(context, name, args):
+    async def exercise():
+        await context.client.load_modules()
+        context.user.display_name = "Deniz"
+        context.guild.unavailable = False
+        context.guild.voice_channels = []
+        context.client.store.db.execute(
+            "INSERT INTO rank_daily(guild,user,day,messages,seconds) VALUES (1,10,'2026-01-05',5,300)"
+        )
+        context.app_permissions = discord.Permissions(attach_files=True)
+        context.response = AsyncMock()
+        context.followup = AsyncMock()
+        cmd = context.client.tree.get_command(name)
+        await cmd.callback(cmd.binding, context, *args)
+        sent = context.followup.send.await_args.kwargs
+        assert sent["ephemeral"]
+        file = sent["file"]
+        assert isinstance(file, discord.File)
+        assert file.fp.read(8) == b"\x89PNG\r\n\x1a\n"
+        file.close()
+
+    asyncio.run(exercise())
