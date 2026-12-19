@@ -10,7 +10,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from cogs.content_guard import require_log
+from cogs.filter_panel import domains, update
 from cogs.hub import enabled, module
 from core.audit import audit_event, profile
 from core.permissions import access
@@ -66,7 +66,7 @@ class Safety(commands.Cog):
         emoji="Mesaj başına engellenecek emoji sayısı",
         bağlantı="Web bağlantılarını engelle",
         muaf="Sohbet filtrelerinden muaf rol, yetişkin içerik denetimini etkilemez",
-        nsfw="Normal kanallarda yetişkin bağlantılarını ve görsel eklerini denetle",
+        nsfw="Normal kanallarda yetişkin bağlantılarını denetle",
         alanlar="Ek engelli alan adlarını boşlukla ayır. Sıfırlamak için - gir.",
     )
     async def filters(
@@ -80,37 +80,17 @@ class Safety(commands.Cog):
         alanlar: ac.Range[str, 1, 400] | None = None,
     ):
         """Sohbet ve yetişkin içerik filtrelerini ayarlar. NSFW denetimi bağımsızdır."""
-        guild, _, _ = access(i, True)
-        gid = guild.id
-        if nsfw in ("izle", "kaldır"):
-            require_log(i.client, guild)
-        if alanlar is not None:
-            domains = [] if alanlar.strip() == "-" else alanlar.lower().split()
-            if any(not re.fullmatch(r"(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", d) for d in domains):
-                raise Denied("Yalnız alan adı gir. Örnek • site.example")
-            self.s.put(gid, "nsfw_domains", " ".join(domains))
-        if nsfw is not None:
-            self.s.put(gid, "nsfw", nsfw)
-        if any(v is not None for v in (büyükharf, emoji, bağlantı, muaf)) or (
-            nsfw is None and alanlar is None
-        ):
-            for k, v in [
-                ("caps", büyükharf or 0),
-                ("emoji", emoji or 0),
-                ("links", int(bool(bağlantı))),
-                ("filter_exempt", muaf.id if muaf else 0),
-            ]:
-                self.s.put(gid, k, v)
-        mode = self.s.get(gid, "nsfw", "kapalı")
-        await reply(
+        await update(
             i,
-            "Filtreler",
-            f"Yetişkin içerik • {mode} · Ek alan adı {len(self.s.get(gid, 'nsfw_domains', '').split())}\nBüyük harf %{self.s.get(gid, 'caps', 0)} • Emoji {self.s.get(gid, 'emoji', 0)} • Bağlantı {self.s.get(gid, 'links', 0)}",
+            {
+                "caps": büyükharf,
+                "emoji": emoji,
+                "links": None if bağlantı is None else int(bağlantı),
+                "filter_exempt": muaf.id if muaf else None,
+                "nsfw": nsfw,
+                "nsfw_domains": domains(alanlar) if alanlar is not None else None,
+            },
         )
-        if nsfw or alanlar:
-            await audit_event(
-                i.client, guild, f"İçerik filtresi • {mode}", "bot", actor_id=i.user.id
-            )
 
     @ac.command(
         name="güvenlik",

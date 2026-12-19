@@ -34,7 +34,7 @@ Hepimiz burada arkadaşlarımızla oyun oynamak ve sohbet etmek için buluşuyor
 
 ## 🛡️ Denetim ve itiraz
 
-Üyelik, rol, moderasyon, destek, mesaj silme veya düzenleme ve ses kanalına giriş çıkış olayları kayda alınabilir. Hasan Basri sesli konuşmaları kaydetmez. İçerik filtresi etkinse bağlantılar ve görsel ekleri otomatik denetlenebilir. Hatalı tespitte botun özel mesajındaki **İtiraz et** düğmesini veya `/destek` komutunu kullan. Vaka numaranı belirt, içeriği tekrar yükleme.
+Üyelik, rol, moderasyon, destek, mesaj silme veya düzenleme ve ses kanalına giriş çıkış olayları kayda alınabilir. Hasan Basri sesli konuşmaları kaydetmez. İçerik filtresi etkinse mesajlardaki bağlantılar denetlenebilir. Görsel ve video ekleri otomatik taranmaz. Hatalı tespitte botun özel mesajındaki **İtiraz et** düğmesini veya `/destek` komutunu kullan. Vaka numaranı belirt, içeriği tekrar yükleme.
 
 Yetkililer ihlalin ağırlığını ve geçmişini değerlendirir. Uyarı, erişim kısıtlaması, susturma, sunucudan çıkarma veya kalıcı yasak uygulanabilir. Ağır ihlallerde önceden uyarı gerekmeyebilir. Yetkililer kişisel anlaşmazlıklar için yetki kullanamaz. Şikâyet ve itirazlar özel olarak incelenir.
 

@@ -1,6 +1,10 @@
-# İçerik denetimi • v2.1.0
+# İçerik denetimi
 
 [Üyelere duyurulacak kurallar](kurallar.md) iki mesaj olarak hazırlandı. Ayırıcı çizgiden bölerek paylaşabilirsin.
+
+## /filtre paneli
+
+Parametre vermeden açmak ayarları korur. Üst menüden yetişkin sitelerini kapatabilir, izleyebilir veya kaldırabilirsin. Ek siteler düğmesiyle boşlukla ayrılmış alan adlarını düzenle. Sohbet, davet, tekrar, etiket ve hız korumasını yönetir. Eşikleri düzenle düğmesiyle sınırları ayarla. Genel link engeli normal siteleri de etkiler. Yalnızca yetişkin sitelerini engellemek için genel link engelini kapalı tut.
 
 ## Kurucu için ilk kurulum
 
@@ -21,14 +25,6 @@
 
 ## Kapsam ve sınırlar
 
-Discord’un kanal üzerindeki yaş kısıtlaması esas alınır. Konular üst kanalın işaretini devralır. Kanalın adındaki emoji veya kategori adı yeterli değildir. Sunucuda erişilebilen 18+ kanaldan diğer kanala Discord iletmesi tespit edilirse işaretlenir. 18+ kanallardaki ağır ihlaller için insan denetimi gerekir.
-
-Yeni ve düzenlenen mesajlarda bilinen alan adları ile alt alanları eşleştirilir. Bot bağlantıları açmaz, kısaltılmış adresleri çözmez. Görsel ekleri sunucuda yerel NSFWJS modeliyle incelenir. Görsel üçüncü taraf sınıflandırma servisine gönderilmez. GIF gibi animasyonlarda ilk dört kareye kadar bakılır. Dosya sınırı 8 MiB, çözünürlük sınırı 12 milyon piksel, eşzamanlı tarama sayısı ikidir.
-
-İki açık içerik sınıfının toplam skoru 0,92 veya üzerindeyse kaldır modunda silme denenir. 0,65 ile 0,92 arası yalnızca yetkili incelemesine bildirilir. Bu değerler doğruluk yüzdesi değildir. Testler modelin çalışmasını ve karar akışını doğrular. Gerçek sunucudaki doğruluk oranı ölçülmedi.
-
-Video ekleri, desteklenmeyen görseller ve tarama kapasitesi aşıldığında incelenemeyen dosyalar için manuel kontrol bildirimi gönderilir. Canlı yayın, kamera, ses, harici bağlantının içeriği, özel emoji ve serbest metnin cinsel anlamı sınıflandırılmaz. Model yaş, rıza veya hukuka uygunluk belirlemez. Yanlış negatif ve pozitif sonuçlar olabilir.
+Yeni, düzenlenen veya iletilen mesaj metnindeki alan adları ve alt alanları listeyle karşılaştırılır. Discord’da yaş kısıtlı kanallar ve bunların başlıkları hariçtir. Bağlantılar açılmaz. Kısaltılmış bağlantıların hedefleri ve listede bulunmayan siteler tespit edilemez. Görseller, videolar ve diğer dosyalar indirilmez veya taranmaz.
 
 Filtre görseli veya mesaj gövdesini veritabanına yazmaz. Vaka numarası, kullanıcı, kanal, mesaj, DM ve inceleyen kimlikleri, zaman, neden ve karar kaydı saklanır. Sicilde otomatik silme süresi yoktur. Kayıt kanallarının erişimini sınırla.
-
-[Model ve lisans bilgileri](../services/assets/moderation/NOTICE.md)

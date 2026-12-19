@@ -2,6 +2,7 @@
 
 import asyncio
 import calendar
+import logging
 import time
 from datetime import timedelta
 from tempfile import SpooledTemporaryFile
@@ -148,6 +149,33 @@ class CleanupView(discord.ui.View):
         await i.response.edit_message(embed=self.job.card("Durdurma istendi"), view=None)
 
 
+class StatusView(discord.ui.View):
+    """Yeni düğme etkileşimi ile eski ekranı tekrar düzenlenebilir hale getir."""
+
+    def __init__(self, job):
+        super().__init__(timeout=3600)
+        self.job = job
+
+    @discord.ui.button(label="Durumu yenile", style=discord.ButtonStyle.primary)
+    async def refresh(self, i, button):
+        job = self.job
+        if i.user.id != job.origin.user.id or i.channel_id != job.origin.channel_id:
+            return await i.response.send_message("Bu işlem sana ait değil.", ephemeral=True)
+        verify(i)
+        if job.phase in ("done", "error"):
+            await i.response.edit_message(embed=job.card(job.title), view=None)
+        elif job.ui is job.detached and job.phase == "delete":
+            await i.response.defer()
+            job.ui = i
+            await job.show(job.title, buttons=job.phase == "delete" and not job.cancelled)
+        else:
+            await i.response.edit_message(embed=job.card("Durum başka ekranda açıldı"), view=None)
+        self.stop()
+
+    async def on_error(self, i, exc, item):
+        await error(i, exc)
+
+
 class Cleanup:
     def __init__(self, i, scope):
         """Temizlik kapsamını ve ilerleme sayaçlarını başlat."""
@@ -167,6 +195,7 @@ class Cleanup:
         self.deleting = None
         self.old = self.bulk = self.individual = 0
         self.pin_revision = 0
+        self.detached = None
 
     def card(self, title):
         """Kapsam ve ilerleme bilgilerini karta yerleştir."""
@@ -246,17 +275,40 @@ class Cleanup:
             self.view.stop()
         self.title = title
         self.view = CleanupView(self) if buttons else None
-        if not self.ui.is_expired():
-            await self.ui.edit_original_response(embed=self.card(title), view=self.view)
+        if (not buttons or self.ui is not self.detached) and not self.ui.is_expired():
+            try:
+                await self.ui.edit_original_response(embed=self.card(title), view=self.view)
+            except discord.HTTPException:
+                if self.phase not in ("delete", "done", "error"):
+                    raise
+                logging.getLogger(__name__).warning("Temizlik kartı güncellenemedi")
         self.last = time.monotonic()
 
     async def progress(self):
-        """Silme sayaçlarını kullanıcıya yansıt."""
+        """Geçici mesajın düzenleme süresi dolmadan donmuş sayaçları kaldır."""
         if time.monotonic() - self.last < 5 or self.cancelled:
             return
         self.last = time.monotonic()
-        if not self.ui.is_expired():
-            await self.ui.edit_original_response(embed=self.card(self.title))
+        ui = self.ui
+        if ui is self.detached or ui.is_expired():
+            return
+        try:
+            if (
+                self.phase == "delete"
+                and (discord.utils.utcnow() - ui.created_at).total_seconds() >= 720
+            ):
+                handoff = discord.Embed(
+                    title="🗑️  Uzun temizlik · durum takibi",
+                    description="Canlı takip süresi doldu. **Durumu yenile** ile ilerlemeyi veya sonucu göster. Düğme kapanırsa **/temizle** kullan.",
+                    color=0x968AFF,
+                )
+                await ui.edit_original_response(embed=handoff, view=StatusView(self))
+                self.detached = ui
+                return
+            await ui.edit_original_response(embed=self.card(self.title))
+        except discord.HTTPException:
+            # İlerleme ekranının kapanması onaylanmış silmeyi kesmemeli.
+            logging.getLogger(__name__).warning("Temizlik ilerlemesi gösterilemedi")
 
     async def scan(self, ids):
         """Seçim anındaki geçmişi tara ve sabit mesajları koru."""
@@ -385,6 +437,7 @@ class Cleanup:
                 self.delete_time = time.monotonic() - self.deleting
                 if self.phase == "delete":
                     self.phase = "error"
+                await self.show(title, buttons=False)
                 await audit_event(
                     self.origin.client,
                     self.origin.guild,
@@ -393,4 +446,3 @@ class Cleanup:
                     actor_id=self.origin.user.id,
                     title=title,
                 )
-                await self.show(title, buttons=False)

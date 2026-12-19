@@ -142,6 +142,7 @@ class Admin(commands.Cog):
     def __init__(self):
         """Kanal başına temizlik görevlerini ve yakın silmeleri bellekte izle."""
         self.cleanups = {}
+        self.last_cleanup = {}
         self.recent_deletions = {}
 
     @commands.Cog.listener()
@@ -182,6 +183,9 @@ class Admin(commands.Cog):
                 description=f"{interaction.channel.mention} için bir kapsam seç. Önce mesajları sayacağım.",
                 color=0x968AFF,
             )
+            previous = self.last_cleanup.get(interaction.channel_id)
+            if previous:
+                card.add_field(name="Son işlem", value=previous, inline=False)
             card.add_field(name="Mesaj sayısı", value="Son 5 veya 10 mesaj")
             card.add_field(name="Zaman aralığı", value="30 dakika – 12 ay")
             card.add_field(
@@ -202,6 +206,20 @@ class Admin(commands.Cog):
         if current:
             await interaction.response.defer(ephemeral=True, thinking=True)
             if current.view and not current.cancelled and self.cleanups.get(cid) is current:
+                if (
+                    current.ui is not current.detached
+                    and current.ui is not interaction
+                    and not current.ui.is_expired()
+                ):
+                    try:
+                        await current.ui.edit_original_response(
+                            content="Durum yeni /temizle ekranına taşındı.", embed=None, view=None
+                        )
+                    except discord.HTTPException:
+                        pass
+                if self.cleanups.get(cid) is not current or current.phase in ("done", "error"):
+                    await interaction.edit_original_response(embed=current.card(current.title))
+                    return
                 current.ui = interaction
                 await current.show(current.title)
             else:
@@ -218,6 +236,12 @@ class Admin(commands.Cog):
         finally:
             if job.view:
                 job.view.stop()
+            if job.phase in ("done", "error"):
+                self.last_cleanup[cid] = (
+                    f"{job.title} · <t:{int(time.time())}:R> · {job.deleted} silindi · {job.missing} bulunamadı · {job.skipped} korundu"
+                )
+                if len(self.last_cleanup) > 256:
+                    self.last_cleanup.pop(next(iter(self.last_cleanup)))
             self.cleanups.pop(cid, None)
 
     @ac.command(

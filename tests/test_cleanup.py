@@ -213,3 +213,29 @@ def test_pins_failure_stops_before_deletion(context):
     with pytest.raises(Denied):
         asyncio.run(job.run())
     assert job.phase == "error" and not any(m.delete.called for m in messages)
+
+
+def test_long_cleanup_reopens_final_result(context):
+    _, i = context
+
+    async def check():
+        job = Cleanup(i, "all")
+        job.title = "Mesajlar siliniyor"
+        job.phase = "delete"
+        job.count = job.scanned = 638
+        job.deleted = 223
+        job.last = -10
+        i.created_at -= timedelta(minutes=13)
+        await job.progress()
+        handoff = i.edit_original_response.await_args.kwargs
+        assert "%34" not in str(handoff["embed"].to_dict())
+        assert job.detached is i
+        job.phase = "done"
+        job.deleted = 638
+        await job.show("Temizlik tamamlandı", buttons=False)
+        await handoff["view"].refresh.callback(i)
+        result = i.response.edit_message.await_args.kwargs
+        assert result["view"] is None
+        assert "%100" in str(result["embed"].to_dict())
+
+    asyncio.run(check())

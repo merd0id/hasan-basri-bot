@@ -321,7 +321,7 @@ class Guard(commands.Cog):
         if (
             self.bot.intents.message_content
             and payload.guild_id in self.bot.allowed
-            and ("content" in payload.data or "attachments" in payload.data)
+            and ("content" in payload.data or "message_snapshots" in payload.data)
         ):
             await self.content_guard.check(payload.message)
         if (

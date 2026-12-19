@@ -222,8 +222,7 @@ GUIDE = {
     "filtre": (
         "büyükharf:80 emoji:8 bağlantı:True",
         (
-            "NSFW için özel moderasyon kanalı bağla, izle veya kaldır seç. Genel sohbet filtreleri için /ayarlar koruma:True kullan. Diğer sohbet değerlerini yeniden "
-            "gir."
+            "Parametresiz /filtre paneli açar. Yetişkin sitelerini engellemek için özel moderasyon kanalını bağla ve Kaldır seç. Görsel ve video taranmaz."
         ),
     ),
     "güvenlik": (

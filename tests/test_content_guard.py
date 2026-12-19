@@ -1,11 +1,9 @@
 import asyncio
-from io import BytesIO
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
 import discord
 import pytest
-from PIL import Image
 
 from cogs.content_guard import Appeal, ContentGuard, require_log
 from cogs.guard import Guard
@@ -62,43 +60,16 @@ def test_domains_and_threads():
     assert not cf.age_restricted(Obj(name="nsfw", nsfw=False))
 
 
-def test_real_model():
-    buf = BytesIO()
-    Image.new("RGB", (128, 128), "#6643c7").save(buf, "PNG")
-    assert 0 <= cf.score(buf.getvalue()) < 0.92
-
-
-@pytest.mark.parametrize("risk,removed,reported", [(0.1, 0, 0), (0.75, 0, 1), (0.96, 1, 1)])
-def test_media(setup, monkeypatch, risk, removed, reported):
+def test_media_ignored(setup):
     bot, m, audit = setup
     bot.store.put(3, "nsfw", "kaldır")
     m.content = ""
-    m.attachments = [
-        Obj(
-            filename="photo.png",
-            content_type="image/png",
-            size=3,
-            read=AsyncMock(return_value=b"img"),
-        )
-    ]
-    monkeypatch.setattr(cf, "score", lambda data: risk)
-    asyncio.run(ContentGuard(bot).check(m))
-    assert m.delete.await_count == removed
-    assert audit.await_count == reported
-    assert not cases.count(bot.store.db, 3, 20)
-
-
-def test_unavailable_model(setup, monkeypatch):
-    bot, m, audit = setup
-    bot.store.put(3, "nsfw", "kaldır")
-    m.content = ""
-    m.attachments = [
-        Obj(filename="a.gif", content_type=None, size=3, read=AsyncMock(side_effect=OSError()))
-    ]
-    asyncio.run(ContentGuard(bot).check(m))
+    m.attachments = [Obj(read=AsyncMock(), content_type=t) for t in ("image/png", "video/mp4")]
+    assert not asyncio.run(ContentGuard(bot).check(m))
+    for attachment in m.attachments:
+        attachment.read.assert_not_awaited()
+    audit.assert_not_awaited()
     m.delete.assert_not_awaited()
-    audit.assert_awaited_once()
-    assert not bot.store.history(3)
 
 
 def test_edits_dm_and_review(setup):
@@ -175,6 +146,8 @@ def test_forwarded_channel(setup):
     m.reference = Obj(guild_id=3, channel_id=45)
     m.guild.get_channel_or_thread = lambda cid: Obj(nsfw=True)
     bot.store.put(3, "nsfw", "kaldır")
+    assert not asyncio.run(ContentGuard(bot).check(m))
+    m.message_snapshots[0].content = "blocked.example"
     assert asyncio.run(ContentGuard(bot).check(m))
     m.delete.assert_awaited_once()
 
@@ -194,3 +167,31 @@ def test_extended_timeout_requires_two_verified_cases(setup, monkeypatch):
         cases.decide(bot.store.db, 3, 20, n, 4, "doğrula")
     asyncio.run(Moderation.timeout.callback(None, i, m.author, 10080, "test"))
     apply.assert_awaited_once()
+
+
+def test_filter_panel_read_only_and_partial_change(setup, monkeypatch):
+    from cogs.filter_panel import Settings, update
+
+    bot, m, _ = setup
+    m.guild.owner_id = m.author.id
+    m.user = m.author
+    m.client = bot
+    m.response = AsyncMock()
+    bot.store.put(3, "caps", 78)
+    bot.store.put(3, "protect", 1)
+    monkeypatch.setattr("cogs.filter_panel.audit_event", AsyncMock())
+
+    async def check():
+        await update(m, {})
+        kwargs = m.response.send_message.await_args.kwargs
+        assert kwargs["ephemeral"] and len(kwargs["view"].children) == 6
+        assert "78" in str(kwargs["embed"].to_dict())
+        assert len(Settings(m, False).to_components()) == 5
+        assert len(Settings(m, True).to_components()) == 1
+        await update(m, {"links": 1, "caps": None})
+        assert bot.store.get(3, "caps") == "78" and bot.store.get(3, "links") == "1"
+        m.guild.owner_id = 5
+        with pytest.raises(Denied):
+            await update(m, {"links": 0})
+
+    asyncio.run(check())

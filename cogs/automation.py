@@ -411,7 +411,7 @@ class Automation(commands.Cog):
         tema="Tema seçimi özel renkleri yeniden ayarlar",
         çerçeve="Profil kartının kenar süslemesi",
         xp="XP rengi • #FFD580",
-        çubuk="İlerleme çubuğu • #99FFCC",
+        çubuk="Cam çubuğun dış çerçevesi • #99FFCC",
         sıra="Sıralama rengi • #FFFFFF",
     )
     async def card(

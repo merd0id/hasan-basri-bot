@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "4.1.0"
+version: "4.2.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v4.1.0 · 100 komut · 25 konu
+v4.2.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v4.1.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v4.2.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -501,7 +501,7 @@ Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
 
 `/kayıt`
 
-Formda takma adını, oyunlarını ve platformlarını belirt. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı komutla izle.
+Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /kayıt ile rengini değiştir veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Durumu aynı komutla izle.
 
 #### /kayıtlar
 
@@ -765,6 +765,8 @@ Alanlar · `saniye*`
 
 #### /temizle
 
+Uzun silmelerde Durumu yenile ile canlı takibi uzat. /temizle ile devam eden işi veya bot yeniden başlatılana kadar son işlem özetini görebilirsin.
+
 **Sunucu sahibi** · Geçerli metin kanalında temizlik menüsünü açar. Kanal silinmez.
 
 `/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25`
@@ -789,13 +791,13 @@ Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum
 
 #### /filtre
 
-**Sunucu sahibi** · Ek sohbet filtrelerini ayarlar. Sıfır kapatır. Önce /ayarlar koruma açılmalı.
+**Sunucu sahibi** · Parametresiz /filtre durum panelini açar. Mesaj erişimini, sohbet kurallarını ve istisnaları gösterir.
 
 `/filtre büyükharf:80 emoji:8 bağlantı:True`
 
 Alanlar · `büyükharf · emoji · bağlantı · muaf · nsfw · alanlar`
 
-Önce /ayarlar koruma:True kullan. Boş alanlar önceki ayarları sıfırlayabilir. Koruyacağın değerleri yeniden gir.
+Yalnız yetişkin siteleri için özel moderasyon kanalını bağla ve Kaldır seç. Genel bağlantı engelini kapalı tut. Görsel ve video taranmaz. Belirtilmeyen ayarlar korunur.
 
 #### /güvenlik
 
@@ -855,7 +857,7 @@ Kendi kartını görmek için üye seçmeden çalıştır.
 
 Alanlar · `tema* · hareketli · unvan · xp · çubuk · sıra · çerçeve`
 
-Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
+Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör. Çubuk ayarı çerçeve rengini belirler. Dolgu ilerledikçe kırmızıdan sarıya ve yeşile döner.
 
 ### Sıralamalar
 

@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## v4.2.0
+
+- /filtre ayarları değiştirmeden açılır. Yetişkin sitesi denetimi yalnızca alan adlarını inceler. Yerel görüntü modeli ve bağımlılıkları çıkarıldı.
+- Profil ve seviye kartlarında ilerlemeye göre renk değiştiren cam çubuk kullanılır.
+- /temizle uzun işlemlerde canlı görünümü yeniler ve son sonucu gösterir.
+- Kayıt paneli ve kanal açıklamasına başvuru rehberi eklendi. İsim rengi formda seçilip /kayıt ile değiştirilebilir.
+
 ## v4.1.0
 
 - Kurucu panelinde dokunmatik 24 saat grafikleri, disk eğilimi ve komut bazında medyan süreler gösterilir.

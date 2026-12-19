@@ -1,6 +1,5 @@
 """İçerik uyarıları, özel bildirimler ve insan incelemesi."""
 
-import asyncio
 import logging
 
 import discord
@@ -52,7 +51,6 @@ class ContentGuard:
     def __init__(self, bot):
         """İçerik incelemesini botun olay akışına bağla."""
         self.bot = bot
-        self.slots = asyncio.Semaphore(2)
 
     async def check(self, message):
         """Mesajı içerik denetiminden geçir."""
@@ -64,19 +62,12 @@ class ContentGuard:
         if mode not in ("izle", "kaldır") or age_restricted(message.channel):
             return False
         extra = s.get(guild.id, "nsfw_domains", "").split()
-        verdict = await inspect_message(message, self.slots, extra)
-        if not verdict:
-            return False
-        why, high = verdict
-        # Tarama sürerken sunucu sahibi özelliği veya kanal sınıfını değiştirebilir.
-        if s.get(guild.id, "nsfw") != mode or age_restricted(message.channel):
+        why = inspect_message(message, extra)
+        if not why:
             return False
         uid = message.author.id
         cid = message.channel.id
         ref = f"<@{uid}> • <#{cid}> • {message.id}"
-        if not high:
-            await audit_event(self.bot, guild, f"{why} • {ref} • Otomatik işlem yok.", "moderation")
-            return False
         db = s.db
         number = cases.flag(db, guild.id, guild.me.id, uid, cid, message.id, why)
         if not number:
@@ -110,7 +101,7 @@ class ContentGuard:
         if not message.author.bot:
             try:
                 dm = await message.author.send(
-                    f"{guild.name} • İnceleme #{number} • {status}\n{why}. Otomatik tespit hatalı olabilir. İtiraz için düğmeyi kullan veya /destek ile numarayı bildir. Görseli tekrar gönderme.",
+                    f"{guild.name} • İnceleme #{number} • {status}\n{why}. Otomatik tespit hatalı olabilir. İtiraz için düğmeyi kullan veya /destek ile numarayı bildir. Bağlantıyı tekrar gönderme.",
                     view=Appeal(),
                     allowed_mentions=discord.AllowedMentions.none(),
                 )

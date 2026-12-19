@@ -9,12 +9,10 @@ from tempfile import TemporaryDirectory
 
 from core.bot import create_bot
 from database.store import Store
-from services.content_filter import classifier
 
 
 async def check(source):
     """Kurulumu canlı veriden ayrı bir ortamda doğrula."""
-    classifier()
     with TemporaryDirectory() as folder:
         target = Path(folder) / "check.sqlite3"
         original = {}

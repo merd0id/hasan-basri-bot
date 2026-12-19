@@ -48,7 +48,7 @@ def test_widgets(store):
             data.submit(1, 100 + i, "Oyuncu", "Oyun")
         guild = Obj(id=1, icon=None, name="Test")
         assert Entry().is_persistent() and Review().is_persistent()
-        assert len(ApplicationForm().to_components()) == 4
+        assert len(ApplicationForm().to_components()) == 5
         assert len(ReasonForm(1).to_components()) == 1
         first = Queue(Obj(requests=data), guild, 0)
         assert first.previous.disabled and not first.next_page.disabled
@@ -157,3 +157,43 @@ def test_publish_once(store):
             send.assert_awaited_once()
 
     asyncio.run(exercise())
+
+
+def test_color_switch_and_reset(store, monkeypatch):
+    from collections import defaultdict
+    from unittest.mock import Mock
+
+    from services.member_colors import apply_color
+
+    class Color(int):
+        managed = False
+        permissions = Obj(value=0)
+
+        def is_default(self):
+            return False
+
+        @property
+        def id(self):
+            return int(self)
+
+    roles = {k: Color(k) for k in (3, 4, 5, 7)}
+    cog = Obj(bot=Obj(store=store), registry=Obj(locks=defaultdict(asyncio.Lock)))
+    user = Obj(
+        bot=False,
+        get_role=Mock(side_effect=roles.get),
+        add_roles=AsyncMock(),
+        remove_roles=AsyncMock(),
+    )
+    g = Obj(id=1, channels=[], get_role=roles.get, fetch_member=AsyncMock(return_value=user))
+    monkeypatch.setattr(
+        "services.member_colors.registration_roles", lambda *args: (roles[5], Color(2), roles[7])
+    )
+    store.put(1, "palette:Mavi", 3)
+    store.put(1, "palette:Mor", 4)
+    asyncio.run(apply_color(cog, g, 12, "Mavi"))
+    assert user.remove_roles.await_args.args == (4,)
+    asyncio.run(apply_color(cog, g, 12, "Varsayılan"))
+    assert set(user.remove_roles.await_args.args) == {3, 4}
+    roles[4].permissions = Obj(value=8)
+    with pytest.raises(Denied):
+        asyncio.run(apply_color(cog, g, 12, "Mor"))

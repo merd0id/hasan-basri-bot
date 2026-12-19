@@ -30,6 +30,46 @@ def font(size, bold=True):
     return ImageFont.load_default(size=size)
 
 
+def xp_color(fraction):
+    """Seviye içindeki ilerlemeyi kırmızı, altın ve zümrüt arasında yumuşat."""
+    f = max(0, min(1, fraction)) * 2
+    red, gold, green = (246, 48, 61), (255, 206, 37), (24, 220, 108)
+    a, b = (red, gold) if f <= 1 else (gold, green)
+    t = f if f <= 1 else f - 1
+    return tuple(round(x + (y - x) * t) for x, y in zip(a, b, strict=True))
+
+
+def glass(image, x, y, length, earned, required, rim=None):
+    """Metal çerçeve, iç gölge ve cam yansımasını aynı yüzeye çiz."""
+    pen = ImageDraw.Draw(image)
+    pen.rounded_rectangle(
+        (x - 5, y - 5, x + length + 4, y + 24),
+        15,
+        fill="#120F1D",
+        outline=rim or "#C49D67",
+        width=2,
+    )
+    pen.rounded_rectangle((x, y, x + length - 1, y + 19), 10, fill="#292637", outline="#514B62")
+    pen.line((x + 9, y + 2, x + length - 10, y + 2), fill="#726D7B")
+    width = max(0, min(length, length * earned // required))
+    if not width:
+        return None, None
+    rgb = xp_color(earned / required)
+    bar = Image.new("RGB", (width, 20))
+    brush = ImageDraw.Draw(bar)
+    for row in range(20):
+        light = (0.26, 0.63, 0.43, 0.29, 0.18, 0.12, 0.07, 0.03, 0.0)[row] if row < 9 else 0
+        depth = 1 - 0.38 * (row / 19) ** 2
+        brush.line(
+            (0, row, width - 1, row), fill=tuple(round(c * depth + (255 - c) * light) for c in rgb)
+        )
+    brush.line((0, 17, width - 1, 17), fill=rgb)
+    mask = Image.new("L", (width, 20))
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, 19), min(10, width // 2), fill=255)
+    image.paste(bar, (x, y), mask)
+    return bar, mask
+
+
 def render(name, score, rank, year=None, days=None, theme=None, colors=None):
     """960 piksel genişlikte özet veya yıllık kart çiz.
 
@@ -77,12 +117,7 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
         earned, required = level_progress(score.xp)
         label(54, 399, f"Seviye {current}", 28, LILAC)
         label(510, 402, f"Sonraki seviyeye {required - earned} XP", 24, WHITE, 390)
-        draw.rounded_rectangle((54, 460, 906, 484), 12, fill="#383250")
-        progress = int(852 * earned / required)
-        if progress:
-            draw.rounded_rectangle(
-                (54, 460, 54 + progress, 484), min(12, progress // 2), fill=colors.get("bar", LIME)
-            )
+        glass(image, 54, 462, 852, earned, required, colors.get("bar"))
     else:
         for index, (title, value, color) in enumerate(
             [
@@ -272,7 +307,7 @@ def profile_card(
 ):
     """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur.
 
-    xp toplam puandır. bar_color verilirse #RRGGBB biçiminde olmalıdır.
+    xp toplam puandır. bar_color camın dış çerçevesini belirler. Dolgu XP oranına bağlıdır.
     animated ile GIF, aksi durumda PNG içeren bir bellek tamponu döner.
     """
     accent = {
@@ -340,22 +375,8 @@ def profile_card(
     pct = earned * 100 // required
     pen.text((72, 163), f"Seviye {level(xp)}   ·   %{pct}", font=font(24), fill=WHITE, anchor="lm")
     pen.text((888, 163), f"{earned} / {required} XP", font=font(23), fill="#CAD0EA", anchor="rm")
-    pen.rounded_rectangle((72, 191, 888, 211), 10, fill="#373B55")
-    # Çubuk x=72 ile x=888 arasında. Sıfır XP için sıfır genişlikte görsel üretme.
-    width = 816 * earned // required
-    if width:
-        if bar_color:
-            rgb = tuple(bytes.fromhex(bar_color[1:]))
-        bar = Image.new("RGB", (width, 20))
-        brush = ImageDraw.Draw(bar)
-        for x in range(width):
-            brush.line(
-                (x, 0, x, 19), fill=tuple(int(c + (255 - c) * 0.42 * x / width) for c in rgb)
-            )
-        # Dar dolgularda yarıçap genişliğin yarısını aşarsa uçlar çakışır.
-        mask = Image.new("L", (width, 20))
-        ImageDraw.Draw(mask).rounded_rectangle((0, 0, width - 1, 19), min(10, width // 2), fill=255)
-        image.paste(bar, (72, 191), mask)
+    bar, mask = glass(image, 72, 191, 816, earned, required, bar_color)
+    width = bar.width if bar else 0
     pen.text(
         (72, 258),
         f"{level(xp) + 1}. seviyeye {required - earned} XP kaldı",
@@ -383,10 +404,11 @@ def profile_card(
                 center = int((width + 100) * step / 16) - 50
                 for x in range(max(0, center - 50), min(width, center + 51)):
                     weight = 0.75 * (1 - abs(x - center) / 50) ** 2
-                    glow.line(
-                        (x, 0, x, 19),
-                        fill=tuple(int(c + (255 - c) * weight) for c in bar.getpixel((x, 0))),
-                    )
+                    for y in range(20):
+                        glow.point(
+                            (x, y),
+                            fill=tuple(int(c + (255 - c) * weight) for c in bar.getpixel((x, y))),
+                        )
                 frame.paste(shine, (72, 191), mask)
             else:
                 ImageDraw.Draw(frame).arc(
