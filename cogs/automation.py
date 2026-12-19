@@ -28,6 +28,7 @@ logger = logging.getLogger(__name__)
 
 
 def active_title(g):
+    # Üye listesi eksikken kanal adını düşük bir sayıyla değiştirme.
     if not g.chunked:
         return None
     members = g.members

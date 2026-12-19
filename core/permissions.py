@@ -91,6 +91,7 @@ def policy_allows(i, name):
         return False
     if i.user.id == i.guild.owner_id:
         return True
+    # Bu filtre erişimi daraltır. Her komut kendi işlem yetkisini ayrıca denetler.
     raw = i.client.store.get(i.guild_id, "policy:" + name)
     if not raw:
         return True

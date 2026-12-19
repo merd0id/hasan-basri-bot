@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cogs.arcade import game_view, play
+from cogs.arcade import game_view
 from cogs.controls import conditions, current_room
 from cogs.guard import violation
 from cogs.hub import Panel
@@ -15,6 +15,7 @@ from database.modules import balance, draw, enter, transfer
 from database.release import activity_reward, archive, prune, purchase, reroll
 from database.store import Denied, Store
 from deploy.preflight import check
+from services.games import play
 from services.ranking import Ranking
 
 

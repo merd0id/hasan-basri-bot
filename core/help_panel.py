@@ -40,7 +40,7 @@ def visible_topics(i):
             if ticket[0] == user.id:
                 names.add("talep")
             else:
-                from cogs.events import ticket_access
+                from cogs.ticket_views import ticket_access
 
                 try:
                     ticket_access(i)

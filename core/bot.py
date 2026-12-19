@@ -65,6 +65,7 @@ class Bot(commands.Bot):
         if hasattr(self, "stop_file"):
             self.local_stop.start()
         await self.load_modules()
+        # Komutları yalnızca yapılandırılan sunuculara kaydet.
         for guild_id in self.allowed:
             guild = discord.Object(id=guild_id)
             self.tree.copy_global_to(guild=guild)
@@ -103,6 +104,7 @@ class Bot(commands.Bot):
                 if guild.id in self.allowed and guild.id not in self.announced:
                     self.announced.add(guild.id)
                     await audit_event(self, guild, f"Çevrimiçi • v{VERSION}", "bot")
+        # Kurulum betiği tüm sunucular hazır olduğunda bu günlük satırını arar.
         if self.synced == self.allowed and all(
             self.get_guild(g) and not self.get_guild(g).unavailable for g in self.allowed
         ):

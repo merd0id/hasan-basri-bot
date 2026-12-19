@@ -5,10 +5,11 @@ from unittest.mock import AsyncMock
 import pytest
 from PIL import Image
 
-from cogs.arcade import DICE, Arcade, play, show_game
+from cogs.arcade import DICE, Arcade, show_game
 from database.modules import balance
 from database.store import Denied, Store
 from services.cards import wallet_card
+from services.games import play
 
 
 @pytest.mark.parametrize("face", range(1, 7))
@@ -19,7 +20,7 @@ def test_roll(monkeypatch, face, pick):
     play(db, 1, 2, "zar")
     with pytest.raises(Denied):
         play(db, 1, 2, text="yanlış")
-    monkeypatch.setattr("cogs.arcade.secrets.randbelow", lambda n: face - 1)
+    monkeypatch.setattr("services.games.secrets.randbelow", lambda n: face - 1)
     result = play(db, 1, 2, text=pick)
     won = (face % 2 == 1) == (pick == "tek")
     assert result.face == face and result.won == won
@@ -78,7 +79,7 @@ def test_inline_guess(monkeypatch):
         db = store.db
         balance(db, 1, 2, True)
         monkeypatch.setattr("cogs.arcade.module", lambda i, key: store)
-        monkeypatch.setattr("cogs.arcade.secrets.randbelow", lambda n: 3)
+        monkeypatch.setattr("services.games.secrets.randbelow", lambda n: 3)
         send = AsyncMock()
         monkeypatch.setattr("cogs.arcade.show_game", send)
         i = Obj(guild_id=1, user=Obj(id=2))

@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cogs.arcade import move, new_game, play
 from cogs.automation import Automation, tagged
 from cogs.events import Events
 from cogs.hub import MODULES, Panel, module
@@ -13,6 +12,7 @@ from cogs.safety import attribution, extra_filter
 from core.bot import create_bot
 from database.modules import balance, draw, enter, transfer
 from database.store import Denied, Store
+from services.games import move, new_game, play
 from services.ranking import Ranking
 
 
@@ -240,7 +240,7 @@ def test_real_command_constraints(store):
 
 
 def test_topic_validation():
-    from cogs.events import topics
+    from cogs.ticket_views import topics
 
     assert topics("Başvuru, Teknik, Başvuru") == ["Başvuru", "Teknik"]
     for value in [" , ", "a" * 41, ",".join(map(str, range(21)))]:

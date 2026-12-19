@@ -41,6 +41,7 @@ async def perform(interaction, member, action, reason, minutes=None):
         return
     if not interaction.response.is_done():
         await interaction.response.defer(ephemeral=True)
+    # Onay beklenirken roller değişebilir. İşlemden önce üyeyi Discord’dan tekrar al.
     if not owner:
         actor = await guild.fetch_member(interaction.user.id)
         if not actor.get_role(roles[0]) or interaction.client.store.roles(guild.id) != roles:
