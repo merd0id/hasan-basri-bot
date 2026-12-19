@@ -117,6 +117,22 @@ class RoomControls(View):
             raise Denied("Bu panel başka bir odaya ait.")
         return True
 
+    @discord.ui.button(label="Yasak listesi", custom_id="hb:room:list", row=0)
+    async def blocked(self, i, b):
+        room = current_room(i)
+        ids = [
+            target.id
+            for target, rule in room.overwrites.items()
+            if not isinstance(target, discord.Role)
+            and target.id != i.guild.id
+            and rule.connect is False
+        ]
+        await reply(
+            i,
+            f"Oda yasakları • {len(ids)}",
+            " · ".join(f"<@{uid}>" for uid in ids) or "Yasaklı üye yok.",
+        )
+
     @discord.ui.button(label="İsim ve limit", custom_id="hb:room:edit", row=0)
     async def edit(self, i, b):
         await i.response.send_modal(EditRoom(current_room(i)))

@@ -249,6 +249,8 @@ class Guard(commands.Cog):
                     )
                 )
                 for (key,) in keys:
+                    if not key[5:].isdigit():
+                        continue
                     cid = int(key[5:])
                     room = guild.get_channel(cid)
                     if room is None:
@@ -309,7 +311,7 @@ class Guard(commands.Cog):
             await member.move_to(room)
             await send_panel(room, member)
         except discord.HTTPException:
-            if not room.members:
+            if not room.voice_states:
                 await room.delete()
                 store.put(guild.id, f"room:{room.id}", None)
             raise

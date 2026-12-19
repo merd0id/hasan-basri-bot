@@ -1,6 +1,6 @@
 import asyncio
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
@@ -12,7 +12,7 @@ def test_room_lifecycle():
     async def run():
         s = Store(":memory:")
         s.setup(1, 9, 4)
-        user = Obj(id=7, get_role=lambda role: role == 4, bot=False)
+        user = Mock(id=7, get_role=lambda role: role == 4, bot=False)
         room = Obj(
             id=11,
             guild=Obj(id=1, unavailable=False),
@@ -41,6 +41,44 @@ def test_room_lifecycle():
         await reconcile(s, room)
         room.delete.assert_awaited_once()
         assert not owned(s, 1, 7) and not s.get(1, "locked_room:11")
+        s.db.close()
+
+    asyncio.run(run())
+
+
+def test_single_room_and_module_switch():
+    from cogs.guard import Guard
+
+    async def run():
+        s = Store(":memory:")
+        s.setup(1, 9, 4)
+        s.put(1, "lobby", 22)
+        lobby = Obj(id=22, category=None)
+        user = Mock(
+            id=6,
+            bot=False,
+            get_role=lambda r: r == 4,
+            display_name="Deniz",
+            voice=Obj(channel=lobby),
+            move_to=AsyncMock(),
+        )
+        room = Obj(id=33, send=AsyncMock())
+        user.guild = Obj(
+            id=1,
+            default_role=1,
+            me=2,
+            get_channel=lambda cid: room,
+            create_voice_channel=AsyncMock(return_value=room),
+        )
+        guard = Guard(Obj(store=s))
+        for enabled in [0, 1, 1]:
+            s.put(1, "module:room", enabled)
+            await guard.update_rooms(user, Obj(channel=None), user.voice)
+            if not enabled:
+                user.guild.create_voice_channel.assert_not_awaited()
+        user.guild.create_voice_channel.assert_awaited_once()
+        room.send.assert_awaited_once()
+        assert user.move_to.await_count == 2
         s.db.close()
 
     asyncio.run(run())
