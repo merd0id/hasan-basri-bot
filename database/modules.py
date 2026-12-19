@@ -12,6 +12,9 @@ from database.store import Denied
 def install(db):
     rewards.install(db)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS panel_history(
+      id INTEGER PRIMARY KEY,guild INTEGER,actor INTEGER,setting TEXT,value INTEGER,created INTEGER DEFAULT(unixepoch()));
+    CREATE INDEX IF NOT EXISTS history_guild ON panel_history(guild,id);
     CREATE TABLE IF NOT EXISTS votes(guild INTEGER,channel INTEGER,message INTEGER,user INTEGER,
       kind TEXT,value INTEGER,created INTEGER DEFAULT(unixepoch()),PRIMARY KEY(guild,channel,message,user,kind));
     CREATE TABLE IF NOT EXISTS arena(guild INTEGER,season TEXT,user INTEGER,points INTEGER,PRIMARY KEY(guild,season,user));

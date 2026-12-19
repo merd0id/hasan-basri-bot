@@ -27,11 +27,17 @@
 <div class="headline"><div><span class="eyebrow">SUNUCU ÖZETİ</span><h1 id="guild"></h1></div><button id="refresh">↻ Yenile</button></div>
 <div id="metrics"></div>
 <div class="split">
-<article><h2>Puanlı mesajlar</h2><small>Son 7 gün · Türkiye saati</small><div id="chart"></div></article>
+<article><h2>Sunucu etkinliği</h2>
+<div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
+<select aria-label="Dönem" id="period"><option>7</option><option>30</option></select> gün</div>
+<p id="summary"></p><div id="chart"></div><small>Türkiye saati · Günlük değerler</small></article>
 <article><h2>Koruma</h2><div id="security"></div></article>
 </div>
 <h2>Ek özellikler</h2><p>Seçimler yalnızca bu sunucuda geçerlidir. Temel komutlar ve bekleyen işlemler kendi kurallarını korur.</p>
 <div id="modules"></div>
+<div class="split">
+<article><h2>Seviye ayarları</h2><form id="xpform"><label for="xp">Yeni mesaj başına XP (1–100)</label><input id="xp" type="number" min="1" max="100" required><button>Kaydet</button></form></article>
+<article><h2>Panel işlem geçmişi</h2><div id="history"></div></article></div>
 <footer>Oturum 15 dakika sürer. Sayfayı kapattığında yeniden kod alman gerekir.</footer>
 </section>
 </main>

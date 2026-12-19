@@ -1,12 +1,13 @@
 """Single-owner, loopback-only management over an SSH tunnel."""
 
 import asyncio
+import os
 import secrets
 from datetime import timedelta
 from pathlib import Path
 from time import monotonic
 
-from aiohttp import web
+from aiohttp import ClientError, web
 from discord import app_commands as ac
 from discord.ext import commands
 
@@ -16,6 +17,7 @@ from core.config import VERSION
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services.oauth import authorize, identity
 from services.ranking import today
 
 STATIC = Path(__file__).resolve().parents[1] / "services" / "panel"
@@ -34,19 +36,21 @@ class Dashboard(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.codes = {}
+        self.secret = os.getenv("DISCORD_OAUTH_SECRET", "").strip()
+        self.pending = {}
         self.sessions = {}
         self.runner = None
         self.lock = asyncio.Lock()
 
     def cleanup(self):
-        for mapping in (self.codes, self.sessions):
+        for mapping in (self.codes, self.sessions, self.pending):
             for key, (_, _, expires) in list(mapping.items()):
                 if expires <= monotonic():
                     del mapping[key]
 
     def issue(self, g):
         self.cleanup()
-        for mapping in (self.codes, self.sessions):
+        for mapping in (self.codes, self.sessions, self.pending):
             for key, (gid, _, _) in list(mapping.items()):
                 if gid == g.id:
                     del mapping[key]
@@ -104,6 +108,7 @@ class Dashboard(commands.Cog):
             self.runner = None
         self.sessions.clear()
         self.codes.clear()
+        self.pending.clear()
 
     @ac.command(
         name="webpanel",
@@ -133,7 +138,27 @@ class Dashboard(commands.Cog):
                 (g.id, days[0].isoformat(), days[-1].isoformat()),
             )
         )
+        period = [today() - timedelta(days=n) for n in reversed(range(30))]
+        activity = {
+            day: [messages, seconds // 60, active]
+            for day, messages, seconds, active in db.execute(
+                """SELECT day,sum(messages),sum(seconds),count(distinct user) FROM rank_daily
+            WHERE guild=? AND day BETWEEN ? AND ? GROUP BY day""",
+                (g.id, period[0].isoformat(), period[-1].isoformat()),
+            )
+        }
         return {
+            "activity": [
+                [d.strftime("%d.%m"), *activity.get(d.isoformat(), [0, 0, 0])] for d in period
+            ],
+            "xp": int(store.get(g.id, "message_xp", 10)),
+            "history": [
+                [ts, str(actor), key, value]
+                for ts, actor, key, value in db.execute(
+                    "SELECT created,actor,setting,value FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 20",
+                    (g.id,),
+                )
+            ],
             "name": g.name,
             "version": VERSION,
             "members": g.member_count,
@@ -163,7 +188,16 @@ class Dashboard(commands.Cog):
         if not auth.startswith("Bearer "):
             raise web.HTTPUnauthorized()
         key = auth[7:]
-        entry = self.codes.pop(key, None) if action == "login" else self.sessions.get(key)
+        if action == "login":
+            entry = self.codes.pop(key, None)
+        elif action == "oauth":
+            # Tarayıcı bağı ve OAuth state birlikte doğrulanır, tekrar kullanılamaz.
+            if not self.secret or not request.cookies.get("hb_bind"):
+                raise web.HTTPUnauthorized()
+            key = key + "." + request.cookies["hb_bind"]
+            entry = self.pending.get(key)
+        else:
+            entry = self.sessions.get(key)
         if not entry:
             raise web.HTTPUnauthorized()
         gid, owner, _ = entry
@@ -180,14 +214,49 @@ class Dashboard(commands.Cog):
         if action == "logout":
             self.sessions.pop(key, None)
             return web.json_response({})
-        if action == "login":
+        redirect = ORIGIN + "/"
+        if action == "login" and self.secret:
+            state = secrets.token_urlsafe(32)
+            bind = secrets.token_urlsafe(32)
+            self.pending[state + "." + bind] = (gid, owner, monotonic() + 180)
+            response = web.json_response(
+                {"authorize": authorize(self.bot.application_id, redirect, state)}
+            )
+            response.set_cookie(
+                "hb_bind", bind, httponly=True, samesite="Strict", max_age=180, path="/api"
+            )
+            return response
+        if action == "oauth":
+            code = data.get("code")
+            if not isinstance(code, str) or not code:
+                raise web.HTTPBadRequest()
+            try:
+                uid = await identity(self.bot.application_id, self.secret, redirect, code)
+            except (ClientError, TimeoutError, ValueError, KeyError, TypeError):
+                self.pending.pop(key, None)
+                raise web.HTTPUnauthorized() from None
+            self.cleanup()
+            if (
+                self.pending.pop(key, None) != entry
+                or uid != owner
+                or not self.bot.is_ready()
+                or self.bot.get_guild(gid) != g
+                or g.unavailable
+                or g.owner_id != owner
+                or gid not in self.bot.allowed
+            ):
+                raise web.HTTPForbidden()
+        if action in ("login", "oauth"):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, monotonic() + 900)
             return web.json_response({"session": token, "state": self.snapshot(g)})
         if action == "set":
             name = data.get("key")
             value = data.get("value")
-            if (
+            if name == "message_xp":
+                if type(value) is not int or not 1 <= value <= 100:
+                    raise web.HTTPBadRequest()
+            elif (
                 not isinstance(name, str)
                 or type(value) is not bool
                 or name not in SWITCHES | {"emergency", "protect"}
@@ -195,10 +264,24 @@ class Dashboard(commands.Cog):
                 raise web.HTTPBadRequest()
             if value and name == "protect" and not self.bot.intents.message_content:
                 raise web.HTTPConflict()
-            if name in SWITCHES:
-                self.bot.store.put(gid, "module:" + name, int(value))
-            else:
-                self.bot.store.put(gid, name, "1" if value else None)
+            db = self.bot.store.db
+            setting = "module:" + name if name in SWITCHES else name
+            with db:
+                if not value and name in ("protect", "emergency"):
+                    db.execute("DELETE FROM preferences WHERE guild=? AND key=?", (gid, setting))
+                else:
+                    db.execute(
+                        "INSERT OR REPLACE INTO preferences VALUES(?,?,?)",
+                        (gid, setting, str(int(value))),
+                    )
+                db.execute(
+                    "INSERT INTO panel_history(guild,actor,setting,value) VALUES(?,?,?,?)",
+                    (gid, owner, name, int(value)),
+                )
+                db.execute(
+                    "DELETE FROM panel_history WHERE guild=? AND id NOT IN (SELECT id FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 100)",
+                    (gid, gid),
+                )
             await audit_event(self.bot, g, f"Web paneli • {owner} • {name} • {int(value)}", "bot")
         elif action != "status":
             raise web.HTTPBadRequest()

@@ -47,3 +47,11 @@ dialog{width:min(410px,90%)}dialog::backdrop{background:#080819ba}
 .actions{justify-content:end}
 @media(max-width:760px){#metrics,#modules{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.metric,article{padding:16px}}
 @media(max-width:520px){#modules{grid-template-columns:1fr}#sign{padding:20px}header .wrap{gap:8px}header small{font-size:11px}.headline button{white-space:nowrap}.metric span{font-size:12px}}
+.split>*{min-width:0}
+.filters{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}
+select{padding:8px;color:inherit;background:#202037;border:1px solid var(--line);border-radius:8px}
+#chart{gap:10px;overflow-x:auto;padding-bottom:8px}
+#chart .bar{min-width:44px}
+#history{max-height:230px;overflow:auto}
+#history small{display:block}
+#history p{border-top:1px solid var(--line);padding-top:8px}

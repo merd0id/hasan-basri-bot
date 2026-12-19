@@ -23,6 +23,7 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             get_guild=lambda gid: guild,
             intents=Obj(message_content=False),
         )
+        monkeypatch.delenv("DISCORD_OAUTH_SECRET", raising=False)
         panel = Dashboard(bot)
         audit = AsyncMock()
         monkeypatch.setattr("cogs.dashboard.audit_event", audit)
@@ -57,6 +58,11 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             assert (await call(key, "set", key="games", value=False, guild=999)).status == 200
             assert store.get(7, "module:games") == "0" and store.get(999, "module:games") is None
             audit.assert_awaited_once()
+            assert (await call(key, "set", key="message_xp", value=True)).status == 400
+            assert (await call(key, "set", key="message_xp", value=101)).status == 400
+            state = (await (await call(key, "set", key="message_xp", value=40)).json())["state"]
+            assert state["xp"] == 40 and len(state["activity"]) == 30
+            assert state["history"][0][1:] == ["6", "message_xp", 40]
             assert (await call(key, "logout")).status == 200
             assert (await call(key, "status")).status == 401
             key = (await (await call(panel.issue(guild))).json())["session"]
@@ -65,6 +71,42 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             key = (await (await call(panel.issue(guild))).json())["session"]
             guild.owner_id = 3
             assert (await call(key, "status")).status == 403
+            from urllib.parse import parse_qs, urlsplit
+
+            panel.secret = "test-only"
+            bot.application_id = 123
+
+            async def begin():
+                res = await call(panel.issue(guild))
+                data = await res.json()
+                assert "session" not in data
+                url = urlsplit(data["authorize"])
+                assert url.hostname == "discord.com"
+                return parse_qs(url.query)["state"][0], res.cookies["hb_bind"].value
+
+            async def finish(state, cookie):
+                client.session.cookie_jar.clear()
+                return await client.post(
+                    "/api",
+                    json={"action": "oauth", "code": "fake"},
+                    headers={
+                        **host,
+                        "Origin": ORIGIN,
+                        "Authorization": "Bearer " + state,
+                        "Cookie": "hb_bind=" + cookie,
+                    },
+                )
+
+            who = AsyncMock(return_value=7)
+            monkeypatch.setattr("cogs.dashboard.identity", who)
+            state, cookie = await begin()
+            assert (await finish(state, "invalid")).status == 401
+            who.assert_not_called()
+            assert (await finish(state, cookie)).status == 403
+            who.return_value = guild.owner_id
+            state, cookie = await begin()
+            assert "session" in await (await finish(state, cookie)).json()
+            assert (await finish(state, cookie)).status == 401
         store.db.close()
 
     asyncio.run(exercise())

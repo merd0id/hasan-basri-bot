@@ -1,6 +1,7 @@
 "use strict";
 const el = id => document.getElementById(id);
 let session = "";
+let activity=[];
 let busy = false;
 let timeout;
 const number = new Intl.NumberFormat("tr-TR");
@@ -13,11 +14,12 @@ function item(tag, text, cls) {
 function reset() {
   clearTimeout(timeout);
   session = "";
+  activity=[]; el("xp").value="";
   el("code").value = "";
   el("dashboard").hidden = el("exit").hidden = true;
   el("sign").hidden = false;
   el("confirm").close();
-  for (const id of ["guild","metrics","chart","modules","security"]) el(id).replaceChildren();
+  for (const id of ["guild","metrics","chart","modules","security","history","summary"]) el(id).replaceChildren();
 }
 function setting(key, title, on, hint) {
   const row = item("div", "", "switch");
@@ -50,25 +52,44 @@ function paint(s) {
     card.append(item("span",name),item("b",n == null ? "—" : number.format(n)));
     return card;
   }));
-  const max = Math.max(1,...s.chart.map(row => row[1]));
-  el("chart").replaceChildren(...s.chart.map(([day,n]) => {
-    const bar = item("div","",n === max ? "bar peak" : "bar");
-    const fill = item("i","");
-    fill.style.height = Math.max(3,98*n/max)+"px";
-    bar.append(item("span",number.format(n)),fill,item("span",day));
-    return bar;
+  activity=s.activity;
+  chart();
+  el("xp").value=s.xp;
+  const labels=Object.fromEntries(s.modules.map(m=>[m.key,m.title]));
+  Object.assign(labels,{message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum"});
+  el("history").replaceChildren(...s.history.map(([ts,actor,key,value])=>{
+    const line=item("p",labels[key]+" · "+(key==="message_xp"?value:value?"Açık":"Kapalı"));
+    line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+actor));
+    return line;
   }));
+  if(!s.history.length) el("history").textContent="Henüz değişiklik yok.";
   el("security").replaceChildren(
     setting("protect","Sohbet koruması",s.protect,"Kurallara aykırı mesajları siler."),
     setting("emergency","Acil durum",s.emergency,"Moderatör işlemlerini ve yeni başvuruları durdurur.")
   );
   el("modules").replaceChildren(...s.modules.map(m => setting(m.key,m.title,m.on)));
 }
-async function request(action,more={}) {
+function chart(){
+  const metric=Number(el("metric").value);
+  const rows=activity.slice(-Number(el("period").value));
+  if(!rows.length)return;
+  const values=rows.map(r=>r[metric]), peak=Math.max(...values);
+  el("summary").textContent="Günlük ortalama "+number.format(Math.round(values.reduce((a,b)=>a+b,0)/values.length))+" · Zirve "+number.format(peak);
+  el("chart").replaceChildren(...rows.map(row=>{
+    const n=row[metric],bar=item("div","",peak && n===peak?"bar peak":"bar");
+    const fill=item("i","");
+    fill.style.height=Math.max(2,98*n/Math.max(peak,1))+"px";
+    bar.append(item("span",number.format(n)),fill,item("span",row[0]));
+    return bar;
+  }));
+}
+el("metric").onchange=el("period").onchange=chart;
+el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
+async function request(action,more={},state="") {
   if (busy) return;
   busy=true;
   el("message").textContent="Bağlanılıyor…";
-  const auth=action==="login" ? el("code").value.trim() : session;
+  const auth=state || (action==="login" ? el("code").value.trim() : session);
   el("code").value="";
   try {
     const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json","Authorization":"Bearer "+auth},body:JSON.stringify({action,...more})});
@@ -79,6 +100,7 @@ async function request(action,more={}) {
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(data.authorize){location.assign(data.authorize);return;}
     if (data.session) {
       session=data.session;
       timeout=setTimeout(()=>{reset(); el("message").textContent="Oturum sona erdi.";},900000);
@@ -96,3 +118,10 @@ el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
 el("refresh").onclick=()=>request("status");
 window.addEventListener("pagehide",reset);
+
+const params=new URLSearchParams(location.search);
+if(location.search){
+  history.replaceState(null,"","/");
+  if(params.get("code") && params.get("state")) request("oauth",{code:params.get("code")},params.get("state"));
+  else el("message").textContent="Discord onayı alınamadı. /webpanel ile yeni kod al.";
+}
