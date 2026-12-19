@@ -45,7 +45,7 @@ GUILD_IDS=sunucu_kimligini_buraya_yaz
 ENABLE_EVENTS=0
 ```
 
-Birden fazla sunucu için kimlikleri virgülle ayır. Botu her sunucuya ayrıca davet et. Rol ve kanal ayarları sunucu bazında tutulur.
+Varsayılan olarak yalnızca tek sunucu kabul edilir. Çoklu kurulumlarda önce `ALLOW_MULTIPLE_GUILDS=1` ayarla ve kimlikleri virgülle ayır. Botu her sunucuya ayrıca davet et. Rol ve kanal ayarları sunucu bazında tutulur.
 
 > [!IMPORTANT]
 > Geliştirme için ayrı bir Discord uygulaması ve test sunucusu kullan. Canlı botun token’ıyla ikinci bir kopya başlatma. Token’ı yalnızca `.env` içinde tut. Bu dosyayı, veritabanını ve günlükleri GitHub’a yükleme.

@@ -50,14 +50,15 @@ BUILD
 chown -R root:discordbot "$release"
 chmod -R u=rwX,g=rX,o= "$release"
 runuser -u discordbot -- "$release/.venv/bin/python" -B -c "import sys;sys.path.insert(0,'$release');import main"
-check_args=()
-if [[ -f $data/bot.sqlite3 ]]; then
-    check_args+=("$data/bot.sqlite3")
-    runuser -u discordbot -- bash -c 'umask 077; python3 -B "$1"' _ "$release/deploy/backup.py"
-fi
+# Önceki sürüm çalışırken bu yayına ait kapalı yedeği ayrı dizinde doğrula.
 (
     cd "$release"
-    runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.preflight "${check_args[@]}"
+    if [[ -f $data/bot.sqlite3 ]]; then
+        snapshot=$(runuser -u discordbot -- bash -c 'umask 077; python3 -B "$1"' _ "$release/deploy/backup.py")
+        runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.restore_check "$snapshot"
+    else
+        runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.preflight
+    fi
 )
 activate() {
     ln -s "$1" "$app/.next-$$"

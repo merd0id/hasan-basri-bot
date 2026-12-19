@@ -69,6 +69,8 @@ bash kontrol.sh
 
 Windows PowerShell için `bash kontrol.sh` yerine `.\kontrol.bat` çalıştır. Bu adım Python 3.13 ortamını hazırlar, `uv.lock` ile bağımlılıkları eşitler ve testleri çalıştırır.
 
+Tek sunuculu kurulum varsayılandır. Kurucu, `/ayarlar → Yetki denetimi` üzerinden botun genel izinlerini görebilir. [Özel kurulum ve yedek provası](docs/guvenli-kurulum.md)
+
 [Kurulum rehberine](docs/kurulum.md) göre ayrı bir Discord test uygulaması oluştur ve `.env.example` dosyasını yerel `.env` dosyana kopyala. Token’ı Git’e ekleme.
 
 | Platform | Başlat | Durdur |

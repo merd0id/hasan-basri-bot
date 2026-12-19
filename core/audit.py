@@ -5,6 +5,7 @@ import logging
 import discord
 
 from core.config import BOT_NAME
+from core.security import permissions_card
 from core.ui import confirm
 
 ROUTES = {
@@ -331,6 +332,17 @@ class SettingsView(discord.ui.View):
             "Kurucu kayıt hedeflerini bağladı.\n" + preview,
             "bot",
             actor_id=interaction.user.id,
+        )
+
+    @discord.ui.button(
+        label="Yetki denetimi", emoji="🛡️", row=2, style=discord.ButtonStyle.secondary
+    )
+    async def inspect_permissions(
+        self, interaction: discord.Interaction, button: discord.ui.Button
+    ) -> None:
+        """SettingsView.interaction_check yalnızca kurucunun erişimine izin verir."""
+        await interaction.response.send_message(
+            embed=permissions_card(interaction.client, interaction.guild), ephemeral=True
         )
 
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)

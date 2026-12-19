@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## v3.7.0
+
+- Tek sunucu varsayılan oldu. Çoklu kurulumlarda güncellemeden önce `ALLOW_MULTIPLE_GUILDS=1` ayarla.
+- Kurucu için /ayarlar menüsüne salt okunur yetki denetimi eklendi.
+- Bot günlüklerinde sır maskeleme, Git indeksinde özel dosya kontrolü ve kurulumdan önce SQLite yedeğini açma provası eklendi.
+
 ## v3.6.0
 
 - Web panelindeki Sunucu sekmesi disk, yedek, işlemci, RAM, trafik ve Discord yanıt sürelerini gösterir. 6 GiB altına düşen boş alan bot loguna bildirilir.

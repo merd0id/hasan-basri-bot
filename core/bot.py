@@ -33,6 +33,7 @@ from core.config import VERSION, settings
 from core.errors import error
 from core.permissions import PolicyTree, initial_setup
 from core.presentation import decorate
+from core.security import SafeFormatter
 from database.store import Denied, Store
 
 
@@ -222,6 +223,8 @@ def run_locked(token, allowed, folder):
         ],
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    for handler in logging.getLogger().handlers:
+        handler.setFormatter(SafeFormatter("%(asctime)s %(levelname)s %(message)s"))
     store = Store(folder / "bot.sqlite3")
     try:
         bot = create_bot(store, allowed, os.getenv("ENABLE_EVENTS") == "1")

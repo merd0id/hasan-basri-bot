@@ -64,4 +64,6 @@ def backup(source, destination):
 
 
 if __name__ == "__main__":
-    backup(Path("/var/lib/hasan-basri-bot/bot.sqlite3"), Path("/var/backups/hasan-basri-bot"))
+    print(
+        backup(Path("/var/lib/hasan-basri-bot/bot.sqlite3"), Path("/var/backups/hasan-basri-bot"))
+    )

@@ -82,4 +82,4 @@ Temizliği önizle ile eski yayın paketlerinin tahmini boyutunu gör. Onay 60 s
 
 Gateway gecikmesi bağlantıyı gösterir. Komut medyanı ve P95 bot açıldıktan sonra tamamlanan son 100 başarılı komutu kapsar. P95, ölçümlerin en az yüzde 95’inin tamamlandığı süreyi gösterir. Veri yoksa çizgi görünür.
 
-Standart /home dizinindeki yayın kullanıcısıyla kurulum, hasan-basri-stage.socket ve hasan-basri-stage@.service birimlerini kurar. Bakım servisi yayın hesabıyla çalışır. Sorun halinde systemctl status hasan-basri-stage.socket ile kontrol et. Tek sunucuda kurucu erişebilir. Birden fazla sunucuda HOST_ADMIN_ID ile izin verilen kurucu kimliğini belirt. Bu kimlik Discord sunucusunun sahibi olmalıdır.
+Standart /home dizinindeki yayın kullanıcısıyla kurulum, hasan-basri-stage.socket ve hasan-basri-stage@.service birimlerini kurar. Bakım servisi yayın hesabıyla çalışır. Sorun halinde systemctl status hasan-basri-stage.socket ile kontrol et. Tek sunucuda kurucu erişebilir. Birden fazla sunucuda ALLOW_MULTIPLE_GUILDS=1 ayarla ve HOST_ADMIN_ID ile izin verilen kurucu kimliğini belirt. Bu kimlik Discord sunucusunun sahibi olmalıdır.

@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "3.6.0"
+version: "3.7.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v3.6.0 · 100 komut · 25 konu
+v3.7.0 · 100 komut · 25 konu
 
 ## İçindekiler
 
@@ -55,7 +55,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.6.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v3.7.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -195,6 +195,10 @@ sudo systemctl restart hasan-basri-bot
 
 Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki girişte kodun ardından Discord identify iznini onayla. Hesap kodu isteyen kişiyle eşleşmelidir.
 
+
+### Yetki denetimi
+
+Kurucu olarak /ayarlar menüsünden Yetki denetimi seç. Botun genel izinlerini, izin listesi dışındaki sunucu sayısını ve son bağlantıda görülen uygulama ayarlarını incele. Bu ekran değişiklik yapmaz. Eksik görünen izinleri yalnızca ilgili özelliği kullanıyorsan değerlendir. Kanal izinlerini ve rol sırasını Discord’da ayrıca kontrol et.
 
 ### Sunucu ve disk bakımı
 

@@ -7,7 +7,21 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 BOT_NAME = "Hasan Basri Bot"
-VERSION = "3.6.0"
+VERSION = "3.7.0"
+
+
+def guild_ids(raw: str, *, multiple: bool = False) -> set[int]:
+    """Tek sunucuyu varsay. Eski çoklu kurulumlar açıkça etkinleştirilebilir."""
+    values = [value.strip() for value in raw.split(",")]
+    if not all(
+        16 <= len(v) <= 19 and v.isascii() and v.isdigit() and 10**15 <= int(v) < 2**63
+        for v in values
+    ):
+        raise SystemExit("GUILD_IDS için geçerli sunucu kimliği gir.")
+    ids = set(map(int, values))
+    if len(ids) > 1 and not multiple:
+        raise SystemExit("Tek sunucu modunda GUILD_IDS yalnızca bir sunucu içerebilir.")
+    return ids
 
 
 def settings():
@@ -17,11 +31,9 @@ def settings():
     """
     load_dotenv(ROOT / ".env")
     token = os.getenv("DISCORD_TOKEN", "").strip()
-    ids = [value.strip() for value in os.getenv("GUILD_IDS", "").split(",")]
-    if not token or not all(
-        value.isascii() and value.isdigit() and 10**15 <= int(value) < 2**63 for value in ids
-    ):
-        raise SystemExit(".env dosyasına DISCORD_TOKEN ve GUILD_IDS gir.")
+    if not token:
+        raise SystemExit("DISCORD_TOKEN eksik.")
+    ids = guild_ids(os.getenv("GUILD_IDS", ""), multiple=os.getenv("ALLOW_MULTIPLE_GUILDS") == "1")
     folder = Path(os.getenv("BOT_DATA_DIR", ROOT))
     folder.mkdir(exist_ok=True, parents=True)
-    return token, set(map(int, ids)), folder
+    return token, ids, folder
