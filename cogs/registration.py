@@ -1,5 +1,6 @@
 """Üye başvuruları, kayıt formları ve inceleme kuyruğu."""
 
+import asyncio
 import logging
 from contextlib import closing
 from io import BytesIO
@@ -12,7 +13,14 @@ from core.config import BOT_NAME
 from core.errors import error
 from core.permissions import access, policy_allows
 from database.store import Denied
-from services.member_colors import PALETTE, apply_color, options, palette_png
+from services.member_colors import (
+    PALETTE,
+    add_color,
+    apply_color,
+    custom_colors,
+    options,
+    palette_png,
+)
 from services.registration import (
     Registry,
     config,
@@ -129,43 +137,143 @@ async def show_palette(i):
     if not policy_allows(i, "renk"):
         raise Denied("Bu kanalda renk seçimi kullanılamıyor.")
     store = i.client.store
+    extra = custom_colors(store, i.guild_id)
     current = next(
         (
             name
-            for name in PALETTE
+            for name in PALETTE | extra
             if i.user.get_role(int(store.get(i.guild_id, "palette:" + name, 0)))
         ),
         "Varsayılan",
     )
-    view = ColorPicker()
-    card = view.preview(i, current)
-    if i.app_permissions.attach_files:
-        card.set_image(url="attachment://renkler.png")
-        with closing(discord.File(BytesIO(palette_png()), filename="renkler.png")) as file:
-            await i.response.send_message(embed=card, view=view, file=file, ephemeral=True)
-    else:
-        card.add_field(
-            name="Önizleme",
-            value="Görsel için botun Dosya Ekle izni gerekiyor. Menüden renk seçebilirsin.",
-            inline=False,
+    view = ColorPicker(i, extra, current)
+    await view.render(i, initial=True)
+
+
+def owner_check(i):
+    if not policy_allows(i, "renk") or i.user.id != i.guild.owner_id:
+        raise Denied("Yalnızca sunucu sahibi renk ekleyebilir.")
+
+
+class SaveColor(Form, title="Sunucuya renk ekle"):
+    def __init__(self, code):
+        super().__init__()
+        self.name_input = discord.ui.TextInput(max_length=16, placeholder="Örneğin Kobalt")
+        self.code = discord.ui.TextInput(default=code, max_length=7)
+        self.add_item(discord.ui.Label(text="Renk adı", component=self.name_input))
+        self.add_item(discord.ui.Label(text="HEX kodu", component=self.code))
+
+    async def on_submit(self, i):
+        owner_check(i)
+        add_color(i.client.store, i.guild_id, self.name_input.value, self.code.value)
+        await i.response.edit_message(
+            embed=discord.Embed(
+                title="Renk palete eklendi",
+                description="Üyeler **/renk → Özel renkler** ile seçebilir.",
+                color=int(self.code.value.strip().lstrip("#"), 16),
+            ),
+            view=None,
         )
-        await i.response.send_message(embed=card, view=view, ephemeral=True)
+
+
+class Mixer(View):
+    def __init__(self):
+        super().__init__(timeout=300)
+        self.rgb = [85, 136, 255]
+        for index, label in enumerate(["🔴 Kırmızı", "🟢 Yeşil", "🔵 Mavi"]):
+            menu = discord.ui.Select(
+                row=index,
+                placeholder=label,
+                options=[
+                    discord.SelectOption(
+                        label=f"{label} · {n}", value=str(n), default=n == self.rgb[index]
+                    )
+                    for n in range(0, 256, 17)
+                ],
+            )
+
+            async def update(i, m=menu, k=index):
+                owner_check(i)
+                self.rgb[k] = int(m.values[0])
+                for item in m.options:
+                    item.default = item.value == m.values[0]
+                await i.response.edit_message(embed=self.card(), view=self)
+
+            menu.callback = update
+            self.add_item(menu)
+
+    def card(self):
+        code = bytes(self.rgb).hex().upper()
+        return discord.Embed(
+            title=f"🎨  #{code}",
+            color=int(code, 16),
+            description="Kırmızı, yeşil ve mavi değerlerini seç. Soldaki şerit seçtiğin rengi gösterir. Kaydederken tam HEX kodunu da girebilirsin.",
+        )
+
+    @discord.ui.button(label="Adlandır ve kaydet", row=3, style=discord.ButtonStyle.success)
+    async def save(self, i, button):
+        owner_check(i)
+        await i.response.send_modal(SaveColor("#" + bytes(self.rgb).hex().upper()))
 
 
 class ColorPicker(View):
-    def preview(self, i, current):
+    def __init__(self, i=None, extra=None, current="Varsayılan"):
+        super().__init__(timeout=300)
+        self.extra = extra or {}
+        self.current = current
+        self.custom = current in self.extra
+        if not self.extra:
+            self.remove_item(self.switch)
+        if not i or i.user.id != i.guild.owner_id:
+            self.remove_item(self.create)
+
+    async def render(self, i, initial=False, updated=False, blocker=None):
+        colors = self.extra if self.custom else PALETTE
+        self.switch.label = "Standart renkler" if self.custom else "Özel renkler"
+        choices = (
+            [discord.SelectOption(label=n, description=f"#{v:06X}") for n, v in colors.items()]
+            if self.custom
+            else options()
+        )
+        self.choose.options = choices + [discord.SelectOption(label="Varsayılan", emoji="⚪")]
         for option in self.choose.options:
-            option.default = option.value == current
+            option.default = option.value == self.current
+        title = "🎨  İsim rengin"
+        if updated:
+            title = "⚠️  Renk seçildi ama görünmüyor" if blocker else "✅  Renk tercihi güncellendi"
         card = panel(
             i.guild,
-            "🎨  İsim rengin",
-            "Menüden bir renk seç. **Varsayılan** seçeneği renk tercihini kaldırır.",
-            PALETTE.get(current, PURPLE),
+            title,
+            "Menüden bir renk seç. **Varsayılan** renk tercihini kaldırır.",
+            (PALETTE | self.extra).get(self.current, PURPLE),
         )
-        card.add_field(name="Seçili renk", value=current)
-        card.add_field(name="Renk paleti", value=f"{len(PALETTE)} seçenek")
-        card.set_footer(text="Daha üstteki renkli roller görünür rengini belirleyebilir.")
-        return card
+        card.add_field(name="Seçili renk", value=self.current)
+        card.add_field(
+            name="Özel renkler" if self.custom else "Standart renkler",
+            value=f"{len(colors)} seçenek",
+        )
+        card.set_footer(text="Hasan Basri  •  İsim renkleri")
+        if blocker:
+            card.add_field(
+                name="Rengi belirleyen rol",
+                value=f"{blocker.mention} daha üstte. Sunucu sahibi bu rolün rengini Varsayılan yapabilir. Bu işlem rolü taşıyan herkesi etkiler.",
+                inline=False,
+            )
+        if i.app_permissions.attach_files:
+            data = await asyncio.to_thread(palette_png, tuple(colors.items()))
+            card.set_image(url="attachment://renkler.png")
+            with closing(discord.File(BytesIO(data), filename="renkler.png")) as file:
+                if initial:
+                    return await i.response.send_message(
+                        embed=card, view=self, file=file, ephemeral=True
+                    )
+                return await i.edit_original_response(embed=card, view=self, attachments=[file])
+        card.add_field(
+            name="Önizleme", value="Görsel için botun Dosya Ekle izni gerekiyor.", inline=False
+        )
+        if initial:
+            return await i.response.send_message(embed=card, view=self, ephemeral=True)
+        await i.edit_original_response(embed=card, view=self, attachments=[])
 
     @discord.ui.select(
         placeholder="İsim rengini değiştir",
@@ -177,12 +285,23 @@ class ColorPicker(View):
         cog = i.client.get_cog("Registration")
         choice = select.values[0]
         await i.response.defer()
-        await apply_color(cog, i.guild, i.user.id, choice)
-        card = self.preview(i, choice)
-        card.title = "✅  İsim rengi güncellendi"
-        if i.message.attachments:
-            card.set_image(url="attachment://renkler.png")
-        await i.edit_original_response(embed=card, view=self)
+        blocker = await apply_color(cog, i.guild, i.user.id, choice)
+        self.current = choice
+        await self.render(i, updated=True, blocker=blocker)
+
+    @discord.ui.button(label="Özel renkler", row=1)
+    async def switch(self, i, button):
+        if not policy_allows(i, "renk"):
+            raise Denied("Renk seçimi iznin değişti.")
+        await i.response.defer()
+        self.custom = not self.custom
+        await self.render(i)
+
+    @discord.ui.button(label="Renk ekle", emoji="🎨", row=1, style=discord.ButtonStyle.primary)
+    async def create(self, i, button):
+        owner_check(i)
+        mixer = Mixer()
+        await i.response.send_message(embed=mixer.card(), view=mixer, ephemeral=True)
 
 
 class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):

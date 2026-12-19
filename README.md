@@ -55,7 +55,9 @@ Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya
 
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
-**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. 24 renkten birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
+**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. 24 standart renkten veya sunucuya özel renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
+
+Sunucu sahibi `/renk → Renk ekle` üzerinden RGB önizlemesi veya HEX koduyla 24 özel renk ekleyebilir. Kaydettikten sonra `/renk → Özel renkler` menüsünü aç. Renk rolleri kayıt yetkilisi veya moderatör sınırının altında kalır. Daha üstteki bir rol rengi engellerse kartta rolün adı görünür. Bu rolün rengini Varsayılan yapmak rolü taşıyan herkesi etkiler.
 
 [Web komut rehberinde](https://hasanbasribot.merd0id.com/#kesfet) komut, konu veya açıklamaya göre ara. Discord’daki yardım menüsü yalnızca sana açık komutları gösterir.
 

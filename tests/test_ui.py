@@ -564,3 +564,28 @@ def test_palette_without_registration(context):
         assert "file" not in context.response.send_message.call_args.kwargs
 
     asyncio.run(exercise())
+
+
+def test_owner_palette_mixer(context):
+    from cogs.registration import ColorPicker, Mixer, SaveColor, owner_check
+    from database.store import Denied
+
+    async def exercise():
+        view = ColorPicker(context, {"Kobalt": 0x123456}, "Kobalt")
+        assert view.create in view.children
+        context.guild.icon = None
+        context.guild.name = "Test"
+        context.response = AsyncMock()
+        await view.render(context, initial=True)
+        assert view.choose.options[0].label == "Kobalt"
+        assert view.choose.options[0].default
+        mixer = Mixer()
+        assert mixer.card().colour.value == 0x5588FF
+        assert len(mixer.to_components()) == 4
+        assert SaveColor("#5588FF").code.default == "#5588FF"
+        context.user.id = 11
+        with pytest.raises(Denied):
+            owner_check(context)
+        assert all(getattr(c, "label", None) != "Renk ekle" for c in ColorPicker(context).children)
+
+    asyncio.run(exercise())

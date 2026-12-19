@@ -180,6 +180,7 @@ def test_color_switch_and_reset(store, monkeypatch):
     cog = Obj(bot=Obj(store=store), registry=Obj(locks=defaultdict(asyncio.Lock)))
     user = Obj(
         bot=False,
+        roles=[],
         get_role=Mock(side_effect=roles.get),
         add_roles=AsyncMock(),
         remove_roles=AsyncMock(),
@@ -215,7 +216,7 @@ def test_palette_standalone_roles(store):
     store.put(1, "registration", None)
     store.put(1, "palette:Mavi", 6)
     roles = {n: Role(n) for n in (5, 6, 8)}
-    user = Obj(bot=False, get_role=lambda rid: rid == 5, add_roles=AsyncMock())
+    user = Obj(bot=False, roles=[], get_role=lambda rid: rid == 5, add_roles=AsyncMock())
     guild = Obj(
         id=1,
         owner_id=10,
@@ -232,3 +233,31 @@ def test_palette_standalone_roles(store):
         asyncio.run(apply_color(cog, guild, 11, "Mavi"))
     asyncio.run(apply_color(cog, guild, 10, "Mavi"))
     assert user.add_roles.await_count == 2
+    roles[6].edit = AsyncMock()
+    lower = Role(7)
+    lower.position = 7
+    higher = Role(10)
+    lower.colour = higher.colour = Obj(value=123)
+    user.roles = [lower, higher]
+    assert asyncio.run(apply_color(cog, guild, 10, "Mavi")) == higher
+    roles[6].edit.assert_awaited_once_with(position=7, reason="İsim rengini görünür yap")
+    user.roles = [higher]
+    asyncio.run(apply_color(cog, guild, 10, "Mavi"))
+    assert roles[6].edit.await_count == 1
+
+
+def test_custom_palette(store):
+    from services.member_colors import add_color, custom_colors
+
+    add_color(store, 1, "Kobalt", "#123456")
+    assert custom_colors(store, 1) == {"Kobalt": 0x123456}
+    assert not custom_colors(store, 2)
+    for name, code in [
+        ("kobalt", "EEEEEE"),
+        ("123", "123456"),
+        ("Mavi", "123654"),
+        ("Koyu", "000000"),
+        ("Test", "#xxxyyy"),
+    ]:
+        with pytest.raises(Denied):
+            add_color(store, 1, name, code)
