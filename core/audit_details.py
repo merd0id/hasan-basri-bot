@@ -6,6 +6,8 @@ from core.audit import profile
 from core.security import redact
 
 LABELS = {
+    "nick": "Takma ad",
+    "timed_out_until": "Kısıtlama bitişi",
     "name": "Ad",
     "type": "Tür",
     "category": "Kategori",
@@ -44,6 +46,8 @@ def clean(value):
 def display(key, value):
     if value is None:
         return "—"
+    if key == "timed_out_until":
+        return f"<t:{int(value.timestamp())}:F> (<t:{int(value.timestamp())}:R>)"
     if isinstance(value, bool):
         return "Açık" if value else "Kapalı"
     if key == "overwrites":
@@ -68,7 +72,7 @@ def details(entry, action):
     tid = getattr(target, "id", None)
     before = getattr(entry, "before", None)
     after = getattr(entry, "after", None)
-    if action in ("role_assignment", "ban", "kick", "bot_add"):
+    if action in ("member_update", "unban", "role_assignment", "ban", "kick", "bot_add"):
         title = profile(tid)
     else:
         name = (
@@ -108,6 +112,11 @@ def details(entry, action):
             for mark, diff in [("+", right - left), ("−", left - right)]:
                 if diff:
                     changes.append(f"**{label}** {mark} " + ", ".join(sorted(diff)))
+        elif key == "roles" and action == "role_assignment":
+            if old:
+                changes.append(f"**Kaldırılan** {display(key, old)}")
+            if new:
+                changes.append(f"**Eklenen** {display(key, new)}")
         elif key == "topic":
             changes.append(f"**{label}** {len(old or '')} → {len(new or '')} karakter")
         else:

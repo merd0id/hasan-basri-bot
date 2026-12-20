@@ -17,6 +17,7 @@ from cogs.hub import enabled
 from cogs.rooms import RoomControls, forget, owned, reconcile, send_panel
 from cogs.safety import extra_filter
 from core.audit import audit_event, profile
+from core.security import redact
 from core.ui import reply
 from database.store import Denied
 from services import voice_log
@@ -53,7 +54,13 @@ def excerpts(bot, guild, cached, new=None):
 
     def clean(value):
         """Log metnini gösterime hazırla."""
-        if re.search(r"(?i)https?://|www\.|token|password|şifre|[a-z0-9_-]{24,}|@", value):
+        # Gizli değerleri kısaltmadan önce maskele, çevredeki sohbeti koru.
+        if re.search(r"(?i)token|password|şifre|parola", value):
+            return "Hassas olabilecek metin gizlendi."
+        value = redact(value)
+        value = re.sub(r"(?i)(?:https?://|www\.)\S+", "[bağlantı]", value)
+        value = re.sub(r"<@(?:!|&)?\d+>|(?<!\S)\S*@\S*", "[etiket]", value)
+        if re.search(r"(?i)[a-z0-9_-]{24,}", value):
             return "Hassas olabilecek metin gizlendi."
         return (
             discord.utils.escape_markdown(value[:280]) + ("…" if len(value) > 280 else "")
@@ -341,7 +348,17 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
         """Üyelik değişikliklerini karşılaştır."""
-        if after.guild.id in self.bot.allowed and before.roles != after.roles:
+        if after.guild.id in self.bot.allowed and set(before.roles) != set(after.roles):
+            safety = self.bot.get_cog("Safety")
+            if safety and await safety.audit_received(
+                after,
+                "roles",
+                (
+                    frozenset(r.id for r in set(before.roles) - set(after.roles)),
+                    frozenset(r.id for r in set(after.roles) - set(before.roles)),
+                ),
+            ):
+                return
             await audit_event(
                 self.bot,
                 after.guild,

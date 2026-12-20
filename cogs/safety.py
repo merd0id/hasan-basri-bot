@@ -55,6 +55,7 @@ class Safety(commands.Cog):
         """Davet kullanımını karşılaştırmak için önbellek oluştur."""
         self.bot = bot
         self.s = bot.store
+        self.member_audits = deque(maxlen=512)
         self.cache = {}
         self.locks = defaultdict(asyncio.Lock)
         self.actions = defaultdict(lambda: deque(maxlen=100))
@@ -114,6 +115,18 @@ class Safety(commands.Cog):
             f"{tür} • {limit} • Sıfır kapatır. Denetim kaydını görüntüleme izni gerekir.",
         )
 
+    async def audit_received(self, member, field, change):
+        """İki olay farklı sırada gelebilir. Aynı değişikliği yalnızca bir kez eşleştir."""
+        start = time.monotonic()
+        if member.guild.me.guild_permissions.view_audit_log:
+            await asyncio.sleep(3)
+        key = (member.guild.id, member.id, field, change)
+        for item in self.member_audits:
+            if item[0] >= start - 3 and item[1] == key:
+                self.member_audits.remove(item)
+                return True
+        return False
+
     @commands.Cog.listener()
     async def on_audit_log_entry_create(self, entry):
         """Yeni denetim olayını güvenlik kurallarına göre değerlendir."""
@@ -143,6 +156,50 @@ class Safety(commands.Cog):
             )
             return
         action = entry.action.name.replace("member_role_update", "role_assignment")
+        if action in ("member_update", "unban", "role_assignment"):
+            target = entry.target
+            tid = getattr(target, "id", None)
+            nick = hasattr(entry.after, "nick") or hasattr(entry.before, "nick")
+            timeout = hasattr(entry.after, "timed_out_until") or hasattr(
+                entry.before, "timed_out_until"
+            )
+            if action == "member_update" and not (nick or timeout):
+                return
+            if nick or action == "role_assignment":
+                field = "nick" if nick else "roles"
+                change = tuple(
+                    getattr(side, "nick", None)
+                    if nick
+                    else frozenset(r.id for r in getattr(side, "roles", ()))
+                    for side in (entry.before, entry.after)
+                )
+                self.member_audits.append((time.monotonic(), (g.id, tid, field, change)))
+            if action != "role_assignment":
+                # Komutun kendi vaka kartı gerçek moderatörü içerir.
+                if (
+                    not nick
+                    and entry.user_id == self.bot.user.id
+                    and re.match(r"^#\d+ (?:•|\|)", entry.reason or "")
+                ):
+                    return
+                title = "Yasak kaldırıldı" if action == "unban" else "Takma ad değişti"
+                if timeout:
+                    title = (
+                        "İletişim kısıtlaması güncellendi"
+                        if getattr(entry.after, "timed_out_until", None)
+                        else "İletişim kısıtlaması kaldırıldı"
+                    )
+                await audit_event(
+                    self.bot,
+                    g,
+                    "",
+                    "member" if nick and not timeout else "moderation",
+                    actor_id=entry.user_id,
+                    title=title,
+                    fields=details(entry, action),
+                    thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
+                )
+                return
         kind = {
             "channel": "kanal",
             "overwrite": "kanal",
@@ -239,6 +296,8 @@ class Safety(commands.Cog):
     async def on_member_update(self, before, after):
         """Değişen takma adı üye loguna bildir."""
         if before.nick != after.nick and after.guild.id in self.bot.allowed:
+            if await self.audit_received(after, "nick", (before.nick, after.nick)):
+                return
             await audit_event(
                 self.bot,
                 after.guild,

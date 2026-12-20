@@ -39,3 +39,66 @@ def test_choices_and_registration():
     assert len(ColorPicker().children[0].options) == 25
     data = str(welcome(Obj(icon=None, name="Test"), Obj(rules=1)).to_dict())
     assert "Gerçek ad" not in data and "Opsiyonel" in data and "Zorunlu" in data
+
+
+def test_member_audit_cards():
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+
+    from cogs.safety import Safety
+
+    guild = Obj(
+        id=1,
+        me=Obj(guild_permissions=Obj(view_audit_log=True)),
+        owner_id=2,
+        get_member=lambda uid: None,
+    )
+    bot = Obj(allowed={1}, user=Obj(id=9), store=Obj(get=lambda *args: 0))
+    listener = Safety(bot)
+    member = Obj(id=12, guild=guild)
+    entry = Obj(guild=guild, user_id=2, target=member, reason="test", before=Obj(), after=Obj())
+
+    async def run():
+        with (
+            patch("cogs.safety.audit_event", new_callable=AsyncMock) as send,
+            patch("cogs.safety.asyncio.sleep", new_callable=AsyncMock),
+        ):
+            for action, after, route in [
+                ("unban", Obj(), "moderation"),
+                ("member_update", Obj(timed_out_until=discord.utils.utcnow()), "moderation"),
+                ("member_update", Obj(nick="Yeni"), "member"),
+                ("member_role_update", Obj(roles=[Obj(id=42)]), "role"),
+            ]:
+                entry.action, entry.after = Obj(name=action), after
+                await listener.on_audit_log_entry_create(entry)
+                assert send.await_args.args[3] == route
+                assert send.await_args.kwargs["actor_id"] == 2
+                assert "<@12>" in dict(send.await_args.kwargs["fields"])["Hedef"]
+            assert await listener.audit_received(member, "nick", (None, "Yeni"))
+            assert not await listener.audit_received(member, "nick", (None, "Yeni"))
+            assert await listener.audit_received(member, "roles", (frozenset(), frozenset({42})))
+
+    asyncio.run(run())
+
+
+def test_rate_limit_retry():
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+
+    from core.audit import audit_event
+
+    error = discord.HTTPException(
+        Obj(status=429, headers={"Retry-After": "2"}, reason="limited"), ""
+    )
+    channel = Obj(id=2, send=AsyncMock(side_effect=[error, Obj(id=None)]))
+
+    async def run():
+        with (
+            patch("core.audit.destination", return_value=(channel, "")),
+            patch("core.audit.asyncio.sleep", new_callable=AsyncMock) as sleep,
+        ):
+            await audit_event(Obj(allowed={1}), Obj(id=1), "Test")
+            sleep.assert_awaited_once_with(2)
+            assert channel.send.await_count == 2
+
+    asyncio.run(run())

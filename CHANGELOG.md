@@ -1,6 +1,11 @@
 # Sürüm geçmişi
 
-## Yayın bekleyen değişiklikler
+## 5.1.0
+
+- Mesaj önizlemesi bağlantı ve etiketleri maskeler. Parola veya token şüphesinde alıntının tamamını gizler.
+- Takma ad, manuel timeout ve yasak kaldırma kartlarına Discord denetim bilgileri eklendi. Rol ve takma ad değişiklikleri üç saniyelik eşleştirme penceresinde tek karta indirilir.
+- Log gönderim hatalarında kanal ve hata kodu kaydedilir. Discord en fazla 30 saniyelik bekleme bildirirse 429 yanıtından sonra bir kez daha denenir.
+
 
 - Parametresiz `/kayıtkur` ile kurucu rol ve kanalları denetleyebilir, eksikleri oluşturabilir, izinleri onarabilir ve kayıt panelini yayımlayabilir. Yeni gelenlere Kayıtsız rolü verme seçeneği eklendi.
 

@@ -1,5 +1,6 @@
 """Log kartları ve kategoriye göre kanal yönlendirme."""
 
+import asyncio
 import logging
 
 import discord
@@ -272,19 +273,40 @@ async def audit_event(
                 "Gönderim",
             },
         )
-    try:
-        sent = await channel.send(
-            embed=embed, allowed_mentions=discord.AllowedMentions.none(), **options
-        )
-        if isinstance(sent.id, int):
-            with bot.store.db:
-                bot.store.db.execute(
-                    "INSERT OR IGNORE INTO audit_index(guild,kind,actor,channel,message) VALUES(?,?,?,?,?)",
-                    (guild.id, kind, actor_id, channel.id, sent.id),
-                )
-        return sent
-    except discord.HTTPException:
-        logging.getLogger(__name__).warning("Kayıt gönderilemedi: %s / %s", guild.id, kind)
+    # 429 kesin ret. Belirsiz ağ hatalarında ikinci bir kart göndermeyelim.
+    for attempt in range(2):
+        try:
+            sent = await channel.send(
+                embed=embed, allowed_mentions=discord.AllowedMentions.none(), **options
+            )
+            break
+        except (discord.HTTPException, OSError) as exc:
+            status = getattr(exc, "status", None)
+            if status == 429 and not attempt:
+                try:
+                    delay = float(exc.response.headers.get("Retry-After", "inf"))
+                except (ValueError, TypeError):
+                    delay = float("inf")
+                if 0 < delay <= 30:
+                    await asyncio.sleep(delay)
+                    continue
+            logging.getLogger(__name__).warning(
+                "Kayıt gönderilemedi: sunucu=%s kanal=%s tür=%s hata=%s HTTP=%s kod=%s",
+                guild.id,
+                channel.id,
+                kind,
+                type(exc).__name__,
+                status,
+                getattr(exc, "code", None),
+            )
+            return
+    if isinstance(sent.id, int):
+        with bot.store.db:
+            bot.store.db.execute(
+                "INSERT OR IGNORE INTO audit_index(guild,kind,actor,channel,message) VALUES(?,?,?,?,?)",
+                (guild.id, kind, actor_id, channel.id, sent.id),
+            )
+    return sent
 
 
 def dashboard(bot, guild, kind=None):
