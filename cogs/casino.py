@@ -62,6 +62,8 @@ class Table(View):
 
         def add(label, game, pick="", style=discord.ButtonStyle.secondary, row=0):
             b = discord.ui.Button(label=label, style=style, row=row)
+            if kind and game and not token and replay is None and funds is not None:
+                b.disabled = funds < stake
 
             async def click(i):
                 if kind is None:
@@ -149,7 +151,12 @@ class Table(View):
         db = module(i, "games").db
         funds = balance(db, i.guild_id, i.user.id)[0]
         self.used = True
-        await i.response.edit_message(**menu(stake, kind, funds), attachments=[])
+        try:
+            await i.response.edit_message(**menu(stake, kind, funds), attachments=[])
+        except Exception:
+            # Geçiş başarısızsa mevcut menüden tekrar denenebilir.
+            self.used = False
+            raise
 
     async def history(self, i):
         db = module(i, "games").db
@@ -248,7 +255,9 @@ def menu(stake, kind, funds):
         if kind == "blackjack"
         else "Ödemeye bahis dahil."
     )
-    return {"embed": card, "view": Table(stake, kind)}
+    if funds < stake:
+        card.set_footer(text=f"⚠️ {stake - funds} BC eksik. Bahsi azalt veya masalara dön.")
+    return {"embed": card, "view": Table(stake, kind, funds=funds)}
 
 
 async def show(i, turn, db, pick):

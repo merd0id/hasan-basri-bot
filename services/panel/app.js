@@ -253,8 +253,10 @@ const lower = str => str.toLocaleLowerCase("tr-TR");
 // Arama ve sıralamayı sunucudan gelen üye listesine uygula.
 function filterMembers() {
   const q=lower(el("membersearch").value.trim()), key=Number(el("sort").value);
-  const matches=people.filter(([id,name])=>lower(name+" "+id).includes(q)).sort((a,b)=>b[key]-a[key]);
-  el("members").replaceChildren(...matches.map((m,i)=>person(m,i)));
+  const matches=[...people].sort((a,b)=>b[key]-a[key])
+    .map((member,index)=>({member,index}))
+    .filter(({member:[id,name]})=>lower(name+" "+id).includes(q));
+  el("members").replaceChildren(...matches.map(({member,index})=>person(member,index)));
   if (!matches.length) el("members").textContent="Eşleşen üye yok.";
 }
 // Kategori ve arama alanını birlikte değerlendir.

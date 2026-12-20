@@ -715,6 +715,14 @@ def test_lobby_preview(context, monkeypatch):
         )
         context.response = AsyncMock()
         home = casino.menu(5, None, 42)["view"]
+        context.response.edit_message.side_effect = RuntimeError()
+        with pytest.raises(RuntimeError):
+            await home.navigate(context, "zar", 5)
+        context.response.edit_message.side_effect = None
+        for kind in casino.GAMES:
+            table = casino.menu(50, kind, 42)
+            assert "8 BC eksik" in table["embed"].footer.text
+            assert all(b.disabled == (b.row != 2) for b in table["view"].children)
         buttons = {b.label: b for b in home.children}
         assert buttons["5 BC"].disabled and buttons["50 BC"].disabled
         await buttons["10 BC"].callback(context)
