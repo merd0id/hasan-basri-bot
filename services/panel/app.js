@@ -496,11 +496,11 @@ loadHex(el("hex").value);
 function paletteAction(operation,name){
   if(["edit","add"].includes(operation) && !el("hex").reportValidity()) return;
   const code=el("hex").value;
-  const title={add:"Palete eklensin mi?",edit:"Tüm kullananların rengi değişsin mi?",delete:"Özel renk ve varsa boş rol silinsin mi?",clean:"Boş rol veya eski bağlantı kaldırılsın mı?"};
+  const title={add:"Palete eklensin mi?",edit:"Tüm kullananların rengi değişsin mi?",delete:"Renk ve varsa boş rol silinsin mi?",clean:"Boş rol veya eski bağlantı kaldırılsın mı?"};
   review(title[operation],name+(["edit","add"].includes(operation)?" · "+code:""),"palette",{operation,name,code});
 }
 el("studio").onsubmit=e=>{e.preventDefault();paletteAction("add",el("swatchName").value.trim());};
-function renderInspection({inspection:s,palette}){
+function renderInspection({inspection:s,palette,fixed=[]}){
   const action=(label,op,name)=>{
     const b=item("button",label);
     b.onclick=()=>paletteAction(op,name);
@@ -512,6 +512,7 @@ function renderInspection({inspection:s,palette}){
     const code="#"+rgb.toString(16).padStart(6,"0");
     const chip=item("input","");
     chip.type="color";chip.value=code;chip.disabled=true;chip.setAttribute("aria-label",name);
+    if(fixed.includes(name)) return row(chip,item("b",name+" "+code));
     return row(chip,item("b",name+" "+code),action("Uygula","edit",name),action("Sil","delete",name));
   }));
   const empty=[...s.unused,...s.stale];

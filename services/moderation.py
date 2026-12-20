@@ -96,6 +96,21 @@ async def perform(interaction, member, action, reason, minutes=None):
             await target.send(f"{guild.name} sunucusunda uyarı aldın. #{case} • {reason}")
         except discord.HTTPException:
             result += " (Uyarı kaydedildi, özel mesaj iletilemedi.)"
+    details = []
+    if action in {"ban", "kick", "timeout", "warn"}:
+        issued, received = interaction.client.store.db.execute(
+            """SELECT count(*) FILTER (WHERE actor=?), count(*) FILTER (WHERE target=?)
+               FROM cases WHERE guild=? AND action=? AND status='completed'""",
+            (interaction.user.id, target.id, guild.id, action),
+        ).fetchone()
+        details.extend(
+            [("Yetkilinin bu işlemi", f"{issued} kez"), ("Üyeye uygulanan", f"{received} kez")]
+        )
+    for key, label in [("created_at", "Hesap açılışı"), ("joined_at", "Sunucuya katılım")]:
+        if date := getattr(target, key, None):
+            details.append((label, f"<t:{int(date.timestamp())}:D>"))
+    if channel := getattr(interaction, "channel_id", None):
+        details.append(("İşlem kanalı", f"<#{channel}>"))
     await audit_event(
         interaction.client,
         guild,
@@ -103,12 +118,14 @@ async def perform(interaction, member, action, reason, minutes=None):
         "member" if action == "approve" else "moderation",
         actor_id=interaction.user.id,
         title=ACTION_LABELS[action],
+        thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
         fields=[
             ("Hedef", profile(target.id)),
             ("İşlem numarası", f"#{case}"),
             ("Sonuç", "Tamamlandı"),
             ("Gerekçe", clean(reason) if action != "note" else "Özel not içeriği gizli"),
         ]
+        + details
         + (
             [
                 ("Süre", f"{minutes} dakika"),

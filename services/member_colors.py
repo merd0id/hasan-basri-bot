@@ -58,7 +58,7 @@ def add_color(store, gid, name, code):
     if not rgb or rgb in all_colors.values():
         raise Denied("Bu renk zaten var veya Discord varsayılanı. Siyah için #010101 kullan.")
     if len(custom) >= 24:
-        raise Denied("24 özel renk sınırına ulaşıldı.")
+        raise Denied("Palet dolu (48 renk).")
     custom[name] = rgb
     store.put(gid, "custom_colors", json.dumps(custom))
 
@@ -85,12 +85,46 @@ def palette_png(items=()):
     return data.getvalue()
 
 
-def options():
+def swatch(rgb):
+    # Discord menüsünde gerçek HEX simgesi yok. En yakın örneği renk değerinden seç.
+    samples = {
+        0xFFAB91: "🍑",
+        0xFFD700: "🟡",
+        0xA9C9A4: "🌿",
+        0xB6E8FF: "🧊",
+        0x007EAE: "🌊",
+        0xC7B4FF: "🪻",
+        0xEB30C0: "🌺",
+        0xFB7185: "🌹",
+        0xE53935: "🔴",
+        0xFF9900: "🟠",
+        0xFFE040: "🟡",
+        0x29B65A: "🟢",
+        0x3380EA: "🔵",
+        0xA45AE0: "🟣",
+        0x905330: "🟤",
+        0xFFFFFF: "⚪",
+        0x161616: "⚫",
+        0xFF78B7: "🩷",
+        0x68DBEF: "🩵",
+        0xB5BAC5: "🩶",
+        0x992442: "🍷",
+        0xEC174B: "❤️",
+        0x74F9C4: "🍃",
+        0x4056A1: "💙",
+        0x18844B: "🌲",
+    }
+
+    def distance(value):
+        return sum((((rgb >> n) & 255) - ((value >> n) & 255)) ** 2 for n in (16, 8, 0))
+
+    return samples[min(samples, key=distance)]
+
+
+def options(colors=None):
     return [
-        discord.SelectOption(label=name, emoji=icon, description=f"#{PALETTE[name]:06X}")
-        for name, icon in zip(
-            PALETTE, "🔴🟠🟡🟢🩵🔵🟣🩷🍷💎🍑🟤🌟🌿🍃🌲🧊🌊🌌🪻🌺🌹🩶⚪", strict=True
-        )
+        discord.SelectOption(label=n, emoji=swatch(v), description=f"#{v:06X}")
+        for n, v in (PALETTE if colors is None else colors).items()
     ]
 
 

@@ -14,6 +14,7 @@ ROUTES = {
     "member": ("👥", "Üyeler", 0x37BF93, "Katılım, ayrılma, yeni hesap ve üye onayı"),
     "moderation": ("🛡️", "Moderasyon", 0xEE705C, "Ceza, koruma ve kanal yönetimi"),
     "message": ("💬", "Mesajlar", 0x569BFF, "Silme, düzenleme ve toplu temizlik"),
+    "color": ("🎨", "Renkler", 0xFF90BC, "İsim renkleri, kayıt tercihleri ve palet işlemleri"),
     "role": ("🏷️", "Roller", 0xAD85F5, "Üyelerin aldığı ve bıraktığı roller"),
     "voice": ("🎧", "Ses", 0x2FCAC7, "Odaya katılma, geçiş ve ayrılma"),
     "invite": ("🔗", "Davetler", 0xF6AC4C, "Oluşturma, silme ve katılım tahmini"),
@@ -27,6 +28,7 @@ LOG_NAMES = {
     "voice": "ses-log",
     "moderation": "moderasyon-log",
     "role": "rol-log",
+    "color": "renk-log",
     "invite": "davet-log",
     "bot": "bot-log",
     "support": "ticket-log",
@@ -156,11 +158,19 @@ async def audit_event(
     if actor_id:
         rows.append(("İşlemi yapan", profile(actor_id)))
         actor = guild.get_member(actor_id) if hasattr(guild, "get_member") else None
-        if actor and not thumbnail:
-            thumbnail = str(actor.display_avatar.url)
+        if actor:
+            embed.set_author(
+                name=f"{actor.display_name}  ·  {label}"[:256],
+                icon_url=str(actor.display_avatar.url),
+                url=f"https://discord.com/users/{actor_id}",
+            )
+            if not thumbnail:
+                thumbnail = str(actor.display_avatar.url)
     if thumbnail:
         embed.set_thumbnail(url=thumbnail)
     rows.extend(fields)
+    if kind == "message":
+        rows.sort(key=lambda pair: pair[0] not in ("Silinen metin", "Önce", "Sonra"))
     if kind == "bot":
         rows.append(("Sürüm", f"v{VERSION}"))
         delay = getattr(bot, "latency", None)
@@ -190,6 +200,8 @@ async def audit_event(
             inline=len(value) < 160
             and key
             not in {
+                "Silinen metin",
+                "İçerik",
                 "Log zamanı",
                 "Gerekçe",
                 "Roller",
@@ -218,10 +230,11 @@ async def audit_event(
 def dashboard(bot, guild, kind=None):
     """Log ayarlarını özetleyen kartı hazırla."""
     store = bot.store
-    lines = []
+    lines = {}
     for key, (icon, label, _, _) in ROUTES.items():
-        _, status = destination(bot, guild, key)
-        lines.append(f"{icon}  **{label}**   ›   {status}")
+        channel, status = destination(bot, guild, key)
+        flag = "✅" if channel else "⚪" if status == "Kapalı" else "⚠️"
+        lines[key] = f"{icon} **{label}**  {flag} {status}"
     panel = discord.Embed(title="⚙️  Sunucu yönetimi", color=0x9474FF)
     panel.set_author(name=guild.name)
     roles = store.roles(guild.id)
@@ -238,7 +251,19 @@ def dashboard(bot, guild, kind=None):
         name="🚨  Acil durum", value="Açık" if store.get(guild.id, "emergency") else "Kapalı"
     )
     panel.add_field(name="🎙️  Oda girişi", value=f"<#{lobby}>" if lobby else "Kapalı")
-    panel.add_field(name="📚  Kayıt kanalları", value="\n".join(lines), inline=False)
+    for heading, keys in [
+        ("🛡️ Denetim", ("moderation", "server", "message", "bot", "support")),
+        ("👥 Topluluk", ("member", "invite", "voice", "role", "color")),
+    ]:
+        panel.add_field(name=heading, value="\n".join(lines[k] for k in keys))
+    enabled = store.get(guild.id, "log_preview") == "1"
+    panel.add_field(
+        name="💬 Mesaj metni",
+        value="Açık · sadece herkese açık kanallar"
+        if enabled
+        else "Kapalı · Mesajlar menüsünden aç",
+        inline=False,
+    )
     if kind:
         icon, label, _, hint = ROUTES[kind]
         if kind in ("member", "invite"):
@@ -314,6 +339,14 @@ class SettingsView(discord.ui.View):
             )
             button.callback = display
             self.add_item(button)
+        if kind == "message":
+            button = discord.ui.Button(label="Mesaj metni · Aç / Kapat", row=3)
+            button.callback = self.toggle_preview
+            self.add_item(button)
+        if kind == "color":
+            button = discord.ui.Button(label="renk-log oluştur", emoji="🎨", row=3)
+            button.callback = self.create_color_log
+            self.add_item(button)
         self.disable_route.disabled = not kind
         self.test_route.disabled = not kind
 
@@ -335,6 +368,83 @@ class SettingsView(discord.ui.View):
 
         view = Filters(i)
         await i.response.send_message(embed=view.card, view=view, ephemeral=True)
+
+    async def create_color_log(self, i):
+        bot, g = i.client, i.guild
+        name = LOG_NAMES["color"]
+
+        def exists():
+            return any(ch.name == name for ch in g.text_channels)
+
+        if exists():
+            return await i.response.send_message(
+                "renk-log zaten var. Üstteki menüden kanalı seç.", ephemeral=True
+            )
+        source, _ = destination(bot, g, "role")
+        if not source:
+            return await i.response.send_message(
+                "Önce Roller için yetkililere özel bir log kanalı seç.", ephemeral=True
+            )
+        if not await confirm(
+            i,
+            f"{source.mention} kanalının izinleriyle aynı kategoride #renk-log oluşturulsun ve renk kayıtları buraya yönlendirilsin mi?",
+        ):
+            return
+        if (
+            g.owner_id != i.user.id
+            or g.id not in bot.allowed
+            or exists()
+            or destination(bot, g, "role")[0] != source
+        ):
+            return await i.followup.send("Ayarlar değişti. Paneli yenile.", ephemeral=True)
+        try:
+            channel = await g.create_text_channel(
+                name,
+                category=source.category,
+                overwrites=source.overwrites,
+                reason="Kurucu onayıyla renk kayıtları",
+            )
+        except discord.HTTPException:
+            return await i.followup.send(
+                "Kanal oluşturulamadı. Kanal ve rol yönetimi izinlerini kontrol et.", ephemeral=True
+            )
+        if not usable(channel, g, bot.store):
+            return await i.followup.send(
+                "Kanal oluşturuldu ancak izin denetimi geçmedi. Log bağlanmadı.", ephemeral=True
+            )
+        bot.store.put(g.id, "log:color", channel.id)
+        await i.followup.send(
+            f"Renk kayıtları {channel.mention} kanalına bağlandı.", ephemeral=True
+        )
+        await audit_event(bot, g, "Renk kayıtları etkinleştirildi.", "color", actor_id=i.user.id)
+
+    async def toggle_preview(self, i):
+        bot, g = i.client, i.guild
+        enabled = bot.store.get(g.id, "log_preview") == "1"
+        if not enabled and (
+            not bot.intents.message_content or not destination(bot, g, "message")[0]
+        ):
+            return await i.response.send_message(
+                "Önce Message Content Intent ve özel mesaj log kanalını kontrol et.", ephemeral=True
+            )
+        prompt = (
+            "Mesaj alıntıları kapatılsın mı?"
+            if enabled
+            else "Herkese açık, yaş sınırı olmayan kanallardaki önbellekli mesajların ilk 280 karakteri silme ve düzenlemede yetkili loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."
+        )
+        if not await confirm(i, prompt) or g.id not in bot.allowed or i.user.id != g.owner_id:
+            return
+        bot.store.put(g.id, "log_preview", 0 if enabled else 1)
+        await i.followup.send(
+            embed=dashboard(bot, g, "message"), view=SettingsView("message"), ephemeral=True
+        )
+        await audit_event(
+            bot,
+            g,
+            "Mesaj metni " + ("kapatıldı" if enabled else "açıldı"),
+            "bot",
+            actor_id=i.user.id,
+        )
 
     async def redraw(self, interaction, kind):
         """Güncel yönlendirmeleri panelde göster."""

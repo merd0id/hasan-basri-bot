@@ -61,13 +61,15 @@ Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya
 
 **Çevrimiçi hareketi** · Aktif üye sayacı ve Presence Intent açıkken yönetim panelinde son 1 saat, 24 saat, 7 gün veya 30 günü incele. Botlar dahil çevrimiçi ve toplam üye sayıları beş dakikalık aralıklarla 60 gün saklanır. Ölçümler kullanıcı kimliği içermez. Karşılaştırmalar mevcut örnekleri kullanır.
 
+**Mesaj ve renk kayıtları** · Kurucu `/ayarlar → Mesajlar → Mesaj metni` üzerinden önizlemeyi açabilir. Varsayılan olarak kapalıdır. Herkese açık, yaş sınırsız metin kanallarındaki önbellekli tekil mesajların ilk 280 karakteri yetkili loguna gönderilir. Hassas metin filtresi her şeyi yakalayamaz. Discord’a gönderilen kopya ayar kapanınca silinmez. Renk işlemleri için `/ayarlar → Renkler` menüsünden yetkililere özel `#renk-log` kanalını seç. Kanal yoksa **renk-log oluştur** düğmesi Roller logunun izinlerini kopyalar.
+
 **Üye ve davet kayıtları** · `/ayarlar` → **Üyeler** bölümünden yalnızca yetkililerin görebildiği bir kanal seç. Giriş ve çıkışlar için Server Members Intent ve `ENABLE_EVENTS=1` gerekir. Davet modülü açıkken botun Sunucuyu Yönet izni varsa üye logu davet sayaçlarını karşılaştırır. `/davetayar` ile takibi açıkça kapatmak eşleştirmeyi de kapatır. Davet eden tahminidir. Eşleşmeyen girişlerde kart nedenini gösterir. Bot, aktif üyelik boyunca giriş zamanını, kaynak özetini ve varsa olası davet edenin kimliğini tutar. Tam davet bağlantısını ve başvuru metnini karta eklemez.
 
-**Kurucu araçları** · `/panel denetim:True` rol ve log ayarlarını inceler. Web panelinde renk seçiciyle özel renk ekleyebilir, değiştirebilir ve kullanılmayan renk rollerini tek tek temizleyebilirsin. Duyuruları 30 gün içinde en fazla dört hafta için planla. Etkinlik bildirimi için 15 dakika, 1 saat veya 1 gün öncesini seçebilirsin.
+**Kurucu araçları** · `/panel denetim:True` rol ve log ayarlarını inceler. Web panelinde renk seçiciyle renk ekleyebilir, değiştirebilir ve kullanılmayan renk rollerini tek tek temizleyebilirsin. Duyuruları 30 gün içinde en fazla dört hafta için planla. Etkinlik bildirimi için 15 dakika, 1 saat veya 1 gün öncesini seçebilirsin.
 
-**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. 24 standart renkten veya sunucuya özel renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
+**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
 
-Sunucu sahibi `/renk → Renk ekle` üzerinden RGB önizlemesi veya HEX koduyla 24 özel renk ekleyebilir. Kaydettikten sonra `/renk → Özel renkler` menüsünü aç. Renk rolleri kayıt yetkilisi veya moderatör sınırının altında kalır. Daha üstteki bir rol rengi engellerse kartta rolün adı görünür. Bu rolün rengini Varsayılan yapmak rolü taşıyan herkesi etkiler.
+Sunucu sahibi `/renk → Renk ekle` üzerinden ad ve HEX kodu girer. **Web renk seçici** ile tonu görerek de ekleyebilir. Palet 24 renk ile başlar, toplam 48 renk destekler. Renk rolleri kayıt yetkilisi veya moderatör sınırının altında kalır. Daha üstteki bir rol rengi engellerse kartta rolün adı görünür. Bu rolün rengini Varsayılan yapmak rolü taşıyan herkesi etkiler.
 
 [Web komut rehberinde](https://hasanbasribot.merd0id.com/#kesfet) komut, konu veya açıklamaya göre ara. Discord’daki yardım menüsü yalnızca sana açık komutları gösterir.
 

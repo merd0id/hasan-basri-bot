@@ -536,6 +536,15 @@ class Events(commands.Cog):
                 ("Kategori", row[2]),
                 ("Kapanış nedeni", "Elle kapatıldı" if isinstance(actor, int) else actor),
                 ("Açılış", f"<t:{int(discord.utils.snowflake_time(cid).timestamp())}:F>"),
+                (
+                    "Açık kaldığı süre",
+                    str(
+                        discord.utils.utcnow().replace(microsecond=0)
+                        - discord.utils.snowflake_time(cid).replace(microsecond=0)
+                    )
+                    .replace("days", "gün")
+                    .replace("day", "gün"),
+                ),
             ),
         )
 

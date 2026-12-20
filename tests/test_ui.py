@@ -398,6 +398,27 @@ def test_log_setup_and_deletions(context, monkeypatch):
         payload.guild_id = 2
         await guard.on_raw_message_delete(payload)
         assert channel.send.await_count == 2
+        assert "Önbellekte" in str(single.to_dict())
+        source = Mock(spec=discord.TextChannel)
+        source.id = 30
+        source.is_nsfw.return_value = False
+        source.permissions_for.return_value.view_channel = True
+        guild.get_channel = lambda cid: source if cid == 30 else channel
+        payload.guild_id = 1
+        payload.cached_message = Obj(
+            channel=source, author=Obj(id=42, bot=False), webhook_id=None, content="Merhaba"
+        )
+        monkeypatch.setattr(bot._connection._intents, "message_content", True)
+        bot.store.put(1, "log_preview", 1)
+        await guard.on_raw_message_delete(payload)
+        deleted = channel.send.await_args.kwargs["embed"]
+        assert deleted.fields[0].value == "Merhaba" and not deleted.fields[0].inline
+        guard.content_guard.check = AsyncMock()
+        payload.message = payload.cached_message
+        payload.data = {"content": "Selam"}
+        await guard.on_raw_message_edit(payload)
+        edited = channel.send.await_args.kwargs["embed"]
+        assert [f.value for f in edited.fields[:2]] == ["Merhaba", "Selam"]
 
     asyncio.run(exercise())
 
@@ -571,8 +592,8 @@ def test_palette_without_registration(context):
     asyncio.run(exercise())
 
 
-def test_owner_palette_mixer(context):
-    from cogs.registration import ColorPicker, Mixer, SaveColor, owner_check
+def test_owner_palette_hex(context):
+    from cogs.registration import ColorPicker, SaveColor, owner_check
     from database.store import Denied
 
     async def exercise():
@@ -582,18 +603,31 @@ def test_owner_palette_mixer(context):
         context.guild.name = "Test"
         context.response = AsyncMock()
         await view.render(context, initial=True)
-        assert view.choose.options[0].label == "Kobalt"
-        assert view.choose.options[0].default
-        mixer = Mixer()
-        assert mixer.card().colour.value == 0x5588FF
-        assert len(mixer.to_components()) == 4
-        assert any(
-            getattr(b, "url", "") and b.url.endswith("/panel?renk=1") for b in mixer.children
-        )
-        assert SaveColor("#5588FF").code.default == "#5588FF"
+        assert [o.label for o in view.choose.options if o.default] == ["Kobalt"]
+        assert len(view.choose.options) == 25
+        assert any(getattr(b, "url", "") and b.url.endswith("/panel?renk=1") for b in view.children)
+        await view.create.callback(context)
+        modal = context.response.send_modal.await_args.args[0]
+        assert isinstance(modal, SaveColor) and modal.code.placeholder == "#5588FF"
+        context.edit_original_response = AsyncMock()
+        await view.switch.callback(context)
+        assert len(view.choose.options) == 2
         context.user.id = 11
         with pytest.raises(Denied):
             owner_check(context)
         assert all(getattr(c, "label", None) != "Renk ekle" for c in ColorPicker(context).children)
 
     asyncio.run(exercise())
+
+
+def test_full_palette_pages():
+    from cogs.registration import palette_page
+    from services.member_colors import PALETTE, options
+
+    extra = {f"Kobalt {n}": n + 1 for n in range(24)}
+    first, total = palette_page(extra, 0)
+    second, _ = palette_page(extra, 1)
+    assert total == 48 and len(first) == len(second) == 24
+    assert first | second == PALETTE | extra
+    icons = {o.label: str(o.emoji) for o in options()}
+    assert icons["Yakut"] == "❤️" and icons["Buz"] == "🧊" and icons["Altın"] == "🟡"

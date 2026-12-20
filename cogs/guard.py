@@ -44,9 +44,33 @@ def excerpts(bot, guild, cached, new=None):
         """Log metnini gösterime hazırla."""
         if re.search(r"(?i)https?://|www\.|token|password|şifre|[a-z0-9_-]{24,}|@", value):
             return "Hassas olabilecek metin gizlendi."
-        return discord.utils.escape_markdown(value[:280]) or "—"
+        return (
+            discord.utils.escape_markdown(value[:280]) + ("…" if len(value) > 280 else "")
+            or "Metin yok"
+        )
 
     return tuple((key, clean(value)) for key, value in rows)
+
+
+def message_details(bot, guild, cached, mid, new=None):
+    rows = excerpts(bot, guild, cached, new)
+    if not rows:
+        if cached is None:
+            reason = "Önbellekte yok · metin alınamadı."
+        elif not bot.intents.message_content:
+            reason = "Message Content Intent kapalı."
+        elif bot.store.get(guild.id, "log_preview") != "1":
+            reason = "Kapalı · /ayarlar → Mesajlar → Mesaj metni"
+        else:
+            reason = "Özel kanal, yaş sınırı, bot veya webhook nedeniyle gizlendi."
+        rows = (("İçerik", reason),)
+    elapsed = max(
+        0, int((discord.utils.utcnow() - discord.utils.snowflake_time(mid)).total_seconds())
+    )
+    return (
+        *rows,
+        ("Mesajın yaşı", f"{elapsed // 3600} sa {elapsed // 60 % 60} dk {elapsed % 60} sn"),
+    )
 
 
 def metadata(mid, cached):
@@ -339,12 +363,17 @@ class Guard(commands.Cog):
                 for mid in (payload.message_id,)
             ):
                 return
+            cached = getattr(payload, "cached_message", None)
             await audit_event(
                 self.bot,
                 guild,
                 "",
                 "message",
                 title="Mesaj silindi",
+                thumbnail=getattr(
+                    getattr(getattr(cached, "author", None), "display_avatar", None), "url", None
+                ),
+                url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
                 source_id=payload.channel_id,
                 color=0xF97362,
                 fields=(
@@ -356,7 +385,11 @@ class Guard(commands.Cog):
                     ("Mesaj kimliği", f"`{payload.message_id}`"),
                     ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
                     *metadata(payload.message_id, getattr(payload, "cached_message", None)),
-                    *excerpts(self.bot, guild, getattr(payload, "cached_message", None)),
+                    *message_details(self.bot, guild, cached, payload.message_id),
+                    (
+                        "📍 Konum",
+                        f"[Kanala git](https://discord.com/channels/{guild.id}/{payload.channel_id})",
+                    ),
                 ),
             )
 
@@ -393,7 +426,13 @@ class Guard(commands.Cog):
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
                     *metadata(payload.message_id, cached),
-                    *excerpts(self.bot, guild, cached, payload.data["content"]),
+                    *message_details(
+                        self.bot, guild, cached, payload.message_id, payload.data["content"]
+                    ),
+                    (
+                        "📍 Konum",
+                        f"[Mesaja git](https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id})",
+                    ),
                     ("Mesaj kimliği", f"`{payload.message_id}`"),
                 ),
             )

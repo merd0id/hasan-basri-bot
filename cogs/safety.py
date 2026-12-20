@@ -458,8 +458,25 @@ class Safety(commands.Cog):
             (gid,),
         )
         board = "\n".join(f"<@{u}> • {n}" for u, n in leaders)
-        await reply(
-            i,
-            "Tahmini davetler",
-            f"Toplam {total} • Ayrılan {total - active} • Bonus {bonus} • Net {active + bonus}\nHedef {goal} • Kalan {max(0, goal - active - bonus)}\n\nAktif davet sıralaması\n{board}",
+        person = üye or i.user
+        card = discord.Embed(
+            title="🔗 Tahmini davetler",
+            description=profile(uid),
+            color=0x35C998,
+            timestamp=discord.utils.utcnow(),
         )
+        card.set_thumbnail(url=person.display_avatar.url)
+        for label, value in (
+            ("Toplam davet", total),
+            ("Ayrılan", total - active),
+            ("Sunucuda", active),
+            ("Bonus", bonus),
+            ("Net", active + bonus),
+            ("Hedefe kalan", max(0, goal - active - bonus) if goal else "Hedef yok"),
+        ):
+            card.add_field(name=label, value=str(value))
+        card.add_field(
+            name="🏆 Aktif davet sıralaması", value=board or "Henüz davet yok.", inline=False
+        )
+        card.set_footer(text=f"Sorgulayan · {i.user.display_name}  /  Liste için sayfa seç")
+        await i.response.send_message(embed=card, ephemeral=True)

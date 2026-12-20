@@ -451,7 +451,7 @@ class Dashboard(commands.Cog):
             return web.json_response({"session": token, "state": self.state(g, readonly)})
         if action in ("inspect", "palette"):
             from services.inspection import inspect_guild
-            from services.member_colors import custom_colors, manage_color
+            from services.member_colors import PALETTE, custom_colors, manage_color
 
             if action == "palette":
                 try:
@@ -465,14 +465,23 @@ class Dashboard(commands.Cog):
                 await audit_event(
                     self.bot,
                     g,
-                    "Renk paleti güncellendi · " + data["operation"],
-                    "bot",
+                    "",
+                    "color",
+                    title={
+                        "add": "Palete renk eklendi",
+                        "edit": "Renk düzenlendi",
+                        "delete": "Renk kaldırıldı",
+                        "clean": "Renk rolü temizlendi",
+                    }[data["operation"]],
+                    fields=(("Renk", data["name"]), ("Kaynak", "Web paneli"))
+                    + ((("HEX", data["code"]),) if data["operation"] in ("add", "edit") else ()),
                     actor_id=owner,
                 )
             return web.json_response(
                 {
                     "inspection": inspect_guild(self.bot, g),
-                    "palette": custom_colors(self.bot.store, g.id),
+                    "palette": custom_colors(self.bot.store, g.id) | PALETTE,
+                    "fixed": list(PALETTE),
                 }
             )
         if action in ("system", "preview", "clean"):
