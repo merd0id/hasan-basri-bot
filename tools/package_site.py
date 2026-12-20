@@ -52,6 +52,8 @@ def main():
             "dashboard-390.png",
             "profile-current.gif",
             "basri-coin.png",
+            "palette.png",
+            "webhook-security.png",
         )
     ] + [ROOT / "services/assets" / name for name in ("coin-Y.gif", "die-1.gif")]:
         files["gallery/" + asset.name] = asset.read_bytes()
