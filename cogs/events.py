@@ -622,6 +622,13 @@ class Events(commands.Cog):
             self.db.execute(
                 "DELETE FROM preferences WHERE key GLOB 'claim:*' AND CAST(value AS INTEGER)<=unixepoch()"
             )
+        if self.timer.current_loop % 3 == 0:
+            from core.log_center import tick
+
+            try:
+                await tick(self.bot)
+            except Exception:
+                log.exception("Log bakımı veya günlük rapor başarısız")
         for table, field in (("tickets", "channel"), ("giveaways", "message")):
             for gid, key in self.db.execute(
                 f"SELECT guild,{field} FROM {table} WHERE deadline<=unixepoch()"

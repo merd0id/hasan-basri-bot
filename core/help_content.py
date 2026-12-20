@@ -12,11 +12,11 @@ TOPICS = {
     ],
     "Sohbet ve etkinlik": ["topluluk", "hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
-    "Sunucu ayarları": ["webpanel", "komutayar", "kurulum", "ayarlar", "panel", "ismimkur"],
+    "Sunucu ayarları": ["log", "webpanel", "komutayar", "kurulum", "ayarlar", "panel", "ismimkur"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
-    "Moderasyon kayıtları": ["isimdeğiştir", "geçmiş", "sicil", "notekle", "cezalar"],
+    "Moderasyon kayıtları": ["logara", "isimdeğiştir", "geçmiş", "sicil", "notekle", "cezalar"],
     "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
     "Koruma ve acil durum": ["baskın", "filtre", "güvenlik", "korumaayar", "acildurum"],
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
@@ -37,6 +37,14 @@ TOPICS = {
 }
 
 GUIDE = {
+    "log": (
+        "rapor_saati:21",
+        "Kurucu log hedeflerini, filtreleri ve bugünün istatistiklerini görür. Saat Türkiye saatidir. -1 raporu kapatır.",
+    ),
+    "logara": (
+        "tür:Mesajlar",
+        "Son 7 günü tara. Tarihi GG.AA.YYYY biçiminde yaz. Metin araması için kalıcı önbellek açık olmalı.",
+    ),
     "ismim": (
         "",
         "İsim Değiştirme rolü gerekir. Sıfırlamak için boş gönder. İki işlem de aynı 24 saatlik sınırı kullanır.",

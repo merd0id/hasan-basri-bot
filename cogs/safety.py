@@ -134,6 +134,23 @@ class Safety(commands.Cog):
         g = entry.guild
         if g.id not in self.bot.allowed:
             return
+        if entry.action.name in ("member_move", "member_disconnect"):
+            target = getattr(entry.extra, "channel", None)
+            await audit_event(
+                self.bot,
+                g,
+                "Discord bu kayıtta taşınan veya çıkarılan üyelerin kimliğini bildirmeyebilir.",
+                "voice",
+                actor_id=entry.user_id,
+                title="Yetkili ses taşıması"
+                if entry.action.name == "member_move"
+                else "Ses bağlantısı kesildi",
+                fields=[
+                    ("Hesap sayısı", getattr(entry.extra, "count", "—")),
+                    ("Hedef oda", target.mention if target else "—"),
+                ],
+            )
+            return
         # Discord silme kayıtlarını gruplayabilir. Tek bir mesajla eşleştirme.
         if entry.action.name in ("message_delete", "message_bulk_delete"):
             bulk = entry.action.name == "message_bulk_delete"
@@ -197,6 +214,7 @@ class Safety(commands.Cog):
                     "member" if nick and not timeout else "moderation",
                     actor_id=entry.user_id,
                     title=title,
+                    subject_id=tid,
                     fields=details(entry, action),
                     thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
                 )
@@ -236,7 +254,17 @@ class Safety(commands.Cog):
             g,
             "",
             "role" if action == "role_assignment" else "server",
+            color=(
+                0xFACC15
+                if action == "role_assignment" and not getattr(entry.after, "roles", None)
+                else 0xB42342
+                if action in ("ban", "kick")
+                else None
+            ),
             actor_id=uid,
+            subject_id=getattr(entry.target, "id", None)
+            if action in ("role_assignment", "ban", "kick")
+            else None,
             title={
                 "guild_update": "Sunucu ayarları değişti",
                 "overwrite_create": "Kanal izni eklendi",
@@ -290,7 +318,13 @@ class Safety(commands.Cog):
                     self.s.put(g.id, "emergency", 1)
                     await audit_event(self.bot, g, "Limit nedeniyle acil durum açıldı • /acildurum")
                 await audit_event(
-                    self.bot, g, f"⚠️ {uid} • 60 saniyede {limit} {kind} işlemi", "moderation"
+                    self.bot,
+                    g,
+                    f"⚠️ {uid} • 60 saniyede {limit} {kind} işlemi",
+                    "moderation",
+                    title="Güvenlik uyarısı",
+                    color=0x951E41,
+                    actor_id=uid,
                 )
 
     @commands.Cog.listener()

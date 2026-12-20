@@ -58,6 +58,28 @@ def restore(store, guild):
         store.put(guild.id, PREFIX + str(uid), json.dumps(start(channel, now, identity, True)))
 
 
+def activity(store, uid, gid, before, after):
+    changes = []
+    for attr, label in [
+        ("self_mute", "Mikrofon sessiz"),
+        ("self_deaf", "Kulaklık sessiz"),
+        ("self_stream", "Yayın"),
+        ("self_video", "Kamera"),
+        ("mute", "Sunucu susturması"),
+        ("deaf", "Sunucu sağırlaştırması"),
+    ]:
+        if getattr(before, attr, None) != getattr(after, attr, None):
+            changes.append(f"{label} · {'açık' if getattr(after, attr, False) else 'kapalı'}")
+    if changes:
+        key = PREFIX + str(uid)
+        now = int(time.time())
+        state = json.loads(store.get(gid, key, "null")) or start(
+            after.channel, now, session_key(after), True
+        )
+        state["moves"] = (state.get("moves", []) + [f"<t:{now}:T> · {', '.join(changes)}"])[-5:]
+        store.put(gid, key, json.dumps(state))
+
+
 def transition(store, uid, gid, before, after):
     """Oda değişiminde süreyi biriktir. Yalnızca sesten tamamen çıkıldığında özet döndür."""
     old, new = before.channel, after.channel
@@ -75,9 +97,35 @@ def transition(store, uid, gid, before, after):
         rooms = state["rooms"]
         previous = rooms.get(str(old.id), [None, 0])[1]
         rooms[str(old.id)] = [old.name, previous + elapsed]
+        from datetime import datetime
+
+        from database.logbook import TR, day_start
+
+        day = day_start(datetime.fromtimestamp(now, TR))
+        with store.db:
+            store.db.execute(
+                "INSERT INTO log_voice VALUES(?,?,?,?) ON CONFLICT(guild,user,day) DO UPDATE SET seconds=seconds+excluded.seconds",
+                (
+                    gid,
+                    uid,
+                    str(day.date()),
+                    max(0, now - max(int(day.timestamp()), state["since"])),
+                ),
+            )
         if new is None:
             store.put(gid, key, None)
-            return summary(uid, state, now)
+            report = summary(uid, state, now)
+            daily = store.db.execute(
+                "SELECT seconds FROM log_voice WHERE guild=? AND user=? AND day=?",
+                (gid, uid, str(day.date())),
+            ).fetchone()[0]
+            if state.get("moves"):
+                report["fields"].append(("Son hareketler", "\n".join(state["moves"])[-1000:]))
+            report["fields"].append(("Bugün · TSİ", clock(daily)))
+            return report
+        state["moves"] = (state.get("moves", []) + [f"<t:{now}:T> · <#{old.id}> → <#{new.id}>"])[
+            -5:
+        ]
         state.update(channel=new.id, since=now, identity=session_key(after))
     store.put(gid, key, json.dumps(state))
     return None

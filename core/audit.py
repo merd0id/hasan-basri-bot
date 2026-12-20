@@ -163,6 +163,9 @@ async def audit_event(
     source_id=None,
     counter_id=None,
     message_user=None,
+    subject_id=None,
+    original_id=None,
+    case_id=None,
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
@@ -170,7 +173,7 @@ async def audit_event(
     from core.log_filters import MuteButton, muted
 
     options = {}
-    if source_id or counter_id:
+    if (source_id and kind in ("message", "invite", "server")) or counter_id:
         if source_id and muted(bot.store, guild.id, kind, source_id):
             return
         view = discord.ui.View(timeout=None)
@@ -181,6 +184,19 @@ async def audit_event(
     channel, _ = destination(bot, guild, kind)
     if not channel:
         return
+    versions = []
+    if kind == "message" and original_id and source_id:
+        from core.log_cache import history
+
+        versions = history(bot, guild, source_id, original_id)
+    if subject_id and kind in ("moderation", "message", "member", "role", "voice"):
+        from core.log_buttons import add_actions
+
+        if "view" not in options:
+            options["view"] = discord.ui.View(timeout=600)
+        add_actions(
+            options["view"], subject_id, case_id, original_id, source_id, url, bool(versions)
+        )
     icon, label, color_default, _ = ROUTES[kind]
     now = discord.utils.utcnow()
     stamp = int(now.timestamp())
@@ -223,6 +239,10 @@ async def audit_event(
         if avatar:
             embed.set_thumbnail(url=avatar)
         embed.set_footer(text=f"{BOT_NAME} · Mesaj kaydı")
+    if kind == "message" and original_id and source_id and len(versions) > 1:
+        embed.set_footer(
+            text=f"{BOT_NAME} · Son {len(versions)} sürüm · {len(versions) - 1} gözlenen değişiklik"
+        )
     transcript = None
     if kind == "message":
         # Kart sınırını aşan düzenlemelerde iki sürümü de koru.
@@ -304,6 +324,21 @@ async def audit_event(
                 "Gönderim",
             },
         )
+    if kind == "message" and "Önce" in dict(fields) and "Sonra" in dict(fields):
+        old, new = dict(fields)["Önce"], dict(fields)["Sonra"]
+        if old != "Önceki metin önbellekte yok." and len(old) + len(new) < 650:
+            import difflib
+
+            lines = [
+                line
+                for line in difflib.ndiff(old.splitlines(), new.splitlines())
+                if line.startswith(("- ", "+ "))
+            ]
+            delta = "\n".join(lines).replace(chr(96), "ˋ")
+            if delta and len(delta) < 990 and len(embed) + len(delta) < 5900:
+                embed.add_field(
+                    name="🔍 Değişen satırlar", value=f"```diff\n{delta}\n```", inline=False
+                )
     # 429 kesin ret. Belirsiz ağ hatalarında ikinci bir kart göndermeyelim.
     for attempt in range(2):
         try:
@@ -338,6 +373,17 @@ async def audit_event(
             bot.store.db.execute(
                 "INSERT OR IGNORE INTO audit_index(guild,kind,actor,channel,message) VALUES(?,?,?,?,?)",
                 (guild.id, kind, actor_id, channel.id, sent.id),
+            )
+            bot.store.db.execute(
+                "INSERT OR IGNORE INTO log_detail(message,guild,subject,source,original,title) VALUES(?,?,?,?,?,?)",
+                (
+                    sent.id,
+                    guild.id,
+                    subject_id,
+                    source_id,
+                    original_id,
+                    redact(title or label)[:100],
+                ),
             )
     return sent
 
@@ -407,6 +453,24 @@ def dashboard(bot, guild, kind=None):
         + ("açık" if store.get(guild.id, COUNTER) == "1" else "sessiz"),
         inline=False,
     )
+    from database.logbook import day_start
+
+    if not kind:
+        panel.title = "📋 Log merkezi"
+        active = sum("✅" in line for line in lines.values())
+        broken = sum("⚠️" in line for line in lines.values())
+        today = store.db.execute(
+            "SELECT count(*) FROM audit_index WHERE guild=? AND created>=?",
+            (guild.id, int(day_start().timestamp())),
+        ).fetchone()[0]
+        panel.description = f"🟢 **{active}** bağlı  ·  ⚪ **{len(lines) - active - broken}** kapalı  ·  ⚠️ **{broken}** kontrol gerekli\n📊 Bugün **{today}** kayıt  ·  🔍 /logara"
+    hour = int(store.get(guild.id, "log_hour", -1))
+    cache = "Açık" if store.get(guild.id, "log_cache") == "1" else "Kapalı"
+    schedule = f"{hour:02}:00 TSİ" if hour >= 0 else "Kapalı"
+    panel.add_field(
+        name="🗄️ Kalıcı önbellek", value=f"{cache} · 7 gün · 100.000 sürüm\n/log önbellek"
+    )
+    panel.add_field(name="📅 Günlük rapor", value=f"{schedule} · Bot kanalı\n/log rapor_saati")
     panel.set_footer(text=f"{BOT_NAME}   /   Yalnızca kurucu   •   {SETTINGS // 60} dakika")
     return panel
 
@@ -488,6 +552,13 @@ class SettingsView(discord.ui.View):
             await personal(interaction, "Yalnızca sunucu sahibi kullanabilir.", seconds=ERROR)
             return False
         return True
+
+    @discord.ui.button(label="İstatistikler", emoji="📊", row=4)
+    async def stats(self, i, button):
+        from core.log_center import report
+        from database.logbook import day_start
+
+        await personal(i, embed=report(i.client, i.guild, day_start()), seconds=SETTINGS)
 
     @discord.ui.button(label="Log filtreleri", emoji="🔎", row=3)
     async def filters(self, i, button):
@@ -576,7 +647,7 @@ class SettingsView(discord.ui.View):
             )
         scope = "Yaş sınırlı kanalların" if nsfw else "Özel kanallar dahil sunucu kanallarının"
         prompt = (
-            f"{label} kapatılsın mı?"
+            f"{label} kapatılsın mı? İlgili kalıcı önbellek kayıtları da silinir."
             if enabled
             else f"{scope} önbellekteki silinen ve düzenlenen mesajları tam metin olarak yetkili loguna gönderilir. Hassas bilgi filtresi her şeyi yakalayamaz. Onaylıyor musun?"
         )

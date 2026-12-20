@@ -1,5 +1,25 @@
 # Sürüm geçmişi
 
+## 5.8.0
+
+- Günlük yönetici raporları, kanal hareketleri ve kategori istatistikleri eklendi.
+
+## 5.7.0
+
+- /logara ile yetki denetimli arama, sayfalama, sicil, not ve aktif ceza işlemleri eklendi.
+
+## 5.6.0
+
+- /log ile kanal, filtre, test, bağlantı ve rapor ayarları tek merkezde toplandı.
+
+## 5.5.1
+
+- İsteğe bağlı yedi günlük SQLite önbelleği ve son 20 mesaj sürümünü görüntüleme eklendi.
+
+## 5.5.0
+
+- Mesaj farkları, olay renkleri, üyelik sayaçları ve ses oturumu hareketleri eklendi.
+
 ## 5.4.0
 
 - Kurucu /ismimkur ile izinleri boş İsim Değiştirme rolünü oluşturabilir. Rolü olan üyeler /ismim ile 24 saatte bir kendi adını değiştirebilir veya sıfırlayabilir. Mevcut ön ek korunur, küfür ve bağlantılar denetlenir.

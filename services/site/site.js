@@ -240,6 +240,25 @@ const guide = [
     ]
   ],
   [
+    "log",
+    "Sunucu ayarları",
+    "Log merkezini aç, kalıcı önbelleği ve günlük rapor saatini ayarla.",
+    "rapor_saati:21",
+    "Kurucu log hedeflerini, filtreleri ve bugünün istatistiklerini görür. Saat Türkiye saatidir. -1 raporu kapatır.",
+    [
+      [
+        "🔘 önbellek • İsteğe bağlı",
+        "İzinli mesajların maskelenmiş sürümlerini diskte 7 gün tut. Kapatmak önbelleği siler.",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔢 rapor_saati • İsteğe bağlı",
+        "Dünün özetini bot loguna gönder. Türkiye saati 0–23, kapatmak için -1.",
+        "Tam sayı • -1–23"
+      ]
+    ]
+  ],
+  [
     "webpanel",
     "Sunucu ayarları",
     "Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.",
@@ -570,6 +589,55 @@ const guide = [
         "✏️ sebep • Zorunlu",
         "İşlemin gerekçesi",
         "Metin • 1–180 karakter"
+      ]
+    ]
+  ],
+  [
+    "logara",
+    "Moderasyon kayıtları",
+    "Erişebildiğin son 7 günlük kayıtları filtrele ve log kartlarını aç.",
+    "tür:Mesajlar",
+    "Son 7 günü tara. Tarihi GG.AA.YYYY biçiminde yaz. Metin araması için kalıcı önbellek açık olmalı.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "İşlem yapılan üye veya mesaj sahibi",
+        "Üye"
+      ],
+      [
+        "👤 yetkili • İsteğe bağlı",
+        "İşlemi yapan kişi",
+        "Üye"
+      ],
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Kaynak kanal. Metin ararken zorunlu.",
+        "Kanal"
+      ],
+      [
+        "📋 tür • İsteğe bağlı",
+        "Log kategorisi",
+        "Destek, Sunucu, Üyeler, Moderasyon, Mesajlar, Renkler, Roller, Ses, Davetler, Bot"
+      ],
+      [
+        "✏️ işlem • İsteğe bağlı",
+        "Kart başlığı, örneğin Mesaj silindi veya Yasaklama",
+        "Metin • 1–100 karakter"
+      ],
+      [
+        "✏️ metin • İsteğe bağlı",
+        "Maskelenmiş mesaj sürümlerinde aranacak ifade",
+        "Metin • 1–100 karakter"
+      ],
+      [
+        "✏️ başlangıç • İsteğe bağlı",
+        "İlk gün, GG.AA.YYYY",
+        "Metin"
+      ],
+      [
+        "✏️ bitiş • İsteğe bağlı",
+        "Son gün dahil, GG.AA.YYYY",
+        "Metin"
       ]
     ]
   ],

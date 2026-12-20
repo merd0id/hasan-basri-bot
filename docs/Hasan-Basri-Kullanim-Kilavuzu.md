@@ -6,7 +6,7 @@ tags: [discord, hasan-basri, kilavuz]
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v5.4.0 · 97 komut · 25 konu
+v5.8.0 · 99 komut · 25 konu
 
 ## İçindekiler
 
@@ -177,6 +177,14 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 - **Ayarlar** altında modülleri, XP değerini ve işlem geçmişini yönet.
 
 **Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Genel bakış bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
+
+### Log merkezi ve raporlar
+
+- Kurucu `/log` ile kanalları, filtreleri, istatistikleri ve test gönderimini yönetir. Eksik logları bağla, Loglar kategorisindeki güvenli ve benzersiz kanalları kullanır.
+- `/log önbellek:True` için önce Mesajlar hedefini ve mesaj metnini aç. Botun bundan sonra gördüğü izinli üye mesajlarının maskelenmiş metinleri SQLite içinde en fazla 7 gün ve sunucu başına 100.000 sürüm tutulur. Bot ve webhook mesajları diske alınmaz. Sürümler düğmesi en son 20 kaydı kişisel dosya olarak verir. Kapatınca etkin önbellek temizlenir. Önceki yedekler kendi süreleri dolana kadar kayıt içerebilir.
+- `/logara` ile kurucu ve moderatörler son yedi günlük logları üye, yetkili, kanal, kategori, tam kart başlığı ve tarihe göre arar. Metin için kaynak kanal seç. Sonuçlar yalnızca okunabilen güncel log kanallarına bağlantı verir.
+- `/log rapor_saati:9` önceki takvim gününün özetini Türkiye saatiyle 09.00 itibarıyla Bot loguna yollar. -1 ile kapatılır. Rapor ve disk önbelleği başlangıçta kapalıdır.
+- Ceza kartlarındaki işlemlerde komut izinleri yeniden kontrol edilir. Uyarı iptalinde vaka numarasını yaz. Discord tekil silen kişiyi bildirmediğinde ayrı denetim kaydını incele.
 
 **Log metni** kapalı başlar. Özel kanallar, botlar ve webhook’lar dahil önbellekteki tekil silme ve düzenlemelerin tam metni yetkili loguna gider. **NSFW içerik göster** varsayılan olarak kapalıdır ve yalnızca metni kapsar. Kart sınırı aşılırsa tam metin için Dosya Ekle izni gerekir. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
 

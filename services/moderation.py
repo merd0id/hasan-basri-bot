@@ -118,6 +118,13 @@ async def perform(interaction, member, action, reason, minutes=None):
         f"<@{interaction.user.id}> → <@{target.id}>  ·  **Dosya #{case}**",
         "member" if action == "approve" else "moderation",
         actor_id=interaction.user.id,
+        subject_id=target.id,
+        case_id=case if action in ("warn", "timeout", "ban") else None,
+        color=0xB42342
+        if action in ("ban", "kick")
+        else 0x26BD96
+        if action in ("approve", "untimeout")
+        else None,
         title=ACTION_LABELS[action],
         thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
         fields=[

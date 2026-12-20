@@ -1,0 +1,154 @@
+"""Sunucu kapsamlı, süre ve kapasite sınırlı log verileri."""
+
+import time
+from datetime import datetime, timedelta, timezone
+
+TR = timezone(timedelta(hours=3))
+WEEK = 7 * 86400
+LIMIT = 100_000
+
+
+def install(db):
+    db.executescript("""
+    CREATE TABLE IF NOT EXISTS log_detail(
+        message INTEGER PRIMARY KEY, guild INTEGER, subject INTEGER, source INTEGER,
+        original INTEGER, title TEXT, created INTEGER DEFAULT(unixepoch()));
+    CREATE INDEX IF NOT EXISTS log_detail_age ON log_detail(created);
+    CREATE TABLE IF NOT EXISTS log_body(
+        seq INTEGER PRIMARY KEY, guild INTEGER, source INTEGER, original INTEGER,
+        author INTEGER, body TEXT, nsfw INTEGER, created INTEGER DEFAULT(unixepoch()));
+    CREATE INDEX IF NOT EXISTS body_lookup ON log_body(guild,source,original,seq);
+    CREATE INDEX IF NOT EXISTS body_age ON log_body(created);
+    CREATE INDEX IF NOT EXISTS body_limit ON log_body(guild,seq);
+    CREATE TABLE IF NOT EXISTS log_size(guild INTEGER PRIMARY KEY,n INTEGER);
+    CREATE TRIGGER IF NOT EXISTS log_increment AFTER INSERT ON log_body BEGIN
+        INSERT INTO log_size VALUES(NEW.guild,1) ON CONFLICT(guild) DO UPDATE SET n=n+1;
+    END;
+    CREATE TRIGGER IF NOT EXISTS log_decrement AFTER DELETE ON log_body BEGIN
+        UPDATE log_size SET n=n-1 WHERE guild=OLD.guild;
+    END;
+    CREATE TABLE IF NOT EXISTS log_volume(guild INTEGER,source INTEGER,day TEXT,n INTEGER,PRIMARY KEY(guild,source,day));
+    CREATE TABLE IF NOT EXISTS log_members(
+        guild INTEGER,user INTEGER,joins INTEGER,seconds INTEGER,PRIMARY KEY(guild,user));
+    CREATE TABLE IF NOT EXISTS log_voice(
+        guild INTEGER,user INTEGER,day TEXT,seconds INTEGER,PRIMARY KEY(guild,user,day));
+    """)
+
+
+def purge(db, gid, key, value):
+    if key in ("log_cache", "log_preview", "log:message", "log") and (
+        not value or str(value) == "0"
+    ):
+        if (
+            key == "log"
+            and db.execute(
+                "SELECT 1 FROM preferences WHERE guild=? AND key='log:message' AND value!='0'",
+                (gid,),
+            ).fetchone()
+        ):
+            return
+        db.execute("DELETE FROM log_body WHERE guild=?", (gid,))
+    if key == "log_preview_nsfw" and str(value) != "1":
+        db.execute("DELETE FROM log_body WHERE guild=? AND nsfw=1", (gid,))
+    if key.startswith("mute:message:") and str(value) == "1":
+        db.execute("DELETE FROM log_body WHERE guild=? AND source=?", (gid, key.split(":")[-1]))
+
+
+def cleanup(db):
+    with db:
+        for table in ("log_body", "log_detail", "audit_index"):
+            db.execute(f"DELETE FROM {table} WHERE created <= unixepoch()-604800")
+        db.execute("DELETE FROM log_volume WHERE day < date('now','+3 hours','-1 day')")
+        db.execute("DELETE FROM log_voice WHERE day < date('now','+3 hours')")
+
+
+def versions(db, gid, cid, mid):
+    return db.execute(
+        """SELECT author,body,created,nsfw FROM log_body
+      WHERE guild=? AND source=? AND original=? AND created>unixepoch()-604800
+      ORDER BY seq DESC LIMIT 20""",
+        (gid, cid, mid),
+    ).fetchall()
+
+
+def save(db, gid, cid, mid, author, body, nsfw):
+    with db:
+        last = db.execute(
+            "SELECT body,nsfw FROM log_body WHERE guild=? AND source=? AND original=? ORDER BY seq DESC LIMIT 1",
+            (gid, cid, mid),
+        ).fetchone()
+        if last == (body, int(nsfw)):
+            return
+        db.execute(
+            "INSERT INTO log_body(guild,source,original,author,body,nsfw) VALUES(?,?,?,?,?,?)",
+            (gid, cid, mid, author, body, int(nsfw)),
+        )
+        if db.execute("SELECT n FROM log_size WHERE guild=?", (gid,)).fetchone()[0] > LIMIT:
+            db.execute(
+                "DELETE FROM log_body WHERE seq=(SELECT min(seq) FROM log_body WHERE guild=?)",
+                (gid,),
+            )
+
+
+def member_stats(db, gid, uid, joined, now, leaving):
+    elapsed = max(0, now - joined) if leaving and joined else 0
+    with db:
+        db.execute(
+            """INSERT INTO log_members VALUES(?,?,?,?) ON CONFLICT(guild,user)
+          DO UPDATE SET joins=joins+excluded.joins,seconds=seconds+excluded.seconds""",
+            (gid, uid, int(not leaving), elapsed),
+        )
+        return db.execute(
+            "SELECT joins,seconds FROM log_members WHERE guild=? AND user=?", (gid, uid)
+        ).fetchone()
+
+
+def day_start(now=None):
+    return (now or datetime.now(TR)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def search(
+    db,
+    gid,
+    channels,
+    *,
+    start=0,
+    end=None,
+    subject=None,
+    actor=None,
+    source=None,
+    kind=None,
+    query=None,
+    action=None,
+    offset=0,
+):
+    if not channels:
+        return []
+    clauses = ["a.guild=?", "a.created>unixepoch()-604800", "a.created>=?", "a.created<?"]
+    args = [gid, start, end if end is not None else int(time.time()) + 1]
+    clauses.append("(" + " OR ".join("(a.kind=? AND a.channel=?)" for _ in channels) + ")")
+    for pair in channels.items():
+        args.extend(pair)
+    for col, val in (
+        ("d.subject", subject),
+        ("a.actor", actor),
+        ("d.source", source),
+        ("a.kind", kind),
+        ("d.title", action),
+    ):
+        if val is not None:
+            clauses.append(col + "=?")
+            args.append(val)
+    if query:
+        clauses.append("""a.kind='message' AND EXISTS(SELECT 1 FROM log_body b WHERE b.guild=a.guild
+        AND b.source=d.source AND b.original=d.original AND b.created>unixepoch()-604800
+        AND b.created<=a.created AND instr(lower(b.body),lower(?))>0)""")
+        args.append(query)
+    return db.execute(
+        """SELECT a.created,a.kind,a.channel,a.message,d.title,d.subject,d.source,d.original,a.actor
+       FROM audit_index a LEFT JOIN log_detail d ON d.message=a.message AND a.guild=d.guild
+       WHERE """
+        + " AND ".join(clauses)
+        + " ORDER BY a.created DESC,a.message DESC LIMIT 6 OFFSET ?",
+        [*args, offset],
+    ).fetchall()

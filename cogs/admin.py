@@ -53,6 +53,97 @@ def owner_channel(interaction):
 
 class Admin(commands.Cog):
     @ac.command(
+        name="log", description="Log merkezini aç, kalıcı önbelleği ve günlük rapor saatini ayarla."
+    )
+    @ac.describe(
+        önbellek="İzinli mesajların maskelenmiş sürümlerini diskte 7 gün tut. Kapatmak önbelleği siler.",
+        rapor_saati="Dünün özetini bot loguna gönder. Türkiye saati 0–23, kapatmak için -1.",
+    )
+    async def logs(
+        self, i, önbellek: bool | None = None, rapor_saati: ac.Range[int, -1, 23] | None = None
+    ):
+        g, _, _ = access(i, True)
+        store = i.client.store
+        from core.audit import destination
+
+        if rapor_saati is not None and rapor_saati >= 0 and not destination(i.client, g, "bot")[0]:
+            raise Denied("Önce Bot türünü özel bir log kanalına bağla.")
+        if önbellek and (
+            not i.client.intents.message_content
+            or not destination(i.client, g, "message")[0]
+            or store.get(g.id, "log_preview") != "1"
+        ):
+            raise Denied(
+                "Önce Mesajlar için özel bir kanal seç, mesaj erişimini ve metin gösterimini aç."
+            )
+        if önbellek is not None:
+            store.put(g.id, "log_cache", int(önbellek))
+        if rapor_saati is not None:
+            store.put(g.id, "log_hour", rapor_saati)
+        await personal(i, embed=dashboard(i.client, g), view=SettingsView(), seconds=SETTINGS)
+        if önbellek is not None or rapor_saati is not None:
+            await audit_event(
+                i.client,
+                g,
+                f"Önbellek · {store.get(g.id, 'log_cache', 0)} · Rapor saati · {store.get(g.id, 'log_hour', -1)}",
+                "bot",
+                actor_id=i.user.id,
+                title="Log ayarları değişti",
+            )
+
+    @ac.command(
+        name="logara",
+        description="Erişebildiğin son 7 günlük kayıtları filtrele ve log kartlarını aç.",
+    )
+    @ac.choices(tür=[ac.Choice(name=v[1], value=k) for k, v in ROUTES.items()])
+    @ac.describe(
+        üye="İşlem yapılan üye veya mesaj sahibi",
+        yetkili="İşlemi yapan kişi",
+        kanal="Kaynak kanal. Metin ararken zorunlu.",
+        tür="Log kategorisi",
+        işlem="Kart başlığı, örneğin Mesaj silindi veya Yasaklama",
+        metin="Maskelenmiş mesaj sürümlerinde aranacak ifade",
+        başlangıç="İlk gün, GG.AA.YYYY",
+        bitiş="Son gün dahil, GG.AA.YYYY",
+    )
+    async def search_logs(
+        self,
+        i,
+        üye: discord.User | None = None,
+        yetkili: discord.User | None = None,
+        kanal: discord.TextChannel | None = None,
+        tür: str | None = None,
+        işlem: ac.Range[str, 1, 100] | None = None,
+        metin: ac.Range[str, 1, 100] | None = None,
+        başlangıç: str | None = None,
+        bitiş: str | None = None,
+    ):
+        from core.log_center import Results, date_filter
+
+        access(i)
+        start = date_filter(başlangıç)
+        end = date_filter(bitiş) + 86400 if bitiş else None
+        if end is not None and start >= end:
+            raise Denied("Başlangıç tarihi bitişten sonra olamaz.")
+        if metin and (not kanal or tür not in (None, "message")):
+            raise Denied(
+                "Metin aramak için mesajın yazıldığı kanalı seç. Türü Mesajlar olarak ayarla veya boş bırak."
+            )
+        view = Results(
+            {
+                "start": start,
+                "end": end,
+                "subject": üye.id if üye else None,
+                "actor": yetkili.id if yetkili else None,
+                "source": kanal.id if kanal else None,
+                "kind": tür,
+                "action": işlem,
+                "query": metin,
+            }
+        )
+        await personal(i, embed=view.card(i), view=view, seconds=300)
+
+    @ac.command(
         name="ayarlar", description="Sunucu sahibi bot ayarlarını görüntüler veya değiştirir."
     )
     @ac.rename(log="kayıt_kanalı", protect="koruma", lobby="oda_girişi", disable_log="kayıt_kapat")

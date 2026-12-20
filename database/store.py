@@ -3,6 +3,8 @@
 import sqlite3
 import time
 
+from database import logbook
+
 
 class Denied(Exception):
     pass
@@ -15,6 +17,7 @@ class Store:
         from database.modules import install
 
         install(self.db)
+        logbook.install(self.db)
         # settings rol kimliklerini, preferences modül tercihlerini tutar.
         # expiry.id ilgili cases.id değeridir. İki tabloyu birleştirirken bu alanı kullan.
         self.db.executescript("""
@@ -120,6 +123,7 @@ class Store:
         guild ve key birlikte kayıt anahtarını oluşturur. None ile boş metin farklı işlemlerdir.
         """
         with self.db:
+            logbook.purge(self.db, guild, key, value)
             if value is None:
                 self.db.execute("DELETE FROM preferences WHERE guild=? AND key=?", (guild, key))
             else:

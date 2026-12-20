@@ -2,6 +2,7 @@
 
 from core.audit import profile
 from core.audit_details import clean
+from database import logbook
 
 
 def when(stamp):
@@ -91,6 +92,16 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False):
                 "Discord ayrılma olayında neden bildirmiyor. Atma ve yasak işlemleri için sunucu kayıtlarına bak.",
             )
         )
+    joins, seconds = logbook.member_stats(store.db, g.id, user.id, joined, now, leaving)
+    fields.extend(
+        [
+            ("İzlenen katılımlar", str(joins)),
+            (
+                "Toplam üyelik · tamamlanan",
+                f"{seconds // 86400} gün {seconds // 3600 % 24} sa {seconds // 60 % 60} dk",
+            ),
+        ]
+    )
     fields.extend(registration(store, g, user, joined))
     fields.append(("Katılım kaynağı", source))
     if inviter:
@@ -110,8 +121,9 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False):
     if g.member_count is not None:
         fields.append(("Sunucudaki hesaplar", f"{g.member_count} · Botlar dahil"))
     return {
+        "subject_id": user.id,
         "title": "Sunucudan ayrıldı" if leaving else "Sunucuya katıldı",
-        "color": 0xF27077 if leaving else 0x33D69F,
+        "color": 0xF68A39 if leaving else 0x33D69F,
         "text": f"**{'Bot' if user.bot else 'Üye'}** · <@{user.id}> · `{user.id}`",
         "fields": fields,
         "thumbnail": str(user.display_avatar.url),

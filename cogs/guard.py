@@ -16,8 +16,8 @@ from cogs.content_guard import Appeal, ContentGuard
 from cogs.hub import enabled
 from cogs.rooms import RoomControls, forget, owned, reconcile, send_panel
 from cogs.safety import extra_filter
+from core import log_cache
 from core.audit import audit_event, profile
-from core.security import redact
 from core.ui import reply
 from database.store import Denied
 from services import voice_log
@@ -54,20 +54,12 @@ def excerpts(bot, guild, cached, new=None, channel_id=None):
     if new is not None:
         rows.append(("Sonra", new))
 
-    def clean(value):
-        """Log metnini gösterime hazırla."""
-        # Gizli değerleri kısaltmadan önce maskele, çevredeki sohbeti koru.
-        value = re.sub(
-            r"(?i)\b(token|password|şifre|parola)\s*[:=]\s*[^\s]+", r"\1=[gizli]", redact(value)
-        )
-        return value or "Metin yok"
-
-    return tuple((key, clean(value)) for key, value in rows)
+    return tuple((key, log_cache.masked(value) or "Metin yok") for key, value in rows)
 
 
-def message_details(bot, guild, payload, author_id, new=None):
+def message_details(bot, guild, payload, author_id, new=None, cached=None):
     """Metni öne çıkar. Silme olayında yazarı silen kişi olarak gösterme."""
-    cached = getattr(payload, "cached_message", None)
+    cached = cached or getattr(payload, "cached_message", None)
     mid, cid = payload.message_id, payload.channel_id
     rows = excerpts(bot, guild, cached, new, cid)
     if not rows:
@@ -184,6 +176,14 @@ class Guard(commands.Cog):
     async def on_message(self, message):
         """Gelen mesajı filtre ve etkinlik akışına al."""
         guild = message.guild
+        if (
+            guild
+            and guild.id in self.bot.allowed
+            and self.bot.store.get(guild.id, "log_cache") == "1"
+        ):
+            log_cache.remember(
+                self.bot, guild, message, message.content, message.id, message.channel.id
+            )
         if self.bot.intents.message_content and await self.content_guard.check(message):
             return
         if (
@@ -194,6 +194,15 @@ class Guard(commands.Cog):
             or guild.id not in self.bot.allowed
         ):
             return
+        if self.bot.store.get(guild.id, "log_hour", "-1") != "-1" and log_cache.permitted(
+            self.bot, guild, message.channel.id, volume=True
+        ):
+            with self.bot.store.db:
+                self.bot.store.db.execute(
+                    """INSERT INTO log_volume VALUES(?,?,date('now','+3 hours'),1)
+                 ON CONFLICT(guild,source,day) DO UPDATE SET n=n+1""",
+                    (guild.id, message.channel.id),
+                )
         if time.monotonic() - self.last_cleanup > 300:
             self.last_cleanup = time.monotonic()
             for key, history in list(self.messages.items()):
@@ -251,6 +260,8 @@ class Guard(commands.Cog):
                 self.bot,
                 guild,
                 f"Toplu giriş • {window} saniyede {limit} katılım • {state} • /acildurum",
+                title="Güvenlik uyarısı",
+                color=0x951E41,
             )
         welcome = self.bot.get_cog("Welcome")
         if welcome:
@@ -358,6 +369,8 @@ class Guard(commands.Cog):
                 profile(after.id),
                 "role",
                 title="Üyenin rolleri değişti",
+                subject_id=after.id,
+                color=0xAD85F5 if set(after.roles) - set(before.roles) else 0xFACC15,
                 thumbnail=str(after.display_avatar.url),
                 fields=(
                     (
@@ -386,13 +399,15 @@ class Guard(commands.Cog):
                 for mid in (payload.message_id,)
             ):
                 return
-            cached = getattr(payload, "cached_message", None)
+            cached = log_cache.restore(self.bot, guild, payload)
             await audit_event(
                 self.bot,
                 guild,
                 "",
                 "message",
                 title="Mesaj silindi",
+                original_id=payload.message_id,
+                subject_id=message_author(cached),
                 thumbnail=getattr(
                     getattr(getattr(cached, "author", None), "display_avatar", None), "url", None
                 ),
@@ -400,12 +415,30 @@ class Guard(commands.Cog):
                 source_id=payload.channel_id,
                 color=0xF97362,
                 message_user=getattr(cached, "author", None),
-                fields=message_details(self.bot, guild, payload, message_author(cached)),
+                fields=message_details(
+                    self.bot, guild, payload, message_author(cached), cached=cached
+                ),
             )
 
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload):
         """Düzenleme olayını erişilebilen verilerle kaydet."""
+        cached = getattr(payload, "cached_message", None)
+        if (
+            payload.guild_id in self.bot.allowed
+            and self.bot.intents.message_content
+            and "content" in payload.data
+            and (guild := self.bot.get_guild(payload.guild_id))
+        ):
+            cached = log_cache.restore(self.bot, guild, payload)
+            log_cache.remember(
+                self.bot,
+                guild,
+                payload.message,
+                payload.data["content"],
+                payload.message_id,
+                payload.channel_id,
+            )
         if (
             self.bot.intents.message_content
             and payload.guild_id in self.bot.allowed
@@ -418,7 +451,6 @@ class Guard(commands.Cog):
             and "content" in payload.data
             and (guild := self.bot.get_guild(payload.guild_id))
         ):
-            cached = getattr(payload, "cached_message", None)
             if (cached and cached.content == payload.data["content"]) or (
                 not cached and not payload.data.get("edited_timestamp")
             ):
@@ -429,17 +461,22 @@ class Guard(commands.Cog):
                 "",
                 "message",
                 title="Mesaj düzenlendi ↗",
+                original_id=payload.message_id,
+                subject_id=message_author(payload.message) or message_author(cached),
                 source_id=payload.channel_id,
                 color=0x60A5FA,
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id}",
                 actor_id=message_author(payload.message) or message_author(cached),
-                message_user=getattr(cached, "author", None),
+                message_user=getattr(cached, "author", None)
+                if cached
+                else getattr(payload.message, "author", None),
                 fields=message_details(
                     self.bot,
                     guild,
                     payload,
                     message_author(payload.message) or message_author(cached),
                     payload.data["content"],
+                    cached=cached,
                 ),
             )
 
@@ -447,6 +484,13 @@ class Guard(commands.Cog):
     async def on_voice_state_update(self, member, before, after):
         """Ses geçişini kaydet ve oda durumunu güncelle."""
         guild = member.guild
+        if (
+            guild.id in self.bot.allowed
+            and not member.bot
+            and before.channel
+            and before.channel == after.channel
+        ):
+            voice_log.activity(self.bot.store, member.id, guild.id, before, after)
         if guild.id not in self.bot.allowed or before.channel == after.channel:
             return
         if member.bot:
@@ -470,7 +514,14 @@ class Guard(commands.Cog):
             if report:
                 if getattr(member, "display_avatar", None):
                     report["thumbnail"] = str(member.display_avatar.url)
-                await audit_event(self.bot, guild, kind="voice", **report)
+                await audit_event(
+                    self.bot,
+                    guild,
+                    kind="voice",
+                    subject_id=member.id,
+                    source_id=before.channel.id,
+                    **report,
+                )
 
     async def cog_load(self):
         """Yeniden başlatma sonrası oda ve itiraz düğmelerini tekrar kaydet."""
