@@ -93,7 +93,7 @@ GUIDE = {
     ),
     "hatırlat": (
         "işlem:kur dakika:30 mesaj:Etkinlik",
-        "DM açık olmalı. Liste ile numarayı bul, iptal ile sil.",
+        "DM açık olmalı. Liste ile numarayı bul, iptal ile sil. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
     ),
     "otorol": ("rol:@Yeni", "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat."),
     "karşılama": (

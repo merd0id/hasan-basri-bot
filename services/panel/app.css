@@ -342,3 +342,15 @@ button:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-v
  .moduleTools input{width:100%}
 }
 }
+#autoCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:24px}
+.autoBox{display:flex;flex-direction:column;gap:14px;padding:20px;background:#171921;border:1px solid #363948;border-radius:16px;min-width:0}
+.autoHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.autoHead h3,.autoBox p{margin:0}
+.autoHead b{display:grid;place-items:center;background:#27375d;color:#9fbeff;border-radius:10px;width:36px;height:36px}
+.autoHead span{margin-left:auto;color:#c6d4ef;font-size:13px}
+.autoHead:last-child{margin-top:auto}
+.autoHead button:last-child{background:#3368db;color:white}
+.autoBox :is(input,textarea){width:100%;box-sizing:border-box}
+#notebook label,#noteRows{display:grid;gap:10px;margin:16px 0}
+#noteRows p{white-space:pre-wrap;overflow-wrap:anywhere}
+#notebook :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box}

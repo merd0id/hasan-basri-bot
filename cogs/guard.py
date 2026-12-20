@@ -176,6 +176,10 @@ class Guard(commands.Cog):
     async def on_message(self, message):
         """Gelen mesajı filtre ve etkinlik akışına al."""
         guild = message.guild
+        if guild and self.bot.store.get(guild.id, "notes_channel") == str(
+            getattr(message.channel, "id", None)
+        ):
+            return
         if (
             guild
             and guild.id in self.bot.allowed
@@ -319,6 +323,10 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload):
         """Toplu silme olayını tek kayıtta özetle."""
+        if payload.guild_id and self.bot.store.get(payload.guild_id, "notes_channel") == str(
+            payload.channel_id
+        ):
+            return
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
             admin = self.bot.get_cog("Admin")
             if admin and all(
@@ -403,6 +411,10 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         """Önbellekte bulunmayan silmeleri de işle."""
+        if payload.guild_id and self.bot.store.get(payload.guild_id, "notes_channel") == str(
+            payload.channel_id
+        ):
+            return
         if payload.guild_id in self.bot.allowed and (guild := self.bot.get_guild(payload.guild_id)):
             admin = self.bot.get_cog("Admin")
             if admin and all(
@@ -434,6 +446,10 @@ class Guard(commands.Cog):
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload):
         """Düzenleme olayını erişilebilen verilerle kaydet."""
+        if payload.guild_id and self.bot.store.get(payload.guild_id, "notes_channel") == str(
+            payload.channel_id
+        ):
+            return
         cached = getattr(payload, "cached_message", None)
         if (
             payload.guild_id in self.bot.allowed

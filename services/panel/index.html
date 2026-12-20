@@ -34,9 +34,11 @@
 <nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><details open><summary>Genel</summary>
 <button data-page="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Genel bakış</button>
 <button data-page="community" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Üyeler ve ekonomi</button>
+<button data-page="notebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M11 8h6m-6 4h4"/></svg>Notlarım</button>
 <button data-page="features" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
 </details>
 <details open><summary>Sunucu yönetimi</summary>
+<button data-page="autoMod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8M12 8v8"/></svg>AutoMod</button>
 <button data-page="ops" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
 <button data-page="records" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Log kayıtları</button>
 <button data-page="inspect" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c5 0-2-6 4-6s6-12-4-12ZM7 12h.5M10 8h.5M15 8h.5M17 11h.5"/></svg>Denetim ve renkler</button>
@@ -85,6 +87,10 @@
 <article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>
 <div class="filters"><input id="membersearch" type="search" placeholder="Görünen ad veya kullanıcı ID" aria-label="Üye ara"><select id="sort" aria-label="Sıralama"><option value="2">Aylık XP</option><option value="3">Basri Coin</option></select></div>
 <div id="members" class="scroll"></div></article></section>
+<section class="page" id="autoMod" hidden>
+<article><h2>Otomatik moderasyon</h2>
+<p>Discord, etkin kurallara uyan mesajları gönderilmeden engeller. Mevcut diğer kurallar korunur.</p>
+<div id="autoCards" aria-live="polite"></div></article></section>
 <section id="ops" class="page" hidden>
 <div class="headline"><div><span class="eyebrow">KURUCU · SON 30 GÜN</span><h2>İşlem merkezi</h2></div><button id="opsRefresh">↻ Yenile</button></div>
 <div id="opsMetrics"></div>
@@ -168,6 +174,18 @@
 <article><span class="eyebrow">AĞ</span><h2>Bağlantı</h2><div id="rates"></div><small>Trafik, anlık veri akışını gösterir. Hat kapasitesi ölçülmez.</small></article>
 <article><span class="eyebrow">DISCORD</span><h2>Komut süresi</h2><div id="speed"></div><div id="slow"></div><small>Son 100 başarılı komutun tamamlanma süresi. Animasyonlar ve beklemeler dahildir.</small></article>
 </div></section>
+<section class="page" id="notebook" hidden>
+<div class="split"><article><h2>Basri Notes</h2>
+<label>Markdown notu<textarea id="noteBody" rows="7" maxlength="1000" placeholder="Başlık, #etiket veya [[bağlantı]]"></textarea></label>
+<label>Hatırlatma · İstanbul saati<input type="datetime-local" id="noteDue"></label>
+<label>Tekrar<select id="noteCycle"><option>tek</option><option>günlük</option><option>haftalık</option><option>aylık</option></select></label>
+<button id="noteSave">Not ekle</button> <button id="noteNew">Temizle</button>
+<p>Hatırlatma için DM erişimini aç. Discord’da özel kanal oluşturmak için /hatırlat → notlarım seç.</p>
+</article><article><h2>Günlük plan</h2>
+<label>Not ara<input id="noteFind" type="search" placeholder="Metin veya #etiket"></label>
+<label>Tarihe göre süz<input id="noteDay" type="date"></label>
+<button id="noteExport">Markdown indir</button> <button id="noteSync">Obsidian klasörüne aktar</button>
+<p id="noteInfo"></p><div id="noteRows"></div></article></div></section>
 <section id="features" class="page" hidden>
 <div class="moduleTools"><input type="search" id="moduleQuery" placeholder="Modül veya komut ara" aria-label="Modül veya komut ara"><select id="moduleState" aria-label="Modül durumu"><option value="all">Tüm modüller</option><option value="on">Açık</option><option value="off">Kapalı</option></select><small id="totalModules" aria-live="polite"></small></div>
 <div id="modules"></div><p id="noModules" hidden>Bu aramaya uygun modül bulunamadı.</p>

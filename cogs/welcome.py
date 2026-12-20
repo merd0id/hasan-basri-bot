@@ -15,6 +15,7 @@ from core.audit import audit_event
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services import notebook
 
 log = logging.getLogger(__name__)
 
@@ -25,6 +26,7 @@ class Welcome(commands.Cog):
         self.bot = bot
         self.store = bot.store
         self.db = self.store.db
+        notebook.install(self.db)
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS reminders(
         id INTEGER PRIMARY KEY AUTOINCREMENT, guild INTEGER NOT NULL,user INTEGER NOT NULL,
@@ -151,13 +153,15 @@ class Welcome(commands.Cog):
     async def remind(
         self,
         i,
-        işlem: Literal["kur", "liste", "iptal"],
+        işlem: Literal["kur", "liste", "iptal", "notlarım"],
         dakika: ac.Range[int, 1, 43200] | None = None,
         mesaj: ac.Range[str, 1, 240] | None = None,
         numara: ac.Range[int, 1, 9007199254740991] | None = None,
     ):
         """Özel mesajla hatırlatıcı kur, listele veya iptal et."""
         public(i)
+        if işlem == "notlarım":
+            return await notebook.setup(i)
         ids = i.guild_id, i.user.id
         with self.db:
             rows = self.db.execute(
@@ -192,6 +196,7 @@ class Welcome(commands.Cog):
         """Bekleyen karşılama iletilerini işle."""
         if not self.bot.is_ready():
             return
+        await notebook.deliver(self.bot, self.db)
         rows = self.db.execute(
             "SELECT id,guild,user,body,attempt FROM reminders WHERE due<=unixepoch() ORDER BY due LIMIT 20"
         ).fetchall()

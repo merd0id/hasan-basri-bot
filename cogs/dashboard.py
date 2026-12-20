@@ -185,7 +185,7 @@ class Dashboard(commands.Cog):
             response.headers.update(HEADERS)
             return response
 
-        app = web.Application(middlewares=[local], client_max_size=2048)
+        app = web.Application(middlewares=[local], client_max_size=8192)
 
         async def page(request):
             """Tarayıcıya panel sayfasını gönder."""
@@ -450,6 +450,33 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action in ("notes", "noteSave", "noteDone"):
+            from services.notebook import notes
+
+            if (action == "noteDone" or "id" in data) and any(
+                type(data.get(k)) is not int or not 0 < data[k] < 2**53 for k in ("id", "revision")
+            ):
+                raise web.HTTPBadRequest()
+            try:
+                return web.json_response({"notes": notes(self.bot.store.db, gid, actor, data)})
+            except Denied as exc:
+                return web.json_response({"problem": str(exc)}, status=400)
+        if action in ("autoRules", "autoSave"):
+            from services import automod
+
+            try:
+                async with self.bot.automod_lock:
+                    cards = await automod.panel(g, data, actor)
+                return web.json_response({"autoRules": cards})
+            except Denied as exc:
+                return web.json_response({"problem": str(exc)}, status=400)
+            except (discord.HTTPException, TimeoutError):
+                return web.json_response(
+                    {
+                        "problem": "Discord işlemi doğrulamadı. İzinleri ve kural kotasını kontrol edip yenile."
+                    },
+                    status=400,
+                )
         if action in (
             "routeLog",
             "guestAuto",

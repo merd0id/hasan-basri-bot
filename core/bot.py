@@ -18,7 +18,7 @@ from cogs.admin import Admin
 from cogs.arcade import Arcade
 from cogs.automation import Automation
 from cogs.board import Board
-from cogs.bot_profile import activity, presence
+from cogs.bot_profile import activity, line, presence
 from cogs.casino import Casino
 from cogs.community import Community
 from cogs.controls import Controls
@@ -95,13 +95,19 @@ class Bot(commands.Bot):
             self.local_stop.start()
         from core.log_buttons import Action
         from core.log_filters import MuteButton
+        from services.notebook import Panel
 
+        self.add_view(Panel())
         self.add_dynamic_items(MuteButton, Action)
         await self.load_modules()
-        # Komutları yalnızca yapılandırılan sunuculara kaydet.
+        # Global eşitleme doğrulanmadan eski sunucu kopyalarını kaldırma.
+        for command in self.tree.get_commands():
+            discord.app_commands.guild_only(command)
+        synced = await self.tree.sync(guild=None)
+        if not synced or {c.name for c in synced} != {c.name for c in self.tree.get_commands()}:
+            raise RuntimeError("Global Discord komutları uyuşmuyor.")
         for guild_id in self.allowed:
             guild = discord.Object(id=guild_id)
-            self.tree.copy_global_to(guild=guild)
             try:
                 synced = await self.tree.sync(guild=guild)
                 if len(synced) != len(self.tree.get_commands(guild=guild)):
@@ -170,11 +176,29 @@ class Bot(commands.Bot):
     async def close(self):
         """systemd kapanış sonucunu ExecStopPost içinde bildirir."""
         self.heartbeat.cancel()
+        self.rotate_profile.cancel()
         try:
             if not outage.MANAGED:
                 await self.availability.change(False, self.guilds)
         finally:
             await super().close()
+
+    @tasks.loop(minutes=5)
+    async def rotate_profile(self):
+        if len(self.allowed) != 1 or not self.is_ready():
+            return
+        gid = next(iter(self.allowed))
+        guild = self.get_guild(gid)
+        if not guild or guild.unavailable:
+            return
+        async with self.profile_lock:
+            status, text = presence(self.store, self.allowed)
+            if "\n" not in text and "{" not in text:
+                return
+            value = line(text, guild, self.rotate_profile.current_loop)
+            current = activity(value, self.store.get(gid, "profile_kind", "custom"))
+            await self.change_presence(status=status, activity=current)
+            self.activity = current
 
     async def on_ready(self):
         """Bağlantı hazır olduğunda yayın doğrulamasını bildir."""
@@ -182,6 +206,18 @@ class Bot(commands.Bot):
             if not guild.unavailable:
                 self.check_setup(guild)
         await self.on_resumed()
+        if not self.rotate_profile.is_running():
+            self.rotate_profile.start()
+        if len(self.allowed) == 1 and os.getenv("RUNTIME_DIRECTORY") == "/run/hb-ready":
+            from services import automod
+
+            guild = self.get_guild(next(iter(self.allowed)))
+            if guild and not guild.unavailable and guild.me:
+                try:
+                    async with self.automod_lock:
+                        await asyncio.wait_for(automod.setup(guild, self.store), timeout=8)
+                except (discord.HTTPException, TimeoutError):
+                    logging.getLogger(__name__).warning("AutoMod kurulamadı. Panelden kontrol et.")
         # Kurulum betiği tüm sunucular hazır olduğunda bu günlük satırını arar.
         if self.synced == self.allowed and all(
             self.get_guild(g) and not self.get_guild(g).unavailable for g in self.allowed
@@ -213,7 +249,10 @@ def create_bot(store, allowed, events=False):
     state, text = presence(store, allowed)
     bot = Bot(
         command_prefix=(),
-        activity=activity(text),
+        activity=activity(
+            line(text),
+            store.get(next(iter(allowed)), "profile_kind") if len(allowed) == 1 else "custom",
+        ),
         status=state,
         tree_cls=PolicyTree,
         help_command=None,
@@ -223,6 +262,8 @@ def create_bot(store, allowed, events=False):
     )
     bot.availability = Availability(bot)
     bot.synced = set()
+    bot.notes_lock = asyncio.Lock()
+    bot.automod_lock = asyncio.Lock()
     bot.profile_lock = asyncio.Lock()
     bot.allowed = allowed
     bot.command_stats = deque(maxlen=100)

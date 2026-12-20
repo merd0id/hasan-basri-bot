@@ -109,12 +109,12 @@ const guide = [
     "Sohbet ve etkinlik",
     "Özel mesajla hatırlatıcı kur, listele veya iptal et.",
     "işlem:kur dakika:30 mesaj:Etkinlik",
-    "DM açık olmalı. Liste ile numarayı bul, iptal ile sil.",
+    "DM açık olmalı. Liste ile numarayı bul, iptal ile sil. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
     [
       [
         "📋 işlem • Zorunlu",
         "Yapılacak işlem",
-        "kur, liste, iptal"
+        "kur, liste, iptal, notlarım"
       ],
       [
         "🔢 dakika • İsteğe bağlı",

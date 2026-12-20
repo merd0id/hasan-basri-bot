@@ -26,7 +26,11 @@ def test_sync_payload(store):
     bot.tree.sync = AsyncMock(side_effect=lambda guild: bot.tree.get_commands(guild=guild))
     asyncio.run(bot.setup_hook())
     guild = discord.Object(id=1)
-    commands = bot.tree.get_commands(guild=guild)
+    assert not bot.tree.get_commands(guild=guild)
+    assert bot.tree.sync.await_args_list[0].kwargs["guild"] is None
+    assert bot.tree.sync.await_args_list[1].kwargs["guild"].id == 1
+    commands = bot.tree.get_commands()
+    assert all(c.guild_only for c in commands)
     assert len(commands) == 100
     for command in commands:
         payload = command.to_dict(bot.tree)

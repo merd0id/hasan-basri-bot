@@ -1,4 +1,5 @@
 "use strict";
+let noteList=[],editing=null,folder=null;
 let successTimer;
 const el = id => document.getElementById(id);
 const remote=location.pathname==="/panel";
@@ -16,6 +17,8 @@ function item(tag, text, cls) {
 }
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
+  el("autoCards").replaceChildren();
+  noteList=[];folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
   clearTimeout(timeout);
   for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","opsHistory","changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
   el("memberRole").reset();el("guestAuto").onclick=el("logRouteForm").onsubmit=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("caseFilter").value="";el("caseFilter").oninput=el("opsRestore").onclick=el("logCsv").onclick=null;el("bodyMeter").value=0;
@@ -184,9 +187,16 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (action==="palette" && result.status===400) throw Error((await result.json()).problem);
+    if (["notes","noteSave","noteDone","autoRules","autoSave","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session && data.notes){
+      noteList=data.notes;
+      if(action==="noteSave")editNote(null);
+      drawNotes();
+      if(folder)await syncNotes();
+    }
+    if(session && data.autoRules) renderAuto(data.autoRules);
     if(session && data.ops)paintOps(data.ops);
     if(session && data.structure)downloadFile("sunucu-yapisi.json",JSON.stringify(data.structure,null,2),"application/json");
     if(session && data.inspection) renderInspection(data);
@@ -218,7 +228,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["noteSave","noteDone","autoSave","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -235,7 +245,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>request(!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>request(!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -253,6 +263,8 @@ function updatePager(){
   el("pager").hidden = el("tabs").hidden || index<0;
   if(index<0)return;
   const hints = {
+    notebook:"📝 Kurucuya özel Markdown notları ve hatırlatmalar",
+    autoMod:"🛡️ Discord filtrelerini yönet",
     features:"🧩 Modülleri seç ve değişiklikleri onayla",
     overview:"📊 Etkinlik, yoğun saatler ve sıralama",
     community:"👥 Üye arama ve Basri Coin hareketleri",
@@ -287,6 +299,8 @@ el("toModules").onclick=()=>show("features");
 function show(id) {
   menuOpen(false);
   window.scrollTo(0,0);
+  if(id==="notebook" && session)request("notes");
+  if(id==="autoMod" && session) request("autoRules");
   if(id==="ops" && session) request("ops");
   if(id==="inspect" && session) request("inspect");
   if(id==="system" && session) request("system");
@@ -778,3 +792,121 @@ for(const b of document.querySelectorAll("[data-token]")){
    field.oninput();field.focus();
  };
 }
+
+function renderAuto(cards){
+  const help={
+    invite:["↗","Discord davet bağlantılarını engeller."],
+    words:["Aa","Her satıra bir kelime veya ifade gir. En fazla 100 satır."],
+    spam:["≋","Discord’un spam olarak tanıdığı mesajları engeller."],
+    mentions:["@","Tek mesajdaki farklı üye ve rol etiketlerini sınırlar."]
+  };
+  el("autoCards").replaceChildren(...cards.map(rule=>{
+    const [icon,hint]=help[rule.key];
+    const box=item("div","","autoBox");
+    const header=item("div","","autoHead");
+    const state=item("span",rule.full?"Kota dolu":rule.enabled?"Etkin":rule.id?"Kapalı":"Kurulmadı");
+    header.append(item("b",icon),item("h3",rule.title),state);
+    box.append(header,item("p",rule.full?"Bu tür için Discord kural sınırına ulaşıldı. Diğer kuralları Discord’dan yönet.":hint));
+    if(rule.full)return box;
+    const field=item(rule.key==="words"?"textarea":"input","");
+    if(rule.key==="words"){
+      field.rows=4; field.value=rule.words; field.placeholder="Her satıra bir ifade";
+    }else if(rule.key==="mentions"){
+      field.type="number";field.min=1;field.max=50;field.value=rule.limit;
+    }
+    if(["words","mentions"].includes(rule.key)){
+      field.setAttribute("aria-label",rule.title);
+      box.append(field);
+    }
+    function save(enabled){
+      const data={key:rule.key,id:rule.id,enabled};
+      let detail=enabled?"Eşleşen mesajlar Discord tarafından engellenecek.":"Bu kural artık mesajları engellemeyecek.";
+      if(enabled && ["words","mentions"].includes(rule.key)){
+        field.required=true;
+        if(!field.reportValidity())return;
+        if(rule.key==="words")data.words=field.value;
+        else data.limit=Number(field.value);
+        detail+=" "+(rule.key==="words"?data.words.trim().split("\n").length+" satır.":"Etiket sınırı "+data.limit+".");
+      }
+      review(rule.title+(enabled?" etkin olarak kaydedilsin mi?":" kapatılsın mı?"),detail,"autoSave",data);
+    }
+    const btn=item("button",rule.enabled?"Kapat":rule.id?"Etkinleştir":"Kur ve etkinleştir");
+    btn.onclick=()=>save(!rule.enabled);
+    const foot=item("div","","autoHead");
+    foot.append(btn);
+    if(rule.enabled && ["words","mentions"].includes(rule.key)){
+      const change=item("button","Kaydet");
+      change.onclick=()=>save(true);
+      foot.append(change);
+    }
+    box.append(foot);
+    return box;
+  }));
+}
+
+function noteTime(n){
+  return n.due?new Date((n.due+10800)*1000).toISOString().slice(0,16):"";
+}
+function editNote(n){
+  editing=n;
+  el("noteBody").value=n?.body||"";
+  el("noteDue").value= n?noteTime(n):"";
+  el("noteCycle").value=n?.cycle||"tek";
+  el("noteSave").textContent=n?"Değişikliği kaydet":"Not ekle";
+}
+function drawNotes(){
+  const search=el("noteFind").value.toLocaleLowerCase("tr");
+  const day=el("noteDay").value;
+  const list=noteList.filter(n=>n.body.toLocaleLowerCase("tr").includes(search)&&noteTime(n).startsWith(day));
+  el("noteInfo").textContent=list.length+" not · "+list.filter(n=>!n.done).length+" açık";
+  el("noteRows").replaceChildren(...list.map(n=>{
+    const card=item("div","","autoBox");
+    const edit=item("button","Düzenle");
+    edit.onclick=()=>{editNote(n);el("noteBody").focus();};
+    const done=item("button",n.done?"Yeniden aç":"Tamamla");
+    done.onclick=()=>request("noteDone",{id:n.id,revision:n.revision});
+    const actions=item("div","","autoHead");
+    actions.append(edit,done);
+    card.append(item("small","#"+n.id+" · "+(n.done?"Tamamlandı":noteTime(n).replace("T"," ")||"Tarihsiz")+" · "+n.cycle),item("p",n.body),actions);
+    return card;
+  }));
+}
+el("noteDay").oninput=el("noteFind").oninput=drawNotes;
+el("noteNew").onclick=()=>editNote(null);
+el("noteSave").onclick=()=>request("noteSave",{
+  ...(editing?{id:editing.id,revision:editing.revision}:{}),
+  body:el("noteBody").value,due:el("noteDue").value,cycle:el("noteCycle").value
+});
+function markdown(){
+  return noteList.map(n=>"## "+(n.done?"☑":"☐")+" Not "+n.id+" "+noteTime(n).replace("T"," ")+"\n\n"+n.body).join("\n\n---\n\n");
+}
+el("noteExport").onclick=()=>downloadFile("Basri Notes.md",markdown(),"text/markdown");
+el("noteSync").hidden=!window.showDirectoryPicker;
+let lastExport="";
+async function syncNotes(){
+  try{
+    const file=await folder.getFile();
+    if(await file.text()!==lastExport)throw Error();
+    const text=markdown();
+    const stream=await folder.createWritable();
+    await stream.write(text);
+    await stream.close();
+    lastExport=text;
+    el("noteInfo").textContent+=" · Markdown güncellendi";
+  }catch{
+    folder=null;lastExport="";
+    el("noteInfo").textContent="Aktarım durdu. Dosya değişmiş olabilir. Yeni bir kopya oluştur.";
+  }
+}
+el("noteSync").onclick=async()=>{
+  if(!session||busy||!noteList.length)return;
+  const active=session;
+  try{
+    const dir=await window.showDirectoryPicker({mode:"readwrite"});
+    if(active!==session)return;
+    const handle=await dir.getFileHandle("Basri Notes "+Date.now()+".md",{create:true});
+    if(active!==session)return;
+    folder=handle;lastExport="";
+    await syncNotes();
+  }catch{el("noteInfo").textContent="Klasör seçilmedi veya yazma izni yok.";}
+};

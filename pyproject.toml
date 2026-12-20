@@ -1,6 +1,6 @@
 [project]
 name = "hasan-basri-bot"
-version = "8.0.0"
+version = "9.0.0"
 license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [
@@ -8,6 +8,7 @@ dependencies = [
     "aiohttp>=3.14.5,<4",
     "pillow>=11,<14",
     "python-dotenv==1.2.4",
+    "cryptography>=46",
 ]
 
 [dependency-groups]
