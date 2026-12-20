@@ -66,3 +66,31 @@ def test_hand(monkeypatch):
     assert balance(db, 1, 2)[0] == 70
     assert games.score(["A♥", "A♣", "K♠"]) == 12
     db.close()
+
+
+def test_coin_landing():
+    from PIL import ImageChops, ImageStat
+
+    from cogs.casino import DICE
+
+    for key in "YT":
+        with Image.open(DICE / f"coin-{key}.gif") as gif:
+            assert "loop" not in gif.info and gif.n_frames >= 70
+            gif.seek(gif.n_frames - 1)
+            landed = gif.convert("RGB").crop((118, 59, 282, 223)).crop((30, 30, 134, 134))
+            errors = {}
+            for side in "YT":
+                with Image.open(DICE / f"coin-{side}.png") as face:
+                    center = face.convert("RGB").resize((164, 164)).crop((30, 30, 134, 134))
+                    errors[side] = sum(ImageStat.Stat(ImageChops.difference(center, landed)).mean)
+            assert min(errors, key=errors.get) == key
+
+
+def test_coin_choices():
+    from types import SimpleNamespace
+
+    from cogs.casino import Casino
+
+    for game, expected in (("yazı-tura", ["yazı", "tura"]), ("zar", ["tek", "çift"]), (None, [])):
+        i = SimpleNamespace(namespace=SimpleNamespace(oyun=game))
+        assert [c.value for c in asyncio.run(Casino().predictions(i, ""))] == expected

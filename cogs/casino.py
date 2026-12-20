@@ -142,13 +142,18 @@ async def show(i, turn):
     if i.app_permissions.attach_files:
         try:
             if turn.kind in ("zar", "para"):
-                die = turn.kind == "zar"
                 await send(
                     discord.Embed(title=GAMES[turn.kind]),
-                    DICE / (turn.asset + ".gif" if die else "coin-spin.gif"),
+                    DICE / (turn.asset + ".gif"),
                     "spin.gif",
                 )
-                await asyncio.sleep(2.8 if die else 1.85)
+                if turn.kind == "para":
+                    await asyncio.sleep(3.24)
+                    # Aynı eki koru, sonucu açıklarken animasyonu yeniden yükleme.
+                    card.set_image(url="attachment://spin.gif")
+                    await i.edit_original_response(embed=card, view=None)
+                    return
+                await asyncio.sleep(2.8)
                 await send(card, DICE / (turn.asset + ".png"), "result.png")
             else:
                 await send(card, await asyncio.to_thread(animation, turn), "table.gif", view)
@@ -158,6 +163,9 @@ async def show(i, turn):
     await i.edit_original_response(embed=card, view=view, attachments=[])
 
 
+PICKS = {"zar": ("tek", "çift"), "yazı-tura": ("yazı", "tura")}
+
+
 class Casino(commands.Cog):
     @ac.command(
         name="casino", description="Basri Coin ile zar, yazı tura, blackjack veya rulet oyna."
@@ -165,7 +173,7 @@ class Casino(commands.Cog):
     @ac.describe(
         oyun="Masa seç veya menüyü aç",
         bahis="Basri Coin miktarı (varsayılan 5)",
-        tahmin="Zar için tek/çift, para için yazı/tura",
+        tahmin="Önce oyunu seç, ardından masanın önerilerinden birini seç.",
     )
     @ac.guild_only()
     async def casino(
@@ -173,12 +181,14 @@ class Casino(commands.Cog):
         i: discord.Interaction,
         oyun: Literal["zar", "yazı-tura", "blackjack", "rulet"] | None = None,
         bahis: ac.Range[int, 1, 100000] = 5,
-        tahmin: Literal["tek", "çift", "yazı", "tura"] | None = None,
+        tahmin: str | None = None,
     ):
         db = module(i, "games").db
         kind = "para" if oyun == "yazı-tura" else oyun
         if tahmin and kind not in ("zar", "para"):
             raise Denied("Tahmin için zar veya yazı-tura seç.")
+        if tahmin and tahmin not in PICKS[oyun]:
+            raise Denied("Geçerli tahminler • " + " veya ".join(PICKS[oyun]))
         turn = play(db, i.guild_id, i.user.id)
         if not turn and (kind == "blackjack" or tahmin):
             turn = play(db, i.guild_id, i.user.id, kind, tahmin or "", stake=bahis)
@@ -186,3 +196,11 @@ class Casino(commands.Cog):
             await show(i, turn)
         else:
             await i.response.send_message(**menu(bahis, kind), ephemeral=True)
+
+    @casino.autocomplete("tahmin")
+    async def predictions(self, i: discord.Interaction, current: str):
+        return [
+            ac.Choice(name=v, value=v)
+            for v in PICKS.get(i.namespace.oyun, ())
+            if v.startswith(current.lower())
+        ]

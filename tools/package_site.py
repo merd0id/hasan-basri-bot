@@ -45,6 +45,16 @@ def main():
         "site.css": (SITE / "site.css").read_bytes(),
         "site.js": (SITE / "site.js").read_text(encoding="utf8").split("const login=")[0],
     }
+    for asset in [
+        ROOT / "docs/assets" / name
+        for name in (
+            "dashboard-1366.png",
+            "dashboard-390.png",
+            "profile-current.gif",
+            "basri-coin.png",
+        )
+    ] + [ROOT / "services/assets" / name for name in ("coin-Y.gif", "die-1.gif")]:
+        files["gallery/" + asset.name] = asset.read_bytes()
     archive("hasan-basri-cpanel.zip", files)
     plugin = {"hasan-basri/site/" + k: v for k, v in files.items()}
     for file in ("hasan-basri.php", "frame.js"):

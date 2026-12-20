@@ -12,7 +12,7 @@
 </head>
 <body>
 <header><nav><a class="brand" href="/"><img src="/mascot.png" width="40" height="40" alt="">Hasan Basri</a>
-<a class="navlink" href="#kesfet">Komutlar</a><a class="navlink" href="#sss">Sık sorulanlar</a>
+<a class="navlink" href="#kesfet">Komutlar</a><a class="navlink" href="#galeri">Sistemler</a>
 <a class="login" href="/panel"><svg width="22" height="20" viewBox="0 0 24 20" aria-hidden="true"><path fill="currentColor" d="M5 2 9 1l1 2h4l1-2 4 1q4 6 4 13l-5 3-2-2 2-1q-6 2-12 0l2 1-2 2-5-3Q1 8 5 2"/><g fill="#251639"><ellipse cx="8" cy="10" rx="2" ry="2.5"/><ellipse cx="16" cy="10" rx="2" ry="2.5"/></g></svg>Discord ile giriş</a></nav></header>
 <main>
 <p hidden id="notice" role="status"></p>
@@ -23,9 +23,17 @@
 <div class="actions"><a class="cta" href="#kesfet">Komutları keşfet <span>↓</span></a><a class="source" href="https://github.com/merd0id/hasan-basri-bot">GitHub ↗</a></div></div>
 <div class="portrait"><div class="ring"><img src="/mascot.png" alt="Hasan Basri maskotu" width="420" height="420" fetchpriority="high"></div>
 <span class="badge b1">✦ &nbsp; +10 XP</span><span class="badge b2"><b>₿</b> Basri Coin</span></div></section>
+<section id="galeri"><p class="kicker">SİSTEMLER</p><h2>Hasan Basri iş başında</h2><div class="gallery">
+<article><a href="gallery/dashboard-1366.png" aria-label="Sunucu yönetimi görselini büyüt"><img loading="lazy" src="gallery/dashboard-1366.png" alt="Sunucu yönetimi örneği"></a><h3>Sunucu yönetimi</h3><p>Etkinlik grafikleri ve kaynak kullanımı kurucu panelinde bir arada.</p><a href="#kesfet" data-command="ayarlar">/ayarlar · Kullanım ↓</a></article>
+<article><a href="gallery/profile-current.gif" aria-label="Üye profili görselini büyüt"><img loading="lazy" src="gallery/profile-current.gif" alt="Üye profili örneği"></a><h3>Üye profili</h3><p>Seviye, XP ve sıradaki hedefi tek kartta incele.</p><a href="#kesfet" data-command="kullanıcıbilgi">/kullanıcıbilgi · Kullanım ↓</a></article>
+<article><a href="gallery/basri-coin.png" aria-label="Basri Coin görselini büyüt"><img loading="lazy" src="gallery/basri-coin.png" alt="Basri Coin örneği"></a><h3>Basri Coin</h3><p>Bakiyeni kontrol et ve oyun istatistiklerini takip et.</p><a href="#kesfet" data-command="bakiye">/bakiye · Kullanım ↓</a></article>
+<article><a href="gallery/coin-Y.gif" aria-label="Yazı tura görselini büyüt"><img loading="lazy" src="gallery/coin-Y.gif" alt="Yazı tura örneği"></a><h3>Yazı tura</h3><p>1 TL yüzü yazı, portre tura. Doğru tahmin bahsin iki katını öder.</p><a href="#kesfet" data-command="casino">/casino · Kullanım ↓</a></article>
+<article><a href="gallery/die-1.gif" aria-label="Üç yüzlü tahmin görselini büyüt"><img loading="lazy" src="gallery/die-1.gif" alt="Üç yüzlü tahmin örneği"></a><h3>Üç yüzlü tahmin</h3><p>Zarın görünen üç yüzünü topla. Sonuç tek mi, çift mi?</p><a href="#kesfet" data-command="casino">/casino · Kullanım ↓</a></article>
+<article><a href="gallery/dashboard-390.png" aria-label="Mobil panel görselini büyüt"><img loading="lazy" src="gallery/dashboard-390.png" alt="Mobil panel örneği"></a><h3>Mobil panel</h3><p>Telefondan Discord hesabınla giriş yap. Panel sunucu sahibine özel.</p><a href="#kesfet" data-command="botbilgi">/botbilgi · Kullanım ↓</a></article>
+</div></section>
 <section id="kesfet"><div class="sectiontop"><div><p class="kicker">KOMUT REHBERİ</p><h2>Nereden başlayayım?</h2></div><p>Discord’da <code>/</code> yazıp Hasan Basri’yi seç.</p></div>
 <label class="lookup">Tüm komutlarda ara<input type="search" id="lookup" maxlength="70" placeholder="Örneğin renk, /rol veya özel oda" autocomplete="off"></label>
-<div id="results" aria-live="polite"></div>
+<button id="all" hidden>Tüm komutlar</button><div id="results" aria-live="polite"></div>
 <div class="tabs" aria-label="Komut kategorileri"><button aria-pressed="true">İlk adımlar</button><button aria-pressed="false">Oyun & ses</button><button aria-pressed="false">Seviye & ekonomi</button><button aria-pressed="false">Yönetim</button></div>
 <div id="cards" aria-live="polite"></div>
 <noscript>Discord'da /yardım komutuyla tüm komutları listeleyebilirsin.</noscript>

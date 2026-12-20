@@ -1785,7 +1785,7 @@ const guide = [
     "Casino",
     "Basri Coin ile zar, yazı tura, blackjack veya rulet oyna.",
     "oyun:zar tahmin:tek bahis:20",
-    "Üç yüzün toplamını veya yazı turayı tahmin et. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin.",
+    "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin.",
     [
       [
         "📋 oyun • İsteğe bağlı",
@@ -1798,9 +1798,9 @@ const guide = [
         "Tam sayı • 1–100000"
       ],
       [
-        "📋 tahmin • İsteğe bağlı",
-        "Zar için tek/çift, para için yazı/tura",
-        "tek, çift, yazı, tura"
+        "✏️ tahmin • İsteğe bağlı",
+        "Önce oyunu seç, ardından masanın önerilerinden birini seç.",
+        "Metin"
       ]
     ]
   ]
@@ -1808,10 +1808,10 @@ const guide = [
 // catalog:end
 const input=document.querySelector("#lookup"), results=document.querySelector("#results");
 const normalize=s=>s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("ı","i").replace(/[^a-z0-9]/g,"");
-function lookup(){
+function lookup(all=false){
   const q=normalize(input.value);
   results.replaceChildren();
-  if(!q)return;
+  if(!q && !all)return;
   const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
   const matches=guide.filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
   matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
@@ -1834,7 +1834,22 @@ function lookup(){
     results.append(item);
   }
 }
-input.addEventListener("input",lookup);
+input.addEventListener("input",()=>lookup());
+const allCommands=document.querySelector("#all");
+allCommands.hidden=false;
+allCommands.textContent="Tüm komutlar ("+guide.length+")";
+allCommands.addEventListener("click",()=>{
+  const expanded=!input.value && results.childElementCount===guide.length;
+  input.value="";
+  lookup(!expanded);
+});
+for(const link of document.querySelectorAll("[data-command]")){
+  link.addEventListener("click",()=>{
+    input.value="/"+link.dataset.command;
+    lookup();
+    if(results.firstElementChild)results.firstElementChild.open=true;
+  });
+}
 const login=new URLSearchParams(location.search).get("login");
 if(login){
   const notice=document.querySelector("#notice");

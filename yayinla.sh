@@ -34,7 +34,7 @@ if [[ $(git ls-remote origin refs/heads/main | cut -f1) != "$sha" ]]; then
     git push origin --delete "ci/$sha"
 fi
 # Çalışma dizinini değil, test edilen commit içindeki seçili yolları aktar.
-git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.lock tests |
+git archive "$sha" main.py core cogs database services deploy pyproject.toml uv.lock tests docs/assets/{hasan-basri.png,dashboard-1366.png,dashboard-390.png,profile-current.gif,basri-coin.png} |
     ssh -o StrictHostKeyChecking=yes -- "$host" "bash -ec '
         umask 077
         cd ~/hb-stage

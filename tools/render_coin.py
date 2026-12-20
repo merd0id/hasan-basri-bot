@@ -1,4 +1,4 @@
-"""Yazı tura animasyonu üretimi."""
+"""İki yüzü de kullanarak tek sefer oynayan sonuç animasyonlarını üret."""
 
 from math import cos, pi, sin
 from pathlib import Path
@@ -8,31 +8,40 @@ from PIL import Image, ImageDraw
 OUT = Path(__file__).resolve().parents[1] / "services" / "assets"
 
 
-def frame(t, face):
-    """Dönen paranın tek karesini çiz."""
-    image = Image.new("RGB", (800, 380), "#18142F")
+def frame(t, turns, faces):
+    angle = pi * (turns * (1 - t) ** 2 + turns % 2)
+    flip = cos(angle)
+    lift = sin(pi * t) ** 2
+    y = round(283 - 90 * lift)
+    w = max(1, round(164 * abs(flip)))
+    edge = round(12 * sin(angle))
+    image = Image.new("RGB", (800, 500), "#141329")
     draw = ImageDraw.Draw(image)
-    flip = cos(pi * (5.5 * (1 - t) ** 1.5 + 0.5))
-    width = round(102 * abs(flip))
-    y = round(230 - 103 * sin(pi * t))
-    for radius in (140, 182, 225, 270, 318):
+    for r in range(350, 90, -32):
+        draw.ellipse((400 - r, 250 - r, 400 + r, 250 + r), outline="#292341", width=2)
+    shadow = 160 - round(60 * lift)
+    draw.ellipse((400 - shadow, 440, 400 + shadow, 474), fill="#09091A")
+    # Dönüş yönüne göre görünen kenar, paranın iki tarafı arasında geçer.
+    x = 400 + (edge if flip > 0 else -edge)
+    for dx in range(800 - x, x + (1 if x >= 400 else -1), 1 if x >= 400 else -1):
         draw.ellipse(
-            (400 - radius, 190 - radius, 400 + radius, 190 + radius), outline="#392C64", width=2
+            (dx - w, y - 164, dx + w, y + 164),
+            fill="#BA863F",
+            outline="#FFE29C" if dx % 4 == 0 else "#744723",
         )
-    draw.ellipse((240, 321, 560, 353), fill="#0B0920")
-    for offset in range(17, -1, -1):
-        draw.ellipse(
-            (400 - width + offset, y - 102, 400 + width + offset, y + 102),
-            fill="#A45918" if offset else "#FFE998",
+    face = faces[int(flip < 0)].resize((2 * w, 328), Image.Resampling.LANCZOS)
+    image.paste(face, (x - w, y - 164), face)
+    return image.resize((400, 250), Image.Resampling.LANCZOS)
+
+
+def main():
+    faces = [Image.open(OUT / f"coin-{key}.png").convert("RGBA") for key in "YT"]
+    for key, turns in (("Y", 8), ("T", 9)):
+        frames = [frame(i / 80, turns, faces) for i in range(81)]
+        frames[0].save(
+            OUT / f"coin-{key}.gif", save_all=True, append_images=frames[1:], duration=40
         )
-    if width > 8:
-        glyph = face.resize((width * 2, 204), Image.Resampling.LANCZOS)
-        image.paste(glyph, (400 - width, y - 102), glyph)
-    return image.resize((400, 190), Image.Resampling.LANCZOS)
 
 
 if __name__ == "__main__":
-    with Image.open(OUT / "coin-Y.png") as source:
-        face = source.convert("RGBA")
-        frames = [frame(i / 32, face) for i in range(33)]
-    frames[0].save(OUT / "coin-spin.gif", save_all=True, append_images=frames[1:], duration=55)
+    main()

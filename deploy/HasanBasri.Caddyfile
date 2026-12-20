@@ -12,7 +12,7 @@ hasanbasribot.merd0id.com {
             header_up Host hasanbasribot.merd0id.com
         }
     }
-    @site path / /site.css /site.js /mascot.png
+    @site path / /site.css /site.js /mascot.png /gallery/*
     handle @site {
         root * /srv/hasan-basri
         header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"

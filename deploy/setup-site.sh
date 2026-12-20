@@ -6,11 +6,24 @@ base=$(cd "$(dirname "$0")/.." && pwd -P)
 domain=hasanbasribot.merd0id.com
 [[ -f "$base/services/site/index.html" && -f "$base/docs/assets/hasan-basri.png" ]] || exit 1
 publish_static() {
+    sudo install -d -m755 /srv/hasan-basri/gallery
+    sudo install -m644 "$base"/docs/assets/{dashboard-1366.png,dashboard-390.png,profile-current.gif,basri-coin.png} "$base"/services/assets/{coin-Y.gif,die-1.gif} /srv/hasan-basri/gallery/
     sudo install -d -o root -g root -m 755 /srv/hasan-basri
     sudo install -o root -g root -m644 "$base"/services/site/{index.html,site.css,site.js} /srv/hasan-basri/
     sudo install -o root -g root -m644 "$base/docs/assets/hasan-basri.png" /srv/hasan-basri/mascot.png
 }
 if [[ ${1:-} == --static ]]; then
+    site=/etc/caddy/HasanBasri.Caddyfile
+    if sudo test -f "$site" && ! sudo grep -Fq '/gallery/*' "$site"; then
+        # Yalnızca eski stok yapılandırmayı otomatik güncelle.
+        if ! sed 's| /gallery/[*]||' "$base/deploy/HasanBasri.Caddyfile" | sudo cmp -s - "$site"; then
+            echo "Özel Caddy yapılandırması var. @site path satırına /gallery/* ekleyip Caddy'yi yeniden yükle."
+            exit 1
+        fi
+        sudo caddy validate --adapter caddyfile --config "$base/deploy/HasanBasri.Caddyfile"
+        sudo install -m644 "$base/deploy/HasanBasri.Caddyfile" "$site"
+        sudo systemctl reload caddy
+    fi
     publish_static
     exit 0
 fi
