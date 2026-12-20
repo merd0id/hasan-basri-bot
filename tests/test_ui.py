@@ -698,7 +698,34 @@ def test_table_back_and_panel_rows(context):
             table = Table(42, game)
             await table.children[-1].callback(context)
             home = context.response.edit_message.await_args.kwargs["view"]
-            assert table.used and home.stake == 42 and len(home.children) == 5
+            assert table.used and home.stake == 42 and len(home.children) == 10
         assert len(Table(42, "blackjack", token="active").children) == 2
+
+    asyncio.run(exercise())
+
+
+def test_lobby_preview(context, monkeypatch):
+    from cogs import casino
+
+    async def exercise():
+        monkeypatch.setattr(casino, "balance", lambda *args: (42,))
+        monkeypatch.setattr(
+            casino, "play", lambda *args, **kwargs: pytest.fail("Masa seçimi ücretsiz")
+        )
+        context.response = AsyncMock()
+        home = casino.menu(5, None, 42)["view"]
+        buttons = {b.label: b for b in home.children}
+        assert buttons["5 BC"].disabled and buttons["50 BC"].disabled
+        await buttons["10 BC"].callback(context)
+        result = context.response.edit_message.await_args.kwargs
+        assert result["view"].stake == 10
+        assert "360 BC" in result["embed"].fields[-1].value
+        assert "32" in result["embed"].fields[2].value
+        await next(b for b in result["view"].children if "Blackjack" in b.label).callback(context)
+        assert any(
+            b.label == "El başlat"
+            for b in context.response.edit_message.await_args.kwargs["view"].children
+        )
+        assert "eksik" in casino.menu(50, None, 42)["embed"].description
 
     asyncio.run(exercise())
