@@ -284,6 +284,12 @@ function details(s) {
     row(item("span","Disk · "+number.format(h.free)+" GiB boş"), item("b","%"+h.used)),meter,
     row(item("span","Veritabanı"),item("b",number.format(h.db)+" MiB")),
     row(item("span","Discord gecikmesi"),item("b",h.ping==null?"—":h.ping+" ms")));
+  el("health").append(item("strong","Son komutlar"));
+  for (const [name,ms] of h.commands || []) el("health").append(row(item("span","/"+name),item("b",ms+" ms")));
+  if (!h.commands?.length) el("health").append(item("small","Henüz ölçüm yok"));
+  el("health").append(item("strong","Beklenmeyen komut hataları"));
+  for (const [stamp,name] of h.errors || []) el("health").append(row(item("span",name),item("small",new Date(stamp*1000).toLocaleString("tr-TR"))));
+  if (!h.errors?.length) el("health").append(item("small","Kayıt yok"));
   el("economy").replaceChildren(...[["Toplam BC",e.cash],["Bankada BC",e.bank],["Hesaplar",e.accounts],["Kozmetikler",e.items]].map(([key,value])=>{
     const tile=item("div","",number.format(value).length > 8 ? "metric wide" : "metric");
     tile.append(item("span",key),item("b",number.format(value)));

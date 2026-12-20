@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 5.3.0
+
+- Casino son 10 eli ve net sonucu gösterir. Blackjack için el başlatma onayı ve süre sonu takibi eklendi.
+- Önbellekte eski metin yoksa izin verilen düzenlemelerde yeni metin gösterilir.
+- Panel son komut sürelerini ve beklenmeyen hata türlerini sunucuya göre gösterir. Bu ölçümler yeniden başlatmada sıfırlanır.
+
 ## 5.2.0
 
 - Özel kanallar, botlar ve webhook’lar dahil önbellekteki tekil silme ve düzenlemelerin tam metni yetkili loguna gider. **NSFW içerik göster** varsayılan olarak kapalıdır ve yalnızca metni kapsar. Kart sınırı aşılırsa tam metin için Dosya Ekle izni gerekir. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Discord ve web panelinden yönetilir.

@@ -50,6 +50,7 @@ class Bot(commands.Bot):
         if start is not None:
             elapsed = (monotonic() - start) * 1000
             self.timings.append(elapsed)
+            self.panel_stats.append((interaction.guild_id, command.qualified_name, round(elapsed)))
             self.command_stats.append((command.qualified_name, round(elapsed)))
 
     @tasks.loop(seconds=2)
@@ -221,6 +222,8 @@ def create_bot(store, allowed, events=False):
     bot.profile_lock = asyncio.Lock()
     bot.allowed = allowed
     bot.command_stats = deque(maxlen=100)
+    bot.panel_stats = deque(maxlen=100)
+    bot.panel_errors = deque(maxlen=100)
     bot.timings = deque(maxlen=100)
     bot.store = store
     bot.started = monotonic()

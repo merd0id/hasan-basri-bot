@@ -1,6 +1,7 @@
 """Komut hatalarını kullanıcı yanıtlarına dönüştürme."""
 
 import logging
+import time
 
 import discord
 
@@ -23,6 +24,10 @@ async def error(interaction, exc):
         )
     else:
         if interaction.guild_id in interaction.client.allowed and interaction.guild:
+            if hasattr(interaction.client, "panel_errors"):
+                interaction.client.panel_errors.append(
+                    (interaction.guild_id, int(time.time()), type(cause).__name__)
+                )
             await audit_event(
                 interaction.client,
                 interaction.guild,

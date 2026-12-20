@@ -44,6 +44,14 @@ def insights(bot, g):
     return {
         **trends(db, g.id),
         "health": {
+            "commands": [
+                [name, ms] for gid, name, ms in getattr(bot, "panel_stats", ()) if gid == g.id
+            ][-5:][::-1],
+            "errors": [
+                [stamp, name]
+                for gid, stamp, name in getattr(bot, "panel_errors", ())
+                if gid == g.id
+            ][-5:][::-1],
             "free": round(disk.free / 1024**3, 1),
             "used": round(100 * disk.used / disk.total),
             "db": round(size / 1024**2, 2),
