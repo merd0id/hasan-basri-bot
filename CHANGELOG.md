@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## Yayın bekleyen değişiklikler
+
+- Üye giriş ve çıkış kartlarında hesap yaşı, roller, kayıt kararı, yetkili ve davet eşleşmesi gösterilir. Önbellekte olmayan çıkışlar da işlenir.
+- Log kartlarına zaman, profil ve olaya özgü ayrıntılar eklendi. Güvenlik bildirimleri kalkan simgesi taşır.
+
 ## v5.0.0
 
 Bu sürümde birleştirilen geliştirmeler

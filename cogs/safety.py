@@ -12,11 +12,12 @@ from discord.ext import commands
 
 from cogs.filter_panel import domains, update
 from cogs.hub import enabled, module
-from core.audit import audit_event, profile
-from core.audit_details import details
+from core.audit import audit_event, destination, profile
+from core.audit_details import clean, details
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services.member_log import member_report
 
 
 def attribution(before, after):
@@ -216,7 +217,17 @@ class Safety(commands.Cog):
     async def on_member_update(self, before, after):
         """Değişen takma adı üye loguna bildir."""
         if before.nick != after.nick and after.guild.id in self.bot.allowed:
-            await audit_event(self.bot, after.guild, f"Takma ad değişti • {after.id}", "member")
+            await audit_event(
+                self.bot,
+                after.guild,
+                profile(after.id),
+                "member",
+                title="Takma ad değişti",
+                fields=(
+                    ("Önce", clean(before.nick or before.name)),
+                    ("Sonra", clean(after.nick or after.name)),
+                ),
+            )
 
     def active(self, g):
         """Sunucunun davet takibine uygunluğunu denetle."""
@@ -224,6 +235,14 @@ class Safety(commands.Cog):
             g.id in self.bot.allowed
             and enabled(self.s, g.id, "invites")
             and self.s.get(g.id, "track") == "1"
+        )
+
+    def track_source(self, g):
+        # Açıkça kapatılmış davet takibine dokunma. Log amaçlı izleme ödül vermez.
+        return self.active(g) or (
+            self.s.get(g.id, "track") is None
+            and enabled(self.s, g.id, "invites")
+            and destination(self.bot, g, "member")[0] is not None
         )
 
     async def snapshot(self, g):
@@ -235,11 +254,12 @@ class Safety(commands.Cog):
     async def on_ready(self):
         """İlk davet sayılarını yükle."""
         for g in self.bot.guilds:
-            if self.active(g):
-                try:
-                    self.cache[g.id] = await self.snapshot(g)
-                except discord.HTTPException:
-                    self.cache.pop(g.id, None)
+            if g.id in self.bot.allowed and self.track_source(g):
+                async with self.locks[g.id]:
+                    try:
+                        self.cache[g.id] = await asyncio.wait_for(self.snapshot(g), timeout=5)
+                    except (discord.HTTPException, TimeoutError, OSError):
+                        self.cache.pop(g.id, None)
 
     @ac.command(
         name="davetayar", description="Davet takibini, hedefini ve üyeye ek bonusu düzenler."
@@ -279,43 +299,102 @@ class Safety(commands.Cog):
                 invite.inviter.id if invite.inviter else None,
             )
 
+    async def origin(self, g, member):
+        if member.bot:
+            return "Bot hesabı · davet sayacı kullanılmadı", None
+        if not self.track_source(g):
+            return "Davet takibi kapalı · /davetayar", None
+        old = self.cache.pop(g.id, None)
+        try:
+            new = await asyncio.wait_for(self.snapshot(g), timeout=5)
+        except discord.Forbidden:
+            return "Davetler okunamadı · Sunucuyu Yönet iznini kontrol et", None
+        except (discord.HTTPException, TimeoutError, OSError):
+            return "Discord davet sayaçlarına ulaşılamadı", None
+        self.cache[g.id] = new
+        if old is None:
+            return "İlk ölçüm · önceki sayaç yok", None
+        uid = attribution(old, new)
+        if uid and uid != member.id:
+            code = next(k for k in new if new[k][0] > old[k][0])
+            suffix = f"`…{code[-3:]}` " if len(code) >= 7 else ""
+            return (
+                f"Olası davet bağlantısı {suffix}· kullanım {old[code][0]} → {new[code][0]} · sayaç tahmini",
+                uid,
+            )
+        if old.keys() != new.keys():
+            return "Davet listesi değişti · bağlantı doğrulanamadı", None
+        if old != new:
+            return "Sayaçlar tek bir davet edenle eşleşmedi", None
+        return "Sayaç artışı yok · giriş yolu belirlenemedi", None
+
     @commands.Cog.listener()
     async def on_member_join(self, member):
-        """Katılımı davet kullanımındaki değişimle eşleştir."""
+        """Aynı sunucuda davet karşılaştırmasını ve çıkış kaydını sırala."""
         g = member.guild
-        if not self.active(g) or member.bot:
+        if g.id not in self.bot.allowed:
             return
+        now = int(time.time())
+        joined = int(member.joined_at.timestamp()) if member.joined_at else now
         async with self.locks[g.id]:
-            old = self.cache.pop(g.id, {})
-            try:
-                new = await self.snapshot(g)
-            except discord.HTTPException:
-                new = {}
-            self.cache[g.id] = new
-            uid = attribution(old, new)
-            if uid and (discord.utils.utcnow() - member.created_at).days < 2:
-                await audit_event(
-                    self.bot, g, f"Yeni hesap • {member.id} • Davet ödülüne sayılmadı", "invite"
+            source, uid = await self.origin(g, member)
+            young = now - member.created_at.timestamp() < 172800
+            stats = self.active(g) and not member.bot
+            with self.s.db:
+                self.s.db.execute(
+                    "INSERT OR REPLACE INTO member_origins VALUES(?,?,?,?,?)",
+                    (g.id, member.id, joined, source, uid),
                 )
-                uid = None
-            if uid and uid != member.id:
-                with self.s.db:
+                self.s.db.execute(
+                    "UPDATE invitations SET active=0 WHERE guild=? AND user=?", (g.id, member.id)
+                )
+                if stats and uid and not young:
                     self.s.db.execute(
                         "INSERT OR REPLACE INTO invitations VALUES(?,?,?,1)", (g.id, member.id, uid)
                     )
+            report = member_report(self.s, g, member, joined, now, source, uid)
+        await audit_event(self.bot, g, kind="member", **report)
+        if stats:
+            reason = "Yeni hesap · sayılmadı" if young else "Sayıldı" if uid else "Eşleşme yok"
             await audit_event(
-                self.bot, g, f"Katılım {member.id} • Olası davet eden {uid or 'belirsiz'}", "invite"
+                self.bot,
+                g,
+                source,
+                "invite",
+                title="Katılım analizi",
+                fields=(
+                    ("Katılan", profile(member.id)),
+                    ("Olası davet eden", profile(uid)),
+                    ("Davet istatistiği", reason),
+                ),
             )
 
     @commands.Cog.listener()
-    async def on_member_remove(self, member):
-        """Ayrılan üyeyi davet istatistiğine işle."""
-        if member.guild.id in self.bot.allowed:
+    async def on_raw_member_remove(self, payload):
+        """Tek dinleyici, önbellekteki üyeyi de yalnızca bir kez işler."""
+        if payload.guild_id not in self.bot.allowed:
+            return
+        g = self.bot.get_guild(payload.guild_id)
+        if not g:
+            return
+        user = payload.user
+        now = int(time.time())
+        stamp = getattr(user, "joined_at", None)
+        joined = int(stamp.timestamp()) if stamp else None
+        async with self.locks[g.id]:
+            args = (g.id, user.id)
             with self.s.db:
-                self.s.db.execute(
-                    "UPDATE invitations SET active=0 WHERE guild=? AND user=?",
-                    (member.guild.id, member.id),
-                )
+                row = self.s.db.execute(
+                    "SELECT joined,source,inviter FROM member_origins WHERE guild=? AND user=?",
+                    args,
+                ).fetchone()
+                self.s.db.execute("DELETE FROM member_origins WHERE guild=? AND user=?", args)
+                self.s.db.execute("UPDATE invitations SET active=0 WHERE guild=? AND user=?", args)
+            source, uid = "Bu giriş için davet kaydı yok", None
+            if row and (not joined or row[0] == joined):
+                joined, source, uid = row
+            report = member_report(self.s, g, user, joined, now, source, uid, True)
+        await audit_event(self.bot, g, kind="member", **report)
 
     @ac.command(
         name="davetler",

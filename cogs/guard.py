@@ -49,6 +49,24 @@ def excerpts(bot, guild, cached, new=None):
     return tuple((key, clean(value)) for key, value in rows)
 
 
+def metadata(mid, cached):
+    """İçeriği veya eklerin adreslerini kopyalamadan mesajı tanımla."""
+    stamp = int(discord.utils.snowflake_time(mid).timestamp())
+    rows = [("Gönderim", f"<t:{stamp}:F> · <t:{stamp}:R>")]
+    if cached is None:
+        rows.append(("Mesaj bilgisi", "Önbellekte yok · yazar ve ekler doğrulanamadı"))
+    else:
+        rows.extend(
+            [
+                ("Ek dosya", len(getattr(cached, "attachments", ()))),
+                ("Sabitlenmiş", "Evet" if getattr(cached, "pinned", False) else "Hayır"),
+            ]
+        )
+        if getattr(cached, "webhook_id", None):
+            rows.append(("Kaynak", "Webhook"))
+    return rows
+
+
 def message_author(message):
     # Webhook kimliği bir Discord kullanıcı profiline ait değildir.
     """Erişilebilir olay verisinden mesaj yazarını belirle."""
@@ -197,24 +215,9 @@ class Guard(commands.Cog):
                 guild,
                 f"Toplu giriş • {window} saniyede {limit} katılım • {state} • /acildurum",
             )
-        await audit_event(self.bot, guild, "Sunucuya katıldı", "member", actor_id=member.id)
-        if (discord.utils.utcnow() - member.created_at).days < 2:
-            await audit_event(
-                self.bot,
-                guild,
-                f"Yeni hesap • <@{member.id}> • Hesap yaşı iki günden az.",
-                "member",
-            )
-
         welcome = self.bot.get_cog("Welcome")
         if welcome:
             await welcome.welcome_member(member)
-
-    @commands.Cog.listener()
-    async def on_member_remove(self, member):
-        """Üye ayrılışını kaydet."""
-        if member.guild.id in self.bot.allowed:
-            await audit_event(self.bot, member.guild, f"Ayrıldı • <@{member.id}>", "member")
 
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
@@ -234,8 +237,31 @@ class Guard(commands.Cog):
                 await audit_event(
                     self.bot,
                     guild,
-                    f"{status} • <#{invite.channel.id}>",
+                    f"<#{invite.channel.id}>",
                     "invite",
+                    title="Davet " + status.lower(),
+                    fields=(
+                        ("Bağlantı", f"•••{invite.code[-3:]}" if len(invite.code) > 5 else "Gizli"),
+                        ("Kullanım", invite.uses if invite.uses is not None else "Bilinmiyor"),
+                        (
+                            "Sınır",
+                            (
+                                "Sınırsız"
+                                if invite.max_uses == 0
+                                else invite.max_uses or "Bilinmiyor"
+                            )
+                            if status == "Oluşturuldu"
+                            else "Silindi",
+                        ),
+                        (
+                            "Geçerlilik",
+                            f"<t:{int(invite.expires_at.timestamp())}:F>"
+                            if invite.expires_at
+                            else "Süresiz"
+                            if status == "Oluşturuldu"
+                            else "Sona erdi",
+                        ),
+                    ),
                     actor_id=getattr(invite.inviter, "id", None)
                     if status == "Oluşturuldu"
                     else None,
@@ -260,6 +286,15 @@ class Guard(commands.Cog):
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
                     ("Silinen mesaj", len(payload.message_ids)),
+                    (
+                        "En eski mesaj",
+                        f"<t:{int(discord.utils.snowflake_time(min(payload.message_ids)).timestamp())}:F>",
+                    ),
+                    (
+                        "En yeni mesaj",
+                        f"<t:{int(discord.utils.snowflake_time(max(payload.message_ids)).timestamp())}:F>",
+                    ),
+                    ("Önbellekteki mesajlar", len(getattr(payload, "cached_messages", ()))),
                     ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
                 ),
             )
@@ -271,10 +306,16 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 after.guild,
-                f"<@{after.id}>",
+                profile(after.id),
                 "role",
                 title="Üyenin rolleri değişti",
+                thumbnail=str(after.display_avatar.url),
                 fields=(
+                    (
+                        "Rol sayısı",
+                        f"{max(0, len(before.roles) - 1)} → {max(0, len(after.roles) - 1)}",
+                    ),
+                    ("En yüksek rol", after.top_role.mention),
                     (
                         "Eklenen",
                         " ".join(r.mention for r in after.roles if r not in before.roles) or "—",
@@ -311,6 +352,7 @@ class Guard(commands.Cog):
                     ("Kanal", f"<#{payload.channel_id}>"),
                     ("Mesaj kimliği", f"`{payload.message_id}`"),
                     ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
+                    *metadata(payload.message_id, getattr(payload, "cached_message", None)),
                     *excerpts(self.bot, guild, getattr(payload, "cached_message", None)),
                 ),
             )
@@ -346,6 +388,7 @@ class Guard(commands.Cog):
                 actor_id=message_author(payload.message) or message_author(cached),
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
+                    *metadata(payload.message_id, cached),
                     *excerpts(self.bot, guild, cached, payload.data["content"]),
                     ("Mesaj kimliği", f"`{payload.message_id}`"),
                 ),
@@ -376,6 +419,8 @@ class Guard(commands.Cog):
                 await self.update_rooms(member, before, after)
         finally:
             if report:
+                if getattr(member, "display_avatar", None):
+                    report["thumbnail"] = str(member.display_avatar.url)
                 await audit_event(self.bot, guild, kind="voice", **report)
 
     async def cog_load(self):

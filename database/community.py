@@ -10,6 +10,8 @@ from services.ranking import bounds, today
 def install(db):
     """Topluluk tablolarını hazırla."""
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS member_origins(
+        guild INTEGER,user INTEGER,joined INTEGER,source TEXT,inviter INTEGER,PRIMARY KEY(guild,user));
     CREATE TABLE IF NOT EXISTS announcements(id INTEGER PRIMARY KEY AUTOINCREMENT,guild INTEGER,owner INTEGER,channel INTEGER,due INTEGER,body TEXT);
     CREATE INDEX IF NOT EXISTS scheduled_due ON announcements(guild,due,id);
     CREATE TABLE IF NOT EXISTS event_starts(announcement INTEGER PRIMARY KEY, starts INTEGER NOT NULL);

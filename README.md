@@ -57,6 +57,8 @@ Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya
 
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` sonraki zafer hedefini gösterir. `/oyuncuara` ilanında kadro dolunca ilan sahibi takımları dağıtabilir.
 
+**Üye ve davet kayıtları** · `/ayarlar` → **Üyeler** bölümünden yalnızca yetkililerin görebildiği bir kanal seç. Giriş ve çıkışlar için Server Members Intent ve `ENABLE_EVENTS=1` gerekir. Davet modülü açıkken botun Sunucuyu Yönet izni varsa üye logu davet sayaçlarını karşılaştırır. `/davetayar` ile takibi açıkça kapatmak eşleştirmeyi de kapatır. Davet eden tahminidir. Eşleşmeyen girişlerde kart nedenini gösterir. Bot, aktif üyelik boyunca giriş zamanını, kaynak özetini ve varsa olası davet edenin kimliğini tutar. Tam davet bağlantısını ve başvuru metnini karta eklemez.
+
 **Kurucu araçları** · `/panel denetim:True` rol ve log ayarlarını inceler. Web panelinde renk seçiciyle özel renk ekleyebilir, değiştirebilir ve kullanılmayan renk rollerini tek tek temizleyebilirsin. Duyuruları 30 gün içinde en fazla dört hafta için planla. Etkinlik bildirimi için 15 dakika, 1 saat veya 1 gün öncesini seçebilirsin.
 
 **İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. 24 standart renkten veya sunucuya özel renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.

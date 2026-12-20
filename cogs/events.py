@@ -22,7 +22,7 @@ from cogs.ticket_views import (
     ticket_access,
     topics,
 )
-from core.audit import audit_event
+from core.audit import audit_event, profile
 from core.permissions import access
 from core.ui import confirm, reply
 from database.modules import draw, enter
@@ -485,7 +485,18 @@ class Events(commands.Cog):
             f"{category} • {işlem} • Yetkili {handler or '—'} • Öncelik {priority} • <t:{deadline}:R>"
         )
         await audit_event(
-            self.bot, i.guild, f"Talep {cid} • {işlem}", "support", actor_id=i.user.id
+            self.bot,
+            i.guild,
+            f"<#{cid}>",
+            "support",
+            actor_id=i.user.id,
+            title=f"Talep · {işlem}",
+            fields=(
+                ("Kategori", category),
+                ("Sorumlu", profile(handler) if handler else "Atanmadı"),
+                ("Öncelik", priority),
+                ("Kapanış", f"<t:{deadline}:F>"),
+            ),
         )
 
     async def end_ticket(self, g, cid, actor):
@@ -515,9 +526,17 @@ class Events(commands.Cog):
         await audit_event(
             self.bot,
             g,
-            f"Talep kapandı • {cid} • {actor}",
+            f"Kanal `{cid}`",
             "support",
             actor_id=actor if isinstance(actor, int) else None,
+            title="Talep kapandı",
+            fields=(
+                ("Açan", profile(row[0])),
+                ("Sorumlu", profile(row[1]) if row[1] else "Atanmadı"),
+                ("Kategori", row[2]),
+                ("Kapanış nedeni", "Elle kapatıldı" if isinstance(actor, int) else actor),
+                ("Açılış", f"<t:{int(discord.utils.snowflake_time(cid).timestamp())}:F>"),
+            ),
         )
 
     @ac.command(

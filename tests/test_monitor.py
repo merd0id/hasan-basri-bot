@@ -83,3 +83,16 @@ def test_control(tmp_path, monkeypatch):
 
     monkeypatch.setattr("deploy.monitor.STATE", tmp_path / "state")
     asyncio.run(run())
+
+
+def test_security_shield():
+    session = Mock()
+    ctx = AsyncMock()
+    ctx.__aenter__.return_value = Mock(status=204)
+    session.post.return_value = ctx
+    hooks = WebhookManager(session, {"security": Target(ENDPOINT, "test")})
+    hooks.targets["security"].enabled = True
+    assert asyncio.run(hooks.test("security")) == "sent"
+    card = session.post.call_args.kwargs["json"]["embeds"][0]
+    assert card["title"].startswith("🛡️")
+    assert "Güvenlik" in card["author"]["name"]

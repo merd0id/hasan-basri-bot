@@ -144,8 +144,15 @@ class Request(discord.ui.Modal, title="Destek talebi"):
             await audit_event(
                 i.client,
                 g,
-                f"Talep açıldı • {channel.id} • {self.category}",
+                f"<#{channel.id}>",
                 "support",
+                title="Destek talebi açıldı",
+                fields=(
+                    ("Kategori", self.category),
+                    ("Kanal kimliği", f"`{channel.id}`"),
+                    ("Ekip", staff.mention),
+                    ("Otomatik kapanış", f"<t:{deadline}:F> · <t:{deadline}:R>"),
+                ),
                 actor_id=i.user.id,
             )
 

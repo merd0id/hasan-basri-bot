@@ -109,7 +109,10 @@ def summary(uid, state, end):
         safe = discord.utils.escape_markdown(
             discord.utils.escape_mentions(name), ignore_links=False
         )
-        lines.append(f"`{clock(seconds) if not unknown else '—'}`  {safe}  ·  <#{cid}>")
+        lines.append(
+            f"`{clock(seconds) if not unknown else '—'}`  {safe}  ·  <#{cid}>"
+            + (f" · %{seconds * 100 / total:.1f}" if total and not unknown else "")
+        )
     block = ""
     for index, line in enumerate(lines):
         if len(block) + len(line) > 900:

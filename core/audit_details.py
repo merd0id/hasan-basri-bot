@@ -84,7 +84,7 @@ def details(entry, action):
             and action != "thread_delete"
         ):
             title += f" · <#{tid}>"
-    fields = [("Hedef", title + (f"\n`{tid}`" if tid else ""))]
+    fields = [("Hedef", title + (f"\n`{tid}`" if tid and not title.startswith("<@") else ""))]
     extra = getattr(entry, "extra", None)
     if action.startswith("overwrite_") and getattr(extra, "id", None):
         fields.append(
@@ -113,7 +113,19 @@ def details(entry, action):
         else:
             changes.append(f"**{label}** {display(key, old)} → {display(key, new)}")
     if changes:
-        fields.append(("Değişiklikler", "\n".join(changes)[:1000]))
+        remaining = "\n".join(changes)
+        for part in range(3):
+            if not remaining:
+                break
+            end = (
+                1000
+                if len(remaining) <= 1000
+                else max(remaining.rfind("\n", 0, 1000), remaining.rfind(" ", 0, 1000), 1)
+            )
+            block, remaining = remaining[:end], remaining[end:].lstrip()
+            if part == 2 and remaining:
+                block += "… (devamı sığmadı)"
+            fields.append(("Değişiklikler" if not part else f"Değişiklikler · {part + 1}", block))
     if reason := getattr(entry, "reason", None):
         fields.append(("Gerekçe", clean(reason)))
     if stamp := getattr(entry, "created_at", None):

@@ -4,7 +4,8 @@ from datetime import timedelta
 
 import discord
 
-from core.audit import audit_event
+from core.audit import audit_event, profile
+from core.audit_details import clean
 from core.permissions import access, check_target, safe_role
 from core.presentation import command_card
 from core.ui import confirm, target_label
@@ -101,6 +102,21 @@ async def perform(interaction, member, action, reason, minutes=None):
         f"#{case} • {ACTION_LABELS[action]} • Üye <@{target.id}>",
         "member" if action == "approve" else "moderation",
         actor_id=interaction.user.id,
+        title=ACTION_LABELS[action],
+        fields=[
+            ("Hedef", profile(target.id)),
+            ("İşlem numarası", f"#{case}"),
+            ("Sonuç", "Tamamlandı"),
+            ("Gerekçe", clean(reason) if action != "note" else "Özel not içeriği gizli"),
+        ]
+        + (
+            [
+                ("Süre", f"{minutes} dakika"),
+                ("Bitiş", f"<t:{int(discord.utils.utcnow().timestamp()) + minutes * 60}:F>"),
+            ]
+            if minutes
+            else []
+        ),
     )
     await interaction.followup.send(
         embed=command_card(interaction, "İşlem tamamlandı", result), ephemeral=True

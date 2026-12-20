@@ -90,6 +90,15 @@ class WebhookManager:
                 status = 0
                 try:
                     payload = event.payload(target)
+                    if key in ROUTES:
+                        icon = {"security": "🛡️", "system": "🖥️", "backup": "💾", "development": "🛠️"}[
+                            key
+                        ]
+                        card = payload["embeds"][0]
+                        card["author"] = {"name": f"{icon}  {ROUTES[key][1]} · Hasan Basri"}
+                        card["footer"] = {"text": f"#{ROUTES[key][0]} · İzleme servisi"}
+                        if key == "security":
+                            card["title"] = ("🛡️  " + card["title"])[:256]
                     if key in ROUTES and not target.avatar:
                         payload["avatar_url"] = (
                             "https://raw.githubusercontent.com/merd0id/hasan-basri-bot/"

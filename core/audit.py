@@ -4,8 +4,8 @@ import logging
 
 import discord
 
-from core.config import BOT_NAME
-from core.security import permissions_card
+from core.config import BOT_NAME, VERSION
+from core.security import permissions_card, redact
 from core.ui import confirm
 
 ROUTES = {
@@ -16,7 +16,7 @@ ROUTES = {
     "message": ("💬", "Mesajlar", 0x569BFF, "Silme, düzenleme ve toplu temizlik"),
     "role": ("🏷️", "Roller", 0xAD85F5, "Üyelerin aldığı ve bıraktığı roller"),
     "voice": ("🎧", "Ses", 0x2FCAC7, "Odaya katılma, geçiş ve ayrılma"),
-    "invite": ("🔗", "Davetler", 0xF6AC4C, "Davet oluşturma ve silme"),
+    "invite": ("🔗", "Davetler", 0xF6AC4C, "Oluşturma, silme ve katılım tahmini"),
     "bot": ("🤖", "Bot", 0x7284EA, "Bağlantı, kesinti süresi, ayar değişiklikleri ve hatalar"),
 }
 
@@ -101,7 +101,7 @@ def profile(user_id):
     """Kimlik varsa profil bağlantısı oluştur, yoksa belirsizliği göster."""
     if not user_id:
         return "Belirlenemedi"
-    return f"<@{user_id}>\n[Profili aç](https://discord.com/users/{user_id})"
+    return f"<@{user_id}>\n[Profili aç](https://discord.com/users/{user_id}) · `{user_id}`"
 
 
 async def audit_event(
@@ -115,6 +115,7 @@ async def audit_event(
     title=None,
     color=None,
     url=None,
+    thumbnail=None,
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
@@ -123,21 +124,69 @@ async def audit_event(
     if not channel:
         return
     icon, label, color_default, _ = ROUTES[kind]
+    now = discord.utils.utcnow()
+    stamp = int(now.timestamp())
     embed = discord.Embed(
-        title=f"{icon}  {title or label}",
-        description=text[:3900] or None,
+        title=redact(f"{icon}  {title or label}")[:256],
+        description=redact(text)[:3000] or None,
         color=color or color_default,
         url=url,
-        timestamp=discord.utils.utcnow(),
+        timestamp=now,
     )
+    name = getattr(guild, "name", None) or "Sunucu"
+    embed.set_author(
+        name=f"{name}  /  {label}"[:256],
+        icon_url=str(guild.icon.url) if getattr(guild, "icon", None) else None,
+    )
+    embed.set_footer(text=f"{BOT_NAME} v{VERSION}  ·  Sunucu {guild.id}")
+    rows = []
     if actor_id:
-        embed.add_field(name="İşlemi yapan", value=profile(actor_id))
-        member = guild.get_member(actor_id) if hasattr(guild, "get_member") else None
-        if member:
-            embed.set_thumbnail(url=str(member.display_avatar.url))
-    for name, value in fields:
-        embed.add_field(name=name, value=str(value)[:1024])
-    embed.set_footer(text=f"{BOT_NAME}  ·  {label if title else 'Sunucu kaydı'}")
+        rows.append(("İşlemi yapan", profile(actor_id)))
+        actor = guild.get_member(actor_id) if hasattr(guild, "get_member") else None
+        if actor and not thumbnail:
+            thumbnail = str(actor.display_avatar.url)
+    if thumbnail:
+        embed.set_thumbnail(url=thumbnail)
+    rows.extend(fields)
+    if kind == "bot":
+        rows.append(("Sürüm", f"v{VERSION}"))
+        delay = getattr(bot, "latency", None)
+        if isinstance(delay, (float, int)) and 0 <= delay < 3600:
+            rows.append(("Gateway gecikmesi", f"{delay * 1000:.0f} ms"))
+    rows.append(("Log zamanı", f"<t:{stamp}:D> · <t:{stamp}:T> · <t:{stamp}:R>"))
+    # Uzun dökümler diğer alanların ve zaman bilgisinin kaybolmasına yol açmasın.
+    if len(rows) > 25:
+        rows = rows[:23] + [("Özet", f"{len(rows) - 24} ek alan sığmadı."), rows[-1]]
+    for index, (key, value) in enumerate(rows):
+        key = redact(str(key))[:100] or "Detay"
+        value = redact(str(value)) or "—"
+        room = min(
+            1024,
+            5950
+            - len(embed)
+            - len(key)
+            - sum(min(len(str(n)), 100) + 48 for n, _ in rows[index + 1 :]),
+        )
+        if room < 1:
+            break
+        if len(value) > room:
+            value = value[: room - 1] + "…"
+        embed.add_field(
+            name=key,
+            value=value,
+            inline=len(value) < 160
+            and key
+            not in {
+                "Log zamanı",
+                "Gerekçe",
+                "Roller",
+                "Önce",
+                "Sonra",
+                "Değişiklikler",
+                "Oda süreleri",
+                "Devamı",
+            },
+        )
     try:
         sent = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
         if isinstance(sent.id, int):
@@ -177,6 +226,13 @@ def dashboard(bot, guild, kind=None):
     panel.add_field(name="📚  Kayıt kanalları", value="\n".join(lines), inline=False)
     if kind:
         icon, label, _, hint = ROUTES[kind]
+        if kind in ("member", "invite"):
+            if not getattr(getattr(bot, "intents", None), "members", False):
+                hint += "\n⚠️ Üye olayları kapalı. Server Members Intent ve ENABLE_EVENTS ayarlarını kontrol et."
+            if store.get(guild.id, "track") == "0" or store.get(guild.id, "module:invites") == "0":
+                hint += "\nDavet izleme kapalı. Davet modülünü ve /davetayar ayarını kontrol et."
+            elif not getattr(getattr(guild.me, "guild_permissions", None), "manage_guild", False):
+                hint += "\n⚠️ Davet sayaçları için Sunucuyu Yönet izni gerekiyor."
         panel.add_field(
             name=f"{icon}  {label} seçildi",
             value=hint + "\nYeni kanal seçildiği anda kaydedilir.",

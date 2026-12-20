@@ -6,7 +6,8 @@ from dataclasses import dataclass
 
 import discord
 
-from core.audit import audit_event
+from core.audit import audit_event, profile
+from core.audit_details import clean
 from core.permissions import check_target, safe_role
 from database.registration import Applications
 from database.store import Denied
@@ -179,5 +180,23 @@ class Registry:
         )
         if request:
             text += f"    /    Başvuru #{number}"
-        await audit_event(bot, guild, text, "member")
+        fields = [
+            ("Üye", profile(target.id)),
+            ("İşlem", f"#{case} · {label}"),
+            ("Yöntem", f"Başvuru #{number}" if request else "Elle kayıt"),
+        ]
+        if request:
+            fields.append(("Başvuru zamanı", f"<t:{request.created}:F> · <t:{request.created}:R>"))
+        if approve:
+            fields.extend(
+                [
+                    ("Üye rolü", f"<@&{member.id}>"),
+                    ("Kayıtsız rolü", f"<@&{visitor.id}> kaldırıldı veya zaten yoktu"),
+                ]
+            )
+        elif reason:
+            fields.append(("Gerekçe", clean(reason)))
+        await audit_event(
+            bot, guild, "", "member", actor_id=actor.id, title=f"Kayıt · {label}", fields=fields
+        )
         return target, request, text
