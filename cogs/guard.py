@@ -23,13 +23,19 @@ from database.store import Denied
 from services import voice_log
 
 
-def excerpts(bot, guild, cached, new=None):
+def excerpts(bot, guild, cached, new=None, channel_id=None):
     """Mesaj alıntısı gösterme koşullarını uygula."""
-    if not cached or not getattr(bot, "store", None) or not bot.intents.message_content:
+    if (
+        (cached is None and (new is None or not channel_id))
+        or not getattr(bot, "store", None)
+        or not bot.intents.message_content
+    ):
         return ()
     if bot.store.get(guild.id, "log_preview") != "1":
         return ()
-    channel = getattr(guild, "get_channel_or_thread", guild.get_channel)(cached.channel.id)
+    channel = getattr(guild, "get_channel_or_thread", guild.get_channel)(
+        cached.channel.id if cached else channel_id
+    )
     if isinstance(channel, discord.Thread):
         channel = channel.parent
     if not isinstance(
@@ -39,7 +45,12 @@ def excerpts(bot, guild, cached, new=None):
         return ()
     if channel.is_nsfw() and bot.store.get(guild.id, "log_preview_nsfw") != "1":
         return ()
-    rows = [("Silinen metin" if new is None else "Önce", cached.content)]
+    rows = [
+        (
+            "Silinen metin" if new is None else "Önce",
+            cached.content if cached else "Önceki metin önbellekte yok.",
+        )
+    ]
     if new is not None:
         rows.append(("Sonra", new))
 
@@ -58,9 +69,9 @@ def message_details(bot, guild, payload, author_id, new=None):
     """Metni öne çıkar. Silme olayında yazarı silen kişi olarak gösterme."""
     cached = getattr(payload, "cached_message", None)
     mid, cid = payload.message_id, payload.channel_id
-    rows = excerpts(bot, guild, cached, new)
+    rows = excerpts(bot, guild, cached, new, cid)
     if not rows:
-        if cached is None:
+        if cached is None and new is None:
             reason = "Önbellekte yok · metin alınamadı."
         elif not bot.intents.message_content:
             reason = "Message Content Intent kapalı."
