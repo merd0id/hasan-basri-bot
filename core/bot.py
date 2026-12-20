@@ -34,6 +34,7 @@ from cogs.registration import Registration
 from cogs.safety import Safety
 from cogs.utilities import Utilities
 from cogs.welcome import Welcome
+from core import outage
 from core.availability import Availability
 from core.config import VERSION, settings
 from core.errors import error
@@ -162,10 +163,11 @@ class Bot(commands.Bot):
         await self.availability.change(False, self.guilds, gateway=True)
 
     async def close(self):
-        """Discord HTTP istemcisi kapanmadan önce planlı duruşu bildir."""
+        """systemd kapanış sonucunu ExecStopPost içinde bildirir."""
         self.heartbeat.cancel()
         try:
-            await self.availability.change(False, self.guilds)
+            if not outage.MANAGED:
+                await self.availability.change(False, self.guilds)
         finally:
             await super().close()
 

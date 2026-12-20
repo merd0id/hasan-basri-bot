@@ -5,6 +5,7 @@ import json
 import logging
 import time
 
+from core import outage
 from core.audit import audit_event
 from core.config import VERSION
 
@@ -26,17 +27,42 @@ def read(store, gid):
     return json.loads(store.get(gid, KEY, "null"))
 
 
-def save(store, gid, online, stamp, sent=False):
-    """Sonraki bağlantı denemeleri kesinti başlangıcını değiştirmemeli."""
-    store.put(gid, KEY, json.dumps({"online": online, "stamp": stamp, "sent": sent}))
+def save(store, gid, online, stamp, sent=False, **context):
+    """Bildirim sonucunu güncellerken ilk olayın türünü koru."""
+    state = read(store, gid) if sent else {}
+    state = state or {}
+    state.update(
+        online=online,
+        stamp=stamp,
+        sent=sent,
+        boot=outage.BOOT,
+        revision=outage.REVISION,
+        version=VERSION,
+        **context,
+    )
+    store.put(gid, KEY, json.dumps(state))
 
 
-def offline_card(stamp):
-    """Gateway ve systemd için aynı durum kartını kullan."""
+def offline_card(stamp, state=None):
+    state = state or {}
+    title, color, reason = {
+        "gateway": ("Discord Gateway bağlantısı kesildi", 0xF59E0B, "Yeniden bağlantı bekleniyor"),
+        "deploy": (
+            "Planlı bakım",
+            0x4285FA,
+            f"Yeni sürüm yükleniyor · hedef `{state.get('target', '')[:8]}`",
+        ),
+        "failure": (
+            "Beklenmeyen kapanma",
+            0xED626C,
+            f"systemd · {state.get('result')} · {state.get('exit')}",
+        ),
+        "stop": ("Servis durduruldu", 0x64748B, "Servis kapanışı kaydedildi"),
+    }.get(state.get("cause"), ("Bot çevrimdışı", 0xED626C, "Bağlantı kesildi"))
     return {
-        "title": "Bot çevrimdışı",
-        "color": 0xED626C,
-        "text": f"Bağlantı kesildi  ·  <t:{stamp}:D> · <t:{stamp}:T>\nHasan Basri  ·  v{VERSION}",
+        "title": title,
+        "color": color,
+        "text": f"{reason}\n<t:{stamp}:D> · <t:{stamp}:T> · Hasan Basri v{VERSION}",
     }
 
 
@@ -56,7 +82,9 @@ class Availability:
             if self.waiting.get(guild.id) is not asyncio.current_task():
                 return
             self.waiting.pop(guild.id)
-            await self.notify(guild, offline_card(stamp), False, stamp)
+            await self.notify(
+                guild, offline_card(stamp, read(self.bot.store, guild.id)), False, stamp
+            )
 
     async def notify(self, guild, card, online, stamp):
         try:
@@ -86,7 +114,9 @@ class Availability:
                     self.waiting.pop(gid).cancel()
                     start = read(self.bot.store, gid)["stamp"]
                     if not online or now - start >= GRACE:
-                        await self.notify(guild, offline_card(start), False, start)
+                        await self.notify(
+                            guild, offline_card(start, read(self.bot.store, gid)), False, start
+                        )
                     else:
                         log.info("Gateway kısa kesinti • %s • %s sn", gid, now - start)
                         self.connected.add(gid)
@@ -110,9 +140,15 @@ class Availability:
                     else:
                         stamp = last["stamp"]
                         approximate = last["online"]
+                        # İlk geçişte eski kayıtlar commit bilgisi içermez.
+                        if "revision" not in last and outage.REVISION and not approximate:
+                            last["target"] = await asyncio.to_thread(outage.deployment)
+                        title, color, context = outage.recovery(last, outage.REVISION)
                         card.update(
-                            title="Bot yeniden çevrimiçi",
+                            title=title,
+                            color=color,
                             fields=[
+                                *context,
                                 (
                                     "Son bağlantı" if approximate else "Kesinti başlangıcı",
                                     f"<t:{stamp}:D> · <t:{stamp}:T>",
@@ -127,7 +163,13 @@ class Availability:
                 else:
                     self.connected.remove(gid)
                     card = offline_card(now)
-                save(self.bot.store, gid, online, now)
+                save(
+                    self.bot.store,
+                    gid,
+                    online,
+                    now,
+                    cause="gateway" if gateway and not online else None,
+                )
                 if gateway and not online:
                     log.info("Gateway bağlantısı kesildi • %s", gid)
                     self.waiting[gid] = asyncio.create_task(self.delayed(guild, now))

@@ -192,3 +192,57 @@ def test_sustained_gateway_loss(env, monkeypatch):
         assert sender.await_args.kwargs["fields"][-1][1].endswith("21 saniye")
 
     asyncio.run(check())
+
+
+def test_delivery_cycle(env, monkeypatch):
+    from core import outage
+
+    bot, clock, sender = env
+    old = "a" * 40
+    new = "b" * 40
+    monkeypatch.setattr(outage, "MANAGED", True)
+    monkeypatch.setattr(outage, "REVISION", old)
+    monkeypatch.setenv("SERVICE_RESULT", "success")
+    monkeypatch.setattr(
+        outage.subprocess,
+        "check_output",
+        lambda *a, **kw: f"hb-delivery@{new}.service loaded activating start deployment",
+    )
+    status.save(bot.store, 1, True, 85)
+    bot.store.put(1, "log", 45)
+    monkeypatch.setattr("deploy.offline.time", Obj(time=lambda: clock.now))
+    assert list(pending(bot.store, {1})) == [(1, 45, 100)]
+    last = status.read(bot.store, 1)
+    assert status.offline_card(100, last)["title"] == "Planlı bakım"
+    assert outage.recovery(last, old)[0] == "Hedef sürüm devrede değil"
+    status.save(bot.store, 1, False, 100, True)
+    monkeypatch.setattr(outage, "REVISION", new)
+    clock.now += 10
+    asyncio.run(bot.availability.change(True, [Obj(id=1)]))
+    card = sender.await_args.kwargs
+    assert card["title"] == "Güncelleme tamamlandı"
+    assert new[:8] in str(card["fields"]) and old[:8] in str(card["fields"])
+    assert dict(card["fields"])["Kapalı kaldığı süre"].endswith("10 saniye")
+
+
+def test_outage_sources(monkeypatch):
+    from core import outage
+
+    monkeypatch.setattr(outage, "BOOT", "boot2")
+    monkeypatch.setenv("SERVICE_RESULT", "exit-code")
+    monkeypatch.setenv("EXIT_STATUS", "1")
+    state = dict(online=False, **outage.stop_context())
+    assert status.offline_card(1, state)["title"] == "Beklenmeyen kapanma"
+    assert "exit-code" in str(outage.recovery(state, None))
+    assert outage.recovery(dict(state, boot="boot1"), None)[0] == "VPS yeniden başlatıldı"
+    assert "Gateway" in outage.recovery({"online": False, "cause": "gateway"}, None)[0]
+    assert "Gateway" in status.offline_card(1, {"cause": "gateway"})["title"]
+
+
+def test_no_delivery_guess(monkeypatch):
+    from core import outage
+
+    monkeypatch.setattr(outage, "MANAGED", True)
+    monkeypatch.setenv("SERVICE_RESULT", "success")
+    monkeypatch.setattr(outage.subprocess, "check_output", Mock(side_effect=OSError))
+    assert outage.stop_context() == {"cause": "stop"}

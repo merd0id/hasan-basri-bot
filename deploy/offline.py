@@ -10,18 +10,19 @@ import discord
 from core.audit import usable
 from core.availability import offline_card, read, save
 from core.config import settings
+from core.outage import stop_context
 from database.store import Store
 
 
 def pending(store, allowed):
     """Çökme zamanını HTTP isteğinden önce yaz. Bildirilmiş duruşları atla."""
     now = int(time.time())
+    context = stop_context()
     for gid in allowed:
         state = read(store, gid)
         if not state or state["sent"]:
             continue
-        if state["online"]:
-            save(store, gid, False, now)
+        save(store, gid, False, now if state["online"] else state["stamp"], **context)
         route = store.get(gid, "log:bot")
         if route is None:
             route = store.get(gid, "log")
@@ -36,7 +37,7 @@ async def deliver(client, store, gid, cid, stamp):
     channel = await guild.fetch_channel(cid)
     if not usable(channel, guild, store, member=member):
         return
-    card = offline_card(stamp)
+    card = offline_card(stamp, read(store, gid))
     embed = discord.Embed(
         title="🤖  " + card["title"],
         description=card["text"],
