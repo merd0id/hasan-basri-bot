@@ -354,3 +354,14 @@ button:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-v
 #notebook label,#noteRows{display:grid;gap:10px;margin:16px 0}
 #noteRows p{white-space:pre-wrap;overflow-wrap:anywhere}
 #notebook :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box}
+.autoStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
+.autoStats strong{font-size:26px;color:#9ebaff}
+#autoSummary .autoHead span{margin-left:0}
+#autoSummary select{width:auto}
+#autoCards summary{cursor:pointer;color:#a8c6ff}
+.autoList{max-height:155px;overflow:auto}
+.autoList label{display:flex;align-items:center;gap:10px;padding:6px;overflow-wrap:anywhere}
+.autoList input[type=checkbox]{width:17px;height:17px;min-height:0;flex:none;accent-color:#538eff}
+#autoEvents{display:grid;gap:12px}
+#autoEvents pre{background:#101219;color:#ecedfb;margin:0;padding:14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){.autoStats{gap:5px}.autoStats .autoBox{padding:8px;font-size:12px;overflow-wrap:anywhere}}

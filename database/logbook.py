@@ -15,6 +15,12 @@ def fold(value):
 def install(db):
     db.create_function("hb_fold", 1, fold, deterministic=True)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS hb_automod(
+        id INTEGER PRIMARY KEY, guild INTEGER NOT NULL, actor INTEGER NOT NULL,
+        source INTEGER NOT NULL, kind TEXT NOT NULL, stamp INTEGER NOT NULL DEFAULT(unixepoch()),
+        outcome TEXT NOT NULL DEFAULT 'Engellendi', body TEXT, nsfw INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS hb_automod_user ON hb_automod(guild,actor,stamp);
+    CREATE INDEX IF NOT EXISTS hb_automod_time ON hb_automod(guild,stamp);
     CREATE TABLE IF NOT EXISTS hb_room(guild INTEGER,day INTEGER,channel INTEGER,seconds INTEGER,PRIMARY KEY(guild,day,channel));
     CREATE TABLE IF NOT EXISTS hb_thanks(guild INTEGER,actor INTEGER,target INTEGER,PRIMARY KEY(guild,actor,target));
     CREATE INDEX IF NOT EXISTS hb_thanks_target ON hb_thanks(guild,target);
@@ -67,10 +73,15 @@ def purge(db, gid, key, value):
             ).fetchone()
         ):
             return
+        db.execute("UPDATE hb_automod SET body=NULL WHERE guild=?", (gid,))
         db.execute("DELETE FROM log_body WHERE guild=?", (gid,))
     if key == "log_preview_nsfw" and str(value) != "1":
+        db.execute("UPDATE hb_automod SET body=NULL WHERE guild=? AND nsfw=1", (gid,))
         db.execute("DELETE FROM log_body WHERE guild=? AND nsfw=1", (gid,))
     if key.startswith("mute:message:") and str(value) == "1":
+        db.execute(
+            "UPDATE hb_automod SET body=NULL WHERE guild=? AND source=?", (gid, key.split(":")[-1])
+        )
         db.execute("DELETE FROM log_body WHERE guild=? AND source=?", (gid, key.split(":")[-1]))
 
 
@@ -89,6 +100,10 @@ def cleanup(db):
             )
         db.execute("DELETE FROM hb_pause WHERE until<=unixepoch()")
 
+        db.execute("DELETE FROM hb_automod WHERE stamp<=unixepoch()-604800")
+        db.execute(
+            """UPDATE hb_automod SET body=NULL WHERE body IS NOT NULL AND stamp<=unixepoch()-86400*coalesce((SELECT CAST(value AS INTEGER) FROM preferences WHERE guild=hb_automod.guild AND key='log_days'),7)"""
+        )
         db.execute("DELETE FROM hb_closed WHERE ended<unixepoch()-2678400")
         db.execute("DELETE FROM hb_rounds WHERE stamp<unixepoch()-2592000")
         db.execute("DELETE FROM hb_notes WHERE created<unixepoch()-2592000")

@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 9.1.0
+
+- Web panelinde AutoMod bölümünden her kural için muaf rol ve kanalları seçip kaydet. Davet filtresi sunucunun etkin davetlerini üç bağlantı biçiminde eşitler. Elle eklenen istisnalar korunur. Discord’un 100 giriş sınırına sığmayan kodlar eklenmez.
+- Hasan Basri’nin engellediği ilk mesajda DM ile uyarı gönderilir. Aynı üyenin 24 saat içindeki tekrarında varsayılan 5 dakika susturma uygulanır. Panelde yalnızca uyarı veya 1, 5, 10, 30, 60 dakika seçilebilir. Mevcut susturma ve ceza limitleri korunur.
+- Özel automod-log kanalında ihlal kartları, kurucu panelinde son 7 günün sayıları ve en yeni 30 olay bulunur. Metinler mesaj önbelleği, gizlilik ve saklama ayarlarına bağlıdır. Discord kanalındaki kartlar ayrıca silinene kadar kalır.
+
 ## 9.0.0
 
 - Discord komutları global kaydolur. Yalnızca izinli sunucularda çalışır. Sunucuya özel Discord komut izinlerini geçişten sonra kontrol et.

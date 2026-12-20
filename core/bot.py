@@ -17,6 +17,7 @@ from discord.ext import commands, tasks
 from cogs.admin import Admin
 from cogs.arcade import Arcade
 from cogs.automation import Automation
+from cogs.automod import AutoModerator
 from cogs.board import Board
 from cogs.bot_profile import activity, line, presence
 from cogs.casino import Casino
@@ -80,6 +81,7 @@ class Bot(commands.Bot):
             Board(self),
             Safety(self),
             Automation(self),
+            AutoModerator(self),
             Controls(),
             Welcome(self),
             Policy(),
@@ -242,6 +244,7 @@ def create_bot(store, allowed, events=False):
         guild_messages=True,
         invites=True,
         moderation=True,
+        auto_moderation_execution=True,
         members=events,
         presences=events and os.getenv("ENABLE_PRESENCES") == "1",
         message_content=events,

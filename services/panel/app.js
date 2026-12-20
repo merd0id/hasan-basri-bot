@@ -17,7 +17,7 @@ function item(tag, text, cls) {
 }
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
-  el("autoCards").replaceChildren();
+  for(const id of ["autoCards","autoEvents","autoSummary"])el(id).replaceChildren();
   noteList=[];folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
   clearTimeout(timeout);
   for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","opsHistory","changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
@@ -187,7 +187,7 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["notes","noteSave","noteDone","autoRules","autoSave","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
     if(session && data.notes){
@@ -196,7 +196,7 @@ async function request(action,more={},state="") {
       drawNotes();
       if(folder)await syncNotes();
     }
-    if(session && data.autoRules) renderAuto(data.autoRules);
+    if(session && data.autoRules) renderAuto(data.autoRules,data.autoInfo);
     if(session && data.ops)paintOps(data.ops);
     if(session && data.structure)downloadFile("sunucu-yapisi.json",JSON.stringify(data.structure,null,2),"application/json");
     if(session && data.inspection) renderInspection(data);
@@ -228,7 +228,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["noteSave","noteDone","autoSave","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -793,7 +793,67 @@ for(const b of document.querySelectorAll("[data-token]")){
  };
 }
 
-function renderAuto(cards){
+function autoReport(info){
+  const stats=item("div","","autoStats");
+  ["Son 24 saat","Son 7 gün","Farklı üye · 7 gün"].forEach((name,i)=>{
+    const stat=item("div","","autoBox");
+    stat.append(item("span",name),item("strong",number.format(info.totals[[2,0,1][i]])));
+    stats.append(stat);
+  });
+  const select=item("select","");
+  select.setAttribute("aria-label","Tekrarında uygulanacak susturma");
+  for(const n of [0,1,5,10,30,60])select.add(new Option(n?n+" dk sustur":"Yalnızca uyar",String(n),false,n===info.minutes));
+  const apply=item("button","Kaydet");
+  apply.onclick=()=>review("Tekrar kuralı değişsin mi?",select.selectedOptions[0].text+" · Tüm etkin filtreler için geçerli.","autoPolicy",{minutes:Number(select.value)});
+  const actions=item("div","","autoHead");
+  actions.append(item("span","İlk ihlalde DM uyarısı · 24 saat içinde tekrarında"),select,apply);
+  el("autoSummary").replaceChildren(stats,actions,item("p",(info.log?"#"+info.log:"Log kanalı izinlerini kontrol et")+" · "+info.sync));
+  const list=el("autoEvents");
+  list.replaceChildren();
+  if(!info.recent.length)list.append(item("p","Henüz engellenen mesaj yok."));
+  for(const [stamp,kind,user,channel,result,body] of info.recent){
+    const card=item("div","","autoBox");
+    const top=item("div","","autoHead");
+    top.append(item("strong",kind),item("span",new Date(stamp*1000).toLocaleString("tr-TR")));
+    card.append(top,item("small",user+" · #"+channel),item("b",result),item("pre",body||"Metin gizli veya Discord tarafından iletilmedi."));
+    list.append(card);
+  }
+}
+
+function autoExceptions(box,rule,info){
+  const panel=item("details","");
+  const summary=item("summary","Rol ve kanal istisnaları");
+  panel.append(summary);
+  const fields={};
+  function values(){
+    return Object.fromEntries(Object.entries(fields).map(([key,nodes])=>[key,nodes.filter(n=>n.checked).map(n=>n.value)]));
+  }
+  function count(){
+    const data=values();
+    summary.textContent="Muaf tutulanlar · "+data.roles.length+" rol, "+data.channels.length+" kanal";
+  }
+  for(const [key,label] of [["roles","Roller"],["channels","Kanallar"]]){
+    const group=item("div","","autoList");
+    fields[key]=[];
+    const choices=new Map(info[key]);
+    for(const id of rule[key]||[])if(!choices.has(id))choices.set(id,id);
+    for(const [id,name] of choices){
+      const check=item("input","");
+      check.type="checkbox";check.value=id;check.checked=rule[key]?.includes(id)||false;
+      check.onchange=count;
+      fields[key].push(check);
+      const row=item("label","");
+      row.append(check,item("span",(key==="roles"?"@":"#")+name));
+      group.append(row);
+    }
+    panel.append(item("h4",label),group);
+  }
+  count();box.append(panel);
+  return values;
+}
+
+function renderAuto(cards,info){
+  if(info)autoReport(info);
   const help={
     invite:["↗","Discord davet bağlantılarını engeller."],
     words:["Aa","Her satıra bir kelime veya ifade gir. En fazla 100 satır."],
@@ -818,8 +878,10 @@ function renderAuto(cards){
       field.setAttribute("aria-label",rule.title);
       box.append(field);
     }
+    const selection=info?autoExceptions(box,rule,info):null;
     function save(enabled){
       const data={key:rule.key,id:rule.id,enabled};
+      if(selection && enabled)Object.assign(data,selection());
       let detail=enabled?"Eşleşen mesajlar Discord tarafından engellenecek.":"Bu kural artık mesajları engellemeyecek.";
       if(enabled && ["words","mentions"].includes(rule.key)){
         field.required=true;
@@ -828,13 +890,14 @@ function renderAuto(cards){
         else data.limit=Number(field.value);
         detail+=" "+(rule.key==="words"?data.words.trim().split("\n").length+" satır.":"Etiket sınırı "+data.limit+".");
       }
+      if(data.roles)detail+=" Muaf tutulanlar · "+data.roles.length+" rol, "+data.channels.length+" kanal.";
       review(rule.title+(enabled?" etkin olarak kaydedilsin mi?":" kapatılsın mı?"),detail,"autoSave",data);
     }
     const btn=item("button",rule.enabled?"Kapat":rule.id?"Etkinleştir":"Kur ve etkinleştir");
     btn.onclick=()=>save(!rule.enabled);
     const foot=item("div","","autoHead");
     foot.append(btn);
-    if(rule.enabled && ["words","mentions"].includes(rule.key)){
+    if(rule.enabled){
       const change=item("button","Kaydet");
       change.onclick=()=>save(true);
       foot.append(change);

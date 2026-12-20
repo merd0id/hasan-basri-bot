@@ -1,12 +1,18 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "9.0.0"
+version: "9.1.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v9.0.0 · 100 komut · 25 konu
+v9.1.0 · 100 komut · 25 konu
+
+## 9.1 AutoMod
+
+- Web panelinde AutoMod bölümünden her kural için muaf rol ve kanalları seçip kaydet. Davet filtresi sunucunun etkin davetlerini üç bağlantı biçiminde eşitler. Elle eklenen istisnalar korunur. Discord’un 100 giriş sınırına sığmayan kodlar eklenmez.
+- Hasan Basri’nin engellediği ilk mesajda DM ile uyarı gönderilir. Aynı üyenin 24 saat içindeki tekrarında varsayılan 5 dakika susturma uygulanır. Panelde yalnızca uyarı veya 1, 5, 10, 30, 60 dakika seçilebilir. Mevcut susturma ve ceza limitleri korunur.
+- Özel automod-log kanalında ihlal kartları, kurucu panelinde son 7 günün sayıları ve en yeni 30 olay bulunur. Metinler mesaj önbelleği, gizlilik ve saklama ayarlarına bağlıdır. Discord kanalındaki kartlar ayrıca silinene kadar kalır.
 
 ## 9.0 yenilikleri
 

@@ -461,13 +461,26 @@ class Dashboard(commands.Cog):
                 return web.json_response({"notes": notes(self.bot.store.db, gid, actor, data)})
             except Denied as exc:
                 return web.json_response({"problem": str(exc)}, status=400)
-        if action in ("autoRules", "autoSave"):
+        if action in ("autoRules", "autoSave", "autoPolicy"):
             from services import automod
 
             try:
                 async with self.bot.automod_lock:
                     cards = await automod.panel(g, data, actor)
-                return web.json_response({"autoRules": cards})
+                    if g.owner_id != actor:
+                        raise web.HTTPForbidden()
+                    if action == "autoPolicy":
+                        minutes = data.get("minutes")
+                        if type(minutes) is not int or minutes not in (0, 1, 5, 10, 30, 60):
+                            raise Denied("Geçersiz süre.")
+                        self.bot.store.put(gid, "automod:minutes", str(minutes))
+                    if action == "autoSave" and data.get("key") == "invite":
+                        cog = self.bot.get_cog("AutoModerator")
+                        if cog:
+                            cog.dirty.add(gid)
+                return web.json_response(
+                    {"autoRules": cards, "autoInfo": automod.summary(self.bot, g)}
+                )
             except Denied as exc:
                 return web.json_response({"problem": str(exc)}, status=400)
             except (discord.HTTPException, TimeoutError):
