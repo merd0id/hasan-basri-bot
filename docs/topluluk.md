@@ -28,7 +28,7 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 | Doğum günü | `/doğumgünü` ile gün ve ay kaydet. `/kutlama` ile kanal, {üye} içeren metin ve geçici rol ayarla. `/takvim` sıradaki 15 kutlamayı gösterir. |
 | Koruma | Önce `/ayarlar koruma:True`, ardından `/filtre` ile emoji, büyük harf, bağlantı ve ek filtre muafiyetini ayarla. `/güvenlik` kanal, rol, emoji, webhook, yasaklama, atma ve bot ekleme hareketlerinde 60 saniyelik yetkili limitini izler. Aşımda uyarı gönderir. Otomatik yetki kaldırma veya Discord işlemini geri alma uygulanmaz. |
 | Tag | `/tag` kullanıcı adında büyük/küçük harfe bakmadan metin arar. `/taglılar` eşleşmeleri listeler. Discord sunucu rozeti bu kurala dahil değildir. |
-| Ekonomi | `/günlük` 24 saatte 50 sanal Basri Coin verir. `/bakiye`, `/transfer`, `/zenginler` sunucuya özeldir. `/oyun` ile zar (`/oyun tür:zar tahmin:çift`), mayın, asmaca, kelime, taş-kağıt-makas veya para (yazı/tura) seç. Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. Diğer oyunlarda giriş 5, ödül 10. `/hamle` ile oyna, boş bırakarak durumu gör, bırak yazarak çık. 15 dakika hareketsizlikte oyun sona erer. Gerçek paraya dönüşüm yoktur. |
+| Ekonomi | `/günlük` 24 saatte 50 sanal Basri Coin verir. `/bakiye`, `/transfer`, `/zenginler` sunucuya özeldir. `/casino` ile zar, yazı tura, blackjack veya rulet oyna. |
 
 ## Veri ve izinler
 
@@ -59,5 +59,5 @@ Bu seçenek sunucuda ayrı bir counter.env dosyası oluşturur.
 - **Davet** — `/davetödül` ile hedefin karşılığı olarak kozmetik rol seç. İki günden yeni hesaplar sayılmaz. Davet eşleşmesi kesin olmadığı için yetki içeren roller kullanma.
 - **Kayıt** — `/kayıtkur` kanal ve rol seçimlerini doğrular. Rol sırası bot, moderatör, kayıt yetkilisi, üye, kayıtsız olmalı. Başvuru formu oyun platformlarını da içerir. `/kayıtpaneli` ile önizle ve yayımla.
 - **Sayaçlar** — Çevrimiçi, boşta, meşgul ve aktif sayaçları için önce Discord uygulamasında Presence Intent açılmalı. Ardından sunucu ortamına ENABLE_PRESENCES=1 ekleyip botu yeniden başlat. Varsayılan olarak kapalıdır.
-- **Ekonomi** — `/çalış` saatte 15 Basri Coin kazandırır. Bugünkü her 50 XP için en fazla 50 coin/gün olmak üzere beş dakikalık kontrolde ödül verilir. `/market`, `/satınal`, `/envanter` ve `/kart` ile kozmetik tema alıp etkinleştir. İşlem geçmişi 30 gün saklanır. Mayın, yazı tura ve taş-kağıt-makas düğmelerle de oynanır. Oyun ekranını yeniden açmak için `/hamle` yeterlidir.
+- **Ekonomi** — `/çalış` saatte 15 Basri Coin kazandırır. Bugünkü her 50 XP için en fazla 50 coin/gün olmak üzere beş dakikalık kontrolde ödül verilir. `/market`, `/satınal`, `/envanter` ve `/kart` ile kozmetik tema alıp etkinleştir. İşlem geçmişi 30 gün saklanır.
 - **Sistem** — Bot, disk kullanımında %70, %80 ve %90 eşiklerini on dakikada bir kontrol eder. Bildirim için `/ayarlar` içinde özel Bot log kanalını etkinleştir. Üretim kurulumu öncesinde yedek ve geçici kopya üzerinde bütünlük kontrolü yapılır. Başarılı yayının commit ve servis kimliği /run/hasan-basri-release dosyasına yazılır.

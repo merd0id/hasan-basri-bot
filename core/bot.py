@@ -16,10 +16,10 @@ from discord.ext import commands, tasks
 
 from cogs.admin import Admin
 from cogs.arcade import Arcade
-from cogs.arena import Arena
 from cogs.automation import Automation
 from cogs.board import Board
 from cogs.bot_profile import activity, presence
+from cogs.casino import Casino
 from cogs.community import Community
 from cogs.controls import Controls
 from cogs.dashboard import Dashboard
@@ -32,7 +32,6 @@ from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
-from cogs.utilities import Utilities
 from cogs.welcome import Welcome
 from core import outage
 from core.availability import Availability
@@ -75,7 +74,7 @@ class Bot(commands.Bot):
             Hub(),
             Events(self),
             Arcade(),
-            Arena(),
+            Casino(),
             Board(self),
             Safety(self),
             Automation(self),
@@ -83,7 +82,6 @@ class Bot(commands.Bot):
             Welcome(self),
             Policy(),
             Dashboard(self),
-            Utilities(),
         ):
             await self.add_cog(module)
         decorate(self.tree)

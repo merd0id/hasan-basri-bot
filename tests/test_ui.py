@@ -327,7 +327,7 @@ def test_profile_attachment(context, monkeypatch, failure):
 
 @pytest.mark.parametrize(
     "name,args",
-    [("seviye", ()), ("yılözeti", (2026,)), ("grafik", (30, "ses", True)), ("qr", ("Örnek",))],
+    [("seviye", ()), ("yılözeti", (2026,)), ("grafik", (30, "ses", True))],
 )
 def test_image_commands(context, name, args):
     async def exercise():

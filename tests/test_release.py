@@ -6,7 +6,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from cogs.arcade import game_view
 from cogs.controls import conditions, current_room
 from cogs.guard import violation
 from cogs.hub import Panel
@@ -15,7 +14,6 @@ from database.modules import balance, draw, enter, transfer
 from database.release import activity_reward, archive, prune, purchase, reroll
 from database.store import Denied, Store
 from deploy.preflight import check
-from services.games import play
 from services.ranking import Ranking
 
 
@@ -99,13 +97,6 @@ def test_controls(store):
         store.put(1, "room:7", 3)
         assert current_room(i).id == 7
         balance(store.db, 1, 3, True)
-        play(store.db, 1, 3, "mayın")
-        view = game_view(store.db, i)
-        assert len(view.children) == 25
-        await view.children[0].callback(i)
-        i.response.edit_message.assert_awaited_once()
-        with pytest.raises(Denied):
-            await view.children[0].callback(i)
 
     asyncio.run(run())
 

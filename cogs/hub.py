@@ -42,8 +42,8 @@ MODULES = {
     "tag": ("🏷️", "Tag", "/tag /taglılar"),
     "games": (
         "🎮",
-        "Ekonomi ve oyunlar",
-        "/görev /bakiye /günlük /çalış /market /satınal /envanter /transfer /arena /oyun /hamle /zenginler",
+        "Ekonomi ve Casino",
+        "/görev /bakiye /günlük /çalış /market /satınal /envanter /transfer /casino /zenginler",
     ),
 }
 # Anahtarlar ek özellikleri yönetir. Önceki modüller kendi ayarlarını korur.

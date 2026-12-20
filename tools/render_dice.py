@@ -101,7 +101,8 @@ def draw_frame(M, hop, size):
 
 
 def render_spin(result, size=SIZE):
-    rv = face_to_front(result)
+    face, quarter = {5: (1, 2), 7: (6, 1), 8: (6, 2)}.get(result, (result, 0))
+    rv = rot_axis((0, 0, 1), quarter * math.pi / 2) @ face_to_front(face)
     tilt = rot_axis((1, 0, 0), math.radians(-24)) @ rot_axis((0, 1, 0), math.radians(32))
     a1 = np.random.randn(3)
     a2 = np.random.randn(3)
@@ -136,7 +137,7 @@ if __name__ == "__main__":
     out.mkdir(exist_ok=True, parents=True)
     random.seed(42)
     np.random.seed(42)
-    for face in range(1, 7):
+    for face in range(1, 9):
         gif, png, _ = render_spin(face)
         (out / f"die-{face}.gif").write_bytes(gif)
         (out / f"die-{face}.png").write_bytes(png)

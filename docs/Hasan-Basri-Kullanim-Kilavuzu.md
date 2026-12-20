@@ -6,7 +6,7 @@ tags: [discord, hasan-basri, kilavuz]
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v5.2.0 · 100 komut · 25 konu
+v5.2.0 · 95 komut · 25 konu
 
 ## İçindekiler
 
@@ -283,14 +283,6 @@ Onaylı üye “Özel oda oluştur” kanalına girdiğinde kendi odasına taş�
 
 Sahip çıktığında içeride başka odası olmayan, uygun bir onaylı üye varsa yönetim ona geçer. Uygun kişi yoksa sahiplik korunur. Son bağlantı kesilince oda silinir. Sil düğmesi ise onaydan sonra odayı hemen kapatır.
 
-### Turnuva düzenle
-
-~~~text
-/arena tür:turnuva kişi:4
-~~~
-
-4 veya 8 kişi dolunca eşleşmeler başlar. Taş, kağıt ya da makas seç. Seçimler tur sonunda açıklanır. Beraberlikte tekrar oynanır. Düello, 4 ve 8 kişilik turnuva şampiyonları sırasıyla 1, 3 ve 7 puan alır. /arena tür:sezon aylık ilk onu açar. Maç beş dakika hareketsizlikte veya bot yeniden başlarsa biter.
-
 
 ## Ödüller ve topluluk
 
@@ -299,7 +291,7 @@ Sahip çıktığında içeride başka odası olmayan, uygun bir onaylı üye var
 /günlük her 24 saatte 50 Coin verir. 48 saat dolmadan yeniden alırsan seri devam eder. Her yedinci ödülde fazladan 50 Coin kazanırsın. /bakiye ile kalan süreyi ve yerel saati gör. Coinlerin gerçek para değeri yoktur.
 
 ~~~text
-/oyun tür:zar tahmin:tek
+/casino oyun:zar tahmin:tek
 ~~~
 
 Zar oyununa giriş 5 Coin, kazanç 10 Coin. Aynı gün üç oyun kazanınca /görev ile 25 Coin al. Pazartesi 00.00’dan itibaren beş galibiyet ve üç günlük ödül topladıysan aynı komut haftalık sandığı açar. Sandık 25, 50 veya 75 Coin verir. Dönemler Türkiye saatine göredir.
@@ -370,34 +362,6 @@ Hata bildirirken komut adını, zamanı, sürümü ve hata türünü belirt. Tok
 Yıldız (*) zorunlu alanı gösterir. Diğer alanlar isteğe bağlıdır. İlgili sunucunun ek kuralları geçerlidir.
 
 ### İlk adımlar
-
-#### /kur
-
-**Üye** · Dolar, euro, Bitcoin ve altın onsu için tarihli günlük TL değerleri.
-
-`/kur`
-
-USD, EUR, BTC ve altın onsu için günlük TL karşılığını gösterir. Kaynağın tarihini kontrol et.
-
-#### /qr
-
-**Üye** · Yazdığın metni QR kodlu bir PNG dosyasına dönüştürür.
-
-`/qr metin:Oyun gecesi`
-
-Alanlar · `metin*`
-
-Kod botta üretilir. Özel bilgileri veya parolaları Discord’a yazma.
-
-#### /hesap
-
-**Üye** · Ondalık sayılar ve parantezlerle işlem yapar.
-
-`/hesap ifade:(50 + 25) * 3`
-
-Alanlar · `ifade*`
-
-Dört işlem, parantez, yüzde işaretiyle kalan ve çift yıldızla tam sayı üssü kullan.
 
 #### /yardım
 
@@ -1343,37 +1307,17 @@ Kutup 50, lav 75, galaksi 100 Coin. Günlük indirim için /market yaz. Temayı 
 
 Satın aldığın temayı ve bakiye hareketini buradan doğrula.
 
-### Oyunlar
+### Casino
 
-#### /oyun
+#### /casino
 
-**Üye** · Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.
+`/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
 
-`/oyun tür:zar tahmin:tek`
+- **Zar** · `/casino oyun:zar tahmin:tek bahis:20` görünen üç yüzün toplamına oynar. Doğru tahmin 2×.
+- **Yazı tura** · Sayılı yüz yazı, portre tura. Doğru tahmin 2×.
+- **Blackjack** · Kart al veya dur. As 1 veya 11 sayılır. Masa 17’de durur. Kazanç 2×, eşitlikte iade. İlk iki kartta 21 oyunu bitirir. /casino ile devam et. 15 dakika hamle yapmazsan bahis kaybolur.
+- **Rulet** · Kırmızı, siyah veya 18 sayılık aralık 2×, düzine 3×, yeşil veya belirli bir sayı 36× öder. Sıfır hiçbir aralığa girmez.
 
-Alanlar · `tür* · tahmin · toplam · zorluk`
-
-Zar için tahmin alanında tek veya çift seç. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona erer.
-
-#### /hamle
-
-**Üye** · Oyuna devam et. Boş göndererek durumu gör veya bırak yaz.
-
-`/hamle seçim:tek`
-
-Alanlar · `seçim`
-
-Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt veya makas yaz. Sudoku için satır sütun rakam gir (2 3 7). Mayında 1–25 veya 1–100 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan.
-
-#### /arena
-
-**Üye** · Düello başlat, turnuva kur veya aylık sıralamayı aç.
-
-`/arena tür:düello rakip:@Deniz`
-
-Alanlar · `tür* · rakip · kişi`
-
-Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir.
 
 ## Kurucu için kaynak takibi
 

@@ -20,27 +20,6 @@ buttons.forEach((b,i)=>b.addEventListener("click",()=>show(i)));show(0);
 // catalog:start
 const guide = [
   [
-    "kur",
-    "İlk adımlar",
-    "Dolar, euro, Bitcoin ve altın onsu için tarihli günlük TL değerleri.",
-    "",
-    "USD, EUR, BTC ve altın onsu için günlük TL karşılığını gösterir. Kaynağın tarihini kontrol et."
-  ],
-  [
-    "qr",
-    "İlk adımlar",
-    "Yazdığın metni QR kodlu bir PNG dosyasına dönüştürür.",
-    "metin:Oyun gecesi",
-    "Kod botta üretilir. Özel bilgileri veya parolaları Discord’a yazma."
-  ],
-  [
-    "hesap",
-    "İlk adımlar",
-    "Ondalık sayılar ve parantezlerle işlem yapar.",
-    "ifade:(50 + 25) * 3",
-    "Dört işlem, parantez, yüzde işaretiyle kalan ve çift yıldızla tam sayı üssü kullan."
-  ],
-  [
     "yardım",
     "İlk adımlar",
     "Yetkine uygun komutları ve kullanım örneklerini gösterir.",
@@ -156,7 +135,7 @@ const guide = [
     "komutayar",
     "Sunucu ayarları",
     "Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır.",
-    "komut:oyun işlem:ayarla kanal:#oyun",
+    "komut:casino işlem:ayarla kanal:#oyun",
     "Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır."
   ],
   [
@@ -699,25 +678,11 @@ const guide = [
     "Tema ve sandık unvanını menüden seç. Son on hareketini incele."
   ],
   [
-    "oyun",
-    "Oyunlar",
-    "Zarda tek veya çift seç, bahsini belirle. Doğru tahminde bahsin iki katını al.",
-    "tür:zar tahmin:tek bahis:20",
-    "Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona erer."
-  ],
-  [
-    "hamle",
-    "Oyunlar",
-    "Oyuna devam et. Boş göndererek durumu gör veya bırak yaz.",
-    "seçim:tek",
-    "Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt veya makas yaz. Sudoku için satır sütun rakam gir (2 3 7). Mayında 1–25 veya 1–100 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan."
-  ],
-  [
-    "arena",
-    "Oyunlar",
-    "Düello başlat, turnuva kur veya aylık sıralamayı aç.",
-    "tür:düello rakip:@Deniz",
-    "Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir."
+    "casino",
+    "Casino",
+    "Basri Coin ile zar, yazı tura, blackjack veya rulet oyna.",
+    "oyun:zar tahmin:tek bahis:20",
+    "Üç yüzün toplamını veya yazı turayı tahmin et. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin."
   ]
 ];
 // catalog:end

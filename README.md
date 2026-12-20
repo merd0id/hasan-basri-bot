@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 100 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 95 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
   <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.pdf">PDF kılavuz</a> ·
-  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">100 komut ve web paneli</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">95 komut ve web paneli</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -135,7 +135,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | Komut örneği | Kim kullanabilir? | Sonuç |
 | --- | --- | --- |
 | `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
-| `/oyun tür:zar tahmin:tek bahis:20` | Oyunlar açıkken herkes | Tek veya çift seç. Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. Animasyon için botun Dosya Ekle izni gerekir. |
+| `/casino oyun:zar tahmin:tek bahis:20` | Casino açıkken üyeler | Üç yüzün toplamını tahmin et. |
 | `/kullanıcıbilgi` | Herkes | Kendi profilini aç. Başka bir üye için üye alanını doldur. **Avatarı aç** ile görseli büyüt. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
 | `/oyuncuara oyun:Valorant kişi:5` | Herkes | Beş kişilik ekip ilanı açar. |
@@ -152,7 +152,14 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 
 <img src="docs/assets/basri-coin.png" width="560" alt="Basri Coin cüzdanı. 12.450 Basri Coin, 126 oyun, 79 galibiyet ve yüzde 63 kazanma oranı.">
 
-Zar atmak için `/oyun` komutunda **tür** olarak **zar**, **tahmin** olarak **tek** veya **çift** seç. Tahmin girmezsen ücret alınmaz. Görseller için botun ilgili kanalda **Dosya Ekle** izni olmalı. Animasyonu oynatmayan istemcilerde de sonuç yazıyla gösterilir.
+`/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
+
+- **Zar** · `/casino oyun:zar tahmin:tek bahis:20` görünen üç yüzün toplamına oynar. Doğru tahmin 2×.
+- **Yazı tura** · Sayılı yüz yazı, portre tura. Doğru tahmin 2×.
+- **Blackjack** · Kart al veya dur. As 1 veya 11 sayılır. Masa 17’de durur. Kazanç 2×, eşitlikte iade. İlk iki kartta 21 oyunu bitirir. /casino ile devam et. 15 dakika hamle yapmazsan bahis kaybolur.
+- **Rulet** · Kırmızı, siyah veya 18 sayılık aralık 2×, düzine 3×, yeşil veya belirli bir sayı 36× öder. Sıfır hiçbir aralığa girmez.
+
+1 TL görselleri · TCMB, Wikimedia Commons [ön yüz](https://commons.wikimedia.org/wiki/File:1TL_obverse.png) ve [arka yüz](https://commons.wikimedia.org/wiki/File:1TL_reverse.png).
 
 ## Yayın ve güvenlik
 

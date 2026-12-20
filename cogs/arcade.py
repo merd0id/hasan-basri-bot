@@ -1,9 +1,7 @@
 """Oyun düğmeleri, sonuç animasyonları ve Basri Coin komutları."""
 
 import asyncio
-import json
-from contextlib import ExitStack, closing
-from pathlib import Path
+from contextlib import closing
 from typing import Literal
 
 import discord
@@ -12,7 +10,6 @@ from discord.ext import commands
 
 from cogs.bank import BankView
 from cogs.hub import View, module
-from core.config import BOT_NAME
 from core.permissions import policy_allows
 from core.presentation import command_card
 from core.ui import confirm, reply
@@ -22,7 +19,7 @@ from database.release import credit, purchase
 from database.rewards import badges, series, weekly
 from database.store import Denied
 from services.cards import wallet_card
-from services.games import GAMES, play
+from services.games import GAMES
 from services.ranking import today
 
 FREE = ("gece", "orman", "okyanus", "günbatımı")
@@ -74,163 +71,6 @@ class Wardrobe(View):
             "Profil güncellendi",
             "Unvan kaldırıldı." if value == "-" else f"Seçimin • **{value}** · /kullanıcıbilgi",
         )
-
-
-class GameControls(View):
-    def __init__(self, user, state):
-        """Hamleleri oyuncuya ve gösterilen oyun durumuna bağla."""
-        super().__init__(timeout=900)
-        self.actor = user
-        self.snapshot = state
-        self.busy = False
-        game = json.loads(state)
-        kind = game["kind"]
-        if kind == "mayın":
-            options = [str(n) for n in range(1, 26)]
-        elif kind in ("xox", "xox5"):
-            options = [str(j + 1) for j in range(len(game["cells"]))]
-        elif kind == "zar":
-            options = ["tek", "çift"]
-        elif kind == "para":
-            options = ["yazı", "tura"]
-        elif kind == "taş-kağıt-makas":
-            options = ["taş", "kağıt", "makas"]
-        else:
-            options = ["bırak"]
-        for idx, text in enumerate(options):
-            mark = game["cells"][idx] if kind in ("xox", "xox5") else ""
-            button = discord.ui.Button(
-                label=mark
-                or {"tek": "Tek  •  1, 3, 5", "çift": "Çift  •  2, 4, 6"}.get(
-                    text, text.capitalize()
-                ),
-                row=idx // (3 if kind == "xox" else 5),
-                disabled=bool(mark) or kind == "mayın" and int(text) in game["moves"],
-                style=discord.ButtonStyle.primary
-                if kind == "zar"
-                else discord.ButtonStyle.secondary,
-            )
-
-            async def press(i, pick=text):
-                """Düğme seçimini oyun hamlesine dönüştür."""
-                await self.play_move(i, pick)
-
-            button.callback = press
-            self.add_item(button)
-
-    async def play_move(self, i, pick):
-        """Hamleyi uygula ve sonucu ekrana aktar."""
-        db = module(i, "games").db
-        row = db.execute(
-            "SELECT state FROM games WHERE guild=? AND user=? AND expires>unixepoch()",
-            (i.guild_id, i.user.id),
-        ).fetchone()
-        if i.user.id != self.actor or self.busy or not row or row[0] != self.snapshot:
-            raise Denied("Bu ekran eski. Güncel oyun için /hamle kullan.")
-        self.busy = True
-        result = play(db, i.guild_id, i.user.id, text=pick)
-        await show_game(i, db, result, update=True)
-
-
-def game_view(db, i):
-    """Oyun durumuna uygun kontrolleri oluştur."""
-    row = db.execute(
-        "SELECT state FROM games WHERE guild=? AND user=?", (i.guild_id, i.user.id)
-    ).fetchone()
-    return GameControls(i.user.id, row[0]) if row else None
-
-
-DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
-
-
-def game_card(turn, coins):
-    """Hamle sonucunu Discord kartına dönüştür."""
-    status, color = "Sıra sende", 0x9574FA
-    if turn.won is not None:
-        status, color = (
-            ("Kazandın  •  +10 Basri Coin", 0x26BD96) if turn.won else ("Oyun bitti", 0xEB846F)
-        )
-    card = discord.Embed(title=GAMES[turn.kind], description=turn.message, color=color)
-    card.set_author(name=f"{BOT_NAME}   /   Oyun salonu")
-    if turn.kind == "zar" and turn.won is not None:
-        net = turn.stake if turn.won else -turn.stake
-        status = f"{'Kazandın' if turn.won else 'Kaybettin'}  •  Net {net:+} Basri Coin"
-        card.add_field(name="Bahis", value=str(turn.stake))
-        card.add_field(name="Ödeme", value=str(turn.stake + net))
-    card.add_field(name=status, value=f"Bakiye  ·  **{coins} Basri Coin**", inline=False)
-    return card.set_footer(
-        text="Devam etmek için /hamle  •  Süre 15 dakika"
-        if turn.won is None
-        else "Yeni oyun için /oyun"
-    )
-
-
-async def show_game(i, db, turn, *, update=False):
-    """Kart ve kontrolleri birlikte göster."""
-    coins = balance(db, i.guild_id, i.user.id)[0]
-    card = game_card(turn, coins)
-    view = game_view(db, i) if turn.won is None else None
-
-    if not turn.face and not turn.coin:
-        if update:
-            await i.response.edit_message(embed=card, view=view)
-        else:
-            await i.response.send_message(embed=card, view=view, ephemeral=True)
-        return
-
-    # Ödeme tamamlandı. Dosya yüklenemezse oyunu veya ödemeyi tekrarlama.
-    if update:
-        await i.response.defer()
-    else:
-        await i.response.defer(ephemeral=True, thinking=True)
-    await roll_animation(i, turn.face, card, turn.second, turn.coin, turn.stake)
-
-
-async def roll_animation(i, face, card, second=None, coin=None, stake=5):
-    """Zar sonucuna geçmeden önce ara kareleri göster."""
-
-    async def frame(embed, extension):
-        """Bir animasyon karesini hazırla."""
-        with ExitStack() as stack:
-            files = []
-            embeds = [embed]
-            for idx, value in enumerate((coin or face, second)):
-                if not value or not i.app_permissions.attach_files:
-                    continue
-                prefix = "coin" if coin else "die"
-                path = DICE / f"{prefix}-{value}.{extension}"
-                if not path.is_file():
-                    continue
-                filename = f"{prefix}-{idx}.{extension}"
-                files.append(stack.enter_context(closing(discord.File(path, filename=filename))))
-                if len(files) > 1:
-                    embeds.append(discord.Embed(color=0x9574FA))
-                embeds[-1].set_image(url=f"attachment://{filename}")
-            visual = {"embeds": embeds} if len(embeds) > 1 else {"embed": embed}
-            await i.edit_original_response(content=None, view=None, attachments=files, **visual)
-
-    try:
-        rolling = discord.Embed(
-            title="🎲  Zar dönüyor…",
-            description=f"Bahis · {stake} Basri Coin" if not second else "İki zar",
-            color=0x9574FA,
-        )
-        if coin:
-            rolling = discord.Embed(title="🪙  Basri Coin havada…", color=0xF3B64A)
-        await frame(rolling, "gif")
-        # Yavaş bağlantılarda GIF yeniden yüklenmesin diye yalnızca metni düzenle.
-        await asyncio.sleep(1.35)
-        await i.edit_original_response(
-            content="🪙 Para düşüyor…" if coin else "·   ·   🎲   ·   ·    Zar yavaşlıyor…"
-        )
-        await asyncio.sleep(1.45)
-        await frame(card, "png")
-    except (OSError, discord.HTTPException):
-        card.set_image(url=None)
-        try:
-            await i.edit_original_response(content=None, embed=card, view=None, attachments=[])
-        except discord.HTTPException:
-            await i.followup.send(embed=card, ephemeral=True)
 
 
 class Arcade(commands.Cog):
@@ -334,76 +174,6 @@ class Arcade(commands.Cog):
             )
             or "Henüz kayıt yok.",
         )
-
-    @ac.command(
-        name="oyun",
-        description="Zarda tek veya çift seç, bahsini belirle. Doğru tahminde bahsin iki katını al.",
-    )
-    @ac.describe(
-        tür="Oyun seç",
-        bahis="Zar için 1–100.000 Basri Coin • Varsayılan 5",
-        tahmin="Zar için zorunlu • Tek mi çift mi?",
-        toplam="İki zar için toplam tahmini",
-        zorluk="Sudoku • varsayılan orta",
-    )
-    async def start(
-        self,
-        i,
-        tür: Literal[
-            "iki-zar",
-            "sudoku",
-            "xox",
-            "xox5",
-            "mayın10",
-            "zar",
-            "mayın",
-            "asmaca",
-            "kelime",
-            "taş-kağıt-makas",
-            "para",
-        ],
-        tahmin: Literal["tek", "çift"] | None = None,
-        toplam: ac.Range[int, 2, 12] | None = None,
-        zorluk: Literal["kolay", "orta", "zor"] | None = None,
-        bahis: ac.Range[int, 1, 100000] | None = None,
-    ):
-        """Zarda tek veya çift seç, bahsini belirle. Doğru tahminde bahsin iki katını al."""
-        db = module(i, "games").db
-        if bahis is not None and tür != "zar":
-            raise Denied("Bahis yalnızca tek zar oyununda geçerli.")
-        if tür == "zar" and tahmin not in ("tek", "çift"):
-            raise Denied(
-                "Tek mi çift mi? Komutta tahmin alanını seç. Örnek • `/oyun tür:zar tahmin:tek bahis:20`. Bakiyen değişmedi."
-            )
-        if tür != "zar" and tahmin is not None:
-            raise Denied("Tahmin alanı yalnızca zar oyununda kullanılır.")
-        if (tür == "iki-zar") != (toplam is not None):
-            raise Denied("Yalnızca iki zar için toplam seç. Örnek • /oyun tür:iki-zar toplam:7")
-        if zorluk and tür != "sudoku":
-            raise Denied("Zorluk yalnızca Sudoku için geçerli.")
-        await show_game(
-            i,
-            db,
-            play(
-                db,
-                i.guild_id,
-                i.user.id,
-                tür,
-                text=str(toplam) if toplam else tahmin or "",
-                difficulty=zorluk or "orta",
-                stake=5 if bahis is None else bahis,
-            ),
-        )
-
-    @ac.command(
-        name="hamle", description="Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."
-    )
-    @ac.describe(seçim="Kare numarası, harf, kelime veya oyun seçimi")
-    async def step(self, i, seçim: ac.Range[str, 1, 30] | None = None):
-        """Oyuna devam et. Boş göndererek durumu gör veya bırak yaz."""
-        text = (seçim or "").strip().replace("I", "ı").replace("İ", "i").lower()
-        db = module(i, "games").db
-        await show_game(i, db, play(db, i.guild_id, i.user.id, text=text))
 
     @ac.command(name="çalış", description="Saatte bir 15 Basri Coin kazan.")
     async def work(self, i):

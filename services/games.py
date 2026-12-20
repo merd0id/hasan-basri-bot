@@ -1,4 +1,4 @@
-"""Discord bağlantısı gerektirmeyen oyun kuralları ve cüzdan işlemleri."""
+"""Casino kuralları. Görseller yalnızca kesinleşen sonucu gösterir."""
 
 import json
 import secrets
@@ -6,195 +6,204 @@ from dataclasses import dataclass
 
 from database.release import record
 from database.store import Denied
-from services.puzzles import sudoku, sudoku_start, xox
 
-GAMES = {
-    "iki-zar": "🎲  İki zar",
-    "mayın10": "💣  Mayın • 10×10",
-    "sudoku": "🔢  Sudoku",
-    "xox": "⭕  XOX • 3×3",
-    "xox5": "⭕  XOX • 5×5",
-    "zar": "🎲  Zar",
-    "para": "🪙  Yazı tura",
-    "mayın": "💣  Mayın",
-    "asmaca": "🔤  Adam asmaca",
-    "kelime": "🧩  Kelime",
-    "taş-kağıt-makas": "✂️  Taş • Kağıt • Makas",
-}
-
-
-WORDS = (
-    "gezegen",
-    "orman",
-    "bilgisayar",
-    "bulut",
-    "kaptan",
-    "yolculuk",
-    "liman",
-    "yaprak",
-    "okyanus",
-    "lavanta",
-    "merdiven",
-    "pencere",
-    "karavan",
-    "kelebek",
-    "gitar",
-    "buzdolabı",
+GAMES = {"zar": "🎲 Zar", "para": "🪙 Yazı tura", "blackjack": "🃏 Blackjack", "rulet": "🎡 Rulet"}
+# Her GIF'in son karesinde görünen üç yüz. Sekiz köşe eşit olasılıklı.
+CORNERS = ((1, 4, 5), (1, 4, 2), (1, 3, 5), (6, 4, 5), (1, 3, 2), (6, 3, 5), (6, 3, 2), (6, 4, 2))
+WHEEL = (
+    0,
+    32,
+    15,
+    19,
+    4,
+    21,
+    2,
+    25,
+    17,
+    34,
+    6,
+    27,
+    13,
+    36,
+    11,
+    30,
+    8,
+    23,
+    10,
+    5,
+    24,
+    16,
+    33,
+    1,
+    20,
+    14,
+    31,
+    9,
+    22,
+    18,
+    29,
+    7,
+    28,
+    12,
+    35,
+    3,
+    26,
 )
-RNG = secrets.SystemRandom()
-
-
-def new_game(kind, difficulty="orta"):
-    """Seçilen oyun için ilk durumu oluştur."""
-    state = {"kind": kind, "moves": [], "id": secrets.token_hex(8)}
-    if kind == "sudoku":
-        state.update(sudoku_start(difficulty))
-    if kind == "mayın10":
-        state["mines"] = RNG.sample(range(1, 101), 16)
-    if kind == "mayın":
-        state["mines"] = RNG.sample(range(1, 26), 4)
-    if kind in ("kelime", "asmaca"):
-        word = secrets.choice(WORDS)
-        state.update(word=word, mix=" ".join(RNG.sample(word, len(word))))
-    return state
-
-
-def move(state, text=""):
-    """Oyuncu seçimini mevcut duruma uygulayıp sonucu hesapla.
-
-    state oyun durumunu, text oyuncunun hamlesini taşır. Dönen ikilide metne eşlik eden None oyunun sürdüğünü, True galibiyeti, False yenilgiyi belirtir.
-    """
-    kind = state["kind"]
-    moves = state["moves"]
-    if kind in ("xox", "xox5"):
-        return xox(state, text)
-    if kind == "sudoku":
-        return sudoku(state, text)
-    if kind == "iki-zar":
-        if text not in map(str, range(2, 13)):
-            raise Denied("Toplam tahminini 2 ile 12 arasında seç.")
-        first = state["face"] = secrets.randbelow(6) + 1
-        second = state["second"] = secrets.randbelow(6) + 1
-        return (
-            f"**{first} + {second} = {first + second}**  •  Tahminin {text}",
-            first + second == int(text),
-        )
-    if kind in ("mayın", "mayın10"):
-        n = 10 if kind == "mayın10" else 5
-        if text:
-            if text not in map(str, range(1, n * n + 1)) or int(text) in moves:
-                raise Denied("Açılmamış bir kare seç (tahtadaki numaralardan).")
-            if int(text) in state["mines"]:
-                return "Mayına bastın.", False
-            moves.append(int(text))
-        cells = [" ·" if j in moves else f"{j:02}" for j in range(1, n * n + 1)]
-        grid = "\n".join(" ".join(cells[k : k + n]) for k in range(0, n * n, n))
-        return (
-            f"10 güvenli kare aç. {len(state['mines'])} mayın var.\n```\n{grid}\n```",
-            True if len(moves) == 10 else None,
-        )
-    if kind in ("kelime", "asmaca"):
-        word = state["word"]
-        if text:
-            if not text.isalpha() or text in moves or (kind == "asmaca" and len(text) != 1):
-                raise Denied("Yeni bir harf veya kelime gir.")
-            moves.append(text)
-        if kind == "kelime":
-            left = 3 - len(moves)
-            prompt = state["mix"]
-            won = text == word
-        else:
-            left = 6 - sum(x not in word for x in moves)
-            prompt = " ".join(c if c in moves else "_" for c in word)
-            won = "_" not in prompt
-        if won or not left:
-            return f"Kelime • {word}", won
-        return f"`{prompt}` • Kalan hak {left}\nDenenenler • {', '.join(moves)}", None
-    if kind == "zar":
-        if not text:
-            return "Zar hangi gruba düşecek?\n\n**Tek**  1 · 3 · 5\n**Çift**  2 · 4 · 6", None
-        if text not in ("tek", "çift"):
-            raise Denied("Tek veya çift seç.")
-        face = state["face"] = secrets.randbelow(6) + 1
-        parity = "tek" if face % 2 else "çift"
-        return f"**Zar {face} geldi**  •  {parity}\nTahminin  ·  {text}", text == parity
-    options = ["yazı", "tura"] if kind == "para" else ["taş", "kağıt", "makas"]
-    if text not in options:
-        return "Seç • " + " / ".join(options), None
-    rival = secrets.choice(options)
-    if kind == "para":
-        state["coin"] = "Y" if rival == "yazı" else "T"
-        return f"Sonuç • {rival}", text == rival
-    if text == rival:
-        return "Berabere, tekrar seç.", None
-    return f"Bot • {rival}", (options.index(text) - options.index(rival)) % 3 == 1
+RANGES = {
+    "1–18": range(1, 19),
+    "19–36": range(19, 37),
+    "1–12": range(1, 13),
+    "13–24": range(13, 25),
+    "25–36": range(25, 37),
+}
+COLORS = ("kırmızı", "siyah", "yeşil")
 
 
 @dataclass(frozen=True)
 class Turn:
     kind: str
     message: str
-    won: bool | None
-    face: int | None = None
-    second: int | None = None
-    coin: str | None = None
-    stake: int = 5
+    stake: int
+    payout: int | None
+    asset: str = ""
+    token: str = ""
 
 
-def play(db, gid, uid, kind=None, text="", difficulty="orta", *, stake=5):
-    """Hamleyi ve bakiye değişimini tek işlemde kaydet. Animasyon bu sonucu kullanır."""
-    if type(stake) is not int or not 1 <= stake <= 100000 or (kind != "zar" and stake != 5):
-        raise Denied("Zar bahsi 1–100.000 Basri Coin arasında olmalı.")
+def color(n):
+    return "yeşil" if n == 0 else "kırmızı" if n in WHEEL[1::2] else "siyah"
+
+
+def roulette(pick, n):
+    if pick in COLORS:
+        return (36 if n == 0 else 2) if pick == color(n) else 0
+    if pick in RANGES:
+        return 36 // len(RANGES[pick]) if n in RANGES[pick] else 0
+    if pick not in {str(j) for j in WHEEL}:
+        raise Denied("0 ile 36 arasında sayı seç.")
+    return 36 if int(pick) == n else 0
+
+
+def instant(kind, pick, stake):
+    if kind == "zar" and pick in ("tek", "çift"):
+        idx = secrets.randbelow(8)
+        faces = CORNERS[idx]
+        total = sum(faces)
+        result = "tek" if total % 2 else "çift"
+        label = f"{' + '.join(map(str, faces))} = {total} · {result}"
+        asset = f"die-{idx + 1}"
+        mult = 2 if result == pick else 0
+    elif kind == "para" and pick in ("yazı", "tura"):
+        label = secrets.choice(("yazı", "tura"))
+        asset = "coin-Y" if label == "yazı" else "coin-T"
+        mult = 2 if label == pick else 0
+    elif kind == "rulet":
+        n = secrets.randbelow(37)
+        label = f"{n} · {color(n)}"
+        asset = f"wheel-{n}"
+        mult = roulette(pick, n)
+    else:
+        raise Denied("Geçerli bir tahmin seç.")
+    return Turn(kind, f"**{label}**\nTahminin · {pick}", stake, mult * stake, asset)
+
+
+def score(cards):
+    total = sum(
+        11 if c[:-1] == "A" else 10 if c[:-1] in ("J", "Q", "K") else int(c[:-1]) for c in cards
+    )
+    for c in cards:
+        if total > 21 and c.startswith("A"):
+            total -= 10
+    return total
+
+
+def deal(stake):
+    deck = [
+        r + s
+        for r in ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+        for s in "♠♥♦♣"
+    ]
+    secrets.SystemRandom().shuffle(deck)
+    return {
+        "kind": "blackjack",
+        "player": deck[:2],
+        "dealer": deck[2:4],
+        "deck": deck[4:],
+        "stake": stake,
+    }
+
+
+def hand(state, action):
+    player, dealer, deck = state["player"], state["dealer"], state["deck"]
+    stake = state["stake"]
+    if action == "kart":
+        player.append(deck.pop())
+    p, d = score(player), score(dealer)
+    payout = None
+    if action == "başla" and 21 in (p, d):
+        payout = stake if p == d else 2 * stake if p == 21 else 0
+    elif action == "dur" or p >= 21 or d == 21:
+        while p <= 21 and score(dealer) < 17:
+            dealer.append(deck.pop())
+        d = score(dealer)
+        payout = 0 if p > 21 else stake * 2 if d > 21 or p > d else stake if p == d else 0
+    shown = dealer if payout is not None else dealer[:1]
+    if action:
+        state["token"] = secrets.token_hex(12)
+    msg = f"**Masa · {score(shown)}{' + ?' if payout is None else ''}**\n{'  '.join(shown)}{'  🂠' if payout is None else ''}\n\n**Sen · {p}**\n{'  '.join(player)}"
+    return Turn("blackjack", msg, stake, payout, "cards", state["token"])
+
+
+def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
+    if type(stake) is not int or not 1 <= stake <= 100000:
+        raise Denied("Bahis 1–100.000 Basri Coin arasında olmalı.")
     with db:
         db.execute("DELETE FROM games WHERE expires<=unixepoch()")
         row = db.execute("SELECT state FROM games WHERE guild=? AND user=?", (gid, uid)).fetchone()
-        if kind:
-            if row:
-                raise Denied("Önce /hamle ile devam et veya bırak yaz.")
+        if row:
+            state = json.loads(row[0])
+            if state["kind"] != "blackjack":
+                raise Denied("Eski oyun oturumu sona erince tekrar dene (en fazla 15 dk).")
+            if kind or token and (token != state["token"] or text not in ("kart", "dur")):
+                raise Denied("Güncel elini /casino ile aç.")
+            stake = state["stake"]
+            turn = hand(state, text if token else "")
+            if not token:
+                return turn
+        elif token:
+            raise Denied("Bu el sona erdi.")
+        elif not kind:
+            return None
+        else:
             rewards = db.execute(
                 """SELECT reason FROM ledger WHERE guild=? AND user=? AND delta>0
-                AND created>=unixepoch('now','+3 hours','start of day','-3 hours')""",
+   AND created>=unixepoch('now','+3 hours','start of day','-3 hours')""",
                 (gid, uid),
             )
             if sum(reason in GAMES for (reason,) in rewards) >= 50:
-                raise Denied(
-                    "Bugün 50 oyun ödülüne ulaştın. Türkiye saatiyle gece yarısında tekrar oyna."
-                )
+                raise Denied("Bugün 50 oyun ödülüne ulaştın.")
             if not db.execute(
                 "UPDATE wallet SET balance=balance-? WHERE guild=? AND user=? AND balance>=?",
                 (stake, gid, uid, stake),
             ).rowcount:
                 raise Denied(f"{stake} Basri Coin gerekiyor. /günlük ile ödül al.")
             record(db, gid, uid, -stake, kind)
-            state = new_game(kind, difficulty)
-            if kind == "zar":
-                state["stake"] = stake
-        elif row:
-            state = json.loads(row[0])
-            stake = state.get("stake", 5)
-        else:
-            raise Denied("Aktif oyun yok. /oyun ile başla.")
-        result, won = ("Oyunu bıraktın.", False) if text == "bırak" else move(state, text)
-        # None devam eden turu, False kesinleşmiş kaybı belirtir.
-        if won is None:
+            if kind == "blackjack":
+                state = deal(stake)
+                turn = hand(state, "başla")
+            else:
+                turn = instant(kind, text, stake)
+        if turn.payout is None:
             db.execute(
                 "INSERT OR REPLACE INTO games VALUES(?,?,?,unixepoch()+900)",
                 (gid, uid, json.dumps(state)),
             )
-            return Turn(state["kind"], result, None, stake=stake)
-        db.execute("DELETE FROM games WHERE guild=? AND user=?", (gid, uid))
-        db.execute(
-            "UPDATE wallet SET played=played+1,won=won+?,balance=balance+? WHERE guild=? AND user=?",
-            (int(won), 2 * stake if won else 0, gid, uid),
-        )
-        if won:
-            record(db, gid, uid, 2 * stake, state["kind"])
-        return Turn(
-            state["kind"],
-            result,
-            won,
-            state.get("face"),
-            state.get("second"),
-            state.get("coin"),
-            stake,
-        )
+        else:
+            db.execute("DELETE FROM games WHERE guild=? AND user=?", (gid, uid))
+            win = turn.payout > stake
+            db.execute(
+                "UPDATE wallet SET played=played+1,won=won+?,balance=balance+? WHERE guild=? AND user=?",
+                (int(win), turn.payout, gid, uid),
+            )
+            if turn.payout:
+                record(db, gid, uid, turn.payout, turn.kind if win else "Bahis iadesi")
+    return turn

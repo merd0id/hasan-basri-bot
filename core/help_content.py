@@ -3,9 +3,6 @@
 # Menü sırasını koru. Komut adlarını simge ve kategori tablolarıyla birlikte güncelle.
 TOPICS = {
     "İlk adımlar": [
-        "kur",
-        "qr",
-        "hesap",
         "yardım",
         "ping",
         "botbilgi",
@@ -35,29 +32,17 @@ TOPICS = {
     "Destek talepleri": ["destek", "talep", "destekpuan", "destekraporu"],
     "Basri Coin": ["görev", "bakiye", "günlük", "çalış", "transfer", "zenginler"],
     "Tema mağazası": ["market", "satınal", "envanter"],
-    "Oyunlar": ["oyun", "hamle", "arena"],
+    "Casino": ["casino"],
 }
 
 GUIDE = {
+    "casino": (
+        "oyun:zar tahmin:tek bahis:20",
+        "Üç yüzün toplamını veya yazı turayı tahmin et. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin.",
+    ),
     "topluluk": (
         "işlem:öneri metin:Oyun gecesi yapalım",
         "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.",
-    ),
-    "arena": (
-        "tür:düello rakip:@Deniz",
-        "Turnuva için 4 veya 8 kişi seç. Sezon puanları her ay yenilenir.",
-    ),
-    "kur": (
-        "",
-        "USD, EUR, BTC ve altın onsu için günlük TL karşılığını gösterir. Kaynağın tarihini kontrol et.",
-    ),
-    "qr": (
-        "metin:Oyun gecesi",
-        "Kod botta üretilir. Özel bilgileri veya parolaları Discord’a yazma.",
-    ),
-    "hesap": (
-        "ifade:(50 + 25) * 3",
-        "Dört işlem, parantez, yüzde işaretiyle kalan ve çift yıldızla tam sayı üssü kullan.",
     ),
     "webpanel": (
         "",
@@ -76,7 +61,7 @@ GUIDE = {
         "Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
     ),
     "komutayar": (
-        "komut:oyun işlem:ayarla kanal:#oyun",
+        "komut:casino işlem:ayarla kanal:#oyun",
         "Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır.",
     ),
     "görev": (
@@ -380,18 +365,4 @@ GUIDE = {
         "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
     ),
     "envanter": ("", "Tema ve sandık unvanını menüden seç. Son on hareketini incele."),
-    "oyun": (
-        "tür:zar tahmin:tek bahis:20",
-        (
-            "Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
-            "erer."
-        ),
-    ),
-    "hamle": (
-        "seçim:tek",
-        (
-            "Zar için tek veya çift, para için yazı veya tura, asmaca için tek harf, kelime için tam tahmin gir. Taş-kağıt-makas için taş, kağıt "
-            "veya makas yaz. Sudoku için satır sütun rakam gir (2 3 7). Mayında 1–25 veya 1–100 arasında kare seç ve 10 güvenli kare aç. Çıkmak için /hamle seçim:bırak kullan."
-        ),
-    ),
 }

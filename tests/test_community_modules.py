@@ -12,7 +12,6 @@ from cogs.safety import attribution, extra_filter
 from core.bot import create_bot
 from database.modules import balance, draw, enter, transfer
 from database.store import Denied, Store
-from services.games import move, new_game, play
 from services.ranking import Ranking
 
 
@@ -77,35 +76,6 @@ def test_cash(store):
     assert balance(db, 1, 1)[0] == 20
     assert balance(db, 1, 2)[0] == 30
     assert balance(db, 2, 2)[0] == 0
-
-
-@pytest.mark.parametrize("kind", ["zar", "mayın", "asmaca", "kelime", "para", "taş-kağıt-makas"])
-def test_resume_game(tmp_path, kind):
-    p = tmp_path / "state.db"
-    store = Store(p)
-    balance(store.db, 1, 1, True)
-    before = play(store.db, 1, 1, kind)
-    store.db.close()
-    store = Store(p)
-    assert play(store.db, 1, 1) == before
-    with pytest.raises(Denied):
-        play(store.db, 1, 1, kind)
-    with pytest.raises(Denied):
-        play(store.db, 2, 1)
-    play(store.db, 1, 1, text="bırak")
-    assert balance(store.db, 1, 1) == (45, 1, 0)
-    store.db.close()
-
-
-def test_games():
-    state = new_game("mayın")
-    assert not move(state, str(state["mines"][0]))[1]
-    word = new_game("kelime")
-    assert move(word, word["word"])[1]
-    hang = new_game("asmaca")
-    for letter in set(hang["word"]):
-        _, result = move(hang, letter)
-    assert result
 
 
 def test_invites():
