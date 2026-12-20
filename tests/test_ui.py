@@ -392,7 +392,7 @@ def test_log_setup_and_deletions(context, monkeypatch):
         await guard.on_raw_bulk_message_delete(payload)
         single, bulk = [x.kwargs["embed"] for x in channel.send.await_args_list]
         assert single.title.endswith("Mesaj silindi")
-        assert [f.value for f in single.fields][:3] == ["Belirlenemedi", "<#30>", "`81`"]
+        assert all(text in str(single.to_dict()) for text in ("Belirlenemedi", "<#30>", "`81`"))
         assert bulk.title.endswith("Toplu silme")
         assert bulk.fields[1].value == "2"
         payload.guild_id = 2
@@ -413,6 +413,20 @@ def test_log_setup_and_deletions(context, monkeypatch):
         await guard.on_raw_message_delete(payload)
         deleted = channel.send.await_args.kwargs["embed"]
         assert deleted.fields[0].value == "Merhaba" and not deleted.fields[0].inline
+        member = Obj(name="Üye", permissions=discord.Permissions.none())
+        source.name = "💬genel-sohbet"
+        source.permissions_for.side_effect = lambda role: Obj(view_channel=role is member)
+        monkeypatch.setattr(bot.store, "roles", lambda gid: (10, 11))
+        guild.get_role = lambda rid: member if rid == 11 else None
+        from cogs.guard import excerpts
+
+        assert excerpts(bot, guild, payload.cached_message)[0][1] == "Merhaba"
+        source.name = "🔒ekip-genel-sohbet"
+        assert not excerpts(bot, guild, payload.cached_message)
+        source.name = "💬genel-sohbet"
+        source.is_nsfw.return_value = True
+        assert not excerpts(bot, guild, payload.cached_message)
+        source.is_nsfw.return_value = False
         guard.content_guard.check = AsyncMock()
         payload.message = payload.cached_message
         payload.data = {"content": "Selam"}

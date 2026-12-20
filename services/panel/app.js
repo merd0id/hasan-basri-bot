@@ -99,7 +99,7 @@ function paint(s) {
   }));
   if(!s.history.length) el("history").textContent="Henüz değişiklik yok.";
   el("security").replaceChildren(
-    setting("log_preview","Log metni",s.log_preview,"Açık kanallarda önbellekteki ilk 280 karakter özel Discord loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."),
+    setting("log_preview","Log metni",s.log_preview,"Açık kanallarda ve Üye rolünün görebildiği genel-sohbet kanalında önbellekteki ilk 280 karakter özel Discord loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."),
     setting("reader","Moderatör özeti",s.reader,"OAuth2 ile yalnızca genel istatistikleri açar."),
     setting("weekly_report","Haftalık rapor",s.weekly_report,"Pazartesi 09.00’dan sonra bot log kanalına gönderilir."),
     setting("protect","Sohbet koruması",s.protect,"Kurallara aykırı mesajları siler."),

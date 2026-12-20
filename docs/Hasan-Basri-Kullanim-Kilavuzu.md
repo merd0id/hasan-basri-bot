@@ -178,7 +178,7 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 
 **Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Genel bakış bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
 
-**Log metni** kapalı başlar. Etkinleştirildiğinde herkesin görebildiği, yaş sınırlaması olmayan metin kanallarındaki önbelleğe alınmış mesajlardan en fazla 280 karakter Discord loguna eklenebilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
+**Log metni** kapalı başlar. Etkinleştirildiğinde herkesin veya genel-sohbet için Üye rolünün görebildiği, yaş sınırlaması olmayan metin kanallarındaki önbelleğe alınmış mesajlardan en fazla 280 karakter Discord loguna eklenebilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
 
 
 ## Panel ayarları ve OAuth2

@@ -159,6 +159,7 @@ async def audit_event(
     thumbnail=None,
     source_id=None,
     counter_id=None,
+    message_user=None,
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
@@ -209,6 +210,16 @@ async def audit_event(
         thumbnail = str(guild.icon.url)
     if thumbnail:
         embed.set_thumbnail(url=thumbnail)
+    compact = kind == "message" and message_user is not None
+    if compact:
+        rows.clear()
+        avatar = getattr(getattr(message_user, "display_avatar", None), "url", None)
+        username = getattr(message_user, "display_name", None) or "Kullanıcı"
+        embed.set_author(name=redact(f"{username} · {title}")[:256], icon_url=avatar)
+        embed.title = None
+        if avatar:
+            embed.set_thumbnail(url=avatar)
+        embed.set_footer(text=f"{BOT_NAME} · Mesaj kaydı")
     rows.extend(fields)
     if kind == "message":
         rows.sort(key=lambda pair: pair[0] not in ("Silinen metin", "Önce", "Sonra"))
@@ -217,7 +228,8 @@ async def audit_event(
         delay = getattr(bot, "latency", None)
         if isinstance(delay, (float, int)) and 0 <= delay < 3600:
             rows.append(("Gateway gecikmesi", f"{delay * 1000:.0f} ms"))
-    rows.append(("Log zamanı", f"<t:{stamp}:D> · <t:{stamp}:T> · <t:{stamp}:R>"))
+    if not compact:
+        rows.append(("Log zamanı", f"<t:{stamp}:D> · <t:{stamp}:T> · <t:{stamp}:R>"))
     # Uzun dökümler diğer alanların ve zaman bilgisinin kaybolmasına yol açmasın.
     if len(rows) > 25:
         rows = rows[:23] + [("Özet", f"{len(rows) - 24} ek alan sığmadı."), rows[-1]]
@@ -241,7 +253,8 @@ async def audit_event(
         embed.add_field(
             name=heading,
             value=value,
-            inline=len(value) < 160
+            inline=not compact
+            and len(value) < 160
             and key
             not in {
                 "Silinen metin",
@@ -481,7 +494,7 @@ class SettingsView(discord.ui.View):
         prompt = (
             "Mesaj alıntıları kapatılsın mı?"
             if enabled
-            else "Herkese açık, yaş sınırı olmayan kanallardaki önbellekli mesajların ilk 280 karakteri silme ve düzenlemede yetkili loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."
+            else "Herkese açık kanallarda ve Üye rolünün görebildiği genel-sohbet kanalında yaş sınırı yoksa önbellekli mesajların ilk 280 karakteri silme ve düzenlemede yetkili loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."
         )
         if not await confirm(i, prompt) or g.id not in bot.allowed or i.user.id != g.owner_id:
             return

@@ -23,19 +23,30 @@ from services import voice_log
 
 
 def excerpts(bot, guild, cached, new=None):
-    # İzin verilen herkese açık düz metin kanallarında bile ek ve bağlantı kopyalama.
     """Mesaj alıntısı gösterme koşullarını uygula."""
     if not cached or not getattr(bot, "store", None) or not bot.intents.message_content:
         return ()
     if bot.store.get(guild.id, "log_preview") != "1" or cached.author.bot or cached.webhook_id:
         return ()
     channel = guild.get_channel(cached.channel.id)
-    if (
-        not isinstance(channel, discord.TextChannel)
-        or channel.is_nsfw()
-        or not channel.permissions_for(guild.default_role).view_channel
-    ):
+    if not isinstance(channel, discord.TextChannel) or channel.is_nsfw():
         return ()
+    if not channel.permissions_for(guild.default_role).view_channel:
+        # Kayıt kapısı olan sunucularda yalnızca üyelere açık genel sohbeti dahil et.
+        if re.sub(r"^[^\w]+", "", str(getattr(channel, "name", ""))).casefold() != "genel-sohbet":
+            return ()
+        roles = bot.store.roles(guild.id)
+        if roles and roles[1]:
+            member = guild.get_role(roles[1])
+        else:
+            matches = [r for r in guild.roles if r.name == "Üye"]
+            member = matches[0] if len(matches) == 1 else None
+        if (
+            not member
+            or member.permissions.administrator
+            or not channel.permissions_for(member).view_channel
+        ):
+            return ()
     rows = [("Silinen metin" if new is None else "Önce", cached.content)]
     if new is not None:
         rows.append(("Sonra", new))
@@ -52,7 +63,10 @@ def excerpts(bot, guild, cached, new=None):
     return tuple((key, clean(value)) for key, value in rows)
 
 
-def message_details(bot, guild, cached, mid, new=None):
+def message_details(bot, guild, payload, author_id, new=None):
+    """Metni öne çıkar. Silme olayında yazarı silen kişi olarak gösterme."""
+    cached = getattr(payload, "cached_message", None)
+    mid, cid = payload.message_id, payload.channel_id
     rows = excerpts(bot, guild, cached, new)
     if not rows:
         if cached is None:
@@ -61,34 +75,33 @@ def message_details(bot, guild, cached, mid, new=None):
             reason = "Message Content Intent kapalı."
         elif bot.store.get(guild.id, "log_preview") != "1":
             reason = "Kapalı · /ayarlar → Mesajlar → Mesaj metni"
+        elif cached.author.bot or cached.webhook_id:
+            reason = "Bot veya webhook mesajı gizlendi."
         else:
-            reason = "Özel kanal, yaş sınırı, bot veya webhook nedeniyle gizlendi."
+            reason = "Kanal erişimi veya yaş sınırı nedeniyle metin gizlendi."
         rows = (("İçerik", reason),)
-    elapsed = max(
-        0, int((discord.utils.utcnow() - discord.utils.snowflake_time(mid)).total_seconds())
-    )
+    sent = discord.utils.snowflake_time(mid)
+    stamp = int(sent.timestamp())
+    elapsed = max(0, int((discord.utils.utcnow() - sent).total_seconds()))
+    action = "Silindi" if new is None else "Düzenlendi"
+    info = [
+        f"👤 **Yazar** · {profile(author_id)}",
+        f"📅 **Gönderildi** · <t:{stamp}:D> · <t:{stamp}:T> (<t:{stamp}:R>)",
+        f"⏱️ **{action}** · {elapsed // 3600} sa {elapsed // 60 % 60} dk {elapsed % 60} sn içinde",
+    ]
+    if cached and (getattr(cached, "attachments", ()) or getattr(cached, "pinned", False)):
+        info.append(
+            f"📎 Ekler · {len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else "")
+        )
+    if new is None:
+        info.append("🔎 Silen kişi için varsa ayrı denetim kaydına bak.")
+    link = f"https://discord.com/channels/{guild.id}/{cid}"
+    jump = f"[Kanala git]({link})" if new is None else f"[Mesaja git]({link}/{mid})"
     return (
         *rows,
-        ("Mesajın yaşı", f"{elapsed // 3600} sa {elapsed // 60 % 60} dk {elapsed % 60} sn"),
+        ("ℹ️ Mesaj bilgileri", "\n".join(info)),
+        ("📍 Mesajın konumu", f"<#{cid}> · {jump}\nMesaj ID · `{mid}`"),
     )
-
-
-def metadata(mid, cached):
-    """İçeriği veya eklerin adreslerini kopyalamadan mesajı tanımla."""
-    stamp = int(discord.utils.snowflake_time(mid).timestamp())
-    rows = [("Gönderim", f"<t:{stamp}:F> · <t:{stamp}:R>")]
-    if cached is None:
-        rows.append(("Mesaj bilgisi", "Önbellekte yok · yazar ve ekler doğrulanamadı"))
-    else:
-        rows.extend(
-            [
-                ("Ek dosya", len(getattr(cached, "attachments", ()))),
-                ("Sabitlenmiş", "Evet" if getattr(cached, "pinned", False) else "Hayır"),
-            ]
-        )
-        if getattr(cached, "webhook_id", None):
-            rows.append(("Kaynak", "Webhook"))
-    return rows
 
 
 def message_author(message):
@@ -376,21 +389,8 @@ class Guard(commands.Cog):
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
                 source_id=payload.channel_id,
                 color=0xF97362,
-                fields=(
-                    (
-                        "Mesaj yazarı",
-                        profile(message_author(getattr(payload, "cached_message", None))),
-                    ),
-                    ("Kanal", f"<#{payload.channel_id}>"),
-                    ("Mesaj kimliği", f"`{payload.message_id}`"),
-                    ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
-                    *metadata(payload.message_id, getattr(payload, "cached_message", None)),
-                    *message_details(self.bot, guild, cached, payload.message_id),
-                    (
-                        "📍 Konum",
-                        f"[Kanala git](https://discord.com/channels/{guild.id}/{payload.channel_id})",
-                    ),
-                ),
+                message_user=getattr(cached, "author", None),
+                fields=message_details(self.bot, guild, payload, message_author(cached)),
             )
 
     @commands.Cog.listener()
@@ -423,17 +423,13 @@ class Guard(commands.Cog):
                 color=0x60A5FA,
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id}",
                 actor_id=message_author(payload.message) or message_author(cached),
-                fields=(
-                    ("Kanal", f"<#{payload.channel_id}>"),
-                    *metadata(payload.message_id, cached),
-                    *message_details(
-                        self.bot, guild, cached, payload.message_id, payload.data["content"]
-                    ),
-                    (
-                        "📍 Konum",
-                        f"[Mesaja git](https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id})",
-                    ),
-                    ("Mesaj kimliği", f"`{payload.message_id}`"),
+                message_user=getattr(cached, "author", None),
+                fields=message_details(
+                    self.bot,
+                    guild,
+                    payload,
+                    message_author(payload.message) or message_author(cached),
+                    payload.data["content"],
                 ),
             )
 
