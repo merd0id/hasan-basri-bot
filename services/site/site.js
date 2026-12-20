@@ -1,22 +1,4 @@
 "use strict";
-const categories=[
-  [["yardım","Komut rehberi","Komutları konuya göre gez ve kullanım örneklerini gör."],["kayıt","Topluluğa katıl","Başvurunu gönder, durumunu takip et ve isim rengini seç."],["kullanıcıbilgi","Profiline bak","XP ilerlemeni, sunucu sıranı ve Basri Coin bakiyeni gör."]],
-  [["oyuncuara","Takımını kur","Oyun arkadaşları aradığını sunucuya duyur."],["oda","Odanı yönet","Özel ses odanın ayarlarını düzenle."],["odadavet","Arkadaşını çağır","Arkadaşını özel odana davet et."]],
-  [["seviye","İlerlemeni izle","Sıradaki seviyeye kaç XP kaldığını gör."],["günlük","Günlük ödül","Ödülünü al veya yeni ödüle kalan süreyi öğren."],["market","Marketi gez","Basri Coin ile alabileceğin ürünleri incele."]],
-  [["kayıtlar","Başvuruları incele","Bekleyen başvuruları kayıt masasında değerlendir."],["filtre","Filtreleri yönet","Sohbet kurallarını ve engellenen alan adlarını düzenle."],["ayarlar","Kayıtları bağla","Log kanallarını seç ve izinleri denetle."]]
-];
-const cards=document.querySelector("#cards"), buttons=[...document.querySelectorAll(".tabs button")];
-function show(n){
-  buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(i===n)));
-  cards.replaceChildren(...categories[n].map(([cmd,title,text])=>{
-    const card=document.createElement("article");
-    for(const [tag,val] of [["code","/"+cmd],["h3",title],["p",text]]){
-      const node=document.createElement(tag);node.textContent=val;card.append(node);
-    }
-    return card;
-  }));
-}
-buttons.forEach((b,i)=>b.addEventListener("click",()=>show(i)));show(0);
 // catalog:start
 const guide = [
   [
@@ -1808,12 +1790,25 @@ const guide = [
 // catalog:end
 const input=document.querySelector("#lookup"), results=document.querySelector("#results");
 const normalize=s=>s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("ı","i").replace(/[^a-z0-9]/g,"");
-function lookup(all=false){
+const topicFilter=document.querySelector("#topic");
+for(const topic of new Set(guide.map(entry=>entry[1]))){
+  topicFilter.add(new Option(topic,topic));
+}
+const tabs=document.querySelectorAll(".tabs button");
+for(const tab of tabs){
+  tab.addEventListener("click",()=>{
+    for(const button of tabs){
+      button.setAttribute("aria-pressed",String(button===tab));
+      document.getElementById(button.getAttribute("aria-controls")).hidden=button!==tab;
+    }
+  });
+}
+function lookup(){
   const q=normalize(input.value);
   results.replaceChildren();
-  if(!q && !all)return;
+  results.scrollTop=0;
   const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
-  const matches=guide.filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
+  const matches=guide.filter(entry=>!topicFilter.value||entry[1]===topicFilter.value).filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
   matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
   results.textContent=matches.length?matches.length+" komut bulundu. Kullanım için birini aç.":"Komut bulunamadı. Örneğin renk veya ses yaz.";
   for(const [name,topic,desc,args,tip,options] of matches){
@@ -1836,15 +1831,17 @@ function lookup(all=false){
 }
 input.addEventListener("input",()=>lookup());
 const allCommands=document.querySelector("#all");
-allCommands.hidden=false;
-allCommands.textContent="Tüm komutlar ("+guide.length+")";
+topicFilter.addEventListener("change",lookup);
+allCommands.textContent="Tümünü göster ("+guide.length+")";
 allCommands.addEventListener("click",()=>{
-  const expanded=!input.value && results.childElementCount===guide.length;
   input.value="";
-  lookup(!expanded);
+  topicFilter.value="";
+  lookup();
 });
+lookup();
 for(const link of document.querySelectorAll("[data-command]")){
   link.addEventListener("click",()=>{
+    topicFilter.value="";
     input.value="/"+link.dataset.command;
     lookup();
     if(results.firstElementChild)results.firstElementChild.open=true;
