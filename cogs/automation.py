@@ -524,6 +524,10 @@ class Automation(commands.Cog):
                     continue
             with self.db:
                 self.db.execute(
+                    "DELETE FROM preferences WHERE guild=? AND key=? AND value=?",
+                    (g.id, f"quarantine:{uid}", str(rid)),
+                )
+                self.db.execute(
                     "DELETE FROM timed_roles WHERE guild=? AND user=? AND role=?", (g.id, uid, rid)
                 )
 

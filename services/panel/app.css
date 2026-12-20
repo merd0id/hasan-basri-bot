@@ -193,3 +193,15 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 #pager button{min-height:44px;padding:0;font-size:20px;border-radius:14px}
 #pager button:disabled{opacity:.35;cursor:default}
 #pager button:focus-visible,#tabs button:focus-visible{outline:2px solid #82e6c8;outline-offset:2px}
+
+#opsMetrics,.opsFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:14px}
+#opsMetrics strong{display:block;font-size:1.38rem;color:var(--mint);overflow-wrap:anywhere}
+#ops article{margin-block:16px}
+#ops .headline,#ops .actions{flex-wrap:wrap;justify-content:space-between}
+#ops progress,.opsFields :is(input,select){width:100%;accent-color:var(--mint)}
+.opsFields label{display:grid;gap:8px;color:var(--hint)}
+.opsRow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;border-bottom:1px solid var(--line);padding:13px 0;overflow-wrap:anywhere;font-size:.91rem}
+.opsRow>:first-child{color:var(--accent);font-weight:650}
+#caseRows,#openRows{max-height:380px;overflow:auto}
+@media(max-width:680px){.opsRow{grid-auto-flow:row;grid-template-columns:1fr 1fr}#ops input{min-width:0;max-width:100%}}
+@media print{header,#tabs,#pager,button,form,#message{display:none!important}#caseRows,#openRows{overflow:visible;max-height:none}body{background:white;color:black}}

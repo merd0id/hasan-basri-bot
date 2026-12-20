@@ -9,6 +9,10 @@ from database.store import Denied
 def finish_game(db, gid, uid, kind, stake, net, stamp=None):
     """Cüzdan işlemiyle aynı transaction içinde son on sonucu tut."""
     db.execute(
+        "INSERT INTO hb_rounds VALUES(?,?,?,?,?,COALESCE(?,unixepoch()))",
+        (gid, uid, kind, stake, net, stamp),
+    )
+    db.execute(
         "INSERT INTO casino_history VALUES(NULL,?,?,?,?,?,COALESCE(?,unixepoch()),?)",
         (gid, uid, kind, stake, net, stamp, int(stamp is not None)),
     )

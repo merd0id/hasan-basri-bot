@@ -8,8 +8,19 @@ WEEK = 7 * 86400
 LIMIT = 100_000
 
 
+def fold(value):
+    return value.translate(str.maketrans("İIı", "iii")).casefold()
+
+
 def install(db):
+    db.create_function("hb_fold", 1, fold, deterministic=True)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS hb_limits(guild INTEGER,user INTEGER,stake INTEGER,loss INTEGER,PRIMARY KEY(guild,user));
+    CREATE TABLE IF NOT EXISTS hb_rounds(guild INTEGER,user INTEGER,kind TEXT,stake INTEGER,net INTEGER,stamp INTEGER);
+    CREATE INDEX IF NOT EXISTS hb_round_date ON hb_rounds(guild,user,stamp);
+    CREATE TABLE IF NOT EXISTS hb_notes(guild INTEGER,channel INTEGER,actor INTEGER,body TEXT,created INTEGER DEFAULT(unixepoch()));
+    CREATE TABLE IF NOT EXISTS hb_support(guild INTEGER,channel INTEGER PRIMARY KEY,opened INTEGER,first_reply INTEGER);
+    CREATE TABLE IF NOT EXISTS hb_failures(guild INTEGER,kind TEXT,status INTEGER,stamp INTEGER DEFAULT(unixepoch()));
     CREATE TABLE IF NOT EXISTS log_detail(
         message INTEGER PRIMARY KEY, guild INTEGER, subject INTEGER, source INTEGER,
         original INTEGER, title TEXT, created INTEGER DEFAULT(unixepoch()));
@@ -56,7 +67,14 @@ def purge(db, gid, key, value):
 
 def cleanup(db):
     with db:
-        for table in ("log_body", "log_detail", "audit_index"):
+        db.execute("DELETE FROM hb_rounds WHERE stamp<unixepoch()-2592000")
+        db.execute("DELETE FROM hb_notes WHERE created<unixepoch()-2592000")
+        db.execute("DELETE FROM hb_support WHERE opened<unixepoch()-2592000")
+        db.execute("DELETE FROM hb_failures WHERE stamp<unixepoch()-604800")
+        db.execute(
+            """DELETE FROM log_body WHERE created<=unixepoch()-86400*coalesce((SELECT CAST(value AS INTEGER) FROM preferences WHERE guild=log_body.guild AND key='log_days'),7)"""
+        )
+        for table in ("log_detail", "audit_index"):
             db.execute(f"DELETE FROM {table} WHERE created <= unixepoch()-604800")
         db.execute("DELETE FROM log_volume WHERE day < date('now','+3 hours','-1 day')")
         db.execute("DELETE FROM log_voice WHERE day < date('now','+3 hours')")
@@ -142,7 +160,7 @@ def search(
     if query:
         clauses.append("""a.kind='message' AND EXISTS(SELECT 1 FROM log_body b WHERE b.guild=a.guild
         AND b.source=d.source AND b.original=d.original AND b.created>unixepoch()-604800
-        AND b.created<=a.created AND instr(lower(b.body),lower(?))>0)""")
+        AND b.created<=a.created AND instr(hb_fold(b.body),hb_fold(?))>0)""")
         args.append(query)
     return db.execute(
         """SELECT a.created,a.kind,a.channel,a.message,d.title,d.subject,d.source,d.original,a.actor

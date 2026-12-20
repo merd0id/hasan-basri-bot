@@ -16,6 +16,8 @@ function item(tag, text, cls) {
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   clearTimeout(timeout);
+  for(const id of ["changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
+  el("opsForm").reset();el("caseFilter").value="";el("caseFilter").oninput=el("opsRestore").onclick=el("logCsv").onclick=null;el("bodyMeter").value=0;
   el("pulseRange").onchange=null;
   for(const id of ["pulsePlot","pulseStats","pulsePoint","pulseNote"]) el(id).replaceChildren();
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
@@ -145,6 +147,8 @@ async function request(action,more={},state="") {
     if (action==="palette" && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session && data.ops)paintOps(data.ops);
+    if(session && data.structure)downloadFile("sunucu-yapisi.json",JSON.stringify(data.structure,null,2),"application/json");
     if(session && data.inspection) renderInspection(data);
     if(session && data.system) renderHost(data.system);
     if(session && data.plan){
@@ -174,7 +178,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
     el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. Bağlantını kontrol edip sayfayı yenile." : err.message;
@@ -205,6 +209,7 @@ function updatePager(){
   const hints = {
     overview:"📊 Etkinlik, yoğun saatler ve sıralama",
     community:"👥 Üye arama ve Basri Coin hareketleri",
+    ops:"🎛️ Casino, destek, moderasyon ve sunucu tercihleri",
     records:"📋 Kayıtları tür ve metne göre süz",
     inspect:"🎨 İzinleri incele ve renk paletini yönet",
     publish:"📣 Yayınları hazırla ve kontrol et",
@@ -220,6 +225,7 @@ function updatePager(){
   }
 }
 function show(id) {
+  if(id==="ops" && session) request("ops");
   if(id==="inspect" && session) request("inspect");
   if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
@@ -264,6 +270,7 @@ function filterLogs() {
   const q=lower(el("logsearch").value.trim()), type=el("logtype").value;
   const names=new Map(people.map(([id,name])=>[id,name]));
   const rows=records.filter(([,kind,id])=>(!type || kind===type) && lower(id+" "+(names.get(id)||"")).includes(q));
+  el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Kart\r\n"+rows.map(([ts,kind,id,url])=>[new Date(ts*1000).toISOString(),kind,id||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
   el("logs").replaceChildren(...rows.map(([ts,kind,id,url])=>row(
     item("span",kind,"badge"),item("small",new Date(ts*1000).toLocaleString("tr-TR")),
     id?link(names.get(id)||id,"https://discord.com/users/"+id):item("span","—"),
@@ -612,3 +619,43 @@ function drawPulse(data){
   const comparison=prevCount?"Önceki dönem ortalamasına göre "+signed(avg-prev/prevCount)+" kişi · Önceki üye farkı "+(prevCount>1?signed(prevEnd-prevStart):"—"):"Önceki dönem için veri yok";
   note.textContent=date(start)+" – "+date(data.end)+" · "+count+" ölçüm · Zirve "+high+" · "+comparison+" · Son ölçüm "+date(ts)+" · Botlar dahil. Boş aralıklar ortalamaya katılmaz.";
 }
+
+el("logPdf").onclick=()=>window.print();
+function downloadFile(name,data,type){
+ const url=URL.createObjectURL(new Blob([data],{type}));
+ const a=document.createElement("a");a.href=url;a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function fillPreferences(s){
+ el("casinoCap").value=s.casino_cap;el("logDays").value=s.log_days;
+ el("opsTone").value=s.tone;el("securityDm").value=s.security_dm;
+}
+function paintOps(s){
+ const fmt=n=>number.format(n);
+ const clock=ts=>new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
+ const metrics=[["Cüzdan",fmt(s.wallet[0])],["Dolaşım",fmt(s.wallet[1])+" BC"],["Banka",fmt(s.wallet[2])+" BC"],["Açık talep",s.tickets.length]];
+ el("opsMetrics").replaceChildren(...metrics.map(([k,v])=>{const m=item("div","","metric");m.append(item("small",k),item("strong",v));return m;}));
+ const grid=(id,rows)=>el(id).replaceChildren(...(rows.length?rows.map(cells=>{const r=item("div","","opsRow");r.append(...cells.map(v=>v instanceof Node?v:item("span",v)));return r;}):[item("p","Bu dönemde kayıt yok.")]));
+ grid("changes",s.changed.map(change=>{
+  const b=item("button","Eski ada dön");b.onclick=()=>review("Kanal adını geri yükle",change[1]+" → "+change[2],"restoreName",{change});
+  return [change[1],change[2],b];
+ }));
+ grid("gameRows",s.games.map(([game,n,stake,net])=>[game,fmt(n),fmt(stake)+" BC",(net>0?"+":"")+fmt(net)+" BC"]));
+ el("bodyMeter").value=s.cache[0];
+ el("cacheInfo").textContent=fmt(s.cache[0])+" / 100.000 sürüm · "+bytes(s.cache[1])+" metin";
+ grid("failedRows",s.failures.map(([kind,status,n])=>[kind,status||"Bağlantı",n+" hata"]));
+ el("replyStats").textContent=s.replies[0]?s.replies[0]+" ilk yanıt · ort. "+s.replies[1]+" sn":"Henüz ilk yanıt ölçülmedi";
+ grid("openRows",s.tickets.map(([cid,cat,user,staff,priority,end])=>[link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid),user,staff,clock(end)]));
+ const filter=()=>grid("caseRows",s.cases.filter(r=>r.join(" ").toLocaleLowerCase("tr").includes(el("caseFilter").value.toLocaleLowerCase("tr"))).map(([id,act,user,staff,status,ts])=>["#"+id+" · "+act,user,staff,status,clock(ts)]));
+ el("caseFilter").oninput=filter;filter();fillPreferences(s.options);
+ el("opsRestore").disabled=!s.previous;
+ el("opsRestore").onclick=()=>{if(s.previous)fillPreferences(s.previous);};
+}
+el("snapshotNames").onclick=()=>review("Kanal adlarını kaydet","Önceki geri dönüş noktasının yerini alacak.","snapshot",{});
+el("opsRefresh").onclick=()=>request("ops");
+el("structure").onclick=()=>request("structure");
+el("opsForm").onsubmit=e=>{
+ e.preventDefault();
+ const options={casino_cap:Number(el("casinoCap").value),log_days:Number(el("logDays").value),tone:el("opsTone").value,security_dm:Number(el("securityDm").value)};
+ review("Sunucu tercihlerini kaydet",options.casino_cap+" BC · "+options.log_days+" gün · "+options.tone+" · Kurucuya DM "+(options.security_dm?"açık":"kapalı")+". Süreyi kısaltmak eski metinleri siler.","opsSave",{options});
+};

@@ -29,6 +29,7 @@
 <nav id="tabs" aria-label="Yönetim bölümleri">
 <button data-page="overview" aria-pressed="true">Genel bakış</button>
 <button data-page="community">Üyeler ve ekonomi</button>
+<button data-page="ops">İşlem merkezi</button>
 <button data-page="records">Loglar</button>
 <button data-page="inspect">Denetim ve renkler</button>
 <button data-page="publish">Yayınlar</button>
@@ -64,7 +65,27 @@
 <article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>
 <div class="filters"><input id="membersearch" type="search" placeholder="Görünen ad veya kullanıcı ID" aria-label="Üye ara"><select id="sort" aria-label="Sıralama"><option value="2">Aylık XP</option><option value="3">Basri Coin</option></select></div>
 <div id="members" class="scroll"></div></article></section>
+<section id="ops" class="page" hidden>
+<div class="headline"><div><span class="eyebrow">KURUCU · SON 30 GÜN</span><h2>İşlem merkezi</h2></div><button id="opsRefresh">↻ Yenile</button></div>
+<div id="opsMetrics"></div>
+<div class="split">
+<article><h2>🎰 Casino</h2><small>Oyun · el sayısı · toplam bahis · oyuncu neti</small><div id="gameRows"></div></article>
+<article><h2>🗄️ Mesaj önbelleği</h2><progress id="bodyMeter" max="100000"></progress><p id="cacheInfo"></p><small>Son 7 gündeki log gönderim hataları</small><div id="failedRows"></div></article>
+</div>
+<article><div class="headline"><h2>🎫 Açık destek talepleri</h2><small id="replyStats"></small></div><div id="openRows"></div></article>
+<article><div class="headline"><h2>🛡️ Son 50 işlem</h2><input id="caseFilter" type="search" placeholder="Üye, işlem, yetkili" aria-label="İşlem ara"></div><div id="caseRows"></div></article>
+<article><div class="headline"><h2>Kanal adlarını geri yükle</h2><button id="snapshotNames">Adları kaydet</button></div><small>Var olan kanalları tek tek eski adına döndür. İzinler ve mesajlar korunur.</small><div id="changes"></div></article>
+<article><h2>Sunucu tercihleri</h2>
+<form id="opsForm"><div class="opsFields">
+<label>En yüksek bahis · BC<input type="number" id="casinoCap" min="1" max="100000" required></label>
+<label>Mesaj önbelleği · gün<input type="number" id="logDays" min="1" max="7" required></label>
+<label>Konuşma tarzı<select id="opsTone"><option>Resmî</option><option>Samimi</option><option>Eğlenceli</option></select></label>
+<label>Güvenlik uyarıları<select id="securityDm"><option value="0">Sadece log</option><option value="1">Log ve kurucuya DM</option></select></label></div>
+<p>Süre kısalınca eski önbellek kayıtları silinir. Önceki ayarlar silinen verileri geri getirmez.</p>
+<div class="actions"><button type="submit" class="primary">Kaydet</button><button id="opsRestore" type="button">Önceki ayarları getir</button><button type="button" id="structure">Kanal ve rol yapısını indir</button></div></form></article>
+</section>
 <section id="records" class="page" hidden>
+<div class="actions"><button id="logCsv">CSV indir</button><button id="logPdf">Yazdır / PDF</button></div>
 <article><span class="eyebrow">DENETİM</span><h2>Discord kayıtları</h2><p>Son 7 gün içindeki en yeni 200 kayıt. Ayrıntılar Discord kanalında açılır.</p>
 <div class="filters"><input id="logsearch" type="search" placeholder="İşlemi yapan kişinin ID’si veya adı" aria-label="Log ara"><select id="logtype" aria-label="Kayıt türü"></select></div>
 <div id="logs" class="scroll"></div></article><article><h2>Yetkili işlemleri</h2><p>Son 30 gün · En çok işlem kaydı bulunan 10 yetkili</p><div id="staff"></div></article></section>

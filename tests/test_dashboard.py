@@ -54,6 +54,9 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             assert result["state"]["members"] == 69
             assert (await call(code)).status == 401
             key = result["session"]
+            ops = (await (await call(key, "ops")).json())["ops"]
+            assert ops["guild"] == "7" and ops["options"]["log_days"] == 7
+            assert (await call(key, "opsSave", options={})).status == 400
             assert (await call(key, "set", key="secret", value=True)).status == 400
             assert (await call(key, "set", key="protect", value=True)).status == 409
             assert (await call(key, "set", key="games", value=False, guild=999)).status == 200
@@ -134,7 +137,16 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
                 & auth["state"].keys()
             )
             key = auth["session"]
-            for action in ("system", "preview", "clean"):
+            for action in (
+                "system",
+                "preview",
+                "clean",
+                "ops",
+                "opsSave",
+                "structure",
+                "snapshot",
+                "restoreName",
+            ):
                 assert (await call(key, action)).status == 403
             assert (await call(key, "set", key="games", value=True)).status == 403
             assert (await call(key, "schedule")).status == 403

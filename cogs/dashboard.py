@@ -450,6 +450,55 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action in ("ops", "opsSave", "structure", "snapshot", "restoreName"):
+            from services import operations
+
+            if action == "structure":
+                return web.json_response({"structure": operations.structure(g)})
+            if action == "snapshot":
+                import json as codec
+
+                self.bot.store.put(
+                    gid, "ops_channels", codec.dumps({str(c.id): c.name for c in g.channels})
+                )
+                await audit_event(
+                    self.bot,
+                    g,
+                    "Kanal adları için geri dönüş noktası oluşturuldu.",
+                    "bot",
+                    actor_id=actor,
+                )
+            if action == "restoreName":
+                change = data.get("change")
+                if not isinstance(change, list) or change not in operations.differences(
+                    self.bot.store, g
+                ):
+                    raise web.HTTPBadRequest()
+                cid, current, name = change
+                channel = g.get_channel(int(cid))
+                if not channel or channel.name != current:
+                    raise web.HTTPBadRequest()
+                try:
+                    await channel.edit(name=name, reason=f"Panel • {actor} • kayıtlı ada dönüş")
+                except discord.HTTPException as exc:
+                    raise web.HTTPBadRequest() from exc
+                await audit_event(
+                    self.bot, g, f"<#{cid}> kayıtlı adına döndürüldü.", "server", actor_id=actor
+                )
+            if action == "opsSave":
+                try:
+                    operations.update(self.bot.store, gid, actor, data.get("options"))
+                except Denied as exc:
+                    raise web.HTTPBadRequest() from exc
+                await audit_event(
+                    self.bot,
+                    g,
+                    "Kurucu bahis, önbellek, bildirim veya konuşma tercihlerini güncelledi.",
+                    "bot",
+                    actor_id=actor,
+                    title="Panel tercihleri",
+                )
+            return web.json_response({"ops": operations.summary(self.bot.store, g)})
         if action in ("inspect", "palette"):
             from services.inspection import inspect_guild
             from services.member_colors import PALETTE, custom_colors, manage_color

@@ -194,6 +194,7 @@ class Cleanup:
         self.end = i.created_at
         self.phase = "scan"
         self.scanned = self.count = self.skipped = self.deleted = self.missing = 0
+        self.deleted_ids = []
         self.cancelled = False
         self.approved = asyncio.Event()
         self.view = None
@@ -371,6 +372,7 @@ class Cleanup:
                     return
                 self.track(recent)
                 await ch.delete_messages(recent, reason=f"/temizle • {self.origin.user.id}")
+                self.deleted_ids.extend(m.id for m in recent[: max(0, 500 - len(self.deleted_ids))])
                 self.bulk += len(recent)
                 self.deleted += len(recent)
                 await self.progress()
@@ -418,6 +420,8 @@ class Cleanup:
             if not self.individual:
                 self.single_started = time.monotonic()
             await m.delete()
+            if len(self.deleted_ids) < 500:
+                self.deleted_ids.append(m.id)
             self.individual += 1
             self.deleted += 1
         except discord.NotFound as exc:
@@ -454,11 +458,27 @@ class Cleanup:
                 if self.phase == "delete":
                     self.phase = "error"
                 await self.show(title, buttons=False)
+                from core.log_cache import history, permitted
+
+                lines = []
+                bot, guild, cid = self.origin.client, self.origin.guild, self.origin.channel.id
+                if (
+                    self.deleted_ids
+                    and getattr(bot, "intents", None)
+                    and permitted(bot, guild, cid)
+                ):
+                    for mid in self.deleted_ids:
+                        rows = history(bot, guild, cid, mid)
+                        if rows:
+                            uid, body, *_ = rows[0]
+                            lines.append(f"{mid} • {uid}\n{body}")
                 await audit_event(
                     self.origin.client,
                     self.origin.guild,
                     f"{self.origin.channel.mention} · {self.label} · {self.deleted} mesaj silindi.",
                     "message",
                     actor_id=self.origin.user.id,
+                    source_id=cid,
+                    bulk_text="\n\n".join(lines),
                     title=title,
                 )

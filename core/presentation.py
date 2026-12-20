@@ -19,7 +19,12 @@ GROUPS = {
         0xECA936,
         "seviye sıralama enler yılözeti puanbilgi istatistik kart grafik",
     ),
-    "info": ("🧭", "Bilgi", 0x6095FF, "yardım kayıt ping botbilgi sunucubilgi kullanıcıbilgi"),
+    "info": (
+        "🧭",
+        "Bilgi",
+        0x6095FF,
+        "yardım kayıt ping botbilgi sunucubilgi profil kullanıcıbilgi",
+    ),
     "mod": (
         "🛡️",
         "Moderasyon",
@@ -34,6 +39,7 @@ GROUPS = {
     ),
 }
 ICONS = {
+    "profil": "🪪",
     "ismim": "🏷️",
     "log": "📋",
     "logara": "🔍",
@@ -155,7 +161,13 @@ def command_card(interaction, title, body):
         card.set_author(
             name=f"{guild.name}  •  {label}", icon_url=str(guild.icon) if guild.icon else None
         )
-    return card.set_footer(text=f"{BOT_NAME}  ·  v{VERSION}  •  /yardım → Ara")
+    store = getattr(getattr(interaction, "client", None), "store", None)
+    tone = store.get(guild.id, "tone") if getattr(guild, "id", None) and store else None
+    hint = {
+        "Samimi": "Yardıma ihtiyacın olursa /yardım",
+        "Eğlenceli": "Evladım, ipuçları /yardım içinde!",
+    }.get(tone, "/yardım → Ara")
+    return card.set_footer(text=f"{BOT_NAME}  ·  v{VERSION}  •  {hint}")
 
 
 def website_button():

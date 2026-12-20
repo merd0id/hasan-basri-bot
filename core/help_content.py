@@ -8,6 +8,7 @@ TOPICS = {
         "botbilgi",
         "sunucubilgi",
         "kullanıcıbilgi",
+        "profil",
         "ismim",
     ],
     "Sohbet ve etkinlik": ["topluluk", "hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
@@ -37,6 +38,10 @@ TOPICS = {
 }
 
 GUIDE = {
+    "profil": (
+        "açıklama:Kahve ve oyun",
+        "Kendi profilini aç. Açıklaman sunucudaki diğer üyelere görünür. Silmek için - yaz.",
+    ),
     "log": (
         "rapor_saati:21",
         "Kurucu log hedeflerini, filtreleri ve bugünün istatistiklerini görür. Saat Türkiye saatidir. -1 raporu kapatır.",

@@ -54,6 +54,20 @@ const guide = [
     ]
   ],
   [
+    "profil",
+    "İlk adımlar",
+    "Kendi profilini aç veya sunucudaki profil açıklamanı değiştir.",
+    "açıklama:Kahve ve oyun",
+    "Kendi profilini aç. Açıklaman sunucudaki diğer üyelere görünür. Silmek için - yaz.",
+    [
+      [
+        "✏️ açıklama • İsteğe bağlı",
+        "Herkese görünen kısa açıklama. Temizlemek için - gir.",
+        "Metin • 1–120 karakter"
+      ]
+    ]
+  ],
+  [
     "ismim",
     "İlk adımlar",
     "Kendi takma adını değiştir veya sıfırla. 24 saatte bir kullanılabilir.",
@@ -513,6 +527,11 @@ const guide = [
         "✏️ sebep • Zorunlu",
         "İşlemin gerekçesi (en fazla 180 karakter)",
         "Metin • 1–180 karakter"
+      ],
+      [
+        "🔘 karantina • İsteğe bağlı",
+        "Kurucu, izinleri boş Karantina rolünü kısıtlama boyunca ekler.",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
@@ -1703,6 +1722,11 @@ const guide = [
         "✏️ konu • Zorunlu",
         "Talebin konusu",
         "Metin • 1–40 karakter"
+      ],
+      [
+        "🔘 yeniden • İsteğe bağlı",
+        "Bu konudaki son kapalı talebine bağlı yeni bir kanal aç",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
@@ -1716,7 +1740,7 @@ const guide = [
       [
         "📋 işlem • Zorunlu",
         "Yapılacak işlemi seç",
-        "üstlen, uzat, öncelik, kilitle, aç, kapat, ekle, çıkar, aktar, ses, dışa-aktar, devret"
+        "üstlen, uzat, öncelik, kilitle, aç, kapat, ekle, çıkar, aktar, ses, dışa-aktar, html, notlar, not-ekle, devret"
       ],
       [
         "👤 üye • İsteğe bağlı",
@@ -1727,6 +1751,11 @@ const guide = [
         "✏️ kategori • İsteğe bağlı",
         "Yeni kategori adı",
         "Metin • 1–40 karakter"
+      ],
+      [
+        "✏️ not_metni • İsteğe bağlı",
+        "Sadece moderatörlerin göreceği kısa not",
+        "Metin • 1–300 karakter"
       ]
     ]
   ],
@@ -1820,7 +1849,7 @@ const guide = [
   [
     "market",
     "Tema mağazası",
-    "Kart temalarını ve fiyatlarını gösterir.",
+    "Kart temalarını, unvanları ve günün indirimini gösterir.",
     "",
     "Satın almadan önce fiyatı /bakiye ile karşılaştır.",
     []
@@ -1828,14 +1857,14 @@ const guide = [
   [
     "satınal",
     "Tema mağazası",
-    "Kendine veya başka bir üyeye marketten kart teması al.",
+    "Kendine veya başka bir üyeye tema veya unvan al.",
     "tema:kutup",
     "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
     [
       [
         "📋 tema • Zorunlu",
-        "Satın alınacak tema",
-        "kutup, lav, galaksi"
+        "Satın alınacak tema veya unvan",
+        "kutup, lav, galaksi, Kutup Yıldızı, Gece Kuşu, Masa Ustası"
       ],
       [
         "👤 alıcı • İsteğe bağlı",
@@ -1855,14 +1884,14 @@ const guide = [
   [
     "casino",
     "Casino",
-    "Basri Coin ile zar, yazı tura, blackjack veya rulet oyna.",
+    "Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.",
     "oyun:zar tahmin:tek",
     "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
     [
       [
         "📋 oyun • İsteğe bağlı",
         "Masa seç veya menüyü aç",
-        "zar, yazı-tura, blackjack, rulet"
+        "zar, yazı-tura, blackjack, rulet, slot, çark, poker"
       ],
       [
         "🔢 bahis • İsteğe bağlı",

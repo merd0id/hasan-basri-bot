@@ -139,6 +139,7 @@ class ProfileView(discord.ui.View):
         for idx, label in enumerate(["Profil", "Aktivite", "Rozetler", "Sezon", "Ekonomi"]):
             button = discord.ui.Button(
                 label=label,
+                emoji=["🪪", "📈", "🏅", "🏆", "🪙"][idx],
                 row=0,
                 style=discord.ButtonStyle.primary if not idx else discord.ButtonStyle.secondary,
             )

@@ -61,6 +61,36 @@ class BankView(View):
         """Para çekme formunu aç."""
         await i.response.send_modal(screen_modal(self, Amount(self.uid, False)))
 
+    @discord.ui.button(label="30 günlük döküm", emoji="📥")
+    async def statement(self, i, b):
+        import csv
+        import io
+        from datetime import datetime
+
+        from database.logbook import TR
+
+        db = module(i, "games").db
+        out = io.StringIO()
+        writer = csv.writer(out, delimiter=";")
+        writer.writerow(["Türkiye saati", "İşlem", "Değişim", "Cüzdan"])
+        for ts, name, delta, total in db.execute(
+            "SELECT created,reason,delta,total FROM ledger WHERE guild=? AND user=? AND created>=unixepoch()-2592000 ORDER BY id DESC",
+            (i.guild_id, self.uid),
+        ):
+            writer.writerow(
+                [
+                    datetime.fromtimestamp(ts, TR).isoformat(),
+                    "'" + name if name.startswith(("=", "+", "-", "@")) else name,
+                    delta,
+                    total,
+                ]
+            )
+        await personal(
+            i,
+            file=discord.File(io.BytesIO(out.getvalue().encode("utf-8-sig")), filename="hesap.csv"),
+            seconds=INFO,
+        )
+
     @discord.ui.button(label="Hesap hareketleri", emoji="🧾")
     async def history(self, i, b):
         """Hesap hareketlerini göster."""

@@ -138,7 +138,10 @@ class Arcade(commands.Cog):
         bonus = " + 50 seri bonusu" if streak % 7 == 0 else ""
         await reply(
             i,
-            "Günlük ödül",
+            {
+                "Samimi": "Günlük ödülün hazır",
+                "Eğlenceli": "Bugünkü harçlığın benden, evladım!",
+            }.get(i.client.store.get(i.guild_id, "tone"), "Günlük ödül"),
             f"+50 Basri Coin{bonus} • Bakiye {coins} Basri Coin\nSeri • {streak} gün · Her 7. ödülde bonus",
         )
 
@@ -195,7 +198,9 @@ class Arcade(commands.Cog):
             credit(store.db, i.guild_id, i.user.id, 15, "Çalışma")
         await reply(i, "Çalışma tamamlandı", "+15 Basri Coin")
 
-    @ac.command(name="market", description="Kart temalarını ve fiyatlarını gösterir.")
+    @ac.command(
+        name="market", description="Kart temalarını, unvanları ve günün indirimini gösterir."
+    )
     async def shop(self, i):
         """Kart temalarını ve fiyatlarını gösterir."""
         db = module(i, "games").db
@@ -211,21 +216,24 @@ class Arcade(commands.Cog):
             description=f"Bugünün fırsatı  ·  **{sale.capitalize()} %20 indirimli**\nHer gece Türkiye saatiyle 00.00’da yenilenir.",
             color=0xAD8BFF,
         )
-        for (name, price), icon in zip(catalog.items(), ["❄️", "🌋", "🌌"]):
+        for (name, price), icon in zip(catalog.items(), ["❄️", "🌋", "🌌", "⭐", "🦉", "🏆"]):
             card.add_field(
                 name=icon + "  " + name.capitalize(),
                 value=f"**{price} BC**\n"
                 + ("✓ Koleksiyonda" if name in owned else "Satın alınabilir"),
             )
-        card.set_footer(text="/satınal ile al veya hediye et   ·   /kart ile kullan")
+        card.set_footer(text="/satınal ile al veya hediye et   ·   /envanter ile kullan")
         await personal(i, embed=card, seconds=INFO)
 
-    @ac.command(
-        name="satınal", description="Kendine veya başka bir üyeye marketten kart teması al."
+    @ac.command(name="satınal", description="Kendine veya başka bir üyeye tema veya unvan al.")
+    @ac.describe(
+        tema="Satın alınacak tema veya unvan", alıcı="Hediye edilecek üye, boşsa kendine alırsın"
     )
-    @ac.describe(tema="Satın alınacak tema", alıcı="Hediye edilecek üye, boşsa kendine alırsın")
     async def buy(
-        self, i, tema: Literal["kutup", "lav", "galaksi"], alıcı: discord.Member | None = None
+        self,
+        i,
+        tema: Literal["kutup", "lav", "galaksi", "Kutup Yıldızı", "Gece Kuşu", "Masa Ustası"],
+        alıcı: discord.Member | None = None,
     ):
         """Kendine veya başka bir üyeye marketten kart teması al."""
         db = module(i, "games").db
@@ -234,7 +242,7 @@ class Arcade(commands.Cog):
         if target.bot:
             raise Denied("Botlara tema gönderilemez.")
         if not await confirm(
-            i, f"{target.mention} için {tema} temasına {price} Basri Coin harcanacak."
+            i, f"{target.mention} için {tema} ürününe {price} Basri Coin harcanacak."
         ):
             return
         db = module(i, "games").db
@@ -244,7 +252,9 @@ class Arcade(commands.Cog):
             purchase(db, i.guild_id, i.user.id, tema, price)
         else:
             gift(db, i.guild_id, i.user.id, target.id, tema, price)
-        await reply(i, "Tema teslim edildi", f"{target.mention} • {tema} • /kart ile etkinleştir.")
+        await reply(
+            i, "Ürün teslim edildi", f"{target.mention} • {tema} • /envanter ile etkinleştir."
+        )
 
     @ac.command(
         name="envanter", description="Sahip olduğun temaları ve son on bakiye işlemini görüntüler."

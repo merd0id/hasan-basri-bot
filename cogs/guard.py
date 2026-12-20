@@ -325,11 +325,22 @@ class Guard(commands.Cog):
                 admin.recent_deletions.get(mid, 0) > time.monotonic() for mid in payload.message_ids
             ):
                 return
+            known = {m.id: m for m in getattr(payload, "cached_messages", ())}
+            lines = []
+            from types import SimpleNamespace
+
+            for mid in sorted(payload.message_ids):
+                m = known.get(mid) or log_cache.restore(
+                    self.bot, guild, SimpleNamespace(channel_id=payload.channel_id, message_id=mid)
+                )
+                if m and (rows := excerpts(self.bot, guild, m)):
+                    lines.append(f"{mid} • {message_author(m) or '—'}\n{rows[0][1]}")
             await audit_event(
                 self.bot,
                 guild,
                 "",
                 "message",
+                bulk_text="\n\n".join(lines),
                 title="Toplu silme",
                 source_id=payload.channel_id,
                 color=0xF97362,

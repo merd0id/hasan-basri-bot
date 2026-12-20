@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 99 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 100 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
   <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.pdf">PDF kılavuz</a> ·
-  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">99 komut ve web paneli</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">100 komut ve web paneli</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·

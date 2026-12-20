@@ -69,10 +69,20 @@ class Request(discord.ui.Modal, title="Destek talebi"):
         max_length=1000,
     )
 
-    def __init__(self, category):
+    def __init__(self, category, previous=None):
         """Destek formunu seçilen konuyla ilişkilendir."""
         super().__init__()
         self.category = category
+        self.previous = previous
+        label = {
+            "Başvuru": "Hangi role başvuruyorsun?",
+            "Teknik destek": "Hata ve cihaz bilgisi",
+            "Şikayet": "İlgili mesaj bağlantısı",
+            "Ceza itirazı": "Vaka numarası",
+            "Öneri": "Hangi özellik değişsin?",
+        }.get(category, "Ek bilgi")
+        self.detail = discord.ui.TextInput(label=label, required=False, max_length=250)
+        self.add_item(self.detail)
 
     async def on_error(self, i, exc):
         """Etkileşim hatasını kullanıcıya bildir."""
@@ -132,11 +142,15 @@ class Request(discord.ui.Modal, title="Destek talebi"):
                     "INSERT INTO tickets VALUES(?,?,?,?,NULL,?,0)",
                     (g.id, channel.id, i.user.id, self.category, deadline),
                 )
+                store.db.execute(
+                    "INSERT INTO hb_support(guild,channel,opened) VALUES(?,?,?)",
+                    (g.id, channel.id, now),
+                )
             store.put(g.id, f"ticket_cooldown:{i.user.id}", now + 300)
             await channel.send(
                 embed=discord.Embed(
-                    title=self.category,
-                    description=f"{i.user.mention}\n{self.subject.value}\n\nKapanış <t:{deadline}:R> • /talep",
+                    title=self.category + (f" · Devam #{self.previous}" if self.previous else ""),
+                    description=f"{i.user.mention}\n{self.subject.value}\n{discord.utils.escape_markdown(self.detail.value)}\n\nKapanış <t:{deadline}:R> • /talep",
                 ),
                 view=Close(),
             )

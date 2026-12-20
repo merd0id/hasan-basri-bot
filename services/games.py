@@ -7,7 +7,15 @@ from dataclasses import dataclass
 from database.release import expire_games, finish_game, record
 from database.store import Denied
 
-GAMES = {"zar": "🎲 Zar", "para": "🪙 Yazı tura", "blackjack": "🃏 Blackjack", "rulet": "🎡 Rulet"}
+GAMES = {
+    "zar": "🎲 Zar",
+    "para": "🪙 Yazı tura",
+    "blackjack": "🃏 Blackjack",
+    "rulet": "🎡 Rulet",
+    "slot": "🎰 Slot",
+    "çark": "🎯 Çark",
+    "poker": "♠️ Poker",
+}
 # Her GIF'in son karesinde görünen üç yüz. Sekiz köşe eşit olasılıklı.
 CORNERS = ((1, 4, 5), (1, 4, 2), (1, 3, 5), (6, 4, 5), (1, 3, 2), (6, 3, 5), (6, 3, 2), (6, 4, 2))
 WHEEL = (
@@ -83,7 +91,51 @@ def roulette(pick, n):
     return 36 if int(pick) == n else 0
 
 
+PRIZES = (0, 1, 0, 2, 0, 1, 0, 4)
+
+
+def poker(cards):
+    ranks = ["23456789TJQKA".index(c[0]) for c in cards]
+    counts = sorted([ranks.count(r) for r in set(ranks)], reverse=True)
+    flush = len({c[1] for c in cards}) == 1
+    straight = len(counts) == 5 and (max(ranks) - min(ranks) == 4 or set(ranks) == {12, 0, 1, 2, 3})
+    if flush and straight:
+        return "Sıralı renk", 50
+    if counts[0] == 4:
+        return "Kare", 25
+    if counts == [3, 2]:
+        return "Ful", 12
+    if flush:
+        return "Renk", 8
+    if straight:
+        return "Kent", 6
+    if counts[0] == 3:
+        return "Üçlü", 4
+    if counts[:2] == [2, 2]:
+        return "İki çift", 3
+    if counts[0] == 2:
+        return "Çift", 1
+    return "Yüksek kart", 0
+
+
 def instant(kind, pick, stake):
+    if pick == "oyna" and kind in ("slot", "çark", "poker"):
+        if kind == "slot":
+            result = "".join(secrets.choice("ABCDE") for _ in range(3))
+            mult = {1: 10, 2: 1, 3: 0}[len(set(result))]
+            label = " · ".join(result)
+        elif kind == "çark":
+            result = str(secrets.randbelow(len(PRIZES)))
+            mult = PRIZES[int(result)]
+            label = "Çark durdu"
+        else:
+            cards = secrets.SystemRandom().sample(
+                [r + s for r in "23456789TJQKA" for s in "♠♥♣♦"], 5
+            )
+            label, mult = poker(cards)
+            result = " ".join(cards).replace("T", "10")
+            label += " · " + result
+        return Turn(kind, f"**{label}** · {mult}×", stake, stake * mult, f"{kind}-{result}")
     if kind == "zar" and pick in ("tek", "çift"):
         idx = secrets.randbelow(8)
         faces = CORNERS[idx]
@@ -153,6 +205,23 @@ def hand(state, action):
     return Turn("blackjack", msg, stake, payout, "cards", state["token"])
 
 
+def limits(db, gid, uid):
+    server = db.execute(
+        "SELECT value FROM preferences WHERE guild=? AND key='casino_cap'", (gid,)
+    ).fetchone()
+    cap = int(server[0]) if server else 100_000
+    personal = db.execute(
+        "SELECT stake,loss FROM hb_limits WHERE guild=? AND user=?", (gid, uid)
+    ).fetchone()
+    if personal:
+        cap = min(cap, personal[0])
+    rounds, net, lost = db.execute(
+        """SELECT count(*),coalesce(sum(net),0),coalesce(sum(max(0,-net)),0) FROM hb_rounds WHERE guild=? AND user=? AND stamp>=unixepoch('now','+3 hours','start of day','-3 hours')""",
+        (gid, uid),
+    ).fetchone()
+    return cap, personal[1] if personal else None, rounds, net, lost
+
+
 def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
     if type(stake) is not int or not 1 <= stake <= 100000:
         raise Denied("Bahis 1–100.000 Basri Coin arasında olmalı.")
@@ -174,6 +243,13 @@ def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
         elif not kind:
             return None
         else:
+            cap, budget, _, _, lost = limits(db, gid, uid)
+            if stake > cap:
+                raise Denied(f"Tek bahis sınırın {cap} BC.")
+            if budget is not None and lost + stake > budget:
+                raise Denied(
+                    f"Günlük kayıp sınırına kalan {max(0, budget - lost)} BC. Türkiye saatiyle gece yarısında yenilenir."
+                )
             rewards = db.execute(
                 """SELECT reason FROM ledger WHERE guild=? AND user=? AND delta>0
    AND created>=unixepoch('now','+3 hours','start of day','-3 hours')""",

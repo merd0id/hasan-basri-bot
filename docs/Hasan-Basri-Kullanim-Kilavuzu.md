@@ -6,7 +6,7 @@ tags: [discord, hasan-basri, kilavuz]
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v5.8.0 · 99 komut · 25 konu
+v7.0.0 · 100 komut · 25 konu
 
 ## İçindekiler
 

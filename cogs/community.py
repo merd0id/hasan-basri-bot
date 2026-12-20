@@ -122,6 +122,35 @@ class Community(commands.Cog):
         )
 
     @ac.command(
+        name="profil", description="Kendi profilini aç veya sunucudaki profil açıklamanı değiştir."
+    )
+    @ac.describe(açıklama="Herkese görünen kısa açıklama. Temizlemek için - gir.")
+    async def profile(self, interaction, açıklama: ac.Range[str, 1, 120] | None = None):
+        from core.permissions import policy_allows
+        from core.security import redact
+        from database.store import Denied
+
+        store = public(interaction)
+        if not policy_allows(interaction, "kullanıcıbilgi"):
+            raise Denied("Bu kanalda profil erişimi kapalı.")
+        if açıklama is not None:
+            from cogs.nickname import BAD
+
+            bio = " ".join(açıklama.split())
+            if BAD.search(bio.casefold()):
+                raise Denied("Profilinde uygun bir açıklama kullan.")
+            if (
+                not bio
+                or any(x in bio.lower() for x in ("@", "http", "discord.gg", "www.", "<", "#", "/"))
+                or redact(bio) != bio
+            ):
+                raise Denied("Etiket, bağlantı veya hassas bilgi içermeyen bir açıklama gir.")
+            store.put(
+                interaction.guild_id, f"bio:{interaction.user.id}", None if bio == "-" else bio
+            )
+        return await self.user_info.callback(self, interaction)
+
+    @ac.command(
         name="kullanıcıbilgi",
         description="Profil kartını, avatarı ve sunucudaki ilerlemeyi gösterir.",
     )
@@ -142,7 +171,9 @@ class Community(commands.Cog):
         )
         avatar = member.display_avatar
         card.set_thumbnail(url=avatar.url)
-        card.description += f"  ·  Kullanıcı ID `{member.id}`"
+        if bio := store.get(interaction.guild_id, f"bio:{member.id}"):
+            card.description += "\n> " + discord.utils.escape_markdown(bio)
+        card.description += f"\n-# Üye `{member.id}`"
         card.url = f"https://discord.com/users/{member.id}"
         card.add_field(name="Hesap açılışı", value=discord.utils.format_dt(member.created_at, "D"))
         card.add_field(

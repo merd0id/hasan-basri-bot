@@ -69,6 +69,7 @@ def prices(day):
     items = {"kutup": 50, "lav": 75, "galaksi": 100}
     sale = list(items)[day.toordinal() % 3]
     items[sale] = items[sale] * 4 // 5
+    items.update({"Kutup Yıldızı": 90, "Gece Kuşu": 75, "Masa Ustası": 120})
     return items, sale
 
 

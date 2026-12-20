@@ -166,6 +166,7 @@ async def audit_event(
     subject_id=None,
     original_id=None,
     case_id=None,
+    bulk_text=None,
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
@@ -244,6 +245,12 @@ async def audit_event(
             text=f"{BOT_NAME} · Son {len(versions)} sürüm · {len(versions) - 1} gözlenen değişiklik"
         )
     transcript = None
+    if bulk_text and kind == "message":
+        if channel.permissions_for(guild.me).attach_files:
+            transcript = bulk_text.encode()
+            rows.append(("Döküm", "mesaj.txt · Erişilebilen mesajlar"))
+        else:
+            rows.append(("Döküm", "Dosya ekleme izni gerekli."))
     if kind == "message":
         # Kart sınırını aşan düzenlemelerde iki sürümü de koru.
         bodies = [(k, v) for k, v in fields if k in ("Silinen metin", "Önce", "Sonra")]
@@ -358,6 +365,11 @@ async def audit_event(
                 if 0 < delay <= 30:
                     await asyncio.sleep(delay)
                     continue
+            with bot.store.db:
+                bot.store.db.execute(
+                    "INSERT INTO hb_failures(guild,kind,status) VALUES(?,?,?)",
+                    (guild.id, kind, status),
+                )
             logging.getLogger(__name__).warning(
                 "Kayıt gönderilemedi: sunucu=%s kanal=%s tür=%s hata=%s HTTP=%s kod=%s",
                 guild.id,

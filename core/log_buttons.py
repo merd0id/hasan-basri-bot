@@ -103,6 +103,68 @@ LABELS = {
 }
 
 
+class Versions(discord.ui.View):
+    def __init__(self, owner, cid, mid, page=0):
+        super().__init__(timeout=180)
+        self.owner, self.cid, self.mid, self.page = owner, cid, mid, page
+
+    def read(self, i):
+        authorize(i, "logara")
+        channel, _ = destination(i.client, i.guild, "message")
+        if (
+            i.user.id != self.owner
+            or not channel
+            or channel.id != i.channel_id
+            or not channel.permissions_for(i.user).read_message_history
+        ):
+            raise Denied("Güncel mesaj log kanalına erişim gerekli.")
+        rows = history(i.client, i.guild, self.cid, self.mid)
+        if not rows:
+            raise Denied("Erişilebilir sürüm bulunamadı.")
+        return rows
+
+    def card(self, i):
+        rows = self.read(i)
+        self.page = max(0, min(self.page, len(rows) - 1))
+        self.newer.disabled = self.page == 0
+        self.older.disabled = self.page == len(rows) - 1
+        uid, body, stamp, _ = rows[self.page]
+        body = (body or "Metin yok").replace(chr(96), "ˋ")
+        card = discord.Embed(
+            title=f"🕓 Mesaj geçmişi · {len(rows) - self.page}/{len(rows)}",
+            description=f"<@{uid}> · <t:{stamp}:F>\n```\n{body[:3900]}\n```",
+            color=0x568DFF,
+        )
+        card.set_footer(text="En fazla 20 sürüm • Metnin tamamı için indir")
+        return card
+
+    async def move(self, i, n):
+        view = Versions(self.owner, self.cid, self.mid, self.page + n)
+        await personal(i, embed=view.card(i), view=view, seconds=180, mode="edit")
+        self.stop()
+
+    async def on_error(self, i, exc, item):
+        await failure(i, exc)
+
+    @discord.ui.button(label="Daha eski", emoji="◀️")
+    async def older(self, i, button):
+        await self.move(i, 1)
+
+    @discord.ui.button(label="Daha yeni", emoji="▶️")
+    async def newer(self, i, button):
+        await self.move(i, -1)
+
+    @discord.ui.button(label="İndir", emoji="📥")
+    async def download(self, i, button):
+        data = "\n\n".join(
+            f"{datetime.fromtimestamp(stamp, TR):%d.%m.%Y %H:%M:%S} · {uid}\n{body}"
+            for uid, body, stamp, _ in reversed(self.read(i))
+        )
+        await personal(
+            i, file=discord.File(io.BytesIO(data.encode()), filename="surumler.txt"), seconds=INFO
+        )
+
+
 class Action(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"hb:log:(history|record|note|undo):(\d+):(\d+):(\d+)",
@@ -122,27 +184,8 @@ class Action(
         try:
             access(i)
             if self.kind == "history":
-                authorize(i, "logara")
-                channel, _ = destination(i.client, i.guild, "message")
-                if (
-                    not channel
-                    or channel.id != i.channel_id
-                    or not channel.permissions_for(i.user).read_message_history
-                ):
-                    raise Denied("Güncel mesaj log kanalına erişim gerekli.")
-                rows = history(i.client, i.guild, self.a, self.b)
-                if not rows:
-                    raise Denied("Erişilebilir sürüm bulunamadı.")
-                data = "\n\n".join(
-                    f"{datetime.fromtimestamp(stamp, TR):%d.%m.%Y %H:%M:%S} · {uid}\n{body}"
-                    for uid, body, stamp, _ in reversed(rows)
-                )
-                return await personal(
-                    i,
-                    "Son 20 sürüm · eskiden yeniye",
-                    file=discord.File(io.BytesIO(data.encode()), filename="surumler.txt"),
-                    seconds=INFO,
-                )
+                view = Versions(i.user.id, self.a, self.b)
+                return await personal(i, embed=view.card(i), view=view, seconds=180)
             if self.kind == "record":
                 authorize(i, "sicil")
                 authorize(i, "geçmiş")

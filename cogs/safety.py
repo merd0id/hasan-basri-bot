@@ -314,6 +314,14 @@ class Safety(commands.Cog):
             q.append(now)
             if len(q) >= limit:
                 q.clear()
+                if self.s.get(g.id, "security_dm") == "1" and g.owner:
+                    try:
+                        await g.owner.send(
+                            f"🛡️ {g.name} · {uid} hesabı 60 saniyede {limit} {kind} işlemi yaptı. Sunucu denetim kaydını incele.",
+                            allowed_mentions=discord.AllowedMentions.none(),
+                        )
+                    except discord.HTTPException:
+                        pass
                 if self.s.get(g.id, "auto_emergency") == "1":
                     self.s.put(g.id, "emergency", 1)
                     await audit_event(self.bot, g, "Limit nedeniyle acil durum açıldı • /acildurum")

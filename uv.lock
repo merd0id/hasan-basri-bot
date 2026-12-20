@@ -178,7 +178,7 @@ wheels = [
 
 [[package]]
 name = "hasan-basri-bot"
-version = "5.8.0"
+version = "7.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "aiohttp" },

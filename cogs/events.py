@@ -308,11 +308,14 @@ class Events(commands.Cog):
     @ac.command(
         name="destek", description="Özel bir destek talebi açar. Süre sonunda kanal silinir."
     )
-    @ac.describe(konu="Talebin konusu")
+    @ac.describe(
+        konu="Talebin konusu", yeniden="Bu konudaki son kapalı talebine bağlı yeni bir kanal aç"
+    )
     async def support(
         self,
         i,
         konu: ac.Range[str, 1, 40],
+        yeniden: bool = False,
     ):
         """Özel bir destek talebi açar. Süre sonunda kanal silinir."""
         store = module(i, "ticket")
@@ -321,13 +324,22 @@ class Events(commands.Cog):
         names = topics(store.get(i.guild_id, "topics", ",".join(TOPICS)))
         if konu not in names:
             raise Denied("Kategoriler • " + ", ".join(names))
-        await i.response.send_modal(Request(konu))
+        previous = None
+        if yeniden:
+            previous = store.db.execute(
+                "SELECT channel FROM support_history WHERE guild=? AND user=? AND category=? AND closed>unixepoch()-2592000 ORDER BY closed DESC LIMIT 1",
+                (i.guild_id, i.user.id, konu),
+            ).fetchone()
+            if not previous:
+                raise Denied("Bu konuda son 30 günde kapanmış talebin bulunamadı.")
+        await i.response.send_modal(Request(konu, previous[0] if previous else None))
 
     @ac.command(name="talep", description="Bu destek kanalını yönetir. Kapatma kanalı siler.")
     @ac.describe(
         işlem="Yapılacak işlemi seç",
         üye="İşlem yapılacak sunucu üyesi",
         kategori="Yeni kategori adı",
+        not_metni="Sadece moderatörlerin göreceği kısa not",
     )
     async def ticket(
         self,
@@ -344,10 +356,14 @@ class Events(commands.Cog):
             "aktar",
             "ses",
             "dışa-aktar",
+            "html",
+            "notlar",
+            "not-ekle",
             "devret",
         ],
         üye: discord.Member | None = None,
         kategori: ac.Range[str, 1, 40] | None = None,
+        not_metni: ac.Range[str, 1, 300] | None = None,
     ):
         """Bu destek kanalını yönetir. Kapatma kanalı siler."""
         if işlem == "kapat":
@@ -361,7 +377,36 @@ class Events(commands.Cog):
         cid = i.channel_id
         if self.bot.store.get(i.guild_id, "ticket_off:" + işlem):
             raise Denied("Kurucu bu işlemi devre dışı bıraktı.")
-        if işlem == "dışa-aktar":
+        if işlem in ("notlar", "not-ekle"):
+            access(i)
+            from core.log_cache import masked
+
+            if işlem == "not-ekle":
+                if not not_metni or not not_metni.strip():
+                    raise Denied("Not metni gir.")
+                with self.db:
+                    self.db.execute(
+                        "INSERT INTO hb_notes(guild,channel,actor,body) VALUES(?,?,?,?)",
+                        (i.guild_id, cid, i.user.id, masked(not_metni)),
+                    )
+            notes = self.db.execute(
+                "SELECT actor,body,created FROM hb_notes WHERE guild=? AND channel=? ORDER BY rowid DESC LIMIT 5",
+                (i.guild_id, cid),
+            )
+            return await i.response.send_message(
+                (
+                    "\n".join(
+                        f"<@{uid}> · <t:{ts}:R>\n{discord.utils.escape_markdown(note)}"
+                        for uid, note, ts in notes
+                    )
+                    or "Henüz not yok."
+                )[:1950],
+                ephemeral=True,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        if işlem in ("dışa-aktar", "html"):
+            if self.bot.store.get(i.guild_id, "ticket_off:dışa-aktar"):
+                raise Denied("Dışa aktarma kapalı.")
             if not self.bot.intents.message_content:
                 raise Denied("Mesaj içeriği erişimini etkinleştir.")
             if not i.channel.permissions_for(i.user).read_message_history:
@@ -376,10 +421,22 @@ class Events(commands.Cog):
                 lines.append(
                     f"{msg.created_at.isoformat()} • {msg.author.id} • {part} {embeds}"[:2500]
                 )
+            from html import escape
+
+            from core.log_cache import masked
+
+            body = masked("\n".join(reversed(lines)))
+            if işlem == "html":
+                body = (
+                    '<!doctype html><meta charset="utf-8"><title>Destek</title><style>body{background:#141625;color:#f8f8ff;font:16px system-ui;max-width:900px;margin:auto;padding:32px}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}</style><h1>Destek geçmişi</h1><pre>'
+                    + escape(body)
+                    + "</pre>"
+                )
             await i.followup.send(
                 "Son 500 mesaj • Dosyayı özel tut.",
                 file=discord.File(
-                    io.BytesIO("\n".join(reversed(lines)).encode()), filename="destek.txt"
+                    io.BytesIO(body.encode()),
+                    filename="destek.html" if işlem == "html" else "destek.txt",
                 ),
                 ephemeral=True,
             )
@@ -610,6 +667,30 @@ class Events(commands.Cog):
             ).fetchall():
                 self.db.execute("DELETE FROM entries WHERE message=?", (mid,))
             self.db.execute("DELETE FROM giveaways WHERE channel=?", (channel.id,))
+
+    @commands.Cog.listener()
+    async def on_message(self, message):
+        if not message.guild or message.guild.id not in self.bot.allowed or message.author.bot:
+            return
+        gid = message.guild.id
+        row = self.db.execute(
+            "SELECT category,user FROM tickets WHERE guild=? AND channel=?",
+            (gid, message.channel.id),
+        ).fetchone()
+        if not row or row[1] == message.author.id:
+            return
+        roles = self.bot.store.roles(gid)
+        staff = staff_role(message.guild, self.bot.store, row[0])
+        if (
+            message.author.id == message.guild.owner_id
+            or (roles and message.author.get_role(roles[0]))
+            or (staff and message.author.get_role(staff.id))
+        ):
+            with self.db:
+                self.db.execute(
+                    "UPDATE hb_support SET first_reply=unixepoch() WHERE guild=? AND channel=? AND first_reply IS NULL",
+                    (gid, message.channel.id),
+                )
 
     @tasks.loop(seconds=20)
     async def timer(self):

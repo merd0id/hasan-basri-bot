@@ -89,7 +89,12 @@ class Tests(unittest.TestCase):
             "kurulum": {"moderator": "moderatör", "member": "üye"},
             "onayla": {"member": "üye"},
             "uyar": {"member": "üye", "reason": "sebep"},
-            "sustur": {"member": "üye", "minutes": "dakika", "reason": "sebep"},
+            "sustur": {
+                "member": "üye",
+                "minutes": "dakika",
+                "reason": "sebep",
+                "karantina": "karantina",
+            },
             "at": {"member": "üye", "reason": "sebep"},
             "yasakla": {"member": "üye", "reason": "sebep"},
             "geçmiş": {"member_id": "üye_kimliği"},

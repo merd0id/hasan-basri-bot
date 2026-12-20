@@ -33,7 +33,7 @@ STATUS_LABELS = {
 }
 
 
-async def perform(interaction, member, action, reason, minutes=None):
+async def perform(interaction, member, action, reason, minutes=None, *, quarantine=None):
     """Yetki ve hedefi denetle, vakayı açıp Discord işleminin sonucunu kaydet."""
     guild, owner, roles = access(interaction)
     if not roles:
@@ -91,13 +91,42 @@ async def perform(interaction, member, action, reason, minutes=None):
     interaction.client.store.finish(case, "completed")
     if action == "timeout":
         interaction.client.store.expire(case, minutes)
+    marker = ""
+    store = interaction.client.store
+    key = f"quarantine:{target.id}"
+    if action == "timeout" and quarantine:
+        from cogs.automation import validate
+
+        try:
+            access(interaction, True)
+            validate(store, guild, quarantine)
+            if target.get_role(quarantine.id) or guild.get_role(quarantine.id) != quarantine:
+                raise Denied("Rol değişti.")
+            with store.db:
+                store.db.execute(
+                    "INSERT OR REPLACE INTO timed_roles VALUES(?,?,?,?)",
+                    (guild.id, target.id, quarantine.id, int(ends.timestamp()) + 1),
+                )
+            store.put(guild.id, key, quarantine.id)
+            await target.add_roles(quarantine, reason=audit)
+            marker = " · Karantina rolü eklendi"
+        except (Denied, discord.HTTPException):
+            marker = " · Kısıtlama etkin, Karantina rolü eklenemedi"
+    if action == "untimeout" and (rid := store.get(guild.id, key)):
+        with store.db:
+            store.db.execute(
+                "UPDATE timed_roles SET expires=0 WHERE guild=? AND user=? AND role=?",
+                (guild.id, target.id, int(rid)),
+            )
+        store.put(guild.id, key, None)
     result = f"#{case} • {ACTION_LABELS[action]} • {target.mention} • {reason}"
     if action == "warn":
         try:
             await target.send(f"{guild.name} sunucusunda uyarı aldın. #{case} • {reason}")
         except discord.HTTPException:
             result += " (Uyarı kaydedildi, özel mesaj iletilemedi.)"
-    details = []
+    result += marker
+    details = [("Karantina", marker.strip(" ·"))] if marker else []
     if action in {"ban", "kick", "timeout", "warn"}:
         issued, received = interaction.client.store.db.execute(
             """SELECT count(*) FILTER (WHERE actor=?), count(*) FILTER (WHERE target=?)

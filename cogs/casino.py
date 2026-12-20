@@ -15,12 +15,35 @@ from core.screens import MENU, personal, screen_modal
 from database.modules import balance
 from database.store import Denied
 from services.casino_art import animation
-from services.games import COLORS, GAMES, RANGES, play
+from services.games import COLORS, GAMES, RANGES, limits, play
 
 DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
 
 
 CHIPS = (5, 10, 25, 50, 100)
+
+
+class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
+    stake = discord.ui.TextInput(label="En yüksek bahis · 1–100.000", max_length=6)
+    loss = discord.ui.TextInput(label="Günlük toplam kayıp · 0 oyunu durdurur", max_length=8)
+
+    async def on_submit(self, i):
+        db = module(i, "games").db
+        if (
+            not self.stake.value.isdecimal()
+            or not self.loss.value.isdecimal()
+            or not 1 <= int(self.stake.value) <= 100000
+        ):
+            raise Denied("Geçerli bahis ve kayıp sınırları gir.")
+        with db:
+            db.execute(
+                "INSERT OR REPLACE INTO hb_limits VALUES(?,?,?,?)",
+                (i.guild_id, i.user.id, int(self.stake.value), int(self.loss.value)),
+            )
+        await personal(i, "Sınırların kaydedildi. Kazançlar kayıp sınırını artırmaz.")
+
+    async def on_error(self, i, exc):
+        await error(i, exc)
 
 
 class Number(discord.ui.Modal, title="Tek sayı · 36 kat ödeme"):
@@ -87,6 +110,18 @@ class Table(View):
             self.add_item(change)
 
         if kind is None or replay is not None:
+            limit = discord.ui.Button(label="Sınırlarım", emoji="⚖️", row=2)
+
+            async def open_limits(i):
+                db = module(i, "games").db
+                cap, budget, *_ = limits(db, i.guild_id, i.user.id)
+                modal = Limits()
+                modal.stake.default = str(cap)
+                modal.loss.default = str(budget) if budget is not None else None
+                await i.response.send_modal(screen_modal(self, modal))
+
+            limit.callback = open_limits
+            self.add_item(limit)
             history = discord.ui.Button(label="🕘 Son 10 oyun", row=2)
             history.callback = self.history
             self.add_item(history)
@@ -97,7 +132,7 @@ class Table(View):
                 label += f" · {replay}"
             add(label, kind, replay, discord.ButtonStyle.primary)
             self.children[-1].disabled = funds < stake
-            if kind != "blackjack":
+            if kind in ("zar", "para", "rulet"):
                 add("Tahmini değiştir", kind)
             add("↩ Masalara dön", None, row=2)
             return
@@ -115,6 +150,8 @@ class Table(View):
             add("Sayı gir", kind, "sayı", discord.ButtonStyle.primary)
             for pick in RANGES:
                 add(pick, kind, pick, row=1)
+        elif kind in ("slot", "çark", "poker"):
+            add("Oyna", kind, "oyna", discord.ButtonStyle.primary)
         elif kind == "blackjack" and not token:
             add("El başlat", kind, style=discord.ButtonStyle.primary)
         elif kind:
@@ -126,7 +163,12 @@ class Table(View):
                 add(pick.capitalize(), kind, pick)
         else:
             for key, label in GAMES.items():
-                add(label, key, style=discord.ButtonStyle.primary)
+                add(
+                    label,
+                    key,
+                    style=discord.ButtonStyle.primary,
+                    row=3 if key in ("slot", "çark", "poker") else 0,
+                )
             for amount in CHIPS:
                 chip = discord.ui.Button(
                     label=f"{amount} BC",
@@ -225,6 +267,7 @@ def menu(stake, kind, funds):
         card.add_field(
             name="Masalar  ·  Kazanırsan alacağın tutar",
             value=(
+                "🎰 Slot · 🎯 Çark · ♠️ Beş kart poker — ödemeler masada\n"
                 f"🎲 **Zar**  ·  Üç yüzün toplamı tek mi çift mi?  **{2 * stake} BC**\n"
                 f"🪙 **Yazı tura**  ·  1 TL mi, portre mi?  **{2 * stake} BC**\n"
                 f"🃏 **Blackjack**  ·  21’i aşmadan masayı yen.  **{2 * stake} BC**\n"
@@ -241,6 +284,9 @@ def menu(stake, kind, funds):
         )
         return {"embed": card, "view": Table(stake, funds=funds)}
     text = {
+        "slot": "Beş simge · Üçü aynıysa 10×, ikisi aynıysa iade.",
+        "çark": "Sekiz eşit dilim · Dört boş, iki iade, bir 2× ve bir 4×.",
+        "poker": "Tek dağıtım · Beş kart. Çift iade, iki çift 3×, üçlü 4×, kent 6×, renk 8×, ful 12×, kare 25×, sıralı renk 50×.",
         "blackjack": "21’i geçmeden masayı yen. El başlatınca bahis düşer. Beraberlikte bahis iade edilir.",
         "zar": "Görünen üç yüzün toplamı tek mi çift mi? · 2×",
         "para": "Yazı (1 TL) veya tura (portre) · 2×",
@@ -273,7 +319,15 @@ async def show(i, turn, db, pick):
         name="Net sonuç", value=f"{net:+} Basri Coin" if net is not None else "Kart al veya dur"
     )
     funds = balance(db, i.guild_id, i.user.id)[0]
+    cap, budget, n, delta, lost = limits(db, i.guild_id, i.user.id)
     card.add_field(name="Bakiye", value=f"{funds} Basri Coin")
+    card.add_field(
+        name="Bugün · TSİ",
+        value=f"{n} el  ·  **{delta:+} BC**  ·  Kayıp {lost}"
+        + (f" / {budget}" if budget is not None else "")
+        + f" BC  ·  Bahis tavanı {cap} BC",
+        inline=False,
+    )
     if net is None:
         view = Table(turn.stake, turn.kind, turn.token)
         end = db.execute(
@@ -337,7 +391,8 @@ PICKS = {"zar": ("tek", "çift"), "yazı-tura": ("yazı", "tura")}
 
 class Casino(commands.Cog):
     @ac.command(
-        name="casino", description="Basri Coin ile zar, yazı tura, blackjack veya rulet oyna."
+        name="casino",
+        description="Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.",
     )
     @ac.describe(
         oyun="Masa seç veya menüyü aç",
@@ -348,7 +403,8 @@ class Casino(commands.Cog):
     async def casino(
         self,
         i: discord.Interaction,
-        oyun: Literal["zar", "yazı-tura", "blackjack", "rulet"] | None = None,
+        oyun: Literal["zar", "yazı-tura", "blackjack", "rulet", "slot", "çark", "poker"]
+        | None = None,
         bahis: ac.Range[int, 1, 100000] | None = None,
         tahmin: str | None = None,
     ):

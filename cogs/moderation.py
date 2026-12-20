@@ -61,6 +61,7 @@ class Moderation(commands.Cog):
     @ac.rename(member="üye", minutes="dakika", reason="sebep")
     @ac.describe(
         member="İletişimi kısıtlanacak üye",
+        karantina="Kurucu, izinleri boş Karantina rolünü kısıtlama boyunca ekler.",
         minutes="1–1440 dakika veya tekrarlı içerik ihlalinde 10080",
         reason="İşlemin gerekçesi (en fazla 180 karakter)",
     )
@@ -70,6 +71,7 @@ class Moderation(commands.Cog):
         member: discord.Member,
         minutes: ac.Range[int, 1, 10080],
         reason: Reason,
+        karantina: bool = False,
     ):
         """Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir."""
         access(interaction)
@@ -80,6 +82,19 @@ class Moderation(commands.Cog):
             raise Denied(
                 "24 saat sınırı var. Yalnız tekrarlı doğrulanmış içerik ihlalinde 10080 dakika seçilebilir."
             )
+        if karantina:
+            from cogs.automation import validate
+
+            g, _, _ = access(interaction, True)
+            matches = [r for r in g.roles if r.name == "Karantina"]
+            if len(matches) != 1 or member.get_role(matches[0].id):
+                raise Denied(
+                    "Üye rolünün altına tek bir boş Karantina rolü ekle. Üyede zaten varsa tekrar eklenemez."
+                )
+            role = matches[0]
+            validate(interaction.client.store, g, role)
+            await perform(interaction, member, "timeout", reason, minutes, quarantine=role)
+            return
         await perform(interaction, member, "timeout", reason, minutes)
 
     @ac.command(name="at", description="Üyeyi sunucudan çıkarır.")

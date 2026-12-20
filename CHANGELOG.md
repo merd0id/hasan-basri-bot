@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 7.0.0
+
+5.8.0 sonrasındaki değişiklikler tek sürümde toplandı.
+
+- Profil ve ekonomi — `/profil`, sekmeli üye kartı, hediye unvanlar ve CSV hesap dökümü.
+- Casino — animasyonlu slot, çark ve tek dağıtımlı poker. Kişisel bahis ve günlük kayıp sınırları, sunucu bahis tavanı ve 30 günlük tur geçmişi.
+- Moderasyon — kurucu için isteğe bağlı `/sustur karantina:True`. Önceden oluşturulmuş boş Karantina rolü gerekir.
+- Loglar — Türkçe arama, mesaj sürümleri, indirme ve gönderim hatası istatistikleri.
+- Destek — notlar, HTML dökümü, ilk yanıt ölçümü ve 30 gün içinde bağlantılı yeni talep açma.
+- Kurucu paneli — İşlem merkezi, yanıt tarzı, mesaj önbelleği süresi (1–7 gün), yapı dışa aktarma ve mevcut kanalların kayıtlı adlarını tek tek geri yükleme. Silinen kanallar ve izinler geri yüklenmez.
+
 ## 5.8.0
 
 - Günlük yönetici raporları, kanal hareketleri ve kategori istatistikleri eklendi.
