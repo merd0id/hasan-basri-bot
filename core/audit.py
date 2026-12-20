@@ -116,10 +116,23 @@ async def audit_event(
     color=None,
     url=None,
     thumbnail=None,
+    source_id=None,
+    counter_id=None,
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
         return
+    from core.log_filters import MuteButton, muted
+
+    options = {}
+    if source_id or counter_id:
+        if source_id and muted(bot.store, guild.id, kind, source_id):
+            return
+        view = discord.ui.View(timeout=None)
+        view.add_item(
+            MuteButton("counter", counter_id) if counter_id else MuteButton(kind, source_id)
+        )
+        options["view"] = view
     channel, _ = destination(bot, guild, kind)
     if not channel:
         return
@@ -188,7 +201,9 @@ async def audit_event(
             },
         )
     try:
-        sent = await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
+        sent = await channel.send(
+            embed=embed, allowed_mentions=discord.AllowedMentions.none(), **options
+        )
         if isinstance(sent.id, int):
             with bot.store.db:
                 bot.store.db.execute(
@@ -238,6 +253,14 @@ def dashboard(bot, guild, kind=None):
             value=hint + "\nYeni kanal seçildiği anda kaydedilir.",
             inline=False,
         )
+    from core.log_filters import COUNTER, rules
+
+    panel.add_field(
+        name="🔕 Log filtreleri",
+        value=f"{len(rules(store, guild.id))} kanal filtresi · Otomatik sayaç logları "
+        + ("açık" if store.get(guild.id, COUNTER) == "1" else "sessiz"),
+        inline=False,
+    )
     panel.set_footer(text=f"{BOT_NAME}   /   Yalnızca kurucu   •   5 dakika")
     return panel
 
@@ -305,6 +328,13 @@ class SettingsView(discord.ui.View):
             )
             return False
         return True
+
+    @discord.ui.button(label="Log filtreleri", emoji="🔎", row=3)
+    async def filters(self, i, button):
+        from core.log_filters import Filters
+
+        view = Filters(i)
+        await i.response.send_message(embed=view.card, view=view, ephemeral=True)
 
     async def redraw(self, interaction, kind):
         """Güncel yönlendirmeleri panelde göster."""

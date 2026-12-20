@@ -92,6 +92,9 @@ class Bot(commands.Bot):
         """Bağlantı hazırlığında modülleri yükleyip komutları eşitle."""
         if hasattr(self, "stop_file"):
             self.local_stop.start()
+        from core.log_filters import MuteButton
+
+        self.add_dynamic_items(MuteButton)
         await self.load_modules()
         # Komutları yalnızca yapılandırılan sunuculara kaydet.
         for guild_id in self.allowed:

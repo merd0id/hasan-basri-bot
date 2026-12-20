@@ -16,6 +16,8 @@ function item(tag, text, cls) {
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   clearTimeout(timeout);
+  el("pulseRange").onchange=null;
+  for(const id of ["pulsePlot","pulseStats","pulsePoint","pulseNote"]) el(id).replaceChildren();
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
   el("space").removeAttribute("value");
   session = "";
@@ -72,7 +74,7 @@ function paint(s) {
     card.append(item("span",name),item("b",n == null ? "—" : number.format(n)));
     return card;
   }));
-  for(const id of ["controls","privateStats","heatmap","tabs"]) el(id).hidden=!!s.readonly;
+  for(const id of ["controls","privateStats","pulse","heatmap","tabs"]) el(id).hidden=!!s.readonly;
   el("overview").classList.toggle("reader",!!s.readonly);
   if(s.readonly){
     show("overview");
@@ -82,6 +84,8 @@ function paint(s) {
     return;
   }
   details(s);
+  drawPulse(s.presence);
+  el("pulseRange").onchange=()=>drawPulse(s.presence);
   publishing(s);
   activity=s.activity;
   chart();
@@ -513,4 +517,64 @@ function renderInspection({inspection:s,palette}){
   const empty=[...s.unused,...s.stale];
   el("unused").replaceChildren(...empty.map(name=>row(item("b",name),action("Temizle","clean",name))));
   if(!empty.length) el("unused").textContent=s.complete?"Temizlenecek kayıt yok.":"Üye listesi eksik. Boş roller doğrulanamadı.";
+}
+
+// Eksik ölçümleri sıfır sayma. Saatlik verileri örnek sayısına göre ağırlıklandır.
+function drawPulse(data){
+  const plot=el("pulsePlot"), stats=el("pulseStats"), point=el("pulsePoint"), note=el("pulseNote");
+  const member=el("pulseMetric")?.value==="total";
+  for(const node of [plot,stats,point,note]) node.replaceChildren();
+  if(!data?.rows?.length){
+    point.textContent="Ölçüm bekleniyor. Aktif üye sayacı ve çevrimiçi durum takibi açık olmalı.";
+    return;
+  }
+  const span=Number(el("pulseRange").value)*3600;
+  const step=span===3600?300:span===86400?3600:86400;
+  const offset=10800, bucket=t=>Math.floor((t+offset)/step)*step-offset;
+  const start=bucket(data.end)-span+step;
+  const bins=Array.from({length:span/step},(_,i)=>({time:start+i*step,n:0,sum:0,peak:0}));
+  let prev=0,prevCount=0,prevStart,prevEnd;
+  for(const [t,sum,n,peak,first,last] of data.rows){
+    const index=(bucket(t)-start)/step;
+    if(index<0){
+      if(t>=start-span){prev+=sum;prevCount+=n;prevStart??=first;prevEnd=last;}
+      continue;
+    }
+    const b=bins[index];
+    b.sum+=sum;b.n+=n;b.peak=Math.max(b.peak,peak);b.first??=first;b.last=last;
+  }
+  const rows=bins.filter(b=>b.n);
+  if(!rows.length){point.textContent="Bu dönemde ölçüm yok.";return;}
+  const fmt=n=>n.toLocaleString("tr-TR",{maximumFractionDigits:1});
+  const date=t=>new Date(t*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  const label=t=>step===86400?date(t).split(" ").slice(0,2).join(" "):date(t).slice(-5);
+  const count=rows.reduce((n,b)=>n+b.n,0);
+  const avg=rows.reduce((n,b)=>n+b.sum,0)/count;
+  const top=rows.reduce((a,b)=>a.sum/a.n>=b.sum/b.n?a:b);
+  const high=Math.max(...rows.map(b=>b.peak));
+  const delta=rows.at(-1).last-rows[0].first;
+  const signed=n=>(n>0?"+":"")+fmt(n);
+  const [ts,online,total]=data.latest;
+  const metric=item("select","");metric.id="pulseMetric";metric.setAttribute("aria-label","Grafik ölçütü");
+  metric.append(new Option("Çevrimiçi","online"),new Option("Toplam üye","total"));
+  metric.value=member?"total":"online";metric.onchange=()=>drawPulse(data);
+  for(const [k,v] of [["Son ölçüm",online+" / "+total],["Ortalama",fmt(avg)],["En yoğun dilim",label(top.time)],["Üye farkı",count>1?signed(delta):"—"]]){
+    const cell=item("div","","metric");cell.append(item("span",k),item("b",v));stats.append(cell);
+  }
+  stats.append(metric);
+  const ceiling=Math.max(1,member?Math.max(...rows.map(b=>b.last)):high);
+  for(const b of bins){
+    const bar=item("button","","pulseBar");
+    bar.type="button";
+    const summary=label(b.time)+" · "+(b.n?"Ortalama "+fmt(b.sum/b.n)+" · Zirve "+b.peak+" · Toplam "+b.last:"Ölçüm yok");
+    bar.title=summary;bar.setAttribute("aria-label",summary);
+    const fill=item("span","");
+    fill.style.height=b.n?Math.max(2,100*(member?b.last:b.sum/b.n)/ceiling)+"%":"0";
+    bar.append(fill);
+    bar.onfocus=bar.onmouseenter=bar.onclick=()=>{point.textContent=summary;};
+    plot.append(bar);
+  }
+  plot.lastChild.onclick();
+  const comparison=prevCount?"Önceki dönem ortalamasına göre "+signed(avg-prev/prevCount)+" kişi · Önceki üye farkı "+(prevCount>1?signed(prevEnd-prevStart):"—"):"Önceki dönem için veri yok";
+  note.textContent=date(start)+" – "+date(data.end)+" · "+count+" ölçüm · Zirve "+high+" · "+comparison+" · Son ölçüm "+date(ts)+" · Botlar dahil. Boş aralıklar ortalamaya katılmaz.";
 }

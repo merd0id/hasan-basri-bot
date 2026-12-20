@@ -127,7 +127,7 @@ def test_settings_view(context):
         for kind in ROUTES:
             view = SettingsView(kind)
             assert not view.disable_route.disabled
-            assert len(view.to_components()) == 3
+            assert len(view.to_components()) == 4
             assert await view.interaction_check(context)
 
     asyncio.run(exercise())
@@ -406,7 +406,7 @@ def test_log_setup_and_deletions(context, monkeypatch):
 def test_delete_audit_separates_moderator_and_author(monkeypatch, bulk):
     from cogs.safety import Safety
 
-    bot = Obj(allowed={1})
+    bot = Obj(store=Mock(get=Mock(return_value=None)), allowed={1})
     channel = Obj(send=AsyncMock())
     monkeypatch.setattr("core.audit.destination", lambda *_: (channel, "ok"))
     entry = Obj(
@@ -432,7 +432,12 @@ def test_message_edit_card(monkeypatch):
 
     channel = Obj(send=AsyncMock())
     monkeypatch.setattr("core.audit.destination", lambda *_: (channel, "ok"))
-    bot = Obj(allowed={1}, intents=Obj(message_content=True), get_guild=lambda gid: Obj(id=gid))
+    bot = Obj(
+        store=Mock(get=Mock(return_value=None)),
+        allowed={1},
+        intents=Obj(message_content=True),
+        get_guild=lambda gid: Obj(id=gid),
+    )
     guard = Obj(bot=bot, content_guard=AsyncMock())
     payload = Obj(
         guild_id=1,

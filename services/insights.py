@@ -63,6 +63,28 @@ def insights(bot, g):
     }
 
 
+def presence(db, gid):
+    """Son iki saati beşer dakika, daha eski örnekleri saatlik özetle döndür."""
+    end = db.execute("SELECT unixepoch()/300*300").fetchone()[0]
+    boundary = (end // 3600 - 2) * 3600
+    rows = db.execute(
+        """
+        WITH buckets AS (SELECT CASE WHEN stamp>=? THEN stamp ELSE stamp/3600*3600 END AS bucket,
+               sum(online) AS amount,count(*) AS n,max(online) AS peak,min(stamp) AS lo,max(stamp) AS hi
+        FROM presence_samples WHERE guild=? AND stamp>? AND stamp<=?
+        GROUP BY bucket)
+        SELECT bucket,amount,n,peak,f.total,l.total FROM buckets
+        JOIN presence_samples f ON f.guild=? AND f.stamp=lo
+        JOIN presence_samples l ON l.guild=? AND l.stamp=hi ORDER BY bucket""",
+        (boundary, gid, end - 60 * 86400, end, gid, gid),
+    ).fetchall()
+    latest = db.execute(
+        "SELECT stamp,online,total FROM presence_samples WHERE guild=? ORDER BY stamp DESC LIMIT 1",
+        (gid,),
+    ).fetchone()
+    return {"end": end, "rows": rows, "latest": latest}
+
+
 def trends(db, gid):
     """Etkinlik dönemlerini karşılaştır."""
     hourly = dict(
@@ -72,6 +94,7 @@ def trends(db, gid):
         )
     )
     return {
+        "presence": presence(db, gid),
         "hourly": [hourly.get(h, 0) for h in range(24)],
         "guildId": str(gid),
         "traffic": [

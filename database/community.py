@@ -19,6 +19,8 @@ def install(db):
         DELETE FROM event_starts WHERE announcement=OLD.id;
     END;
     CREATE TABLE IF NOT EXISTS traffic(guild INTEGER,day TEXT,hour INTEGER,channel INTEGER,n INTEGER,PRIMARY KEY(guild,day,hour,channel));
+    CREATE TABLE IF NOT EXISTS presence_samples(
+        guild INTEGER,stamp INTEGER,online INTEGER,total INTEGER,PRIMARY KEY(guild,stamp));
     CREATE TABLE IF NOT EXISTS health(guild INTEGER,stamp INTEGER,ping INTEGER,size INTEGER,members INTEGER,PRIMARY KEY(guild,stamp));
     CREATE TABLE IF NOT EXISTS vault(guild INTEGER,user INTEGER,amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0),PRIMARY KEY(guild,user));
     CREATE TABLE IF NOT EXISTS podium(guild INTEGER,month TEXT,place INTEGER,user INTEGER,xp INTEGER,PRIMARY KEY(guild,month,place));

@@ -57,6 +57,10 @@ Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya
 
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` sonraki zafer hedefini gösterir. `/oyuncuara` ilanında kadro dolunca ilan sahibi takımları dağıtabilir.
 
+**Log filtreleri** · Sunucu sahibi yeni mesaj, davet ve kanal adı değişikliği kartlarından kaynak kanal için ilgili kayıt türünü onayla susturabilir. `/ayarlar` → **Log filtreleri** ekranında tüm kuralları inceleyebilir, seçtiğin kaydı yeniden açabilir ve otomatik sayaç loglarını yönetebilirsin. Sayaç varsayılan olarak sessizdir. Elle yapılan sayaç değişiklikleri, kanal silme ve izin olayları görünür kalır.
+
+**Çevrimiçi hareketi** · Aktif üye sayacı ve Presence Intent açıkken yönetim panelinde son 1 saat, 24 saat, 7 gün veya 30 günü incele. Botlar dahil çevrimiçi ve toplam üye sayıları beş dakikalık aralıklarla 60 gün saklanır. Ölçümler kullanıcı kimliği içermez. Karşılaştırmalar mevcut örnekleri kullanır.
+
 **Üye ve davet kayıtları** · `/ayarlar` → **Üyeler** bölümünden yalnızca yetkililerin görebildiği bir kanal seç. Giriş ve çıkışlar için Server Members Intent ve `ENABLE_EVENTS=1` gerekir. Davet modülü açıkken botun Sunucuyu Yönet izni varsa üye logu davet sayaçlarını karşılaştırır. `/davetayar` ile takibi açıkça kapatmak eşleştirmeyi de kapatır. Davet eden tahminidir. Eşleşmeyen girişlerde kart nedenini gösterir. Bot, aktif üyelik boyunca giriş zamanını, kaynak özetini ve varsa olası davet edenin kimliğini tutar. Tam davet bağlantısını ve başvuru metnini karta eklemez.
 
 **Kurucu araçları** · `/panel denetim:True` rol ve log ayarlarını inceler. Web panelinde renk seçiciyle özel renk ekleyebilir, değiştirebilir ve kullanılmayan renk rollerini tek tek temizleyebilirsin. Duyuruları 30 gün içinde en fazla dört hafta için planla. Etkinlik bildirimi için 15 dakika, 1 saat veya 1 gün öncesini seçebilirsin.

@@ -47,7 +47,13 @@
 <div class="split" id="privateStats">
 <article><span class="eyebrow">AYLIK SEZON</span><h2>XP liderleri</h2><div id="leaders"></div></article>
 <article><span class="eyebrow">SİSTEM</span><h2>Sunucu sağlığı</h2><div id="health"></div></article>
-</div><article id="heatmap"><span class="eyebrow">SON 7 GÜN  /  TÜRKİYE SAATİ</span><h2>Mesaj yoğunluğu</h2><div id="hours"></div><small id="peak"></small><div id="traffic"></div></article></section>
+</div><article id="pulse">
+<div class="eyebrow">AKTİF ÜYE TAKİBİ · TÜRKİYE SAATİ</div>
+<div class="pulseHead"><h2>Çevrimiçi hareketi</h2><select id="pulseRange" aria-label="Aktivite dönemi"><option value="1">Son 1 saat</option><option selected value="24">Son 24 saat</option><option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></div>
+<div id="pulseStats"></div>
+<div id="pulsePlot" aria-label="Dönem ölçümleri"></div>
+<p id="pulsePoint" aria-live="polite"></p><small id="pulseNote"></small>
+</article><article id="heatmap"><span class="eyebrow">SON 7 GÜN  /  TÜRKİYE SAATİ</span><h2>Mesaj yoğunluğu</h2><div id="hours"></div><small id="peak"></small><div id="traffic"></div></article></section>
 <section id="community" class="page" hidden>
 <div id="economy"></div>
 <article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>

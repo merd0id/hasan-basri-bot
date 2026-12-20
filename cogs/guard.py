@@ -240,6 +240,7 @@ class Guard(commands.Cog):
                     f"<#{invite.channel.id}>",
                     "invite",
                     title="Davet " + status.lower(),
+                    source_id=invite.channel.id,
                     fields=(
                         ("Bağlantı", f"•••{invite.code[-3:]}" if len(invite.code) > 5 else "Gizli"),
                         ("Kullanım", invite.uses if invite.uses is not None else "Bilinmiyor"),
@@ -282,6 +283,7 @@ class Guard(commands.Cog):
                 "",
                 "message",
                 title="Toplu silme",
+                source_id=payload.channel_id,
                 color=0xF97362,
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
@@ -343,6 +345,7 @@ class Guard(commands.Cog):
                 "",
                 "message",
                 title="Mesaj silindi",
+                source_id=payload.channel_id,
                 color=0xF97362,
                 fields=(
                     (
@@ -383,6 +386,7 @@ class Guard(commands.Cog):
                 "",
                 "message",
                 title="Mesaj düzenlendi ↗",
+                source_id=payload.channel_id,
                 color=0x60A5FA,
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id}",
                 actor_id=message_author(payload.message) or message_author(cached),

@@ -67,6 +67,9 @@ def test_active_counter(monkeypatch):
         channel.name = "Aktif Üye: 2 / 2"
         await cog.active_counter(g)
         channel.edit.assert_awaited_once()
+        assert s.db.execute("SELECT DISTINCT online,total FROM presence_samples").fetchall() == [
+            (2, 2)
+        ]
         g.members[0].status = discord.Status.offline
         await cog.active_counter(g)
         assert channel.edit.await_args.kwargs["name"] == "Aktif Üye: 1 / 2"

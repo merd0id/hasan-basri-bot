@@ -135,6 +135,7 @@ class Safety(commands.Cog):
                 g,
                 "Discord denetim kaydı · Tekil mesaj kimliği sağlanmıyor.",
                 "message",
+                source_id=getattr(channel, "id", None),
                 title="Toplu silme kaydı" if bulk else "Yetkili silme kaydı",
                 color=0xF59E0B,
                 actor_id=entry.user_id,
@@ -157,6 +158,21 @@ class Safety(commands.Cog):
         if not kind:
             return
         uid = entry.user_id
+        counter_id = None
+        source_id = None
+        if action == "channel_update" and getattr(entry, "target", None):
+            from core.log_filters import COUNTER
+
+            cid = entry.target.id
+            # İzin veya başka ayar da değiştiyse olay her zaman görünür kalır.
+            if set(vars(entry.after)) == {"name"}:
+                counter = self.s.get(g.id, f"counter:{cid}") == "aktif-toplam:0"
+                if counter and uid == self.bot.user.id and entry.reason == "Aktif üye sayacı":
+                    if self.s.get(g.id, COUNTER) != "1":
+                        return
+                    counter_id = cid
+                elif not counter:
+                    source_id = cid
         await audit_event(
             self.bot,
             g,
@@ -182,13 +198,19 @@ class Safety(commands.Cog):
                 "kick": "Üye atıldı",
                 "channel_create": "Kanal oluşturuldu",
                 "channel_update": "Kanal güncellendi",
-                "channel_delete": "Kanal silindi",
+                "channel_delete": "⚠️ Aktif üye sayacı silindi"
+                if action == "channel_delete"
+                and self.s.get(g.id, f"counter:{getattr(entry.target, 'id', None)}")
+                == "aktif-toplam:0"
+                else "Kanal silindi",
                 "role_update": "Rol güncellendi",
                 "role_create": "Rol oluşturuldu",
                 "role_delete": "Rol silindi",
                 "bot_add": "Bot eklendi",
             }.get(action, action.replace("_", " ").capitalize()),
             fields=details(entry, action),
+            source_id=source_id,
+            counter_id=counter_id,
         )
         # İzin ve başlık olayları kanal koruma sayacını tetiklemesin.
         if action.startswith(("overwrite_", "thread_", "guild_")):

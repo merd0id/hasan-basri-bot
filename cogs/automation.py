@@ -39,6 +39,12 @@ def active_title(g):
 
     g bir Discord sunucusudur. Üye önbelleği eksikse None döner.
     """
+    counts = active_counts(g)
+    if counts is not None:
+        return f"Aktif Üye: {counts[0]} / {counts[1]}"
+
+
+def active_counts(g):
     if not g.chunked:
         return None
     members = g.members
@@ -46,7 +52,7 @@ def active_title(g):
         m.status in (discord.Status.online, discord.Status.idle, discord.Status.dnd)
         for m in members
     )
-    return f"Aktif Üye: {active} / {len(members)}"
+    return active, len(members)
 
 
 def validate(store, g, role):
@@ -540,13 +546,36 @@ class Automation(commands.Cog):
         ).fetchall()
         if not rows:
             return
-        title = active_title(g)
-        if title is None:
+        counts = active_counts(g)
+        if counts is None:
             return
+        title = f"Aktif Üye: {counts[0]} / {counts[1]}"
+        # Kanal adı değişmese de her beş dakikada tek anonim ölçüm tut.
+        with self.db:
+            self.db.execute(
+                "INSERT OR REPLACE INTO presence_samples VALUES(?,unixepoch()/300*300,?,?)",
+                (g.id, *counts),
+            )
         for (key,) in rows:
             channel = g.get_channel(int(key.split(":")[1]))
             if isinstance(channel, discord.VoiceChannel) and channel.name != title:
-                await channel.edit(name=title, reason="Aktif üye sayacı")
+                error_key = "counter_error:" + key
+                try:
+                    await channel.edit(name=title, reason="Aktif üye sayacı")
+                except discord.HTTPException as exc:
+                    if not self.s.get(g.id, error_key):
+                        sent = await audit_event(
+                            self.bot,
+                            g,
+                            f"<#{channel.id}> · Discord hata kodu {exc.code} · Kanalı Yönet iznini kontrol et.",
+                            "server",
+                            title="Aktif üye sayacı güncellenemedi",
+                            color=0xED626C,
+                        )
+                        if sent:
+                            self.s.put(g.id, error_key, 1)
+                    continue
+                self.s.put(g.id, error_key, None)
 
     async def counters(self, g):
         """Yapılandırılmış sayaçları yenile."""

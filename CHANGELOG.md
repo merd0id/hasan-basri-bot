@@ -2,6 +2,8 @@
 
 ## Yayın bekleyen değişiklikler
 
+- Otomatik sayaç logları varsayılan olarak sessiz. Sunucu sahibi kartlardan kanal bazlı filtre ekleyip /ayarlar üzerinden geri alabilir. Yönetim paneline çevrimiçi ve toplam üye grafikleri eklendi.
+
 - Üye giriş ve çıkış kartlarında hesap yaşı, roller, kayıt kararı, yetkili ve davet eşleşmesi gösterilir. Önbellekte olmayan çıkışlar da işlenir.
 - Log kartlarına zaman, profil ve olaya özgü ayrıntılar eklendi. Güvenlik bildirimleri kalkan simgesi taşır.
 
