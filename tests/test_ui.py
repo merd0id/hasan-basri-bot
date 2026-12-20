@@ -698,7 +698,7 @@ def test_table_back_and_panel_rows(context):
             table = Table(42, game)
             await table.children[-1].callback(context)
             home = context.response.edit_message.await_args.kwargs["view"]
-            assert table.used and home.stake == 42 and len(home.children) == 4
-        assert len(Table(42, "blackjack").children) == 2
+            assert table.used and home.stake == 42 and len(home.children) == 5
+        assert len(Table(42, "blackjack", token="active").children) == 2
 
     asyncio.run(exercise())

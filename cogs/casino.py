@@ -11,6 +11,7 @@ from discord.ext import commands
 
 from cogs.hub import View, module
 from core.errors import error
+from database.modules import balance
 from database.store import Denied
 from services.casino_art import animation
 from services.games import COLORS, GAMES, RANGES, play
@@ -32,8 +33,27 @@ class Number(discord.ui.Modal, title="Tek sayı · 36 kat ödeme"):
         await error(i, exc)
 
 
+class Stake(discord.ui.Modal, title="Bahsi değiştir"):
+    amount = discord.ui.TextInput(label="Basri Coin · 1–100.000", max_length=6)
+
+    def __init__(self, table, kind):
+        super().__init__()
+        self.table, self.kind = table, kind
+        self.amount.default = str(table.stake)
+
+    async def on_submit(self, i):
+        value = self.amount.value.strip()
+        if not value.isdecimal() or not 1 <= int(value) <= 100000:
+            raise Denied("1–100.000 arasında tam sayı gir.")
+        # Tutarı kaydetmek tek başına para harcamaz.
+        await self.table.navigate(i, self.kind, int(value))
+
+    async def on_error(self, i, exc):
+        await error(i, exc)
+
+
 class Table(View):
-    def __init__(self, stake, kind=None, token=None):
+    def __init__(self, stake, kind=None, token=None, *, replay=None, funds=None):
         super().__init__(timeout=900)
         self.stake, self.token, self.used = stake, token, False
 
@@ -49,6 +69,26 @@ class Table(View):
             b.callback = click
             self.add_item(b)
 
+        if not token:
+            change = discord.ui.Button(label="Bahsi değiştir", row=2)
+
+            async def change_stake(i):
+                await i.response.send_modal(Stake(self, kind))
+
+            change.callback = change_stake
+            self.add_item(change)
+
+        if replay is not None:
+            label = f"Tekrar oyna · {stake} BC"
+            if replay:
+                label += f" · {replay}"
+            add(label, kind, replay, discord.ButtonStyle.primary)
+            self.children[-1].disabled = funds < stake
+            if kind != "blackjack":
+                add("Tahmini değiştir", kind)
+            add("↩ Masalara dön", None, row=2)
+            return
+
         if kind == "rulet":
             for pick, style in zip(
                 COLORS,
@@ -62,6 +102,8 @@ class Table(View):
             add("Sayı gir", kind, "sayı", discord.ButtonStyle.primary)
             for pick in RANGES:
                 add(pick, kind, pick, row=1)
+        elif kind == "blackjack" and not token:
+            add("El başlat", kind, style=discord.ButtonStyle.primary)
         elif kind:
             for pick in {
                 "zar": ["tek", "çift"],
@@ -73,16 +115,23 @@ class Table(View):
             for key, label in GAMES.items():
                 add(label, key)
 
-        if kind in ("zar", "para", "rulet"):
+        if kind and not token:
             add("↩ Masalara dön", None, row=2)
+
+    async def navigate(self, i, kind, stake):
+        if self.used:
+            raise Denied("Bu masa yenilendi.")
+        db = module(i, "games").db
+        funds = balance(db, i.guild_id, i.user.id)[0]
+        self.used = True
+        await i.response.edit_message(**menu(stake, kind, funds), attachments=[])
 
     async def choose(self, i, kind, pick):
         if self.used:
             raise Denied("Bu seçim işlendi. /casino ile tekrar aç.")
         db = module(i, "games").db
         if not pick and kind != "blackjack":
-            self.used = True
-            await i.response.edit_message(**menu(self.stake, kind))
+            await self.navigate(i, kind, self.stake)
             return
         turn = play(
             db,
@@ -94,19 +143,20 @@ class Table(View):
             token=self.token,
         )
         self.used = True
-        await show(i, turn)
+        await show(i, turn, db, pick)
 
 
-def menu(stake, kind):
+def menu(stake, kind, funds):
     text = {
         None: "Bir masa seç.",
+        "blackjack": "21’i geçmeden masayı yen. El başlatınca bahis düşer.",
         "zar": "Görünen üç yüzün toplamı tek mi çift mi? · 2×",
         "para": "Yazı (1 TL) veya tura (portre) · 2×",
         "rulet": "Kırmızı, siyah veya 18 sayı · 2×\n12 sayı · 3×  •  Yeşil (0) veya tek sayı · 36×",
     }
     card = discord.Embed(
         title=GAMES.get(kind, "🎰 Casino"),
-        description=f"**{stake} Basri Coin**\n{text[kind]}",
+        description=f"Bahis **{stake} BC** · Bakiye **{funds} Basri Coin**\n{text[kind]}",
         color=0x19B58C,
     )
     card.set_footer(
@@ -115,7 +165,7 @@ def menu(stake, kind):
     return {"embed": card, "view": Table(stake, kind)}
 
 
-async def show(i, turn):
+async def show(i, turn, db, pick):
     await i.response.defer(ephemeral=True)
     net = turn.payout - turn.stake if turn.payout is not None else None
     card = discord.Embed(
@@ -127,12 +177,19 @@ async def show(i, turn):
     card.add_field(
         name="Net sonuç", value=f"{net:+} Basri Coin" if net is not None else "Kart al veya dur"
     )
-    view = None
+    funds = balance(db, i.guild_id, i.user.id)[0]
+    card.add_field(name="Bakiye", value=f"{funds} Basri Coin")
     if net is None:
         view = Table(turn.stake, turn.kind, turn.token)
         card.set_footer(
             text="15 dk içinde oyna, aksi halde bahis kaybolur. Devam etmek için /casino"
         )
+
+    else:
+        replay = "" if turn.kind == "blackjack" else pick
+        view = Table(turn.stake, turn.kind, replay=replay, funds=funds)
+        if funds < turn.stake:
+            card.set_footer(text="Bakiye yetersiz. Bahsi azalt veya /günlük ile ödül al.")
 
     async def send(embed, source, name, controls=None):
         with closing(discord.File(source, filename=name)) as file:
@@ -151,7 +208,7 @@ async def show(i, turn):
                 coin = turn.kind == "para"
                 await asyncio.sleep(3.24 if coin else 2.8)
                 suffix = "-final.png" if coin else ".png"
-                await send(card, DICE / (turn.asset + suffix), "result.png")
+                await send(card, DICE / (turn.asset + suffix), "result.png", view)
             else:
                 await send(card, await asyncio.to_thread(animation, turn), "table.gif", view)
             return
@@ -177,10 +234,12 @@ class Casino(commands.Cog):
         self,
         i: discord.Interaction,
         oyun: Literal["zar", "yazı-tura", "blackjack", "rulet"] | None = None,
-        bahis: ac.Range[int, 1, 100000] = 5,
+        bahis: ac.Range[int, 1, 100000] | None = None,
         tahmin: str | None = None,
     ):
         db = module(i, "games").db
+        if bahis is None:
+            bahis = 5
         kind = "para" if oyun == "yazı-tura" else oyun
         if tahmin and kind not in ("zar", "para"):
             raise Denied("Tahmin için zar veya yazı-tura seç.")
@@ -190,9 +249,11 @@ class Casino(commands.Cog):
         if not turn and (kind == "blackjack" or tahmin):
             turn = play(db, i.guild_id, i.user.id, kind, tahmin or "", stake=bahis)
         if turn:
-            await show(i, turn)
+            await show(i, turn, db, tahmin or "")
         else:
-            await i.response.send_message(**menu(bahis, kind), ephemeral=True)
+            await i.response.send_message(
+                **menu(bahis, kind, balance(db, i.guild_id, i.user.id)[0]), ephemeral=True
+            )
 
     @casino.autocomplete("tahmin")
     async def predictions(self, i: discord.Interaction, current: str):
