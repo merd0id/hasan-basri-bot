@@ -10,7 +10,7 @@ import pytest
 from core.audit import ROUTES, SettingsView, audit_event, destination
 from core.bot import create_bot
 from core.help_content import GUIDE, TOPICS
-from core.help_panel import HelpView, summary, visible_topics
+from core.help_panel import HelpView, option_lines, summary, visible_topics
 from core.presentation import CATEGORY, ICONS
 from database.store import Store
 
@@ -53,7 +53,13 @@ def test_help(context):
         script = Path("services/site/site.js").read_text(encoding="utf8")
         catalog = json.loads(script.split("const guide = ")[1].split(";\n// catalog:end")[0])
         assert catalog == [
-            [n, topic, summary(bot.tree.get_command(n)), *GUIDE[n]]
+            [
+                n,
+                topic,
+                summary(bot.tree.get_command(n)),
+                *GUIDE[n],
+                [option_lines(opt) for opt in bot.tree.get_command(n).to_dict(bot.tree)["options"]],
+            ]
             for topic, names in TOPICS.items()
             for n in names
         ], "Web rehberini python -m tools.render_guide ile güncelle."
@@ -73,6 +79,17 @@ def test_help(context):
         await view.show(context, None, query="renk al")
         assert list(view.topics.values()) == [["renk"]]
         await view.home.callback(context)
+        first = view.topic
+        await view.forward.callback(context)
+        assert view.topic != first
+        await view.previous.callback(context)
+        assert view.topic == first
+        await view.show(context, first, TOPICS[first][0])
+        await view.forward.callback(context)
+        assert view.current == TOPICS[first][1]
+        await view.back.callback(context)
+        assert view.current is None
+        context.response.reset_mock()
         names = [n for group in TOPICS.values() for n in group]
         assert sorted(names) == sorted(GUIDE) == sorted(CATEGORY)
         for topic, entries in TOPICS.items():
@@ -84,6 +101,8 @@ def test_help(context):
                 assert all(len(f.value) <= 1024 for f in card.fields)
                 assert "/" + name in card.fields[0].value
                 for opt in bot.tree.get_command(name).to_dict(bot.tree)["options"]:
+                    assert opt["description"].strip() not in {"", "…"}
+                    assert any(opt["description"] in field.value for field in card.fields)
                     if opt.get("required"):
                         assert opt["name"] + ":" in GUIDE[name][0]
                 for menu in (view.menu, view.commands):
@@ -127,7 +146,7 @@ def test_settings_view(context):
         for kind in ROUTES:
             view = SettingsView(kind)
             assert not view.disable_route.disabled
-            assert len(view.to_components()) == 4
+            assert len(view.to_components()) == 5
             assert await view.interaction_check(context)
 
     asyncio.run(exercise())
@@ -666,3 +685,20 @@ def test_level_promotion_card():
         assert card.size == (800, 320)
         assert card.format == "PNG"
         card.verify()
+
+
+def test_table_back_and_panel_rows(context):
+    from cogs.casino import Table
+    from cogs.hub import Panel
+
+    async def exercise():
+        assert len(Panel().to_components()) <= 5
+        for game in ("zar", "para", "rulet"):
+            context.response = AsyncMock()
+            table = Table(42, game)
+            await table.children[-1].callback(context)
+            home = context.response.edit_message.await_args.kwargs["view"]
+            assert table.used and home.stake == 42 and len(home.children) == 4
+        assert len(Table(42, "blackjack").children) == 2
+
+    asyncio.run(exercise())

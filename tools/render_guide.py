@@ -6,7 +6,7 @@ from pathlib import Path
 
 from core.bot import create_bot
 from core.help_content import GUIDE, TOPICS
-from core.help_panel import summary
+from core.help_panel import option_lines, summary
 from database.store import Store
 from services.cards import profile_card, wallet_card
 
@@ -18,7 +18,13 @@ async def main():
     bot = create_bot(store, {1})
     await bot.load_modules()
     entries = [
-        [name, topic, summary(bot.tree.get_command(name)), *GUIDE[name]]
+        [
+            name,
+            topic,
+            summary(bot.tree.get_command(name)),
+            *GUIDE[name],
+            [option_lines(opt) for opt in bot.tree.get_command(name).to_dict(bot.tree)["options"]],
+        ]
         for topic, names in TOPICS.items()
         for name in names
     ]

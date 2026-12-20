@@ -260,13 +260,13 @@ class SetupWizard(View):
         module(i, "registration")
         return i.guild_id == self.gid
 
-    @discord.ui.button(label="Otomatik rol")
+    @discord.ui.button(emoji="🏷️", label="Otomatik rol")
     async def toggle(self, i, button):
         self.auto = not self.auto
         self.label()
         await i.response.edit_message(view=self)
 
-    @discord.ui.button(label="Kur / Onar", style=discord.ButtonStyle.success)
+    @discord.ui.button(emoji="🛠️", label="Kur / Onar", style=discord.ButtonStyle.success)
     async def run(self, i, button):
         await i.response.defer(ephemeral=True)
         g = i.guild
@@ -293,7 +293,9 @@ class SetupWizard(View):
 
 
 class PublishView(View):
-    @discord.ui.button(label="Kayıt panelini yayımla", style=discord.ButtonStyle.primary)
+    @discord.ui.button(
+        emoji="📣", label="Kayıt panelini yayımla", style=discord.ButtonStyle.primary
+    )
     async def publish(self, i, button):
         g, _, _ = access(i, True)
         module(i, "registration")

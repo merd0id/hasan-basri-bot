@@ -318,7 +318,7 @@ class ColorPicker(View):
             except discord.HTTPException:
                 pass
 
-    @discord.ui.button(label="Uygula", style=discord.ButtonStyle.success, row=2)
+    @discord.ui.button(emoji="✅", label="Uygula", style=discord.ButtonStyle.success, row=2)
     async def apply(self, i, button):
         choice = self.pending
         if not choice:
@@ -346,7 +346,7 @@ class ColorPicker(View):
         if previous != choice:
             await color_log(i, i.user.id, choice, "Renk tercihi değişti", previous)
 
-    @discord.ui.button(label="Favoriye ekle", row=2)
+    @discord.ui.button(emoji="🌟", label="Favoriye ekle", row=2)
     async def favorite(self, i, button):
         key = f"favorite_colors:{i.user.id}"
         store = i.client.store
@@ -365,7 +365,7 @@ class ColorPicker(View):
         await i.response.defer()
         await self.render(i)
 
-    @discord.ui.button(label="Favoriler", row=1)
+    @discord.ui.button(emoji="⭐", label="Favoriler", row=1)
     async def favorite_list(self, i, button):
         self.page = 0
         self.favorites = not self.favorites
@@ -373,7 +373,7 @@ class ColorPicker(View):
         await i.response.defer()
         await self.render(i)
 
-    @discord.ui.button(label="Sonraki →", row=1)
+    @discord.ui.button(emoji="▶️", label="Sonraki →", row=1)
     async def switch(self, i, button):
         if not policy_allows(i, "renk"):
             raise Denied("Renk seçimi iznin değişti.")

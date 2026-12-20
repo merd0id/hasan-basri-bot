@@ -75,7 +75,9 @@ def parameter_text(option):
     label = {
         3: "Metin",
         4: "Tam sayı",
-        5: "True açar, False kapatır",
+        5: "Evet (True) veya hayır (False)",
+        10: "Sayı",
+        11: "Dosya",
         6: "Üye",
         7: "Kanal",
         8: "Rol",
@@ -88,6 +90,17 @@ def parameter_text(option):
             if unit == "length":
                 label += " karakter"
     return label
+
+
+def option_lines(option):
+    """Discord ve web rehberinde aynı seçenek bilgisini kullan."""
+    icon = {3: "✏️", 4: "🔢", 5: "🔘", 6: "👤", 7: "#️⃣", 8: "🏷️", 10: "🔢", 11: "📎"}.get(
+        option["type"], "🔹"
+    )
+    if option.get("choices"):
+        icon = "📋"
+    kind = "Zorunlu" if option.get("required") else "İsteğe bağlı"
+    return [f"{icon} {option['name']} • {kind}", option["description"], parameter_text(option)]
 
 
 def normalize(text):
@@ -109,10 +122,17 @@ def search(topics, tree, query):
                 name == "renk" and term in {"renk", "renkal", "isimrengi", "renkdegistir"}
             ):
                 return {topic: [name]}
-            if any(term in normalize(t) for t in (name, topic, summary(tree.get_command(name)))):
+            command = tree.get_command(name)
+            texts = [name, topic, summary(command), *GUIDE[name]]
+            for option in command.to_dict(tree)["options"]:
+                texts.extend(option_lines(option))
+            if any(term in normalize(t) for t in texts):
                 found.append(name)
         if found:
             matches[topic] = found
+    # Tam komut adı gizliyse benzer parametrelerle ilgisiz sonuç açma.
+    if any(term == normalize(name) for name in GUIDE):
+        return {}
     return matches
 
 
@@ -200,17 +220,22 @@ class HelpView(discord.ui.View):
             )
             args, tip = GUIDE[name]
             embed.add_field(
-                name="Örnek kullanım", value=f"`/{name} {args}`".replace(" `", "`"), inline=False
+                name="⚡ Örnek kullanım", value=f"`/{name} {args}`".replace(" `", "`"), inline=False
             )
             options = cmd.to_dict(tree).get("options", [])
             for opt in options:
-                kind = "Zorunlu" if opt.get("required") else "İsteğe bağlı"
-                hint = opt.get("description", "")
-                detail = parameter_text(opt)
-                if hint and hint != "…":
-                    detail += "\n" + hint
-                embed.add_field(name=f"{opt['name']} • {kind}", value=detail, inline=False)
+                label, hint, detail = option_lines(opt)
+                embed.add_field(name=label, value=f"{hint}\n› {detail}", inline=False)
+            if not options:
+                embed.add_field(
+                    name="⚡ Hızlı kullanım", value="Ek bilgi girmeden çalıştır.", inline=False
+                )
             embed.add_field(name="💡 İpucu", value=tip, inline=False)
+        self.current = name
+        pages = entries if name else list(self.topics)
+        index = pages.index(name or self.topic)
+        self.previous.disabled = index == 0
+        self.forward.disabled = index == len(pages) - 1
         self.back.disabled = not name
         self.home.disabled = not self.query and not name and self.topic == next(iter(self.topics))
         count = sum(map(len, self.topics.values()))
@@ -221,7 +246,8 @@ class HelpView(discord.ui.View):
         )
         if self.query:
             trail = f"Arama • {self.query}  /  {trail}"
-        embed.set_author(name=trail)
+        unit = "Komut" if name else "Konu"
+        embed.set_author(name=f"{trail}   •   {unit} {index + 1}/{len(pages)}")
         return embed.set_footer(
             text="Sadece sana görünür • 5 dakika işlem yapmazsan /yardım ile yeniden aç"
         )
@@ -244,6 +270,23 @@ class HelpView(discord.ui.View):
     async def find(self, i, button):
         """Arama formunu aç."""
         await i.response.send_modal(SearchForm(self))
+
+    async def move(self, i, step):
+        pages = self.topics[self.topic] if self.current else list(self.topics)
+        index = pages.index(self.current or self.topic) + step
+        if not 0 <= index < len(pages):
+            return await self.show(i, self.topic, self.current)
+        if self.current:
+            return await self.show(i, self.topic, pages[index])
+        await self.show(i, pages[index])
+
+    @discord.ui.button(label="Önceki", emoji="◀️", row=2)
+    async def previous(self, i, button):
+        await self.move(i, -1)
+
+    @discord.ui.button(label="Sonraki", emoji="▶️", row=2)
+    async def forward(self, i, button):
+        await self.move(i, 1)
 
     @discord.ui.button(label="Liste", emoji="↩️", row=2)
     async def back(self, i, button):

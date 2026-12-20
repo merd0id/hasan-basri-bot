@@ -378,6 +378,8 @@ def dashboard(bot, guild, kind=None):
     )
     if kind:
         icon, label, _, hint = ROUTES[kind]
+        panel.title = f"{icon}  {label}  ·  {list(ROUTES).index(kind) + 1}/{len(ROUTES)}"
+        panel.description = f"{lines[kind]}\n\n{panel.description}"
         if kind in ("member", "invite"):
             if not getattr(getattr(bot, "intents", None), "members", False):
                 hint += "\n⚠️ Üye olayları kapalı. Server Members Intent ve ENABLE_EVENTS ayarlarını kontrol et."
@@ -462,6 +464,10 @@ class SettingsView(discord.ui.View):
             button = discord.ui.Button(label="renk-log oluştur", emoji="🎨", row=3)
             button.callback = self.create_color_log
             self.add_item(button)
+        keys = list(ROUTES)
+        self.previous.disabled = not kind or kind == keys[0]
+        self.forward.disabled = kind == keys[-1]
+        self.overview.disabled = not kind
         self.disable_route.disabled = not kind
         self.test_route.disabled = not kind
 
@@ -568,6 +574,20 @@ class SettingsView(discord.ui.View):
             "bot",
             actor_id=i.user.id,
         )
+
+    @discord.ui.button(label="Önceki", emoji="◀️", row=4)
+    async def previous(self, i, button):
+        keys = list(ROUTES)
+        await self.redraw(i, keys[max(0, keys.index(self.kind) - 1)] if self.kind else None)
+
+    @discord.ui.button(label="Tüm loglar", emoji="📋", row=4)
+    async def overview(self, i, button):
+        await self.redraw(i, None)
+
+    @discord.ui.button(label="Sonraki", emoji="▶️", row=4)
+    async def forward(self, i, button):
+        keys = [None, *ROUTES]
+        await self.redraw(i, keys[min(len(keys) - 1, keys.index(self.kind) + 1)])
 
     async def redraw(self, interaction, kind):
         """Güncel yönlendirmeleri panelde göster."""

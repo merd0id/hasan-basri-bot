@@ -161,7 +161,7 @@ class Leaderboard(discord.ui.View):
         """Bir önceki sıralama sayfasına git."""
         await self.change(i, self.page - 1)
 
-    @discord.ui.button(label="Sıram", style=discord.ButtonStyle.primary)
+    @discord.ui.button(emoji="🏅", label="Sıram", style=discord.ButtonStyle.primary)
     async def personal(self, i, button):
         """Üyenin kendi sırasını göster."""
         if self.mine is not None:

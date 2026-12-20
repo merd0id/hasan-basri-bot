@@ -24,665 +24,1785 @@ const guide = [
     "İlk adımlar",
     "Yetkine uygun komutları ve kullanım örneklerini gösterir.",
     "",
-    "Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir."
+    "Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
+    []
   ],
   [
     "ping",
     "İlk adımlar",
     "Discord bağlantısının gecikmesini gösterir.",
     "",
-    "Yanıt gecikiyorsa ilk kontrolü bununla yap."
+    "Yanıt gecikiyorsa ilk kontrolü bununla yap.",
+    []
   ],
   [
     "botbilgi",
     "İlk adımlar",
     "Sürümü ve çalışma süresini gösterir.",
     "[düzenle]",
-    "Tek sunucuda kurucu, Profili düzenle ile durumu, durum metnini ve açıklamayı değiştirebilir."
+    "Tek sunucuda kurucu, Profili düzenle ile durumu, durum metnini ve açıklamayı değiştirebilir.",
+    [
+      [
+        "🔘 düzenle • İsteğe bağlı",
+        "Sunucu sahibi için bot profili düzenleyicisini açar.",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "sunucubilgi",
     "İlk adımlar",
     "Üye ve kanal sayısını gösterir.",
     "",
-    "Aktif üye sayacındaki toplam, botları da içerir."
+    "Aktif üye sayacındaki toplam, botları da içerir.",
+    []
   ],
   [
     "kullanıcıbilgi",
     "İlk adımlar",
     "Profil kartını, avatarı ve sunucudaki ilerlemeyi gösterir.",
     "üye:@Deniz",
-    "Profilde Aktivite, Rozetler, Sezon ve Ekonomi sekmelerini kullan. /kart ile animasyonu aç."
+    "Profilde Aktivite, Rozetler, Sezon ve Ekonomi sekmelerini kullan. /kart ile animasyonu aç.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "Boş bırakırsan kendi profilin açılır",
+        "Üye"
+      ]
+    ]
   ],
   [
     "topluluk",
     "Sohbet ve etkinlik",
     "Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.",
     "işlem:öneri metin:Oyun gecesi yapalım",
-    "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir."
+    "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.",
+    [
+      [
+        "📋 işlem • Zorunlu",
+        "Topluluk işlemi",
+        "öneri, yıldız, kaldır, pano, katılım"
+      ],
+      [
+        "✏️ metin • İsteğe bağlı",
+        "Önerinin içeriği",
+        "Metin • 3–900 karakter"
+      ],
+      [
+        "✏️ mesaj • İsteğe bağlı",
+        "Bu kanaldaki mesaj kimliği",
+        "Metin"
+      ]
+    ]
   ],
   [
     "hatırlat",
     "Sohbet ve etkinlik",
     "Özel mesajla hatırlatıcı kur, listele veya iptal et.",
     "işlem:kur dakika:30 mesaj:Etkinlik",
-    "DM açık olmalı. Liste ile numarayı bul, iptal ile sil."
+    "DM açık olmalı. Liste ile numarayı bul, iptal ile sil.",
+    [
+      [
+        "📋 işlem • Zorunlu",
+        "Yapılacak işlem",
+        "kur, liste, iptal"
+      ],
+      [
+        "🔢 dakika • İsteğe bağlı",
+        "1 dakika ile 30 gün arası",
+        "Tam sayı • 1–43200"
+      ],
+      [
+        "✏️ mesaj • İsteğe bağlı",
+        "Özel mesajla gönderilecek metin",
+        "Metin • 1–240 karakter"
+      ],
+      [
+        "🔢 numara • İsteğe bağlı",
+        "Listeden hatırlatıcı numarası",
+        "Tam sayı • 1–9007199254740991"
+      ]
+    ]
   ],
   [
     "afk",
     "Sohbet ve etkinlik",
     "Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.",
     "sebep:Moladayım",
-    "Döndüğünde /afk komutunu sebep girmeden çalıştır."
+    "Döndüğünde /afk komutunu sebep girmeden çalıştır.",
+    [
+      [
+        "✏️ sebep • İsteğe bağlı",
+        "Diğer üyelere gösterilecek durum",
+        "Metin • 1–100 karakter"
+      ]
+    ]
   ],
   [
     "oyuncuara",
     "Sohbet ve etkinlik",
     "30 dakika boyunca katılım düğmeli ekip ilanı açar.",
     "oyun:Valorant kişi:5",
-    "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir."
+    "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
+    [
+      [
+        "✏️ oyun • Zorunlu",
+        "Oyun adı",
+        "Metin • 1–60 karakter"
+      ],
+      [
+        "🔢 kişi • Zorunlu",
+        "Sen dahil toplam oyuncu sayısı",
+        "Tam sayı • 2–25"
+      ],
+      [
+        "✏️ mod • İsteğe bağlı",
+        "Oyun modu, lig veya tercih edilen rütbe",
+        "Metin • 1–60 karakter"
+      ]
+    ]
   ],
   [
     "oylama",
     "Sohbet ve etkinlik",
     "İki seçenekli bir saatlik oylama başlatır.",
     "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00",
-    "İki seçeneğe de aynı saat dilimini uygula."
+    "İki seçeneğe de aynı saat dilimini uygula.",
+    [
+      [
+        "✏️ soru • Zorunlu",
+        "Oylama konusu",
+        "Metin • 1–150 karakter"
+      ],
+      [
+        "✏️ birinci • Zorunlu",
+        "İlk seçenek",
+        "Metin • 1–55 karakter"
+      ],
+      [
+        "✏️ ikinci • Zorunlu",
+        "İkinci seçenek",
+        "Metin • 1–55 karakter"
+      ]
+    ]
   ],
   [
     "etkinlik",
     "Sohbet ve etkinlik",
     "Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur.",
     "başlık:Oyun gecesi dakika:60",
-    "Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et."
+    "Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.",
+    [
+      [
+        "✏️ başlık • Zorunlu",
+        "Etkinlik adı",
+        "Metin • 1–80 karakter"
+      ],
+      [
+        "🔢 dakika • Zorunlu",
+        "Kaç dakika sonra başlayacak?",
+        "Tam sayı • 1–43200"
+      ]
+    ]
   ],
   [
     "kayıt",
     "Üyelik başvuruları",
     "Üyeliğe başvur veya başvuru durumunu takip et.",
     "",
-    "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç."
+    "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç.",
+    []
   ],
   [
     "kayıtlar",
     "Üyelik başvuruları",
     "Yetkili kayıt masasını aç ve bekleyen başvuruları incele.",
     "",
-    "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et."
+    "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et.",
+    []
   ],
   [
     "onayla",
     "Üyelik başvuruları",
     "Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.",
     "üye:@Deniz",
-    "Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir."
+    "Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Onaylanacak üye",
+        "Üye"
+      ]
+    ]
   ],
   [
     "kayıtraporu",
     "Üyelik başvuruları",
     "Onaylanan kayıtları yetkiliye göre sıralar veya üye geçmişini gösterir.",
     "üye:@Deniz",
-    "Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak."
+    "Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "İşlem yapılacak sunucu üyesi",
+        "Üye"
+      ]
+    ]
   ],
   [
     "webpanel",
     "Sunucu ayarları",
     "Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.",
     "",
-    "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma."
+    "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
+    [
+      [
+        "🔘 yerel • İsteğe bağlı",
+        "SSH tüneli için yerel giriş kodu oluştur",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "komutayar",
     "Sunucu ayarları",
     "Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır.",
     "komut:casino işlem:ayarla kanal:#oyun",
-    "Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır."
+    "Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de gerekir. Sıfırla ile kaldır.",
+    [
+      [
+        "✏️ komut • Zorunlu",
+        "Komut adı",
+        "Metin • 1–40 karakter"
+      ],
+      [
+        "📋 işlem • Zorunlu",
+        "Göster, değiştir veya kaldır",
+        "göster, ayarla, sıfırla"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Gerekli ek rol",
+        "Rol"
+      ],
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "İzin verilen metin kanalı",
+        "Kanal"
+      ]
+    ]
   ],
   [
     "kurulum",
     "Sunucu ayarları",
     "Sunucu sahibi moderatör ve onaylı üye rollerini belirler.",
     "moderatör:@Moderatör üye:@Üye",
-    "Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Kayıtsız olarak düzenle."
+    "Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Kayıtsız olarak düzenle.",
+    [
+      [
+        "🏷️ moderatör • Zorunlu",
+        "Moderasyon komutlarını kullanacak rol",
+        "Rol"
+      ],
+      [
+        "🏷️ üye • Zorunlu",
+        "Onaylanan kişilere verilecek rol",
+        "Rol"
+      ]
+    ]
   ],
   [
     "ayarlar",
     "Sunucu ayarları",
     "Sunucu sahibi bot ayarlarını görüntüler veya değiştirir.",
     "kayıt_kanalı:#özel-log koruma:True",
-    "Önce boş çalıştırarak ayarları gör. İşlem kayıtları için yalnızca yetkililerin okuyabildiği bir kanal seç."
+    "Önce boş çalıştırarak ayarları gör. İşlem kayıtları için yalnızca yetkililerin okuyabildiği bir kanal seç.",
+    [
+      [
+        "#️⃣ kayıt_kanalı • İsteğe bağlı",
+        "Özel hedefi olmayan olaylar için ortak kanal",
+        "Kanal"
+      ],
+      [
+        "🔘 koruma • İsteğe bağlı",
+        "Spam ve reklam mesajlarını otomatik sil",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "#️⃣ oda_girişi • İsteğe bağlı",
+        "Özel oda oluşturmak için girilecek ses kanalı",
+        "Kanal"
+      ],
+      [
+        "🔘 kayıt_kapat • İsteğe bağlı",
+        "Tüm kayıt hedeflerini kaldır",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "panel",
     "Sunucu ayarları",
     "Sunucu sahibi sistemleri ve ek özellikleri yönetir.",
     "",
-    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Ek özellik anahtarları temel komutları kapatmaz."
+    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Ek özellik anahtarları temel komutları kapatmaz.",
+    [
+      [
+        "🔘 denetim • İsteğe bağlı",
+        "Rol sırasını, izinleri ve log hedeflerini denetle",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "karşılama",
     "Kayıt kurulumu",
     "Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat.",
     "kanal:#giriş dm:True",
-    "Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır."
+    "Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.",
+    [
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Üyelerin göreceği giriş kanalı",
+        "Kanal"
+      ],
+      [
+        "✏️ mesaj • İsteğe bağlı",
+        "Şablon • {üye} ve {sunucu}",
+        "Metin • 1–300 karakter"
+      ],
+      [
+        "🔘 dm • İsteğe bağlı",
+        "Ayrıca özel mesaj gönder",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "kayıtkur",
     "Kayıt kurulumu",
     "Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar.",
     "",
-    "Parametresiz aç, rolleri ve kanal izinlerini incele. Yeni gelenlere Kayıtsız seçeneğini ayarla, Kur / Onar ile uygula ve paneli yayımla. Elle kurulum için /kurulum sonrası dört kanal ve iki rol seç."
+    "Parametresiz aç, rolleri ve kanal izinlerini incele. Yeni gelenlere Kayıtsız seçeneğini ayarla, Kur / Onar ile uygula ve paneli yayımla. Elle kurulum için /kurulum sonrası dört kanal ve iki rol seç.",
+    [
+      [
+        "#️⃣ başvuru • İsteğe bağlı",
+        "Panelin görüneceği kanal",
+        "Kanal"
+      ],
+      [
+        "#️⃣ inceleme • İsteğe bağlı",
+        "Yetkililere özel başvuru kanalı",
+        "Kanal"
+      ],
+      [
+        "#️⃣ sonuç • İsteğe bağlı",
+        "Yetkililere özel sonuçlar",
+        "Kanal"
+      ],
+      [
+        "#️⃣ kurallar • İsteğe bağlı",
+        "Sunucu kuralları",
+        "Kanal"
+      ],
+      [
+        "🏷️ yetkili • İsteğe bağlı",
+        "Moderatör altında kayıt yetkilisi",
+        "Rol"
+      ],
+      [
+        "🏷️ kayıtsız • İsteğe bağlı",
+        "Üye rolünün altında geçici rol",
+        "Rol"
+      ],
+      [
+        "✏️ karşılama • İsteğe bağlı",
+        "Kayıt paneli giriş metni",
+        "Metin • 1–500 karakter"
+      ]
+    ]
   ],
   [
     "kayıtpaneli",
     "Kayıt kurulumu",
     "Kurucu, kayıt panelini önizler veya kayıt kanalında yayımlar.",
     "yayımla:True",
-    "Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Kayıtsız hesabıyla /kayıt akışını dene."
+    "Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Kayıtsız hesabıyla /kayıt akışını dene.",
+    [
+      [
+        "🔘 yayımla • İsteğe bağlı",
+        "Mevcut paneli güncelle veya silindiyse tekrar oluştur.",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "uyar",
     "Uyarı ve kısıtlama",
     "Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.",
     "üye:@Deniz sebep:Tekrarlanan reklam",
-    "Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et."
+    "Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Uyarılacak üye",
+        "Üye"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "İşlemin gerekçesi (en fazla 180 karakter)",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "uyarısil",
     "Uyarı ve kısıtlama",
     "Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder.",
     "işlem:42",
-    "Örnekteki sayıyı ilgili uyarının işlem numarasıyla değiştir. Üye kimliği kullanma."
+    "Örnekteki sayıyı ilgili uyarının işlem numarasıyla değiştir. Üye kimliği kullanma.",
+    [
+      [
+        "🔢 işlem • Zorunlu",
+        "Uyarının işlem numarası",
+        "Tam sayı • en az 1"
+      ]
+    ]
   ],
   [
     "sustur",
     "Uyarı ve kısıtlama",
     "Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.",
     "üye:@Deniz dakika:15 sebep:Sohbette taşkınlık",
-    "Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et."
+    "Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "İletişimi kısıtlanacak üye",
+        "Üye"
+      ],
+      [
+        "🔢 dakika • Zorunlu",
+        "1–1440 dakika veya tekrarlı içerik ihlalinde 10080",
+        "Tam sayı • 1–10080"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "İşlemin gerekçesi (en fazla 180 karakter)",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "susturmakaldır",
     "Uyarı ve kısıtlama",
     "Üyenin iletişim kısıtlamasını kaldırır.",
     "üye:@Deniz sebep:İtiraz kabul edildi",
-    "Erken kaldırma gerekçesini kayda geçir."
+    "Erken kaldırma gerekçesini kayda geçir.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Kısıtlaması kaldırılacak üye",
+        "Üye"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "İşlemin gerekçesi",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "at",
     "Üyelik yaptırımları",
     "Üyeyi sunucudan çıkarır.",
     "üye:@Deniz sebep:Tekrarlanan kural ihlali",
-    "Üye geçerli bir davetle geri dönebilir. İşlemden önce hedefi doğrula."
+    "Üye geçerli bir davetle geri dönebilir. İşlemden önce hedefi doğrula.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Sunucudan çıkarılacak üye",
+        "Üye"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "İşlemin gerekçesi (en fazla 180 karakter)",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "yasakla",
     "Üyelik yaptırımları",
     "Üyeyi mesajlarını silmeden yasaklar.",
     "üye:@Deniz sebep:Israrlı spam",
-    "Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır."
+    "Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Yasaklanacak üye",
+        "Üye"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "İşlemin gerekçesi (en fazla 180 karakter)",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "yasakkaldır",
     "Üyelik yaptırımları",
     "Sunucu sahibi bir kullanıcının yasağını kaldırır.",
     "üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi",
-    "Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez."
+    "Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez.",
+    [
+      [
+        "✏️ üye_kimliği • Zorunlu",
+        "Yasaklanan kişinin sayısal kimliği",
+        "Metin • 16–19 karakter"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "İşlemin gerekçesi",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "isimdeğiştir",
     "Moderasyon kayıtları",
     "Üyenin bu sunucudaki takma adını onayla değiştir.",
     "üye:@Deniz isim:Deniz sebep:Üye talebi",
-    "Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izni gerekir."
+    "Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izni gerekir.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Hedef üye",
+        "Üye"
+      ],
+      [
+        "✏️ isim • Zorunlu",
+        "Yeni takma ad",
+        "Metin • 1–32 karakter"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "Denetim kaydı gerekçesi",
+        "Metin • 1–150 karakter"
+      ]
+    ]
   ],
   [
     "geçmiş",
     "Moderasyon kayıtları",
     "Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir.",
     "üye_kimliği:123456789012345678",
-    "Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan."
+    "Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan.",
+    [
+      [
+        "✏️ üye_kimliği • İsteğe bağlı",
+        "Geçmişi gösterilecek kişinin Discord kullanıcı kimliği",
+        "Metin"
+      ]
+    ]
   ],
   [
     "sicil",
     "Moderasyon kayıtları",
     "Üye için son sekiz işlem ve gerekçelerini gösterir.",
     "üye:@Deniz",
-    "İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz."
+    "İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "İşlemleri görüntülenecek üye",
+        "Üye"
+      ],
+      [
+        "🔢 vaka • İsteğe bağlı",
+        "İçerik incelemesi numarası",
+        "Tam sayı • en az 1"
+      ],
+      [
+        "📋 karar • İsteğe bağlı",
+        "Sicil kararı, ayrıca ceza uygulamaz",
+        "doğrula, iptal, itirazı-reddet"
+      ]
+    ]
   ],
   [
     "notekle",
     "Moderasyon kayıtları",
     "Üyenin siciline sadece yetkililerin görebileceği bir not ekler.",
     "üye:@Deniz not:İtiraz incelendi",
-    "Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri ekleme."
+    "Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri ekleme.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Hakkında not yazılacak üye",
+        "Üye"
+      ],
+      [
+        "✏️ not • Zorunlu",
+        "Yetkili notu",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "cezalar",
     "Moderasyon kayıtları",
     "Bot kayıtlarına göre devam eden son 20 cezayı gösterir.",
     "",
-    "Tek bir üyenin geçmişi için /sicil kullan."
+    "Tek bir üyenin geçmişi için /sicil kullan.",
+    []
   ],
   [
     "kilitle",
     "Kanal yönetimi",
     "Bu kanalda herkes rolünün mesaj gönderme iznini kapatır.",
     "",
-    "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir."
+    "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir.",
+    []
   ],
   [
     "kilitaç",
     "Kanal yönetimi",
     "Botun değiştirdiği mesaj iznini eski durumuna döndürür.",
     "",
-    "Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini kontrol et."
+    "Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini kontrol et.",
+    []
   ],
   [
     "yavaşmod",
     "Kanal yönetimi",
     "Metin kanalının mesaj aralığını ayarlar.",
     "saniye:10",
-    "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir."
+    "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
+    [
+      [
+        "🔢 saniye • Zorunlu",
+        "Kapatmak için sıfır gir.",
+        "Tam sayı • 0–21600"
+      ]
+    ]
   ],
   [
     "temizle",
     "Kanal yönetimi",
     "Kapsama göre kanal geçmişini önizle ve iki onayla temizle.",
     "",
-    "Kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur."
+    "Kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+    [
+      [
+        "📋 kapsam • İsteğe bağlı",
+        "Son mesajlar, zaman aralığı veya tüm geçmiş",
+        "Son 5 mesaj, Son 10 mesaj, Son yarım saat, Son 1 saat, Son 1 gün, Son 1 hafta, Son 1 ay, Son 3 ay, Son 6 ay, Son 12 ay, Tümünü temizle"
+      ],
+      [
+        "🔢 adet • İsteğe bağlı",
+        "Özel sayı (1–50), kapsam ile birlikte kullanılmaz",
+        "Tam sayı • 1–50"
+      ]
+    ]
   ],
   [
     "baskın",
     "Koruma ve acil durum",
     "Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla.",
     "eşik:10 saniye:30 acil:False",
-    "Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan."
+    "Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
+    [
+      [
+        "🔢 eşik • Zorunlu",
+        "Katılan hesap sayısı",
+        "Tam sayı • 2–100"
+      ],
+      [
+        "🔢 saniye • İsteğe bağlı",
+        "İzlenen süre",
+        "Tam sayı • 5–300"
+      ],
+      [
+        "🔘 acil • İsteğe bağlı",
+        "Eşikte botun acil durumunu aç",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "filtre",
     "Koruma ve acil durum",
     "Sohbet ve yetişkin içerik filtrelerini ayarlar. NSFW denetimi bağımsızdır.",
     "büyükharf:80 emoji:8 bağlantı:True",
-    "Parametresiz /filtre paneli açar. Yetişkin sitelerini engellemek için özel moderasyon kanalını bağla ve Kaldır seç. Görsel ve video taranmaz."
+    "Parametresiz /filtre paneli açar. Yetişkin sitelerini engellemek için özel moderasyon kanalını bağla ve Kaldır seç. Görsel ve video taranmaz.",
+    [
+      [
+        "🔢 büyükharf • İsteğe bağlı",
+        "En az 10 harf içeren mesajlarda büyük harf yüzdesi",
+        "Tam sayı • 0–100"
+      ],
+      [
+        "🔢 emoji • İsteğe bağlı",
+        "Mesaj başına engellenecek emoji sayısı",
+        "Tam sayı • 0–100"
+      ],
+      [
+        "🔘 bağlantı • İsteğe bağlı",
+        "Web bağlantılarını engelle",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🏷️ muaf • İsteğe bağlı",
+        "Sohbet filtrelerinden muaf rol, yetişkin içerik denetimini etkilemez",
+        "Rol"
+      ],
+      [
+        "📋 nsfw • İsteğe bağlı",
+        "Normal kanallarda yetişkin bağlantılarını denetle",
+        "kapalı, izle, kaldır"
+      ],
+      [
+        "✏️ alanlar • İsteğe bağlı",
+        "Ek engelli alan adlarını boşlukla ayır. Sıfırlamak için - gir.",
+        "Metin • 1–400 karakter"
+      ]
+    ]
   ],
   [
     "güvenlik",
     "Koruma ve acil durum",
     "Bir yetkilinin 60 saniyedeki aynı tür işlem sayısı için uyarı sınırı belirler.",
     "tür:kanal limit:3",
-    "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır."
+    "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır.",
+    [
+      [
+        "📋 tür • Zorunlu",
+        "Uygulanacak seçenek",
+        "kanal, rol, emoji, webhook, ban, at, bot"
+      ],
+      [
+        "🔢 limit • Zorunlu",
+        "Üst sınır, sıfır sınırsız",
+        "Tam sayı • 0–100"
+      ]
+    ]
   ],
   [
     "korumaayar",
     "Koruma ve acil durum",
     "Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.",
     "etiket:5 hız:6 tekrar:3 acil:False",
-    "Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle."
+    "Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle.",
+    [
+      [
+        "🔢 etiket • İsteğe bağlı",
+        "Toplu etiket sınırı",
+        "Tam sayı • 1–50"
+      ],
+      [
+        "🔢 hız • İsteğe bağlı",
+        "Sekiz saniyede mesaj sayısı",
+        "Tam sayı • 2–20"
+      ],
+      [
+        "🔢 tekrar • İsteğe bağlı",
+        "Sekiz saniyede aynı mesaj sayısı",
+        "Tam sayı • 2–20"
+      ],
+      [
+        "🔘 acil • İsteğe bağlı",
+        "Yetkili limiti aşılınca botun acil durumunu aç",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🏷️ muaf • İsteğe bağlı",
+        "Yetkili işlem limitinden muaf rol",
+        "Rol"
+      ]
+    ]
   ],
   [
     "acildurum",
     "Koruma ve acil durum",
     "Bot üzerinden yeni üye onayını ve moderatör işlemlerini durdurur veya açar.",
     "etkin:True",
-    "Yeni başvurular ve özel oda açılışları da etkilenir. Durum düzelince /acildurum etkin:False kullan."
+    "Yeni başvurular ve özel oda açılışları da etkilenir. Durum düzelince /acildurum etkin:False kullan.",
+    [
+      [
+        "🔘 etkin • Zorunlu",
+        "Açıkken sadece kurucu üye işlemi yapabilir.",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "puanbilgi",
     "Seviye ve kart",
     "XP kazanma ve seviye kurallarını gösterir.",
     "",
-    "Özgün mesajlarda 45 saniyelik aralığı gözet. Seste en az iki aktif, sağırlaştırılmamış katılımcı gerekir."
+    "Özgün mesajlarda 45 saniyelik aralığı gözet. Seste en az iki aktif, sağırlaştırılmamış katılımcı gerekir.",
+    []
   ],
   [
     "seviye",
     "Seviye ve kart",
     "Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.",
     "üye:@Deniz",
-    "Kendi kartını görmek için üye seçmeden çalıştır."
+    "Kendi kartını görmek için üye seçmeden çalıştır.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "Kartını görmek istediğin üye",
+        "Üye"
+      ]
+    ]
   ],
   [
     "kart",
     "Seviye ve kart",
     "Seviye kartının renk temasını seçer.",
     "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
-    "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör."
+    "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
+    [
+      [
+        "📋 tema • Zorunlu",
+        "Tema seçimi özel renkleri yeniden ayarlar",
+        "gece, orman, okyanus, günbatımı, kutup, lav, galaksi"
+      ],
+      [
+        "🔘 hareketli • İsteğe bağlı",
+        "Profilde hareketli ışık efektini aç veya kapat",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "✏️ unvan • İsteğe bağlı",
+        "Envanterindeki unvanı gir. Otomatiğe dönmek için - kullan.",
+        "Metin • 1–40 karakter"
+      ],
+      [
+        "✏️ xp • İsteğe bağlı",
+        "XP rengi • #FFD580",
+        "Metin"
+      ],
+      [
+        "✏️ çubuk • İsteğe bağlı",
+        "Cam çubuğun dış çerçevesi • #99FFCC",
+        "Metin"
+      ],
+      [
+        "✏️ sıra • İsteğe bağlı",
+        "Sıralama rengi • #FFFFFF",
+        "Metin"
+      ],
+      [
+        "📋 çerçeve • İsteğe bağlı",
+        "Profil kartının kenar süslemesi",
+        "yok, altın, buz, neon"
+      ]
+    ]
   ],
   [
     "grafik",
     "Sıralamalar",
     "Son 7 veya 30 günün XP, mesaj veya ses grafiğini gösterir.",
     "gün:7 ölçüt:XP",
-    "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı."
+    "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.",
+    [
+      [
+        "📋 gün • İsteğe bağlı",
+        "Bugün dahil dönem",
+        "7, 30"
+      ],
+      [
+        "📋 ölçüt • İsteğe bağlı",
+        "Grafikte gösterilecek değer",
+        "XP, mesaj, ses"
+      ],
+      [
+        "🔘 sunucu • İsteğe bağlı",
+        "Kişisel veriler yerine sunucu toplamını göster",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "sıralama",
     "Sıralamalar",
     "Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git.",
     "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
-    "Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç."
+    "Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
+    [
+      [
+        "📋 dönem • İsteğe bağlı",
+        "Takvim dönemi",
+        "Gün, Hafta, Ay, Yıl, Tüm zamanlar"
+      ],
+      [
+        "📋 ölçüt • İsteğe bağlı",
+        "Sıralama türü",
+        "XP, Puanlı mesaj, Ses süresi, Aktif gün"
+      ],
+      [
+        "✏️ tarih • İsteğe bağlı",
+        "Geçmiş bir dönemi seçmek için YYYY-AA-GG",
+        "Metin"
+      ]
+    ]
   ],
   [
     "enler",
     "Sıralamalar",
     "Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir.",
     "dönem:Gün tarih:2026-12-18",
-    "Tarih seçmeden günlük liderlere bakabilirsin."
+    "Tarih seçmeden günlük liderlere bakabilirsin.",
+    [
+      [
+        "📋 dönem • İsteğe bağlı",
+        "Takvim dönemi",
+        "Gün, Hafta, Ay, Yıl, Tüm zamanlar"
+      ],
+      [
+        "✏️ tarih • İsteğe bağlı",
+        "Geçmiş bir dönem için YYYY-AA-GG",
+        "Metin"
+      ]
+    ]
   ],
   [
     "istatistik",
     "Sıralamalar",
     "Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.",
     "",
-    "Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir."
+    "Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir.",
+    []
   ],
   [
     "yılözeti",
     "Sıralamalar",
     "Dört kartta kendi yılını keşfet. Sadece sana görünür.",
     "yıl:2026",
-    "Başka bir yıl için dört basamaklı yıl gir."
+    "Başka bir yıl için dört basamaklı yıl gir.",
+    [
+      [
+        "🔢 yıl • İsteğe bağlı",
+        "Boş bırakırsan bu yılın şu ana kadarki özeti",
+        "Tam sayı • 2000–9998"
+      ]
+    ]
   ],
   [
     "puanayar",
     "Puan ve ödül ayarları",
     "Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır.",
     "kanal:#sohbet etkin:True",
-    "Puan kazanılmasını istemediğin kanallarda False seç."
+    "Puan kazanılmasını istemediğin kanallarda False seç.",
+    [
+      [
+        "#️⃣ kanal • Zorunlu",
+        "Puanlama yapılacak kanal",
+        "Kanal"
+      ],
+      [
+        "🔘 etkin • Zorunlu",
+        "Kapalıyken yeni XP verilmez.",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "xpayar",
     "Puan ve ödül ayarları",
     "Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.",
     "puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!",
-    "Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur."
+    "Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.",
+    [
+      [
+        "🔢 puan • İsteğe bağlı",
+        "Mesaj başına XP",
+        "Tam sayı • 1–100"
+      ],
+      [
+        "🏷️ muaf • İsteğe bağlı",
+        "Puan kazanmayacak rol",
+        "Rol"
+      ],
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Seviye duyuru kanalı",
+        "Kanal"
+      ],
+      [
+        "✏️ mesaj • İsteğe bağlı",
+        "Şablon içinde {üye} ve {seviye} kullan",
+        "Metin • 1–300 karakter"
+      ]
+    ]
   ],
   [
     "seviyeödül",
     "Puan ve ödül ayarları",
     "Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır.",
     "rol:@Deneyimli ölçüt:seviye eşik:10",
-    "Sezon için geçen ayın sırasını (1–3), boost için 1 seç. Kaldırmak için 0 gir."
+    "Sezon için geçen ayın sırasını (1–3), boost için 1 seç. Kaldırmak için 0 gir.",
+    [
+      [
+        "🏷️ rol • Zorunlu",
+        "İlgili sunucu rolü",
+        "Rol"
+      ],
+      [
+        "📋 ölçüt • Zorunlu",
+        "Ödülün kazanılma koşulu",
+        "seviye, mesaj, dakika, boost, sezon"
+      ],
+      [
+        "🔢 eşik • Zorunlu",
+        "Ödül için gereken değer, kaldırmak için sıfır",
+        "Tam sayı • 0–1000000"
+      ]
+    ]
   ],
   [
     "otorol",
     "Roller ve isim rengi",
     "Yeni üyelere kozmetik rol ver. Rol vermeden kapat.",
     "rol:@Yeni",
-    "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat."
+    "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat.",
+    [
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Üye rolünün altında yetkisiz bir rol",
+        "Rol"
+      ]
+    ]
   ],
   [
     "rolbilgi",
     "Roller ve isim rengi",
     "Rolün rengini, kimliğini, üye sayısını ve yetkilerini gösterir.",
     "rol:@Mavi",
-    "Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et."
+    "Üyelere açmadan önce rolün yönetim izni taşımadığını kontrol et.",
+    [
+      [
+        "🏷️ rol • Zorunlu",
+        "İlgili sunucu rolü",
+        "Rol"
+      ]
+    ]
   ],
   [
     "roltanımla",
     "Roller ve isim rengi",
     "Kurucu, seçilebilir rolleri düzenler veya rol panelini yayınlar.",
     "rol:@Valorant etkin:True",
-    "Kaldırmak için etkin:False kullan. Panel yayınlamak için yalnızca /roltanımla panel:True yaz."
+    "Kaldırmak için etkin:False kullan. Panel yayınlamak için yalnızca /roltanımla panel:True yaz.",
+    [
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Özel kanal erişimi olmayan kozmetik rol",
+        "Rol"
+      ],
+      [
+        "🔘 etkin • İsteğe bağlı",
+        "Üyeler bu rolü seçebilsin mi?",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔘 panel • İsteğe bağlı",
+        "Yalnızca rol seçim panelini bu kanala gönder",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "renk",
     "Roller ve isim rengi",
     "İsim rengini seç, değiştir veya varsayılana dön.",
     "",
-    "İsim önizlemesini kontrol et, Uygula ile kaydet. Favorilerine renk ekleyebilirsin. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir."
+    "İsim önizlemesini kontrol et, Uygula ile kaydet. Favorilerine renk ekleyebilirsin. Varsayılan ile renk tercihini kaldır. Daha üstteki renkli roller önceliklidir.",
+    []
   ],
   [
     "rol",
     "Roller ve isim rengi",
     "İzin verilen oyun veya topluluk rolünü alır ya da bırakır.",
     "rol:@Valorant",
-    "Aynı rolü tekrar seçerek bırakabilirsin."
+    "Aynı rolü tekrar seçerek bırakabilirsin.",
+    [
+      [
+        "🏷️ rol • Zorunlu",
+        "Almak veya bırakmak istediğin oyun ya da topluluk rolü",
+        "Rol"
+      ]
+    ]
   ],
   [
     "rolyönet",
     "Rol dağıtımı ve tag",
     "Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye.",
     "rol:@Mavi işlem:ver üye:@Deniz",
-    "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula."
+    "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",
+    [
+      [
+        "🏷️ rol • Zorunlu",
+        "İlgili sunucu rolü",
+        "Rol"
+      ],
+      [
+        "📋 işlem • Zorunlu",
+        "Yapılacak işlemi seç",
+        "ver, al, rastgele, toplu"
+      ],
+      [
+        "👤 üye • İsteğe bağlı",
+        "İşlem yapılacak sunucu üyesi",
+        "Üye"
+      ],
+      [
+        "🔢 dakika • İsteğe bağlı",
+        "Şu andan itibaren dakika cinsinden süre",
+        "Tam sayı • 1–43200"
+      ],
+      [
+        "🔢 adet • İsteğe bağlı",
+        "Rastgele seçilecek üye sayısı",
+        "Tam sayı • 1–50"
+      ]
+    ]
   ],
   [
     "tag",
     "Rol dağıtımı ve tag",
     "Kullanıcı adında belirli metin olanlara kozmetik rol verir. Boş göndererek kapat.",
     "metin:HB rol:@HB",
-    "Kullanıcı adındaki metin eşleşir. Discord sunucu etiketi bu ayardan bağımsızdır."
+    "Kullanıcı adındaki metin eşleşir. Discord sunucu etiketi bu ayardan bağımsızdır.",
+    [
+      [
+        "✏️ metin • İsteğe bağlı",
+        "Kullanıcı adında aranacak metin",
+        "Metin • 2–20 karakter"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "İlgili sunucu rolü",
+        "Rol"
+      ]
+    ]
   ],
   [
     "taglılar",
     "Rol dağıtımı ve tag",
     "Tag kullanan üyeleri sayfa halinde listeler.",
     "sayfa:1",
-    "Diğer üyeler için sayfa numarasını artır."
+    "Diğer üyeler için sayfa numarasını artır.",
+    [
+      [
+        "🔢 sayfa • İsteğe bağlı",
+        "Birden başlayan sayfa numarası",
+        "Tam sayı • 1–10000"
+      ]
+    ]
   ],
   [
     "sesyönet",
     "Ses odaları",
     "Ses kanalındaki üyeyi taşı veya bağlantısını kes.",
     "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
-    "Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister."
+    "Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Ses kanalında bulunan üye",
+        "Üye"
+      ],
+      [
+        "📋 işlem • Zorunlu",
+        "Ses işlemi",
+        "taşı, kes"
+      ],
+      [
+        "✏️ sebep • Zorunlu",
+        "Gerekçe",
+        "Metin • 1–150 karakter"
+      ],
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Taşıma hedefi",
+        "Kanal"
+      ]
+    ]
   ],
   [
     "odakur",
     "Ses odaları",
     "Özel oda oluşturma kanalını seçilen kategoriye kurar.",
     "kategori:Oyun Odaları",
-    "Kurulan giriş kanalına katılarak özel odanı oluştur."
+    "Kurulan giriş kanalına katılarak özel odanı oluştur.",
+    [
+      [
+        "#️⃣ kategori • Zorunlu",
+        "Yeni geçici odaların oluşturulacağı kategori",
+        "Kanal"
+      ]
+    ]
   ],
   [
     "oda",
     "Ses odaları",
     "Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.",
     "isim:Takım odası limit:5",
-    "Sahipliği aktarırken devret alanından yeni sahibini seç."
+    "Sahipliği aktarırken devret alanından yeni sahibini seç.",
+    [
+      [
+        "✏️ isim • İsteğe bağlı",
+        "Yeni oda adı",
+        "Metin • 1–70 karakter"
+      ],
+      [
+        "🔢 limit • İsteğe bağlı",
+        "Üst sınır, sıfır sınırsız",
+        "Tam sayı • 0–99"
+      ],
+      [
+        "👤 devret • İsteğe bağlı",
+        "Odanın yeni sahibi",
+        "Üye"
+      ]
+    ]
   ],
   [
     "odadavet",
     "Ses odaları",
     "Kendi özel ses odana onaylı bir üyeyi davet eder.",
     "üye:@Deniz",
-    "Hedef üyenin kayıt onayını kontrol et."
+    "Hedef üyenin kayıt onayını kontrol et.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Odaya girebilecek üye",
+        "Üye"
+      ]
+    ]
   ],
   [
     "odapaneli",
     "Ses odaları",
     "Özel odanda davetleri yönetir ve üye erişimini düzenler.",
     "",
-    "Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle."
+    "Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle.",
+    []
   ],
   [
     "sayaç",
     "Üye sayacı",
     "Otomatik adlandırılacak ses kanalını seç. Kaldır ile güncellemeyi durdur.",
     "kanal:Aktif Üye tür:aktif-toplam",
-    "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç."
+    "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.",
+    [
+      [
+        "#️⃣ kanal • Zorunlu",
+        "Hedef kanal",
+        "Kanal"
+      ],
+      [
+        "📋 tür • Zorunlu",
+        "Uygulanacak seçenek",
+        "üye, ses, boost, bot, tag, rol, çevrimiçi, meşgul, boşta, aktif, aktif-toplam, kaldır"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "İlgili sunucu rolü",
+        "Rol"
+      ]
+    ]
   ],
   [
     "davetayar",
     "Davetler",
     "Davet takibini, hedefini ve üyeye ek bonusu düzenler.",
     "etkin:True hedef:5",
-    "Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et."
+    "Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
+    [
+      [
+        "🔘 etkin • Zorunlu",
+        "Davet hareketlerini izle",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔢 hedef • İsteğe bağlı",
+        "Üye başına hedeflenen davet sayısı",
+        "Tam sayı • 0–100000"
+      ],
+      [
+        "👤 üye • İsteğe bağlı",
+        "İşlem yapılacak sunucu üyesi",
+        "Üye"
+      ],
+      [
+        "🔢 bonus • İsteğe bağlı",
+        "Seçilen üyenin yeni bonus miktarı",
+        "Tam sayı • 0–10000"
+      ]
+    ]
   ],
   [
     "davetödül",
     "Davetler",
     "Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar.",
     "rol:@Davetçi",
-    "Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak."
+    "Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak.",
+    [
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Kozmetik rol. Boş bırakarak kaldır.",
+        "Rol"
+      ]
+    ]
   ],
   [
     "davetler",
     "Davetler",
     "Davet tahminlerini, ayrılanları, hedefi ve sıralamayı gösterir.",
     "",
-    "Eşleşmeler tahminidir. Başka bir üyeyi sorgulamak yetkili erişimi gerektirir."
+    "Eşleşmeler tahminidir. Başka bir üyeyi sorgulamak yetkili erişimi gerektirir.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "İşlem yapılacak sunucu üyesi",
+        "Üye"
+      ],
+      [
+        "🔢 sayfa • İsteğe bağlı",
+        "Davet edilenlerin listesi için sayfa numarası",
+        "Tam sayı • 1–10000"
+      ]
+    ]
   ],
   [
     "doğumgünü",
     "Doğum günleri",
     "Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.",
     "gün:14 ay:5",
-    "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır."
+    "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır.",
+    [
+      [
+        "🔢 gün • İsteğe bağlı",
+        "Herkesin görebileceği gün",
+        "Tam sayı"
+      ],
+      [
+        "🔢 ay • İsteğe bağlı",
+        "Ay numarası",
+        "Tam sayı"
+      ]
+    ]
   ],
   [
     "kutlama",
     "Doğum günleri",
     "Kutlama kanalı ve geçici rol ayarlar. Kanal vermeden kapat.",
     "kanal:#kutlama rol:@Bugün mesaj:İyi ki doğdun {üye}!",
-    "Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır."
+    "Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır.",
+    [
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Hedef kanal",
+        "Kanal"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "İlgili sunucu rolü",
+        "Rol"
+      ],
+      [
+        "✏️ mesaj • İsteğe bağlı",
+        "Üye yerinde {üye} kullan",
+        "Metin • 1–300 karakter"
+      ]
+    ]
   ],
   [
     "takvim",
     "Doğum günleri",
     "Yaklaşan 15 doğum gününü gösterir.",
     "",
-    "Bugünkü liste için /doğumgünü kullan."
+    "Bugünkü liste için /doğumgünü kullan.",
+    []
   ],
   [
     "çekiliş",
     "Çekiliş",
     "Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar.",
     "ödül:Oyun kodu dakika:60 kazanan:2 limit:0",
-    "Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır."
+    "Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.",
+    [
+      [
+        "✏️ ödül • Zorunlu",
+        "Kazananlara verilecek ödül",
+        "Metin • 1–120 karakter"
+      ],
+      [
+        "🔢 dakika • Zorunlu",
+        "Şu andan itibaren dakika cinsinden süre",
+        "Tam sayı • 1–43200"
+      ],
+      [
+        "🔢 kazanan • İsteğe bağlı",
+        "Seçilecek farklı üye sayısı",
+        "Tam sayı • 1–20"
+      ],
+      [
+        "🔢 limit • İsteğe bağlı",
+        "Üst sınır, sıfır sınırsız",
+        "Tam sayı • 0–10000"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "İlgili sunucu rolü",
+        "Rol"
+      ],
+      [
+        "🔢 xp • İsteğe bağlı",
+        "Katılım için gereken en düşük toplam XP",
+        "Tam sayı • 0–10000000"
+      ]
+    ]
   ],
   [
     "çekilişşart",
     "Çekiliş",
     "Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.",
     "kimlik:123456789012345678 tag:HB gün:7",
-    "Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler."
+    "Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.",
+    [
+      [
+        "✏️ kimlik • Zorunlu",
+        "Çekiliş mesaj kimliği",
+        "Metin"
+      ],
+      [
+        "✏️ tag • İsteğe bağlı",
+        "Kullanıcı adında gereken metin",
+        "Metin • 1–20 karakter"
+      ],
+      [
+        "🔢 gün • İsteğe bağlı",
+        "Sunucuda geçirilen gün",
+        "Tam sayı • 0–3650"
+      ],
+      [
+        "🔢 mesaj • İsteğe bağlı",
+        "Puanlı mesaj sayısı",
+        "Tam sayı • 0–1000000"
+      ],
+      [
+        "🔢 ses • İsteğe bağlı",
+        "Puanlı ses dakikası",
+        "Tam sayı • 0–1000000"
+      ]
+    ]
   ],
   [
     "çekilişyönet",
     "Çekiliş",
     "Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir.",
     "işlem:katılanlar kimlik:123456789012345678",
-    "Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır."
+    "Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.",
+    [
+      [
+        "📋 işlem • Zorunlu",
+        "Yapılacak işlemi seç",
+        "liste, katılanlar, bitir, iptal, düzenle, yeniden"
+      ],
+      [
+        "✏️ kimlik • İsteğe bağlı",
+        "Çekiliş mesajının kimliği",
+        "Metin"
+      ],
+      [
+        "🔢 sayfa • İsteğe bağlı",
+        "Birden başlayan sayfa numarası",
+        "Tam sayı • 1–5000"
+      ],
+      [
+        "🔢 dakika • İsteğe bağlı",
+        "Şu andan itibaren dakika cinsinden süre",
+        "Tam sayı • 1–43200"
+      ],
+      [
+        "✏️ ödül • İsteğe bağlı",
+        "Kazananlara verilecek ödül",
+        "Metin • 1–120 karakter"
+      ],
+      [
+        "🔢 xp • İsteğe bağlı",
+        "Yeni XP şartı. Önceki katılımlar korunur.",
+        "Tam sayı • 0–10000000"
+      ],
+      [
+        "🏷️ şart • İsteğe bağlı",
+        "Sonraki katılımlar için yeni rol şartı",
+        "Rol"
+      ],
+      [
+        "🔘 kaldır • İsteğe bağlı",
+        "Rol şartını kaldır",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "destekkur",
     "Destek kurulumu",
     "Bu kanala destek paneli kurar. Süre bitiminde talep kanalı silinir.",
     "saat:48 kategoriler:Teknik destek,Öneri",
-    "Paneli hedef metin kanalında kur. 1–20 kategoriyi virgülle ayır. Varsayılan süre 48 saattir. Süre dolunca mesajlar da silinir."
+    "Paneli hedef metin kanalında kur. 1–20 kategoriyi virgülle ayır. Varsayılan süre 48 saattir. Süre dolunca mesajlar da silinir.",
+    [
+      [
+        "🔢 saat • İsteğe bağlı",
+        "Talep kanalının otomatik silinmesine kadar geçecek saat",
+        "Tam sayı • 1–720"
+      ],
+      [
+        "✏️ kategoriler • İsteğe bağlı",
+        "Virgülle ayrılmış kategori adları",
+        "Metin • 1–800 karakter"
+      ],
+      [
+        "✏️ mesaj • İsteğe bağlı",
+        "Panel üst metni",
+        "Metin • 1–400 karakter"
+      ]
+    ]
   ],
   [
     "destekrol",
     "Destek kurulumu",
     "Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır.",
     "kategori:Teknik destek rol:@Teknik",
-    "Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı."
+    "Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı.",
+    [
+      [
+        "✏️ kategori • Zorunlu",
+        "Paneldeki kategori adı",
+        "Metin • 1–40 karakter"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Özel talepleri görebilecek destek ekibi",
+        "Rol"
+      ]
+    ]
   ],
   [
     "destekayar",
     "Destek kurulumu",
     "Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler.",
     "dakika:15 işlem:uzat etkin:True",
-    "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan."
+    "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan.",
+    [
+      [
+        "🔢 dakika • İsteğe bağlı",
+        "Üstlenme geçerliliği, sıfır süresiz",
+        "Tam sayı • 0–1440"
+      ],
+      [
+        "📋 işlem • İsteğe bağlı",
+        "Değiştirilecek talep işlemi",
+        "ses, uzat, ekle, çıkar, kilitle, öncelik, aktar, üstlen, devret, dışa-aktar"
+      ],
+      [
+        "🔘 etkin • İsteğe bağlı",
+        "Seçilen işlemi aç veya kapat",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
   ],
   [
     "destek",
     "Destek talepleri",
     "Özel bir destek talebi açar. Süre sonunda kanal silinir.",
     "konu:Teknik destek",
-    "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön."
+    "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.",
+    [
+      [
+        "✏️ konu • Zorunlu",
+        "Talebin konusu",
+        "Metin • 1–40 karakter"
+      ]
+    ]
   ],
   [
     "talep",
     "Destek talepleri",
     "Bu destek kanalını yönetir. Kapatma kanalı siler.",
     "işlem:kapat",
-    "Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır."
+    "Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
+    [
+      [
+        "📋 işlem • Zorunlu",
+        "Yapılacak işlemi seç",
+        "üstlen, uzat, öncelik, kilitle, aç, kapat, ekle, çıkar, aktar, ses, dışa-aktar, devret"
+      ],
+      [
+        "👤 üye • İsteğe bağlı",
+        "İşlem yapılacak sunucu üyesi",
+        "Üye"
+      ],
+      [
+        "✏️ kategori • İsteğe bağlı",
+        "Yeni kategori adı",
+        "Metin • 1–40 karakter"
+      ]
+    ]
   ],
   [
     "destekpuan",
     "Destek talepleri",
     "Son 30 gündeki son kapalı talebine bir kez puan ver.",
     "puan:5",
-    "Talep kapandıktan sonra 1 ile 5 arasında puan seç."
+    "Talep kapandıktan sonra 1 ile 5 arasında puan seç.",
+    [
+      [
+        "🔢 puan • Zorunlu",
+        "1 en düşük, 5 en yüksek",
+        "Tam sayı • 1–5"
+      ]
+    ]
   ],
   [
     "destekraporu",
     "Destek talepleri",
     "Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.",
     "",
-    "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir."
+    "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir.",
+    []
   ],
   [
     "görev",
     "Basri Coin",
     "Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al.",
     "",
-    "Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla."
+    "Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla.",
+    []
   ],
   [
     "bakiye",
     "Basri Coin",
     "Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur.",
     "",
-    "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir."
+    "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.",
+    []
   ],
   [
     "günlük",
     "Basri Coin",
     "Her 24 saatte bir 50 Basri Coin al.",
     "",
-    "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz."
+    "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz.",
+    []
   ],
   [
     "çalış",
     "Basri Coin",
     "Saatte bir 15 Basri Coin kazan.",
     "",
-    "Günlük ödülden ayrı olarak kullanabilirsin."
+    "Günlük ödülden ayrı olarak kullanabilirsin.",
+    []
   ],
   [
     "transfer",
     "Basri Coin",
     "Sunucudaki başka bir üyeye Basri Coin gönderir.",
     "üye:@Deniz miktar:25",
-    "Göndermeden önce alıcıyı ve miktarı doğrula."
+    "Göndermeden önce alıcıyı ve miktarı doğrula.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "İşlem yapılacak sunucu üyesi",
+        "Üye"
+      ],
+      [
+        "🔢 miktar • Zorunlu",
+        "Gönderilecek Basri Coin miktarı",
+        "Tam sayı • 1–100000"
+      ]
+    ]
   ],
   [
     "zenginler",
     "Basri Coin",
     "Sunucunun en yüksek on bakiyesini gösterir.",
     "",
-    "Kendi bakiyen için /bakiye kullan."
+    "Kendi bakiyen için /bakiye kullan.",
+    [
+      [
+        "📋 dönem • İsteğe bağlı",
+        "Toplam varlık veya son 7 ve 30 günün brüt kazancı",
+        "toplam, hafta, ay"
+      ]
+    ]
   ],
   [
     "market",
     "Tema mağazası",
     "Kart temalarını ve fiyatlarını gösterir.",
     "",
-    "Satın almadan önce fiyatı /bakiye ile karşılaştır."
+    "Satın almadan önce fiyatı /bakiye ile karşılaştır.",
+    []
   ],
   [
     "satınal",
     "Tema mağazası",
     "Kendine veya başka bir üyeye marketten kart teması al.",
     "tema:kutup",
-    "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir."
+    "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
+    [
+      [
+        "📋 tema • Zorunlu",
+        "Satın alınacak tema",
+        "kutup, lav, galaksi"
+      ],
+      [
+        "👤 alıcı • İsteğe bağlı",
+        "Hediye edilecek üye, boşsa kendine alırsın",
+        "Üye"
+      ]
+    ]
   ],
   [
     "envanter",
     "Tema mağazası",
     "Sahip olduğun temaları ve son on bakiye işlemini görüntüler.",
     "",
-    "Tema ve sandık unvanını menüden seç. Son on hareketini incele."
+    "Tema ve sandık unvanını menüden seç. Son on hareketini incele.",
+    []
   ],
   [
     "casino",
     "Casino",
     "Basri Coin ile zar, yazı tura, blackjack veya rulet oyna.",
     "oyun:zar tahmin:tek bahis:20",
-    "Üç yüzün toplamını veya yazı turayı tahmin et. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin."
+    "Üç yüzün toplamını veya yazı turayı tahmin et. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin.",
+    [
+      [
+        "📋 oyun • İsteğe bağlı",
+        "Masa seç veya menüyü aç",
+        "zar, yazı-tura, blackjack, rulet"
+      ],
+      [
+        "🔢 bahis • İsteğe bağlı",
+        "Basri Coin miktarı (varsayılan 5)",
+        "Tam sayı • 1–100000"
+      ],
+      [
+        "📋 tahmin • İsteğe bağlı",
+        "Zar için tek/çift, para için yazı/tura",
+        "tek, çift, yazı, tura"
+      ]
+    ]
   ]
 ];
 // catalog:end
@@ -693,13 +1813,23 @@ function lookup(){
   results.replaceChildren();
   if(!q)return;
   const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
-  const matches=guide.filter(([name,topic,desc])=>exact(name)||normalize(name+" "+topic+" "+desc).includes(q));
+  const matches=guide.filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
   matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
   results.textContent=matches.length?matches.length+" komut bulundu. Kullanım için birini aç.":"Komut bulunamadı. Örneğin renk veya ses yaz.";
-  for(const [name,topic,desc,args,tip] of matches){
+  for(const [name,topic,desc,args,tip,options] of matches){
     const item=document.createElement("details");
-    for(const [tag,value] of [["summary","/"+name+" · "+topic],["p",desc],["code",("/"+name+" "+args).trim()],["p",tip]]){
+    for(const [tag,value] of [["summary","/"+name+" · "+topic],["p",desc],["code",("/"+name+" "+args).trim()],["p","💡 "+tip]]){
       const node=document.createElement(tag);node.textContent=value;item.append(node);
+    }
+    for(const [label,hint,values] of options){
+      const field=document.createElement("div");
+      field.className="argument";
+      for(const [tag,text] of [["strong",label],["span",hint],["small",values]]){
+        const part=document.createElement(tag);
+        part.textContent=text;
+        field.append(part);
+      }
+      item.append(field);
     }
     results.append(item);
   }

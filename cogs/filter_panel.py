@@ -173,19 +173,21 @@ class Filters(discord.ui.View):
     async def adult(self, i, select):
         await update(i, {"nsfw": select.values[0]})
 
-    @discord.ui.button(label="Sohbet", row=1)
+    @discord.ui.button(emoji="💬", label="Sohbet", row=1)
     async def chat(self, i, b):
         await update(i, {"protect": int(i.client.store.get(i.guild.id, "protect") != "1")})
 
-    @discord.ui.button(label="Linkler", row=1)
+    @discord.ui.button(emoji="🔗", label="Linkler", row=1)
     async def links(self, i, b):
         await update(i, {"links": int(i.client.store.get(i.guild.id, "links") != "1")})
 
-    @discord.ui.button(label="Eşikleri düzenle", row=2, style=discord.ButtonStyle.primary)
+    @discord.ui.button(
+        emoji="🎚️", label="Eşikleri düzenle", row=2, style=discord.ButtonStyle.primary
+    )
     async def limits(self, i, b):
         await i.response.send_modal(Settings(i, False))
 
-    @discord.ui.button(label="Ek siteler", row=2)
+    @discord.ui.button(emoji="🌐", label="Ek siteler", row=2)
     async def sites(self, i, b):
         await i.response.send_modal(Settings(i, True))
 

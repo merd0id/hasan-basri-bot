@@ -31,3 +31,6 @@ details{padding:19px 0;border-bottom:1px solid #ffffff17}summary{cursor:pointer;
 #results{max-height:60vh;overflow:auto;overflow-wrap:anywhere;color:#e2d9fd;scrollbar-color:#8665ba #191326}
 #results:not(:empty){margin-bottom:32px;padding:18px;background:#191326;border-radius:16px}
 #results code{white-space:pre-wrap}
+
+#results .argument{display:grid;gap:5px;padding:14px;margin-top:8px;border-radius:12px;background:#9484ff12;border-left:3px solid #a899ff;overflow-wrap:anywhere}
+#results .argument small{color:#bbb8d6;line-height:1.55}

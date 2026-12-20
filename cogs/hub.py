@@ -187,27 +187,59 @@ class Panel(View):
     def card(self, i):
         """Seçili modülün yönetim kartını oluştur."""
         store = i.client.store
+        keys = list(MODULES)
+        position = keys.index(self.key) + 1 if self.key else 0
+        self.previous.disabled = self.home.disabled = not self.key
+        self.forward.disabled = position == len(keys)
+        for option in self.menu.options:
+            option.default = option.value == self.key
+            option.description = MODULES[option.value][2][:100]
         self.quick.disabled = self.key not in ACTIONS
         self.quick.label = ACTIONS.get(self.key, "Hızlı ayar")
         if not self.key:
             self.switch.disabled = True
-            body = "\n".join(f"{icon}  {label}" for icon, label, _ in MODULES.values())
-            return discord.Embed(title="Hasan Basri • Yönetim", description=body, color=0x26BD96)
+            card = discord.Embed(
+                title="⚙️ Yönetim merkezi",
+                description="Bir sistem seç veya **Sonraki** ile sırayla ince. Durumlar ek özellikleri gösterir.",
+                color=0x26BD96,
+            )
+            self.switch.label = "Ek özellikler"
+            for key, (icon, label, shortcuts) in MODULES.items():
+                state = (
+                    ("🟢 Açık" if enabled(store, i.guild_id, key) else "⚪ Kapalı")
+                    if key in SWITCHES
+                    else "🔧 Ayarlar"
+                )
+                card.add_field(name=f"{icon} {label}", value=f"{state}\n`{shortcuts.split()[0]}`")
+            return card.set_footer(text=f"{len(keys)} sistem • Yalnızca sunucu sahibi")
         icon, label, help_text = MODULES[self.key]
         self.switch.disabled = self.key not in SWITCHES
         active = enabled(store, i.guild_id, self.key)
         self.switch.label = "Ek özellikleri kapat" if active else "Ek özellikleri aç"
-        desc = help_text
+        from core.help_panel import summary
+        from core.presentation import ICONS
+
+        lines = []
+        for token in help_text.split():
+            if token == "•":
+                break
+            name = token.lstrip("/")
+            cmd = i.client.tree.get_command(name)
+            if cmd:
+                lines.append(f"{ICONS[name]} **/{name}** · {summary(cmd)}")
+        desc = "\n".join(lines) or help_text
         if not self.switch.disabled:
             desc += f"\n\nEk özellikler • {'Açık' if active else 'Kapalı'}\nMevcut temel komutlar ve bekleyen işlemlerin kapanışı etkilenmez."
-        return discord.Embed(title=f"{icon}  {label}", description=desc, color=0x26BD96)
+        return discord.Embed(title=f"{icon}  {label}", description=desc, color=0x26BD96).set_author(
+            name=f"Yönetim  ›  {label}   •   {position}/{len(keys)}"
+        )
 
     async def select(self, i):
         """Panelde gösterilen modülü değiştir."""
         self.key = self.menu.values[0]
         await i.response.edit_message(embed=self.card(i), view=self)
 
-    @discord.ui.button(label="Ek özellikler", row=1)
+    @discord.ui.button(emoji="⚙️", label="Ek özellikler", row=1)
     async def switch(self, i, button):
         """Özelliğin açık veya kapalı durumunu değiştir."""
         if self.key not in SWITCHES:
@@ -220,14 +252,14 @@ class Panel(View):
             i.client, i.guild, f"Panel • {self.key} • {value}", "bot", actor_id=i.user.id
         )
 
-    @discord.ui.button(label="Log ayarları", row=1)
+    @discord.ui.button(emoji="📋", label="Log ayarları", row=1)
     async def logs(self, i, button):
         """Log ayarlarına geç."""
         await i.response.send_message(
             embed=dashboard(i.client, i.guild), view=SettingsView(), ephemeral=True
         )
 
-    @discord.ui.button(label="Sistem durumu", row=1)
+    @discord.ui.button(emoji="📊", label="Sistem durumu", row=1)
     async def status(self, i, button):
         """Modül durumunu göster."""
         store = i.client.store
@@ -247,7 +279,7 @@ class Panel(View):
             lines.append(f"{label} • {count}")
         await reply(i, "Ek özellikler", "\n".join(lines))
 
-    @discord.ui.button(label="Hızlı ayar", row=1, style=discord.ButtonStyle.primary)
+    @discord.ui.button(emoji="⚡", label="Hızlı ayar", row=1, style=discord.ButtonStyle.primary)
     async def quick(self, i, button):
         """Seçilen özellik için hızlı kurulumu aç."""
         module(i, self.key)
@@ -262,7 +294,7 @@ class Panel(View):
                 "Seçim anında kaydedilir.", view=QuickSetup(self.key), ephemeral=True
             )
 
-    @discord.ui.button(label="Önizle", row=2)
+    @discord.ui.button(emoji="👁️", label="Önizle", row=2)
     async def preview(self, i, button):
         """Ayarın önizlemesini göster."""
         if not self.key:
@@ -275,7 +307,7 @@ class Panel(View):
                 lines.append(f"**{name}** • {cmd.description}")
         await reply(i, MODULES[self.key][1], "\n".join(lines))
 
-    @discord.ui.button(label="Test kaydı", row=2)
+    @discord.ui.button(emoji="🧪", label="Test kaydı", row=2)
     async def test(self, i, button):
         """Bot loguna deneme olayı gönder."""
         sent = await audit_event(
@@ -287,7 +319,7 @@ class Panel(View):
             "Gönderildi." if sent else "Bot kayıt kanalı ve izinlerini kontrol et.",
         )
 
-    @discord.ui.button(label="Anahtarı sıfırla", row=2)
+    @discord.ui.button(emoji="🔄", label="Anahtarı sıfırla", row=2)
     async def reset(self, i, button):
         """Seçili özellik için varsayılanı geri yükle."""
         key = self.key
@@ -304,18 +336,30 @@ class Panel(View):
         )
         await reply(i, "Varsayılan durum", "Açık. Paneli yenile.")
 
-    @discord.ui.button(label="Yenile", row=2)
+    @discord.ui.button(emoji="🔄", label="Yenile", row=2)
     async def refresh(self, i, button):
         """Güncel ayarlarla paneli yenile."""
         await i.response.edit_message(embed=self.card(i), view=self)
 
-    @discord.ui.button(label="Kapat", row=2, style=discord.ButtonStyle.danger)
+    @discord.ui.button(emoji="✖️", label="Kapat", row=2, style=discord.ButtonStyle.danger)
     async def close_panel(self, i, button):
         """Panel etkileşimini bitir."""
         await i.response.edit_message(content="Panel kapatıldı.", embed=None, view=None)
         self.stop()
 
-    @discord.ui.button(label="Ana menü", row=1)
+    @discord.ui.button(label="Önceki", emoji="◀️", row=3)
+    async def previous(self, i, button):
+        keys = [None, *MODULES]
+        self.key = keys[max(0, keys.index(self.key) - 1)]
+        await i.response.edit_message(embed=self.card(i), view=self)
+
+    @discord.ui.button(label="Sonraki", emoji="▶️", row=3)
+    async def forward(self, i, button):
+        keys = [None, *MODULES]
+        self.key = keys[min(len(keys) - 1, keys.index(self.key) + 1)]
+        await i.response.edit_message(embed=self.card(i), view=self)
+
+    @discord.ui.button(emoji="🏠", label="Ana menü", row=3)
     async def home(self, i, button):
         """Panelin başlangıç görünümüne dön."""
         self.key = None

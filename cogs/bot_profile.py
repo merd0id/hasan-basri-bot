@@ -120,17 +120,17 @@ class Editor(discord.ui.View):
     async def status(self, i, select):
         await self.save(i, "profile_status", select.values[0])
 
-    @discord.ui.button(label="Durum metni", style=discord.ButtonStyle.primary)
+    @discord.ui.button(emoji="💬", label="Durum metni", style=discord.ButtonStyle.primary)
     async def text(self, i, button):
         await i.response.send_modal(
             EditText(self, "profile_text", presence(self.bot.store, self.bot.allowed)[1])
         )
 
-    @discord.ui.button(label="Profil açıklaması")
+    @discord.ui.button(emoji="📝", label="Profil açıklaması")
     async def bio(self, i, button):
         await i.response.send_modal(EditText(self, "description", self.app.description))
 
-    @discord.ui.button(label="Varsayılan metne dön")
+    @discord.ui.button(emoji="↩️", label="Varsayılan metne dön")
     async def reset(self, i, button):
         await self.save(i, "profile_text", DEFAULT)
 

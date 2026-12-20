@@ -47,7 +47,9 @@ class Join(View):
         """Kalıcı çekiliş katılım düğmesini kur."""
         super().__init__(timeout=None)
 
-    @discord.ui.button(label="Katıl", style=discord.ButtonStyle.success, custom_id="hb:join")
+    @discord.ui.button(
+        emoji="🙋", label="Katıl", style=discord.ButtonStyle.success, custom_id="hb:join"
+    )
     async def join(self, i, button):
         """Katılım koşullarını denetleyip üyeyi kaydet."""
         db = module(i, "draw").db

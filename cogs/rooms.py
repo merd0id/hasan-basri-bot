@@ -129,7 +129,7 @@ class RoomControls(View):
             raise Denied("Bu panel başka bir odaya ait.")
         return True
 
-    @discord.ui.button(label="Yasak listesi", custom_id="hb:room:list", row=0)
+    @discord.ui.button(emoji="🚫", label="Yasak listesi", custom_id="hb:room:list", row=0)
     async def blocked(self, i, b):
         """Bağlantısı engellenmiş hesapları listele."""
         room = current_room(i)
@@ -146,12 +146,12 @@ class RoomControls(View):
             " · ".join(f"<@{uid}>" for uid in ids) or "Yasaklı üye yok.",
         )
 
-    @discord.ui.button(label="İsim ve limit", custom_id="hb:room:edit", row=0)
+    @discord.ui.button(emoji="✏️", label="İsim ve limit", custom_id="hb:room:edit", row=0)
     async def edit(self, i, b):
         """Oda düzenleme formunu aç."""
         await i.response.send_modal(EditRoom(current_room(i)))
 
-    @discord.ui.button(label="Davet kilidi", custom_id="hb:room:lock", row=0)
+    @discord.ui.button(emoji="🔐", label="Davet kilidi", custom_id="hb:room:lock", row=0)
     async def lock(self, i, b):
         """Odaya bağlanma iznini değiştir."""
         key = f"locked_room:{current_room(i).id}"
@@ -160,7 +160,7 @@ class RoomControls(View):
         s.put(i.guild_id, key, 1 if locked else None)
         await reply(i, "Davetler", "Yeni davetler durdu." if locked else "Davetler açıldı.")
 
-    @discord.ui.button(label="Açık / Özel", custom_id="hb:room:privacy", row=0)
+    @discord.ui.button(emoji="🔒", label="Açık / Özel", custom_id="hb:room:privacy", row=0)
     async def privacy(self, i, b):
         """Odanın görünürlüğünü değiştir."""
         room = current_room(i)

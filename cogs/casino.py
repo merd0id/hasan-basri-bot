@@ -73,6 +73,9 @@ class Table(View):
             for key, label in GAMES.items():
                 add(label, key)
 
+        if kind in ("zar", "para", "rulet"):
+            add("↩ Masalara dön", None, row=2)
+
     async def choose(self, i, kind, pick):
         if self.used:
             raise Denied("Bu seçim işlendi. /casino ile tekrar aç.")

@@ -128,7 +128,7 @@ class CleanupView(discord.ui.View):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
-    @discord.ui.button(label="İncele ve devam et", style=discord.ButtonStyle.primary)
+    @discord.ui.button(emoji="🔍", label="İncele ve devam et", style=discord.ButtonStyle.primary)
     async def accept(self, i, button):
         """Geçerli onay adımını ilerlet."""
         verify(i)
@@ -140,7 +140,7 @@ class CleanupView(discord.ui.View):
         self.job.ui = i
         self.job.approved.set()
 
-    @discord.ui.button(label="Vazgeç")
+    @discord.ui.button(emoji="↩️", label="Vazgeç")
     async def cancel(self, i, button):
         """Bekleyen işlemi iptal et veya durdurma isteği ver."""
         self.job.cancelled = True
@@ -156,7 +156,7 @@ class StatusView(discord.ui.View):
         super().__init__(timeout=3600)
         self.job = job
 
-    @discord.ui.button(label="Durumu yenile", style=discord.ButtonStyle.primary)
+    @discord.ui.button(emoji="🔄", label="Durumu yenile", style=discord.ButtonStyle.primary)
     async def refresh(self, i, button):
         job = self.job
         if i.user.id != job.origin.user.id or i.channel_id != job.origin.channel_id:

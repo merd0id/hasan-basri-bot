@@ -187,3 +187,9 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 .pulseBar span{width:100%;background:linear-gradient(#83ebcd,#7061bf);border-radius:5px 5px 1px 1px}
 #pulsePlot .pulseBar:is(:hover,:focus-visible){outline:2px solid #bca8ff}
 #pulsePoint{font-variant-numeric:tabular-nums;color:#83ebcd}
+
+#pager:not([hidden]){display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:12px;padding:12px;margin:0 0 20px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(110deg,#262241,#191929);text-align:center}
+#pager small{display:block;color:var(--hint);margin-top:4px;line-height:1.4}
+#pager button{min-height:44px;padding:0;font-size:20px;border-radius:14px}
+#pager button:disabled{opacity:.35;cursor:default}
+#pager button:focus-visible,#tabs button:focus-visible{outline:2px solid #82e6c8;outline-offset:2px}

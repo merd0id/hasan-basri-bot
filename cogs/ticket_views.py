@@ -188,7 +188,9 @@ class Close(View):
         """Destek kanalına kalıcı kapatma düğmesi ekle."""
         super().__init__(timeout=None)
 
-    @discord.ui.button(label="Talebi kapat", custom_id="hb:close", style=discord.ButtonStyle.danger)
+    @discord.ui.button(
+        emoji="🔒", label="Talebi kapat", custom_id="hb:close", style=discord.ButtonStyle.danger
+    )
     async def close_ticket(self, i, button):
         """Kapatma akışını başlat."""
         await close_request(i)

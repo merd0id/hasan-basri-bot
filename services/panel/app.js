@@ -76,6 +76,7 @@ function paint(s) {
   }));
   for(const id of ["controls","privateStats","pulse","heatmap","tabs"]) el(id).hidden=!!s.readonly;
   el("overview").classList.toggle("reader",!!s.readonly);
+  updatePager();
   if(s.readonly){
     show("overview");
     el("version").textContent="Salt okunur";
@@ -196,11 +197,34 @@ if(!remote && location.search){
 
 let records = [], people = [];
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
+function updatePager(){
+  const pages = [...document.querySelectorAll("#tabs button")].filter(b=>!b.hidden);
+  const index = pages.findIndex(b=>b.getAttribute("aria-pressed")==="true");
+  el("pager").hidden = el("tabs").hidden || index<0;
+  if(index<0)return;
+  const hints = {
+    overview:"📊 Etkinlik, yoğun saatler ve sıralama",
+    community:"👥 Üye arama ve Basri Coin hareketleri",
+    records:"📋 Kayıtları tür ve metne göre süz",
+    inspect:"🎨 İzinleri incele ve renk paletini yönet",
+    publish:"📣 Yayınları hazırla ve kontrol et",
+    settings:"⚙️ Sunucu tercihlerini düzenle",
+    system:"🖥️ CPU, bellek ve disk kullanımı"
+  };
+  el("pageTitle").textContent=pages[index].textContent+" · "+(index+1)+"/"+pages.length;
+  el("pageHint").textContent=hints[pages[index].dataset.page];
+  for(const [id,step] of [["prevPage",-1],["nextPage",1]]){
+    const target=pages[index+step];
+    el(id).disabled=!target;
+    el(id).onclick=()=>{if(target && !target.hidden && !el("tabs").hidden)target.click();};
+  }
+}
 function show(id) {
   if(id==="inspect" && session) request("inspect");
   if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page === id)));
+  updatePager();
 }
 document.querySelectorAll("#tabs button").forEach(b => b.onclick = () => show(b.dataset.page));
 // Gezinme bağlantısını oluştur.
