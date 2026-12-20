@@ -6,6 +6,7 @@ import time
 from contextlib import closing
 from datetime import date, timedelta
 from time import monotonic
+from typing import Literal
 
 import discord
 from discord import app_commands as ac
@@ -124,8 +125,16 @@ class Community(commands.Cog):
     @ac.command(
         name="profil", description="Kendi profilini aç veya sunucudaki profil açıklamanı değiştir."
     )
-    @ac.describe(açıklama="Herkese görünen kısa açıklama. Temizlemek için - gir.")
-    async def profile(self, interaction, açıklama: ac.Range[str, 1, 120] | None = None):
+    @ac.describe(
+        açıklama="Herkese görünen kısa açıklama. Temizlemek için - gir.",
+        zemin="Profil kartının arka plan desenini seç.",
+    )
+    async def profile(
+        self,
+        interaction,
+        açıklama: ac.Range[str, 1, 120] | None = None,
+        zemin: Literal["Halkalar", "Dalgalar", "Izgara"] | None = None,
+    ):
         from core.permissions import policy_allows
         from core.security import redact
         from database.store import Denied
@@ -148,6 +157,8 @@ class Community(commands.Cog):
             store.put(
                 interaction.guild_id, f"bio:{interaction.user.id}", None if bio == "-" else bio
             )
+        if zemin:
+            store.put(interaction.guild_id, f"background:{interaction.user.id}", zemin)
         return await self.user_info.callback(self, interaction)
 
     @ac.command(
@@ -183,6 +194,12 @@ class Community(commands.Cog):
             else "Bilinmiyor",
         )
         if not member.bot:
+            count = store.db.execute(
+                "SELECT count(*) FROM hb_thanks WHERE guild=? AND target=?",
+                (interaction.guild_id, member.id),
+            ).fetchone()[0]
+            if count:
+                card.description += f"\n🤝 **{count}** üyeden teşekkür"
             ranks = interaction.client.get_cog("Ranks")
             scores = ranks.data.scores(interaction.guild_id)
             score = next((s for s in scores if s.user == member.id), Score(member.id))
@@ -262,6 +279,7 @@ class Community(commands.Cog):
                     palette.get("bar"),
                     store.get(interaction.guild_id, f"honor:{member.id}")
                     or (medals[-1] if medals else None),
+                    store.get(interaction.guild_id, f"background:{member.id}", "Halkalar"),
                 )
                 with buf, closing(discord.File(buf, filename=filename)) as file:
                     card.set_image(url="attachment://" + filename)

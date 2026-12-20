@@ -16,8 +16,8 @@ function item(tag, text, cls) {
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   clearTimeout(timeout);
-  for(const id of ["changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
-  el("opsForm").reset();el("caseFilter").value="";el("caseFilter").oninput=el("opsRestore").onclick=el("logCsv").onclick=null;el("bodyMeter").value=0;
+  for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","opsHistory","changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
+  el("memberRole").reset();el("guestAuto").onclick=el("logRouteForm").onsubmit=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("caseFilter").value="";el("caseFilter").oninput=el("opsRestore").onclick=el("logCsv").onclick=null;el("bodyMeter").value=0;
   el("pulseRange").onchange=null;
   for(const id of ["pulsePlot","pulseStats","pulsePoint","pulseNote"]) el(id).replaceChildren();
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
@@ -178,7 +178,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
     el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. Bağlantını kontrol edip sayfayı yenile." : err.message;
@@ -636,22 +636,70 @@ function paintOps(s){
  const metrics=[["Cüzdan",fmt(s.wallet[0])],["Dolaşım",fmt(s.wallet[1])+" BC"],["Banka",fmt(s.wallet[2])+" BC"],["Açık talep",s.tickets.length]];
  el("opsMetrics").replaceChildren(...metrics.map(([k,v])=>{const m=item("div","","metric");m.append(item("small",k),item("strong",v));return m;}));
  const grid=(id,rows)=>el(id).replaceChildren(...(rows.length?rows.map(cells=>{const r=item("div","","opsRow");r.append(...cells.map(v=>v instanceof Node?v:item("span",v)));return r;}):[item("p","Bu dönemde kayıt yok.")]));
- grid("changes",s.changed.map(change=>{
+ grid("changes",[...s.roleChanges.map(([change,detail])=>{
+  const [key,kind]=change, [cid,rid]=key.split("/");
+  const title=kind==="roles"?"Rol "+key:"#"+(s.names[cid]||cid)+" · Rol "+rid;
+  const b=item("button","Geri yükle");
+  b.onclick=()=>review(title,detail+" · İzin değişiklikleri kategoriye bağlı kanalları da etkileyebilir.","restoreRole",{change});
+  return [title,detail,b];
+ }),...s.changed.map(change=>{
   const b=item("button","Eski ada dön");b.onclick=()=>review("Kanal adını geri yükle",change[1]+" → "+change[2],"restoreName",{change});
   return [change[1],change[2],b];
- }));
+ })]);
  grid("gameRows",s.games.map(([game,n,stake,net])=>[game,fmt(n),fmt(stake)+" BC",(net>0?"+":"")+fmt(net)+" BC"]));
  el("bodyMeter").value=s.cache[0];
  el("cacheInfo").textContent=fmt(s.cache[0])+" / 100.000 sürüm · "+bytes(s.cache[1])+" metin";
  grid("failedRows",s.failures.map(([kind,status,n])=>[kind,status||"Bağlantı",n+" hata"]));
  el("replyStats").textContent=s.replies[0]?s.replies[0]+" ilk yanıt · ort. "+s.replies[1]+" sn":"Henüz ilk yanıt ölçülmedi";
- grid("openRows",s.tickets.map(([cid,cat,user,staff,priority,end])=>[link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid),user,staff,clock(end)]));
+ grid("openRows",s.tickets.map(([cid,cat,user,staff,priority,end])=>{
+   const b=item("button","Yanıtla");
+   b.onclick=()=>{const body=prompt(user+" · "+cat+" · Yanıtın (en fazla 1500 karakter)");if(body?.trim())review("Yanıtı "+user+" adlı üyeye gönder",body,"ticketReply",{channel:cid,body});};
+   return [link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid),user,staff,clock(end),b];
+ }));
+ el("guestAuto").textContent="Yeni üyelere Kayıtsız · "+(s.guest?"Açık · Kapat":"Kapalı · Aç");
+ el("guestAuto").onclick=()=>review("Kayıt ayarı",s.guest?"Otomatik Kayıtsız rolünü kapat":"Yeni üyelere Kayıtsız rolünü ver","guestAuto",{active:!s.guest});
+ const routeTo=(route,channel)=>{
+   const kind=s.routes.find(r=>r[0]===route), target=s.targets.find(t=>t[0]===channel);
+   if(kind&&target) review("Log hedefini değiştir",kind[1]+" → #"+target[1]+" · "+channel,"routeLog",{route,channel});
+ };
+ el("routeType").replaceChildren(...s.routes.map(([k,v])=>new Option(v,k)));
+ el("routeTarget").replaceChildren(...s.targets.map(([id,name])=>new Option("#"+name+" · "+id,id)));
+ el("logRouteForm").onsubmit=e=>{e.preventDefault();routeTo(el("routeType").value,el("routeTarget").value);};
+ el("routeCards").replaceChildren(...s.routes.map(([k,v,c])=>{
+   const b=item("div",v+" · "+(s.names[c]||"Kapalı veya eksik"));
+   b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData("text/plain",k);return b;
+ }));
+ el("routeDrops").replaceChildren(...s.targets.map(([id,name])=>{
+   const b=item("div","#"+name);b.ondragover=e=>e.preventDefault();
+   b.ondrop=e=>{e.preventDefault();routeTo(e.dataTransfer.getData("text/plain"),id);};return b;
+ }));
+ if(!s.targets.length)el("routeDrops").textContent="Uygun özel kanal bulunamadı. /log ile kurulumu kontrol et.";
+ grid("opsHistory",s.history.map(([a,k,v,t])=>[clock(t),a,k,v]));
+ const d=s.report;
+ const drawPulse=()=>{
+   const col=Number(el("pulseKind").value), rows=d.daily.slice(-Number(el("activityDays").value));
+   const peak=Math.max(1,...rows.map(r=>r[col]||0));
+   el("pulseBars").replaceChildren(...rows.map(r=>{
+      const date=new Date(r[0]*86400000).toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"UTC"});
+      const bar=item("div","","activityBar"), m=document.createElement("meter");m.max=peak;m.value=r[col]||0;
+      bar.append(item("small",date),m,item("strong",r[col]===null?"—":number.format(r[col])));return bar;
+   }));
+ };
+ el("pulseKind").onchange=el("activityDays").onchange=drawPulse;drawPulse();
+ el("pulseInfo").textContent="30 gün · Ortalama çözüm "+(d.avg===null?"—":Math.round(d.avg/60)+" dk")+" · Yoğun saatler (TSİ) "+d.hours.map(([h])=>h+":00").join(", ")+" · Sayaçlar v8 ile başlar.";
+ grid("pulseRank",[...d.channels.map(([c,n])=>["#"+(s.names[c]||c),n+" mesaj"]),...d.voice.map(([c,n])=>["🔊 "+(s.names[c]||c),Math.round(n/60)+" kişi-dk"]),...d.staff.map(([a,n])=>[a,n+" moderasyon işlemi"])]);
+
  const filter=()=>grid("caseRows",s.cases.filter(r=>r.join(" ").toLocaleLowerCase("tr").includes(el("caseFilter").value.toLocaleLowerCase("tr"))).map(([id,act,user,staff,status,ts])=>["#"+id+" · "+act,user,staff,status,clock(ts)]));
  el("caseFilter").oninput=filter;filter();fillPreferences(s.options);
  el("opsRestore").disabled=!s.previous;
  el("opsRestore").onclick=()=>{if(s.previous)fillPreferences(s.previous);};
 }
-el("snapshotNames").onclick=()=>review("Kanal adlarını kaydet","Önceki geri dönüş noktasının yerini alacak.","snapshot",{});
+el("snapshotNames").onclick=()=>review("Kanal ve rol adlarıyla kanal izinlerini kaydet","Önceki geri dönüş noktasının yerini alacak.","snapshot",{});
+el("memberRole").onsubmit=e=>{
+ e.preventDefault();
+ const member=el("roleMember").value,role=el("roleValue").value,mode=el("roleMode").value;
+ review(mode==="add"?"Rol ver":"Rolü kaldır","Üye "+member+" · Rol "+role,"memberRole",{member,role,mode});
+};
 el("opsRefresh").onclick=()=>request("ops");
 el("structure").onclick=()=>request("structure");
 el("opsForm").onsubmit=e=>{

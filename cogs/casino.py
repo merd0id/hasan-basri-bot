@@ -27,7 +27,15 @@ class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
     stake = discord.ui.TextInput(label="En yüksek bahis · 1–100.000", max_length=6)
     loss = discord.ui.TextInput(label="Günlük toplam kayıp · 0 oyunu durdurur", max_length=8)
 
+    pause = discord.ui.TextInput(
+        label="Mola süresi (saat) · Kısaltılamaz, 1–168", required=False, max_length=3
+    )
+
     async def on_submit(self, i):
+        if self.pause.value and (
+            not self.pause.value.isdecimal() or not 1 <= int(self.pause.value) <= 168
+        ):
+            raise Denied("Mola için 1–168 saat gir.")
         db = module(i, "games").db
         if (
             not self.stake.value.isdecimal()
@@ -36,6 +44,11 @@ class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
         ):
             raise Denied("Geçerli bahis ve kayıp sınırları gir.")
         with db:
+            if self.pause.value:
+                db.execute(
+                    "INSERT INTO hb_pause VALUES(?,?,unixepoch()+?) ON CONFLICT(guild,user) DO UPDATE SET until=max(until,excluded.until)",
+                    (i.guild_id, i.user.id, int(self.pause.value) * 3600),
+                )
             db.execute(
                 "INSERT OR REPLACE INTO hb_limits VALUES(?,?,?,?)",
                 (i.guild_id, i.user.id, int(self.stake.value), int(self.loss.value)),
@@ -150,7 +163,25 @@ class Table(View):
             add("Sayı gir", kind, "sayı", discord.ButtonStyle.primary)
             for pick in RANGES:
                 add(pick, kind, pick, row=1)
-        elif kind in ("slot", "çark", "poker"):
+        elif kind == "poker" and token:
+            select = discord.ui.Select(
+                placeholder="Soldan sağa · değiştirilecek kartları seç",
+                options=[
+                    discord.SelectOption(label=f"{n}. kart", value=str(n)) for n in range(1, 6)
+                ],
+                max_values=5,
+                row=1,
+            )
+
+            async def swap(i):
+                await self.choose(i, "poker", ",".join(select.values))
+
+            select.callback = swap
+            self.add_item(select)
+            add("Eli koru", kind, "kal", discord.ButtonStyle.primary)
+        elif kind == "poker":
+            add("Kartları dağıt", kind, "dağıt", discord.ButtonStyle.primary)
+        elif kind in ("slot", "çark"):
             add("Oyna", kind, "oyna", discord.ButtonStyle.primary)
         elif kind == "blackjack" and not token:
             add("El başlat", kind, style=discord.ButtonStyle.primary)
@@ -286,7 +317,7 @@ def menu(stake, kind, funds):
     text = {
         "slot": "Beş simge · Üçü aynıysa 10×, ikisi aynıysa iade.",
         "çark": "Sekiz eşit dilim · Dört boş, iki iade, bir 2× ve bir 4×.",
-        "poker": "Tek dağıtım · Beş kart. Çift iade, iki çift 3×, üçlü 4×, kent 6×, renk 8×, ful 12×, kare 25×, sıralı renk 50×.",
+        "poker": "Beş kart · Bir kez kart değiştir veya elini koru. 15 dk işlem yapılmazsa bahis kaybedilir. Çift iade, iki çift 3×, üçlü 4×, kent 6×, renk 8×, ful 12×, kare 25×, sıralı renk 50×.",
         "blackjack": "21’i geçmeden masayı yen. El başlatınca bahis düşer. Beraberlikte bahis iade edilir.",
         "zar": "Görünen üç yüzün toplamı tek mi çift mi? · 2×",
         "para": "Yazı (1 TL) veya tura (portre) · 2×",
@@ -316,7 +347,10 @@ async def show(i, turn, db, pick):
     )
     card.add_field(name="Bahis", value=f"{turn.stake} Basri Coin")
     card.add_field(
-        name="Net sonuç", value=f"{net:+} Basri Coin" if net is not None else "Kart al veya dur"
+        name="Net sonuç",
+        value=f"{net:+} Basri Coin"
+        if net is not None
+        else ("Kart seç veya kor" if turn.kind == "poker" else "Kart al veya dur"),
     )
     funds = balance(db, i.guild_id, i.user.id)[0]
     cap, budget, n, delta, lost = limits(db, i.guild_id, i.user.id)
@@ -337,7 +371,7 @@ async def show(i, turn, db, pick):
         card.set_footer(text="Süre dolarsa bahsi kaybedersin. Devam etmek için /casino")
 
     else:
-        replay = "" if turn.kind == "blackjack" else pick
+        replay = "" if turn.kind == "blackjack" else "dağıt" if turn.kind == "poker" else pick
         view = Table(turn.stake, turn.kind, replay=replay, funds=funds)
         if funds < turn.stake:
             card.set_footer(text="Bakiye yetersiz. Bahsi azalt veya /günlük ile ödül al.")
@@ -417,8 +451,8 @@ class Casino(commands.Cog):
         if tahmin and tahmin not in PICKS[oyun]:
             raise Denied("Geçerli tahminler • " + " veya ".join(PICKS[oyun]))
         turn = play(db, i.guild_id, i.user.id)
-        if turn and kind not in (None, "blackjack"):
-            raise Denied("Açık Blackjack elini önce /casino ile tamamla.")
+        if turn and kind not in (None, turn.kind):
+            raise Denied("Açık oyun elini önce /casino ile tamamla.")
         if turn or tahmin:
             await i.response.defer(ephemeral=True)
         if not turn and tahmin:

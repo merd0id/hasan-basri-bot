@@ -581,6 +581,10 @@ class Events(commands.Cog):
                 "INSERT OR IGNORE INTO support_history VALUES(?,?,?,?,?,unixepoch(),NULL)",
                 (g.id, cid, *row),
             )
+            self.db.execute(
+                "INSERT OR IGNORE INTO hb_closed SELECT guild,channel,opened,unixepoch() FROM hb_support WHERE guild=? AND channel=?",
+                (g.id, cid),
+            )
             self.db.execute("DELETE FROM tickets WHERE guild=? AND channel=?", (g.id, cid))
         await audit_event(
             self.bot,
@@ -673,6 +677,9 @@ class Events(commands.Cog):
         if not message.guild or message.guild.id not in self.bot.allowed or message.author.bot:
             return
         gid = message.guild.id
+        from services.operations import activity
+
+        activity(self.db, gid, message.author.id, message.channel.id)
         row = self.db.execute(
             "SELECT category,user FROM tickets WHERE guild=? AND channel=?",
             (gid, message.channel.id),
@@ -707,6 +714,11 @@ class Events(commands.Cog):
             from core.log_center import tick
 
             try:
+                if self.timer.current_loop % 180 == 0:
+                    from services.operations import supply
+
+                    for gid in self.bot.allowed:
+                        supply(self.db, gid)
                 await tick(self.bot)
             except Exception:
                 log.exception("Log bakımı veya günlük rapor başarısız")

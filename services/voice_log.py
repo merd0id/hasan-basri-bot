@@ -103,6 +103,11 @@ def transition(store, uid, gid, before, after):
 
         day = day_start(datetime.fromtimestamp(now, TR))
         with store.db:
+            if elapsed:
+                store.db.execute(
+                    "INSERT INTO hb_room VALUES(?,?,?,?) ON CONFLICT(guild,day,channel) DO UPDATE SET seconds=seconds+excluded.seconds",
+                    (gid, (now + 10800) // 86400, old.id, elapsed),
+                )
             store.db.execute(
                 "INSERT INTO log_voice VALUES(?,?,?,?) ON CONFLICT(guild,user,day) DO UPDATE SET seconds=seconds+excluded.seconds",
                 (

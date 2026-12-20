@@ -134,6 +134,33 @@ class ProfileView(discord.ui.View):
         self.add_item(discord.ui.Button(label="Discord profili", url=card.url, row=1))
         if not extra:
             return
+        if self.owner != member.id:
+            thanks = discord.ui.Button(label="Teşekkür et", emoji="🤝", row=1)
+
+            async def thank(interaction):
+                from cogs.community import public
+                from core.permissions import policy_allows
+                from database.store import Denied
+
+                if (
+                    interaction.user.id != self.owner
+                    or not policy_allows(interaction, "kullanıcıbilgi")
+                    or not interaction.guild.get_member(member.id)
+                ):
+                    raise Denied("Üye veya profil erişimi bulunamadı.")
+                db = public(interaction).db
+                with db:
+                    if not db.execute(
+                        "INSERT OR IGNORE INTO hb_thanks VALUES(?,?,?)",
+                        (interaction.guild_id, self.owner, member.id),
+                    ).rowcount:
+                        raise Denied("Bu üyeye daha önce teşekkür ettin.")
+                thanks.disabled = True
+                thanks.label = "Teşekkür edildi"
+                await interaction.response.edit_message(view=self)
+
+            thanks.callback = thank
+            self.add_item(thanks)
         self.cards = [card, *extra]
         self.tabs = []
         for idx, label in enumerate(["Profil", "Aktivite", "Rozetler", "Sezon", "Ekonomi"]):

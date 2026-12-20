@@ -1,0 +1,113 @@
+import re
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from database.modules import balance
+from database.store import Denied, Store
+from services import games, operations
+
+
+@pytest.fixture
+def store():
+    value = Store(":memory:")
+    yield value
+    value.db.close()
+
+
+def test_activity(store):
+    g = SimpleNamespace(id=1)
+    for uid in (2, 2, 3):
+        operations.activity(store.db, 1, uid, 5)
+    operations.activity(store.db, 2, 9, 5)
+    operations.activity(store.db, 1, 2, joined=True)
+    operations.activity(store.db, 1, 3)
+    balance(store.db, 1, 2, True)
+    operations.supply(store.db, 1)
+    report = operations.report(store, g)
+    assert len(report["daily"]) == 7
+    assert report["daily"][-1][1:] == [2, 3, 1, 1, 50]
+    assert report["channels"] == [["5", 3]]
+
+
+@pytest.mark.parametrize("pick", ["kal", "1,2,5", "1,2,3,4,5"])
+def test_draw(store, pick):
+    db = store.db
+    balance(db, 1, 2, True)
+    t = games.play(db, 1, 2, "poker", "dağıt")
+    assert t.payout is None and t == games.play(db, 1, 2)
+    for token, choice in [(t.token, "1,1"), ("bad", pick), (t.token, "0")]:
+        with pytest.raises(Denied):
+            games.play(db, 1, 2, text=choice, token=token)
+    done = games.play(db, 1, 2, text=pick, token=t.token)
+    with pytest.raises(Denied):
+        games.play(db, 1, 2, text=pick, token=t.token)
+    assert balance(db, 1, 2)[0] == 45 + done.payout
+    assert len(set(done.asset.split())) == 5
+    assert (done.asset == t.asset) == (pick == "kal")
+
+
+def test_timeout_pause(store):
+    db = store.db
+    balance(db, 1, 2, True)
+    games.play(db, 1, 2, "poker", "dağıt")
+    db.execute("UPDATE games SET expires=unixepoch()")
+    db.execute("INSERT INTO hb_pause VALUES(1,2,unixepoch()+3600)")
+    db.commit()
+    with pytest.raises(Denied, match="molan"):
+        games.play(db, 1, 2, "slot", "oyna")
+    assert balance(db, 1, 2)[:2] == (45, 1)
+
+
+def test_unique_ids():
+    html = Path("services/panel/index.html").read_text()
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids))
+    assert {"activityDays", "pulseRange", "routeCards", "memberRole"} <= set(ids)
+
+
+def test_restore_preview(store, monkeypatch):
+    import json
+
+    import discord
+
+    g = SimpleNamespace(id=7)
+    snap = {"roles": {"8": "Yeni"}, "permissions": {"1/8": ["0", "1024"]}}
+    monkeypatch.setattr(operations, "role_snapshot", lambda _: snap)
+    store.put(
+        7, "ops_roles", json.dumps({"roles": {"8": "Eski"}, "permissions": {"1/8": ["1024", "0"]}})
+    )
+    first, second = operations.role_changes(store, g)
+    assert operations.permission_diff(first) == "Yeni → Eski"
+    assert "ret → izin" in operations.permission_diff(second)
+    snap["permissions"]["1/8"] = ["0", "2048"]
+    assert second not in operations.role_changes(store, g)
+    assert discord.Permissions(1024).view_channel
+
+
+def test_backgrounds():
+    from services.cards import profile_card
+
+    images = {
+        profile_card("Hasan", 100, 1, [], None, None, background=bg).getvalue()
+        for bg in ("Izgara", "Dalgalar", "Halkalar")
+    }
+    assert len(images) == 3
+
+
+def test_digest(store):
+    import asyncio
+    from datetime import datetime
+    from unittest.mock import AsyncMock
+
+    from core.log_center import tick
+    from database.logbook import TR
+
+    owner = SimpleNamespace(send=AsyncMock())
+    guild = SimpleNamespace(id=1, name="Deneme", owner=owner, unavailable=False)
+    bot = SimpleNamespace(store=store, guilds=[guild], allowed={1})
+    store.put(1, "owner_digest", "Haftalık")
+    for day in [20, 21, 21, 22]:
+        asyncio.run(tick(bot, datetime(2026, 12, day, 9, tzinfo=TR)))
+    owner.send.assert_awaited_once()

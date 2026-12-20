@@ -234,6 +234,39 @@ class Safety(commands.Cog):
         if not kind:
             return
         uid = entry.user_id
+        if action == "role_update" and enabled(self.s, g.id, "guard"):
+            before = getattr(entry.before, "permissions", None)
+            after = getattr(entry.after, "permissions", None)
+            sensitive = (
+                "administrator",
+                "manage_guild",
+                "manage_roles",
+                "manage_channels",
+                "manage_webhooks",
+                "ban_members",
+            )
+            elevated = [
+                name
+                for name in sensitive
+                if before is not None
+                and getattr(after, name, False)
+                and not getattr(before, name, False)
+            ]
+            if elevated:
+                notice = (
+                    f"🛡️ Rol yetkileri genişletildi · Rol {getattr(entry.target, 'id', '—')} · Yetkili {uid} · "
+                    + ", ".join(elevated)
+                )
+                await audit_event(
+                    self.bot, g, notice, "server", actor_id=uid, title="Kritik izin değişikliği"
+                )
+                if self.s.get(g.id, "security_dm") == "1" and g.owner and uid != g.owner_id:
+                    try:
+                        await g.owner.send(
+                            f"{g.name} · {notice}", allowed_mentions=discord.AllowedMentions.none()
+                        )
+                    except discord.HTTPException:
+                        pass
         counter_id = None
         source_id = None
         if action == "channel_update" and getattr(entry, "target", None):
@@ -306,6 +339,24 @@ class Safety(commands.Cog):
         exempt = int(self.s.get(g.id, "audit_exempt", 0))
         if uid in (g.owner_id, self.bot.user.id) or (exempt and actor and actor.get_role(exempt)):
             return
+        if uid and action in ("channel_delete", "role_delete") and enabled(self.s, g.id, "guard"):
+            series = self.actions[g.id, uid, "deletions"]
+            stamp = time.monotonic()
+            while series and series[0] < stamp - 60:
+                series.popleft()
+            series.append(stamp)
+            if len(series) == 3:
+                notice = f"⚠️ {uid} hesabı son 60 saniyede en az üç kanal veya rol sildi."
+                await audit_event(
+                    self.bot, g, notice, "server", actor_id=uid, title="Toplu silme uyarısı"
+                )
+                if self.s.get(g.id, "security_dm") == "1" and g.owner:
+                    try:
+                        await g.owner.send(
+                            f"{g.name} · {notice}", allowed_mentions=discord.AllowedMentions.none()
+                        )
+                    except discord.HTTPException:
+                        pass
         if uid and limit and enabled(self.s, g.id, "guard"):
             q = self.actions[g.id, uid, kind]
             now = time.monotonic()
@@ -460,6 +511,10 @@ class Safety(commands.Cog):
         if g.id not in self.bot.allowed:
             return
         now = int(time.time())
+        from services.operations import activity
+
+        if not member.bot:
+            activity(self.s.db, g.id, member.id, joined=True)
         joined = int(member.joined_at.timestamp()) if member.joined_at else now
         async with self.locks[g.id]:
             source, uid = await self.origin(g, member)
@@ -504,6 +559,10 @@ class Safety(commands.Cog):
         if not g:
             return
         user = payload.user
+        from services.operations import activity
+
+        if not user.bot:
+            activity(self.s.db, g.id, user.id)
         now = int(time.time())
         stamp = getattr(user, "joined_at", None)
         joined = int(stamp.timestamp()) if stamp else None

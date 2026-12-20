@@ -304,6 +304,7 @@ def profile_card(
     animated=False,
     bar_color=None,
     honor=None,
+    background="Halkalar",
 ):
     """Kullanıcının seçtiği zemin ve çerçeveyle yatay profil kartı oluştur.
 
@@ -325,10 +326,25 @@ def profile_card(
         pen.line(
             (x, 0, x, 340), fill=tuple(12 + int(c * (0.08 + 0.28 * (x / 960) ** 2)) for c in rgb)
         )
-    for r in range(110, 410, 32):
-        pen.ellipse(
-            (860 - r, -80 - r, 860 + r, -80 + r), outline=tuple(c // 3 for c in rgb), width=2
-        )
+    line = tuple(c // 3 for c in rgb)
+    if background == "Dalgalar":
+        import math
+
+        for y in range(-30, 390, 22):
+            pen.line(
+                [(x, y + int(28 * math.sin(x / 80 + y / 75))) for x in range(0, 964, 4)],
+                fill=line,
+                width=2,
+            )
+    elif background == "Izgara":
+        for x in range(-340, 1320, 72):
+            pen.line((x, 0, x + 340, 340), fill=line)
+            pen.line((x, 0, x - 340, 340), fill=line)
+    else:
+        for r in range(110, 410, 32):
+            pen.ellipse(
+                (860 - r, -80 - r, 860 + r, -80 + r), outline=tuple(c // 3 for c in rgb), width=2
+            )
     edge = {"altın": "#ffd077", "buz": "#bceaff", "neon": accent}.get(frame)
     if edge:
         pen.rounded_rectangle((9, 9, 950, 330), radius=28, outline=edge, width=5)

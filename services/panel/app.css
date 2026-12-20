@@ -205,3 +205,16 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 #caseRows,#openRows{max-height:380px;overflow:auto}
 @media(max-width:680px){.opsRow{grid-auto-flow:row;grid-template-columns:1fr 1fr}#ops input{min-width:0;max-width:100%}}
 @media print{header,#tabs,#pager,button,form,#message{display:none!important}#caseRows,#openRows{overflow:visible;max-height:none}body{background:white;color:black}}
+.pulseBox{padding:1rem;border:1px solid #425268;border-radius:16px;background:linear-gradient(125deg,#102332,#171b2a);color:#effaff}
+#pulseBars{display:grid;gap:.45rem;max-height:19rem;overflow:auto;margin:1rem 0}
+.activityBar{display:grid;grid-template-columns:4rem 1fr minmax(4rem,auto);align-items:center;gap:.75rem;font-variant-numeric:tabular-nums}
+.activityBar meter{width:100%;height:1.25rem}
+.activityBar strong{text-align:right}
+#memberRole{display:flex;flex-wrap:wrap;gap:.6rem}
+#openRows .opsRow{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+.routeBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0}
+.routeBoard>div{overflow:auto;max-height:24rem}
+.routeBoard>div>div{padding:.75rem;margin:.35rem 0;border:1px solid #486073;border-radius:9px;overflow-wrap:anywhere}
+#routeCards>div{cursor:grab}
+#routeDrops>div:hover{border-color:#32dab1;background:#164339}
+#logRouteForm{display:flex;flex-wrap:wrap;gap:.5rem}

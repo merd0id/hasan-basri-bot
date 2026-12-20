@@ -146,6 +146,11 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
                 "structure",
                 "snapshot",
                 "restoreName",
+                "restoreRole",
+                "memberRole",
+                "ticketReply",
+                "routeLog",
+                "guestAuto",
             ):
                 assert (await call(key, action)).status == 403
             assert (await call(key, "set", key="games", value=True)).status == 403

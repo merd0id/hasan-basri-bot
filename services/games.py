@@ -222,27 +222,66 @@ def limits(db, gid, uid):
     return cap, personal[1] if personal else None, rounds, net, lost
 
 
+def draw_hand(state, pick):
+    cards = state["player"]
+    stake = state["stake"]
+    if pick:
+        if pick != "kal":
+            indices = pick.split(",")
+            if len(set(indices)) != len(indices) or not set(indices) <= set("12345"):
+                raise Denied("Değiştirmek istediğin kartları seç.")
+            for index in indices:
+                cards[int(index) - 1] = state["deck"].pop()
+        label, mult = poker(cards)
+    else:
+        label, mult = "Değiştirilecek kartları seç veya elini koru", None
+    result = " ".join(cards).replace("T", "10")
+    return Turn(
+        "poker",
+        f"**{label}** · {result}",
+        stake,
+        None if mult is None else stake * mult,
+        "poker-" + result,
+        state["token"],
+    )
+
+
 def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
     if type(stake) is not int or not 1 <= stake <= 100000:
         raise Denied("Bahis 1–100.000 Basri Coin arasında olmalı.")
     with db:
         expire_games(db)
+    with db:
         row = db.execute("SELECT state FROM games WHERE guild=? AND user=?", (gid, uid)).fetchone()
         if row:
             state = json.loads(row[0])
-            if state["kind"] != "blackjack":
+            if state["kind"] == "poker":
+                if kind or token and (token != state["token"] or not text):
+                    raise Denied("Güncel elini /casino ile aç.")
+                stake = state["stake"]
+                turn = draw_hand(state, text if token else "")
+                if not token:
+                    return turn
+            elif state["kind"] != "blackjack":
                 raise Denied("Eski oyun oturumu sona erince tekrar dene (en fazla 15 dk).")
-            if kind or token and (token != state["token"] or text not in ("kart", "dur")):
+            elif kind or token and (token != state["token"] or text not in ("kart", "dur")):
                 raise Denied("Güncel elini /casino ile aç.")
-            stake = state["stake"]
-            turn = hand(state, text if token else "")
-            if not token:
-                return turn
+            else:
+                stake = state["stake"]
+                turn = hand(state, text if token else "")
+                if not token:
+                    return turn
         elif token:
             raise Denied("Bu el sona erdi.")
         elif not kind:
             return None
         else:
+            pause = db.execute(
+                "SELECT until FROM hb_pause WHERE guild=? AND user=? AND until>unixepoch()",
+                (gid, uid),
+            ).fetchone()
+            if pause:
+                raise Denied(f"Oyun molan <t:{pause[0]}:R> bitecek.")
             cap, budget, _, _, lost = limits(db, gid, uid)
             if stake > cap:
                 raise Denied(f"Tek bahis sınırın {cap} BC.")
@@ -263,7 +302,18 @@ def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
             ).rowcount:
                 raise Denied(f"{stake} Basri Coin gerekiyor. /günlük ile ödül al.")
             record(db, gid, uid, -stake, kind)
-            if kind == "blackjack":
+            if kind == "poker" and text == "dağıt":
+                deck = [r + s for r in "23456789TJQKA" for s in "♠♥♣♦"]
+                secrets.SystemRandom().shuffle(deck)
+                state = {
+                    "kind": kind,
+                    "stake": stake,
+                    "player": deck[:5],
+                    "deck": deck[5:],
+                    "token": secrets.token_hex(10),
+                }
+                turn = draw_hand(state, "")
+            elif kind == "blackjack":
                 state = deal(stake)
                 turn = hand(state, "başla")
             else:

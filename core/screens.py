@@ -65,6 +65,8 @@ class Screen:
         async def run(i):
             if self.closed or i.user.id != self.owner:
                 raise Denied("Bu ekran kapandı. Komutu yeniden kullan.")
+            if self.busy:
+                raise Denied("Önceki işlem sürüyor. Tamamlanmasını bekle.")
             # Form gönderiminde Discord yalnızca formun kendi sayacını yeniler.
             if getattr(i, "type", None) == discord.InteractionType.modal_submit:
                 self.view.timeout = self.seconds

@@ -450,24 +450,175 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
-        if action in ("ops", "opsSave", "structure", "snapshot", "restoreName"):
+        if action in (
+            "routeLog",
+            "guestAuto",
+            "ticketReply",
+            "memberRole",
+            "ops",
+            "opsSave",
+            "structure",
+            "snapshot",
+            "restoreName",
+            "restoreRole",
+        ):
             from services import operations
 
+            if action in ("routeLog", "guestAuto", "ticketReply", "memberRole"):
+                from cogs.automation import validate
+                from cogs.hub import enabled
+
+                def snow(key):
+                    value = data.get(key)
+                    if (
+                        not isinstance(value, str)
+                        or not value.isascii()
+                        or not value.isdecimal()
+                        or len(value) > 19
+                        or not 0 < int(value) < 2**63
+                    ):
+                        raise web.HTTPBadRequest()
+                    return int(value)
+
+                db = self.bot.store.db
+                async with self.lock:
+                    if g.owner_id != actor or gid not in self.bot.allowed:
+                        raise web.HTTPForbidden()
+                    try:
+                        if action in ("routeLog", "guestAuto"):
+                            if action == "routeLog":
+                                from core.audit import ROUTES, usable
+
+                                route = data.get("route")
+                                cid = snow("channel")
+                                if (
+                                    not isinstance(route, str)
+                                    or route not in ROUTES
+                                    or not usable(g.get_channel(cid), g, self.bot.store)
+                                ):
+                                    raise web.HTTPBadRequest()
+                                key = "log:" + route
+                                value = str(cid)
+                            else:
+                                from cogs.registration_setup import check_guest
+                                from services.registration import config, registration_roles
+
+                                key = "registration_guest"
+                                if type(data.get("active")) is not bool:
+                                    raise web.HTTPBadRequest()
+                                value = "0"
+                                if data["active"]:
+                                    cfg = config(self.bot, g)
+                                    _, guest, _ = registration_roles(self.bot, g)
+                                    check_guest(g, guest, {cfg.public, cfg.rules})
+                                    value = str(guest.id)
+                            with db:
+                                db.execute(
+                                    "INSERT OR REPLACE INTO preferences VALUES(?,?,?)",
+                                    (gid, key, value),
+                                )
+                                db.execute(
+                                    "INSERT INTO panel_history(guild,actor,setting,value) VALUES(?,?,?,?)",
+                                    (gid, actor, key, value),
+                                )
+                            notice = f"Panel · {key} → {value}"
+                        elif action == "ticketReply":
+                            cid = snow("channel")
+                            channel = g.get_channel(cid)
+                            body = data.get("body")
+                            row = db.execute(
+                                "SELECT user FROM tickets WHERE guild=? AND channel=?", (gid, cid)
+                            ).fetchone()
+                            if (
+                                not row
+                                or not isinstance(channel, discord.TextChannel)
+                                or not isinstance(body, str)
+                                or not 1 <= len(body.strip()) <= 1500
+                                or channel.permissions_for(g.default_role).view_channel
+                            ):
+                                raise web.HTTPBadRequest()
+                            await channel.send(
+                                f"**🛟 Kurucu yanıtı · <@{actor}>**\n{body.strip()}",
+                                allowed_mentions=discord.AllowedMentions.none(),
+                                suppress_embeds=True,
+                            )
+                            with db:
+                                db.execute(
+                                    "UPDATE hb_support SET first_reply=unixepoch() WHERE guild=? AND channel=? AND first_reply IS NULL",
+                                    (gid, cid),
+                                )
+                            notice = f"Destek talebine panelden yanıt verildi · <#{cid}>"
+                        else:
+                            role = g.get_role(snow("role"))
+                            member = g.get_member(snow("member"))
+                            mode = data.get("mode")
+                            if (
+                                not enabled(self.bot.store, gid, "roles")
+                                or not role
+                                or not member
+                                or member.bot
+                                or member.id == g.owner_id
+                                or member.top_role >= g.me.top_role
+                                or mode not in ("add", "remove")
+                            ):
+                                raise web.HTTPBadRequest()
+                            validate(self.bot.store, g, role)
+                            if bool(member.get_role(role.id)) == (mode == "add"):
+                                raise web.HTTPBadRequest()
+                            change = member.add_roles if mode == "add" else member.remove_roles
+                            await change(role, reason=f"Kurucu paneli · {actor}")
+                            notice = f"Panel · {member.id} · {role.id} · " + (
+                                "Rol verildi" if mode == "add" else "Rol kaldırıldı"
+                            )
+                    except (Denied, discord.HTTPException) as exc:
+                        raise web.HTTPBadRequest() from exc
+                    await audit_event(self.bot, g, notice, "bot", actor_id=actor)
             if action == "structure":
                 return web.json_response({"structure": operations.structure(g)})
             if action == "snapshot":
                 import json as codec
 
+                self.bot.store.put(gid, "ops_roles", codec.dumps(operations.role_snapshot(g)))
                 self.bot.store.put(
                     gid, "ops_channels", codec.dumps({str(c.id): c.name for c in g.channels})
                 )
                 await audit_event(
                     self.bot,
                     g,
-                    "Kanal adları için geri dönüş noktası oluşturuldu.",
+                    "Kanal ve rol adları ile mevcut rol izinleri için geri dönüş noktası oluşturuldu.",
                     "bot",
                     actor_id=actor,
                 )
+            if action == "restoreRole":
+                change = data.get("change")
+                async with self.lock:
+                    if (
+                        g.owner_id != actor
+                        or not isinstance(change, list)
+                        or change not in operations.role_changes(self.bot.store, g)
+                    ):
+                        raise web.HTTPBadRequest()
+                    key, kind, current, old = change
+                    role = g.get_role(int(key.split("/")[-1]))
+                    reason = f"Panel · {actor} · kayıtlı ayara dönüş"
+                    try:
+                        if kind == "roles":
+                            await role.edit(name=old, reason=reason)
+                        else:
+                            channel = g.get_channel(int(key.split("/")[0]))
+                            override = discord.PermissionOverwrite.from_pair(
+                                *(discord.Permissions(int(v)) for v in old)
+                            )
+                            await channel.set_permissions(role, overwrite=override, reason=reason)
+                    except discord.HTTPException as exc:
+                        raise web.HTTPBadRequest() from exc
+                    await audit_event(
+                        self.bot,
+                        g,
+                        f"Panel · {key} · {operations.permission_diff(change)}",
+                        "server",
+                        actor_id=actor,
+                    )
             if action == "restoreName":
                 change = data.get("change")
                 if not isinstance(change, list) or change not in operations.differences(

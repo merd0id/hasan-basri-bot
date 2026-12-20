@@ -64,6 +64,11 @@ const guide = [
         "✏️ açıklama • İsteğe bağlı",
         "Herkese görünen kısa açıklama. Temizlemek için - gir.",
         "Metin • 1–120 karakter"
+      ],
+      [
+        "📋 zemin • İsteğe bağlı",
+        "Profil kartının arka plan desenini seç.",
+        "Halkalar, Dalgalar, Izgara"
       ]
     ]
   ],
@@ -368,12 +373,22 @@ const guide = [
     "Sunucu ayarları",
     "Sunucu sahibi sistemleri ve ek özellikleri yönetir.",
     "",
-    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Ek özellik anahtarları temel komutları kapatmaz.",
+    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Görünüm ile günlük, haftalık, aylık raporları veya işlem geçmişini aç.",
     [
       [
         "🔘 denetim • İsteğe bağlı",
         "Rol sırasını, izinleri ve log hedeflerini denetle",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "📋 özet • İsteğe bağlı",
+        "Kurucuya saat 09.00 TSİ özel rapor gönder. Haftalık rapor pazartesi gelir.",
+        "Günlük, Haftalık, Kapalı"
+      ],
+      [
+        "📋 görünüm • İsteğe bağlı",
+        "Etkinlik raporu veya son ayar değişiklikleri",
+        "Günlük, Haftalık, Aylık, İşlem geçmişi"
       ]
     ]
   ],
@@ -1886,7 +1901,7 @@ const guide = [
     "Casino",
     "Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.",
     "oyun:zar tahmin:tek",
-    "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
+    "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
     [
       [
         "📋 oyun • İsteğe bağlı",

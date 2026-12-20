@@ -91,6 +91,27 @@ async def tick(bot, now=None):
             continue
         hour = int(store.get(gid, "log_hour", -1))
         day = str(now.date())
+        digest = store.get(gid, "owner_digest")
+        if (
+            now.hour >= 9
+            and (digest == "Günlük" or digest == "Haftalık" and now.weekday() == 0)
+            and store.get(gid, "digest_sent") != day
+            and guild.owner
+        ):
+            from services.operations import report as stats
+
+            days = 7 if digest == "Haftalık" else 1
+            daily = stats(store, guild, days + 1)["daily"][:-1]
+            text = (
+                f"📊 **{guild.name} · {digest} rapor** · Son {days} tam gün\n"
+                f"💬 {sum(r[2] for r in daily)} mesaj · ↗ {sum(r[3] for r in daily)} giriş · ↘ {sum(r[4] for r in daily)} çıkış\n"
+                "Tercihlerini /panel özet ile değiştir."
+            )
+            try:
+                await guild.owner.send(text, allowed_mentions=discord.AllowedMentions.none())
+            except discord.HTTPException:
+                pass
+            store.put(gid, "digest_sent", day)
         if hour < 0 or now.hour < hour or store.get(gid, "log_sent") == day:
             continue
         channel, _ = destination(bot, guild, "bot")

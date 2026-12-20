@@ -15,6 +15,15 @@ def fold(value):
 def install(db):
     db.create_function("hb_fold", 1, fold, deterministic=True)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS hb_room(guild INTEGER,day INTEGER,channel INTEGER,seconds INTEGER,PRIMARY KEY(guild,day,channel));
+    CREATE TABLE IF NOT EXISTS hb_thanks(guild INTEGER,actor INTEGER,target INTEGER,PRIMARY KEY(guild,actor,target));
+    CREATE INDEX IF NOT EXISTS hb_thanks_target ON hb_thanks(guild,target);
+    CREATE TABLE IF NOT EXISTS hb_closed(guild INTEGER,channel INTEGER PRIMARY KEY,opened INTEGER,ended INTEGER);
+    CREATE TABLE IF NOT EXISTS hb_pause(guild INTEGER,user INTEGER,until INTEGER,PRIMARY KEY(guild,user));
+    CREATE TABLE IF NOT EXISTS hb_hour(guild INTEGER,hour INTEGER,channel INTEGER,n INTEGER,PRIMARY KEY(guild,hour,channel));
+    CREATE TABLE IF NOT EXISTS hb_active(guild INTEGER,day INTEGER,user INTEGER,PRIMARY KEY(guild,day,user));
+    CREATE TABLE IF NOT EXISTS hb_flow(guild INTEGER,day INTEGER,joined INTEGER,left_count INTEGER,PRIMARY KEY(guild,day));
+    CREATE TABLE IF NOT EXISTS hb_supply(guild INTEGER,day INTEGER,total INTEGER,PRIMARY KEY(guild,day));
     CREATE TABLE IF NOT EXISTS hb_limits(guild INTEGER,user INTEGER,stake INTEGER,loss INTEGER,PRIMARY KEY(guild,user));
     CREATE TABLE IF NOT EXISTS hb_rounds(guild INTEGER,user INTEGER,kind TEXT,stake INTEGER,net INTEGER,stamp INTEGER);
     CREATE INDEX IF NOT EXISTS hb_round_date ON hb_rounds(guild,user,stamp);
@@ -67,6 +76,20 @@ def purge(db, gid, key, value):
 
 def cleanup(db):
     with db:
+        for table, unit, period in (
+            ("hb_hour", "hour", 3600),
+            ("hb_active", "day", 86400),
+            ("hb_flow", "day", 86400),
+            ("hb_room", "day", 86400),
+            ("hb_supply", "day", 86400),
+        ):
+            db.execute(
+                f"DELETE FROM {table} WHERE {unit} < (unixepoch()+10800)/{period}-?",
+                (31 * 86400 // period,),
+            )
+        db.execute("DELETE FROM hb_pause WHERE until<=unixepoch()")
+
+        db.execute("DELETE FROM hb_closed WHERE ended<unixepoch()-2678400")
         db.execute("DELETE FROM hb_rounds WHERE stamp<unixepoch()-2592000")
         db.execute("DELETE FROM hb_notes WHERE created<unixepoch()-2592000")
         db.execute("DELETE FROM hb_support WHERE opened<unixepoch()-2592000")

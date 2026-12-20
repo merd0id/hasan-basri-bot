@@ -1,5 +1,7 @@
 """Modül paneli ve hızlı kurulum formları."""
 
+from typing import Literal
+
 import discord
 from discord import app_commands as ac
 from discord.ext import commands
@@ -362,9 +364,60 @@ class Panel(View):
 class Hub(commands.Cog):
     @ac.command(name="panel", description="Sunucu sahibi sistemleri ve ek özellikleri yönetir.")
     @ac.describe(denetim="Rol sırasını, izinleri ve log hedeflerini denetle")
-    async def panel(self, i, denetim: bool = False):
+    @ac.describe(
+        görünüm="Etkinlik raporu veya son ayar değişiklikleri",
+        özet="Kurucuya saat 09.00 TSİ özel rapor gönder. Haftalık rapor pazartesi gelir.",
+    )
+    async def panel(
+        self,
+        i,
+        denetim: bool = False,
+        özet: Literal["Günlük", "Haftalık", "Kapalı"] | None = None,
+        görünüm: Literal["Günlük", "Haftalık", "Aylık", "İşlem geçmişi"] | None = None,
+    ):
         """Sunucu sahibi sistemleri ve ek özellikleri yönetir."""
         access(i, True)
+        if özet:
+            i.client.store.put(i.guild_id, "owner_digest", özet)
+            return await personal(i, f"📬 Kurucu raporu · **{özet}**", seconds=SETTINGS)
+        if görünüm:
+            from services.operations import report
+
+            store = i.client.store
+            if görünüm == "İşlem geçmişi":
+                rows = store.db.execute(
+                    "SELECT actor,setting,value,created FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 15",
+                    (i.guild_id,),
+                )
+                body = "\n".join(
+                    f"<t:{ts}:R> · <@{actor}> · `{key}` → `{value}`"
+                    for actor, key, value, ts in rows
+                )
+                card = discord.Embed(
+                    title="📋 Panel işlemleri", description=body[:4000] or "Henüz işlem yok."
+                )
+            else:
+                data = report(store, i.guild, {"Günlük": 1, "Haftalık": 7, "Aylık": 30}[görünüm])
+                daily = data["daily"]
+                card = discord.Embed(
+                    title=f"📊 {görünüm} sunucu raporu",
+                    description=f"Bugün mesaj yazan **{daily[-1][1]}** kişi · Dönemde **{sum(d[2] for d in daily)}** mesaj",
+                    color=0x18BA95,
+                )
+                card.add_field(
+                    name="Üye hareketi",
+                    value=f"↗ {sum(d[3] for d in daily)} giriş · ↘ {sum(d[4] for d in daily)} çıkış",
+                )
+                card.add_field(
+                    name="Yoğun saatler · TSİ",
+                    value=" · ".join(f"{h:02}:00" for h, _ in data["hours"]) or "—",
+                )
+                card.add_field(
+                    name="En aktif kanallar",
+                    value="\n".join(f"<#{c}> · {n}" for c, n in data["channels"]) or "—",
+                    inline=False,
+                )
+            return await personal(i, embed=card, seconds=SETTINGS)
         if denetim:
             from core.security import permissions_card
             from services.inspection import inspect_guild

@@ -29,9 +29,9 @@ def expire_games(db):
         "DELETE FROM games WHERE expires<=unixepoch() RETURNING guild,user,state,expires"
     ).fetchall():
         state = json.loads(raw)
-        if state.get("kind") == "blackjack":
+        if state.get("kind") in ("blackjack", "poker"):
             db.execute("UPDATE wallet SET played=played+1 WHERE guild=? AND user=?", (gid, uid))
-            finish_game(db, gid, uid, "blackjack", state["stake"], -state["stake"], end)
+            finish_game(db, gid, uid, state["kind"], state["stake"], -state["stake"], end)
 
 
 def migrate(db):

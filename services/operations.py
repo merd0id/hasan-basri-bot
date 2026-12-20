@@ -65,6 +65,9 @@ def summary(store, g):
         user = g.get_member(uid) if uid else None
         return user.display_name if user else str(uid or "Atanmadı")
 
+    from core.audit import ROUTES, usable
+
+    channels = [c for c in getattr(g, "text_channels", []) if usable(c, g, store)]
     count, total = rows(
         "SELECT count(*),coalesce(sum(length(cast(body as blob))),0) FROM log_body WHERE guild=?"
     )[0]
@@ -90,6 +93,21 @@ def summary(store, g):
     )[0]
     return {
         "guild": str(gid),
+        "report": report(store, g, 30),
+        "names": {str(c.id): c.name for c in getattr(g, "channels", [])},
+        "history": [
+            [str(a), k, str(v), ts]
+            for a, k, v, ts in rows(
+                "SELECT actor,setting,value,created FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 30"
+            )
+        ],
+        "targets": [[str(c.id), c.name] for c in channels],
+        "routes": [
+            [k, v[0] + " " + v[1], str(store.get(gid, "log:" + k, store.get(gid, "log", "0")))]
+            for k, v in ROUTES.items()
+        ],
+        "guest": store.get(gid, "registration_guest", "0") != "0",
+        "roleChanges": [[change, permission_diff(change)] for change in role_changes(store, g)],
         "changed": differences(store, g),
         "options": settings(store, gid),
         "previous": json.loads(store.get(gid, "ops_before", "null")),
@@ -126,3 +144,124 @@ def structure(g):
             for c in g.channels
         ],
     }
+
+
+def activity(db, gid, uid, channel=None, *, joined=False, stamp=None):
+    hour = (int(time.time() if stamp is None else stamp) + 10800) // 3600
+    day = hour // 24
+    with db:
+        if channel is None:
+            db.execute(
+                "INSERT INTO hb_flow VALUES(?,?,?,?) ON CONFLICT(guild,day) DO UPDATE SET joined=joined+excluded.joined,left_count=left_count+excluded.left_count",
+                (gid, day, int(joined), int(not joined)),
+            )
+        else:
+            db.execute("INSERT OR IGNORE INTO hb_active VALUES(?,?,?)", (gid, day, uid))
+            db.execute(
+                "INSERT INTO hb_hour VALUES(?,?,?,1) ON CONFLICT(guild,hour,channel) DO UPDATE SET n=n+1",
+                (gid, hour, channel),
+            )
+
+
+def report(store, g, days=7):
+    db = store.db
+    today = (int(time.time()) + 10800) // 86400
+    start = today - days + 1
+
+    def rows(sql):
+        return db.execute(sql, (g.id, start)).fetchall()
+
+    active = dict(rows("SELECT day,count(*) FROM hb_active WHERE guild=? AND day>=? GROUP BY day"))
+    msgs = dict(
+        rows("SELECT hour/24,sum(n) FROM hb_hour WHERE guild=? AND hour>=?*24 GROUP BY hour/24")
+    )
+    flow = {
+        day: (a, b)
+        for day, a, b in rows("SELECT day,joined,left_count FROM hb_flow WHERE guild=? AND day>=?")
+    }
+    supply = dict(rows("SELECT day,total FROM hb_supply WHERE guild=? AND day>=?"))
+    hours = rows(
+        "SELECT hour%24,sum(n) FROM hb_hour WHERE guild=? AND hour>=?*24 GROUP BY hour%24 ORDER BY sum(n) DESC LIMIT 5"
+    )
+    channels = rows(
+        "SELECT channel,sum(n) FROM hb_hour WHERE guild=? AND hour>=?*24 GROUP BY channel ORDER BY sum(n) DESC LIMIT 5"
+    )
+    staff = rows(
+        "SELECT actor,count(*) FROM cases WHERE guild=? AND created>=?*86400-10800 GROUP BY actor ORDER BY count(*) DESC LIMIT 5"
+    )
+    avg = rows(
+        "SELECT round(avg(ended-opened)) FROM hb_closed WHERE guild=? AND ended>=?*86400-10800"
+    )[0][0]
+    return {
+        "daily": [
+            [d, active.get(d, 0), msgs.get(d, 0), *flow.get(d, (0, 0)), supply.get(d)]
+            for d in range(start, today + 1)
+        ],
+        "voice": [
+            [str(cid), n]
+            for cid, n in rows(
+                "SELECT channel,sum(seconds) FROM hb_room WHERE guild=? AND day>=? GROUP BY channel ORDER BY sum(seconds) DESC LIMIT 5"
+            )
+        ],
+        "hours": hours,
+        "channels": [[str(cid), n] for cid, n in channels],
+        "staff": [[str(uid), n] for uid, n in staff],
+        "avg": avg,
+    }
+
+
+def supply(db, gid):
+    with db:
+        db.execute(
+            """INSERT OR REPLACE INTO hb_supply SELECT ?,(unixepoch()+10800)/86400,
+          (SELECT coalesce(sum(balance),0) FROM wallet WHERE guild=?)+(SELECT coalesce(sum(amount),0) FROM vault WHERE guild=?)""",
+            (gid, gid, gid),
+        )
+
+
+def role_snapshot(g):
+    import discord
+
+    roles = {
+        str(r.id): r.name
+        for r in g.roles
+        if not r.is_default() and not r.managed and r < g.me.top_role
+    }
+    permissions = {}
+    for c in g.channels:
+        for role, override in c.overwrites.items():
+            if isinstance(role, discord.Role) and str(role.id) in roles:
+                permissions[f"{c.id}/{role.id}"] = [str(p.value) for p in override.pair()]
+    return {"roles": roles, "permissions": permissions}
+
+
+def role_changes(store, g):
+    raw = store.get(g.id, "ops_roles")
+    if not raw:
+        return []
+    old = json.loads(raw)
+    current = role_snapshot(g)
+    return [
+        [key, kind, value, old[kind][key]]
+        for kind, items in current.items()
+        for key, value in items.items()
+        if key in old[kind] and value != old[kind][key]
+    ]
+
+
+def permission_diff(change):
+    import discord
+
+    _key, kind, current, old = change
+    if kind == "roles":
+        return f"{current} → {old}"
+
+    def flags(pair):
+        obj = discord.PermissionOverwrite.from_pair(*(discord.Permissions(int(v)) for v in pair))
+        return dict(obj)
+
+    before, after = flags(current), flags(old)
+    label = {True: "izin", False: "ret", None: "devral"}
+    return " · ".join(
+        f"{k} {label[before[k]]} → {label[v]}" for k, v in sorted(after.items()) if before[k] != v
+    )
