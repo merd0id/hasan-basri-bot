@@ -152,11 +152,16 @@ def game_card(turn, coins):
         )
     card = discord.Embed(title=GAMES[turn.kind], description=turn.message, color=color)
     card.set_author(name=f"{BOT_NAME}   /   Oyun salonu")
+    if turn.kind == "zar" and turn.won is not None:
+        net = turn.stake if turn.won else -turn.stake
+        status = f"{'Kazandın' if turn.won else 'Kaybettin'}  •  Net {net:+} Basri Coin"
+        card.add_field(name="Bahis", value=str(turn.stake))
+        card.add_field(name="Ödeme", value=str(turn.stake + net))
     card.add_field(name=status, value=f"Bakiye  ·  **{coins} Basri Coin**", inline=False)
     return card.set_footer(
         text="Devam etmek için /hamle  •  Süre 15 dakika"
         if turn.won is None
-        else "Yeni oyun için /oyun  •  Giriş 5 Basri Coin"
+        else "Yeni oyun için /oyun"
     )
 
 
@@ -178,10 +183,10 @@ async def show_game(i, db, turn, *, update=False):
         await i.response.defer()
     else:
         await i.response.defer(ephemeral=True, thinking=True)
-    await roll_animation(i, turn.face, card, turn.second, turn.coin)
+    await roll_animation(i, turn.face, card, turn.second, turn.coin, turn.stake)
 
 
-async def roll_animation(i, face, card, second=None, coin=None):
+async def roll_animation(i, face, card, second=None, coin=None, stake=5):
     """Zar sonucuna geçmeden önce ara kareleri göster."""
 
     async def frame(embed, extension):
@@ -206,7 +211,9 @@ async def roll_animation(i, face, card, second=None, coin=None):
 
     try:
         rolling = discord.Embed(
-            title="🎲  Zar dönüyor…", description="⚁   ·   ·   ·   ·", color=0x9574FA
+            title="🎲  Zar dönüyor…",
+            description=f"Bahis · {stake} Basri Coin" if not second else "İki zar",
+            color=0x9574FA,
         )
         if coin:
             rolling = discord.Embed(title="🪙  Basri Coin havada…", color=0xF3B64A)
@@ -330,10 +337,11 @@ class Arcade(commands.Cog):
 
     @ac.command(
         name="oyun",
-        description="Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.",
+        description="Zarda tek veya çift seç, bahsini belirle. Doğru tahminde bahsin iki katını al.",
     )
     @ac.describe(
         tür="Oyun seç",
+        bahis="Zar için 1–100.000 Basri Coin • Varsayılan 5",
         tahmin="Zar için zorunlu • Tek mi çift mi?",
         toplam="İki zar için toplam tahmini",
         zorluk="Sudoku • varsayılan orta",
@@ -357,12 +365,15 @@ class Arcade(commands.Cog):
         tahmin: Literal["tek", "çift"] | None = None,
         toplam: ac.Range[int, 2, 12] | None = None,
         zorluk: Literal["kolay", "orta", "zor"] | None = None,
+        bahis: ac.Range[int, 1, 100000] | None = None,
     ):
-        """Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç."""
+        """Zarda tek veya çift seç, bahsini belirle. Doğru tahminde bahsin iki katını al."""
         db = module(i, "games").db
+        if bahis is not None and tür != "zar":
+            raise Denied("Bahis yalnızca tek zar oyununda geçerli.")
         if tür == "zar" and tahmin not in ("tek", "çift"):
             raise Denied(
-                "Tek mi çift mi? Komutta tahmin alanını seç. Örnek • `/oyun tür:zar tahmin:tek`. Bakiyen değişmedi."
+                "Tek mi çift mi? Komutta tahmin alanını seç. Örnek • `/oyun tür:zar tahmin:tek bahis:20`. Bakiyen değişmedi."
             )
         if tür != "zar" and tahmin is not None:
             raise Denied("Tahmin alanı yalnızca zar oyununda kullanılır.")
@@ -380,6 +391,7 @@ class Arcade(commands.Cog):
                 tür,
                 text=str(toplam) if toplam else tahmin or "",
                 difficulty=zorluk or "orta",
+                stake=5 if bahis is None else bahis,
             ),
         )
 
@@ -501,7 +513,7 @@ class Arcade(commands.Cog):
                 "SELECT unixepoch('now','+3 hours','start of day','-3 hours')"
             ).fetchone()[0]
             rows = db.execute(
-                "SELECT reason FROM ledger WHERE guild=? AND user=? AND created>=? AND delta=10",
+                "SELECT reason FROM ledger WHERE guild=? AND user=? AND created>=? AND delta>0",
                 (gid, uid, start),
             )
             wins = sum(r in GAMES for (r,) in rows)

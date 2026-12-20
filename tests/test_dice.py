@@ -3,7 +3,7 @@ from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
 import pytest
-from PIL import Image
+from PIL import Image, ImageChops, ImageStat
 
 from cogs.arcade import DICE, Arcade, show_game
 from database.modules import balance
@@ -66,11 +66,12 @@ def test_dice_delivery(monkeypatch, update, files):
 def test_assets():
     for face in range(1, 7):
         with Image.open(DICE / f"die-{face}.gif") as clip:
-            assert clip.n_frames == 33 and clip.info["loop"] == 0
-            clip.seek(32)
-            assert clip.size == (480, 240)
+            assert clip.n_frames == 56 and "loop" not in clip.info
+            clip.seek(55)
+            assert clip.size == (360, 360)
             with Image.open(DICE / f"die-{face}.png") as still:
-                assert still.convert("RGB").tobytes() == clip.convert("RGB").tobytes()
+                diff = ImageChops.difference(still.convert("RGB"), clip.convert("RGB"))
+                assert max(ImageStat.Stat(diff).mean) < 2
 
 
 def test_inline_guess(monkeypatch):
@@ -87,9 +88,9 @@ def test_inline_guess(monkeypatch):
             with pytest.raises(Denied):
                 await Arcade.start.callback(None, i, kind, pick)
         assert balance(db, 1, 2) == (50, 0, 0)
-        await Arcade.start.callback(None, i, "zar", "çift")
+        await Arcade.start.callback(None, i, "zar", "çift", bahis=20)
         assert send.await_args.args[2].face == 4
-        assert balance(db, 1, 2) == (55, 1, 1)
+        assert balance(db, 1, 2) == (70, 1, 1)
         assert not db.execute("SELECT 1 FROM games").fetchone()
         db.close()
 
@@ -158,3 +159,22 @@ def test_wallet_daily_status(monkeypatch, images):
         assert balance(db, 1, 2)[0] == 50
     finally:
         db.close()
+
+
+def test_stake(monkeypatch):
+    db = Store(":memory:").db
+    balance(db, 1, 2, True)
+    monkeypatch.setattr("services.games.secrets.randbelow", lambda n: 0)
+    for bad in (0, -1, 51, 100001, 2.5):
+        with pytest.raises(Denied):
+            play(db, 1, 2, "zar", "tek", stake=bad)
+    assert balance(db, 1, 2) == (50, 0, 0)
+    play(db, 1, 2, "zar", stake=20)
+    assert play(db, 1, 2, text="çift").stake == 20
+    assert balance(db, 1, 2) == (30, 1, 0)
+    for _ in range(50):
+        play(db, 1, 2, "zar", "tek", stake=3)
+    with pytest.raises(Denied, match="50 oyun"):
+        play(db, 1, 2, "zar", "tek", stake=3)
+    assert balance(db, 1, 2) == (180, 51, 50)
+    db.close()

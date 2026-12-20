@@ -381,9 +381,9 @@ GUIDE = {
     ),
     "envanter": ("", "Tema ve sandık unvanını menüden seç. Son on hareketini incele."),
     "oyun": (
-        "tür:zar tahmin:tek",
+        "tür:zar tahmin:tek bahis:20",
         (
-            "Zar için tahmin alanında tek veya çift seç. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
+            "Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona "
             "erer."
         ),
     ),

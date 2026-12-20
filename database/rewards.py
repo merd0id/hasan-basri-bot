@@ -124,7 +124,7 @@ def weekly(db, gid, uid, games):
         "SELECT reason,delta FROM ledger WHERE guild=? AND user=? AND created>=?",
         (gid, uid, int(monday.timestamp())),
     ).fetchall()
-    wins = sum(reason in games and delta == 10 for reason, delta in rows)
+    wins = sum(reason in games and delta > 0 for reason, delta in rows)
     days = sum(reason == "Günlük" for reason, _ in rows)
     status = "İki görevi de tamamlayıp /görev yaz."
     if wins >= 5 and days >= 3:

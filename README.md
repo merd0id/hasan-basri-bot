@@ -135,7 +135,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | Komut örneği | Kim kullanabilir? | Sonuç |
 | --- | --- | --- |
 | `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
-| `/oyun tür:zar tahmin:tek` | Oyunlar açıkken herkes | Tek veya çift seç. Giriş 5 Basri Coin, doğru tahminin ödülü 10. Animasyon için botun Dosya Ekle izni gerekir. |
+| `/oyun tür:zar tahmin:tek bahis:20` | Oyunlar açıkken herkes | Tek veya çift seç. Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. Animasyon için botun Dosya Ekle izni gerekir. |
 | `/kullanıcıbilgi` | Herkes | Kendi profilini aç. Başka bir üye için üye alanını doldur. **Avatarı aç** ile görseli büyüt. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
 | `/oyuncuara oyun:Valorant kişi:5` | Herkes | Beş kişilik ekip ilanı açar. |

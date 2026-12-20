@@ -138,10 +138,13 @@ class Turn:
     face: int | None = None
     second: int | None = None
     coin: str | None = None
+    stake: int = 5
 
 
-def play(db, gid, uid, kind=None, text="", difficulty="orta"):
+def play(db, gid, uid, kind=None, text="", difficulty="orta", *, stake=5):
     """Hamleyi ve bakiye değişimini tek işlemde kaydet. Animasyon bu sonucu kullanır."""
+    if type(stake) is not int or not 1 <= stake <= 100000 or (kind != "zar" and stake != 5):
+        raise Denied("Zar bahsi 1–100.000 Basri Coin arasında olmalı.")
     with db:
         db.execute("DELETE FROM games WHERE expires<=unixepoch()")
         row = db.execute("SELECT state FROM games WHERE guild=? AND user=?", (gid, uid)).fetchone()
@@ -149,7 +152,7 @@ def play(db, gid, uid, kind=None, text="", difficulty="orta"):
             if row:
                 raise Denied("Önce /hamle ile devam et veya bırak yaz.")
             rewards = db.execute(
-                """SELECT reason FROM ledger WHERE guild=? AND user=? AND delta=10
+                """SELECT reason FROM ledger WHERE guild=? AND user=? AND delta>0
                 AND created>=unixepoch('now','+3 hours','start of day','-3 hours')""",
                 (gid, uid),
             )
@@ -158,14 +161,17 @@ def play(db, gid, uid, kind=None, text="", difficulty="orta"):
                     "Bugün 50 oyun ödülüne ulaştın. Türkiye saatiyle gece yarısında tekrar oyna."
                 )
             if not db.execute(
-                "UPDATE wallet SET balance=balance-5 WHERE guild=? AND user=? AND balance>=5",
-                (gid, uid),
+                "UPDATE wallet SET balance=balance-? WHERE guild=? AND user=? AND balance>=?",
+                (stake, gid, uid, stake),
             ).rowcount:
-                raise Denied("5 Basri Coin gerekiyor. /günlük ile ödül al.")
-            record(db, gid, uid, -5, kind)
+                raise Denied(f"{stake} Basri Coin gerekiyor. /günlük ile ödül al.")
+            record(db, gid, uid, -stake, kind)
             state = new_game(kind, difficulty)
+            if kind == "zar":
+                state["stake"] = stake
         elif row:
             state = json.loads(row[0])
+            stake = state.get("stake", 5)
         else:
             raise Denied("Aktif oyun yok. /oyun ile başla.")
         result, won = ("Oyunu bıraktın.", False) if text == "bırak" else move(state, text)
@@ -175,14 +181,20 @@ def play(db, gid, uid, kind=None, text="", difficulty="orta"):
                 "INSERT OR REPLACE INTO games VALUES(?,?,?,unixepoch()+900)",
                 (gid, uid, json.dumps(state)),
             )
-            return Turn(state["kind"], result, None)
+            return Turn(state["kind"], result, None, stake=stake)
         db.execute("DELETE FROM games WHERE guild=? AND user=?", (gid, uid))
         db.execute(
             "UPDATE wallet SET played=played+1,won=won+?,balance=balance+? WHERE guild=? AND user=?",
-            (int(won), 10 if won else 0, gid, uid),
+            (int(won), 2 * stake if won else 0, gid, uid),
         )
         if won:
-            record(db, gid, uid, 10, state["kind"])
+            record(db, gid, uid, 2 * stake, state["kind"])
         return Turn(
-            state["kind"], result, won, state.get("face"), state.get("second"), state.get("coin")
+            state["kind"],
+            result,
+            won,
+            state.get("face"),
+            state.get("second"),
+            state.get("coin"),
+            stake,
         )

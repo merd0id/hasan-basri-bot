@@ -701,9 +701,9 @@ const guide = [
   [
     "oyun",
     "Oyunlar",
-    "Giriş 5 Basri Coin, ödül 10. Zar oyununda tek veya çift seç.",
-    "tür:zar tahmin:tek",
-    "Zar için tahmin alanında tek veya çift seç. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona erer."
+    "Zarda tek veya çift seç, bahsini belirle. Doğru tahminde bahsin iki katını al.",
+    "tür:zar tahmin:tek bahis:20",
+    "Zarda tek veya çift seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Doğru tahminde ödeme 2 kat. İki zar için toplam 2–12 seç. XOX için kareye bas. Sudoku için zorluk seç. Oyuna /hamle ile devam et. 15 dakika hareketsiz kalırsan oyun sona erer."
   ],
   [
     "hamle",
