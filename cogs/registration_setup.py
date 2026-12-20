@@ -203,9 +203,10 @@ class SetupWizard(View):
             "Henüz değişiklik yapılmadı. Eksikler oluşturulur, mevcut kanallar taşınmaz."
         )
         self.card.add_field(
-            name="Rol sırası · üstten alta",
+            name="🏷️ Rol sırası · üstten alta",
             value="\n".join(
-                f"{name} · " + (r.mention if r else "＋ oluştur") for name, r in zip(ROLES, roles)
+                (f"✅ {r.mention}" if r else f"➕ {name} · oluştur")
+                for name, r in zip(ROLES, roles)
             ),
             inline=False,
         )
@@ -221,12 +222,15 @@ class SetupWizard(View):
                     )
                 except Denied:
                     status = "ek erişimi denetle"
-            lines.append(f"{ch.mention if ch else name} · {status}")
+            flag = {"hazır": "✅", "izinleri onar": "🛠️", "ek erişimi denetle": "⚠️"}.get(
+                status, "➕"
+            )
+            lines.append(f"{flag} {ch.mention if ch else name} · {status}")
         if not all(channels):
             lines.append("Kategori · " + (category.name if category else "＋ Kayıt oluştur"))
-        self.card.add_field(name="Kanallar", value="\n".join(lines), inline=False)
+        self.card.add_field(name="📋 Kayıt kanalları", value="\n".join(lines), inline=False)
         self.card.add_field(
-            name="Uygulanacak izinler",
+            name="🔐 Uygulanacak izinler",
             value="Kurallar ve başvuru geçmişi @everyone erişimine açılır. Başvuru Üye rolüne gizli. İkisi de üyeler için salt okunur. İnceleme ve sonuçlar moderatöre, kayıt yetkilisine ve bota açık. Yönetici ve denetim kaydı rollerinin mevcut erişimi korunur.",
             inline=False,
         )
@@ -244,7 +248,8 @@ class SetupWizard(View):
             self.snapshot = inspect(bot, g, roles, channels), getattr(category, "id", None)
         except Denied as exc:
             self.run.disabled = True
-            self.card.add_field(name="Önce düzelt", value=str(exc), inline=False)
+            self.card.color = 0xED6565
+            self.card.add_field(name="⚠️ Önce düzelt", value=str(exc), inline=False)
         self.card.set_footer(text="Yalnız sunucu sahibi · Paneli yayımlamak ayrı bir adımdır.")
 
     def label(self):

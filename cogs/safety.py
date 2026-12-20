@@ -245,6 +245,7 @@ class Safety(commands.Cog):
                 profile(after.id),
                 "member",
                 title="Takma ad değişti",
+                thumbnail=getattr(getattr(after, "display_avatar", None), "url", None),
                 fields=(
                     ("Önce", clean(before.nick or before.name)),
                     ("Sonra", clean(after.nick or after.name)),
@@ -384,6 +385,7 @@ class Safety(commands.Cog):
                 source,
                 "invite",
                 title="Katılım analizi",
+                thumbnail=report.get("thumbnail"),
                 fields=(
                     ("Katılan", profile(member.id)),
                     ("Olası davet eden", profile(uid)),
@@ -465,6 +467,11 @@ class Safety(commands.Cog):
             color=0x35C998,
             timestamp=discord.utils.utcnow(),
         )
+        card.set_author(
+            name=person.display_name,
+            icon_url=person.display_avatar.url,
+            url=f"https://discord.com/users/{uid}",
+        )
         card.set_thumbnail(url=person.display_avatar.url)
         for label, value in (
             ("Toplam davet", total),
@@ -474,9 +481,12 @@ class Safety(commands.Cog):
             ("Net", active + bonus),
             ("Hedefe kalan", max(0, goal - active - bonus) if goal else "Hedef yok"),
         ):
-            card.add_field(name=label, value=str(value))
+            card.add_field(name=label, value=f"**{value}**")
         card.add_field(
             name="🏆 Aktif davet sıralaması", value=board or "Henüz davet yok.", inline=False
         )
-        card.set_footer(text=f"Sorgulayan · {i.user.display_name}  /  Liste için sayfa seç")
+        card.set_footer(
+            text=f"Sorgulayan · {i.user.display_name}  /  Liste için sayfa seç",
+            icon_url=i.user.display_avatar.url,
+        )
         await i.response.send_message(embed=card, ephemeral=True)

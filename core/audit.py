@@ -106,6 +106,45 @@ def profile(user_id):
     return f"<@{user_id}>\n[Profili aç](https://discord.com/users/{user_id}) · `{user_id}`"
 
 
+# Alan adları veri kaynağında sade kalır. Görsel vurgular yalnızca Discord çıktısına eklenir.
+FIELD_LABELS = {
+    "Açan": "👤 Talebi açan",
+    "Sorumlu": "🛠️ Sorumlu",
+    "Kategori": "📂 Kategori",
+    "Kapanış nedeni": "📝 Kapanış nedeni",
+    "Açık kaldığı süre": "⏱️ Açık kaldığı süre",
+    "Giriş": "📥 Giriş",
+    "Çıkış": "📤 Çıkış",
+    "Katılan": "👤 Katılan",
+    "Olası davet eden": "🔗 Olası davet eden",
+    "Davet istatistiği": "📊 Davet istatistiği",
+    "Denetim kaydı": "🗂️ Denetim kaydı",
+    "İşlem zamanı": "📅 İşlem zamanı",
+    "Silinen metin": "💬 Silinen mesajın içeriği",
+    "Önce": "↩️ Önce",
+    "Sonra": "↪️ Sonra",
+    "Gerekçe": "📝 Gerekçe",
+    "Süre": "⏱️ Süre",
+    "Bitiş": "⏰ Bitiş",
+    "Hesap açılışı": "📅 Hesap açılışı",
+    "Sunucuya katılım": "📥 Sunucuya katılım",
+    "Kayıt durumu": "📋 Kayıt durumu",
+    "Katılım kaynağı": "🔗 Katılım kaynağı",
+    "Oda süreleri": "🎧 Oda süreleri",
+    "Değişiklikler": "🔎 Değişiklikler",
+    "Gönderim": "📅 Gönderim",
+    "Mesajın yaşı": "⏱️ Mesajın yaşı",
+    "Log zamanı": "🕒 Kayıt zamanı",
+    "Hedef": "🎯 Hedef",
+    "Sonuç": "📋 Sonuç",
+    "İşlem numarası": "🗂️ İşlem numarası",
+    "İşlem kanalı": "📍 İşlem kanalı",
+    "Kaydeden": "🛡️ Kaydeden",
+    "Üye": "👤 Üye",
+    "Hesap": "👤 Hesap",
+}
+
+
 async def audit_event(
     bot,
     guild,
@@ -166,6 +205,8 @@ async def audit_event(
             )
             if not thumbnail:
                 thumbnail = str(actor.display_avatar.url)
+    if not thumbnail and getattr(guild, "icon", None):
+        thumbnail = str(guild.icon.url)
     if thumbnail:
         embed.set_thumbnail(url=thumbnail)
     rows.extend(fields)
@@ -182,12 +223,15 @@ async def audit_event(
         rows = rows[:23] + [("Özet", f"{len(rows) - 24} ek alan sığmadı."), rows[-1]]
     for index, (key, value) in enumerate(rows):
         key = redact(str(key))[:100] or "Detay"
+        heading = FIELD_LABELS.get(key, key)
+        if kind == "message":
+            heading = {"Önce": "↩️ Eski mesaj", "Sonra": "↪️ Yeni mesaj"}.get(key, heading)
         value = redact(str(value)) or "—"
         room = min(
             1024,
             5950
             - len(embed)
-            - len(key)
+            - len(heading)
             - sum(min(len(str(n)), 100) + 48 for n, _ in rows[index + 1 :]),
         )
         if room < 1:
@@ -195,7 +239,7 @@ async def audit_event(
         if len(value) > room:
             value = value[: room - 1] + "…"
         embed.add_field(
-            name=key,
+            name=heading,
             value=value,
             inline=len(value) < 160
             and key
@@ -210,6 +254,9 @@ async def audit_event(
                 "Değişiklikler",
                 "Oda süreleri",
                 "Devamı",
+                "📍 Konum",
+                "Katılım kaynağı",
+                "Gönderim",
             },
         )
     try:
@@ -236,7 +283,11 @@ def dashboard(bot, guild, kind=None):
         flag = "✅" if channel else "⚪" if status == "Kapalı" else "⚠️"
         lines[key] = f"{icon} **{label}**  {flag} {status}"
     panel = discord.Embed(title="⚙️  Sunucu yönetimi", color=0x9474FF)
-    panel.set_author(name=guild.name)
+    panel.set_author(
+        name=guild.name, icon_url=str(guild.icon.url) if getattr(guild, "icon", None) else None
+    )
+    panel.timestamp = discord.utils.utcnow()
+    panel.description = "✅ Bağlı   ·   ⚪ Kapalı   ·   ⚠️ Kontrol gerekli"
     roles = store.roles(guild.id)
     lobby = store.get(guild.id, "lobby")
     panel.add_field(

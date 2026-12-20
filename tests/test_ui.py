@@ -631,3 +631,14 @@ def test_full_palette_pages():
     assert first | second == PALETTE | extra
     icons = {o.label: str(o.emoji) for o in options()}
     assert icons["Yakut"] == "❤️" and icons["Buz"] == "🧊" and icons["Altın"] == "🟡"
+
+
+def test_level_promotion_card():
+    from PIL import Image
+
+    from services.cards import promotion_card
+
+    with Image.open(promotion_card("Çağrı ∮ " * 8, 44, 45, 193600)) as card:
+        assert card.size == (800, 320)
+        assert card.format == "PNG"
+        card.verify()

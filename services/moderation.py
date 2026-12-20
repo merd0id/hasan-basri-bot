@@ -77,7 +77,8 @@ async def perform(interaction, member, action, reason, minutes=None):
         elif action == "kick":
             await target.kick(reason=audit)
         elif action == "timeout":
-            await target.timeout(timedelta(minutes=minutes), reason=audit)
+            ends = discord.utils.utcnow() + timedelta(minutes=minutes)
+            await target.timeout(ends, reason=audit)
         elif action == "approve":
             await target.add_roles(role, reason=audit)
         elif action == "untimeout":
@@ -114,24 +115,25 @@ async def perform(interaction, member, action, reason, minutes=None):
     await audit_event(
         interaction.client,
         guild,
-        f"#{case} • {ACTION_LABELS[action]} • Üye <@{target.id}>",
+        f"<@{interaction.user.id}> → <@{target.id}>  ·  **Dosya #{case}**",
         "member" if action == "approve" else "moderation",
         actor_id=interaction.user.id,
         title=ACTION_LABELS[action],
         thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
         fields=[
             ("Hedef", profile(target.id)),
-            ("İşlem numarası", f"#{case}"),
-            ("Sonuç", "Tamamlandı"),
             ("Gerekçe", clean(reason) if action != "note" else "Özel not içeriği gizli"),
         ]
         + details
         + (
             [
                 ("Süre", f"{minutes} dakika"),
-                ("Bitiş", f"<t:{int(discord.utils.utcnow().timestamp()) + minutes * 60}:F>"),
+                (
+                    "Bitiş",
+                    f"<t:{int(ends.timestamp())}:F> · <t:{int(ends.timestamp())}:R>",
+                ),
             ]
-            if minutes
+            if action == "timeout" and minutes
             else []
         ),
     )

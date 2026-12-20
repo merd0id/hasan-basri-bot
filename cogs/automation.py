@@ -25,7 +25,7 @@ from core.ui import confirm, reply
 from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
-from services.cards import birthday_card
+from services.cards import birthday_card, promotion_card
 from services.insights import record_health
 from services.publishing import publish_due
 from services.ranking import LOCAL, Score, level
@@ -781,8 +781,25 @@ class Automation(commands.Cog):
                 current_level = level(score.xp)
                 if old and int(old) < current_level:
                     msg = self.s.get(g.id, "level_text", "{üye} • {seviye}")
+                    extras = {}
+                    if (
+                        hasattr(m, "display_name")
+                        and level_channel.permissions_for(g.me).attach_files
+                    ):
+                        try:
+                            picture = await asyncio.to_thread(
+                                promotion_card, m.display_name, int(old), current_level, score.xp
+                            )
+                            extras["file"] = discord.File(
+                                picture,
+                                filename="seviye.png",
+                                description=f"Seviye {current_level} · {score.xp} XP",
+                            )
+                        except (ValueError, OSError):
+                            pass  # Görsel üretilemese de duyuru metni gönderilir.
                     await level_channel.send(
                         msg.replace("{üye}", m.mention).replace("{seviye}", str(current_level)),
+                        **extras,
                         allowed_mentions=discord.AllowedMentions(users=[m]),
                     )
                 if old != str(current_level):

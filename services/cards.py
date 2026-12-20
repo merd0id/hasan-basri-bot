@@ -422,3 +422,54 @@ def profile_card(
         image.save(buf, "PNG")
     buf.seek(0)
     return buf
+
+
+def promotion_card(name, previous, current, xp):
+    """Duyuruyu uzak avatar indirmeden, bellekte hazırla."""
+    image = Image.new("RGB", (800, 320), "#111523")
+    draw = ImageDraw.Draw(image)
+    for r in range(480, 0, -1):
+        t = (1 - r / 480) ** 2
+        draw.ellipse(
+            (400 - r, 150 - r, 400 + r, 150 + r),
+            fill=(17 + int(10 * t), 21 + int(79 * t), 35 + int(58 * t)),
+        )
+    for r in range(118, 471, 26):
+        draw.arc((400 - r, 150 - r, 400 + r, 150 + r), 195, 345, fill="#265052", width=2)
+    for x in (80, 160, 640, 720):
+        draw.regular_polygon((x, 150, 5), 4, rotation=45, fill="#65F5BD")
+    draw.ellipse((315, 65, 485, 235), fill="#65F5BD", outline="#C8FFE4", width=4)
+    draw.ellipse((322, 72, 478, 228), outline="#269E81", width=2)
+    draw.text(
+        (400, 150),
+        str(current),
+        font=font(min(94, 210 // len(str(current)))),
+        anchor="mm",
+        fill="#102637",
+    )
+    draw.text((400, 33), "SEVİYE ATLADIN!", font=font(32), anchor="mm", fill="#8BFFD4")
+    unicode_font = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
+    face = (
+        ImageFont.truetype(str(unicode_font), 30)
+        if "∮" in name and unicode_font.exists()
+        else font(30)
+    )
+    missing = bytes(face.getmask(chr(0x10FFFF)))
+    display = (
+        "".join(c for c in " ".join(name.split())[:40] if bytes(face.getmask(c)) != missing).strip()
+        or "Üye"
+    )
+    while draw.textlength(display, font=face) > 710:
+        display = display[:-2] + "…"
+    draw.text((400, 260), display, font=face, anchor="mm", fill=WHITE)
+    draw.text(
+        (400, 296),
+        f"Seviye {previous} → {current}   •   {xp:,} XP".replace(",", "."),
+        font=font(20),
+        anchor="mm",
+        fill="#ACD3CA",
+    )
+    output = BytesIO()
+    image.save(output, "PNG")
+    output.seek(0)
+    return output
