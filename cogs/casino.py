@@ -147,14 +147,11 @@ async def show(i, turn):
                     DICE / (turn.asset + ".gif"),
                     "spin.gif",
                 )
-                if turn.kind == "para":
-                    await asyncio.sleep(3.24)
-                    # Aynı eki koru, sonucu açıklarken animasyonu yeniden yükleme.
-                    card.set_image(url="attachment://spin.gif")
-                    await i.edit_original_response(embed=card, view=None)
-                    return
-                await asyncio.sleep(2.8)
-                await send(card, DICE / (turn.asset + ".png"), "result.png")
+                # Discord sonuç kartı düzenlenince aynı GIF'i baştan oynatabiliyor.
+                coin = turn.kind == "para"
+                await asyncio.sleep(3.24 if coin else 2.8)
+                suffix = "-final.png" if coin else ".png"
+                await send(card, DICE / (turn.asset + suffix), "result.png")
             else:
                 await send(card, await asyncio.to_thread(animation, turn), "table.gif", view)
             return
