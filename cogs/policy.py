@@ -8,7 +8,7 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from core.audit import audit_event
-from core.permissions import access, check_target
+from core.permissions import ChatChannel, access, check_target
 from core.presentation import CATEGORY
 from core.ui import confirm, reply
 from database.store import Denied
@@ -35,7 +35,7 @@ class Policy(commands.Cog):
         komut="Komut adı",
         işlem="Göster, değiştir veya kaldır",
         rol="Gerekli ek rol",
-        kanal="İzin verilen metin kanalı",
+        kanal="İzin verilen metin, ses veya sahne kanalı",
     )
     async def policy(
         self,
@@ -43,7 +43,7 @@ class Policy(commands.Cog):
         komut: ac.Range[str, 1, 40],
         işlem: Literal["göster", "ayarla", "sıfırla"],
         rol: discord.Role | None = None,
-        kanal: discord.TextChannel | None = None,
+        kanal: ChatChannel | None = None,
     ):
         """Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır."""
         g, _, _ = access(i, True)

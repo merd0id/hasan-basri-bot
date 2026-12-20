@@ -218,7 +218,7 @@ GUIDE = {
     ),
     "temizle": (
         "",
-        "Kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+        "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     ),
     "filtre": (
         "büyükharf:80 emoji:8 bağlantı:True",

@@ -27,10 +27,10 @@ def test_windows(scope, seconds):
     assert interval(now, scope) == (None, now - timedelta(seconds=seconds))
 
 
-@pytest.fixture
-def context(monkeypatch):
+@pytest.fixture(params=[discord.TextChannel, discord.VoiceChannel, discord.StageChannel])
+def context(monkeypatch, request):
     admin = Admin()
-    ch = Mock(spec=discord.TextChannel, id=12, mention="<#12>")
+    ch = Mock(spec=request.param, id=12, mention="<#12>")
     ch.permissions_for.return_value = discord.Permissions.all()
     ch.delete_messages = AsyncMock()
     client = Obj(allowed={1}, store=Obj(roles=lambda gid: None), get_cog=lambda name: admin)
@@ -239,3 +239,34 @@ def test_long_cleanup_reopens_final_result(context):
         assert "%100" in str(result["embed"].to_dict())
 
     asyncio.run(check())
+
+
+def test_chat_permissions(context):
+    admin, i = context
+    i.channel.permissions_for.return_value = discord.Permissions.all()
+    i.channel.permissions_for.return_value.manage_messages = False
+    with pytest.raises(Denied, match="Mesajları Yönet"):
+        asyncio.run(Admin.purge.callback(admin, i))
+    i.channel.delete_messages.assert_not_called()
+
+
+def test_chat_controls(context, monkeypatch):
+    admin, i = context
+    monkeypatch.setattr("cogs.admin.audit_event", AsyncMock())
+    monkeypatch.setattr("cogs.admin.reply", AsyncMock())
+    i.guild.default_role = Obj(id=1)
+    i.channel.guild = i.guild
+    i.client.store.get = Mock(side_effect=[None, "inherit"])
+    i.client.store.put = Mock()
+    overwrite = discord.PermissionOverwrite(connect=True, speak=False)
+    i.channel.overwrites_for.return_value = overwrite
+
+    async def run():
+        await Admin.lock.callback(admin, i)
+        assert overwrite.send_messages is False
+        await Admin.unlock.callback(admin, i)
+        assert overwrite.send_messages is None and overwrite.connect and not overwrite.speak
+        await Admin.slowmode.callback(admin, i, 8)
+        i.channel.edit.assert_awaited_once_with(slowmode_delay=8)
+
+    asyncio.run(run())

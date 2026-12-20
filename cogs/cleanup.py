@@ -11,7 +11,7 @@ import discord
 
 from core.audit import audit_event
 from core.errors import error
-from core.permissions import access, policy_allows
+from core.permissions import owner_channel, policy_allows
 from core.screens import ERROR, SUCCESS, personal
 from database.store import Denied
 from services.ranking import LOCAL
@@ -55,11 +55,10 @@ def interval(end, scope):
 
 def verify(i):
     """Silme yetkilerini ve hedef kanalı denetle."""
-    g, _, _ = access(i, True)
-    ch = i.channel
-    if not isinstance(ch, discord.TextChannel) or not policy_allows(i, "temizle"):
-        raise Denied("Yalnızca izin verilen metin kanalında çalışır.")
-    perms = ch.permissions_for(g.me)
+    ch = owner_channel(i)
+    if not policy_allows(i, "temizle"):
+        raise Denied("Bu kanalda /temizle komutuna izin verilmiyor.")
+    perms = ch.permissions_for(i.guild.me)
     if not (perms.view_channel and perms.read_message_history and perms.manage_messages):
         raise Denied(
             "Botun Kanalı Görüntüle, Mesaj Geçmişini Oku ve Mesajları Yönet izinlerini kontrol et."

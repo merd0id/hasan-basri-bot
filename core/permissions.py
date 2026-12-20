@@ -8,6 +8,16 @@ from core.config import BOT_NAME
 from core.screens import ERROR, personal
 from database.store import Denied
 
+ChatChannel = discord.TextChannel | discord.VoiceChannel | discord.StageChannel
+
+
+def owner_channel(interaction):
+    """Kurucunun mesajları yönetebileceği sunucu sohbetini doğrula."""
+    access(interaction, True)
+    if not isinstance(interaction.channel, ChatChannel):
+        raise Denied("Bir metin kanalında veya ses ya da sahne kanalının sohbetinde kullan.")
+    return interaction.channel
+
 
 def access(interaction, owner_only=False):
     """Sunucu, kurucu ve rol bilgilerini yetki denetiminden sonra döndür.

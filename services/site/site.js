@@ -315,7 +315,7 @@ const guide = [
       ],
       [
         "#️⃣ kanal • İsteğe bağlı",
-        "İzin verilen metin kanalı",
+        "İzin verilen metin, ses veya sahne kanalı",
         "Kanal"
       ]
     ]
@@ -783,7 +783,7 @@ const guide = [
   [
     "yavaşmod",
     "Kanal yönetimi",
-    "Metin kanalının mesaj aralığını ayarlar.",
+    "Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.",
     "saniye:10",
     "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
     [
@@ -797,9 +797,9 @@ const guide = [
   [
     "temizle",
     "Kanal yönetimi",
-    "Kapsama göre kanal geçmişini önizle ve iki onayla temizle.",
+    "Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
     "",
-    "Kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+    "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     [
       [
         "📋 kapsam • İsteğe bağlı",

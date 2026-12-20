@@ -8,7 +8,7 @@ from discord.ext import commands
 
 from cogs.cleanup import SCOPES, Cleanup, ScopeMenu, verify
 from core.audit import ROUTES, SettingsView, audit_event, dashboard, usable
-from core.permissions import access
+from core.permissions import access, owner_channel
 from core.screens import INFO, SETTINGS, personal
 from core.ui import reply
 from database.store import Denied
@@ -41,14 +41,6 @@ async def set_lock(channel, store, locked):
         raise
     if not locked:
         store.put(guild.id, key, None)
-
-
-def owner_channel(interaction):
-    """Kurucunun metin kanalında işlem yaptığını doğrula."""
-    access(interaction, True)
-    if not isinstance(interaction.channel, discord.TextChannel):
-        raise Denied("Bir metin kanalında kullan.")
-    return interaction.channel
 
 
 class Admin(commands.Cog):
@@ -220,11 +212,14 @@ class Admin(commands.Cog):
         )
         await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
 
-    @ac.command(name="yavaşmod", description="Metin kanalının mesaj aralığını ayarlar.")
+    @ac.command(
+        name="yavaşmod",
+        description="Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.",
+    )
     @ac.rename(seconds="saniye")
     @ac.describe(seconds="Kapatmak için sıfır gir.")
     async def slowmode(self, interaction, seconds: ac.Range[int, 0, 21600]):
-        """Metin kanalının mesaj aralığını ayarlar."""
+        """Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar."""
         await owner_channel(interaction).edit(slowmode_delay=seconds)
         await audit_event(
             interaction.client,
@@ -257,7 +252,8 @@ class Admin(commands.Cog):
         self.recent_deletions.update((m.id, now + 60) for m in messages)
 
     @ac.command(
-        name="temizle", description="Kapsama göre kanal geçmişini önizle ve iki onayla temizle."
+        name="temizle",
+        description="Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
     )
     @ac.rename(count="adet", scope="kapsam")
     @ac.describe(
@@ -268,7 +264,7 @@ class Admin(commands.Cog):
     async def purge(
         self, interaction, scope: str | None = None, count: ac.Range[int, 1, 50] | None = None
     ):
-        """Kapsama göre kanal geçmişini önizle ve iki onayla temizle."""
+        """Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle."""
         verify(interaction)
         if scope is not None and count is not None:
             raise Denied("Kapsam ve adet seçeneklerinden yalnızca birini kullan.")

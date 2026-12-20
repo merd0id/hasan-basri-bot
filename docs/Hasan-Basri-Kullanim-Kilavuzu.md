@@ -767,7 +767,7 @@ Alanlar · `saniye*`
 
 Uzun silmelerde Durumu yenile ile canlı takibi uzat. /temizle ile devam eden işi veya bot yeniden başlatılana kadar son işlem özetini görebilirsin.
 
-**Sunucu sahibi** · Geçerli metin kanalında temizlik menüsünü açar. Kanal silinmez.
+**Sunucu sahibi** · Metin kanalında veya ses ve sahne kanallarının sohbetinde temizlik menüsünü açar. Kanal silinmez.
 
 `/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25`
 
