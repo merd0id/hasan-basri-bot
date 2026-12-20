@@ -19,6 +19,9 @@ from services.games import COLORS, GAMES, RANGES, play
 DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
 
 
+CHIPS = (5, 10, 25, 50, 100)
+
+
 class Number(discord.ui.Modal, title="Tek sayı · 36 kat ödeme"):
     number = discord.ui.TextInput(label="Sayı (0–36)", max_length=2)
 
@@ -61,7 +64,9 @@ class Table(View):
             b = discord.ui.Button(label=label, style=style, row=row)
 
             async def click(i):
-                if pick == "sayı":
+                if kind is None:
+                    await self.navigate(i, game, self.stake)
+                elif pick == "sayı":
                     await i.response.send_modal(Number(self))
                 else:
                     await self.choose(i, game, pick)
@@ -113,7 +118,22 @@ class Table(View):
                 add(pick.capitalize(), kind, pick)
         else:
             for key, label in GAMES.items():
-                add(label, key)
+                add(label, key, style=discord.ButtonStyle.primary)
+            for amount in CHIPS:
+                chip = discord.ui.Button(
+                    label=f"{amount} BC",
+                    style=discord.ButtonStyle.success
+                    if amount == stake
+                    else discord.ButtonStyle.secondary,
+                    disabled=amount == stake or (funds is not None and amount > funds),
+                    row=1,
+                )
+
+                async def select_stake(i, value=amount):
+                    await self.navigate(i, None, value)
+
+                chip.callback = select_stake
+                self.add_item(chip)
 
         if kind and not token:
             add("↩ Masalara dön", None, row=2)
@@ -147,20 +167,53 @@ class Table(View):
 
 
 def menu(stake, kind, funds):
+    if kind is None:
+        ready = funds >= stake
+        card = discord.Embed(
+            title="🎰 Casino lobisi",
+            description="Bahsini seç, ardından bir masaya geç. Masa seçimi ücretsiz."
+            if ready
+            else f"⚠️ **{stake - funds} BC eksik.** Bahsi azalt veya `/günlük` ile ödül al.",
+            color=0x18BA95 if ready else 0xFFB547,
+        )
+        card.add_field(name="💰 Bakiye", value=f"**{funds}** Basri Coin")
+        card.add_field(name="🎟️ Bahis", value=f"**{stake}** BC")
+        card.add_field(
+            name="🏦 Bahis sonrası", value=f"**{funds - stake}** BC" if ready else "Yetersiz bakiye"
+        )
+        card.add_field(
+            name="Masalar  ·  Kazanırsan alacağın tutar",
+            value=(
+                f"🎲 **Zar**  ·  Üç yüzün toplamı tek mi çift mi?  **{2 * stake} BC**\n"
+                f"🪙 **Yazı tura**  ·  1 TL mi, portre mi?  **{2 * stake} BC**\n"
+                f"🃏 **Blackjack**  ·  21’i aşmadan masayı yen.  **{2 * stake} BC**\n"
+                "🎡 **Rulet**  ·  Renk, aralık veya sayı seç.\n"
+                f"› Kırmızı, siyah veya 18 sayı  **{2 * stake} BC**\n"
+                f"› 12 sayı  **{3 * stake} BC**  ·  Tek numara (0 dahil)  **{36 * stake} BC**"
+            ),
+            inline=False,
+        )
+        card.set_footer(
+            text="Ödemeler bahsi içerir • Yeşil düğme seçili tutarı gösterir."
+            if stake in CHIPS
+            else "Ödemeler bahsi içerir • Özel bahis seçili."
+        )
+        return {"embed": card, "view": Table(stake, funds=funds)}
     text = {
-        None: "Bir masa seç.",
-        "blackjack": "21’i geçmeden masayı yen. El başlatınca bahis düşer.",
+        "blackjack": "21’i geçmeden masayı yen. El başlatınca bahis düşer. Beraberlikte bahis iade edilir.",
         "zar": "Görünen üç yüzün toplamı tek mi çift mi? · 2×",
         "para": "Yazı (1 TL) veya tura (portre) · 2×",
         "rulet": "Kırmızı, siyah veya 18 sayı · 2×\n12 sayı · 3×  •  Yeşil (0) veya tek sayı · 36×",
     }
     card = discord.Embed(
-        title=GAMES.get(kind, "🎰 Casino"),
+        title=GAMES[kind],
         description=f"Bahis **{stake} BC** · Bakiye **{funds} Basri Coin**\n{text[kind]}",
         color=0x19B58C,
     )
     card.set_footer(
         text="Ödemeye bahis dahil • Blackjack’te 15 dk hareketsizlik bahsi kaybettirir."
+        if kind == "blackjack"
+        else "Ödemeye bahis dahil."
     )
     return {"embed": card, "view": Table(stake, kind)}
 
