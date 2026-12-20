@@ -8,11 +8,17 @@
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header><div class="wrap"><b class="logo">HB</b><strong>Hasan Basri</strong><small id="version">Yönetim</small><a class="guide-link" href="https://hasanbasribot.merd0id.com/#kesfet" target="_blank" rel="noopener noreferrer">Rehber ↗</a><button id="exit" hidden>Çıkış</button></div></header>
+<header><div class="wrap"><button id="navToggle" aria-controls="tabs" aria-expanded="false" aria-label="Menüyü aç" hidden>☰</button><svg class="brandMark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#638bff"/><path fill="#fff" d="M8 11h5v4h5v-4h4v4h5v-4h5v8l-3 3v9h-6v-5a3 3 0 0 0-6 0v5h-6v-9l-3-3z"/></svg><strong>Hasan Basri</strong><small id="version">Yönetim</small><a class="guide-link" href="https://hasanbasribot.merd0id.com/#kesfet" target="_blank" rel="noopener noreferrer">Rehber ↗</a><button id="exit" hidden>Çıkış</button></div></header>
 <main class="wrap">
 <section id="sign">
-<div class="orb" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-<span class="eyebrow">KURUCU ERİŞİMİ</span>
+<div class="sky"><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
+<circle cx="298" cy="76" r="70" fill="#6689ff" opacity=".14"/><circle cx="298" cy="76" r="56" fill="#89acff" opacity=".13"/>
+<path fill="#ffe4a2" d="M287 33a25 25 0 1 0 30 32 27 27 0 0 1-30-32"/>
+<path fill="#accfff" d="M212 20l2 6 6 2-6 2-2 6-2-6-6-2 6-2zm165 30 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM147 67h4v4h-4zM341 18h3v3h-3zM251 53h3v3h-3z"/>
+<path fill="#4b67ac" d="M0 150L148 87l52 13 46-21 84 25 90-40v86"/>
+<path fill="#293d74" d="M0 150l126-36 70 15 96-32 40 5 88-18v66"/>
+<g fill="#142443"><path d="M0 150l160-21 20-15 31 11v-23h7V70l5-29 5 29v32h5v18h13v-14h7q2-18 21-26l3-13 3 13q19 8 21 26h7v14h15V92h6V64l5-28 5 28v28h6v26l75-16v48z"/><path stroke="#142443" stroke-width="4" d="M214 84h18m93-8h18M213 71h20m92-10h18"/></g>
+<path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><span class="eyebrow">KURUCU ERİŞİMİ</span>
 <h1>Sunucunu yönet</h1>
 <p>Discord’da <b>/webpanel</b> yaz. Yalnızca sana görünen giriş kodunu iki dakika içinde buraya yapıştır.</p>
 <form id="login">
@@ -25,24 +31,38 @@
 <div id="message" role="status"></div>
 <!-- Oturum doğrulanınca app.js bu bölümü açar. Yetki denetimi sunucuda yapılır. -->
 <section id="dashboard" hidden>
-<div class="headline"><div><span class="eyebrow">SUNUCU ÖZETİ</span><h1 id="guild"></h1></div><button id="refresh">↻ Yenile</button></div>
-<nav id="tabs" aria-label="Yönetim bölümleri">
-<button data-page="overview" aria-pressed="true">Genel bakış</button>
-<button data-page="community">Üyeler ve ekonomi</button>
-<button data-page="ops">İşlem merkezi</button>
-<button data-page="records">Loglar</button>
-<button data-page="inspect">Denetim ve renkler</button>
-<button data-page="publish">Yayınlar</button>
-<button data-page="settings">Ayarlar</button>
-<button id="hostTab" data-page="system" hidden>Sunucu</button>
+<nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><details open><summary>Genel</summary>
+<button data-page="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Genel bakış</button>
+<button data-page="community" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Üyeler ve ekonomi</button>
+<button data-page="features" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
+</details>
+<details open><summary>Sunucu yönetimi</summary>
+<button data-page="ops" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
+<button data-page="records" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Log kayıtları</button>
+<button data-page="inspect" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c5 0-2-6 4-6s6-12-4-12ZM7 12h.5M10 8h.5M15 8h.5M17 11h.5"/></svg>Denetim ve renkler</button>
+<button data-page="publish" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l12-5v15L8 14H3zM6 14l2 7h4l-2-6M9 9v5"/></svg>Yayın ve karşılama</button>
+</details>
+<details open><summary>Yapılandırma</summary>
+<button data-page="settings" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 17h10m4 0h4M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
+<button data-page="system" id="hostTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1"/></svg>Sunucu sağlığı</button>
+</details>
 </nav>
+<button id="shade" aria-label="Menüyü kapat" hidden></button>
+<div class="pageHead"><div><h1 id="heading">Genel bakış</h1><p id="subtitle"></p></div><button id="refresh">↻ Yenile</button></div>
 <div id="pager" hidden>
 <button id="prevPage" aria-label="Önceki bölüm">←</button>
 <div aria-live="polite"><strong id="pageTitle"></strong><small id="pageHint"></small></div>
 <button id="nextPage" aria-label="Sonraki bölüm">→</button>
 </div>
 <section id="overview" class="page">
-<div id="metrics"></div>
+<div class="sky" id="banner"><div><small>HASAN BASRİ  /  SUNUCU</small><h2 id="serverName"></h2><button id="toModules">Modülleri yönet →</button></div><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
+<circle cx="298" cy="76" r="70" fill="#6689ff" opacity=".14"/><circle cx="298" cy="76" r="56" fill="#89acff" opacity=".13"/>
+<path fill="#ffe4a2" d="M287 33a25 25 0 1 0 30 32 27 27 0 0 1-30-32"/>
+<path fill="#accfff" d="M212 20l2 6 6 2-6 2-2 6-2-6-6-2 6-2zm165 30 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM147 67h4v4h-4zM341 18h3v3h-3zM251 53h3v3h-3z"/>
+<path fill="#4b67ac" d="M0 150L148 87l52 13 46-21 84 25 90-40v86"/>
+<path fill="#293d74" d="M0 150l126-36 70 15 96-32 40 5 88-18v66"/>
+<g fill="#142443"><path d="M0 150l160-21 20-15 31 11v-23h7V70l5-29 5 29v32h5v18h13v-14h7q2-18 21-26l3-13 3 13q19 8 21 26h7v14h15V92h6V64l5-28 5 28v28h6v26l75-16v48z"/><path stroke="#142443" stroke-width="4" d="M214 84h18m93-8h18M213 71h20m92-10h18"/></g>
+<path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="metrics"></div>
 <div class="split">
 <article><h2>Sunucu etkinliği</h2>
 <div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
@@ -128,7 +148,7 @@
 <p class="preview" id="preview"></p><button class="primary">Planı gözden geçir</button></form></article>
 <article><span class="eyebrow">KARŞILAMA</span><h2>Üye mesajı</h2><p>Önce Discord’da /karşılama ile kanal seç. Kanal ve DM tercihin korunur.</p>
 <form id="greet"><label for="template">Şablon · {üye} ve {sunucu}</label><textarea id="template" required rows="4" maxlength="300"></textarea>
-<p class="preview" id="sample"></p><button>Şablonu kaydet</button></form></article>
+<div class="tokens"><button type="button" data-token="{üye}">+ Üye</button><button type="button" data-token="{sunucu}">+ Sunucu</button><small id="charCount"></small></div><h3>Discord önizlemesi</h3><p class="preview" id="sample"></p><button>Şablonu kaydet</button></form></article>
 </div><article><h2>Bekleyen duyurular</h2><div id="queue"></div></article>
 </section>
 <section id="system" class="page" hidden>
@@ -148,14 +168,17 @@
 <article><span class="eyebrow">AĞ</span><h2>Bağlantı</h2><div id="rates"></div><small>Trafik, anlık veri akışını gösterir. Hat kapasitesi ölçülmez.</small></article>
 <article><span class="eyebrow">DISCORD</span><h2>Komut süresi</h2><div id="speed"></div><div id="slow"></div><small>Son 100 başarılı komutun tamamlanma süresi. Animasyonlar ve beklemeler dahildir.</small></article>
 </div></section>
-<section id="settings" class="page" hidden><h2>Ek özellikler</h2><p>Seçimler yalnızca bu sunucuda geçerlidir. Temel komutlar ve bekleyen işlemler kendi kurallarını korur.</p>
-<div id="modules"></div>
+<section id="features" class="page" hidden>
+<div class="moduleTools"><input type="search" id="moduleQuery" placeholder="Modül veya komut ara" aria-label="Modül veya komut ara"><select id="moduleState" aria-label="Modül durumu"><option value="all">Tüm modüller</option><option value="on">Açık</option><option value="off">Kapalı</option></select><small id="totalModules" aria-live="polite"></small></div>
+<div id="modules"></div><p id="noModules" hidden>Bu aramaya uygun modül bulunamadı.</p>
+</section>
+<section id="settings" class="page" hidden>
 <div class="split">
 <article><h2>Seviye ayarları</h2><form id="xpform"><label for="xp">Yeni mesaj başına XP (1–100)</label><input id="xp" type="number" min="1" max="100" required><button>Kaydet</button></form></article>
 <article><h2>Panel işlem geçmişi</h2><div id="history"></div></article></div>
 </section><footer>Oturum 15 dakika sürer. {{SESSION_HINT}}</footer>
 </section>
 </main>
-<dialog id="confirm"><form method="dialog"><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
+<dialog id="confirm"><form method="dialog"><span class="eyebrow">DEĞİŞİKLİĞİ ONAYLA</span><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
 </body>
 </html>

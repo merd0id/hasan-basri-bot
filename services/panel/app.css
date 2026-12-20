@@ -218,3 +218,127 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 #routeCards>div{cursor:grab}
 #routeDrops>div:hover{border-color:#32dab1;background:#164339}
 #logRouteForm{display:flex;flex-wrap:wrap;gap:.5rem}
+
+/* Hasan Basri yönetim kabuğu */
+@media screen {
+:root{--bg:#242731;--surface:#1c1f28;--line:#343845;--hint:#b0b6c9;--accent:#92b8ff;--mint:#65dfbd;--rail:254px;--top:72px;--blue:#3974e6}
+body{background:var(--bg);color:#f4f6ff;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{position:sticky;top:0;background:#1b1e26;z-index:20}
+header .wrap{width:100%;padding:0 26px;min-height:0;height:var(--top);flex-wrap:nowrap;gap:12px}
+.brandMark{width:37px;flex:none}
+header strong{font-weight:800;font-size:21px;letter-spacing:-.65px;white-space:nowrap}
+header #version{padding:3px 9px;font-size:12px;background:#2a3040;color:#b6cbfb;border-radius:6px}
+.guide-link{margin-left:auto;color:#cdd8f5}
+#exit{margin-left:6px}
+main.wrap{width:auto;max-width:1280px;padding:0 clamp(18px,4vw,64px) 48px}
+main:has(#dashboard:not([hidden]) #tabs:not([hidden])){margin-left:max(var(--rail),calc((100% + var(--rail) - 1280px)/2))}
+#tabs{position:fixed;left:0;top:var(--top);bottom:0;z-index:16;display:block;width:var(--rail);margin:0;border:0;border-radius:0;border-right:1px solid var(--line);background:#1b1e26;padding:22px 14px;overflow:auto}
+.server{display:flex;align-items:center;gap:12px;border-radius:12px;background:#12151d;padding:14px;margin-bottom:26px}
+.server div{min-width:0}
+.server small,.server strong{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.server small{font-size:11px}
+#initial{display:grid;place-items:center;flex:0 0 36px;height:36px;border-radius:50%;background:#364b83;color:#dfeaff;font-size:18px}
+#tabs details{padding:0;margin:0 0 24px;border:none;background:none}
+#tabs summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;padding:0 12px 10px;text-transform:uppercase;font-weight:750;font-size:11px;letter-spacing:1.3px;color:#a0a8be}
+#tabs summary::-webkit-details-marker{display:none}
+#tabs summary:after{content:"⌄";font-size:16px;line-height:1}
+#tabs details[open] summary:after{transform:rotate(180deg)}
+#tabs button{display:flex;align-items:center;text-align:left;gap:13px;width:100%;margin:3px 0;padding:13px;border-radius:9px;font-weight:550;font-size:14px;color:#bbc0d1}
+#tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+#tabs button:hover{background:#252935}
+#tabs button[aria-pressed=true]{background:#2a3651;color:#f1f6ff;box-shadow:inset 3px 0 #639aff}
+#tabs button[aria-pressed=true] svg{color:#82b1ff}
+#shade,#navToggle{display:none}
+.pageHead{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:34px 0 22px}
+.pageHead p{margin:4px 0 0}
+h1{font-size:clamp(25px,3vw,32px);letter-spacing:-.8px;margin:0}
+h2{font-size:19px;letter-spacing:-.35px}
+button,select,input,textarea{border-radius:9px;border:1px solid #3c4251;color:#f4f6ff;background:#2d3240;max-width:100%;font-family:inherit}
+input,textarea,select{background:#13161e;padding:12px 14px}
+button.primary,#toModules{background:var(--blue);color:white;border-color:transparent}
+button:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+#refresh{flex-shrink:0}
+#sign,article,dialog,.metric,#modules .switch,#ops details{border-radius:15px;box-shadow:0 4px 12px #080a111a;border:1px solid var(--line);background:var(--surface);min-width:0}
+#sign{padding:28px;margin-top:6vh}
+#sign p{margin:12px 0 18px}
+.sky{background:linear-gradient(110deg,#263963,#344987 68%,#435998);position:relative;overflow:hidden;isolation:isolate;border-radius:16px;margin-bottom:20px}
+.night{position:absolute;right:0;bottom:0;height:100%;z-index:-1}
+#sign .sky{height:128px}
+#banner{padding:24px 28px}
+#banner>div{max-width:60%}
+#banner small{font-size:11px;letter-spacing:1.6px;color:#c3d6ff;font-weight:700}
+#banner h2{font-size:24px;overflow-wrap:anywhere;margin:2px 0 12px}
+#toModules{padding:8px 14px;background:#ffffff20;border:1px solid #ffffff40}
+#metrics .metric{padding:18px 20px}
+#metrics .metric span{display:flex;align-items:center;gap:8px}
+#metrics .metric span:before{content:"";width:8px;height:8px;border-radius:50%;background:#74aaff}
+#metrics .metric:nth-child(2) span:before{background:#ffc880}
+#metrics .metric:nth-child(3) span:before{background:#b39bff}
+#metrics .metric:nth-child(4) span:before{background:#60deb3}
+.metric b{font-size:28px;font-variant-numeric:tabular-nums}
+#chart .bar i{background:linear-gradient(#79aaff,#4266be);border-radius:5px 5px 2px 2px}
+#chart .peak i{background:var(--mint)}
+#overview>.split:first-of-type{align-items:start}
+#security .switch{padding:14px 0;margin:0}
+.switch small{margin-top:4px;line-height:1.5;color:#a9b1c6}
+.switch button[role=switch]{position:relative;min-width:46px;width:46px;height:26px;min-height:0;padding:0;flex:none;font-size:0;background:#5a6379;border:0;border-radius:25px}
+.switch button[role=switch]:after{content:"";position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0003}
+.switch button[aria-checked=true]{background:#478afa}
+.switch button[aria-checked=true]:after{left:24px}
+.moduleTools,.tokens{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+.moduleTools input{margin:0;width:min(100%,320px)}
+.moduleTools small,.tokens small{margin-left:auto}
+#modules{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px}
+#modules .switch{position:relative;display:grid;grid-template-rows:auto 1fr auto;padding:22px;gap:13px;justify-content:stretch;font-size:17px}
+#modules .switch button{position:absolute;right:20px;top:28px}
+.moduleIcon{display:grid;place-items:center;background:#303c5c;width:46px;height:46px;font-size:24px;border-radius:13px}
+#modules small{font-size:14px;min-height:42px}
+#modules code{color:#a7c7ff;font-size:13px}
+#ops details{padding:18px 22px;margin:14px 0}
+#ops details summary{font-weight:650;cursor:pointer}
+#ops details[open] summary{margin-bottom:16px}
+#sample{border-left:4px solid #6199ff;background:#13161e;white-space:pre-wrap;overflow-wrap:anywhere}
+.tokens button{padding:6px 12px;color:var(--accent)}
+#confirm{width:min(440px,92vw);padding:28px;color:white}
+#confirm h2{margin:12px 0}
+#confirm::backdrop{background:#070a12b8;backdrop-filter:blur(5px)}
+#confirm .actions{justify-content:flex-end}
+#detail{max-height:48vh;overflow:auto;overflow-wrap:anywhere}
+#pager:not([hidden]){background:none;border:0;padding:0;margin:0;display:flex;justify-content:flex-end;gap:10px}
+#pager button{width:34px;min-height:32px;font-size:16px;border-radius:8px}
+#pager small{display:none}
+#pageTitle{font-size:12px;color:var(--hint)}
+.pageHead{padding-right:140px}
+#dashboard{position:relative}
+#pager{position:absolute;top:15px;right:0}
+#message:empty{display:none}
+#message:not(:empty){position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#161b29;border:1px solid #46516c;z-index:24;padding:12px 18px;border-radius:12px;box-shadow:0 8px 32px #0005;max-width:90%}
+@media(max-width:1100px){:root{--rail:225px}.split{grid-template-columns:1fr}#metrics{grid-template-columns:repeat(2,minmax(0,1fr))}#banner .night{max-width:58%}}
+@media(max-width:900px){
+ main:has(#dashboard:not([hidden]) #tabs:not([hidden])){margin:auto}
+ #tabs{display:none;width:min(295px,88vw)}
+ .navOpen #tabs,.navOpen #shade,#navToggle{display:block}
+ #shade{position:fixed;inset:var(--top) 0 0;border:0;border-radius:0;width:100%;background:#050816aa;z-index:15}
+ #navToggle{padding:5px 9px;font-size:18px}
+ .navOpen{overflow:hidden}
+}
+@media(max-width:650px){
+ :root{--top:62px}
+ header .wrap{padding:0 12px;gap:8px}
+ .brandMark{width:28px}
+ header strong{font-size:16px}
+ header #version{display:none}
+ .guide-link,#exit{font-size:12px}
+ #exit{padding:6px 9px;margin:0}
+ .pageHead{padding:0;margin:24px 0 14px}
+ #pager:not([hidden]){position:static;justify-content:flex-start;margin:16px 0}
+ #banner{padding:18px}
+ #banner .night{max-width:68%;opacity:.8}
+ #banner>div{max-width:80%}
+ #banner h2{font-size:20px}
+ #metrics .metric{padding:14px}
+ #metrics .metric span{font-size:12px}
+ #sign{padding:18px}
+ .moduleTools input{width:100%}
+}
+}
