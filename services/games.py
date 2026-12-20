@@ -4,7 +4,7 @@ import json
 import secrets
 from dataclasses import dataclass
 
-from database.release import record
+from database.release import expire_games, finish_game, record
 from database.store import Denied
 
 GAMES = {"zar": "🎲 Zar", "para": "🪙 Yazı tura", "blackjack": "🃏 Blackjack", "rulet": "🎡 Rulet"}
@@ -157,7 +157,7 @@ def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
     if type(stake) is not int or not 1 <= stake <= 100000:
         raise Denied("Bahis 1–100.000 Basri Coin arasında olmalı.")
     with db:
-        db.execute("DELETE FROM games WHERE expires<=unixepoch()")
+        expire_games(db)
         row = db.execute("SELECT state FROM games WHERE guild=? AND user=?", (gid, uid)).fetchone()
         if row:
             state = json.loads(row[0])
@@ -199,6 +199,7 @@ def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
             )
         else:
             db.execute("DELETE FROM games WHERE guild=? AND user=?", (gid, uid))
+            finish_game(db, gid, uid, turn.kind, stake, turn.payout - stake)
             win = turn.payout > stake
             db.execute(
                 "UPDATE wallet SET played=played+1,won=won+?,balance=balance+? WHERE guild=? AND user=?",

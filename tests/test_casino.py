@@ -169,3 +169,13 @@ def test_default_and_replay(monkeypatch):
 
     asyncio.run(run())
     db.close()
+
+
+def test_expired_hand_once():
+    db = Store(":memory:").db
+    balance(db, 1, 2, True)
+    db.execute("""INSERT INTO games VALUES(1,2,'{"kind":"blackjack","stake":5}',1)""")
+    games.play(db, 1, 2)
+    games.play(db, 1, 2)
+    assert balance(db, 1, 2)[:2] == (50, 1)
+    assert db.execute("SELECT net FROM casino_history").fetchall() == [(-5,)]

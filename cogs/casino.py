@@ -83,6 +83,11 @@ class Table(View):
             change.callback = change_stake
             self.add_item(change)
 
+        if kind is None or replay is not None:
+            history = discord.ui.Button(label="🕘 Son 10 oyun", row=2)
+            history.callback = self.history
+            self.add_item(history)
+
         if replay is not None:
             label = f"Tekrar oyna · {stake} BC"
             if replay:
@@ -146,6 +151,29 @@ class Table(View):
         self.used = True
         await i.response.edit_message(**menu(stake, kind, funds), attachments=[])
 
+    async def history(self, i):
+        db = module(i, "games").db
+        gid, uid = i.guild_id, i.user.id
+        play(db, gid, uid)
+        rows = db.execute(
+            "SELECT kind,stake,net,stamp,expired FROM casino_history WHERE guild=? AND user=? ORDER BY id DESC LIMIT 10",
+            (gid, uid),
+        ).fetchall()
+        lines = [
+            f"{GAMES[k]} · {stake} BC → **{net:+} BC** · <t:{stamp}:R>"
+            + (" · Süre doldu" if expired else "")
+            for k, stake, net, stamp, expired in rows
+        ]
+        card = discord.Embed(
+            title="🕘 Son oyunlar",
+            description="\n".join(lines) or "Henüz tamamlanan oyun yok.",
+            color=0x19B58C,
+        )
+        card.set_footer(
+            text=f"Net {sum(r[2] for r in rows):+} BC  •  Bakiye {balance(db, gid, uid)[0]} BC"
+        )
+        await i.response.send_message(embed=card, ephemeral=True)
+
     async def choose(self, i, kind, pick):
         if self.used:
             raise Denied("Bu seçim işlendi. /casino ile tekrar aç.")
@@ -153,16 +181,21 @@ class Table(View):
         if not pick and kind != "blackjack":
             await self.navigate(i, kind, self.stake)
             return
-        turn = play(
-            db,
-            i.guild_id,
-            i.user.id,
-            kind if not self.token else None,
-            pick,
-            stake=self.stake,
-            token=self.token,
-        )
         self.used = True
+        try:
+            await i.response.defer(ephemeral=True)
+            turn = play(
+                db,
+                i.guild_id,
+                i.user.id,
+                kind if not self.token else None,
+                pick,
+                stake=self.stake,
+                token=self.token,
+            )
+        except Exception:
+            self.used = False
+            raise
         await show(i, turn, db, pick)
 
 
@@ -219,7 +252,6 @@ def menu(stake, kind, funds):
 
 
 async def show(i, turn, db, pick):
-    await i.response.defer(ephemeral=True)
     net = turn.payout - turn.stake if turn.payout is not None else None
     card = discord.Embed(
         title=GAMES[turn.kind],
@@ -234,9 +266,11 @@ async def show(i, turn, db, pick):
     card.add_field(name="Bakiye", value=f"{funds} Basri Coin")
     if net is None:
         view = Table(turn.stake, turn.kind, turn.token)
-        card.set_footer(
-            text="15 dk içinde oyna, aksi halde bahis kaybolur. Devam etmek için /casino"
-        )
+        end = db.execute(
+            "SELECT expires FROM games WHERE guild=? AND user=?", (i.guild_id, i.user.id)
+        ).fetchone()[0]
+        card.add_field(name="Elin bitişi", value=f"<t:{end}:T> · <t:{end}:R>", inline=False)
+        card.set_footer(text="Süre dolarsa bahsi kaybedersin. Devam etmek için /casino")
 
     else:
         replay = "" if turn.kind == "blackjack" else pick
@@ -299,7 +333,11 @@ class Casino(commands.Cog):
         if tahmin and tahmin not in PICKS[oyun]:
             raise Denied("Geçerli tahminler • " + " veya ".join(PICKS[oyun]))
         turn = play(db, i.guild_id, i.user.id)
-        if not turn and (kind == "blackjack" or tahmin):
+        if turn and kind not in (None, "blackjack"):
+            raise Denied("Açık Blackjack elini önce /casino ile tamamla.")
+        if turn or tahmin:
+            await i.response.defer(ephemeral=True)
+        if not turn and tahmin:
             turn = play(db, i.guild_id, i.user.id, kind, tahmin or "", stake=bahis)
         if turn:
             await show(i, turn, db, tahmin or "")

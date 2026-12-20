@@ -6,9 +6,36 @@ import secrets
 from database.store import Denied
 
 
+def finish_game(db, gid, uid, kind, stake, net, stamp=None):
+    """Cüzdan işlemiyle aynı transaction içinde son on sonucu tut."""
+    db.execute(
+        "INSERT INTO casino_history VALUES(NULL,?,?,?,?,?,COALESCE(?,unixepoch()),?)",
+        (gid, uid, kind, stake, net, stamp, int(stamp is not None)),
+    )
+    db.execute(
+        """DELETE FROM casino_history WHERE guild=? AND user=? AND id <=
+        (SELECT id FROM casino_history WHERE guild=? AND user=? ORDER BY id DESC LIMIT 1 OFFSET 10)""",
+        (gid, uid, gid, uid),
+    )
+
+
+def expire_games(db):
+    # Bahis el açılırken düşüldü. Süre dolunca yalnızca istatistiği tamamla.
+    for gid, uid, raw, end in db.execute(
+        "DELETE FROM games WHERE expires<=unixepoch() RETURNING guild,user,state,expires"
+    ).fetchall():
+        state = json.loads(raw)
+        if state.get("kind") == "blackjack":
+            db.execute("UPDATE wallet SET played=played+1 WHERE guild=? AND user=?", (gid, uid))
+            finish_game(db, gid, uid, "blackjack", state["stake"], -state["stake"], end)
+
+
 def migrate(db):
     """Sürümle eklenen tablo ve indeksleri hazırla."""
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS casino_history(
+      id INTEGER PRIMARY KEY, guild INTEGER,user INTEGER,kind TEXT,stake INTEGER,net INTEGER,stamp INTEGER,expired INTEGER);
+    CREATE INDEX IF NOT EXISTS casino_players ON casino_history(guild,user,id);
     CREATE TABLE IF NOT EXISTS ledger(
         id INTEGER PRIMARY KEY, guild INTEGER, user INTEGER, delta INTEGER,
         total INTEGER, reason TEXT, created INTEGER DEFAULT (unixepoch()));
@@ -129,7 +156,7 @@ def prune(db):
         db.execute("DELETE FROM support_history WHERE closed<unixepoch()-2592000")
         db.execute("DELETE FROM ledger WHERE created<unixepoch()-2592000")
         db.execute("DELETE FROM votes WHERE created<unixepoch()-7776000")
-        db.execute("DELETE FROM games WHERE expires<=unixepoch()")
+        expire_games(db)
         db.execute(
             "DELETE FROM preferences WHERE key GLOB 'ticket_cooldown:*' AND CAST(value AS INTEGER)<unixepoch()"
         )
