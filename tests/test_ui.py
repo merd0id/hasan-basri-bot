@@ -435,7 +435,7 @@ def test_log_setup_and_deletions(context, monkeypatch):
         bot.store.put(1, "log_preview", 1)
         await guard.on_raw_message_delete(payload)
         deleted = channel.send.await_args.kwargs["embed"]
-        assert deleted.fields[0].value == "Merhaba" and not deleted.fields[0].inline
+        assert deleted.fields[0].value == "```\nMerhaba\n```" and not deleted.fields[0].inline
         member = Obj(name="Üye", permissions=discord.Permissions.none())
         source.name = "💬genel-sohbet"
         source.permissions_for.side_effect = lambda role: Obj(view_channel=role is member)
@@ -455,17 +455,24 @@ def test_log_setup_and_deletions(context, monkeypatch):
         payload.data = {"content": "Selam"}
         await guard.on_raw_message_edit(payload)
         edited = channel.send.await_args.kwargs["embed"]
-        assert [f.value for f in edited.fields[:2]] == ["Merhaba", "Selam"]
+        assert [f.value for f in edited.fields[:2]] == ["```\nMerhaba\n```", "```\nSelam\n```"]
         payload.cached_message.content = "x" * 2000
         await guard.on_raw_message_delete(payload)
         card = channel.send.await_args.kwargs["embed"]
-        assert "".join(f.value for f in card.fields[:2]) == "x" * 2000
+        assert "".join(f.value[4:-4] for f in card.fields[:2]) == "x" * 2000
         source.is_nsfw.return_value = True
         await guard.on_raw_message_delete(payload)
         assert "xxxx" not in str(channel.send.await_args.kwargs["embed"].to_dict())
         bot.store.put(1, "log_preview_nsfw", 1)
         await guard.on_raw_message_delete(payload)
-        assert channel.send.await_args.kwargs["embed"].fields[0].value == "x" * 1000
+        assert (
+            channel.send.await_args.kwargs["embed"].fields[0].value
+            == "```\n" + "x" * 1000 + "\n```"
+        )
+        payload.cached_message.content = "satır 1\n``` **deneme** şifre=123"
+        await guard.on_raw_message_delete(payload)
+        block = channel.send.await_args.kwargs["embed"].fields[0].value
+        assert block.count("```") == 2 and "123" not in block and "**deneme**" in block
 
     asyncio.run(exercise())
 

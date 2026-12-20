@@ -224,10 +224,10 @@ async def audit_event(
             embed.set_thumbnail(url=avatar)
         embed.set_footer(text=f"{BOT_NAME} · Mesaj kaydı")
     transcript = None
-    if compact:
+    if kind == "message":
         # Kart sınırını aşan düzenlemelerde iki sürümü de koru.
         bodies = [(k, v) for k, v in fields if k in ("Silinen metin", "Önce", "Sonra")]
-        escaped = {k: discord.utils.escape_markdown(v, ignore_links=False) for k, v in bodies}
+        escaped = {k: redact(v).replace("`", "`\u200b") for k, v in bodies}
         oversized = sum(map(len, escaped.values())) > 4500
         if oversized:
             if channel.permissions_for(guild.me).attach_files:
@@ -274,7 +274,13 @@ async def audit_event(
         )
         if room < 1:
             break
-        if len(value) > room:
+        if kind == "message" and key in ("Silinen metin", "Önce", "Sonra"):
+            if room < 9:
+                break
+            if len(value) > room - 8:
+                value = value[: room - 9] + "…"
+            value = f"```\n{value}\n```"
+        elif len(value) > room:
             value = value[: room - 1] + "…"
         embed.add_field(
             name=heading,

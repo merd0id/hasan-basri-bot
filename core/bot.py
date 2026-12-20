@@ -217,6 +217,7 @@ def create_bot(store, allowed, events=False):
         tree_cls=PolicyTree,
         help_command=None,
         intents=intents,
+        max_messages=10_000 if events else 1_000,
         allowed_mentions=discord.AllowedMentions.none(),
     )
     bot.availability = Availability(bot)
