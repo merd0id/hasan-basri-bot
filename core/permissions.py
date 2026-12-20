@@ -29,7 +29,7 @@ def access(interaction, owner_only=False):
     return guild, owner, roles
 
 
-def safe_role(guild, role, *, moderator=False):
+def safe_role(guild, role, *, moderator=False, registration=False):
     """Yönetilecek rolün güvenli olduğunu doğrula."""
     if not role or role.is_default() or role.managed:
         raise Denied("Normal bir sunucu rolü seç.")
@@ -37,6 +37,8 @@ def safe_role(guild, role, *, moderator=False):
     safe = discord.Permissions.none()
     safe.update(
         view_audit_log=moderator,
+        use_embedded_activities=registration,
+        view_guild_insights=registration,
         view_channel=True,
         send_messages=True,
         read_message_history=True,

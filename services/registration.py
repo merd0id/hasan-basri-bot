@@ -85,7 +85,7 @@ def registration_roles(bot, guild):
     moderator, member = map(guild.get_role, roles)
     visitor = guild.get_role(cfg.visitor)
     staff = guild.get_role(cfg.staff)
-    safe_role(guild, member)
+    safe_role(guild, member, registration=True)
     if not (
         moderator
         and visitor

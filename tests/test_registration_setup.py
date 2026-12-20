@@ -120,3 +120,20 @@ def test_private_and_owner(interaction):
         permissions(i.guild, [None] * 4, 1, ch)
     with pytest.raises(Denied):
         find([Obj(name="📝kayıt-talep"), Obj(name="kayıt-talep")], "kayıt-talep")
+
+
+def test_existing_registration_roles(interaction):
+    from cogs.registration_setup import check_roles
+
+    g = interaction.guild
+    roles = [Role(n, str(n)) for n in (8, 7, 6, 5)]
+    for role in (roles[0], roles[2]):
+        role.permissions.update(view_guild_insights=True, use_embedded_activities=True)
+    check_roles(g, roles)
+    admin = Role(9, "Yönetici")
+    admin.permissions.view_audit_log = True
+    ch = Obj(overwrites={admin: discord.PermissionOverwrite(view_channel=True)})
+    assert permissions(g, roles, 1, ch)[admin].view_channel
+    roles[2].permissions.manage_roles = True
+    with pytest.raises(Denied):
+        check_roles(g, roles)

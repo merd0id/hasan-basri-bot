@@ -59,7 +59,7 @@ def check_roles(g, roles):
         if role.managed or role.is_default() or not prev > role:
             raise Denied("Rol sırasını düzelt: Bot > Moderatör > Kayıt Yetkilisi > Üye > Kayıtsız.")
         if index != 1:
-            safe_role(g, role, moderator=index == 0)
+            safe_role(g, role, moderator=index == 0, registration=index in (0, 2))
         prev = role
 
 
@@ -74,6 +74,15 @@ def permissions(g, roles, index, channel=None):
                 ow.view_channel
                 and subject not in (g.default_role, mod, staff, g.me, member, guest)
                 and subject.id != g.owner_id
+                # private_channel ile aynı sınır. Yalnızca zaten var olan erişimi koru.
+                and not (
+                    isinstance(subject, discord.Role)
+                    and (
+                        subject.permissions.administrator
+                        or subject.permissions.view_audit_log
+                        or (subject.tags and subject.tags.bot_id == g.me.id)
+                    )
+                )
             ):
                 raise Denied(
                     f"{channel.mention} üzerinde ek erişim var. Önce kanal izinlerini incele."
@@ -218,7 +227,7 @@ class SetupWizard(View):
         self.card.add_field(name="Kanallar", value="\n".join(lines), inline=False)
         self.card.add_field(
             name="Uygulanacak izinler",
-            value="Kurallar ve başvuru geçmişi @everyone erişimine açılır. Başvuru Üye rolüne gizli. İkisi de üyeler için salt okunur. İnceleme ve sonuçlar moderatöre, kayıt yetkilisine ve bota açık. Yönetici izinleri geçerlidir.",
+            value="Kurallar ve başvuru geçmişi @everyone erişimine açılır. Başvuru Üye rolüne gizli. İkisi de üyeler için salt okunur. İnceleme ve sonuçlar moderatöre, kayıt yetkilisine ve bota açık. Yönetici ve denetim kaydı rollerinin mevcut erişimi korunur.",
             inline=False,
         )
         if roles[-1] and roles[-1].name == "Ziyaretçi":
