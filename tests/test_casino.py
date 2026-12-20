@@ -30,7 +30,7 @@ def test_wheel():
         assert image.n_frames > 20
 
     async def check():
-        assert len(Table(5, "rulet").children) == 10
+        assert len(Table(5, "rulet").children) == 11
 
     asyncio.run(check())
 
@@ -116,14 +116,56 @@ def test_result_replaces_spin(monkeypatch, asset):
 
     interaction = SimpleNamespace(
         response=SimpleNamespace(defer=AsyncMock()),
+        guild_id=1,
+        user=SimpleNamespace(id=2),
         app_permissions=SimpleNamespace(attach_files=True),
         edit_original_response=edit,
     )
     coin = asset.startswith("coin")
     turn = games.Turn("para" if coin else "zar", "Sonuç", 5, 10, asset)
-    asyncio.run(show(interaction, turn))
+    db = Store(":memory:").db
+    asyncio.run(show(interaction, turn, db, "tek"))
+    db.close()
     suffix = "-final.png" if coin else ".png"
     assert edits == [
         ("attachment://spin.gif", (DICE / f"{asset}.gif").read_bytes()),
         ("attachment://result.png", (DICE / (asset + suffix)).read_bytes()),
     ]
+
+
+def test_default_and_replay(monkeypatch):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from cogs import casino
+
+    db = Store(":memory:").db
+    balance(db, 1, 2, True)
+    monkeypatch.setattr(casino, "module", lambda *_: SimpleNamespace(db=db))
+    monkeypatch.setattr(games.secrets, "randbelow", lambda n: 0)
+    i = SimpleNamespace(
+        guild_id=1,
+        user=SimpleNamespace(id=2),
+        app_permissions=SimpleNamespace(attach_files=False),
+        response=AsyncMock(),
+        edit_original_response=AsyncMock(),
+    )
+
+    async def run():
+        assert not casino.Casino.casino.parameters[1].required
+        await casino.Casino.casino.callback(casino.Casino(), i, oyun="zar", tahmin="tek")
+        result = i.edit_original_response.await_args.kwargs
+        assert result["embed"].fields[0].value == "5 Basri Coin"
+        assert result["embed"].fields[2].value == f"{balance(db, 1, 2)[0]} Basri Coin"
+        button = next(b for b in result["view"].children if b.label.startswith("Tekrar"))
+        await button.callback(i)
+        with pytest.raises(Denied):
+            await button.callback(i)
+        assert balance(db, 1, 2)[1] == 2
+        latest = i.edit_original_response.await_args.kwargs
+        await next(b for b in latest["view"].children if b.label == "Tahmini değiştir").callback(i)
+        assert i.response.edit_message.await_args.kwargs["attachments"] == []
+        assert balance(db, 1, 2)[1] == 2
+
+    asyncio.run(run())
+    db.close()

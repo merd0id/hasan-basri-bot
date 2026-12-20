@@ -37,8 +37,8 @@ TOPICS = {
 
 GUIDE = {
     "casino": (
-        "oyun:zar tahmin:tek bahis:20",
-        "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis 1–100.000 Basri Coin.",
+        "oyun:zar tahmin:tek",
+        "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
     ),
     "topluluk": (
         "işlem:öneri metin:Oyun gecesi yapalım",
