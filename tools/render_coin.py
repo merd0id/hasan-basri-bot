@@ -41,6 +41,10 @@ def main():
         frames[0].save(
             OUT / f"coin-{key}.gif", save_all=True, append_images=frames[1:], duration=40
         )
+        # Palet dönüşümü dahil, Discord'da görünen son kareyi koru.
+        with Image.open(OUT / f"coin-{key}.gif") as gif:
+            gif.seek(gif.n_frames - 1)
+            gif.convert("RGB").save(OUT / f"coin-{key}-final.png")
 
 
 if __name__ == "__main__":

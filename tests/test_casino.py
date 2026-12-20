@@ -77,6 +77,10 @@ def test_coin_landing():
         with Image.open(DICE / f"coin-{key}.gif") as gif:
             assert "loop" not in gif.info and gif.n_frames >= 70
             gif.seek(gif.n_frames - 1)
+            with Image.open(DICE / f"coin-{key}-final.png") as still:
+                assert still.format == "PNG" and still.n_frames == 1
+                assert still.size == gif.size
+                assert still.convert("RGB").tobytes() == gif.convert("RGB").tobytes()
             landed = gif.convert("RGB").crop((118, 59, 282, 223)).crop((30, 30, 134, 134))
             errors = {}
             for side in "YT":
@@ -94,3 +98,32 @@ def test_coin_choices():
     for game, expected in (("yazı-tura", ["yazı", "tura"]), ("zar", ["tek", "çift"]), (None, [])):
         i = SimpleNamespace(namespace=SimpleNamespace(oyun=game))
         assert [c.value for c in asyncio.run(Casino().predictions(i, ""))] == expected
+
+
+@pytest.mark.parametrize("asset", ["coin-Y", "coin-T", "die-1"])
+def test_result_replaces_spin(monkeypatch, asset):
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from cogs.casino import DICE, show
+
+    monkeypatch.setattr(asyncio, "sleep", AsyncMock())
+    edits = []
+
+    async def edit(*, embed, attachments, view):
+        (file,) = attachments
+        edits.append((embed.image.url, file.fp.read()))
+
+    interaction = SimpleNamespace(
+        response=SimpleNamespace(defer=AsyncMock()),
+        app_permissions=SimpleNamespace(attach_files=True),
+        edit_original_response=edit,
+    )
+    coin = asset.startswith("coin")
+    turn = games.Turn("para" if coin else "zar", "Sonuç", 5, 10, asset)
+    asyncio.run(show(interaction, turn))
+    suffix = "-final.png" if coin else ".png"
+    assert edits == [
+        ("attachment://spin.gif", (DICE / f"{asset}.gif").read_bytes()),
+        ("attachment://result.png", (DICE / (asset + suffix)).read_bytes()),
+    ]
