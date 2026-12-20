@@ -30,7 +30,7 @@ def test_wheel():
         assert image.n_frames > 20
 
     async def check():
-        assert len(Table(5, "rulet").children) == 9
+        assert len(Table(5, "rulet").children) == 10
 
     asyncio.run(check())
 
