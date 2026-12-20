@@ -2,6 +2,8 @@
 
 ## Yayın bekleyen değişiklikler
 
+- Parametresiz `/kayıtkur` ile kurucu rol ve kanalları denetleyebilir, eksikleri oluşturabilir, izinleri onarabilir ve kayıt panelini yayımlayabilir. Yeni gelenlere Kayıtsız rolü verme seçeneği eklendi.
+
 - Otomatik sayaç logları varsayılan olarak sessiz. Sunucu sahibi kartlardan kanal bazlı filtre ekleyip /ayarlar üzerinden geri alabilir. Yönetim paneline çevrimiçi ve toplam üye grafikleri eklendi.
 
 - Üye giriş ve çıkış kartlarında hesap yaşı, roller, kayıt kararı, yetkili ve davet eşleşmesi gösterilir. Önbellekte olmayan çıkışlar da işlenir.

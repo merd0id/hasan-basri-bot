@@ -98,7 +98,7 @@ Discord Developer Portal’da uygulamayı seç. Botu bot ve applications.command
 
 ### 2   Rolleri sırala
 
-Yukarıdan aşağıya bot, Moderatör, Kayıt Yetkilisi, Üye, Ziyaretçi ve @everyone sırasını kullan. Kayıt merkezi kullanmıyorsan ilgili ek rolleri atlayabilirsin. Botun rol verebilmesi için Rolleri Yönet izni ve hedef rolden yüksek bir rol gerekir.
+Yukarıdan aşağıya bot, Moderatör, Kayıt Yetkilisi, Üye, Kayıtsız ve @everyone sırasını kullan. Kayıt merkezi kullanmıyorsan ilgili ek rolleri atlayabilirsin. Botun rol verebilmesi için Rolleri Yönet izni ve hedef rolden yüksek bir rol gerekir.
 
 ~~~text
 /kurulum moderatör:@Moderatör üye:@Üye
@@ -569,7 +569,7 @@ Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de g
 
 Alanlar · `moderatör* · üye*`
 
-Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Ziyaretçi olarak düzenle.
+Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Kayıtsız olarak düzenle.
 
 #### /ayarlar
 
@@ -603,13 +603,15 @@ Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.
 
 #### /kayıtkur
 
-**Sunucu sahibi** · Kayıt panelinin kanallarını, yetkilisini ve ziyaretçi rolünü ayarlar.
+**Sunucu sahibi** · Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar.
 
-`/kayıtkur başvuru:#başvuru inceleme:#inceleme sonuç:#sonuç kurallar:#kurallar yetkili:@Kayıt ziyaretçi:@Ziyaretçi`
+`/kayıtkur`
 
-Alanlar · `başvuru* · inceleme* · sonuç* · kurallar* · yetkili* · ziyaretçi* · karşılama`
+Parametresiz aç ve listelenen kaynakları denetle. Yeni gelenlere Kayıtsız seçeneğini ayarla. **Kur / Onar** sonrasında kuralları yaz ve **Kayıt panelini yayımla** düğmesine bas.
 
-Önce /kurulum yap. İnceleme ve sonuç kanallarının erişimini kontrol et. Ziyaretçi kuralları ve başvuruyu görebilmeli.
+Elle kurulum için önce `/kurulum` kullan. Ardından dört kanal ve iki rol seç. Karşılama metni isteğe bağlıdır.
+
+`/kayıtkur başvuru:#kayıt-talep inceleme:#kayıt-işlemleri sonuç:#kayıt-bildirim kurallar:#kurallar yetkili:@Kayıt Yetkilisi kayıtsız:@Kayıtsız`
 
 #### /kayıtpaneli
 
@@ -619,7 +621,7 @@ Alanlar · `başvuru* · inceleme* · sonuç* · kurallar* · yetkili* · ziyare
 
 Alanlar · `yayımla`
 
-Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Ziyaretçi hesabıyla /kayıt akışını dene.
+Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Kayıtsız hesabıyla /kayıt akışını dene.
 
 ### Uyarı ve kısıtlama
 

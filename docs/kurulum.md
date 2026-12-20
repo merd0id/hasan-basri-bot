@@ -74,14 +74,16 @@ Terminali açık tut. Durdurmak için **Ctrl+C** kullan. Discord’da `/ping` il
 
 ### 4. Sunucudaki rolleri ayarla
 
-Sunucu ayarlarında rolleri en yüksekten en düşüğe doğru sırala. Kayıt merkezi kullanacaksan **Kayıt Yetkilisi** ve **Ziyaretçi** rollerini de ekle.
+**Otomatik kurulum** · Sunucu sahibi olarak `/kayıtkur` komutunu parametresiz çalıştır. Botun Rolleri Yönet ve Kanalları Yönet izinleri olmalı. Önizlemede mevcut kanalları ve geçmişlerinin kimlere açılacağını kontrol et. Yeni katılanlara **Kayıtsız** rolü verilecekse Server Members Intent ve `ENABLE_EVENTS=1` gerekli. Mevcut üyeler topluca değiştirilmez. **Kur / Onar** eksikleri oluşturur ve kayıt izinlerini düzenler. Discord işlemi yarıda kalırsa yeniden denetle. Kuralları yazdıktan sonra **Kayıt panelini yayımla** seçeneğini kullan.
+
+**Elle kurulum** · Sunucu ayarlarında rolleri en yüksekten en düşüğe doğru sırala. Kayıt merkezi kullanacaksan **Kayıt Yetkilisi** ve **Kayıtsız** rollerini de ekle.
 
 ```text
 Hasan Basri Bot
 Moderatör
 Kayıt Yetkilisi
 Üye
-Ziyaretçi
+Kayıtsız
 @everyone
 ```
 

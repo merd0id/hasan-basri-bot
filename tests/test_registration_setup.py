@@ -1,0 +1,122 @@
+"""Discord'a bağlanmadan kurucu akışını ve kanal izolasyonunu doğrula."""
+
+import asyncio
+from collections import defaultdict
+from types import SimpleNamespace as Obj
+from unittest.mock import AsyncMock, Mock
+
+import discord
+import pytest
+
+from cogs.controls import Controls
+from cogs.registration_setup import SetupWizard, assign_guest, discover, find, permissions
+from database.store import Denied, Store
+
+
+class Role:
+    __class__ = discord.Role
+    managed = False
+    tags = None
+
+    def __init__(self, id, name):
+        self.id = id
+        self.name = name
+        self.permissions = discord.Permissions.none()
+        self.mention = f"<@&{id}>"
+
+    def is_default(self):
+        return self.id == 1
+
+    def __gt__(self, other):
+        return self.id > other.id
+
+
+@pytest.fixture
+def interaction():
+    store = Store(":memory:")
+    g = Obj(id=1, owner_id=42, roles=[], channels=[], text_channels=[], categories=[])
+    g.default_role = Role(1, "@everyone")
+    g.roles.append(g.default_role)
+    g.me = Mock(id=99, top_role=Role(100, "DEV"), guild_permissions=discord.Permissions.all())
+    g.get_role = lambda rid: next((r for r in g.roles if r.id == rid), None)
+    g.get_channel = lambda cid: next((ch for ch in g.channels if ch.id == cid), None)
+
+    async def create_role(name, **kwargs):
+        role = Role(50 - len(g.roles), name)
+        g.roles.append(role)
+        return role
+
+    async def create_channel(name, overwrites, **kwargs):
+        ch = Mock(spec=discord.TextChannel, id=100 + len(g.channels), mention="#" + name)
+        ch.name = name
+        ch.overwrites = overwrites
+        ch.overwrites_for = lambda r: ch.overwrites.get(r, discord.PermissionOverwrite())
+        ch.permissions_for = lambda r: ch.overwrites_for(r).pair()[0]
+        g.channels.append(ch)
+        g.text_channels.append(ch)
+        return ch
+
+    g.create_role = AsyncMock(side_effect=create_role)
+    g.create_text_channel = AsyncMock(side_effect=create_channel)
+    g.create_category = AsyncMock()
+    cog = Obj(registry=Obj(locks=defaultdict(asyncio.Lock)))
+    bot = Obj(store=store, allowed={1}, intents=Obj(members=True), get_cog=lambda _: cog)
+    yield Obj(
+        guild=g,
+        guild_id=1,
+        client=bot,
+        user=Obj(id=42),
+        response=AsyncMock(),
+        edit_original_response=AsyncMock(),
+    )
+    store.db.close()
+
+
+def test_wizard(interaction, monkeypatch):
+    i = interaction
+    g = i.guild
+    monkeypatch.setattr("cogs.registration_setup.audit_event", AsyncMock())
+
+    async def run():
+        await Controls.setup_registration.callback(Controls(), i)
+        wizard = i.response.send_message.await_args.kwargs["view"]
+        assert wizard.auto and not wizard.run.disabled
+        g.create_role.assert_not_called()
+        await wizard.run.callback(i)
+        roles, channels, _ = discover(i.client, g)
+        assert roles[-1].name == "Kayıtsız"
+        for ch in channels[1:3]:
+            assert not ch.permissions_for(g.default_role).view_channel
+            assert not ch.permissions_for(roles[-1]).view_channel
+            assert ch.permissions_for(roles[1]).view_channel
+        assert channels[0].permissions_for(roles[-1]).view_channel
+        assert not channels[0].permissions_for(roles[2]).view_channel
+        user = Obj(guild=g, id=21, bot=False, get_role=lambda _: None, add_roles=AsyncMock())
+        await assign_guest(i.client, user)
+        assert user.add_roles.await_args.args[0] == roles[-1]
+        wizard = SetupWizard(i)
+        await wizard.toggle.callback(i)
+        await wizard.run.callback(i)
+        await assign_guest(i.client, user)
+        user.add_roles.assert_awaited_once()
+        assert g.create_role.await_count == g.create_text_channel.await_count == 4
+        for ch in channels:
+            ch.edit.assert_not_called()
+
+    asyncio.run(run())
+
+
+def test_private_and_owner(interaction):
+    i = interaction
+    i.user.id = 2
+    with pytest.raises(Denied):
+        asyncio.run(Controls.setup_registration.callback(Controls(), i))
+    i.guild.create_role.assert_not_called()
+    ch = Obj(
+        overwrites={Role(8, "Başka"): discord.PermissionOverwrite(view_channel=True)},
+        mention="#özel",
+    )
+    with pytest.raises(Denied):
+        permissions(i.guild, [None] * 4, 1, ch)
+    with pytest.raises(Denied):
+        find([Obj(name="📝kayıt-talep"), Obj(name="kayıt-talep")], "kayıt-talep")

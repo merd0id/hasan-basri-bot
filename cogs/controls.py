@@ -56,7 +56,7 @@ class Controls(commands.Cog):
 
     @ac.command(
         name="kayıtkur",
-        description="Kayıt panelinin kanallarını, yetkilisini ve ziyaretçi rolünü ayarlar.",
+        description="Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar.",
     )
     @ac.describe(
         başvuru="Panelin görüneceği kanal",
@@ -64,27 +64,35 @@ class Controls(commands.Cog):
         sonuç="Yetkililere özel sonuçlar",
         kurallar="Sunucu kuralları",
         yetkili="Moderatör altında kayıt yetkilisi",
-        ziyaretçi="Üye rolünün altında geçici rol",
+        kayıtsız="Üye rolünün altında geçici rol",
         karşılama="Kayıt paneli giriş metni",
     )
     async def setup_registration(
         self,
         i,
-        başvuru: discord.TextChannel,
-        inceleme: discord.TextChannel,
-        sonuç: discord.TextChannel,
-        kurallar: discord.TextChannel,
-        yetkili: discord.Role,
-        ziyaretçi: discord.Role,
+        başvuru: discord.TextChannel | None = None,
+        inceleme: discord.TextChannel | None = None,
+        sonuç: discord.TextChannel | None = None,
+        kurallar: discord.TextChannel | None = None,
+        yetkili: discord.Role | None = None,
+        kayıtsız: discord.Role | None = None,
         karşılama: ac.Range[str, 1, 500] | None = None,
     ):
-        """Kayıt panelinin kanallarını, yetkilisini ve ziyaretçi rolünü ayarlar."""
+        """Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar."""
         g, _, _ = access(i, True)
         store = module(i, "registration")
+        values = (başvuru, inceleme, sonuç, kurallar, yetkili, kayıtsız)
+        if not any(values) and not karşılama:
+            from cogs.registration_setup import SetupWizard
+
+            wizard = SetupWizard(i)
+            return await i.response.send_message(embed=wizard.card, view=wizard, ephemeral=True)
+        if not all(values):
+            raise Denied("Sihirbaz için /kayıtkur yaz. Elle kurulumda dört kanal ve iki rol seç.")
         if {başvuru.id, kurallar.id} & {inceleme.id, sonuç.id}:
             raise Denied("İnceleme ve sonuçlar özel kanallarda kalmalı.")
         previous = store.get(g.id, "registration")
-        cfg = ",".join(str(v.id) for v in [başvuru, inceleme, sonuç, kurallar, yetkili, ziyaretçi])
+        cfg = ",".join(str(v.id) for v in [başvuru, inceleme, sonuç, kurallar, yetkili, kayıtsız])
         store.put(g.id, "registration", cfg)
         try:
             registration_roles(i.client, g)
@@ -93,6 +101,8 @@ class Controls(commands.Cog):
         except Exception:
             store.put(g.id, "registration", previous)
             raise
+        if store.get(g.id, "registration_guest") != str(kayıtsız.id):
+            store.put(g.id, "registration_guest", None)
         store.put(g.id, "welcome_text", karşılama)
         await reply(
             i,

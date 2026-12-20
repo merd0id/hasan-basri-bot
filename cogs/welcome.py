@@ -106,6 +106,9 @@ class Welcome(commands.Cog):
         g = member.guild
         if member.bot or g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
             return
+        from cogs.registration_setup import assign_guest
+
+        await assign_guest(self.bot, member)
         rid = self.store.get(g.id, "join_role")
         if rid:
             try:

@@ -164,7 +164,7 @@ const guide = [
     "Sunucu ayarları",
     "Sunucu sahibi moderatör ve onaylı üye rollerini belirler.",
     "moderatör:@Moderatör üye:@Üye",
-    "Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Ziyaretçi olarak düzenle."
+    "Rol sırasını yukarıdan aşağıya Bot > Moderatör > Kayıt yetkilisi > Üye > Kayıtsız olarak düzenle."
   ],
   [
     "ayarlar",
@@ -190,16 +190,16 @@ const guide = [
   [
     "kayıtkur",
     "Kayıt kurulumu",
-    "Kayıt panelinin kanallarını, yetkilisini ve ziyaretçi rolünü ayarlar.",
-    "başvuru:#başvuru inceleme:#inceleme sonuç:#sonuç kurallar:#kurallar yetkili:@Kayıt ziyaretçi:@Ziyaretçi",
-    "Önce /kurulum yap. İnceleme ve sonuç kanallarının erişimini kontrol et. Ziyaretçi kuralları ve başvuruyu görebilmeli."
+    "Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar.",
+    "",
+    "Parametresiz aç, rolleri ve kanal izinlerini incele. Yeni gelenlere Kayıtsız seçeneğini ayarla, Kur / Onar ile uygula ve paneli yayımla. Elle kurulum için /kurulum sonrası dört kanal ve iki rol seç."
   ],
   [
     "kayıtpaneli",
     "Kayıt kurulumu",
     "Kurucu, kayıt panelini önizler veya kayıt kanalında yayımlar.",
     "yayımla:True",
-    "Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Ziyaretçi hesabıyla /kayıt akışını dene."
+    "Önce /kayıtpaneli ile önizle. Örneği yalnızca yayıma hazır olduğunda kullan. Kayıtsız hesabıyla /kayıt akışını dene."
   ],
   [
     "uyar",

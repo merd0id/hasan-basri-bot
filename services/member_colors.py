@@ -145,7 +145,7 @@ async def apply_color(cog, guild, user_id, choice):
             if role and (name == choice or user.get_role(role.id)):
                 validate(guild, role, staff, member)
                 if visitor and role.id == visitor.id:
-                    raise Denied("Ziyaretçi rolü renk olamaz.")
+                    raise Denied("Kayıtsız rolü renk olamaz.")
                 if name == choice:
                     selected = role
                 else:
