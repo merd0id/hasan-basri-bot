@@ -57,7 +57,7 @@ GUIDE = {
     "ismimkur": ("sembol:★", "Kurucu izinleri boş rolü oluşturur ve seçtiği üyelere elle verir."),
     "casino": (
         "oyun:zar tahmin:tek",
-        "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
+        "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, ay yıldız tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
     ),
     "topluluk": (
         "işlem:öneri metin:Oyun gecesi yapalım",

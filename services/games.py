@@ -64,6 +64,13 @@ RANGES = {
     "13–24": range(13, 25),
     "25–36": range(25, 37),
 }
+OUTSIDE = {
+    "Tek": range(1, 37, 2),
+    "Çift": range(2, 37, 2),
+    "Üst sıra": range(3, 37, 3),
+    "Orta sıra": range(2, 37, 3),
+    "Alt sıra": range(1, 37, 3),
+}
 COLORS = ("kırmızı", "siyah", "yeşil")
 
 
@@ -84,6 +91,8 @@ def color(n):
 def roulette(pick, n):
     if pick in COLORS:
         return (36 if n == 0 else 2) if pick == color(n) else 0
+    if pick in OUTSIDE:
+        return 36 // len(OUTSIDE[pick]) if n in OUTSIDE[pick] else 0
     if pick in RANGES:
         return 36 // len(RANGES[pick]) if n in RANGES[pick] else 0
     if pick not in {str(j) for j in WHEEL}:

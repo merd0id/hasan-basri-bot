@@ -2,6 +2,7 @@
 
 import asyncio
 from contextlib import closing
+from io import BytesIO
 from pathlib import Path
 from typing import Literal
 
@@ -15,7 +16,8 @@ from core.screens import MENU, personal, screen_modal
 from database.modules import balance
 from database.store import Denied
 from services.casino_art import animation
-from services.games import COLORS, GAMES, RANGES, limits, play
+from services.games import COLORS, GAMES, OUTSIDE, RANGES, limits, play
+from services.wheel_render import render_spin
 
 DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
 
@@ -59,7 +61,7 @@ class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
         await error(i, exc)
 
 
-class Number(discord.ui.Modal, title="Tek sayı · 36 kat ödeme"):
+class Number(discord.ui.Modal, title="Sayı seç · 36 kat ödeme"):
     number = discord.ui.TextInput(label="Sayı (0–36)", max_length=2)
 
     def __init__(self, table):
@@ -161,6 +163,8 @@ class Table(View):
             ):
                 add(pick.capitalize(), kind, pick, style)
             add("Sayı gir", kind, "sayı", discord.ButtonStyle.primary)
+            for pick in OUTSIDE:
+                add(pick, kind, pick, row=3)
             for pick in RANGES:
                 add(pick, kind, pick, row=1)
         elif kind == "poker" and token:
@@ -226,7 +230,7 @@ class Table(View):
         funds = balance(db, i.guild_id, i.user.id)[0]
         self.used = True
         try:
-            await personal(i, **menu(stake, kind, funds), attachments=[], mode="edit", seconds=MENU)
+            await open_table(i, stake, kind, funds, edit=True)
         except Exception:
             # Geçiş başarısızsa mevcut menüden tekrar denenebilir.
             self.used = False
@@ -280,6 +284,23 @@ class Table(View):
         await show(i, turn, db, pick)
 
 
+async def open_table(i, stake, kind, funds, *, edit=False):
+    data = menu(stake, kind, funds)
+    mode = "edit" if edit else "send"
+    if kind == "rulet" and i.app_permissions.attach_files:
+        with closing(discord.File(DICE / "rulet.png")) as file:
+            data["embed"].set_image(url="attachment://rulet.png")
+            await personal(
+                i,
+                **data,
+                **({"attachments": [file]} if edit else {"file": file}),
+                mode=mode,
+                seconds=MENU,
+            )
+    else:
+        await personal(i, **data, **({"attachments": []} if edit else {}), mode=mode, seconds=MENU)
+
+
 def menu(stake, kind, funds):
     if kind is None:
         ready = funds >= stake
@@ -300,7 +321,7 @@ def menu(stake, kind, funds):
             value=(
                 "🎰 Slot · 🎯 Çark · ♠️ Beş kart poker — ödemeler masada\n"
                 f"🎲 **Zar**  ·  Üç yüzün toplamı tek mi çift mi?  **{2 * stake} BC**\n"
-                f"🪙 **Yazı tura**  ·  1 TL mi, portre mi?  **{2 * stake} BC**\n"
+                f"🪙 **Yazı tura**  ·  1 TL mi, ay yıldız mi?  **{2 * stake} BC**\n"
                 f"🃏 **Blackjack**  ·  21’i aşmadan masayı yen.  **{2 * stake} BC**\n"
                 "🎡 **Rulet**  ·  Renk, aralık veya sayı seç.\n"
                 f"› Kırmızı, siyah veya 18 sayı  **{2 * stake} BC**\n"
@@ -320,8 +341,8 @@ def menu(stake, kind, funds):
         "poker": "Beş kart · Bir kez kart değiştir veya elini koru. 15 dk işlem yapılmazsa bahis kaybedilir. Çift iade, iki çift 3×, üçlü 4×, kent 6×, renk 8×, ful 12×, kare 25×, sıralı renk 50×.",
         "blackjack": "21’i geçmeden masayı yen. El başlatınca bahis düşer. Beraberlikte bahis iade edilir.",
         "zar": "Görünen üç yüzün toplamı tek mi çift mi? · 2×",
-        "para": "Yazı (1 TL) veya tura (portre) · 2×",
-        "rulet": "Kırmızı, siyah veya 18 sayı · 2×\n12 sayı · 3×  •  Yeşil (0) veya tek sayı · 36×",
+        "para": "Yazı (1 TL) veya tura (ay yıldız) · 2×",
+        "rulet": "Renk (kırmızı / siyah), tek / çift veya 18 sayı · 2×\nDüzine veya yatay sıra (2:1) · 3×  •  Yeşil (0) veya belirli sayı · 36×\nSıfır tek ve çift bahislerine dahil değildir.",
     }
     card = discord.Embed(
         title=GAMES[kind],
@@ -393,7 +414,18 @@ async def show(i, turn, db, pick):
 
     if i.app_permissions.attach_files:
         try:
-            if turn.kind in ("zar", "para"):
+            if turn.kind == "rulet":
+                spin, still, seconds = await asyncio.to_thread(
+                    render_spin, int(turn.asset.split("-")[1])
+                )
+                await send(
+                    discord.Embed(title=GAMES["rulet"], description="Top dönüyor…"),
+                    BytesIO(spin),
+                    "spin.gif",
+                )
+                await asyncio.sleep(seconds)
+                await send(card, BytesIO(still), "result.png", view)
+            elif turn.kind in ("zar", "para"):
                 await send(
                     discord.Embed(title=GAMES[turn.kind]),
                     DICE / (turn.asset + ".gif"),
@@ -401,7 +433,7 @@ async def show(i, turn, db, pick):
                 )
                 # Discord sonuç kartı düzenlenince aynı GIF'i baştan oynatabiliyor.
                 coin = turn.kind == "para"
-                await asyncio.sleep(3.24 if coin else 2.8)
+                await asyncio.sleep(1.9 if coin else 2.8)
                 suffix = "-final.png" if coin else ".png"
                 await send(card, DICE / (turn.asset + suffix), "result.png", view)
             else:
@@ -460,9 +492,7 @@ class Casino(commands.Cog):
         if turn:
             await show(i, turn, db, tahmin or "")
         else:
-            await personal(
-                i, **menu(bahis, kind, balance(db, i.guild_id, i.user.id)[0]), seconds=MENU
-            )
+            await open_table(i, bahis, kind, balance(db, i.guild_id, i.user.id)[0])
 
     @casino.autocomplete("tahmin")
     async def predictions(self, i: discord.Interaction, current: str):

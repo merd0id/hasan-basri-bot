@@ -162,7 +162,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 `/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
 
 - **Zar** · `/casino oyun:zar tahmin:tek bahis:20` görünen üç yüzün toplamına oynar. Doğru tahmin 2×.
-- **Yazı tura** · `/casino oyun:yazı-tura bahis:20 tahmin:yazı` · Para yavaşlayarak sonuç yüzünde durur. Sayılı yüz yazı, portre tura. Doğru tahmin 2×.
+- **Yazı tura** · `/casino oyun:yazı-tura bahis:20 tahmin:yazı` · Para yavaşlayarak sonuç yüzünde durur. Sayılı yüz yazı, ay yıldız tura. Doğru tahmin 2×.
 - **Blackjack** · Kart al veya dur. As 1 veya 11 sayılır. Masa 17’de durur. Kazanç 2×, eşitlikte iade. İlk iki kartta 21 oyunu bitirir. /casino ile devam et. 15 dakika hamle yapmazsan bahis kaybolur.
 - **Rulet** · Kırmızı, siyah veya 18 sayılık aralık 2×, düzine 3×, yeşil veya belirli bir sayı 36× öder. Sıfır hiçbir aralığa girmez.
 

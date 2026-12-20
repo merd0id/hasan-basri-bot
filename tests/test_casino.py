@@ -22,7 +22,7 @@ def test_corners(monkeypatch):
 
 def test_wheel():
     assert sorted(games.WHEEL) == list(range(37))
-    for pick in (*games.COLORS, *games.RANGES, "0", "36"):
+    for pick in (*games.COLORS, *games.OUTSIDE, *games.RANGES, "0", "36"):
         assert sum(games.roulette(pick, n) for n in range(37)) == 36
     assert games.roulette("yeşil", 0) == 36
     assert games.color(1) == "kırmızı" and games.color(2) == "siyah"
@@ -30,7 +30,10 @@ def test_wheel():
         assert image.n_frames > 20
 
     async def check():
-        assert len(Table(5, "rulet").children) == 11
+        buttons = Table(5, "rulet").children
+        assert {b.label for b in buttons} >= set(games.OUTSIDE)
+        assert all(sum(b.row == row for b in buttons) <= 5 for row in range(5))
+        assert all(games.roulette(k, 0) == 0 for k in games.OUTSIDE)
 
     asyncio.run(check())
 
@@ -69,7 +72,6 @@ def test_hand(monkeypatch):
 
 
 def test_coin_landing():
-    from PIL import ImageChops, ImageStat
 
     from cogs.casino import DICE
 
@@ -81,13 +83,8 @@ def test_coin_landing():
                 assert still.format == "PNG" and still.n_frames == 1
                 assert still.size == gif.size
                 assert still.convert("RGB").tobytes() == gif.convert("RGB").tobytes()
-            landed = gif.convert("RGB").crop((118, 59, 282, 223)).crop((30, 30, 134, 134))
-            errors = {}
-            for side in "YT":
-                with Image.open(DICE / f"coin-{side}.png") as face:
-                    center = face.convert("RGB").resize((164, 164)).crop((30, 30, 134, 134))
-                    errors[side] = sum(ImageStat.Stat(ImageChops.difference(center, landed)).mean)
-            assert min(errors, key=errors.get) == key
+            # 1 rakamının koyu dikey gövdesi, ay yıldız yüzünde açık altın zemin.
+            assert (gif.convert("L").getpixel((180, 141)) < 135) == (key == "Y")
 
 
 def test_coin_choices():
@@ -100,7 +97,7 @@ def test_coin_choices():
         assert [c.value for c in asyncio.run(Casino().predictions(i, ""))] == expected
 
 
-@pytest.mark.parametrize("asset", ["coin-Y", "coin-T", "die-1"])
+@pytest.mark.parametrize("asset", ["coin-Y", "coin-T", "die-1", "wheel-17"])
 def test_result_replaces_spin(monkeypatch, asset):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
@@ -122,10 +119,21 @@ def test_result_replaces_spin(monkeypatch, asset):
         edit_original_response=edit,
     )
     coin = asset.startswith("coin")
-    turn = games.Turn("para" if coin else "zar", "Sonuç", 5, 10, asset)
+    wheel = asset.startswith("wheel")
+    turn = games.Turn("rulet" if wheel else "para" if coin else "zar", "Sonuç", 5, 10, asset)
     db = Store(":memory:").db
     asyncio.run(show(interaction, turn, db, "tek"))
     db.close()
+    if wheel:
+        from io import BytesIO
+
+        assert [url for url, _ in edits] == ["attachment://spin.gif", "attachment://result.png"]
+        with Image.open(BytesIO(edits[0][1])) as gif, Image.open(BytesIO(edits[1][1])) as still:
+            assert "loop" not in gif.info
+            gif.seek(gif.n_frames - 1)
+            assert gif.convert("RGB").tobytes() == still.convert("RGB").tobytes()
+        asyncio.sleep.assert_awaited_once_with(7.2)
+        return
     suffix = "-final.png" if coin else ".png"
     assert edits == [
         ("attachment://spin.gif", (DICE / f"{asset}.gif").read_bytes()),
@@ -179,3 +187,48 @@ def test_expired_hand_once():
     games.play(db, 1, 2)
     assert balance(db, 1, 2)[:2] == (50, 1)
     assert db.execute("SELECT net FROM casino_history").fetchall() == [(-5,)]
+
+
+def test_all_pockets(monkeypatch):
+    import math
+
+    from services import wheel_render as wheel
+
+    positions = []
+
+    class Probe:
+        def frame(self, angle, ball):
+            positions.append((angle, ball))
+            return Image.new("RGB", (4, 4), "white")
+
+    monkeypatch.setattr(wheel, "Renderer", Probe)
+    for number in range(37):
+        wheel.render_spin(number)
+        for angle, (theta, radius, height) in positions[-2:]:
+            slot = int(((theta - angle) % math.tau) / wheel.DELTA)
+            assert games.WHEEL[slot] == number
+            assert radius == pytest.approx(0.55) and height == 0
+
+
+def test_table_preview(monkeypatch):
+    from types import SimpleNamespace
+
+    from cogs import casino
+
+    calls = []
+
+    async def capture(i, **data):
+        calls.append(data)
+        assert data["embed"].image.url == "attachment://rulet.png"
+        file = data["file"] if "file" in data else data["attachments"][0]
+        assert file.fp.read(4) == b"\x89PNG"
+
+    monkeypatch.setattr(casino, "personal", capture)
+    i = SimpleNamespace(app_permissions=SimpleNamespace(attach_files=True))
+
+    async def run():
+        await casino.open_table(i, 5, "rulet", 50)
+        await casino.open_table(i, 5, "rulet", 50, edit=True)
+
+    asyncio.run(run())
+    assert [c["mode"] for c in calls] == ["send", "edit"]

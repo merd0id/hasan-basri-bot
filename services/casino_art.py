@@ -6,44 +6,10 @@ from io import BytesIO
 from PIL import Image, ImageDraw
 
 from services.cards import font
-from services.games import WHEEL, color
+from services.wheel_render import render_spin
 
 INK = "#111827"
 GOLD = "#F8CE83"
-PAINT = {"kırmızı": "#CE374D", "siyah": INK, "yeşil": "#10966C"}
-
-
-def wheel(number):
-    disk = Image.new("RGB", (320, 320), "#093D36")
-    d = ImageDraw.Draw(disk)
-    step = 360 / 37
-    face = font(12)
-    for j, n in enumerate(WHEEL):
-        angle = (j - WHEEL.index(number)) * step - 90
-        d.pieslice(
-            (6, 6, 314, 314), angle - step / 2, angle + step / 2, fill=PAINT[color(n)], outline=GOLD
-        )
-        a = math.radians(angle)
-        d.text((160 + 132 * math.cos(a), 160 + 132 * math.sin(a)), str(n), font=face, anchor="mm")
-    d.ellipse((55, 55, 265, 265), fill="#10332F", outline=GOLD, width=4)
-    big = font(54)
-    for k in range(33):
-        image = disk.rotate(
-            720 * (1 - k / 32) ** 2, resample=Image.Resampling.BILINEAR, fillcolor="#093D36"
-        )
-        draw = ImageDraw.Draw(image)
-        angle = math.radians(-90 + 1080 * (1 - k / 32) ** 2)
-        x, y = 160 + 115 * math.cos(angle), 160 + 115 * math.sin(angle)
-        draw.ellipse((x - 5, y - 5, x + 5, y + 5), fill="white", outline=INK)
-        draw.polygon([(150, 0), (170, 0), (160, 16)], fill="white")
-        draw.ellipse(
-            (100, 100, 220, 220),
-            fill=PAINT[color(number)] if k == 32 else INK,
-            outline=GOLD,
-            width=3,
-        )
-        draw.text((160, 160), str(number) if k == 32 else "?", font=big, anchor="mm", fill="white")
-        yield image
 
 
 def cards(message):
@@ -141,13 +107,9 @@ def specials(turn):
 
 
 def animation(turn):
-    frames = list(
-        specials(turn)
-        if turn.kind in ("slot", "çark", "poker")
-        else cards(turn.message)
-        if turn.asset == "cards"
-        else wheel(int(turn.asset.split("-")[1]))
-    )
+    if turn.kind == "rulet":
+        return BytesIO(render_spin(int(turn.asset.split("-")[1]))[0])
+    frames = list(specials(turn) if turn.kind in ("slot", "çark", "poker") else cards(turn.message))
     out = BytesIO()
     frames[0].save(out, "GIF", save_all=True, append_images=frames[1:], duration=60)
     out.seek(0)
