@@ -191,13 +191,19 @@ def test_preview_is_opt_in_and_skips_restricted_channels(store):
     store.put(1, "log_preview", 1)
     assert excerpts(bot, g, message, "Selam") == (("Önce", "Merhaba"), ("Sonra", "Selam"))
     message.content = "Merhaba <@123456789012345678> https://example.org/private"
-    assert excerpts(bot, g, message)[0][1] == "Merhaba [etiket] [bağlantı]"
+    assert excerpts(bot, g, message)[0][1] == message.content
     message.content = "token=test"
     assert "test" not in excerpts(bot, g, message)[0][1]
     channel.is_nsfw.return_value = True
     assert not excerpts(bot, g, message)
     channel.is_nsfw.return_value = False
     channel.permissions_for.return_value.view_channel = False
+    message.content = "a" * 2000
+    assert excerpts(bot, g, message)[0][1] == message.content
+    channel.is_nsfw.return_value = True
+    store.put(1, "log_preview_nsfw", 1)
+    assert excerpts(bot, g, message, "yeni")[1][1] == "yeni"
+    store.put(1, "log_preview", 0)
     assert not excerpts(bot, g, message)
 
 

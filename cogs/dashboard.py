@@ -348,6 +348,7 @@ class Dashboard(commands.Cog):
             "draws": count("SELECT count(*) FROM giveaways WHERE guild=? AND result IS NULL"),
             "chart": [[d.strftime("%d.%m"), rows.get(d.isoformat(), 0)] for d in days],
             "emergency": bool(store.get(g.id, "emergency")),
+            "log_preview_nsfw": store.get(g.id, "log_preview_nsfw") == "1",
             "log_preview": store.get(g.id, "log_preview") == "1",
             "reader": store.get(g.id, "reader") == "1",
             "weekly_report": store.get(g.id, "weekly_report") == "1",
@@ -555,12 +556,20 @@ class Dashboard(commands.Cog):
                 not isinstance(name, str)
                 or type(value) is not bool
                 or name
-                not in SWITCHES | {"emergency", "protect", "weekly_report", "reader", "log_preview"}
+                not in SWITCHES
+                | {
+                    "emergency",
+                    "protect",
+                    "weekly_report",
+                    "reader",
+                    "log_preview",
+                    "log_preview_nsfw",
+                }
             ):
                 raise web.HTTPBadRequest()
             if (
                 value
-                and name in ("protect", "log_preview")
+                and name in ("protect", "log_preview", "log_preview_nsfw")
                 and not self.bot.intents.message_content
             ):
                 raise web.HTTPConflict()

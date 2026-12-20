@@ -91,7 +91,7 @@ function paint(s) {
   chart();
   el("xp").value=s.xp;
   const labels=Object.fromEntries(s.modules.map(m=>[m.key,m.title]));
-  Object.assign(labels,{log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum"});
+  Object.assign(labels,{log_preview_nsfw:"NSFW içerik göster",log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum"});
   el("history").replaceChildren(...s.history.map(([ts,actor,key,value])=>{
     const line=item("p",labels[key]+" · "+(key==="message_xp"?value:value?"Açık":"Kapalı"));
     line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+actor));
@@ -99,7 +99,8 @@ function paint(s) {
   }));
   if(!s.history.length) el("history").textContent="Henüz değişiklik yok.";
   el("security").replaceChildren(
-    setting("log_preview","Log metni",s.log_preview,"Açık kanallarda ve Üye rolünün görebildiği genel-sohbet kanalında önbellekteki ilk 280 karakter özel Discord loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."),
+    setting("log_preview","Log metni",s.log_preview,"Özel kanallar dahil silinen ve düzenlenen önbellekli mesajların tam metni yetkili loguna gönderilir."),
+    setting("log_preview_nsfw","NSFW içerik göster",s.log_preview_nsfw,"Log metni açıkken yaş sınırlı kanalların metinlerini de gösterir. Medya kopyalanmaz."),
     setting("reader","Moderatör özeti",s.reader,"OAuth2 ile yalnızca genel istatistikleri açar."),
     setting("weekly_report","Haftalık rapor",s.weekly_report,"Pazartesi 09.00’dan sonra bot log kanalına gönderilir."),
     setting("protect","Sohbet koruması",s.protect,"Kurallara aykırı mesajları siler."),

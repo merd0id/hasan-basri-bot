@@ -27,27 +27,18 @@ def excerpts(bot, guild, cached, new=None):
     """Mesaj alıntısı gösterme koşullarını uygula."""
     if not cached or not getattr(bot, "store", None) or not bot.intents.message_content:
         return ()
-    if bot.store.get(guild.id, "log_preview") != "1" or cached.author.bot or cached.webhook_id:
+    if bot.store.get(guild.id, "log_preview") != "1":
         return ()
-    channel = guild.get_channel(cached.channel.id)
-    if not isinstance(channel, discord.TextChannel) or channel.is_nsfw():
+    channel = getattr(guild, "get_channel_or_thread", guild.get_channel)(cached.channel.id)
+    if isinstance(channel, discord.Thread):
+        channel = channel.parent
+    if not isinstance(
+        channel,
+        (discord.TextChannel, discord.VoiceChannel, discord.StageChannel, discord.ForumChannel),
+    ):
         return ()
-    if not channel.permissions_for(guild.default_role).view_channel:
-        # Kayıt kapısı olan sunucularda yalnızca üyelere açık genel sohbeti dahil et.
-        if re.sub(r"^[^\w]+", "", str(getattr(channel, "name", ""))).casefold() != "genel-sohbet":
-            return ()
-        roles = bot.store.roles(guild.id)
-        if roles and roles[1]:
-            member = guild.get_role(roles[1])
-        else:
-            matches = [r for r in guild.roles if r.name == "Üye"]
-            member = matches[0] if len(matches) == 1 else None
-        if (
-            not member
-            or member.permissions.administrator
-            or not channel.permissions_for(member).view_channel
-        ):
-            return ()
+    if channel.is_nsfw() and bot.store.get(guild.id, "log_preview_nsfw") != "1":
+        return ()
     rows = [("Silinen metin" if new is None else "Önce", cached.content)]
     if new is not None:
         rows.append(("Sonra", new))
@@ -55,17 +46,10 @@ def excerpts(bot, guild, cached, new=None):
     def clean(value):
         """Log metnini gösterime hazırla."""
         # Gizli değerleri kısaltmadan önce maskele, çevredeki sohbeti koru.
-        if re.search(r"(?i)token|password|şifre|parola", value):
-            return "Hassas olabilecek metin gizlendi."
-        value = redact(value)
-        value = re.sub(r"(?i)(?:https?://|www\.)\S+", "[bağlantı]", value)
-        value = re.sub(r"<@(?:!|&)?\d+>|(?<!\S)\S*@\S*", "[etiket]", value)
-        if re.search(r"(?i)[a-z0-9_-]{24,}", value):
-            return "Hassas olabilecek metin gizlendi."
-        return (
-            discord.utils.escape_markdown(value[:280]) + ("…" if len(value) > 280 else "")
-            or "Metin yok"
+        value = re.sub(
+            r"(?i)\b(token|password|şifre|parola)\s*[:=]\s*[^\s]+", r"\1=[gizli]", redact(value)
         )
+        return value or "Metin yok"
 
     return tuple((key, clean(value)) for key, value in rows)
 
@@ -82,10 +66,8 @@ def message_details(bot, guild, payload, author_id, new=None):
             reason = "Message Content Intent kapalı."
         elif bot.store.get(guild.id, "log_preview") != "1":
             reason = "Kapalı · /ayarlar → Mesajlar → Mesaj metni"
-        elif cached.author.bot or cached.webhook_id:
-            reason = "Bot veya webhook mesajı gizlendi."
         else:
-            reason = "Kanal erişimi veya yaş sınırı nedeniyle metin gizlendi."
+            reason = "NSFW metni kapalı veya kaynak kanal doğrulanamadı."
         rows = (("İçerik", reason),)
     sent = discord.utils.snowflake_time(mid)
     stamp = int(sent.timestamp())

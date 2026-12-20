@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 5.2.0
+
+- Özel kanallar, botlar ve webhook’lar dahil önbellekteki tekil silme ve düzenlemelerin tam metni yetkili loguna gider. **NSFW içerik göster** varsayılan olarak kapalıdır ve yalnızca metni kapsar. Kart sınırı aşılırsa tam metin için Dosya Ekle izni gerekir. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Discord ve web panelinden yönetilir.
+
 ## 5.1.0
 
 - Mesaj önizlemesi bağlantı ve etiketleri maskeler. Parola veya token şüphesinde alıntının tamamını gizler.

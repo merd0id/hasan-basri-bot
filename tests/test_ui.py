@@ -422,7 +422,7 @@ def test_log_setup_and_deletions(context, monkeypatch):
 
         assert excerpts(bot, guild, payload.cached_message)[0][1] == "Merhaba"
         source.name = "🔒ekip-genel-sohbet"
-        assert not excerpts(bot, guild, payload.cached_message)
+        assert excerpts(bot, guild, payload.cached_message)
         source.name = "💬genel-sohbet"
         source.is_nsfw.return_value = True
         assert not excerpts(bot, guild, payload.cached_message)
@@ -433,6 +433,16 @@ def test_log_setup_and_deletions(context, monkeypatch):
         await guard.on_raw_message_edit(payload)
         edited = channel.send.await_args.kwargs["embed"]
         assert [f.value for f in edited.fields[:2]] == ["Merhaba", "Selam"]
+        payload.cached_message.content = "x" * 2000
+        await guard.on_raw_message_delete(payload)
+        card = channel.send.await_args.kwargs["embed"]
+        assert "".join(f.value for f in card.fields[:2]) == "x" * 2000
+        source.is_nsfw.return_value = True
+        await guard.on_raw_message_delete(payload)
+        assert "xxxx" not in str(channel.send.await_args.kwargs["embed"].to_dict())
+        bot.store.put(1, "log_preview_nsfw", 1)
+        await guard.on_raw_message_delete(payload)
+        assert channel.send.await_args.kwargs["embed"].fields[0].value == "x" * 1000
 
     asyncio.run(exercise())
 

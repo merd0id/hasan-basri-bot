@@ -1,6 +1,7 @@
 """Log kartları ve kategoriye göre kanal yönlendirme."""
 
 import asyncio
+import io
 import logging
 
 import discord
@@ -221,7 +222,30 @@ async def audit_event(
         if avatar:
             embed.set_thumbnail(url=avatar)
         embed.set_footer(text=f"{BOT_NAME} · Mesaj kaydı")
-    rows.extend(fields)
+    transcript = None
+    if compact:
+        # Kart sınırını aşan düzenlemelerde iki sürümü de koru.
+        bodies = [(k, v) for k, v in fields if k in ("Silinen metin", "Önce", "Sonra")]
+        escaped = {k: discord.utils.escape_markdown(v, ignore_links=False) for k, v in bodies}
+        oversized = sum(map(len, escaped.values())) > 4500
+        if oversized:
+            if channel.permissions_for(guild.me).attach_files:
+                transcript = "\n\n".join(f"{k}\n{redact(v)}" for k, v in bodies).encode()
+                rows.append(("Tam metin", "mesaj.txt ekinde"))
+            else:
+                rows.append(
+                    ("Tam metin", "Dosya ekleme izni eksik · yalnızca ilk bölüm gösteriliyor.")
+                )
+        for k, v in fields:
+            if (k, v) in bodies:
+                v = escaped[k]
+                if oversized:
+                    v = v[:990] + "…" if len(v) > 990 else v
+                rows.extend((k, v[i : i + 1000]) for i in range(0, len(v), 1000))
+            else:
+                rows.append((k, v))
+    else:
+        rows.extend(fields)
     if kind == "message":
         rows.sort(key=lambda pair: pair[0] not in ("Silinen metin", "Önce", "Sonra"))
     if kind == "bot":
@@ -276,6 +300,8 @@ async def audit_event(
     # 429 kesin ret. Belirsiz ağ hatalarında ikinci bir kart göndermeyelim.
     for attempt in range(2):
         try:
+            if transcript:
+                options["file"] = discord.File(io.BytesIO(transcript), filename="mesaj.txt")
             sent = await channel.send(
                 embed=embed, allowed_mentions=discord.AllowedMentions.none(), **options
             )
@@ -345,9 +371,9 @@ def dashboard(bot, guild, kind=None):
     enabled = store.get(guild.id, "log_preview") == "1"
     panel.add_field(
         name="💬 Mesaj metni",
-        value="Açık · sadece herkese açık kanallar"
-        if enabled
-        else "Kapalı · Mesajlar menüsünden aç",
+        value=("Açık · özel kanallar dahil" if enabled else "Kapalı · Mesajlar menüsünden aç")
+        + "\nNSFW içerik göster · "
+        + ("Açık" if enabled and store.get(guild.id, "log_preview_nsfw") == "1" else "Kapalı"),
         inline=False,
     )
     if kind:
@@ -429,6 +455,9 @@ class SettingsView(discord.ui.View):
             button = discord.ui.Button(label="Mesaj metni · Aç / Kapat", row=3)
             button.callback = self.toggle_preview
             self.add_item(button)
+            nsfw = discord.ui.Button(label="NSFW içerik göster · Aç / Kapat", row=3)
+            nsfw.callback = self.toggle_nsfw
+            self.add_item(nsfw)
         if kind == "color":
             button = discord.ui.Button(label="renk-log oluştur", emoji="🎨", row=3)
             button.callback = self.create_color_log
@@ -504,30 +533,38 @@ class SettingsView(discord.ui.View):
         )
         await audit_event(bot, g, "Renk kayıtları etkinleştirildi.", "color", actor_id=i.user.id)
 
-    async def toggle_preview(self, i):
+    async def toggle_nsfw(self, i):
+        await self.toggle_preview(i, nsfw=True)
+
+    async def toggle_preview(self, i, *, nsfw=False):
         bot, g = i.client, i.guild
-        enabled = bot.store.get(g.id, "log_preview") == "1"
+        key = "log_preview_nsfw" if nsfw else "log_preview"
+        label = "NSFW mesaj metni" if nsfw else "Mesaj metni"
+        enabled = bot.store.get(g.id, key) == "1"
+        if nsfw and not enabled and bot.store.get(g.id, "log_preview") != "1":
+            return await i.response.send_message("Önce Mesaj metni seçeneğini aç.", ephemeral=True)
         if not enabled and (
             not bot.intents.message_content or not destination(bot, g, "message")[0]
         ):
             return await i.response.send_message(
                 "Önce Message Content Intent ve özel mesaj log kanalını kontrol et.", ephemeral=True
             )
+        scope = "Yaş sınırlı kanalların" if nsfw else "Özel kanallar dahil sunucu kanallarının"
         prompt = (
-            "Mesaj alıntıları kapatılsın mı?"
+            f"{label} kapatılsın mı?"
             if enabled
-            else "Herkese açık kanallarda ve Üye rolünün görebildiği genel-sohbet kanalında yaş sınırı yoksa önbellekli mesajların ilk 280 karakteri silme ve düzenlemede yetkili loguna kopyalanır. Hassas metin filtresi her şeyi yakalayamaz."
+            else f"{scope} önbellekteki silinen ve düzenlenen mesajları tam metin olarak yetkili loguna gönderilir. Hassas bilgi filtresi her şeyi yakalayamaz. Onaylıyor musun?"
         )
         if not await confirm(i, prompt) or g.id not in bot.allowed or i.user.id != g.owner_id:
             return
-        bot.store.put(g.id, "log_preview", 0 if enabled else 1)
+        bot.store.put(g.id, key, 0 if enabled else 1)
         await i.followup.send(
             embed=dashboard(bot, g, "message"), view=SettingsView("message"), ephemeral=True
         )
         await audit_event(
             bot,
             g,
-            "Mesaj metni " + ("kapatıldı" if enabled else "açıldı"),
+            label + " " + ("kapatıldı" if enabled else "açıldı"),
             "bot",
             actor_id=i.user.id,
         )
