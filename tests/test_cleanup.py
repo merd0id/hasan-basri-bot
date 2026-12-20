@@ -235,7 +235,7 @@ def test_long_cleanup_reopens_final_result(context):
         await job.show("Temizlik tamamlandı", buttons=False)
         await handoff["view"].refresh.callback(i)
         result = i.response.edit_message.await_args.kwargs
-        assert result["view"] is None
+        assert [item.label for item in result["view"].children] == ["Kapat"]
         assert "%100" in str(result["embed"].to_dict())
 
     asyncio.run(check())

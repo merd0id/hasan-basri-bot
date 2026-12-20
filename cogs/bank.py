@@ -4,6 +4,7 @@ import discord
 
 from cogs.hub import View, module
 from core.errors import error
+from core.screens import INFO, personal, screen_modal
 from database.community import bank
 from database.store import Denied
 
@@ -34,7 +35,9 @@ class Amount(discord.ui.Modal, title="Basri Coin"):
         )
         for name, n in (("Cüzdan", cash), ("Banka", saved), ("Toplam", cash + saved)):
             card.add_field(name=name, value=f"{n:,}".replace(",", "."))
-        await i.response.edit_message(embed=card, attachments=[], view=BankView(self.owner))
+        await personal(
+            i, embed=card, attachments=[], view=BankView(self.owner), mode="edit", seconds=INFO
+        )
 
 
 class BankView(View):
@@ -51,12 +54,12 @@ class BankView(View):
     @discord.ui.button(label="Yatır", emoji="↗️", style=discord.ButtonStyle.primary)
     async def deposit(self, i, b):
         """Para yatırma formunu aç."""
-        await i.response.send_modal(Amount(self.uid, True))
+        await i.response.send_modal(screen_modal(self, Amount(self.uid, True)))
 
     @discord.ui.button(label="Çek", emoji="↙️")
     async def withdraw(self, i, b):
         """Para çekme formunu aç."""
-        await i.response.send_modal(Amount(self.uid, False))
+        await i.response.send_modal(screen_modal(self, Amount(self.uid, False)))
 
     @discord.ui.button(label="Hesap hareketleri", emoji="🧾")
     async def history(self, i, b):
@@ -73,4 +76,4 @@ class BankView(View):
             )
             or "Henüz işlem yok.",
         )
-        await i.response.send_message(embed=card, ephemeral=True)
+        await personal(i, embed=card, seconds=INFO)

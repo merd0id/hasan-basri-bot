@@ -11,6 +11,7 @@ from discord.ext import commands
 
 from cogs.hub import View, module
 from core.errors import error
+from core.screens import MENU, personal, screen_modal
 from database.modules import balance
 from database.store import Denied
 from services.casino_art import animation
@@ -69,7 +70,7 @@ class Table(View):
                 if kind is None:
                     await self.navigate(i, game, self.stake)
                 elif pick == "sayı":
-                    await i.response.send_modal(Number(self))
+                    await i.response.send_modal(screen_modal(self, Number(self)))
                 else:
                     await self.choose(i, game, pick)
 
@@ -80,7 +81,7 @@ class Table(View):
             change = discord.ui.Button(label="Bahsi değiştir", row=2)
 
             async def change_stake(i):
-                await i.response.send_modal(Stake(self, kind))
+                await i.response.send_modal(screen_modal(self, Stake(self, kind)))
 
             change.callback = change_stake
             self.add_item(change)
@@ -152,7 +153,7 @@ class Table(View):
         funds = balance(db, i.guild_id, i.user.id)[0]
         self.used = True
         try:
-            await i.response.edit_message(**menu(stake, kind, funds), attachments=[])
+            await personal(i, **menu(stake, kind, funds), attachments=[], mode="edit", seconds=MENU)
         except Exception:
             # Geçiş başarısızsa mevcut menüden tekrar denenebilir.
             self.used = False
@@ -179,7 +180,7 @@ class Table(View):
         card.set_footer(
             text=f"Net {sum(r[2] for r in rows):+} BC  •  Bakiye {balance(db, gid, uid)[0]} BC"
         )
-        await i.response.send_message(embed=card, ephemeral=True)
+        await personal(i, embed=card, seconds=MENU)
 
     async def choose(self, i, kind, pick):
         if self.used:
@@ -290,7 +291,17 @@ async def show(i, turn, db, pick):
     async def send(embed, source, name, controls=None):
         with closing(discord.File(source, filename=name)) as file:
             embed.set_image(url="attachment://" + name)
-            await i.edit_original_response(embed=embed, attachments=[file], view=controls)
+            if controls is None:
+                return await i.edit_original_response(embed=embed, attachments=[file], view=None)
+            await personal(
+                i,
+                embed=embed,
+                attachments=[file],
+                view=controls,
+                mode="original",
+                command_name="casino",
+                seconds=MENU if turn.payout is not None else 0,
+            )
 
     if i.app_permissions.attach_files:
         try:
@@ -310,7 +321,15 @@ async def show(i, turn, db, pick):
             return
         except (discord.HTTPException, OSError, ValueError):
             card.set_image(url=None)
-    await i.edit_original_response(embed=card, view=view, attachments=[])
+    await personal(
+        i,
+        embed=card,
+        view=view,
+        attachments=[],
+        mode="original",
+        command_name="casino",
+        seconds=MENU if turn.payout is not None else 0,
+    )
 
 
 PICKS = {"zar": ("tek", "çift"), "yazı-tura": ("yazı", "tura")}
@@ -351,8 +370,8 @@ class Casino(commands.Cog):
         if turn:
             await show(i, turn, db, tahmin or "")
         else:
-            await i.response.send_message(
-                **menu(bahis, kind, balance(db, i.guild_id, i.user.id)[0]), ephemeral=True
+            await personal(
+                i, **menu(bahis, kind, balance(db, i.guild_id, i.user.id)[0]), seconds=MENU
             )
 
     @casino.autocomplete("tahmin")

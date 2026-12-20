@@ -56,6 +56,8 @@ Botun durumunda görünen `/botbilgi` komutu sürümü, başlangıç zamanını 
 
 Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya **Profili düzenle** düğmesinden botun çevrimiçi durumunu, durum metnini ve Discord uygulama açıklamasını değiştirebilir. Değişiklikler tüm sunucularda görünür.
 
+Kişisel ekranı **✖ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar kullandığında önceki ekranın silinir. Her etkileşim süreyi yeniler. Yardım ve casino sonuçları 5 dakika, kullanıcı bilgisi, bakiye ve seviye 2 dakika, ayarlar 10 dakika sonra silinir. Başarı bildirimleri 30 saniye, hatalar 1 dakika kalır. Devam eden oyun ve işlemler, log kayıtları, kayıt ve destek panelleri bu temizliğin dışındadır.
+
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` sonraki zafer hedefini gösterir. `/oyuncuara` ilanında kadro dolunca ilan sahibi takımları dağıtabilir.

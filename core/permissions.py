@@ -5,6 +5,7 @@ from time import monotonic
 import discord
 
 from core.config import BOT_NAME
+from core.screens import ERROR, personal
 from database.store import Denied
 
 
@@ -122,8 +123,10 @@ class PolicyTree(discord.app_commands.CommandTree):
         if hasattr(interaction, "extras"):
             interaction.extras["hb_start"] = monotonic()
         if not policy_allows(interaction, interaction.data.get("name", "")):
-            await interaction.response.send_message(
-                "Bu komut mevcut rolünle veya bu kanalda kullanılamıyor.", ephemeral=True
+            await personal(
+                interaction,
+                "Bu komut mevcut rolünle veya bu kanalda kullanılamıyor.",
+                seconds=ERROR,
             )
             return False
         return True

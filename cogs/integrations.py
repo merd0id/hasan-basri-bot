@@ -9,6 +9,7 @@ from pathlib import Path
 import discord
 
 from core.audit import audit_event
+from core.screens import ERROR, SETTINGS, personal, screen_modal
 from services.health_history import GIB, meter, status
 from services.webhooks import ROUTES
 
@@ -56,8 +57,8 @@ class Threshold(discord.ui.Modal, title="Bildirim eşikleri"):
     async def on_submit(self, i: discord.Interaction) -> None:
         low, high = self.warning.value, self.critical.value
         if not low.isdecimal() or not high.isdecimal() or not 0 < int(low) < int(high) <= 100:
-            return await i.response.send_message(
-                "Uyarı ve kritik yüzdeleri 1–100 arasında artan sırada gir.", ephemeral=True
+            return await personal(
+                i, "Uyarı ve kritik yüzdeleri 1–100 arasında artan sırada gir.", seconds=ERROR
             )
         await display(i, "threshold", key=self.key, warn=int(low), critical=int(high))
 
@@ -69,7 +70,7 @@ class Controls(discord.ui.View):
             button = discord.ui.Button(label=label + " eşikleri", row=0)
 
             async def edit(i, k=key):
-                await i.response.send_modal(Threshold(k, data["limits"][k]))
+                await i.response.send_modal(screen_modal(self, Threshold(k, data["limits"][k])))
 
             button.callback = edit
             self.add_item(button)
@@ -110,16 +111,16 @@ class Controls(discord.ui.View):
 
 async def display(i: discord.Interaction, action: str = "status", **kwargs) -> None:
     if not allowed(i):
-        return await i.response.send_message(
-            "Bu işlem VPS yöneticisine ayrılmıştır.", ephemeral=True
-        )
+        return await personal(i, "Bu işlem VPS yöneticisine ayrılmıştır.", seconds=ERROR)
     await i.response.defer(ephemeral=True, thinking=True)
     try:
         data = await control(action=action, **kwargs)
     except (ValueError, OSError):
-        return await i.followup.send(
+        return await personal(
+            i,
             "İzleyiciye ulaşılamadı veya istek reddedildi. Servisi kontrol et. Testler arasında 60 saniye bekle.",
-            ephemeral=True,
+            mode="followup",
+            seconds=ERROR,
         )
     if action != "status":
         await audit_event(
@@ -130,9 +131,11 @@ async def display(i: discord.Interaction, action: str = "status", **kwargs) -> N
             actor_id=i.user.id,
         )
     if action == "test":
-        return await i.followup.send(
+        return await personal(
+            i,
             "✅ Test iletildi." if data["result"] == "sent" else "Gönderim doğrulanamadı.",
-            ephemeral=True,
+            mode="followup",
+            seconds=ERROR,
         )
     card = discord.Embed(
         title="📡 Sunucu sağlığı",
@@ -189,4 +192,4 @@ async def display(i: discord.Interaction, action: str = "status", **kwargs) -> N
     card.set_footer(
         text="GitHub bildirimleri Actions üzerinden yönetilir • Test gerçek mesaj gönderir"
     )
-    await i.followup.send(embed=card, view=Controls(data), ephemeral=True)
+    await personal(i, embed=card, view=Controls(data), mode="followup", seconds=SETTINGS)

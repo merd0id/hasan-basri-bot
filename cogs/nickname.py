@@ -10,6 +10,7 @@ from discord.ext import commands
 
 from core.errors import error
 from core.permissions import access, policy_allows
+from core.screens import SUCCESS, personal
 from core.ui import reply
 from database.store import Denied
 from services.content_filter import URL
@@ -104,7 +105,7 @@ class NameForm(discord.ui.Modal, title="Sunucu adım"):
             store.put(i.guild_id, key, int(time.time()) + 86400)
         finally:
             self.busy.discard(self.actor)
-        await i.followup.send("Sunucudaki takma adın güncellendi.", ephemeral=True)
+        await personal(i, "Sunucudaki takma adın güncellendi.", mode="followup", seconds=SUCCESS)
 
     async def on_error(self, interaction, exc):
         await error(interaction, exc)

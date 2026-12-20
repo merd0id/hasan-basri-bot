@@ -2,6 +2,7 @@
 
 import discord
 
+from core.screens import ERROR, SETTINGS, SUCCESS, personal
 from core.ui import confirm
 
 LABELS = {
@@ -36,7 +37,7 @@ async def change(i, key, value, detail):
     from core.audit import audit_event
 
     if not owner(i):
-        return await i.response.send_message("Yalnızca sunucu sahibi yönetebilir.", ephemeral=True)
+        return await personal(i, "Yalnızca sunucu sahibi yönetebilir.", seconds=ERROR)
     if not await confirm(i, detail) or not owner(i):
         return
     i.client.store.put(i.guild_id, key, value)
@@ -46,8 +47,12 @@ async def change(i, key, value, detail):
         .replace("susturulacak", "susturuldu")
         .replace("gösterilecek", "açıldı")
     )
-    await i.edit_original_response(
-        content=f"✅ {detail}\nTüm kurallar için /ayarlar → Log filtreleri.", view=None
+    await personal(
+        i,
+        content=f"✅ {detail}\nTüm kurallar için /ayarlar → Log filtreleri.",
+        view=None,
+        mode="original",
+        seconds=SUCCESS,
     )
     await audit_event(
         i.client, i.guild, detail, "bot", title="Log filtresi değişti", actor_id=i.user.id
@@ -78,8 +83,8 @@ class MuteButton(
 
     async def callback(self, i):
         if not owner(i) or not i.guild.get_channel_or_thread(self.cid):
-            return await i.response.send_message(
-                "Sunucu sahibi olmalısın ve kaynak kanal mevcut olmalı.", ephemeral=True
+            return await personal(
+                i, "Sunucu sahibi olmalısın ve kaynak kanal mevcut olmalı.", seconds=ERROR
             )
         if self.kind == "counter":
             return await change(i, COUNTER, None, "Sunucudaki otomatik sayaç logları susturulacak.")
@@ -153,7 +158,7 @@ class Filters(discord.ui.View):
 
             async def navigate(j, target=index):
                 view = Filters(j, target)
-                await j.response.edit_message(embed=view.card, view=view)
+                await personal(j, embed=view.card, view=view, mode="edit", seconds=SETTINGS)
                 self.stop()
 
             button.callback = navigate
@@ -177,5 +182,5 @@ class Filters(discord.ui.View):
 
     async def refresh(self, i, page):
         view = Filters(i, page)
-        await i.edit_original_response(embed=view.card, view=view)
+        await personal(i, embed=view.card, view=view, mode="original", seconds=SETTINGS)
         self.stop()

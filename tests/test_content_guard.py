@@ -184,7 +184,7 @@ def test_filter_panel_read_only_and_partial_change(setup, monkeypatch):
     async def check():
         await update(m, {})
         kwargs = m.response.send_message.await_args.kwargs
-        assert kwargs["ephemeral"] and len(kwargs["view"].children) == 6
+        assert kwargs["ephemeral"] and len(kwargs["view"].children) == 7
         assert "78" in str(kwargs["embed"].to_dict())
         assert len(Settings(m, False).to_components()) == 5
         assert len(Settings(m, True).to_components()) == 1

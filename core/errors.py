@@ -6,6 +6,7 @@ import time
 import discord
 
 from core.audit import audit_event
+from core.screens import ERROR, personal
 from database.store import Denied
 
 
@@ -45,7 +46,9 @@ async def error(interaction, exc):
         title = "Discord yanıtı"
     card = discord.Embed(title="⚠️  " + title, description=message, color=0xE5A13A)
     card.set_footer(text="Komut örnekleri için /yardım → Ara")
-    if interaction.response.is_done():
-        await interaction.followup.send(embed=card, ephemeral=True)
-    else:
-        await interaction.response.send_message(embed=card, ephemeral=True)
+    await personal(
+        interaction,
+        embed=card,
+        seconds=ERROR,
+        mode="followup" if interaction.response.is_done() else "send",
+    )

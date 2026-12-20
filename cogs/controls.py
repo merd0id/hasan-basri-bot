@@ -12,6 +12,7 @@ from cogs.hub import enabled, module
 from cogs.rooms import RoomControls, current_room
 from core.audit import audit_event
 from core.permissions import access
+from core.screens import SETTINGS, personal
 from core.ui import confirm, reply
 from database.store import Denied
 from services.registration import private_channel, registration_roles
@@ -24,10 +25,11 @@ class Controls(commands.Cog):
     async def room(self, i):
         """Özel odanda davetleri yönetir ve üye erişimini düzenler."""
         room = current_room(i)
-        await i.response.send_message(
+        await personal(
+            i,
             f"🎧 {room.mention} • İsim, kapasite ve devir için /oda",
             view=RoomControls(room.id),
-            ephemeral=True,
+            seconds=SETTINGS,
         )
 
     @ac.command(name="odakur", description="Özel oda oluşturma kanalını seçilen kategoriye kurar.")

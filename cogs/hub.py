@@ -8,6 +8,7 @@ from cogs.community import public
 from core.audit import SettingsView, audit_event, dashboard
 from core.errors import error
 from core.permissions import access
+from core.screens import SETTINGS, SUCCESS, personal
 from core.ui import confirm, reply
 from database.store import Denied
 
@@ -148,7 +149,7 @@ class QuickSetup(View):
             store.put(i.guild_id, "celebrate", json.dumps([picked.id, role, text]))
         else:
             store.put(i.guild_id, "level_channel", picked.id)
-        await i.response.edit_message(content=f"Kaydedildi • {picked.mention}", view=None)
+        await personal(i, content=f"Kaydedildi • {picked.mention}", mode="edit", seconds=SUCCESS)
         await audit_event(
             i.client, i.guild, f"Panel • {self.key} • {picked.id}", "bot", actor_id=i.user.id
         )
@@ -255,9 +256,7 @@ class Panel(View):
     @discord.ui.button(emoji="📋", label="Log ayarları", row=1)
     async def logs(self, i, button):
         """Log ayarlarına geç."""
-        await i.response.send_message(
-            embed=dashboard(i.client, i.guild), view=SettingsView(), ephemeral=True
-        )
+        await personal(i, embed=dashboard(i.client, i.guild), view=SettingsView(), seconds=SETTINGS)
 
     @discord.ui.button(emoji="📊", label="Sistem durumu", row=1)
     async def status(self, i, button):
@@ -290,8 +289,8 @@ class Panel(View):
                 i.client.get_cog("Events"), i, 48
             )
         if self.key in ACTIONS:
-            await i.response.send_message(
-                "Seçim anında kaydedilir.", view=QuickSetup(self.key), ephemeral=True
+            await personal(
+                i, "Seçim anında kaydedilir.", view=QuickSetup(self.key), seconds=SETTINGS
             )
 
     @discord.ui.button(emoji="👁️", label="Önizle", row=2)
@@ -341,12 +340,6 @@ class Panel(View):
         """Güncel ayarlarla paneli yenile."""
         await i.response.edit_message(embed=self.card(i), view=self)
 
-    @discord.ui.button(emoji="✖️", label="Kapat", row=2, style=discord.ButtonStyle.danger)
-    async def close_panel(self, i, button):
-        """Panel etkileşimini bitir."""
-        await i.response.edit_message(content="Panel kapatıldı.", embed=None, view=None)
-        self.stop()
-
     @discord.ui.button(label="Önceki", emoji="◀️", row=3)
     async def previous(self, i, button):
         keys = [None, *MODULES]
@@ -394,9 +387,9 @@ class Hub(commands.Cog):
                 value=str(len(result["unused"])) if result["complete"] else "Üye listesi eksik",
                 inline=False,
             )
-            return await i.response.send_message(embed=card, ephemeral=True)
+            return await personal(i, embed=card, seconds=SETTINGS)
         view = Panel()
-        await i.response.send_message(embed=view.card(i), view=view, ephemeral=True)
+        await personal(i, embed=view.card(i), view=view, seconds=SETTINGS)
 
     @ac.command(
         name="kayıtraporu",

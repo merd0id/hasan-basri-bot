@@ -8,6 +8,7 @@ from core.errors import error
 from core.help_content import GUIDE, TOPICS
 from core.permissions import access, policy_allows
 from core.presentation import CATEGORY, GROUPS, ICONS, website_button
+from core.screens import ERROR, personal, screen_modal
 from database.store import Denied
 from services.registration import staff_access
 
@@ -152,9 +153,7 @@ class SearchForm(discord.ui.Modal, title="Komut ara"):
     async def on_submit(self, i):
         """Formdaki sorguyla yardım ekranını aç."""
         if self.panel.is_finished():
-            return await i.response.send_message(
-                "Panelin süresi doldu. /yardım ile yeniden aç.", ephemeral=True
-            )
+            return await personal(i, "Panelin süresi doldu. /yardım ile yeniden aç.", seconds=ERROR)
         await self.panel.show(i, None, query=self.query.component.value)
 
     async def on_error(self, i, exc):
@@ -167,7 +166,6 @@ class HelpView(discord.ui.View):
         """Yardım menüsünü komutu açan kullanıcının erişimine göre kur."""
         super().__init__(timeout=300)
         self.actor = i.user.id
-        self.original = i
         self.query = ""
         self.topics = visible_topics(i)
         if not any("renk" in entries for entries in self.topics.values()):
@@ -249,7 +247,7 @@ class HelpView(discord.ui.View):
         unit = "Komut" if name else "Konu"
         embed.set_author(name=f"{trail}   •   {unit} {index + 1}/{len(pages)}")
         return embed.set_footer(
-            text="Sadece sana görünür • 5 dakika işlem yapmazsan /yardım ile yeniden aç"
+            text="Sadece sana görünür • 5 dakika işlem yapmazsan bu mesaj silinir."
         )
 
     async def select_group(self, i):
@@ -269,7 +267,7 @@ class HelpView(discord.ui.View):
     @discord.ui.button(label="Ara", emoji="🔎", style=discord.ButtonStyle.primary, row=2)
     async def find(self, i, button):
         """Arama formunu aç."""
-        await i.response.send_modal(SearchForm(self))
+        await i.response.send_modal(screen_modal(self, SearchForm(self)))
 
     async def move(self, i, step):
         pages = self.topics[self.topic] if self.current else list(self.topics)
@@ -298,15 +296,6 @@ class HelpView(discord.ui.View):
         """Aramayı sıfırlayıp ana sayfayı aç."""
         await self.show(i, None, query="")
 
-    async def on_timeout(self):
-        """Süresi dolan panelin kontrollerini kaldır."""
-        try:
-            await self.original.edit_original_response(
-                content="Panel kapandı. Yeniden açmak için /yardım yaz.", embed=None, view=None
-            )
-        except discord.HTTPException:
-            pass
-
     async def on_error(self, i, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
@@ -314,14 +303,15 @@ class HelpView(discord.ui.View):
     async def show(self, i, topic, name=None, *, query=None):
         """Seçimle uyumlu kart ve denetimleri göster."""
         if i.user.id != self.actor or i.guild_id not in i.client.allowed:
-            return await i.response.send_message("Kendi panelini /yardım ile aç.", ephemeral=True)
+            return await personal(i, "Kendi panelini /yardım ile aç.", seconds=ERROR)
         visible = visible_topics(i)
         term = self.query if query is None else query
         results = search(visible, i.client.tree, term) if term else visible
         if query and not results:
-            return await i.response.send_message(
+            return await personal(
+                i,
                 "Eşleşme bulunamadı. Daha kısa bir sözcükle tekrar ara. Örneğin “ses” veya “rol”.",
-                ephemeral=True,
+                seconds=ERROR,
             )
         self.query = term.strip() if results else ""
         self.topics = results or visible

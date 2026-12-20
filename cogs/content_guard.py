@@ -6,6 +6,7 @@ import discord
 
 from core.audit import audit_event, destination
 from core.permissions import access
+from core.screens import ERROR, personal
 from core.ui import confirm, reply
 from database import content_cases as cases
 from database.store import Denied
@@ -30,9 +31,7 @@ class Appeal(discord.ui.View):
             else None
         )
         if not result:
-            return await i.response.send_message(
-                "Kayıt kapanmış veya itiraz zaten alınmış.", ephemeral=True
-            )
+            return await personal(i, "Kayıt kapanmış veya itiraz zaten alınmış.", seconds=ERROR)
         gid, number = result
         await i.response.edit_message(
             content=f"#{number} için itirazın kaydedildi. İçeriği tekrar gönderme.", view=None

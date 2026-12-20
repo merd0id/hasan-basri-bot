@@ -148,7 +148,7 @@ def test_default_and_replay(monkeypatch):
         user=SimpleNamespace(id=2),
         app_permissions=SimpleNamespace(attach_files=False),
         response=AsyncMock(),
-        edit_original_response=AsyncMock(),
+        edit_original_response=AsyncMock(return_value=SimpleNamespace(id=101)),
     )
 
     async def run():

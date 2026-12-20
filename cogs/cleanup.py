@@ -12,6 +12,7 @@ import discord
 from core.audit import audit_event
 from core.errors import error
 from core.permissions import access, policy_allows
+from core.screens import ERROR, SUCCESS, personal
 from database.store import Denied
 from services.ranking import LOCAL
 
@@ -160,16 +161,23 @@ class StatusView(discord.ui.View):
     async def refresh(self, i, button):
         job = self.job
         if i.user.id != job.origin.user.id or i.channel_id != job.origin.channel_id:
-            return await i.response.send_message("Bu işlem sana ait değil.", ephemeral=True)
+            return await personal(i, "Bu işlem sana ait değil.", seconds=ERROR)
         verify(i)
         if job.phase in ("done", "error"):
-            await i.response.edit_message(embed=job.card(job.title), view=None)
+            await personal(
+                i,
+                mode="edit",
+                embed=job.card(job.title),
+                seconds=ERROR if job.phase == "error" else SUCCESS,
+            )
         elif job.ui is job.detached and job.phase == "delete":
             await i.response.defer()
             job.ui = i
             await job.show(job.title, buttons=job.phase == "delete" and not job.cancelled)
         else:
-            await i.response.edit_message(embed=job.card("Durum başka ekranda açıldı"), view=None)
+            await personal(
+                i, mode="edit", embed=job.card("Durum başka ekranda açıldı"), seconds=SUCCESS
+            )
         self.stop()
 
     async def on_error(self, i, exc, item):
@@ -277,7 +285,15 @@ class Cleanup:
         self.view = CleanupView(self) if buttons else None
         if (not buttons or self.ui is not self.detached) and not self.ui.is_expired():
             try:
-                await self.ui.edit_original_response(embed=self.card(title), view=self.view)
+                if buttons:
+                    await self.ui.edit_original_response(embed=self.card(title), view=self.view)
+                else:
+                    await personal(
+                        self.ui,
+                        mode="original",
+                        embed=self.card(title),
+                        seconds=ERROR if self.phase == "error" else SUCCESS,
+                    )
             except discord.HTTPException:
                 if self.phase not in ("delete", "done", "error"):
                     raise

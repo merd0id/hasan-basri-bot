@@ -9,6 +9,7 @@ from cogs.hub import enabled
 from core.audit import audit_event, destination
 from core.errors import error
 from core.permissions import access
+from core.screens import SETTINGS, personal, screen_modal
 from database.store import Denied
 from services.content_filter import DOMAINS
 
@@ -97,9 +98,9 @@ async def update(i, changes):
             i.client.store.put(g.id, key, value)
     kwargs = {"embed": card(i), "view": Filters(i)}
     if getattr(i, "message", None):
-        await i.response.edit_message(**kwargs)
+        await personal(i, **kwargs, mode="edit", seconds=SETTINGS)
     else:
-        await i.response.send_message(**kwargs, ephemeral=True)
+        await personal(i, **kwargs, seconds=SETTINGS)
     if any(v is not None for v in changes.values()):
         await audit_event(i.client, g, "Mesaj filtreleri güncellendi.", "bot", actor_id=i.user.id)
 
@@ -185,11 +186,11 @@ class Filters(discord.ui.View):
         emoji="🎚️", label="Eşikleri düzenle", row=2, style=discord.ButtonStyle.primary
     )
     async def limits(self, i, b):
-        await i.response.send_modal(Settings(i, False))
+        await i.response.send_modal(screen_modal(self, Settings(i, False)))
 
     @discord.ui.button(emoji="🌐", label="Ek siteler", row=2)
     async def sites(self, i, b):
-        await i.response.send_modal(Settings(i, True))
+        await i.response.send_modal(screen_modal(self, Settings(i, True)))
 
     @discord.ui.select(
         cls=discord.ui.RoleSelect,

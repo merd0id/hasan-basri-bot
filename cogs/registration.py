@@ -13,6 +13,7 @@ from core.audit import audit_event, profile
 from core.config import BOT_NAME
 from core.errors import error
 from core.permissions import access, policy_allows
+from core.screens import MENU, SUCCESS, personal, screen_modal
 from database.store import Denied
 from services.member_colors import (
     PALETTE,
@@ -196,7 +197,7 @@ class SaveColor(Form, title="Palete renk ekle"):
         picker.favorites = False
         picker.pending = None
         await picker.render(i)
-        await i.followup.send(f"🎨 **{name}** palete eklendi.", ephemeral=True)
+        await personal(i, f"🎨 **{name}** palete eklendi.", mode="followup", seconds=SUCCESS)
         await color_log(i, i.user.id, name, "Palete renk eklendi")
 
 
@@ -277,15 +278,13 @@ class ColorPicker(View):
             card.set_image(url="attachment://renkler.png")
             with closing(discord.File(BytesIO(data), filename="renkler.png")) as file:
                 if initial:
-                    return await i.response.send_message(
-                        embed=card, view=self, file=file, ephemeral=True
-                    )
+                    return await personal(i, embed=card, view=self, file=file, seconds=MENU)
                 return await i.edit_original_response(embed=card, view=self, attachments=[file])
         card.add_field(
             name="Önizleme", value="Görsel için botun Dosya Ekle izni gerekiyor.", inline=False
         )
         if initial:
-            return await i.response.send_message(embed=card, view=self, ephemeral=True)
+            return await personal(i, embed=card, view=self, seconds=MENU)
         await i.edit_original_response(embed=card, view=self, attachments=[])
 
     @discord.ui.select(
@@ -305,18 +304,6 @@ class ColorPicker(View):
             and self.origin.user.id == i.user.id
             and policy_allows(i, "renk")
         )
-
-    async def on_timeout(self):
-        if self.origin:
-            try:
-                await self.origin.edit_original_response(
-                    content="Renk seçimi sona erdi. Yenilemek için /renk yaz.",
-                    attachments=[],
-                    embed=None,
-                    view=None,
-                )
-            except discord.HTTPException:
-                pass
 
     @discord.ui.button(emoji="✅", label="Uygula", style=discord.ButtonStyle.success, row=2)
     async def apply(self, i, button):
@@ -386,7 +373,7 @@ class ColorPicker(View):
     @discord.ui.button(label="Renk ekle", emoji="🎨", row=1, style=discord.ButtonStyle.primary)
     async def create(self, i, button):
         owner_check(i)
-        await i.response.send_modal(SaveColor(self))
+        await i.response.send_modal(screen_modal(self, SaveColor(self)))
 
 
 class ApplicationForm(Form, title="🎮  Üyelik başvurusu"):
@@ -818,7 +805,7 @@ class Registration(commands.Cog):
             feedback.append("Sonuç kaydedildi ancak bildirim kanalına iletilemedi.")
         if feedback:
             result.add_field(name="Bilgi", value="\n".join(feedback))
-        await interaction.followup.send(embed=result, ephemeral=True)
+        await personal(interaction, embed=result, mode="followup", seconds=SUCCESS)
 
     @commands.Cog.listener()
     async def on_member_remove(self, member):
@@ -871,8 +858,11 @@ class Registration(commands.Cog):
         await interaction.response.defer(ephemeral=True)
         async with self.registry.locks[guild.id, 0]:
             message = await publish_panel(self.bot, guild)
-        await interaction.followup.send(
-            f"✅ [Kayıt paneline git]({message.jump_url})", ephemeral=True
+        await personal(
+            interaction,
+            f"✅ [Kayıt paneline git]({message.jump_url})",
+            mode="followup",
+            seconds=SUCCESS,
         )
 
 

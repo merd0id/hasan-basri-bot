@@ -12,6 +12,7 @@ from cogs.bank import BankView
 from cogs.hub import View, module
 from core.permissions import policy_allows
 from core.presentation import command_card
+from core.screens import ERROR, INFO, personal
 from core.ui import confirm, reply
 from database.community import funds, gift, prices
 from database.modules import DailyCooldown, balance, daily_deadline, transfer
@@ -110,13 +111,15 @@ class Arcade(commands.Cog):
                     discord.File(buf, filename="basri-coin.png", description=summary)
                 ) as file:
                     card.set_image(url="attachment://basri-coin.png")
-                    await i.edit_original_response(embed=card, view=view, attachments=[file])
+                    await personal(
+                        i, embed=card, view=view, attachments=[file], mode="original", seconds=INFO
+                    )
                 return
             except (OSError, discord.HTTPException):
                 card.set_image(url=None)
         card.title = "🪙  Basri Coin"
         card.description = summary
-        await i.edit_original_response(embed=card, view=view, attachments=[])
+        await personal(i, embed=card, view=view, attachments=[], mode="original", seconds=INFO)
 
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
@@ -129,6 +132,7 @@ class Arcade(commands.Cog):
                 "Günlük ödülünü zaten aldın",
                 f"**Sonraki 50 Basri Coin**  •  <t:{wait.available_at}:R>\n"
                 f"<t:{wait.available_at}:f> itibarıyla yeniden **/günlük** yazabilirsin.",
+                seconds=ERROR,
             )
         streak, _ = series(i.client.store.db, i.guild_id, i.user.id)
         bonus = " + 50 seri bonusu" if streak % 7 == 0 else ""
@@ -214,7 +218,7 @@ class Arcade(commands.Cog):
                 + ("✓ Koleksiyonda" if name in owned else "Satın alınabilir"),
             )
         card.set_footer(text="/satınal ile al veya hediye et   ·   /kart ile kullan")
-        await i.response.send_message(embed=card, ephemeral=True)
+        await personal(i, embed=card, seconds=INFO)
 
     @ac.command(
         name="satınal", description="Kendine veya başka bir üyeye marketten kart teması al."
@@ -268,8 +272,13 @@ class Arcade(commands.Cog):
             "Envanter",
             f"**Tema** · {theme}   **Unvan** · {honor}\n{items or 'Henüz ek öğe yok'}\n\n{history}",
         )
-        send = i.followup.send if i.response.is_done() else i.response.send_message
-        await send(embed=card, view=Wardrobe(i), ephemeral=True)
+        await personal(
+            i,
+            mode="followup" if i.response.is_done() else "send",
+            embed=card,
+            view=Wardrobe(i),
+            seconds=INFO,
+        )
 
     @ac.command(
         name="görev", description="Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."

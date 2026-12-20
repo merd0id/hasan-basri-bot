@@ -3,6 +3,7 @@
 import discord
 
 from core.presentation import command_card
+from core.screens import ERROR, SUCCESS, personal
 
 
 def target_label(member):
@@ -10,14 +11,14 @@ def target_label(member):
     return f"{member.mention} ({member.id})"
 
 
-async def reply(interaction, title, body):
+async def reply(interaction, title, body, *, seconds=None):
     """Etkileşimin durumuna uygun yanıtı gönder."""
-    send = (
-        interaction.followup.send
-        if interaction.response.is_done()
-        else interaction.response.send_message
+    await personal(
+        interaction,
+        mode="followup" if interaction.response.is_done() else "send",
+        embed=command_card(interaction, title, body),
+        seconds=seconds,
     )
-    await send(embed=command_card(interaction, title, body), ephemeral=True)
 
 
 class Confirmation(discord.ui.View):
@@ -34,8 +35,11 @@ class Confirmation(discord.ui.View):
     @discord.ui.button(label="Onayla", emoji="✅", style=discord.ButtonStyle.danger)
     async def accept(self, interaction, button):
         """Onay seçimini kaydet."""
-        await interaction.response.edit_message(
-            content="Onay alındı. Sonuç ayrı bir yanıtta gösterilecek.", view=None
+        await personal(
+            interaction,
+            mode="edit",
+            seconds=SUCCESS,
+            content="Onay alındı. Sonuç ayrı bir yanıtta gösterilecek.",
         )
         self.accepted = True
         self.stop()
@@ -43,7 +47,7 @@ class Confirmation(discord.ui.View):
     @discord.ui.button(label="Vazgeç", emoji="↩️")
     async def cancel(self, interaction, button):
         """İptal seçimini kaydet."""
-        await interaction.response.edit_message(content="İşlem iptal edildi.", view=None)
+        await personal(interaction, mode="edit", content="İşlem iptal edildi.", seconds=SUCCESS)
         self.stop()
 
 
@@ -54,5 +58,5 @@ async def confirm(interaction, text):
         "İşlemi onaylıyor musun?\n" + text, view=view, ephemeral=True
     )
     if await view.wait():
-        await interaction.edit_original_response(content="Onay süresi doldu.", view=None)
+        await personal(interaction, mode="original", content="Onay süresi doldu.", seconds=ERROR)
     return view.accepted

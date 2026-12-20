@@ -17,6 +17,7 @@ from core.config import BOT_NAME, VERSION
 from core.help_panel import HelpView
 from core.permissions import access, safe_role
 from core.presentation import command_card, website_button
+from core.screens import INFO, MENU, personal
 from core.ui import reply
 from database.rewards import badges, series
 from database.store import Denied
@@ -71,9 +72,7 @@ class Community(commands.Cog):
         """Yetkine uygun komutları ve kullanım örneklerini gösterir."""
         public(interaction)
         view = HelpView(interaction)
-        await interaction.response.send_message(
-            embed=view.card(interaction), view=view, ephemeral=True
-        )
+        await personal(interaction, embed=view.card(interaction), view=view, seconds=MENU)
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
     @ac.rename(edit="düzenle")
@@ -109,7 +108,7 @@ class Community(commands.Cog):
                 row=3,
             )
         )
-        await interaction.response.send_message(embed=card, view=view, ephemeral=True)
+        await personal(interaction, embed=card, view=view, seconds=INFO)
 
     @ac.command(name="sunucubilgi", description="Üye ve kanal sayısını gösterir.")
     async def server(self, interaction):
@@ -235,15 +234,27 @@ class Community(commands.Cog):
                 )
                 with buf, closing(discord.File(buf, filename=filename)) as file:
                     card.set_image(url="attachment://" + filename)
-                    await interaction.edit_original_response(
-                        embed=card, view=view, attachments=[file]
+                    await personal(
+                        interaction,
+                        embed=card,
+                        view=view,
+                        attachments=[file],
+                        mode="original",
+                        seconds=INFO,
                     )
                 return
             except (OSError, discord.HTTPException):
                 card.set_image(url=None)
-                await interaction.edit_original_response(embed=card, view=view, attachments=[])
+                await personal(
+                    interaction,
+                    embed=card,
+                    view=view,
+                    attachments=[],
+                    mode="original",
+                    seconds=INFO,
+                )
                 return
-        await interaction.response.send_message(embed=card, view=view, ephemeral=True)
+        await personal(interaction, embed=card, view=view, seconds=INFO)
 
     @ac.command(name="afk", description="Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.")
     @ac.rename(reason="sebep")

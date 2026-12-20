@@ -16,6 +16,7 @@ from discord.ext import commands, tasks
 from core.config import BOT_NAME
 from core.permissions import access
 from core.presentation import command_card
+from core.screens import INFO, personal
 from core.ui import reply
 from database.community import close_month
 from database.store import Denied
@@ -171,13 +172,6 @@ class Leaderboard(discord.ui.View):
     async def next_page(self, i, button):
         """Sonraki sıralama sayfasına git."""
         await self.change(i, self.page + 1)
-
-    async def on_timeout(self):
-        """Süresi dolan sıralama etkileşimini kapat."""
-        try:
-            await self.original.edit_original_response(view=None)
-        except discord.HTTPException:
-            pass
 
 
 def summary_pages(member, score, rank, year, days):
@@ -360,7 +354,7 @@ class Ranks(commands.Cog):
     ):
         """Üretilen kartı Discord yanıtına ekle."""
         await interaction.response.defer(ephemeral=True)
-        kwargs = {"ephemeral": True, "embed": embed}
+        kwargs = {"embed": embed}
         if view:
             kwargs["view"] = view
         if interaction.app_permissions.attach_files:
@@ -384,7 +378,7 @@ class Ranks(commands.Cog):
                 )
             except (OSError, ValueError):
                 pass
-        await interaction.followup.send(**kwargs)
+        await personal(interaction, **kwargs, mode="followup", seconds=INFO)
 
     @ac.command(
         name="sıralama", description="Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git."
@@ -405,8 +399,8 @@ class Ranks(commands.Cog):
         self.refresh(interaction.guild)
         scores = self.data.scores(guild, period, anchor)
         view = Leaderboard(interaction, scores, period, metric, anchor)
-        await interaction.response.send_message(
-            embed=view.card(), view=view if view.pages > 1 else None, ephemeral=True
+        await personal(
+            interaction, embed=view.card(), view=view if view.pages > 1 else None, seconds=INFO
         )
 
     @ac.command(
@@ -554,10 +548,14 @@ class Ranks(commands.Cog):
             f"{label} • Son {gün} gün\n**Toplam** {total}  ·  **En yoğun gün** {best}",
         )
         if not i.app_permissions.attach_files:
-            return await i.response.send_message(embed=card, ephemeral=True)
+            return await personal(i, embed=card, seconds=INFO)
         await i.response.defer(ephemeral=True)
         buf = await asyncio.to_thread(activity_chart, days, series, label)
         card.set_image(url="attachment://aktivite.png")
-        await i.followup.send(
-            embed=card, file=discord.File(buf, filename="aktivite.png"), ephemeral=True
+        await personal(
+            i,
+            embed=card,
+            file=discord.File(buf, filename="aktivite.png"),
+            mode="followup",
+            seconds=INFO,
         )

@@ -15,6 +15,7 @@ from cogs.hub import enabled, module
 from core.audit import audit_event, destination, profile
 from core.audit_details import clean, details
 from core.permissions import access
+from core.screens import INFO, personal
 from core.ui import reply
 from database.store import Denied
 from services.member_log import member_report
@@ -548,4 +549,4 @@ class Safety(commands.Cog):
             text=f"Sorgulayan · {i.user.display_name}  /  Liste için sayfa seç",
             icon_url=i.user.display_avatar.url,
         )
-        await i.response.send_message(embed=card, ephemeral=True)
+        await personal(i, embed=card, seconds=INFO)

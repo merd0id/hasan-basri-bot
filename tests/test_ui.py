@@ -185,8 +185,11 @@ def test_help_search_and_navigation(context):
     async def exercise():
         await context.client.load_modules()
         context.response = AsyncMock()
-        context.edit_original_response = AsyncMock()
-        view = HelpView(context)
+        context.delete_original_response = AsyncMock()
+        command = context.client.tree.get_command("yardım")
+        await command.callback(command.binding, context)
+        view = context.response.send_message.call_args.kwargs["view"]
+        assert view.timeout == 300
         view.card(context)
         assert view.home.disabled and view.back.disabled
         await view.find.callback(context)
@@ -202,7 +205,8 @@ def test_help_search_and_navigation(context):
         await view.show(context, None, query="ses")
         assert len(view.topics) > 1
         await view.on_timeout()
-        assert context.edit_original_response.call_args.kwargs["view"] is None
+        context.delete_original_response.assert_awaited_once()
+        context.response.reset_mock()
         context.user.id = 11
         context.guild.get_role = lambda role: role
         guest = HelpView(context)
@@ -698,7 +702,7 @@ def test_table_back_and_panel_rows(context):
             table = Table(42, game)
             await table.children[-1].callback(context)
             home = context.response.edit_message.await_args.kwargs["view"]
-            assert table.used and home.stake == 42 and len(home.children) == 11
+            assert table.used and home.stake == 42 and len(home.children) == 12
             assert any(item.label == "🕘 Son 10 oyun" for item in home.children)
         assert len(Table(42, "blackjack", token="active").children) == 2
 

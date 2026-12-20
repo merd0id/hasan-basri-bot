@@ -2,6 +2,8 @@
 
 import discord
 
+from core.screens import ERROR, SETTINGS, personal, screen_modal
+
 DEFAULT = "🌐 Web sitesi • /botbilgi"
 STATES = {
     "online": "🟢 Çevrimiçi",
@@ -32,9 +34,7 @@ def activity(text):
 
 async def open_editor(i):
     if not permitted(i):
-        await i.response.send_message(
-            "Bu panel yalnızca tek yetkili sunucunun sahibine açık.", ephemeral=True
-        )
+        await personal(i, "Bu panel yalnızca tek yetkili sunucunun sahibine açık.", seconds=ERROR)
         return
     await i.response.defer(ephemeral=True, thinking=True)
     view = Editor(i.client)
@@ -42,7 +42,7 @@ async def open_editor(i):
         view.app = await i.client.application_info()
     except discord.HTTPException:
         pass
-    await i.followup.send(embed=view.preview(), view=view, ephemeral=True)
+    await personal(i, embed=view.preview(), view=view, mode="followup", seconds=SETTINGS)
 
 
 class Editor(discord.ui.View):
@@ -77,7 +77,7 @@ class Editor(discord.ui.View):
     async def interaction_check(self, i):
         if permitted(i):
             return True
-        await i.response.send_message("Profil düzenleme yetkin yok.", ephemeral=True)
+        await personal(i, "Profil düzenleme yetkin yok.", seconds=ERROR)
         return False
 
     async def save(self, i, key, value):
@@ -87,7 +87,7 @@ class Editor(discord.ui.View):
         bot = self.bot
         async with bot.profile_lock:
             if not permitted(i):
-                return await i.followup.send("Yetkin değişti.", ephemeral=True)
+                return await personal(i, "Yetkin değişti.", mode="followup", seconds=ERROR)
             try:
                 if key == "description":
                     self.app = await self.app.edit(description=value)
@@ -104,9 +104,11 @@ class Editor(discord.ui.View):
                     bot.activity = current
                     bot.store.put(i.guild.id, key, value)
             except (discord.DiscordException, OSError, RuntimeError):
-                await i.followup.send(
+                await personal(
+                    i,
                     "Discord değişikliği doğrulamadı. Profili yeniden açıp kontrol et.",
-                    ephemeral=True,
+                    mode="followup",
+                    seconds=ERROR,
                 )
                 return
             await i.edit_original_response(
@@ -123,12 +125,16 @@ class Editor(discord.ui.View):
     @discord.ui.button(emoji="💬", label="Durum metni", style=discord.ButtonStyle.primary)
     async def text(self, i, button):
         await i.response.send_modal(
-            EditText(self, "profile_text", presence(self.bot.store, self.bot.allowed)[1])
+            screen_modal(
+                self, EditText(self, "profile_text", presence(self.bot.store, self.bot.allowed)[1])
+            )
         )
 
     @discord.ui.button(emoji="📝", label="Profil açıklaması")
     async def bio(self, i, button):
-        await i.response.send_modal(EditText(self, "description", self.app.description))
+        await i.response.send_modal(
+            screen_modal(self, EditText(self, "description", self.app.description))
+        )
 
     @discord.ui.button(emoji="↩️", label="Varsayılan metne dön")
     async def reset(self, i, button):

@@ -9,6 +9,7 @@ from discord.ext import commands
 from cogs.cleanup import SCOPES, Cleanup, ScopeMenu, verify
 from core.audit import ROUTES, SettingsView, audit_event, dashboard, usable
 from core.permissions import access
+from core.screens import INFO, SETTINGS, personal
 from core.ui import reply
 from database.store import Denied
 
@@ -85,8 +86,11 @@ class Admin(commands.Cog):
         if disable_log:
             for kind in ROUTES:
                 store.put(guild.id, f"log:{kind}", None)
-        await interaction.response.send_message(
-            embed=dashboard(interaction.client, guild), view=SettingsView(), ephemeral=True
+        await personal(
+            interaction,
+            embed=dashboard(interaction.client, guild),
+            view=SettingsView(),
+            seconds=SETTINGS,
         )
         if log or lobby or protect is not None:
             await audit_event(
@@ -193,8 +197,8 @@ class Admin(commands.Cog):
                 value="Sabitlenmiş mesajlar korunur. Silme işlemi iki onay gerektirir.",
                 inline=False,
             )
-            await interaction.response.send_message(
-                embed=card, view=ScopeMenu(self, interaction.user.id), ephemeral=True
+            await personal(
+                interaction, embed=card, view=ScopeMenu(self, interaction.user.id), seconds=INFO
             )
             return
         await self.start_cleanup(interaction, scope or str(count))

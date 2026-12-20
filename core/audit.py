@@ -7,6 +7,7 @@ import logging
 import discord
 
 from core.config import BOT_NAME, VERSION
+from core.screens import ERROR, SETTINGS, SUCCESS, personal
 from core.security import permissions_card, redact
 from core.ui import confirm
 
@@ -400,13 +401,13 @@ def dashboard(bot, guild, kind=None):
         + ("açık" if store.get(guild.id, COUNTER) == "1" else "sessiz"),
         inline=False,
     )
-    panel.set_footer(text=f"{BOT_NAME}   /   Yalnızca kurucu   •   5 dakika")
+    panel.set_footer(text=f"{BOT_NAME}   /   Yalnızca kurucu   •   {SETTINGS // 60} dakika")
     return panel
 
 
 class SettingsView(discord.ui.View):
     def __init__(self, kind=None):
-        """Seçili log türüyle beş dakikalık ayar panelini aç."""
+        """Seçili log türüyle ayar panelini aç."""
         super().__init__(timeout=300)
         self.kind = kind
         menu = discord.ui.Select(
@@ -437,9 +438,10 @@ class SettingsView(discord.ui.View):
                 """Seçilen kanalı log hedefine ata."""
                 channel = interaction.guild.get_channel(picker.values[0].id)
                 if not usable(channel, interaction.guild, interaction.client.store):
-                    return await interaction.response.send_message(
+                    return await personal(
+                        interaction,
                         "Kanal yetkililere özel olmalı. Botun görüntüleme, mesaj ve bağlantı yerleştirme izinlerini kontrol et.",
-                        ephemeral=True,
+                        seconds=ERROR,
                     )
                 await self.save(interaction, channel.id)
 
@@ -477,9 +479,7 @@ class SettingsView(discord.ui.View):
             interaction.guild_id not in interaction.client.allowed
             or interaction.user.id != interaction.guild.owner_id
         ):
-            await interaction.response.send_message(
-                "Yalnızca sunucu sahibi kullanabilir.", ephemeral=True
-            )
+            await personal(interaction, "Yalnızca sunucu sahibi kullanabilir.", seconds=ERROR)
             return False
         return True
 
@@ -488,7 +488,7 @@ class SettingsView(discord.ui.View):
         from core.log_filters import Filters
 
         view = Filters(i)
-        await i.response.send_message(embed=view.card, view=view, ephemeral=True)
+        await personal(i, embed=view.card, view=view, seconds=SETTINGS)
 
     async def create_color_log(self, i):
         bot, g = i.client, i.guild
@@ -498,13 +498,13 @@ class SettingsView(discord.ui.View):
             return any(ch.name == name for ch in g.text_channels)
 
         if exists():
-            return await i.response.send_message(
-                "renk-log zaten var. Üstteki menüden kanalı seç.", ephemeral=True
+            return await personal(
+                i, "renk-log zaten var. Üstteki menüden kanalı seç.", seconds=ERROR
             )
         source, _ = destination(bot, g, "role")
         if not source:
-            return await i.response.send_message(
-                "Önce Roller için yetkililere özel bir log kanalı seç.", ephemeral=True
+            return await personal(
+                i, "Önce Roller için yetkililere özel bir log kanalı seç.", seconds=ERROR
             )
         if not await confirm(
             i,
@@ -517,7 +517,9 @@ class SettingsView(discord.ui.View):
             or exists()
             or destination(bot, g, "role")[0] != source
         ):
-            return await i.followup.send("Ayarlar değişti. Paneli yenile.", ephemeral=True)
+            return await personal(
+                i, "Ayarlar değişti. Paneli yenile.", mode="followup", seconds=ERROR
+            )
         try:
             channel = await g.create_text_channel(
                 name,
@@ -526,16 +528,25 @@ class SettingsView(discord.ui.View):
                 reason="Kurucu onayıyla renk kayıtları",
             )
         except discord.HTTPException:
-            return await i.followup.send(
-                "Kanal oluşturulamadı. Kanal ve rol yönetimi izinlerini kontrol et.", ephemeral=True
+            return await personal(
+                i,
+                "Kanal oluşturulamadı. Kanal ve rol yönetimi izinlerini kontrol et.",
+                mode="followup",
+                seconds=ERROR,
             )
         if not usable(channel, g, bot.store):
-            return await i.followup.send(
-                "Kanal oluşturuldu ancak izin denetimi geçmedi. Log bağlanmadı.", ephemeral=True
+            return await personal(
+                i,
+                "Kanal oluşturuldu ancak izin denetimi geçmedi. Log bağlanmadı.",
+                mode="followup",
+                seconds=ERROR,
             )
         bot.store.put(g.id, "log:color", channel.id)
-        await i.followup.send(
-            f"Renk kayıtları {channel.mention} kanalına bağlandı.", ephemeral=True
+        await personal(
+            i,
+            f"Renk kayıtları {channel.mention} kanalına bağlandı.",
+            mode="followup",
+            seconds=SUCCESS,
         )
         await audit_event(bot, g, "Renk kayıtları etkinleştirildi.", "color", actor_id=i.user.id)
 
@@ -548,12 +559,14 @@ class SettingsView(discord.ui.View):
         label = "NSFW mesaj metni" if nsfw else "Mesaj metni"
         enabled = bot.store.get(g.id, key) == "1"
         if nsfw and not enabled and bot.store.get(g.id, "log_preview") != "1":
-            return await i.response.send_message("Önce Mesaj metni seçeneğini aç.", ephemeral=True)
+            return await personal(i, "Önce Mesaj metni seçeneğini aç.", seconds=ERROR)
         if not enabled and (
             not bot.intents.message_content or not destination(bot, g, "message")[0]
         ):
-            return await i.response.send_message(
-                "Önce Message Content Intent ve özel mesaj log kanalını kontrol et.", ephemeral=True
+            return await personal(
+                i,
+                "Önce Message Content Intent ve özel mesaj log kanalını kontrol et.",
+                seconds=ERROR,
             )
         scope = "Yaş sınırlı kanalların" if nsfw else "Özel kanallar dahil sunucu kanallarının"
         prompt = (
@@ -564,8 +577,12 @@ class SettingsView(discord.ui.View):
         if not await confirm(i, prompt) or g.id not in bot.allowed or i.user.id != g.owner_id:
             return
         bot.store.put(g.id, key, 0 if enabled else 1)
-        await i.followup.send(
-            embed=dashboard(bot, g, "message"), view=SettingsView("message"), ephemeral=True
+        await personal(
+            i,
+            embed=dashboard(bot, g, "message"),
+            view=SettingsView("message"),
+            mode="followup",
+            seconds=SETTINGS,
         )
         await audit_event(
             bot,
@@ -591,8 +608,12 @@ class SettingsView(discord.ui.View):
 
     async def redraw(self, interaction, kind):
         """Güncel yönlendirmeleri panelde göster."""
-        await interaction.response.edit_message(
-            embed=dashboard(interaction.client, interaction.guild, kind), view=SettingsView(kind)
+        await personal(
+            interaction,
+            embed=dashboard(interaction.client, interaction.guild, kind),
+            view=SettingsView(kind),
+            mode="edit",
+            seconds=SETTINGS,
         )
         self.stop()
 
@@ -623,7 +644,7 @@ class SettingsView(discord.ui.View):
             return
         channel, status = destination(interaction.client, interaction.guild, self.kind)
         if not channel:
-            return await interaction.response.send_message(status, ephemeral=True)
+            return await personal(interaction, status, seconds=ERROR)
         await interaction.response.defer(ephemeral=True)
         sent = await audit_event(
             interaction.client,
@@ -632,11 +653,13 @@ class SettingsView(discord.ui.View):
             self.kind,
             actor_id=interaction.user.id,
         )
-        await interaction.followup.send(
+        await personal(
+            interaction,
             f"✅ Test gönderildi • {status}"
             if sent
             else "⚠️ Test gönderilemedi. Kanal izinlerini kontrol et.",
-            ephemeral=True,
+            mode="followup",
+            seconds=SUCCESS if sent else ERROR,
         )
 
     @discord.ui.button(label="Eksik logları bağla", row=2, style=discord.ButtonStyle.secondary)
@@ -645,9 +668,10 @@ class SettingsView(discord.ui.View):
         bot, guild = interaction.client, interaction.guild
         proposed = missing_routes(bot, guild)
         if not proposed:
-            await interaction.response.send_message(
+            await personal(
+                interaction,
                 "Bağlanacak eksik hedef yok. Loglar kategorisindeki özel kanalları kontrol et. Kapattığın türleri menüden elle açabilirsin.",
-                ephemeral=True,
+                seconds=ERROR,
             )
             return
         preview = "\n".join(f"{ROUTES[k][1]} → <#{cid}>" for k, cid in proposed.items())
@@ -660,8 +684,11 @@ class SettingsView(discord.ui.View):
             or guild.owner_id != interaction.user.id
             or proposed != missing_routes(bot, guild)
         ):
-            await interaction.followup.send(
-                "Ayarlar veya yetkiler değişti. /ayarlar ile yeniden kontrol et.", ephemeral=True
+            await personal(
+                interaction,
+                "Ayarlar veya yetkiler değişti. /ayarlar ile yeniden kontrol et.",
+                mode="followup",
+                seconds=ERROR,
             )
             return
         with bot.store.db:
@@ -669,9 +696,11 @@ class SettingsView(discord.ui.View):
                 "INSERT OR REPLACE INTO preferences(guild,key,value) VALUES(?,?,?)",
                 [(guild.id, "log:" + k, str(cid)) for k, cid in proposed.items()],
             )
-        await interaction.followup.send(
+        await personal(
+            interaction,
             f"{len(proposed)} hedef bağlandı. Yenile → Mesajlar → Test gönder ile kontrol et.",
-            ephemeral=True,
+            mode="followup",
+            seconds=SUCCESS,
         )
         await audit_event(
             bot,
@@ -688,8 +717,10 @@ class SettingsView(discord.ui.View):
         self, interaction: discord.Interaction, button: discord.ui.Button
     ) -> None:
         """SettingsView.interaction_check yalnızca kurucunun erişimine izin verir."""
-        await interaction.response.send_message(
-            embed=permissions_card(interaction.client, interaction.guild), ephemeral=True
+        await personal(
+            interaction,
+            embed=permissions_card(interaction.client, interaction.guild),
+            seconds=SETTINGS,
         )
 
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)
