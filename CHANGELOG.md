@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 5.4.0
+
+- Kurucu /ismimkur ile izinleri boş İsim Değiştirme rolünü oluşturabilir. Rolü olan üyeler /ismim ile 24 saatte bir kendi adını değiştirebilir veya sıfırlayabilir. Mevcut ön ek korunur, küfür ve bağlantılar denetlenir.
+
 ## 5.3.0
 
 - Casino son 10 eli ve net sonucu gösterir. Blackjack için el başlatma onayı ve süre sonu takibi eklendi.

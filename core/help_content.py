@@ -8,10 +8,11 @@ TOPICS = {
         "botbilgi",
         "sunucubilgi",
         "kullanıcıbilgi",
+        "ismim",
     ],
     "Sohbet ve etkinlik": ["topluluk", "hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
-    "Sunucu ayarları": ["webpanel", "komutayar", "kurulum", "ayarlar", "panel"],
+    "Sunucu ayarları": ["webpanel", "komutayar", "kurulum", "ayarlar", "panel", "ismimkur"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
@@ -36,6 +37,11 @@ TOPICS = {
 }
 
 GUIDE = {
+    "ismim": (
+        "",
+        "İsim Değiştirme rolü gerekir. Sıfırlamak için boş gönder. İki işlem de aynı 24 saatlik sınırı kullanır.",
+    ),
+    "ismimkur": ("sembol:★", "Kurucu izinleri boş rolü oluşturur ve seçtiği üyelere elle verir."),
     "casino": (
         "oyun:zar tahmin:tek",
         "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, portre tura. Rulette renk, sayı ya da aralık seç. Blackjack eline /casino ile dön. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",

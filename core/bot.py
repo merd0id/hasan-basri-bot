@@ -28,6 +28,7 @@ from cogs.guard import Guard
 from cogs.hub import Hub
 from cogs.lobby import Lobbies
 from cogs.moderation import Moderation
+from cogs.nickname import Nicknames
 from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
@@ -82,6 +83,7 @@ class Bot(commands.Bot):
             Controls(),
             Welcome(self),
             Policy(),
+            Nicknames(),
             Dashboard(self),
         ):
             await self.add_cog(module)
