@@ -353,13 +353,24 @@ async def install_counters(bot, g):
     if not enabled(bot.store, g.id, "counter") or not g.me.guild_permissions.manage_channels:
         raise Denied("Sayaç modülünü ve Kanal Yönetimi iznini kontrol et.")
     async with locks.setdefault(g.id, asyncio.Lock()):
-        existing = {
-            value
-            for key, value in bot.store.db.execute(
-                "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'counter:%'", (g.id,)
-            )
-            if g.get_channel(int(key.split(":")[1]))
-        }
+        category = discord.utils.get(g.categories, name="Sunucu Bilgileri")
+        if category is None:
+            raise Denied("Önce 'Sunucu Bilgileri' kategorisini oluştur.")
+
+        rows = bot.store.db.execute(
+            "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'counter:%'", (g.id,)
+        ).fetchall()
+        existing = set()
+        for key, value in rows:
+            channel = g.get_channel(int(key.split(":")[1]))
+            if channel:
+                existing.add(value)
+                if channel.category_id != category.id:
+                    await channel.edit(
+                        category=category,
+                        reason="İstatistik kanallarını Sunucu Bilgileri altında topla",
+                    )
+
         for kind, label in COUNTERS.items():
             if kind == "aktif" and not bot.intents.presences:
                 continue
@@ -379,6 +390,7 @@ async def install_counters(bot, g):
             ch = await g.create_voice_channel(
                 label + " • …",
                 overwrites={g.default_role: discord.PermissionOverwrite(connect=False)},
+                category=category,
                 reason="Kurucu istatistik kanalları",
             )
             bot.store.put(g.id, f"counter:{ch.id}", value)

@@ -21,6 +21,7 @@ def context():
         permissions_for=lambda _: discord.Permissions.all(),
         send=AsyncMock(return_value=Obj(id=102)),
     )
+    category = Obj(id=55, name="Sunucu Bilgileri")
     g = Obj(
         id=1,
         name="Ottoman",
@@ -29,6 +30,7 @@ def context():
         me=Mock(display_name="Basri", created_at=None),
         default_role=Mock(),
         text_channels=[ch],
+        categories=[category],
         get_channel=lambda cid: ch if cid == 32 else None,
     )
     yield bot, g, ch
@@ -103,9 +105,14 @@ def test_counter_setup(context):
         bot, g, _ch = context
         channels = {}
 
-        async def create(name, overwrites, reason):
+        async def create(name, overwrites, reason, category):
             assert overwrites[g.default_role].connect is False
-            new = Obj(id=100 + len(channels))
+            assert category.name == "Sunucu Bilgileri"
+            new = Obj(
+                id=100 + len(channels),
+                category_id=category.id,
+                edit=AsyncMock(),
+            )
             channels[new.id] = new
             return new
 
@@ -114,5 +121,6 @@ def test_counter_setup(context):
         await wc.install_counters(bot, g)
         await wc.install_counters(bot, g)
         assert len(channels) == 4
+        assert all(ch.category_id == 55 for ch in channels.values())
 
     asyncio.run(run())

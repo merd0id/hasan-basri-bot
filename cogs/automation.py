@@ -36,13 +36,13 @@ logger = logging.getLogger(__name__)
 
 def active_title(g):
     # Üye listesi eksikken kanal adını düşük bir sayıyla değiştirme.
-    """Tüm üyeler yüklenince botlar dahil aktif ve toplam sayıyı biçimlendir.
+    """Tüm üyeler yüklenince aktif üye sayısını biçimlendir.
 
     g bir Discord sunucusudur. Üye önbelleği eksikse None döner.
     """
     counts = active_counts(g)
     if counts is not None:
-        return f"🟢 Aktif Üye: {counts[0]} / {counts[1]}"
+        return f"🟢 Aktif Üye: {counts[0]}"
 
 
 def active_counts(g):
@@ -569,7 +569,7 @@ class Automation(commands.Cog):
         counts = active_counts(g)
         if counts is None:
             return
-        title = f"🟢 Aktif Üye: {counts[0]} / {counts[1]}"
+        title = f"🟢 Aktif Üye: {counts[0]}"
         # Kanal adı değişmese de her beş dakikada tek anonim ölçüm tut.
         with self.db:
             self.db.execute(
