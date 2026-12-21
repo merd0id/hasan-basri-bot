@@ -22,7 +22,6 @@ v11.0.0 · 100 komut · 25 konu
 - `/hatırlat işlem:notlarım` kurucuya not kanalı açar. Yöneticiler kanalı görebildiği için notları düğmeyle gir. Notlarım sayfasından düzenle, tarihe göre süz veya tamamla. Tarihler İstanbul saatindedir. DM sadece not numarasını bildirir.
 - Not metinleri şifrelidir. Veritabanının yanındaki `bot.notes.key` dosyasını ayrı ve güvenli yedekle. Anahtar kaybolursa notlar okunamaz. Markdown dışa aktarımları düz metindir. Destekleyen tarayıcılarda Obsidian klasörüne tek yönlü aktarım, açık oturumda not listesini güncelledikçe yenilenir. Dosya elle değişirse aktarım durur.
 
-
 ## İçindekiler
 
 - [Hızlı başlangıç](#hızlı-başlangıç)
@@ -43,8 +42,6 @@ v11.0.0 · 100 komut · 25 konu
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` sonraki zafer hedefini gösterir. `/oyuncuara` ilanında kadro dolunca ilan sahibi takımları dağıtabilir.
 
 **Kurucu araçları** · `/panel denetim:True` rol ve log ayarlarını inceler. Web panelinde renk seçiciyle renk ekleyebilir, değiştirebilir ve kullanılmayan renk rollerini tek tek temizleyebilirsin. Duyuruları 30 gün içinde en fazla dört hafta için planla. Etkinlik bildirimi için 15 dakika, 1 saat veya 1 gün öncesini seçebilirsin.
-
-
 
 ![Örnek profil kartı](assets/profile-current.gif)
 
@@ -104,7 +101,6 @@ Komut dizinindeki rol, başlangıç yetkisini gösterir. Kurucunun /komutayar il
 
 Sunucuda kayıt gerekiyorsa formu doldur. Aynı komutla durumunu kontrol et. Bir sorun yaşarsan /destek ile özel talep oluştur.
 
-
 ## Sunucuyu hazırlama
 
 ### 1   Botu davet et
@@ -130,7 +126,6 @@ Sunucu sahibi olarak çalıştır. Kurulum sonrasında /panel ile özelliklere, 
 ~~~
 
 Mevcut ses kanalını seç. Botun Kanalları Yönet izni olmalı. Çevrimiçi, boşta ve rahatsız etmeyin durumları aktiftir. Tüm botlar sayıma dahildir. Kanal adının yenilenmesi yaklaşık on dakika sürebilir.
-
 
 ## Web paneline giriş
 
@@ -174,7 +169,6 @@ Sunucu adını kontrol et. Oturum 15 dakika sürer. Sayfayı yenilemek yerine pa
 
 8765 portunu internete açma. Bot token’ını, OAuth uygulama sırrını veya SSH parolanı panele girme. Ekran görüntülerinde giriş kodunu gizle.
 
-
 ## Paneli okuma
 
 ### Örnek sunucu
@@ -205,7 +199,6 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 
 **Log metni** kapalı başlar. Özel kanallar, botlar ve webhook’lar dahil önbellekteki tekil silme ve düzenlemelerin tam metni yetkili loguna gider. **NSFW içerik göster** varsayılan olarak kapalıdır ve yalnızca metni kapsar. Kart sınırı aşılırsa tam metin için Dosya Ekle izni gerekir. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
 
-
 ## Panel ayarları ve OAuth2
 
 ### Etkinliği karşılaştır
@@ -229,7 +222,6 @@ sudo systemctl restart hasan-basri-bot
 ~~~
 
 Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki girişte kodun ardından Discord identify iznini onayla. Hesap kodu isteyen kişiyle eşleşmelidir.
-
 
 ### Sistem ve entegrasyonlar
 
@@ -279,7 +271,6 @@ Tekli silme kayıtlarında kanal ve mesaj kimliği, toplu silmede kanal ve adet 
 
 Test bile gitmiyorsa hedefi ve izinleri kontrol et. Test gidiyor ama olay görünmüyorsa çalışan sürümü, kaynak kanal erişimini ve bot günlüğünü incele.
 
-
 ## Özel oda ve takım oyunları
 
 ### Geçici ses odası aç
@@ -307,7 +298,6 @@ Onaylı üye “Özel oda oluştur” kanalına girdiğinde kendi odasına taş�
 ### Odadan ayrıl
 
 Sahip çıktığında içeride başka odası olmayan, uygun bir onaylı üye varsa yönetim ona geçer. Uygun kişi yoksa sahiplik korunur. Son bağlantı kesilince oda silinir. Sil düğmesi ise onaydan sonra odayı hemen kapatır.
-
 
 ## Ödüller ve topluluk
 
@@ -344,7 +334,6 @@ Oylama yedi gün açık kalır. Yetkili /etkinlik ile duyuru açabilir. Üyeler 
 ~~~
 
 Aynı kanaldaki başka bir üyenin mesajını yıldızla. Geri almak için kaldır işlemini seç. Pano o kanaldaki ilk on mesajın bağlantısını gösterir. Oylar ve yanıtlar 90 günlük temizliğe dahildir.
-
 
 ## Sorun giderme
 
@@ -438,9 +427,9 @@ Kendi profilin için üye seçme. Avatarı aç düğmesi görseli büyütür.
 
 `/topluluk işlem:öneri metin:Oyun gecesi yapalım`
 
-Alanlar · `işlem* · metin · mesaj`
+Alanlar · `işlem* · metin · mesaj · kanal · eşik`
 
-Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.
+Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.
 
 #### /hatırlat
 
@@ -474,23 +463,43 @@ Katıl ve Hazırım seçeneklerini kullan. Kadro dolduğunda beş kişi yedekte 
 
 #### /oylama
 
-**Üye** · İki seçenekli bir saatlik oylama başlatır.
+**Üye** · İki ile altı seçenekli, süreli bir oylama başlatır.
 
-`/oylama soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00`
+`/oylama soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00 saat:24`
 
-Alanlar · `soru* · birinci* · ikinci*`
+Alanlar · `soru* · birinci* · ikinci* · üçüncü · dördüncü · beşinci · altıncı · saat · çoklu`
 
-İki seçeneğe de aynı saat dilimini uygula.
+En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç.
 
 #### /etkinlik
 
-**Moderatör veya kurucu** · Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur.
+**Moderatör veya kurucu** · Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.
 
 `/etkinlik başlık:Oyun gecesi dakika:60`
 
-Alanlar · `başlık* · dakika*`
+Alanlar · `başlık* · dakika* · açıklama · süre · ses · haftalık`
 
-Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
+Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True her hafta tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.
+
+#### /turnuva
+
+**Moderatör veya kurucu** · Kayıtlı, eşleşme tablolu ve ödüllü bir turnuva yönetir.
+
+`/turnuva işlem:oluştur başlık:Hafta sonu kupası kontenjan:16`
+
+Alanlar · `işlem* · başlık · takım · kontenjan · ödül · kazanan`
+
+Üyeler düğmeyle katılır. Başlat ile kura çekilir. Sonuç için kazananı, takımda kaptanı seç. Ödülü yalnızca kurucu belirler.
+
+#### /yayınbildir
+
+**Sunucu sahibi** · Twitch yayınlarını ve YouTube videolarını kanala duyurur.
+
+`/yayınbildir işlem:ekle platform:youtube hesap:UC… kanal:#duyurular`
+
+Alanlar · `işlem* · platform · hesap · kanal · rol`
+
+Beş dakikada bir denetlenir. YouTube için UC ile başlayan kanal kimliği gerekir. Twitch için bot.env içinde uygulama anahtarları olmalı.
 
 ### Üyelik başvuruları
 
@@ -750,7 +759,9 @@ Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri 
 
 `/cezalar`
 
-Tek bir üyenin geçmişi için /sicil kullan.
+Alanlar · `uyarı · dakika`
+
+Tek bir üyenin geçmişi için /sicil kullan. Kurucu uyarı:3 dakika:60 ile üçüncü uyarıda otomatik susturma tanımlar.
 
 ### Kanal yönetimi
 
@@ -1108,21 +1119,11 @@ Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 / 63 görünür. İlk 
 
 **Sunucu sahibi** · Davet takibini, hedefini ve üyeye ek bonusu düzenler.
 
-`/davetayar etkin:True hedef:5`
+`/davetayar etkin:True hedef:5 ödül:@Davetçi`
 
-Alanlar · `etkin* · hedef · üye · bonus`
+Alanlar · `etkin* · hedef · üye · bonus · ödül · ödül_kaldır`
 
-Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.
-
-#### /davetödül
-
-**Sunucu sahibi** · Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar.
-
-`/davetödül rol:@Davetçi`
-
-Alanlar · `rol`
-
-Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak.
+Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.
 
 #### /davetler
 
@@ -1208,25 +1209,15 @@ Alanlar · `saat · kategoriler · mesaj`
 
 Paneli hedef metin kanalında kur. 1–20 kategoriyi virgülle ayır. Varsayılan süre 48 saattir. Süre dolunca mesajlar da silinir.
 
-#### /destekrol
-
-**Sunucu sahibi** · Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır.
-
-`/destekrol kategori:Teknik destek rol:@Teknik`
-
-Alanlar · `kategori* · rol`
-
-Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı.
-
 #### /destekayar
 
 **Sunucu sahibi** · Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler.
 
-`/destekayar dakika:15 işlem:uzat etkin:True`
+`/destekayar dakika:15 kategori:Teknik destek rol:@Teknik`
 
-Alanlar · `dakika · işlem · etkin`
+Alanlar · `dakika · işlem · etkin · kategori · rol`
 
-Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan.
+Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan. Kategoriye ek yetkili için paneldeki adı aynen yaz, rolü Üye rolünün üstüne taşı.
 
 ### Destek talepleri
 
@@ -1358,7 +1349,6 @@ Satın aldığın temayı ve bakiye hareketini buradan doğrula.
 - **Yazı tura** · Sayılı yüz yazı, ay yıldız tura. Doğru tahmin 2×.
 - **Blackjack** · Kart al veya dur. As 1 veya 11 sayılır. Masa 17’de durur. Kazanç 2×, eşitlikte iade. İlk iki kartta 21 oyunu bitirir. /casino ile devam et. 15 dakika hamle yapmazsan bahis kaybolur.
 - **Rulet** · Kırmızı, siyah veya 18 sayılık aralık 2×, düzine 3×, yeşil veya belirli bir sayı 36× öder. Sıfır hiçbir aralığa girmez.
-
 
 ## Kurucu için kaynak takibi
 

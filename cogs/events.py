@@ -276,13 +276,8 @@ class Events(commands.Cog):
         store.put(i.guild_id, "support_hours", saat)
         store.put(i.guild_id, "topics", ",".join(choices))
 
-    @ac.command(
-        name="destekrol",
-        description="Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır.",
-    )
-    @ac.describe(kategori="Paneldeki kategori adı", rol="Özel talepleri görebilecek destek ekibi")
-    async def staff(self, i, kategori: ac.Range[str, 1, 40], rol: discord.Role | None = None):
-        """Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır."""
+    async def assign_staff(self, i, kategori, rol):
+        """/destekayar: yeni taleplere ek kategori yetkilisi tanımla. Vazgeçilirse False döner."""
         access(i, True)
         store = module(i, "ticket")
         if kategori not in topics(store.get(i.guild_id, "topics", ",".join(TOPICS))):
@@ -303,10 +298,10 @@ class Events(commands.Cog):
             if not await confirm(
                 i, f"{rol.name} rolü {kategori} taleplerini okuyup yönetebilecek."
             ):
-                return
+                return False
             access(i, True)
         store.put(i.guild_id, "staff:" + kategori, rol.id if rol else None)
-        await reply(i, "Destek yetkisi", "Yeni talepler için güncellendi.")
+        return True
 
     @ac.command(
         name="destek", description="Özel bir destek talebi açar. Süre sonunda kanal silinir."

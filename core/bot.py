@@ -22,6 +22,7 @@ from cogs.board import Board
 from cogs.bot_profile import activity, line, presence
 from cogs.casino import Casino
 from cogs.community import Community
+from cogs.context_menus import ContextMenus
 from cogs.controls import Controls
 from cogs.dashboard import Dashboard
 from cogs.events import Events
@@ -34,6 +35,9 @@ from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
+from cogs.starboard import Starboard
+from cogs.streams import Streams
+from cogs.tournament import Tournaments
 from cogs.welcome import Welcome
 from core import outage
 from core.availability import Availability
@@ -88,6 +92,10 @@ class Bot(commands.Bot):
             Welcome(self),
             Policy(),
             Nicknames(),
+            ContextMenus(self),
+            Starboard(self),
+            Streams(self),
+            Tournaments(self),
             Dashboard(self),
         ):
             await self.add_cog(module)
@@ -234,7 +242,9 @@ class Bot(commands.Bot):
                 marker.write_text(os.environ["INVOCATION_ID"])
                 marker.chmod(0o644)
             logging.getLogger(__name__).info(
-                "Yayın doğrulandı v%s • %s komut", VERSION, len(self.tree.get_commands())
+                "Yayın doğrulandı v%s • %s komut",
+                VERSION,
+                len(self.tree.get_commands(type=discord.AppCommandType.chat_input)),
             )
         logging.getLogger(__name__).info("%s çevrimiçi", self.user)
 
@@ -246,6 +256,8 @@ def create_bot(store, allowed, events=False):
         voice_states=True,
         # Silme bildirimleri içerik izni gerektirmez. XP ve filtreler Guard içinde ayrıca denetlenir.
         guild_messages=True,
+        # Yıldız panosu için. Ayrıcalıklı erişim değildir.
+        guild_reactions=True,
         invites=True,
         moderation=True,
         auto_moderation_execution=True,

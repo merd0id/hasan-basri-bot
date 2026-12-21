@@ -7,6 +7,8 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from discord import AppCommandType
+
 from core.bot import create_bot
 from database.store import Store
 
@@ -56,7 +58,9 @@ async def check(source):
             bot = create_bot(store, {1}, True)
             await bot.load_modules()
             commands = bot.tree.get_commands()
-            if not 0 < len(commands) <= 100:
+            # Sağ tık menüleri Discord’un 100 slash komutu sınırına dahil değildir.
+            slash = bot.tree.get_commands(type=AppCommandType.chat_input)
+            if not 0 < len(slash) <= 100:
                 raise RuntimeError("Komut sayısını kontrol et.")
             for command in commands:
                 json.dumps(command.to_dict(bot.tree))
@@ -65,7 +69,7 @@ async def check(source):
                     raise RuntimeError("Satır sayısı değişti.")
             if store.db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
                 raise RuntimeError("Veritabanı doğrulanamadı.")
-            print(f"Geçiş denemesi başarılı • {len(commands)} komut")
+            print(f"Geçiş denemesi başarılı • {len(slash)} komut")
         finally:
             store.db.close()
 

@@ -324,9 +324,19 @@ class Community(commands.Cog):
         public(interaction)
         await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod)
 
-    @ac.command(name="oylama", description="İki seçenekli bir saatlik oylama başlatır.")
+    @ac.command(name="oylama", description="İki ile altı seçenekli, süreli bir oylama başlatır.")
     @ac.rename(question="soru", first="birinci", second="ikinci")
-    @ac.describe(question="Oylama konusu", first="İlk seçenek", second="İkinci seçenek")
+    @ac.describe(
+        question="Oylama konusu",
+        first="İlk seçenek",
+        second="İkinci seçenek",
+        üçüncü="Üçüncü seçenek",
+        dördüncü="Dördüncü seçenek",
+        beşinci="Beşinci seçenek",
+        altıncı="Altıncı seçenek",
+        saat="Oylamanın açık kalacağı süre",
+        çoklu="Üyeler birden fazla seçeneğe oy verebilsin",
+    )
     @ac.checks.cooldown(1, 120)
     async def poll(
         self,
@@ -334,32 +344,62 @@ class Community(commands.Cog):
         question: ac.Range[str, 1, 150],
         first: ac.Range[str, 1, 55],
         second: ac.Range[str, 1, 55],
+        üçüncü: ac.Range[str, 1, 55] | None = None,
+        dördüncü: ac.Range[str, 1, 55] | None = None,
+        beşinci: ac.Range[str, 1, 55] | None = None,
+        altıncı: ac.Range[str, 1, 55] | None = None,
+        saat: ac.Range[int, 1, 168] = 1,
+        çoklu: bool = False,
     ):
-        """İki seçenekli bir saatlik oylama başlatır."""
+        """İki ile altı seçenekli, süreli bir oylama başlatır."""
         public(interaction)
-        poll = discord.Poll(question=question, duration=timedelta(hours=1))
-        poll.add_answer(text=first)
-        poll.add_answer(text=second)
+        poll = discord.Poll(question=question, duration=timedelta(hours=saat), multiple=çoklu)
+        for text in (first, second, üçüncü, dördüncü, beşinci, altıncı):
+            if text:
+                poll.add_answer(text=text)
         await interaction.response.send_message(poll=poll)
 
     @ac.command(
-        name="etkinlik", description="Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur."
+        name="etkinlik",
+        description="Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
     )
     @ac.rename(title="başlık", minutes="dakika")
-    @ac.describe(title="Etkinlik adı", minutes="Kaç dakika sonra başlayacak?")
+    @ac.describe(
+        title="Etkinlik adı",
+        minutes="Kaç dakika sonra başlayacak?",
+        açıklama="Etkinlik ayrıntıları",
+        süre="Etkinliğin dakika cinsinden süresi",
+        ses="Etkinliğin yapılacağı ses kanalı",
+        haftalık="Discord Etkinlikler’de her hafta aynı gün ve saatte tekrarla",
+    )
     async def event(
-        self, interaction, title: ac.Range[str, 1, 80], minutes: ac.Range[int, 1, 43200]
+        self,
+        interaction,
+        title: ac.Range[str, 1, 80],
+        minutes: ac.Range[int, 1, 43200],
+        açıklama: ac.Range[str, 1, 900] | None = None,
+        süre: ac.Range[int, 15, 1440] = 120,
+        ses: discord.VoiceChannel | None = None,
+        haftalık: bool = False,
     ):
-        """Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur."""
+        """Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler."""
         from datetime import UTC, datetime
 
         from cogs.board import Ballot
+        from services.schedule import publish
 
         access(interaction)
         start = int(time.time()) + minutes * 60
-        card = command_card(interaction, title, f"Başlangıç • <t:{start}:F> (<t:{start}:R>)")
+        body = f"Başlangıç • <t:{start}:F> (<t:{start}:R>)"
+        if ses:
+            body += f"\nYer • {ses.mention}"
+        if açıklama:
+            body += f"\n\n{discord.utils.escape_mentions(açıklama)}"
+        card = command_card(interaction, title, body)
         card.timestamp = datetime.fromtimestamp(start, UTC)
         await interaction.response.send_message(embed=card, view=Ballot(True))
+        note = await publish(interaction, title, start, süre, açıklama, ses, haftalık)
+        await reply(interaction, "Etkinlik", note)
 
     @ac.command(
         name="doğumgünü",

@@ -36,8 +36,8 @@ def test_sync_payload(store):
         names = [t[1:] for t in MODULES[key][2].split() if t.startswith("/")]
         listed = panel.commands_of(key)
         assert [name for name, _ in listed] == names and all(text for _, text in listed)
-    commands = bot.tree.get_commands()
-    assert all(c.guild_only for c in commands)
+    assert all(c.guild_only for c in bot.tree.get_commands())
+    commands = bot.tree.get_commands(type=discord.AppCommandType.chat_input)
     assert len(commands) == 100
     for command in commands:
         payload = command.to_dict(bot.tree)

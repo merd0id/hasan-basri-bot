@@ -10,6 +10,7 @@ from core.permissions import access, check_target, safe_role
 from core.presentation import action_card, warning_card
 from core.ui import confirm, target_label
 from database.store import Denied
+from services.warnings import escalate
 
 ACTION_LABELS = {
     "content": "İçerik incelemesi",
@@ -141,9 +142,13 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
             await target.send(embed=warning_card(guild, case, plain_reason))
         except discord.HTTPException:
             notes.append("Uyarı kaydedildi, özel mesaj iletilemedi.")
+        if step := await escalate(interaction.client, guild, target):
+            notes.append(step)
     if marker:
         notes.append(marker.strip(" ·"))
     details = [("Karantina", marker.strip(" ·"))] if marker else []
+    if action == "warn" and step:
+        details.append(("Uyarı kademesi", step))
     if action in {"ban", "kick", "timeout", "warn"}:
         issued, received = interaction.client.store.db.execute(
             """SELECT count(*) FILTER (WHERE actor=?), count(*) FILTER (WHERE target=?)

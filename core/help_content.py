@@ -11,7 +11,16 @@ TOPICS = {
         "profil",
         "ismim",
     ],
-    "Sohbet ve etkinlik": ["topluluk", "hatırlat", "afk", "oyuncuara", "oylama", "etkinlik"],
+    "Sohbet ve etkinlik": [
+        "topluluk",
+        "hatırlat",
+        "afk",
+        "oyuncuara",
+        "oylama",
+        "etkinlik",
+        "turnuva",
+        "yayınbildir",
+    ],
     "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
     "Sunucu ayarları": ["log", "webpanel", "komutayar", "kurulum", "ayarlar", "panel", "ismimkur"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
@@ -27,10 +36,10 @@ TOPICS = {
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
     "Ses odaları": ["sesyönet", "odakur", "oda", "odadavet", "odapaneli"],
     "Üye sayacı": ["sayaç"],
-    "Davetler": ["davetayar", "davetödül", "davetler"],
+    "Davetler": ["davetayar", "davetler"],
     "Doğum günleri": ["doğumgünü", "kutlama", "takvim"],
     "Çekiliş": ["çekiliş", "çekilişşart", "çekilişyönet"],
-    "Destek kurulumu": ["destekkur", "destekrol", "destekayar"],
+    "Destek kurulumu": ["destekkur", "destekayar"],
     "Destek talepleri": ["destek", "talep", "destekpuan", "destekraporu"],
     "Basri Coin": ["görev", "bakiye", "günlük", "çalış", "transfer", "zenginler"],
     "Tema mağazası": ["market", "satınal", "envanter"],
@@ -61,7 +70,7 @@ GUIDE = {
     ),
     "topluluk": (
         "işlem:öneri metin:Oyun gecesi yapalım",
-        "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.",
+        "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.",
     ),
     "webpanel": (
         "",
@@ -123,12 +132,20 @@ GUIDE = {
         "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
     ),
     "oylama": (
-        "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00",
-        "İki seçeneğe de aynı saat dilimini uygula.",
+        "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00 saat:24",
+        "En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç.",
     ),
     "etkinlik": (
         "başlık:Oyun gecesi dakika:60",
-        "Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.",
+        "Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True her hafta tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
+    ),
+    "turnuva": (
+        "işlem:oluştur başlık:Hafta sonu kupası kontenjan:16",
+        "Üyeler düğmeyle katılır. Başlat ile kura çekilir. Sonuç için kazananı, takımda kaptanı seç. Ödülü yalnızca kurucu belirler.",
+    ),
+    "yayınbildir": (
+        "işlem:ekle platform:youtube hesap:UC… kanal:#duyurular",
+        "Beş dakikada bir denetlenir. YouTube için UC ile başlayan kanal kimliği gerekir. Twitch için bot.env içinde uygulama anahtarları olmalı.",
     ),
     "kayıt": (
         "",
@@ -206,7 +223,10 @@ GUIDE = {
         "üye:@Deniz not:İtiraz incelendi",
         "Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri ekleme.",
     ),
-    "cezalar": ("", "Tek bir üyenin geçmişi için /sicil kullan."),
+    "cezalar": (
+        "",
+        "Tek bir üyenin geçmişi için /sicil kullan. Kurucu uyarı:3 dakika:60 ile üçüncü uyarıda otomatik susturma tanımlar.",
+    ),
     "kilitle": ("", "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir."),
     "kilitaç": (
         "",
@@ -304,12 +324,8 @@ GUIDE = {
         ),
     ),
     "davetayar": (
-        "etkin:True hedef:5",
-        "Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
-    ),
-    "davetödül": (
-        "rol:@Davetçi",
-        "Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak.",
+        "etkin:True hedef:5 ödül:@Davetçi",
+        "Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
     ),
     "davetler": (
         "",
@@ -346,13 +362,9 @@ GUIDE = {
             "mesajlar da silinir."
         ),
     ),
-    "destekrol": (
-        "kategori:Teknik destek rol:@Teknik",
-        "Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı.",
-    ),
     "destekayar": (
-        "dakika:15 işlem:uzat etkin:True",
-        "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan.",
+        "dakika:15 kategori:Teknik destek rol:@Teknik",
+        "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan. Kategoriye ek yetkili için paneldeki adı aynen yaz, rolü Üye rolünün üstüne taşı.",
     ),
     "destek": (
         "konu:Teknik destek",

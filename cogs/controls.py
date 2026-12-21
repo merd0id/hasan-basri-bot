@@ -150,24 +150,6 @@ class Controls(commands.Cog):
         )
 
     @ac.command(
-        name="davetödül",
-        description="Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar.",
-    )
-    @ac.describe(rol="Kozmetik rol. Boş bırakarak kaldır.")
-    async def reward(self, i, rol: discord.Role | None = None):
-        """Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar."""
-        from cogs.automation import validate
-
-        access(i, True)
-        s = module(i, "invites")
-        if rol:
-            validate(s, i.guild, rol)
-            if not int(s.get(i.guild_id, "goal", 0)):
-                raise Denied("Önce /davetayar ile pozitif hedef gir.")
-        s.put(i.guild_id, "invite_reward", rol.id if rol else None)
-        await reply(i, "Davet ödülü", "Beş dakikada bir güncellenir. Davetler tahminidir.")
-
-    @ac.command(
         name="korumaayar",
         description="Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.",
     )
@@ -218,6 +200,8 @@ class Controls(commands.Cog):
         dakika="Üstlenme geçerliliği, sıfır süresiz",
         işlem="Değiştirilecek talep işlemi",
         etkin="Seçilen işlemi aç veya kapat",
+        kategori="Ek yetkilisi değişecek paneldeki kategori",
+        rol="Kategoriyi görecek ekip. Boş bırakırsan kategorinin yetkilisi kaldırılır.",
     )
     async def support_config(
         self,
@@ -237,10 +221,16 @@ class Controls(commands.Cog):
         ]
         | None = None,
         etkin: bool = True,
+        kategori: ac.Range[str, 1, 40] | None = None,
+        rol: discord.Role | None = None,
     ):
         """Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler."""
         access(i, True)
         s = module(i, "ticket")
+        if rol and not kategori:
+            raise Denied("Rol için paneldeki kategori adını da yaz.")
+        if kategori and not await i.client.get_cog("Events").assign_staff(i, kategori, rol):
+            return
         if dakika is not None:
             s.put(i.guild_id, "claim_minutes", dakika)
         if işlem:
@@ -248,7 +238,9 @@ class Controls(commands.Cog):
         await reply(
             i,
             "Destek ayarları",
-            f"Üstlenme süresi • {s.get(i.guild_id, 'claim_minutes', 0)} dk (0 süresiz)\n{işlem or '—'} • {'Açık' if etkin else 'Kapalı'}",
+            f"Üstlenme süresi • {s.get(i.guild_id, 'claim_minutes', 0)} dk (0 süresiz)"
+            + (f"\n{işlem} • {'Açık' if etkin else 'Kapalı'}" if işlem else "")
+            + (f"\n{kategori} • {rol.mention if rol else 'Ek yetkili yok'}" if kategori else ""),
         )
 
 

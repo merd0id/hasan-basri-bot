@@ -87,12 +87,12 @@ const guide = [
     "Sohbet ve etkinlik",
     "Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.",
     "işlem:öneri metin:Oyun gecesi yapalım",
-    "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir.",
+    "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.",
     [
       [
         "📋 işlem • Zorunlu",
         "Topluluk işlemi",
-        "öneri, yıldız, kaldır, pano, katılım"
+        "öneri, yıldız, kaldır, pano, pano-ayar, katılım"
       ],
       [
         "✏️ metin • İsteğe bağlı",
@@ -103,6 +103,16 @@ const guide = [
         "✏️ mesaj • İsteğe bağlı",
         "Bu kanaldaki mesaj kimliği",
         "Metin"
+      ],
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Kurucu: ⭐ alan mesajların taşınacağı pano. Boş bırakırsan kapanır.",
+        "Kanal"
+      ],
+      [
+        "🔢 eşik • İsteğe bağlı",
+        "Kurucu: panoya girmek için gereken ⭐ sayısı",
+        "Tam sayı • 1–50"
       ]
     ]
   ],
@@ -176,9 +186,9 @@ const guide = [
   [
     "oylama",
     "Sohbet ve etkinlik",
-    "İki seçenekli bir saatlik oylama başlatır.",
-    "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00",
-    "İki seçeneğe de aynı saat dilimini uygula.",
+    "İki ile altı seçenekli, süreli bir oylama başlatır.",
+    "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00 saat:24",
+    "En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç.",
     [
       [
         "✏️ soru • Zorunlu",
@@ -194,15 +204,45 @@ const guide = [
         "✏️ ikinci • Zorunlu",
         "İkinci seçenek",
         "Metin • 1–55 karakter"
+      ],
+      [
+        "✏️ üçüncü • İsteğe bağlı",
+        "Üçüncü seçenek",
+        "Metin • 1–55 karakter"
+      ],
+      [
+        "✏️ dördüncü • İsteğe bağlı",
+        "Dördüncü seçenek",
+        "Metin • 1–55 karakter"
+      ],
+      [
+        "✏️ beşinci • İsteğe bağlı",
+        "Beşinci seçenek",
+        "Metin • 1–55 karakter"
+      ],
+      [
+        "✏️ altıncı • İsteğe bağlı",
+        "Altıncı seçenek",
+        "Metin • 1–55 karakter"
+      ],
+      [
+        "🔢 saat • İsteğe bağlı",
+        "Oylamanın açık kalacağı süre",
+        "Tam sayı • 1–168"
+      ],
+      [
+        "🔘 çoklu • İsteğe bağlı",
+        "Üyeler birden fazla seçeneğe oy verebilsin",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
   [
     "etkinlik",
     "Sohbet ve etkinlik",
-    "Yetkili, bu kanalda tarihli bir oyun etkinliği duyurur.",
+    "Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
     "başlık:Oyun gecesi dakika:60",
-    "Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.",
+    "Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True her hafta tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
     [
       [
         "✏️ başlık • Zorunlu",
@@ -213,6 +253,99 @@ const guide = [
         "🔢 dakika • Zorunlu",
         "Kaç dakika sonra başlayacak?",
         "Tam sayı • 1–43200"
+      ],
+      [
+        "✏️ açıklama • İsteğe bağlı",
+        "Etkinlik ayrıntıları",
+        "Metin • 1–900 karakter"
+      ],
+      [
+        "🔢 süre • İsteğe bağlı",
+        "Etkinliğin dakika cinsinden süresi",
+        "Tam sayı • 15–1440"
+      ],
+      [
+        "#️⃣ ses • İsteğe bağlı",
+        "Etkinliğin yapılacağı ses kanalı",
+        "Kanal"
+      ],
+      [
+        "🔘 haftalık • İsteğe bağlı",
+        "Discord Etkinlikler’de her hafta aynı gün ve saatte tekrarla",
+        "Evet (True) veya hayır (False)"
+      ]
+    ]
+  ],
+  [
+    "turnuva",
+    "Sohbet ve etkinlik",
+    "Kayıtlı, eşleşme tablolu ve ödüllü bir turnuva yönetir.",
+    "işlem:oluştur başlık:Hafta sonu kupası kontenjan:16",
+    "Üyeler düğmeyle katılır. Başlat ile kura çekilir. Sonuç için kazananı, takımda kaptanı seç. Ödülü yalnızca kurucu belirler.",
+    [
+      [
+        "📋 işlem • Zorunlu",
+        "Yapılacak işlem",
+        "oluştur, başlat, sonuç, tablo, iptal"
+      ],
+      [
+        "✏️ başlık • İsteğe bağlı",
+        "Yeni turnuvanın adı",
+        "Metin • 2–80 karakter"
+      ],
+      [
+        "🔘 takım • İsteğe bağlı",
+        "Katılımcılar takım adıyla kaydolsun",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔢 kontenjan • İsteğe bağlı",
+        "En fazla katılımcı veya takım",
+        "Tam sayı • 2–32"
+      ],
+      [
+        "🔢 ödül • İsteğe bağlı",
+        "Şampiyona verilecek Basri Coin. Yalnızca kurucu belirler.",
+        "Tam sayı • 0–100000"
+      ],
+      [
+        "👤 kazanan • İsteğe bağlı",
+        "Maçı kazanan oyuncu veya takım kaptanı",
+        "Üye"
+      ]
+    ]
+  ],
+  [
+    "yayınbildir",
+    "Sohbet ve etkinlik",
+    "Twitch yayınlarını ve YouTube videolarını kanala duyurur.",
+    "işlem:ekle platform:youtube hesap:UC… kanal:#duyurular",
+    "Beş dakikada bir denetlenir. YouTube için UC ile başlayan kanal kimliği gerekir. Twitch için bot.env içinde uygulama anahtarları olmalı.",
+    [
+      [
+        "📋 işlem • Zorunlu",
+        "Takip ekle, kaldır veya listele",
+        "ekle, kaldır, liste"
+      ],
+      [
+        "📋 platform • İsteğe bağlı",
+        "Yayının bulunduğu platform",
+        "twitch, youtube"
+      ],
+      [
+        "✏️ hesap • İsteğe bağlı",
+        "Twitch adı veya YouTube kanal kimliği (UC…)",
+        "Metin • 3–120 karakter"
+      ],
+      [
+        "#️⃣ kanal • İsteğe bağlı",
+        "Duyuruların gönderileceği kanal",
+        "Kanal"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Duyuruda etiketlenecek rol",
+        "Rol"
       ]
     ]
   ],
@@ -763,8 +896,19 @@ const guide = [
     "Moderasyon kayıtları",
     "Bot kayıtlarına göre devam eden son 20 cezayı gösterir.",
     "",
-    "Tek bir üyenin geçmişi için /sicil kullan.",
-    []
+    "Tek bir üyenin geçmişi için /sicil kullan. Kurucu uyarı:3 dakika:60 ile üçüncü uyarıda otomatik susturma tanımlar.",
+    [
+      [
+        "🔢 uyarı • İsteğe bağlı",
+        "Kurucu: kaçıncı uyarıda otomatik susturulsun?",
+        "Tam sayı • 2–20"
+      ],
+      [
+        "🔢 dakika • İsteğe bağlı",
+        "Otomatik susturma süresi. 0 kademeyi kaldırır.",
+        "Tam sayı • 0–40320"
+      ]
+    ]
   ],
   [
     "kilitle",
@@ -1430,8 +1574,8 @@ const guide = [
     "davetayar",
     "Davetler",
     "Davet takibini, hedefini ve üyeye ek bonusu düzenler.",
-    "etkin:True hedef:5",
-    "Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
+    "etkin:True hedef:5 ödül:@Davetçi",
+    "Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
     [
       [
         "🔘 etkin • Zorunlu",
@@ -1452,20 +1596,16 @@ const guide = [
         "🔢 bonus • İsteğe bağlı",
         "Seçilen üyenin yeni bonus miktarı",
         "Tam sayı • 0–10000"
-      ]
-    ]
-  ],
-  [
-    "davetödül",
-    "Davetler",
-    "Net davet hedefine ulaşan üyelere otomatik kozmetik rol tanımlar.",
-    "rol:@Davetçi",
-    "Önce sıfırdan büyük hedef tanımla. Ödülü kaldırmak için rolü boş bırak.",
-    [
+      ],
       [
-        "🏷️ rol • İsteğe bağlı",
-        "Kozmetik rol. Boş bırakarak kaldır.",
+        "🏷️ ödül • İsteğe bağlı",
+        "Hedefe ulaşanlara verilecek kozmetik rol",
         "Rol"
+      ],
+      [
+        "🔘 ödül_kaldır • İsteğe bağlı",
+        "Tanımlı ödül rolünü kaldır",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
@@ -1686,30 +1826,11 @@ const guide = [
     ]
   ],
   [
-    "destekrol",
-    "Destek kurulumu",
-    "Yeni taleplere ek kategori yetkilisi tanımlar. Rolü boş bırakarak kaldır.",
-    "kategori:Teknik destek rol:@Teknik",
-    "Paneldeki kategori adını aynen yaz. Yetkili rolünü Üye rolünün üstüne taşı.",
-    [
-      [
-        "✏️ kategori • Zorunlu",
-        "Paneldeki kategori adı",
-        "Metin • 1–40 karakter"
-      ],
-      [
-        "🏷️ rol • İsteğe bağlı",
-        "Özel talepleri görebilecek destek ekibi",
-        "Rol"
-      ]
-    ]
-  ],
-  [
     "destekayar",
     "Destek kurulumu",
     "Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler.",
-    "dakika:15 işlem:uzat etkin:True",
-    "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan.",
+    "dakika:15 kategori:Teknik destek rol:@Teknik",
+    "Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için /destekkur kullan. Kategoriye ek yetkili için paneldeki adı aynen yaz, rolü Üye rolünün üstüne taşı.",
     [
       [
         "🔢 dakika • İsteğe bağlı",
@@ -1725,6 +1846,16 @@ const guide = [
         "🔘 etkin • İsteğe bağlı",
         "Seçilen işlemi aç veya kapat",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "✏️ kategori • İsteğe bağlı",
+        "Ek yetkilisi değişecek paneldeki kategori",
+        "Metin • 1–40 karakter"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Kategoriyi görecek ekip. Boş bırakırsan kategorinin yetkilisi kaldırılır.",
+        "Rol"
       ]
     ]
   ],

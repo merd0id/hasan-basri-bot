@@ -27,13 +27,13 @@ GROUPS = {
         "🛡️",
         "Moderasyon",
         0xFF826E,
-        "logara onayla uyar sustur susturmakaldır at yasakla geçmiş sicil cezalar notekle etkinlik çekiliş çekilişyönet talep çekilişşart destekraporu kayıtraporu isimdeğiştir sesyönet",
+        "logara onayla uyar sustur susturmakaldır at yasakla geçmiş sicil cezalar notekle etkinlik turnuva çekiliş çekilişyönet talep çekilişşart destekraporu kayıtraporu isimdeğiştir sesyönet",
     ),
     "owner": (
         "⚙️",
         "Kurucu",
         0x927CFF,
-        "kurulum log ismimkur kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel",
+        "kurulum log ismimkur kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel yayınbildir",
     ),
 }
 ICONS = {
@@ -53,7 +53,8 @@ ICONS = {
     "hatırlat": "⏰",
     "otorol": "🎫",
     "karşılama": "👋",
-    "davetödül": "🎁",
+    "yayınbildir": "📺",
+    "turnuva": "🏆",
     "korumaayar": "🛡️",
     "kayıtkur": "📝",
     "odakur": "🔊",
@@ -66,7 +67,6 @@ ICONS = {
     "çalış": "💼",
     "destekpuan": "💎",
     "odapaneli": "🎛️",
-    "destekrol": "🎫",
     "xpayar": "⭐",
     "oda": "🔊",
     "taglılar": "🏷️",

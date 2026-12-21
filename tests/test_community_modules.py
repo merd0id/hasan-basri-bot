@@ -3,6 +3,7 @@ import sqlite3
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
+import discord
 import pytest
 
 from cogs.automation import Automation, tagged
@@ -193,7 +194,7 @@ def test_real_command_constraints(store):
     async def run():
         bot = create_bot(store, {1})
         await bot.load_modules()
-        for c in bot.tree.get_commands():
+        for c in bot.tree.get_commands(type=discord.AppCommandType.chat_input):
             payload = c.to_dict(bot.tree)
             assert payload["name"] == payload["name"].lower()
             assert len(payload["name"]) <= 32

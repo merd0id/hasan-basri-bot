@@ -125,6 +125,15 @@ def policy_allows(i, name):
     return (not role or bool(i.user.get_role(role))) and (not channel or i.channel_id == channel)
 
 
+# Sağ tık menüleri, karşılık gelen slash komutlarının /komutayar sınırlarını da uygular.
+MENUS = {
+    "Profili gör": ("kullanıcıbilgi",),
+    "Sicili aç": ("sicil", "geçmiş"),
+    "Uyar": ("uyar",),
+    "Yetkiliye bildir": (),
+}
+
+
 class PolicyTree(discord.app_commands.CommandTree):
     async def interaction_check(self, interaction):
         """Etkileşimi işleme almadan önce erişimi denetle."""
@@ -132,7 +141,9 @@ class PolicyTree(discord.app_commands.CommandTree):
             return True
         if hasattr(interaction, "extras"):
             interaction.extras["hb_start"] = monotonic()
-        if not policy_allows(interaction, interaction.data.get("name", "")):
+        name = interaction.data.get("name", "")
+        # Sunucu denetimi, ek sınırı olmayan menülerde de çalışmalı.
+        if not all(policy_allows(interaction, n) for n in MENUS.get(name) or (name,)):
             await personal(
                 interaction,
                 "Bu komut mevcut rolünle veya bu kanalda kullanılamıyor.",
