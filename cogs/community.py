@@ -22,6 +22,7 @@ from core.screens import INFO, MENU, personal
 from core.ui import reply
 from database.rewards import badges, series
 from database.store import Denied
+from services.avatars import profile_photo
 from services.cards import profile_card
 from services.ranking import Score, duration, level, level_progress, placement
 
@@ -40,23 +41,6 @@ def reject_palette_role(store, guild_id, role_id):
         (guild_id, str(role_id)),
     ).fetchone():
         raise Denied("İsim renkleri için /renk kullan.")
-
-
-_photos = {}
-
-
-async def profile_photo(avatar):
-    """Yeni Discord avatarı farklı URL alır. En çok 32 küçük PNG sakla."""
-    asset = avatar.with_size(128).with_format("png")
-    expires, photo = _photos.get(asset.url, (0, None))
-    if expires > monotonic():
-        return photo
-    photo = await asyncio.wait_for(asset.read(), timeout=2)
-    if len(photo) <= 131072:
-        if len(_photos) >= 32:
-            del _photos[next(iter(_photos))]
-        _photos[asset.url] = (monotonic() + 300, photo)
-    return photo
 
 
 class Community(commands.Cog):

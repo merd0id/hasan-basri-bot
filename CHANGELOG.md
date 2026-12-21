@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## Yayımlanmadı
+
+- /seviye, /sıralama, seviye atlama ve katılım/ayrılma kartları koyu zeminli, avatarlı yeni görünüme geçti.
+- /sıralama ilk on kişiyi avatarlarıyla tek görselde gösterir. Dosya Ekle izni yoksa metin listesi kullanılır.
+
 ## 11.0.0
 
 - Karşılama, veda, katılım ve onay DM’leri ile sunucu tanıtımı Discord’dan ve kurucu panelinden ayrı ayrı yönetilebilir.
