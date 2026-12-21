@@ -18,6 +18,7 @@ from core.permissions import access
 from core.screens import INFO, personal
 from core.ui import reply
 from database.store import Denied
+from services.arrival_cards import post_arrival
 from services.member_log import member_report
 
 
@@ -633,6 +634,7 @@ class Safety(commands.Cog):
                     )
             report = member_report(self.s, g, member, joined, now, source, uid)
         await audit_event(self.bot, g, kind="member", **report)
+        await post_arrival(self.bot, g, member)
         if stats:
             reason = "Yeni hesap · sayılmadı" if young else "Sayıldı" if uid else "Eşleşme yok"
             await audit_event(
@@ -679,6 +681,7 @@ class Safety(commands.Cog):
                 joined, source, uid = row
             report = member_report(self.s, g, user, joined, now, source, uid, True)
         await audit_event(self.bot, g, kind="member", **report)
+        await post_arrival(self.bot, g, user, True)
 
     @ac.command(
         name="davetler",

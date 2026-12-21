@@ -261,3 +261,87 @@ def test_custom_palette(store):
     ]:
         with pytest.raises(Denied):
             add_color(store, 1, name, code)
+
+
+def test_application_profile(store):
+    from cogs.registration import approval_message, validate_profile
+
+    assert validate_profile(" Basri ", "24", "") == ("Basri", 24)
+    for age, birth in [("x", ""), ("0", ""), ("24", "31.02.2000"), ("24", "01.01.1900")]:
+        with pytest.raises(Denied):
+            validate_profile("Basri", age, birth)
+    db = Applications(store)
+    row = db.submit(
+        1, 12, "Basri", "Rust", age=24, gender="Erkek", birthday="01.01.2002", favorite="Mavi"
+    )
+    assert Applications(store).open(1, row.id) == row
+    db.finish(row, "approved", 11)
+    last = db.latest(1, 12)
+    assert last.age is None and not any((last.gender, last.birthday, last.favorite))
+    store.put(1, "approval_dm", "Selam {üye}, burası {sunucu}.")
+    dm = approval_message(store, Obj(id=1, name="Ottoman"), Obj(display_name="Ali"))
+    assert "Selam Ali, burası Ottoman." in dm and "/yardım" in dm
+
+
+def test_registration_preview_and_staff_ping(store):
+    from cogs.registration import ApplicationPreview
+    from cogs.registration_setup import WelcomeDM
+
+    async def exercise():
+        bot = Obj(store=store, allowed={1}, add_view=lambda v: None)
+        guild = Obj(id=1, icon=None, name="Test", fetch_member=AsyncMock(return_value=Obj(id=12)))
+        i = Obj(
+            client=bot, guild_id=1, guild=guild, user=Obj(id=12), edit_original_response=AsyncMock()
+        )
+        assert WelcomeDM(i).to_components()
+        assert ApplicationForm().games.component.min_values == 0
+        store.put(1, "custom_colors", '{"Test": 50}')
+        view = ApplicationPreview(i, "Basri", 24, "Erkek", "Rust", "")
+        assert view.pages == 2 and len(view.pick.options) == 24 and view.card().fields
+        cog = Registration(bot)
+        channel = Obj(send=AsyncMock(return_value=Obj(id=22)))
+        with patch.object(cog, "check_new", return_value=channel):
+            await cog.submit(i, **view.data)
+        kwargs = channel.send.await_args.kwargs
+        assert "<@&7>" in kwargs["content"]
+        assert kwargs["allowed_mentions"].to_dict()["roles"] == [7]
+        assert cog.requests.from_message(1, 22).age == 24
+        i.edit_original_response.assert_awaited_once()
+
+    asyncio.run(exercise())
+
+
+def test_arrival_graphics():
+    from PIL import Image
+
+    from services.arrival_cards import arrival_png
+
+    for leaving in (True, False):
+        with Image.open(arrival_png("Şule", "İstanbul", 23, None, leaving)) as image:
+            assert image.size == (900, 280)
+
+
+def test_closed_dms_keep_approval(store):
+    async def exercise():
+        cog = Registration(Obj(store=store, add_view=lambda v: None))
+        row = cog.requests.submit(1, 12, "Ali", "")
+        cog.requests.finish(row, "approved", 11)
+        target = Obj(
+            id=12,
+            display_name="Ali",
+            send=AsyncMock(
+                side_effect=discord.Forbidden(Obj(status=403, reason="Forbidden"), "closed")
+            ),
+        )
+        i = Obj(guild=Obj(id=1, name="Test", icon=None), response=Obj(defer=AsyncMock()))
+        with (
+            patch.object(cog.registry, "decide", AsyncMock(return_value=(target, row, "Üye"))),
+            patch("cogs.registration.private_channel", return_value=Obj(send=AsyncMock())),
+            patch("cogs.registration.personal", new_callable=AsyncMock) as reply,
+        ):
+            await cog.resolve(i, row.id, True)
+            assert "/yardım" in target.send.await_args.kwargs["embed"].description
+            assert "Özel mesaj iletilemedi" in reply.await_args.kwargs["embed"].fields[0].value
+            assert cog.requests.latest(1, 12).state == "approved"
+
+    asyncio.run(exercise())

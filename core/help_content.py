@@ -132,7 +132,7 @@ GUIDE = {
     ),
     "kayıt": (
         "",
-        "Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç.",
+        "Uygulamaya katıl ile kuralları kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Oyunlar, doğum tarihi ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç.",
     ),
     "kayıtlar": (
         "",

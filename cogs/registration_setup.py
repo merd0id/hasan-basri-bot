@@ -6,8 +6,8 @@ import re
 import discord
 
 from cogs.hub import View, module
-from cogs.registration import publish_panel
-from core.audit import audit_event
+from cogs.registration import DEFAULT_DM, Form, publish_panel
+from core.audit import audit_event, destination, usable
 from core.permissions import access, safe_role
 from core.presentation import heading
 from database.store import Denied
@@ -186,6 +186,33 @@ async def apply(bot, g, roles, channels, category, auto):
             private_channel(bot, g, key)
 
 
+class WelcomeDM(Form, title="Üyelik onayı · Özel mesaj"):
+    def __init__(self, i):
+        super().__init__(timeout=300)
+        self.gid = i.guild_id
+        self.body = discord.ui.TextInput(
+            style=discord.TextStyle.paragraph,
+            max_length=1000,
+            required=False,
+            default=i.client.store.get(self.gid, "approval_dm") or DEFAULT_DM,
+        )
+        self.add_item(
+            discord.ui.Label(
+                text="Karşılama metni · {üye} ve {sunucu}",
+                description="Boş bırakırsan varsayılan metin kullanılır. Onay başlığı ve /yardım sabittir.",
+                component=self.body,
+            )
+        )
+
+    async def on_submit(self, i):
+        access(i, True)
+        module(i, "registration")
+        if i.guild_id != self.gid:
+            raise Denied("Sunucu değişti.")
+        i.client.store.put(self.gid, "approval_dm", self.body.value.strip() or None)
+        await i.response.send_message("Onay mesajı kaydedildi.", ephemeral=True)
+
+
 class SetupWizard(View):
     def __init__(self, i):
         super().__init__(timeout=180)
@@ -199,6 +226,8 @@ class SetupWizard(View):
             != "0"
         )
         self.gid = g.id
+        if bot.store.get(g.id, "arrival_cards"):
+            self.cards.label = "Giriş-çıkış logunu kapat"
         self.card = discord.Embed(title="📝 Kayıt merkezi · Kurulum denetimi", color=0x7866ED)
         self.card.description = (
             "Henüz değişiklik yapılmadı. Eksikler oluşturulur, mevcut kanallar taşınmaz."
@@ -227,6 +256,15 @@ class SetupWizard(View):
                 status, "➕"
             )
             lines.append(f"{flag} {ch.mention if ch else name} · {status}")
+        if (
+            roles[1]
+            and channels[1]
+            and not roles[1].mentionable
+            and not channels[1].permissions_for(g.me).mention_everyone
+        ):
+            lines.append(
+                "⚠️ Kayıt Yetkilisi etiketi bildirim göndermeyebilir. Botun kayıt-işlemleri kanalındaki rol etiketleme iznini kontrol et."
+            )
         if not all(channels):
             lines.append("Kategori · " + (category.name if category else "＋ Kayıt oluştur"))
         self.card.add_field(name="📋 Kayıt kanalları", value="\n".join(lines), inline=False)
@@ -261,6 +299,62 @@ class SetupWizard(View):
         access(i, True)
         module(i, "registration")
         return i.guild_id == self.gid
+
+    @discord.ui.button(label="Onay DM’si", emoji="✉️", row=1)
+    async def edit_dm(self, i, button):
+        await i.response.send_modal(WelcomeDM(i))
+
+    @discord.ui.button(label="Giriş-çıkış logunu aç", emoji="📸", row=1)
+    async def cards(self, i, button):
+        await i.response.defer()
+        g = i.guild
+        bot = i.client
+        async with bot.get_cog("Registration").registry.locks[g.id, 0]:
+            access(i, True)
+            if bot.store.get(g.id, "arrival_cards"):
+                bot.store.put(g.id, "arrival_cards", None)
+                text = "Kartlar kapatıldı. Mevcut kanal ve kayıtlar korunuyor."
+                button.label = "Giriş-çıkış logunu aç"
+            else:
+                name = "giriş-çıkış-log"
+                channels = [ch for ch in g.text_channels if ch.name == name]
+                if len(channels) > 1:
+                    raise Denied("Aynı isimde birden fazla giriş-çıkış-log kanalı var.")
+                if channels:
+                    channel = channels[0]
+                else:
+                    source, _ = destination(bot, g, "member")
+                    overwrites = (
+                        source.overwrites
+                        if source
+                        else {
+                            g.default_role: discord.PermissionOverwrite(view_channel=False),
+                            g.me: discord.PermissionOverwrite(
+                                view_channel=True,
+                                send_messages=True,
+                                attach_files=True,
+                                embed_links=True,
+                            ),
+                        }
+                    )
+                    channel = await g.create_text_channel(
+                        name,
+                        category=source.category if source else None,
+                        overwrites=overwrites,
+                        reason=REASON,
+                    )
+                if (
+                    not usable(channel, g, bot.store)
+                    or not channel.permissions_for(g.me).attach_files
+                ):
+                    raise Denied(
+                        "Kanalı yetkililere özel yap ve bota mesaj, bağlantı ve dosya gönderme izinlerini ver."
+                    )
+                bot.store.put(g.id, "arrival_cards", channel.id)
+                button.label = "Giriş-çıkış logunu kapat"
+                text = f"Kartlar {channel.mention} kanalına gönderilecek."
+            await i.followup.send(text, ephemeral=True)
+            await i.edit_original_response(view=self)
 
     @discord.ui.button(emoji="🏷️", label="Otomatik rol")
     async def toggle(self, i, button):

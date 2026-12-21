@@ -498,7 +498,7 @@ Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
 
 `/kayıt`
 
-Oyun adı ve kural onayı zorunlu. Oyunlar, platformlar ve isim rengi isteğe bağlı. Onaydan sonra /renk ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
+Uygulamaya katıl ile kuralları kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Oyunlar, doğum tarihi ve renk isteğe bağlı. Onaydan sonra /renk ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
 
 #### /kayıtlar
 

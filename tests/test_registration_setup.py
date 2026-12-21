@@ -16,6 +16,7 @@ from database.store import Denied, Store
 class Role:
     __class__ = discord.Role
     managed = False
+    mentionable = False
     tags = None
 
     def __init__(self, id, name):

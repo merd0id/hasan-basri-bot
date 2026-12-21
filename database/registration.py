@@ -19,6 +19,10 @@ class Application:
     reason: str
     message: int | None
     resolved: int | None
+    age: int | None = None
+    gender: str = ""
+    birthday: str = ""
+    favorite: str = ""
 
 
 class Applications:
@@ -32,6 +36,12 @@ class Applications:
         CREATE UNIQUE INDEX IF NOT EXISTS active_request ON applications(guild,user) WHERE state='pending';
         CREATE INDEX IF NOT EXISTS request_lookup ON applications(guild,user,id);
         """)
+
+        columns = {r[1] for r in self.db.execute("PRAGMA table_info(applications)")}
+        for key in ("age", "gender", "birthday", "favorite"):
+            if key not in columns:
+                kind = "INTEGER" if key == "age" else "TEXT DEFAULT ''"
+                self.db.execute(f"ALTER TABLE applications ADD COLUMN {key} {kind}")
 
     def latest(self, guild, user):
         """Üyenin son başvurusunu getir."""
@@ -50,7 +60,7 @@ class Applications:
             raise Denied("Bu başvuru sonuçlandı veya geri çekildi. Listeyi yenile.")
         return Application(*row)
 
-    def submit(self, guild, user, alias, games):
+    def submit(self, guild, user, alias, games, *, age=None, gender="", birthday="", favorite=""):
         """Yeni başvuruyu kaydet."""
         now = int(time.time())
         with self.db:
@@ -61,9 +71,9 @@ class Applications:
             if last and last.state in ("cancelled", "rejected") and now - last.resolved < 300:
                 raise Denied(f"<t:{last.resolved + 300}:R> tekrar başvurabilirsin.")
             number = self.db.execute(
-                """INSERT INTO applications(guild,user,alias,games,created,state)
-            VALUES(?,?,?,?,?,'pending')""",
-                (guild, user, alias, games, now),
+                """INSERT INTO applications(guild,user,alias,games,created,state,age,gender,birthday,favorite)
+            VALUES(?,?,?,?,?,'pending',?,?,?,?)""",
+                (guild, user, alias, games, now, age, gender, birthday, favorite),
             ).lastrowid
         return self.open(guild, number)
 
@@ -90,7 +100,7 @@ class Applications:
             raise ValueError(state)
         with self.db:
             changed = self.db.execute(
-                """UPDATE applications SET state=?,reviewer=?,reason=?,resolved=?,alias='',games=''
+                """UPDATE applications SET state=?,reviewer=?,reason=?,resolved=?,alias='',games='',age=NULL,gender='',birthday='',favorite=''
             WHERE guild=? AND id=? AND user=? AND state='pending'""",
                 (state, actor, reason, int(time.time()), request.guild, request.id, request.user),
             ).rowcount
