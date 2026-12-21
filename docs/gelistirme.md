@@ -63,7 +63,7 @@ Rozet hesaplama her profil açılışında çalışabilir. Burada ödeme yapma. 
 
 ## 5. Kart ve panel tasarımını değiştir
 
-Discord komutlarının simge ve şerit renkleri `core/presentation.py` içindedir. Pillow kartlarında `services/cards.py` dosyasını aç. `render` için genişlik 960, normal yükseklik 540, yıllık yükseklik 1280 pikseldir. `profile_card` ayrı bir çizim kullanır. XP çubuğu x=72 ile 888 arasında, dolgu 20 piksel yüksekliğindedir. Çubuğu taşırken arka planı, dolgu boyunu ve yapıştırma konumunu birlikte değiştir.
+Discord komutlarının simge ve şerit renkleri `core/presentation.py` içindedir. Pillow kartlarında `services/cards.py` dosyasını aç. Seviye, sıralama, seviye atlama ve katılım kartları `services/social_cards.py` içindedir. Şekiller `Canvas` ile iki kat büyük çizilip küçültülür. `render` yalnızca 960 x 1280 piksellik yıl özetini çizer. `profile_card` ayrı bir çizim kullanır. XP çubuğu x=72 ile 888 arasında, dolgu 20 piksel yüksekliğindedir. Çubuğu taşırken arka planı, dolgu boyunu ve yapıştırma konumunu birlikte değiştir.
 
 `cogs/profile.py` sekme seçimini yönetir. Uzun Türkçe ad, sıfır XP, seviye eşiğine bir puan kalması ve yeni seviyeye geçişi dene. Kart üretimi başarısız olduğunda metin yanıtını da kontrol et.
 

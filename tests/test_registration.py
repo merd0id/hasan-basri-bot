@@ -317,11 +317,11 @@ def test_registration_preview_and_staff_ping(store):
 def test_arrival_graphics():
     from PIL import Image
 
-    from services.arrival_cards import arrival_png
+    from services.social_cards import arrival_png
 
     for leaving in (True, False):
         with Image.open(arrival_png("Şule", "İstanbul", 23, None, leaving)) as image:
-            assert image.size == (900, 280)
+            assert image.size == (934, 400)
 
 
 def test_closed_dms_keep_approval(store):

@@ -60,19 +60,19 @@ def test_profile_photo_cache(monkeypatch):
     import asyncio
     from unittest.mock import AsyncMock, Mock
 
-    from cogs import community
+    from services import avatars
 
     async def run():
-        monkeypatch.setattr(community, "_photos", {})
+        monkeypatch.setattr(avatars, "_photos", {})
         avatar = Mock()
         asset = avatar.with_size.return_value.with_format.return_value
         asset.url = "image1"
         asset.read = AsyncMock(return_value=b"one")
         for _ in range(2):
-            assert await community.profile_photo(avatar) == b"one"
+            assert await avatars.profile_photo(avatar) == b"one"
         asset.read.assert_awaited_once()
         asset.url = "image2"
         asset.read.return_value = b"two"
-        assert await community.profile_photo(avatar) == b"two"
+        assert await avatars.profile_photo(avatar) == b"two"
 
     asyncio.run(run())

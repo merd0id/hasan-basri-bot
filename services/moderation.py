@@ -7,7 +7,7 @@ import discord
 from core.audit import audit_event, profile
 from core.audit_details import clean
 from core.permissions import access, check_target, safe_role
-from core.presentation import command_card
+from core.presentation import action_card, warning_card
 from core.ui import confirm, target_label
 from database.store import Denied
 
@@ -65,6 +65,8 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
             or target.get_role(role.id)
         ):
             raise Denied("Rol sırası değişmiş veya üye zaten onaylı.")
+    plain_reason = reason
+    ends = None
     if minutes:
         reason = f"{minutes} dk • {reason}"
     case = interaction.client.store.reserve(
@@ -133,13 +135,14 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
                 (guild.id, target.id, int(rid)),
             )
         store.put(guild.id, key, None)
-    result = f"#{case} • {ACTION_LABELS[action]} • {target.mention} • {reason}"
+    notes = []
     if action == "warn":
         try:
-            await target.send(f"{guild.name} sunucusunda uyarı aldın. #{case} • {reason}")
+            await target.send(embed=warning_card(guild, case, plain_reason))
         except discord.HTTPException:
-            result += " (Uyarı kaydedildi, özel mesaj iletilemedi.)"
-    result += marker
+            notes.append("Uyarı kaydedildi, özel mesaj iletilemedi.")
+    if marker:
+        notes.append(marker.strip(" ·"))
     details = [("Karantina", marker.strip(" ·"))] if marker else []
     if action in {"ban", "kick", "timeout", "warn"}:
         issued, received = interaction.client.store.db.execute(
@@ -188,5 +191,14 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
         ),
     )
     await interaction.followup.send(
-        embed=command_card(interaction, "İşlem tamamlandı", result), ephemeral=True
+        embed=action_card(
+            target,
+            interaction.user.id,
+            action,
+            case,
+            plain_reason,
+            ends=ends,
+            notes=notes,
+        ),
+        ephemeral=True,
     )
