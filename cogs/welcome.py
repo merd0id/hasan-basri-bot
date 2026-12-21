@@ -106,6 +106,13 @@ class Welcome(commands.Cog):
         self.store.put(g.id, "join_role", rol.id if rol else None)
         await reply(i, "Otomatik rol", rol.mention if rol else "Kapatıldı.")
 
+    @commands.Cog.listener()
+    async def on_member_join(self, member):
+        """Discord yeni üye olayını karşılama akışına yönlendir."""
+        if member.guild.id not in self.bot.allowed:
+            return
+        await self.welcome_member(member)
+
     async def welcome_member(self, member):
         """Yeni üyeyi karşılama akışına al."""
         g = member.guild
