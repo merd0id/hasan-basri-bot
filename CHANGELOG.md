@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## Yayımlanmadı
+
+- Karşılama mesajı ve katılım DM’si artık her yeni üyeye bir kez gönderilir.
+- `{davet_eden}` ve `{davet_sayısı}` veda mesajında da çalışır. Karşılama, davet kaydı tamamlanmadan gönderilmez.
+
 ## 11.0.0
 
 - Karşılama, veda, katılım ve onay DM’leri ile sunucu tanıtımı Discord’dan ve kurucu panelinden ayrı ayrı yönetilebilir.
