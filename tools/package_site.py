@@ -30,6 +30,8 @@ def main():
     html = html.replace('href="https://github.com', 'target="_top" href="https://github.com')
     for asset in ("mascot.png", "site.css", "site.js"):
         html = html.replace('"/' + asset + '"', '"' + asset + '"')
+    for asset in ("site.css", "site.js"):
+        html = html.replace(f'"{asset}"', f'"{asset}?v=1.3.0"')
     # WordPress çerezleri ve oturumları bu sayfanın kapsamı dışında.
     html = html.replace(
         "Giriş için gerekli çerezler dışında takip çerezi kullanılmaz.",
@@ -53,6 +55,7 @@ def main():
             "profile-current.gif",
             "basri-coin.png",
             "palette.png",
+            "command-panel.png",
             "webhook-security.png",
         )
     ] + [ROOT / "services/assets" / name for name in ("coin-Y.gif", "die-1.gif")]:

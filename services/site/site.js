@@ -1,4 +1,6 @@
 "use strict";
+// shortcuts:start
+const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "enler": [], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": []};
 // catalog:start
 const guide = [
   [
@@ -1937,12 +1939,17 @@ for(const tab of tabs){
     }
   });
 }
+const shortOnly=document.querySelector("#shortOnly");
 function lookup(){
-  const q=normalize(input.value);
+  const raw=input.value.trim();
+  const text=raw.startsWith("!");
+  const token=normalize(raw.replace(/^!\.?/,"").split(/\s+/)[0]);
+  const target=text?Object.keys(aliases).find(n=>normalize(n)===token||aliases[n].some(a=>normalize(a)===token)):null;
+  const q=normalize(target||raw);
   results.replaceChildren();
   results.scrollTop=0;
   const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
-  const matches=guide.filter(entry=>!topicFilter.value||entry[1]===topicFilter.value).filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
+  const matches=guide.filter(([name])=>(!text&&!shortOnly.checked)||Object.hasOwn(aliases,name)).filter(entry=>!target||target===entry[0]).filter(entry=>!topicFilter.value||entry[1]===topicFilter.value).filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
   matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
   results.textContent=matches.length?matches.length+" komut bulundu. Kullanım için birini aç.":"Komut bulunamadı. Örneğin renk veya ses yaz.";
   for(const [name,topic,desc,args,tip,options] of matches){
@@ -1950,6 +1957,13 @@ function lookup(){
     for(const [tag,value] of [["summary","/"+name+" · "+topic],["p",desc],["code",("/"+name+" "+args).trim()],["p","💡 "+tip]]){
       const node=document.createElement(tag);node.textContent=value;item.append(node);
     }
+    if(Object.hasOwn(aliases,name)){
+      const row=document.createElement("p");
+      row.className="aliases";
+      row.textContent="Varsayılan kısayollar · "+["!"+name,"!."+name,...aliases[name].map(a=>"!"+a)].join("  ·  ");
+      item.append(row);
+    }
+    if(target)item.open=true;
     for(const [label,hint,values] of options){
       const field=document.createElement("div");
       field.className="argument";
@@ -1963,11 +1977,16 @@ function lookup(){
     results.append(item);
   }
 }
+shortOnly.addEventListener("change",lookup);
+document.querySelector("#seeShort").addEventListener("click",()=>{
+  shortOnly.checked=true;input.value="";topicFilter.value="";lookup();
+});
 input.addEventListener("input",()=>lookup());
 const allCommands=document.querySelector("#all");
 topicFilter.addEventListener("change",lookup);
 allCommands.textContent="Tümünü göster ("+guide.length+")";
 allCommands.addEventListener("click",()=>{
+  shortOnly.checked=false;
   input.value="";
   topicFilter.value="";
   lookup();
@@ -1976,6 +1995,7 @@ lookup();
 for(const link of document.querySelectorAll("[data-command]")){
   link.addEventListener("click",()=>{
     topicFilter.value="";
+    shortOnly.checked=false;
     input.value="/"+link.dataset.command;
     lookup();
     if(results.firstElementChild)results.firstElementChild.open=true;

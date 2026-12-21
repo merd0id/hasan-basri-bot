@@ -17,13 +17,22 @@
 <main>
 <p hidden id="notice" role="status"></p>
 <section class="hero">
-<div class="copy"><p class="kicker"><b>∮</b> OTTOMAN HERDAİM &nbsp; / &nbsp; DISCORD BOTU</p>
+<div class="copy"><p class="kicker"><b>∮</b> OTTOMAN HERDAİM &nbsp; / &nbsp; DISCORD BOTU &nbsp; / &nbsp; v10.2.0</p>
 <h1>Takım hazır mı?<br><em>Basri hazır.</em></h1>
 <p class="lead">Ekibini bul, kendi ses odanı aç, sohbet ettikçe seviye atla. Hasan Basri, Ottoman Herdaim’de sana eşlik eder.</p>
 <div class="actions"><a class="cta" href="#kesfet">Komutları keşfet <span>↓</span></a><a class="source" href="https://github.com/merd0id/hasan-basri-bot">GitHub ↗</a></div></div>
 <div class="portrait"><div class="ring"><img src="/mascot.png" alt="Hasan Basri maskotu" width="420" height="420" fetchpriority="high"></div>
 <span class="badge b1">✦ &nbsp; +10 XP</span><span class="badge b2"><b>₿</b> Basri Coin</span></div></section>
-<section id="galeri"><p class="kicker">SİSTEMLER</p><h2>Hasan Basri nasıl çalışır?</h2><div class="tabs" role="group" aria-label="Sistem seç"><button aria-pressed="true" aria-controls="demo0">Profil</button><button aria-pressed="false" aria-controls="demo1">Renkler</button><button aria-pressed="false" aria-controls="demo2">Ekonomi</button><button aria-pressed="false" aria-controls="demo3">Yazı tura</button><button aria-pressed="false" aria-controls="demo4">Zar</button><button aria-pressed="false" aria-controls="demo5">Yönetim</button><button aria-pressed="false" aria-controls="demo6">Mobil</button><button aria-pressed="false" aria-controls="demo7">Güvenlik</button></div>
+<section class="quickstart" aria-labelledby="quicktitle">
+<div><p class="kicker">100 SLASH KOMUTU &nbsp; / &nbsp; 23 METİN KOMUTU</p>
+<h2 id="quicktitle">Bir ünlemle başla.</h2>
+<p>Metin komutları açıksa <code>!</code> ile yardım menüsüne ulaş. Kısayolu kanaldakiler görür, kişisel sonucu sadece sen açabilirsin. <code>!ping</code> gecikmeyi kanala yazar.</p>
+<a class="source" href="#kesfet" id="seeShort">23 metin komutunu incele ↓</a></div>
+<div class="examples"><p class="kicker">VARSAYILAN KISAYOLLAR</p>
+<a href="#kesfet" data-command="bakiye"><code>!b</code> Cüzdanım <span>↗</span></a>
+<a href="#kesfet" data-command="sıralama"><code>!top</code> Sıralama <span>↗</span></a>
+<a href="#kesfet" data-command="casino"><code>!.yardim casino</code> Casino rehberi <span>↗</span></a></div></section>
+<section id="galeri"><p class="kicker">SİSTEMLER</p><h2>Hasan Basri nasıl çalışır?</h2><div class="tabs" role="group" aria-label="Sistem seç"><button aria-pressed="true" aria-controls="demo0">Profil</button><button aria-pressed="false" aria-controls="demo1">Renkler</button><button aria-pressed="false" aria-controls="demo2">Ekonomi</button><button aria-pressed="false" aria-controls="demo3">Yazı tura</button><button aria-pressed="false" aria-controls="demo4">Zar</button><button aria-pressed="false" aria-controls="demo5">Yönetim</button><button aria-pressed="false" aria-controls="demo6">Mobil</button><button aria-pressed="false" aria-controls="demo7">Güvenlik</button><button aria-pressed="false" aria-controls="demo8">Komut yönetimi</button></div>
 <article id="demo0" class="demo">
 <a class="preview" href="gallery/profile-current.gif" target="_blank" rel="noopener"><img loading="lazy" src="gallery/profile-current.gif" alt="Seviye ve üye kartı"><span>Orijinal boyutta aç ↗</span></a>
 <div><p class="kicker">01 &nbsp; / &nbsp; Profil</p><h3>Seviye ve üye kartı</h3><p>Sohbet ve ses etkinliğinin seviyene nasıl yansıdığını takip et.</p><ol><li>Üye bilgilerini aç. Başka bir üyeyi incelemek için adını seç.</li><li>XP çubuğundan sonraki seviyeye kalan puanı kontrol et.</li><li>Sıralamayı açıp sunucudaki yerini gör.</li></ol><a href="#kesfet" data-command="kullanıcıbilgi">/kullanıcıbilgi</a><a href="#kesfet" data-command="seviye">/seviye</a><a href="#kesfet" data-command="sıralama">/sıralama</a></div></article>
@@ -48,9 +57,15 @@
 <article id="demo7" class="demo" hidden>
 <a class="preview" href="gallery/webhook-security.png" target="_blank" rel="noopener"><img loading="lazy" src="gallery/webhook-security.png" alt="Güvenlik bildirimleri"><span>Orijinal boyutta aç ↗</span></a>
 <div><p class="kicker">08 &nbsp; / &nbsp; Güvenlik</p><h3>Güvenlik bildirimleri</h3><p>Sunucu yönetimi için güvenlik uyarılarını ayrı bir kanalda takip et.</p><ol><li>Yetkili hesabınla koruma ayarlarını kontrol et.</li><li>Filtreleri sunucunun kurallarına göre düzenle.</li><li>Bildirim kanalının yalnızca yetkili rollere açık olduğunu doğrula.</li></ol><a href="#kesfet" data-command="güvenlik">/güvenlik</a><a href="#kesfet" data-command="filtre">/filtre</a><a href="#kesfet" data-command="korumaayar">/korumaayar</a></div></article>
+<article id="demo8" class="demo" hidden>
+<a class="preview" href="gallery/command-panel.png" target="_blank" rel="noopener"><img loading="lazy" src="gallery/command-panel.png" alt="Örnek verilerle komut yönetimi ve kanal ayarları"><span>Orijinal boyutta aç ↗</span></a>
+<div><p class="kicker">09 &nbsp; / &nbsp; KURUCU PANELİ</p><h3>Komutların çalışacağı kanalları seç</h3>
+<p>Metin komutları başlangıçta kapalıdır. Sunucu sahibi her komut için dört kısayol belirleyebilir.</p>
+<ol><li>Discord’da <code>/webpanel</code> ile giriş yap.</li><li>Komut yönetiminde kanalları seç ve metin komutlarını etkinleştir.</li><li>Bekleme süresini ve kart ömrünü ayarlayıp kaydet.</li></ol></div></article>
 </section>
 <section id="kesfet"><div class="sectiontop"><div><p class="kicker">KOMUT REHBERİ</p><h2>Komutlar ve seçenekler</h2></div><p>Discord’da <code>/</code> yazıp Hasan Basri’yi seç.</p></div>
-<div class="filters"><label class="lookup">Tüm komutlarda ara<input type="search" id="lookup" maxlength="70" placeholder="Örneğin renk, /rol veya özel oda" autocomplete="off"></label>
+<label class="shortOnly"><input type="checkbox" id="shortOnly"> Yalnızca metin komutu olanları göster</label>
+<div class="filters"><label class="lookup">Tüm komutlarda ara<input type="search" id="lookup" maxlength="70" placeholder="Örneğin !b, /renk veya özel oda" autocomplete="off"></label>
 <label class="lookup">Kategori<select id="topic"><option value="">Tüm kategoriler</option></select></label>
 <button id="all">Tüm komutlar</button></div><div id="results" aria-live="polite"></div>
 <noscript>Discord'da /yardım komutuyla tüm komutları listeleyebilirsin.</noscript>
@@ -63,6 +78,8 @@
 <a href="https://github.com/merd0id/hasan-basri-bot/blob/main/docs/mimari.md"><strong>Mimari ↗</strong>Kod yapısı ve modüller</a>
 </div></section>
 <section id="sss"><h2>Sık sorulanlar</h2>
+<details><summary>Ünlemle yazdığım komut neden çalışmıyor?</summary><p>Kurucu metin komutlarını açmalı ve bu kanala izin vermeli. Ön ekler sunucuya göre değişebilir. Geçerli kısayolları <code>/yardım</code> içindeki komut ayrıntılarında bulabilirsin.</p></details>
+<details><summary>Otomasyonlar nasıl çalışır?</summary><p>Kurucu hesap yaşı, ses odasındaki kişi sayısı, yanıtsız destek talepleri, toplu silme ve yasaklama için eşikler belirler. Kuralı etkinleştirmeden önce örnek bir değerle sonucunu görebilir.</p></details>
 <details><summary>İsim rengimi nasıl değiştiririm?</summary><p>Başvuruda renk seçebilirsin. Üyeliğin onaylandıktan sonra <code>/renk</code> ile paletten seçim yap veya varsayılana dön.</p></details>
 <details><summary>Giriş yapmak zorunda mıyım?</summary><p>Komutlar Discord’da çalışır. Web girişi sunucu sahibinin yönetim paneli içindir. Discord’dan yalnızca hesap kimliğini doğrulama izni isteriz.</p></details>
 <details><summary>Kendi sunucumda kullanabilir miyim?</summary><p>Bu kurulum Ottoman Herdaim’e özel. Açık kaynak kodunu <a href="https://github.com/merd0id/hasan-basri-bot">GitHub’dan</a> alıp kendi botunu kurabilirsin.</p></details>

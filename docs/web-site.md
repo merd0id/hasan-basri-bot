@@ -37,6 +37,8 @@ Aşağıdaki iki yöntemden birini kullan. Mevcut WordPress kurulumunu korumak i
 
 ### WordPress ve Elementor
 
+Eklenti **1.3.0**, Hasan Basri **v10.2.0** tanıtımını içerir. Eski sürüm kuruluysa yeni ZIP’i yükleyip mevcut eklentiyi yüklenenle değiştir. Sayfadaki `[hasan_basri]` kısa kodunu koru. Önbellek kullanıyorsan güncellemeden sonra sayfa önbelleğini temizle.
+
 1. [Eklenti ZIP dosyasını](downloads/hasan-basri-wordpress.zip) açmadan WordPress yönetiminde Eklentiler → Yeni eklenti ekle → Eklenti yükle ile kur ve etkinleştir.
 2. Sayfalar → Yeni sayfa ile Hasan Basri sayfasını oluştur. Kalıcı bağlantı kısa adını `hasan-basri` yap.
 3. Elementor ile düzenle. Sayfa düzeni olarak Elementor Canvas seç. Tam genişlikte bir kapsayıcı ekle. İç boşlukları ve dış kenar boşluklarını sıfırla.

@@ -7,6 +7,7 @@ from pathlib import Path
 from core.bot import create_bot
 from core.help_content import GUIDE, TOPICS
 from core.help_panel import option_lines, summary
+from core.shortcuts import COMMANDS, DEFAULTS
 from database.store import Store
 from services.cards import profile_card, wallet_card
 
@@ -33,6 +34,9 @@ async def main():
     source = script.read_text(encoding="utf8")
     start, end = source.split("// catalog:start")[0], source.split("// catalog:end")[1]
     data = json.dumps(entries, ensure_ascii=False, indent=2)
+    aliases = json.dumps({n: DEFAULTS.get(n, "").split() for n in COMMANDS}, ensure_ascii=False)
+    start = start.split("// shortcuts:start")[0]
+    start += f"// shortcuts:start\nconst aliases = {aliases};\n"
     script.write_text(
         start + "// catalog:start\nconst guide = " + data + ";\n// catalog:end" + end,
         encoding="utf8",

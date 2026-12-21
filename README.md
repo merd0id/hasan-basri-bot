@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot</h1>
+<h1 align="center">Hasan Basri Bot · v10.2.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 100 komut · 25 yardım konusu · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 100 slash komutu · 23 metin komutu · 25 yardım konusu · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
@@ -28,6 +28,34 @@
   <a href="docs/yayin.md">Linux VPS</a> ·
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
+
+## Discord’da ilk komutunu dene
+
+`/yardım` ile rolüne ve kanalına uygun komutları bul. Kurucu metin komutlarını açtıysa aynı kanalda `!` yazarak da rehbere ulaşabilirsin.
+
+| Ne yapmak istiyorsun? | Slash komutu | Varsayılan metin kısayolu |
+| --- | --- | --- |
+| Bağlantı gecikmesini ölç | `/ping` | `!ping` |
+| Bir üyenin profiline bak | `/kullanıcıbilgi` | `!bilgi @Deniz` |
+| Cüzdanını aç | `/bakiye` | `!b` |
+| Sunucu sıralamasını gör | `/sıralama` | `!top` |
+| Casino kullanımını öğren | `/yardım` → Ara | `!.yardim casino` |
+
+**Gizlilik.** Metin komutu ve açma düğmesi kanalda görünür. Düğmeyi yalnızca isteği gönderen üye kullanabilir. Sonuç o üyeye özel açılır. `!ping` gecikmeyi doğrudan kanala yazar.
+
+### Kurucu için komut yönetimi
+
+Metin komutları ilk kurulumda kapalıdır. Mesaj içeriği erişimini ve `ENABLE_EVENTS=1` ayarını doğrula. `/webpanel` → **Komut yönetimi** ekranında kanalları seç, **Etkin** kutusunu işaretle ve kaydet. Varsayılan ön ekler `!` ve `!.`, kişi başına bekleme 3 saniye, açma kartının ömrü 60 saniyedir. Kısayolları komut bazında değiştirebilirsin.
+
+![Örnek verilerle komut yönetimi, ön ekler ve kullanım sayaçları](docs/assets/command-panel.png)
+
+**Otomasyonlar** bölümünde hesap yaşı, ses odası doluluğu, ilk destek yanıtı, toplu silme ve yasaklama kurallarını örnek değerlerle dene. **Notlarım** bölümünde son beş metin sürümünü inceleyip eski bir sürümü taslağa alabilirsin.
+
+### WordPress ve Elementor
+
+[WordPress eklentisini indir](https://github.com/merd0id/hasan-basri-bot/raw/refs/heads/main/docs/downloads/hasan-basri-wordpress.zip) · [Kurulum rehberi](docs/web-site.md)
+
+ZIP’i açmadan WordPress’e yükle, etkinleştir ve tam genişlikte bir sayfanın kısa kod bloğuna `[hasan_basri]` ekle. Tanıtım sayfası komut rehberini ve görselleri kendi dosyalarından yükler. Discord girişi botun harici paneline yönlendirir.
 
 ## Sistemleri keşfet
 
@@ -102,7 +130,7 @@ Yerel panel ayrı çalışır. İsteğe bağlı salt okunur erişim etkinleştir
 
 ### Teknik mimari
 
-Discord Gateway olaylarını ve slash komutlarını **discord.py** işler. Komutlar `cogs/`, iş kuralları `services/`, yetki ve bağlantı yönetimi `core/` altında bulunur. Sunucu ayarları, üyelik kayıtları ve ekonomi hareketleri **SQLite** üzerinde saklanır. **aiohttp** web panelini sunar, **Pillow** profil kartlarını üretir.
+Discord Gateway olaylarını, metin kısayollarını ve slash komutlarını **discord.py** işler. Komutlar `cogs/`, iş kuralları `services/`, yetki ve bağlantı yönetimi `core/` altında bulunur. Sunucu ayarları, üyelik kayıtları ve ekonomi hareketleri **SQLite** üzerinde saklanır. **aiohttp** web panelini sunar, **Pillow** profil kartlarını üretir.
 
 [Mimari şema](docs/mimari.md) · [Veri modeli](docs/veri.md) · [Geliştirici rehberi](docs/gelistirme.md) · [Katkıda bulun](CONTRIBUTING.md)
 
@@ -156,8 +184,6 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 `/bakiye` kişisel kartını ve günlük ödül durumunu gösterir. Ödül hazırsa `/günlük` ile 50 Basri Coin alabilirsin. Bekleme süresinde kartta geri sayım ve yerel saat görünür. Aşağıdaki tutar ve oyun istatistikleri örnektir.
 
 <img src="docs/assets/basri-coin.png" width="560" alt="Basri Coin cüzdanı. 12.450 Basri Coin, 126 oyun, 79 galibiyet ve yüzde 63 kazanma oranı.">
-
-[v10.2.0 özellikleri ve panel kılavuzu](CHANGELOG.md)
 
 `/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
 
