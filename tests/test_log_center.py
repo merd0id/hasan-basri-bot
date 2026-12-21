@@ -264,3 +264,49 @@ def test_unavailable_media_keeps_message(env):
         assert "Eksik önizleme" in str(card) and "merhaba" in str(card)
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_single_delete_card(env, monkeypatch, reverse):
+    from cogs.safety import Safety
+
+    monkeypatch.setattr("services.delete_match.WINDOW", 0)
+    bot, guild, target, msg, _path = env
+    payload = Obj(guild_id=1, channel_id=30, message_id=55, cached_message=msg)
+    entry = Obj(
+        guild=guild,
+        action=Obj(name="message_delete"),
+        user_id=93,
+        target=msg.author,
+        extra=Obj(count=1, channel=msg.channel),
+    )
+
+    async def run():
+        events = [
+            Guard(bot).on_raw_message_delete(payload),
+            Safety.on_audit_log_entry_create(Obj(bot=bot), entry),
+        ]
+        await asyncio.gather(*(events[::-1] if reverse else events))
+        target.send.assert_awaited_once()
+        card = str(target.send.await_args.kwargs["embed"].to_dict())
+        assert all(s in card for s in ("merhaba", "<@42>", "<@93>", "olası eşleşme", "<#30>"))
+
+    asyncio.run(run())
+
+
+def test_ambiguous_deletion(monkeypatch):
+    from services.delete_match import match
+
+    monkeypatch.setattr("services.delete_match.WINDOW", 0)
+    bot = Obj()
+    entry = Obj(user_id=93, extra=Obj(count=1))
+
+    async def run():
+        assert (
+            await asyncio.gather(
+                match(bot, 1, 30, 42), match(bot, 1, 30, 42), match(bot, 1, 30, 42, audit=entry)
+            )
+            == [None] * 3
+        )
+
+    asyncio.run(run())

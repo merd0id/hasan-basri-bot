@@ -18,6 +18,7 @@ from core.permissions import access
 from core.screens import INFO, personal
 from core.ui import reply
 from database.store import Denied
+from services import delete_match
 from services.arrival_cards import post_arrival
 from services.member_log import member_report
 
@@ -229,13 +230,17 @@ class Safety(commands.Cog):
         if entry.action.name in ("member_move", "member_disconnect"):
             await self.voice_audit(entry)
             return
-        # Discord silme kayıtlarını gruplayabilir. Tek bir mesajla eşleştirme.
         if entry.action.name in ("message_delete", "message_bulk_delete"):
             bulk = entry.action.name == "message_bulk_delete"
             channel = entry.target if bulk else getattr(entry.extra, "channel", None)
             fields = []
             if not bulk:
-                fields.append(("Mesaj yazarı", profile(getattr(entry.target, "id", None))))
+                author = getattr(entry.target, "id", None)
+                if await delete_match.match(
+                    self.bot, g.id, getattr(channel, "id", None), author, audit=entry
+                ):
+                    return
+                fields.append(("Mesaj yazarı", profile(author)))
             if channel:
                 fields.append(("Kanal", f"<#{channel.id}>"))
             fields.append(("Mesaj sayısı", getattr(entry.extra, "count", "—")))

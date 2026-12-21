@@ -20,7 +20,7 @@ from core import log_cache
 from core.audit import audit_event, profile
 from core.ui import reply
 from database.store import Denied
-from services import message_media, voice_log
+from services import delete_match, message_media, voice_log
 
 
 def excerpts(bot, guild, cached, new=None, channel_id=None):
@@ -57,7 +57,7 @@ def excerpts(bot, guild, cached, new=None, channel_id=None):
     return tuple((key, log_cache.masked(value) or "Metin yok") for key, value in rows)
 
 
-def message_details(bot, guild, payload, author_id, new=None, cached=None):
+def message_details(bot, guild, payload, author_id, new=None, cached=None, moderator=None):
     """Metni öne çıkar. Silme olayında yazarı silen kişi olarak gösterme."""
     cached = cached or getattr(payload, "cached_message", None)
     mid, cid = payload.message_id, payload.channel_id
@@ -86,7 +86,12 @@ def message_details(bot, guild, payload, author_id, new=None, cached=None):
             f"📎 Ekler · {len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else "")
         )
     if new is None:
-        info.append("🔎 Silen kişi için varsa ayrı denetim kaydına bak.")
+        info.insert(
+            1,
+            f"🛡️ **Silen yetkili** · {profile(moderator)} (olası eşleşme)"
+            if moderator
+            else "🔎 **Silen kişi** · Belirlenemedi",
+        )
     link = f"https://discord.com/channels/{guild.id}/{cid}"
     jump = f"[Kanala git]({link})" if new is None else f"[Mesaja git]({link}/{mid})"
     return (
@@ -431,6 +436,9 @@ class Guard(commands.Cog):
             ):
                 return
             cached = log_cache.restore(self.bot, guild, payload)
+            moderator = await delete_match.match(
+                self.bot, guild.id, payload.channel_id, message_author(cached)
+            )
             media, extras = [], []
             if excerpts(self.bot, guild, cached):
                 media, extras = await self.previews.deleted(guild, payload, cached)
@@ -455,7 +463,12 @@ class Guard(commands.Cog):
                 color=0xF97362,
                 message_user=getattr(cached, "author", None),
                 fields=message_details(
-                    self.bot, guild, payload, message_author(cached), cached=cached
+                    self.bot,
+                    guild,
+                    payload,
+                    message_author(cached),
+                    cached=cached,
+                    moderator=moderator,
                 )
                 + tuple(extras),
             )
