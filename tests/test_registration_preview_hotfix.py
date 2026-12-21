@@ -13,9 +13,7 @@ def test_color_selection_acknowledges_and_refreshes():
                 response=SimpleNamespace(defer=AsyncMock()),
                 edit_original_response=AsyncMock(),
             )
-            await ApplicationPreview.pick(
-                view, interaction, SimpleNamespace(values=values)
-            )
+            await ApplicationPreview.pick(view, interaction, SimpleNamespace(values=values))
             assert view.color == expected
             interaction.response.defer.assert_awaited_once()
             view.refresh.assert_called_once()
