@@ -19,7 +19,6 @@ from cogs.arcade import Arcade
 from cogs.automation import Automation
 from cogs.automod import AutoModerator
 from cogs.board import Board
-from cogs.bot_profile import activity, line, presence
 from cogs.casino import Casino
 from cogs.community import Community
 from cogs.context_menus import ContextMenus
@@ -48,6 +47,7 @@ from core.permissions import PolicyTree, initial_setup
 from core.presentation import decorate
 from core.security import SafeFormatter
 from database.store import Denied, Store
+from services import presence
 
 
 class Bot(commands.Bot):
@@ -196,23 +196,20 @@ class Bot(commands.Bot):
         finally:
             await super().close()
 
-    @tasks.loop(minutes=5)
+    @tasks.loop(minutes=1)
     @resilient
     async def rotate_profile(self):
         if len(self.allowed) != 1 or not self.is_ready():
             return
-        gid = next(iter(self.allowed))
-        guild = self.get_guild(gid)
+        guild = self.get_guild(next(iter(self.allowed)))
         if not guild or guild.unavailable:
             return
         async with self.profile_lock:
-            status, text = presence(self.store, self.allowed)
-            if "\n" not in text and "{" not in text:
-                return
-            value = line(text, guild, self.rotate_profile.current_loop)
-            current = activity(value, self.store.get(gid, "profile_kind", "custom"))
-            await self.change_presence(status=status, activity=current)
-            self.activity = current
+            show = presence.load(self.store, self.allowed)
+            value = presence.activity(presence.current(show), guild)
+            # Değişmeyen durumu her dakika yeniden gönderme.
+            if (value and value.to_dict()) != self.shown:
+                await presence.send(self, guild, show)
 
     async def on_ready(self):
         """Bağlantı hazır olduğunda yayın doğrulamasını bildir."""
@@ -265,14 +262,11 @@ def create_bot(store, allowed, events=False):
         presences=events and os.getenv("ENABLE_PRESENCES") == "1",
         message_content=events,
     )
-    state, text = presence(store, allowed)
+    show = presence.load(store, allowed)
     bot = Bot(
         command_prefix=(),
-        activity=activity(
-            line(text),
-            store.get(next(iter(allowed)), "profile_kind") if len(allowed) == 1 else "custom",
-        ),
-        status=state,
+        activity=presence.activity(presence.current(show)),
+        status=discord.Status(show["status"]),
         tree_cls=PolicyTree,
         help_command=None,
         intents=intents,
@@ -284,6 +278,7 @@ def create_bot(store, allowed, events=False):
     bot.notes_lock = asyncio.Lock()
     bot.automod_lock = asyncio.Lock()
     bot.profile_lock = asyncio.Lock()
+    bot.shown = None
     bot.allowed = allowed
     bot.command_stats = deque(maxlen=100)
     bot.shortcut_counts = {}

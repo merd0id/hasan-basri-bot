@@ -115,8 +115,8 @@ GUIDE = {
     ),
     "ping": ("", "Yanıt gecikiyorsa ilk kontrolü bununla yap."),
     "botbilgi": (
-        "[düzenle]",
-        "Tek sunucuda kurucu, Profili düzenle ile durumu, durum metnini ve açıklamayı değiştirebilir.",
+        "[düzenle] tür:Oynuyor metin:Valorant",
+        "Tek sunucuda kurucu, tür ve metinle durumu hemen değiştirir. Profili düzenle ile ekranları ve açıklamayı yönetir.",
     ),
     "sunucubilgi": (
         "",

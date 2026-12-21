@@ -586,7 +586,8 @@ def test_color_role_separation(context):
 
 
 def test_bot_profile_editor(context):
-    from cogs.bot_profile import EditText, open_editor
+    from cogs.bot_profile import EditBio, EditScreen, open_editor
+    from services.presence import load
 
     async def exercise():
         bot = context.client
@@ -599,20 +600,23 @@ def test_bot_profile_editor(context):
         bot.application_info = AsyncMock(return_value=app)
         await open_editor(context)
         view = context.followup.send.call_args.kwargs["view"]
-        assert EditText(view, "description", "Eski").field.default == "Eski"
-        await view.save(context, "profile_text", "Yeni durum")
-        await view.save(context, "profile_status", "idle")
+        assert EditBio(view, "Eski").field.default == "Eski"
+        old = view.chosen
+        new = {"kind": "custom", "text": "Yeni durum", "detail": "", "url": ""}
+        assert EditScreen(view, old).text.default == old["text"]
+        await view.put(context, new, old)
+        await view.save(context, lambda show: {**show, "status": "idle"})
         restored = create_bot(bot.store, {1})
         assert restored.activity.to_dict()["state"] == "Yeni durum"
         assert restored.status.value == "idle"
-        await view.save(context, "description", "Yeni")
+        await view.describe(context, "Yeni")
         app.edit.assert_awaited_once_with(description="Yeni")
         assert view.preview().fields[-1].value == "Yeni"
         context.user.id = 11
-        await view.save(context, "profile_text", "İzinsiz")
+        await view.put(context, {**new, "text": "İzinsiz"})
         await open_editor(context)
         bot.application_info.assert_awaited_once()
-        assert bot.store.get(1, "profile_text") == "Yeni durum"
+        assert load(bot.store, {1})["items"] == [new]
         context.user.id = 10
         bot.allowed = {1, 2}
         assert not await view.interaction_check(context)

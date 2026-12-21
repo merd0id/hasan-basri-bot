@@ -23,13 +23,23 @@ const guide = [
     "botbilgi",
     "İlk adımlar",
     "Sürümü ve çalışma süresini gösterir.",
-    "[düzenle]",
-    "Tek sunucuda kurucu, Profili düzenle ile durumu, durum metnini ve açıklamayı değiştirebilir.",
+    "[düzenle] tür:Oynuyor metin:Valorant",
+    "Tek sunucuda kurucu, tür ve metinle durumu hemen değiştirir. Profili düzenle ile ekranları ve açıklamayı yönetir.",
     [
       [
         "🔘 düzenle • İsteğe bağlı",
         "Sunucu sahibi için bot profili düzenleyicisini açar.",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "📋 tür • İsteğe bağlı",
+        "Botun etkinlik türü. Metinle birlikte kullan.",
+        "Özel durum, Oynuyor, Dinliyor, İzliyor, Yarışıyor"
+      ],
+      [
+        "✏️ metin • İsteğe bağlı",
+        "Botun durumunda hemen gösterilecek metin.",
+        "Metin • 1–128 karakter"
       ]
     ]
   ],

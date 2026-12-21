@@ -86,7 +86,7 @@ Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabi
 
 Botun durumunda görünen `/botbilgi` komutu sürümü, başlangıç zamanını ve site bağlantılarını gösterir. `/yardım` kartındaki **Web sitesini ziyaret et** düğmesi de tanıtım sayfasını açar.
 
-Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya **Profili düzenle** düğmesinden botun çevrimiçi durumunu, durum metnini ve Discord uygulama açıklamasını değiştirebilir. Değişiklikler tüm sunucularda görünür.
+Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya **Profili düzenle** düğmesinden botun çevrimiçi durumunu, etkinlik ekranlarını ve Discord uygulama açıklamasını değiştirebilir. `/botbilgi tür:Dinliyor metin:Lo-fi` ekranı hemen gösterir. Aynı ayarlar web panelindeki **Bot durumu** sayfasında da vardır. Değişiklikler tüm sunucularda görünür.
 
 Kişisel ekranı **✖ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar kullandığında önceki ekranın silinir. Her etkileşim süreyi yeniler. Yardım ve casino sonuçları 5 dakika, kullanıcı bilgisi, bakiye ve seviye 2 dakika, ayarlar 10 dakika sonra silinir. Başarı bildirimleri 30 saniye, hatalar 1 dakika kalır. Devam eden oyun ve işlemler, log kayıtları, kayıt ve destek panelleri bu temizliğin dışındadır.
 

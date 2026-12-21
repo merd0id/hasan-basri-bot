@@ -1,6 +1,7 @@
 """Kurucu yönetimi ve isteğe bağlı salt okunur moderatör özeti."""
 
 import asyncio
+import base64
 import os
 import secrets
 from datetime import timedelta
@@ -55,6 +56,7 @@ class Dashboard(commands.Cog):
         self.sessions = {}
         self.runner = None
         self.lock = asyncio.Lock()
+        self.avatar = (None, None)
         self.public_runner = None
         self.logins = {}
         self.public_enabled = os.getenv("HB_PUBLIC_PANEL") == "1"
@@ -285,6 +287,7 @@ class Dashboard(commands.Cog):
         data = self.snapshot(g)
         if not readonly:
             data["canMonitor"] = self.can_monitor(g)
+            data["canProfile"] = self.bot.allowed == {g.id}
             return data
         # Tarayıcıya gizli alanları hiç göndermeyiz.
         public = {
@@ -310,6 +313,40 @@ class Dashboard(commands.Cog):
         names = [t[1:] for t in MODULES[key][2].split() if t.startswith("/")]
         found = [tree.get_command(name) for name in names] if tree else []
         return [[c.name, summary(c)] for c in found if c]
+
+    async def profile(self, g):
+        """Bot durumu sayfasının verisini hazırla."""
+        from services.presence import panel
+
+        data = {**panel(self.bot, g), "bio": None, "avatar": None}
+        try:
+            data["bio"] = (await self.bot.application_info()).description or ""
+        except (discord.HTTPException, OSError):
+            pass
+        # İçerik politikası dış görselleri engeller. Avatarı yanıtla birlikte gönder.
+        if self.bot.user:
+            photo = self.bot.user.display_avatar.replace(size=128, static_format="png")
+            if self.avatar[0] != photo.url:
+                try:
+                    raw = await asyncio.wait_for(photo.read(), timeout=5)
+                    self.avatar = (photo.url, base64.b64encode(raw).decode())
+                except (discord.DiscordException, OSError, TimeoutError):
+                    pass
+            data["avatar"] = self.avatar[1]
+        return data
+
+    def remember(self, gid, actor, name, value):
+        """Panel değişikliğini işlem geçmişine ekle, son 100 kaydı tut."""
+        db = self.bot.store.db
+        with db:
+            db.execute(
+                "INSERT INTO panel_history(guild,actor,setting,value) VALUES(?,?,?,?)",
+                (gid, actor, name, value),
+            )
+            db.execute(
+                "DELETE FROM panel_history WHERE guild=? AND id NOT IN (SELECT id FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 100)",
+                (gid, gid),
+            )
 
     def snapshot(self, g):
         """Panelde gösterilecek verileri derle."""
@@ -387,7 +424,8 @@ class Dashboard(commands.Cog):
         if not isinstance(data, dict):
             raise web.HTTPBadRequest()
         action = data.get("action")
-        if action != "arrivalSave" and len(await request.read()) > 8192:
+        limits = {"arrivalSave": 200000, "presenceSave": 32768}
+        if len(await request.read()) > limits.get(action, 8192):
             raise web.HTTPBadRequest()
         public = request.get(PUBLIC_REQUEST, False)
         if public:
@@ -469,6 +507,44 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action in ("presence", "presenceSave", "bioSave"):
+            from services import presence
+
+            try:
+                if self.bot.allowed != {gid}:
+                    raise Denied("Bot durumu yalnızca tek sunuculu kurulumda değiştirilebilir.")
+                if action == "presenceSave":
+                    show = await presence.update(self.bot, g, actor, lambda _: data.get("config"))
+                    note = presence.summary(show)
+                    self.remember(gid, actor, "presence", note)
+                    await audit_event(
+                        self.bot,
+                        g,
+                        "Web paneli • Bot durumu • " + discord.utils.escape_markdown(note),
+                        "bot",
+                        actor_id=owner,
+                    )
+                elif action == "bioSave":
+                    bio = data.get("bio")
+                    if not isinstance(bio, str) or len(bio.strip()) > 400:
+                        raise Denied("Profil açıklaması en fazla 400 karakter olabilir.")
+                    async with self.bot.profile_lock:
+                        app = await self.bot.application_info()
+                        if g.owner_id != actor or self.bot.allowed != {gid}:
+                            raise web.HTTPForbidden()
+                        await app.edit(description=bio.strip())
+                    self.remember(gid, actor, "bio", "Güncellendi")
+                    await audit_event(
+                        self.bot, g, "Web paneli • Profil açıklaması", "bot", actor_id=owner
+                    )
+                return web.json_response({"presence": await self.profile(g)})
+            except Denied as exc:
+                return web.json_response({"problem": str(exc)}, status=400)
+            except (discord.HTTPException, OSError):
+                return web.json_response(
+                    {"problem": "Discord değişikliği doğrulamadı. Biraz sonra yeniden dene."},
+                    status=400,
+                )
         if action in ("shortcuts", "shortcutsSave"):
             from core.shortcuts import panel as shortcut_panel
 
@@ -941,8 +1017,6 @@ class Dashboard(commands.Cog):
                     else:
                         bg = data.get("background")
                         if bg:
-                            import base64
-
                             if not isinstance(bg, str):
                                 raise Denied("Geçersiz görsel.")
                             bg = await asyncio.to_thread(
