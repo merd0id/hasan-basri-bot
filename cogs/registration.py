@@ -28,7 +28,9 @@ from services.member_colors import (
 from services.registration import (
     Registry,
     config,
+    nick_template,
     private_channel,
+    registration_nick,
     registration_roles,
     staff_access,
     validate_applicant,
@@ -485,6 +487,7 @@ class ApplicationPreview(View):
         super().__init__(timeout=300)
         self.uid = i.user.id
         self.guild = i.guild
+        self.store = i.client.store
         self.extra = custom_colors(i.client.store, i.guild_id)
         self.data = {
             "alias": alias,
@@ -511,8 +514,10 @@ class ApplicationPreview(View):
         embed = panel(
             self.guild,
             "📝  Başvurunu kontrol et · 2/2",
-            "Kuralları kabul ettin. Renk seçmeden de gönderebilirsin.\nBilgilerin yalnızca kayıt ekibine iletilir.",
+            "Kuralları kabul ettin. Renk seçmeden de gönderebilirsin.\nOnaydan sonra sunucudaki takma adını diğer üyeler de görebilir.",
         )
+        nick = registration_nick(nick_template(self.store, self.guild.id), d["alias"], d["age"])
+        embed.add_field(name="🏷️ Onay sonrası görünen ad", value=clean(nick), inline=False)
         embed.add_field(name="Kullanıcı adı", value=clean(d["alias"]))
         embed.add_field(name="Yaş", value=str(d["age"]))
         embed.add_field(name="Cinsiyet", value=d["gender"])

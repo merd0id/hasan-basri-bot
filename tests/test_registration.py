@@ -345,3 +345,37 @@ def test_closed_dms_keep_approval(store):
             assert cog.requests.latest(1, 12).state == "approved"
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    "pattern,expected", [(None, "∮ Mert 24"), ("{adı} | {yaş}", "Mert | 24"), ("{adı}", "Mert")]
+)
+def test_approved_name(store, pattern, expected):
+    ctx, target = make_context(store)
+    target.edit = AsyncMock()
+    if pattern:
+        store.put(1, "registration_nick", pattern)
+    registry = Registry(ctx.client)
+    row = registry.requests.submit(1, 12, "Mert", "", age=24)
+    asyncio.run(registry.decide(ctx, row.id, True))
+    target.edit.assert_awaited_once()
+    assert target.edit.await_args.kwargs["nick"] == expected
+
+
+def test_nick_validation():
+    from services.registration import registration_nick
+
+    assert registration_nick("∮ {adı} {yaş}", "A" * 40, 24) == "∮ " + "A" * 27 + " 24"
+    for bad in ("{üye}", "{adı} {adı}", "{adı} {yaş.x}"):
+        with pytest.raises(Denied):
+            registration_nick(bad, "Mert", 24)
+
+
+def test_nick_permission_failure(store):
+    ctx, target = make_context(store)
+    target.edit = AsyncMock(side_effect=discord.Forbidden(Obj(status=403, reason="Forbidden"), ""))
+    registry = Registry(ctx.client)
+    row = registry.requests.submit(1, 12, "Mert", "", age=24)
+    _, _, text = asyncio.run(registry.decide(ctx, row.id, True))
+    assert "Takma ad uygulanamadı" in text
+    assert registry.requests.latest(1, 12).state == "approved"

@@ -1,6 +1,7 @@
 """Kayıt yetkisi, kanal gizliliği ve rol atama."""
 
 import asyncio
+import re
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -11,6 +12,29 @@ from core.audit_details import clean
 from core.permissions import check_target, safe_role
 from database.registration import Applications
 from database.store import Denied
+
+DEFAULT_NICK = "∮ {adı} {yaş}"
+
+
+def nick_template(store, gid):
+    return store.get(gid, "registration_nick") or DEFAULT_NICK
+
+
+def registration_nick(template, alias, age):
+    """Sadece adı kısaltarak şablonun kalanını koru."""
+    if (
+        template.count("{adı}") != 1
+        or template.count("{yaş}") > 1
+        or re.search(r"[{}]", template.replace("{adı}", "").replace("{yaş}", ""))
+        or any(not c.isprintable() or c in "@#:`" for c in template)
+    ):
+        raise Denied("Bir {adı} ve isteğe bağlı bir {yaş} kullan. Geçersiz karakterleri kaldır.")
+    pattern = template.replace("{yaş}", str(age or ""))
+    room = 32 - len(pattern.replace("{adı}", ""))
+    if room < 2:
+        raise Denied("Şablonu kısalt. Ad için en az iki karakter bırak.")
+    name = " ".join(alias.split())[:room].strip()
+    return pattern.replace("{adı}", name).strip()
 
 
 @dataclass(frozen=True)
@@ -174,6 +198,15 @@ class Registry:
             if request:
                 requests.finish(request, state, actor.id, reason)
             store.finish(case, "completed")
+            nick_status = ""
+            if approve and request and request.age:
+                nick = registration_nick(nick_template(store, guild.id), request.alias, request.age)
+                try:
+                    await target.edit(nick=nick, reason=f"Kayıt #{case} • {actor.id}")
+                except discord.HTTPException:
+                    nick_status = "Rol verildi. Takma ad uygulanamadı. Adı, rol sırasını ve Takma Adları Yönet iznini kontrol et."
+                else:
+                    nick_status = f"Sunucu takma adı · {clean(nick)}"
         label = "Onaylandı" if approve else "Reddedildi"
         target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))
         actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
@@ -186,6 +219,8 @@ class Registry:
         )
         if request:
             text += f"    /    Başvuru #{number}"
+        if nick_status:
+            text += "\n" + nick_status
         fields = [
             ("Üye", profile(target.id)),
             ("İşlem", f"#{case} · {label}"),

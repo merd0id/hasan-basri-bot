@@ -11,7 +11,14 @@ from core.audit import audit_event, destination, usable
 from core.permissions import access, safe_role
 from core.presentation import heading
 from database.store import Denied
-from services.registration import config, private_channel, registration_roles
+from services.registration import (
+    DEFAULT_NICK,
+    config,
+    nick_template,
+    private_channel,
+    registration_nick,
+    registration_roles,
+)
 
 ROLES = ("Moderatör", "Kayıt Yetkilisi", "Üye", "Kayıtsız")
 CHANNELS = ("kayıt-talep", "kayıt-işlemleri", "kayıt-bildirim", "kurallar")
@@ -186,6 +193,38 @@ async def apply(bot, g, roles, channels, category, auto):
             private_channel(bot, g, key)
 
 
+class NickEditor(Form, title="Kayıt · Sunucu takma adı"):
+    def __init__(self, i, wizard):
+        super().__init__(timeout=300)
+        self.wizard = wizard
+        self.pattern = discord.ui.TextInput(
+            default=nick_template(i.client.store, i.guild_id), max_length=36, required=False
+        )
+        self.add_item(
+            discord.ui.Label(
+                text="Takma ad şablonu",
+                description="{adı} zorunlu, {yaş} isteğe bağlı. Boş bırakırsan varsayılan biçime döner.",
+                component=self.pattern,
+            )
+        )
+
+    async def on_submit(self, i):
+        access(i, True)
+        module(i, "registration")
+        if i.guild_id != self.wizard.gid:
+            raise Denied("Sunucu değişti.")
+        template = self.pattern.value.strip() or DEFAULT_NICK
+        preview = registration_nick(template, "Mert", 24)
+        i.client.store.put(i.guild_id, "registration_nick", template)
+        self.wizard.card.set_field_at(
+            0,
+            name="🏷️ Onay sonrası takma ad",
+            value=f"`{template}` → **{discord.utils.escape_markdown(preview)}**",
+            inline=False,
+        )
+        await i.response.edit_message(embed=self.wizard.card, view=self.wizard)
+
+
 class WelcomeDM(Form, title="Üyelik onayı · Özel mesaj"):
     def __init__(self, i):
         super().__init__(timeout=300)
@@ -229,6 +268,13 @@ class SetupWizard(View):
         if bot.store.get(g.id, "arrival_cards"):
             self.cards.label = "Giriş-çıkış logunu kapat"
         self.card = discord.Embed(title="📝 Kayıt merkezi · Kurulum denetimi", color=0x7866ED)
+        template = nick_template(bot.store, g.id)
+        preview = registration_nick(template, "Mert", 24)
+        self.card.add_field(
+            name="🏷️ Onay sonrası takma ad",
+            value=f"`{template}` → **{discord.utils.escape_markdown(preview)}**",
+            inline=False,
+        )
         self.card.description = (
             "Henüz değişiklik yapılmadı. Eksikler oluşturulur, mevcut kanallar taşınmaz."
         )
@@ -299,6 +345,11 @@ class SetupWizard(View):
         access(i, True)
         module(i, "registration")
         return i.guild_id == self.gid
+
+    @discord.ui.button(label="Takma adı düzenle", emoji="🏷️", row=1)
+    async def edit_nick(self, i, button):
+        access(i, True)
+        await i.response.send_modal(NickEditor(i, self))
 
     @discord.ui.button(label="Onay DM’si", emoji="✉️", row=1)
     async def edit_dm(self, i, button):
