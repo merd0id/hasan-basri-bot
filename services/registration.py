@@ -176,7 +176,11 @@ class Registry:
             store.finish(case, "completed")
         label = "Onaylandı" if approve else "Reddedildi"
         text = (
-            f"**{label}**  •  {target.mention}\nYetkili  ·  {actor.mention}    /    İşlem #{case}"
+            f"**{label}**  •  "
+            f"[{clean(target.display_name)}](https://discord.com/users/{target.id})\n"
+            f"Yetkili  ·  "
+            f"[{clean(actor.display_name)}](https://discord.com/users/{actor.id})"
+            f"    /    İşlem #{case}"
         )
         if request:
             text += f"    /    Başvuru #{number}"
