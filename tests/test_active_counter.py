@@ -23,9 +23,9 @@ def test_active_title():
     guild = Obj(chunked=False, members=members)
     assert active_title(guild) is None
     guild.chunked = True
-    assert active_title(guild) == "🟢 Aktif Üye: 3 / 6"
+    assert active_title(guild) == "🟢 Aktif Üye: 3"
     members.append(Obj(bot=True, status=discord.Status.online))
-    assert active_title(guild) == "🟢 Aktif Üye: 4 / 7"
+    assert active_title(guild) == "🟢 Aktif Üye: 4"
 
 
 def test_active_counter_with_multiple_bots():
@@ -33,9 +33,9 @@ def test_active_counter_with_multiple_bots():
     members += [Obj(bot=False, status=discord.Status.offline)] * 62
     members.append(Obj(bot=True, status=discord.Status.online))
     guild = Obj(chunked=True, members=members)
-    assert active_title(guild) == "🟢 Aktif Üye: 7 / 69"
+    assert active_title(guild) == "🟢 Aktif Üye: 7"
     members.append(Obj(bot=True, status=discord.Status.idle))
-    assert active_title(guild) == "🟢 Aktif Üye: 8 / 70"
+    assert active_title(guild) == "🟢 Aktif Üye: 8"
     members[-1].status = discord.Status.offline
     assert active_title(guild) == "🟢 Aktif Üye: 7 / 70"
 
@@ -63,7 +63,7 @@ def test_active_counter(monkeypatch):
         channel.edit.assert_not_awaited()
         bot.intents.presences = True
         await cog.active_counter(g)
-        assert channel.edit.await_args.kwargs["name"] == "🟢 Aktif Üye: 2 / 2"
+        assert channel.edit.await_args.kwargs["name"] == "🟢 Aktif Üye: 2"
         channel.name = "🟢 Aktif Üye: 2 / 2"
         await cog.active_counter(g)
         channel.edit.assert_awaited_once()
@@ -72,7 +72,7 @@ def test_active_counter(monkeypatch):
         ]
         g.members[0].status = discord.Status.offline
         await cog.active_counter(g)
-        assert channel.edit.await_args.kwargs["name"] == "🟢 Aktif Üye: 1 / 2"
+        assert channel.edit.await_args.kwargs["name"] == "🟢 Aktif Üye: 1"
         s.put(1, "counter:77", None)
         await Automation(bot).active_counter(g)
         assert channel.edit.await_count == 2
