@@ -873,9 +873,7 @@ class Registration(commands.Cog):
                 target_name = getattr(
                     target, "display_name", getattr(target, "name", str(target.id))
                 )
-                actor_name = getattr(
-                    actor, "display_name", getattr(actor, "name", str(actor.id))
-                )
+                actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
                 archived = detail(guild, row, target_name)
                 archived.color = GREEN if label == "Onaylandı" else RED
                 archived.add_field(name="📋  Sonuç", value=label, inline=False)
