@@ -69,7 +69,7 @@ def welcome(guild, cfg, text=None):
     )
     embed.add_field(
         name="📖  1. Kuralları oku",
-        value=f"<#{cfg.rules}> kanalını oku. **Uygulamaya katıl** düğmesine basarak sunucu kurallarını kabul edersin.",
+        value=f"<#{cfg.rules}> kanalını oku. **Başvur** düğmesine bastığında sunucu kurallarını kabul etmiş olursun.",
         inline=False,
     )
     embed.add_field(
@@ -79,7 +79,7 @@ def welcome(guild, cfg, text=None):
     )
     embed.add_field(
         name="🎨  Opsiyonel bilgiler",
-        value="Oyunlarını listeden seçebilir, doğum tarihini yazabilir ve sonraki adımda isim rengini seçebilirsin.\nOnaydan sonra **/renk** ile rengini değiştirebilirsin.",
+        value="Oyunlarını listeden seçebilir, doğum tarihini yazabilirsin. Doğum günün onaydan sonra takvime eklenir ve o gün kutlanırsın.\nİkinci sayfada isim rengini seçersin. Onaydan sonra **/renk** ile değiştirebilirsin.",
         inline=False,
     )
     embed.add_field(
@@ -438,7 +438,7 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
     )
     birthday = discord.ui.Label(
         text="Doğum tarihi",
-        description="Kayıt ekibi inceleyebilir. Takvime eklenmez.",
+        description="İsteğe bağlı. Onaydan sonra gün ve ay doğum günü takvimine eklenir.",
         component=discord.ui.TextInput(required=False, max_length=10, placeholder="GG.AA.YYYY"),
     )
 
@@ -460,13 +460,17 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
 
 
 class ApplicationPreview(View):
+    """Birinci sayfanın özeti. Discord, modal yanıtında ikinci modal açmaya izin vermez.
+
+    Bu yüzden ikinci sayfa tek bir Devam et düğmesiyle açılır.
+    """
+
     def __init__(self, i, alias, age, gender, games, birthday):
         super().__init__(timeout=900)
         self.preview_interaction = i
         self.uid = i.user.id
         self.guild = i.guild
         self.store = i.client.store
-        self.extra = custom_colors(i.client.store, i.guild_id)
         self.data = {
             "alias": alias,
             "age": age,
@@ -475,33 +479,26 @@ class ApplicationPreview(View):
             "birthday": birthday,
         }
         self.color = None
-        self.page = 0
-        self.refresh()
 
-    def refresh(self):
-        colors, total = palette_page(self.extra, self.page)
-        self.pick.options = options(colors)
-        for opt in self.pick.options:
-            opt.default = opt.label == self.color
-        self.pages = (total + 23) // 24
-        self.more.disabled = self.pages == 1
-        self.more.label = f"Sonraki palet · {self.page + 1}/{self.pages}"
+    def nickname(self):
+        d = self.data
+        return registration_nick(nick_template(self.store, self.guild.id), d["alias"], d["age"])
 
     def card(self):
         d = self.data
         embed = panel(
             self.guild,
-            "📝  Başvurunu kontrol et · 2/2",
-            "Kuralları kabul ettin. Renk seçmeden de gönderebilirsin.\nOnaydan sonra sunucudaki takma adını diğer üyeler de görebilir.",
+            "📝  Başvurun · 1/2 tamamlandı",
+            "Bilgilerini kontrol et. **Devam et** ile ikinci sayfada isim rengini seç ve başvurunu gönder.\nOnaydan sonra sunucudaki takma adını diğer üyeler de görebilir.",
         )
-        nick = registration_nick(nick_template(self.store, self.guild.id), d["alias"], d["age"])
-        embed.add_field(name="🏷️ Onay sonrası görünen ad", value=clean(nick), inline=False)
+        embed.add_field(
+            name="🏷️ Onay sonrası görünen ad", value=clean(self.nickname()), inline=False
+        )
         embed.add_field(name="Kullanıcı adı", value=clean(d["alias"]))
         embed.add_field(name="Yaş", value=str(d["age"]))
         embed.add_field(name="Cinsiyet", value=d["gender"])
         embed.add_field(name="Oyunlar", value=d["games"] or "—", inline=False)
         embed.add_field(name="Doğum tarihi", value=d["birthday"] or "—")
-        embed.add_field(name="İsim rengi", value=self.color or "Varsayılan")
         return embed
 
     async def on_timeout(self):
@@ -519,32 +516,57 @@ class ApplicationPreview(View):
             raise Denied("Bu başvuru sana ait değil.")
         return True
 
-    @discord.ui.select(placeholder="🎨 İsim rengi seç · isteğe bağlı", min_values=0, row=0)
-    async def pick(self, i, select):
-        await i.response.defer()
-        self.color = next(iter(select.values), None)
-        self.refresh()
-        await i.edit_original_response(embed=self.card(), view=self)
+    @discord.ui.button(
+        label="Devam et · Renk seç (2/2)", emoji="🎨", style=discord.ButtonStyle.primary
+    )
+    async def next_step(self, i, button):
+        await i.response.send_modal(ColorForm(self))
 
-    @discord.ui.button(label="Sonraki palet", row=1)
-    async def more(self, i, button):
-        await i.response.defer()
-        self.page = (self.page + 1) % self.pages
-        self.refresh()
-        await i.edit_original_response(embed=self.card(), view=self)
-
-    @discord.ui.button(label="Başvuruyu gönder", style=discord.ButtonStyle.success, row=1)
-    async def send_request(self, i, button):
-        if self.color and self.color not in (PALETTE | custom_colors(i.client.store, i.guild_id)):
-            raise Denied("Renk kaldırıldı. Formu yeniden aç.")
-        await i.response.defer()
-        await module(i).submit(i, color=self.color, **self.data)
-        self.stop()
-
-    @discord.ui.button(label="Vazgeç", row=1)
+    @discord.ui.button(label="Vazgeç")
     async def cancel(self, i, button):
         self.stop()
         await i.response.edit_message(content="Başvuru gönderilmedi.", embed=None, view=None)
+
+
+class ColorForm(Form, title="Üyelik başvurusu · 2/2"):
+    def __init__(self, preview):
+        super().__init__(timeout=600)
+        self.preview = preview
+        extra = custom_colors(preview.store, preview.guild.id)
+        self.add_item(
+            discord.ui.TextDisplay(
+                f"🏷️ Onay sonrası görünen adın: **{clean(preview.nickname())}**\n"
+                "Renk seçmeden de gönderebilirsin. Onaydan sonra **/renk** ile değiştirebilirsin."
+            )
+        )
+        self.pickers = []
+        _, total = palette_page(extra, 0)
+        for page in range((total + 23) // 24):
+            colors, _ = palette_page(extra, page)
+            choices = options(colors)
+            for opt in choices:
+                opt.default = opt.label == preview.color
+            label = discord.ui.Label(
+                text="İsim rengi" if page == 0 else "Diğer renkler",
+                description="İsteğe bağlı · Tek renk seç",
+                component=discord.ui.Select(
+                    required=False, min_values=0, max_values=1, options=choices
+                ),
+            )
+            self.pickers.append(label)
+            self.add_item(label)
+
+    async def on_submit(self, i):
+        values = [v for label in self.pickers for v in label.component.values]
+        if len(values) > 1:
+            raise Denied("Yalnızca bir renk seç. Devam et ile ikinci sayfayı yeniden aç.")
+        color = values[0] if values else None
+        if color and color not in (PALETTE | custom_colors(i.client.store, i.guild_id)):
+            raise Denied("Renk kaldırıldı. Devam et ile ikinci sayfayı yeniden aç.")
+        self.preview.color = color
+        await i.response.defer()
+        await module(i).submit(i, color=color, **self.preview.data)
+        self.preview.stop()
 
 
 class Entry(View):
@@ -563,7 +585,7 @@ class Entry(View):
             )
 
     @discord.ui.button(
-        label="Uygulamaya katıl",
+        label="Başvur",
         emoji="📝",
         custom_id="registration:apply",
         style=discord.ButtonStyle.primary,
@@ -1111,7 +1133,7 @@ class Registration(commands.Cog):
             async with self.registry.locks[guild.id, 0]:
                 refresh = self.bot.store.get(
                     guild.id, "registration_panel"
-                ) and not self.bot.store.get(guild.id, "registration_form_v5")
+                ) and not self.bot.store.get(guild.id, "registration_form_v6")
                 if not refresh and self.bot.store.get(guild.id, "publish_registration") != "1":
                     continue
                 try:
@@ -1120,7 +1142,7 @@ class Registration(commands.Cog):
                     logging.getLogger(__name__).exception("Kayıt paneli yayımlanamadı.")
                 else:
                     self.bot.store.put(guild.id, "publish_registration", None)
-                    self.bot.store.put(guild.id, "registration_form_v5", 1)
+                    self.bot.store.put(guild.id, "registration_form_v6", 1)
                     logging.getLogger(__name__).info("Kayıt paneli hazır • %s", guild.id)
 
     def check_new(self, interaction, user):
@@ -1209,7 +1231,7 @@ class Registration(commands.Cog):
             embed = panel(
                 guild,
                 f"📩  Başvuru #{row.id}",
-                f"Uygulamaya katıl ile <#{config(self.bot, guild).rules}> kurallarını kabul edersin.\n\n**Kayıt ekibinin notu**\n{clean(row.reason)}\n\nTekrar başvuru  ·  <t:{row.resolved + 300}:R>",
+                f"**Başvur** düğmesiyle <#{config(self.bot, guild).rules}> kurallarını kabul edersin.\n\n**Kayıt ekibinin notu**\n{clean(row.reason)}\n\nTekrar başvuru  ·  <t:{row.resolved + 300}:R>",
                 RED,
             )
         else:
@@ -1446,9 +1468,15 @@ async def publish_panel(bot, guild):
     channel = guild.get_channel(cfg.public)
     if not channel or not guild.get_channel(cfg.rules):
         raise Denied("Kayıt veya kurallar kanalı bulunamadı.")
-    old_guide = "Kayıt • Zorunlu: oyun adı ve kural onayı. İsteğe bağlı: oyunlar, platform ve isim rengi. Üye: /kayıt. İsim rengi: /renk. Yetkili: /kayıtlar → başvuruyu incele → onayla veya gerekçeyle geri gönder."
-    guide = "Kayıt • Kuralları okuyup Uygulamaya katıl ile kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Durum için /kayıt, inceleme için /kayıtlar."
-    topic = (channel.topic or "").replace(old_guide, "").strip()
+    old_guides = (
+        "Kayıt • Zorunlu: oyun adı ve kural onayı. İsteğe bağlı: oyunlar, platform ve isim rengi. Üye: /kayıt. İsim rengi: /renk. Yetkili: /kayıtlar → başvuruyu incele → onayla veya gerekçeyle geri gönder.",
+        "Kayıt • Kuralları okuyup Uygulamaya katıl ile kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Durum için /kayıt, inceleme için /kayıtlar.",
+    )
+    guide = "Kayıt • Kuralları oku ve Başvur düğmesine bas. Kullanıcı adı, yaş ve cinsiyet zorunlu. Durum için /kayıt, inceleme için /kayıtlar."
+    topic = channel.topic or ""
+    for old in old_guides:
+        topic = topic.replace(old, "")
+    topic = topic.strip()
     if guide not in topic:
         updated = (topic + "\n" + guide).strip()
         if len(updated) <= 1024 and channel.permissions_for(guild.me).manage_channels:

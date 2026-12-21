@@ -372,3 +372,17 @@ def test_card_limits(store):
     for card in (details_card(guild, row, archive, events), history_card(guild, row, events)):
         assert len(card) <= 6000 and len(card.description) <= 4096
         assert all(len(field.value) <= 1024 for field in card.fields)
+
+
+def test_birthday_joins_calendar_on_approval(world):
+    store = world.ctx.client.store
+    row = apply(world.cog)
+    asyncio.run(world.cog.resolve(world.ctx, row.id, False, "Eksik bilgi"))
+    assert store.get(1, "birthday:12") is None
+    # Yeniden başvuru bekleme süresini atla.
+    with store.db:
+        store.db.execute("UPDATE applications SET resolved=0 WHERE state='rejected'")
+    row = apply(world.cog, message=43)
+    asyncio.run(world.cog.resolve(world.ctx, row.id, True))
+    # Yıl ve yaş saklanmaz. Kutlama yalnızca gün ve ayı okur.
+    assert store.get(1, "birthday:12") == "02-01"

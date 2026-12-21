@@ -1,5 +1,11 @@
 """Üyelik kartları. Davet kodu veya başvuru metni saklanmaz."""
 
+import asyncio
+import logging
+import time
+
+import discord
+
 from core.audit import profile
 from core.audit_details import clean
 from database import logbook
@@ -63,7 +69,54 @@ def registration(store, guild, user, joined):
     return result
 
 
-def member_report(store, g, user, joined, now, source, inviter, leaving=False):
+EXIT_LABELS = {"kick": "Atıldı", "ban": "Yasaklandı"}
+
+
+def describe_exit(action, actor, reason):
+    text = EXIT_LABELS[action]
+    if actor:
+        text += f" · Yetkili <@{actor}>"
+    return text + (
+        f"\nSebep: {clean(reason)}" if (reason or "").strip() else "\nSebep belirtilmedi"
+    )
+
+
+async def exit_reason(bot, guild, user_id, attempts=3, delay=1.0):
+    """Ayrılmanın atma, yasak veya üyenin kendi kararı olduğunu belirle.
+
+    Discord ayrılma olayında neden göndermez. Önce botun kendi vakasına, sonra denetim
+    kaydına bakılır. Denetim kaydı olaydan biraz sonra oluşabildiği için kısa aralıklarla
+    yeniden okunur.
+    """
+    since = time.time() - 60
+    row = bot.store.db.execute(
+        """SELECT action,actor,reason FROM cases WHERE guild=? AND target=?
+        AND action IN ('kick','ban') AND status IN ('pending','completed') AND created>=?
+        ORDER BY id DESC LIMIT 1""",
+        (guild.id, user_id, since),
+    ).fetchone()
+    if row:
+        return describe_exit(*row)
+    me = getattr(guild, "me", None)
+    if not me or not me.guild_permissions.view_audit_log:
+        return "Belirlenemedi · Botun Denetim Kaydını Görüntüle izni yok"
+    try:
+        for attempt in range(attempts):
+            for action in (discord.AuditLogAction.ban, discord.AuditLogAction.kick):
+                async for entry in guild.audit_logs(limit=10, action=action):
+                    if entry.created_at.timestamp() < since:
+                        break
+                    if getattr(entry.target, "id", None) == user_id:
+                        return describe_exit(action.name, entry.user_id, entry.reason)
+            if attempt + 1 < attempts:
+                await asyncio.sleep(delay)
+    except discord.HTTPException:
+        logging.getLogger(__name__).warning("Denetim kaydı okunamadı • %s", guild.id)
+        return "Belirlenemedi · Denetim kaydı okunamadı"
+    return "Kendi ayrıldı"
+
+
+def member_report(store, g, user, joined, now, source, inviter, leaving=False, reason=None):
     created = int(user.created_at.timestamp())
     fields = [
         ("Hesap", profile(user.id)),
@@ -89,7 +142,8 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False):
         fields.append(
             (
                 "Çıkış nedeni",
-                "Discord ayrılma olayında neden bildirmiyor. Atma ve yasak işlemleri için sunucu kayıtlarına bak.",
+                reason
+                or "Discord ayrılma olayında neden bildirmiyor. Atma ve yasak işlemleri için sunucu kayıtlarına bak.",
             )
         )
     joins, seconds = logbook.member_stats(store.db, g.id, user.id, joined, now, leaving)

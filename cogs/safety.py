@@ -20,7 +20,7 @@ from core.ui import reply
 from database.store import Denied
 from services import delete_match
 from services.arrival_cards import post_arrival
-from services.member_log import member_report
+from services.member_log import exit_reason, member_report
 
 
 def attribution(before, after):
@@ -669,6 +669,7 @@ class Safety(commands.Cog):
 
         if not user.bot:
             activity(self.s.db, g.id, user.id)
+        reason = await exit_reason(self.bot, g, user.id)
         now = int(time.time())
         stamp = getattr(user, "joined_at", None)
         joined = int(stamp.timestamp()) if stamp else None
@@ -684,7 +685,7 @@ class Safety(commands.Cog):
             source, uid = "Bu giriş için davet kaydı yok", None
             if row and (not joined or row[0] == joined):
                 joined, source, uid = row
-            report = member_report(self.s, g, user, joined, now, source, uid, True)
+            report = member_report(self.s, g, user, joined, now, source, uid, True, reason)
         await audit_event(self.bot, g, kind="member", **report)
         await post_arrival(self.bot, g, user, True)
         from services.welcome_center import send_event

@@ -27,6 +27,8 @@
 3. **Yenile → Mesajlar → Test gönder** ile hedefe yazılabildiğini doğrula. Tür kapalıysa veya yanlış yere gidiyorsa **Mesajlar** altında özel metin kanalını elle seç.
 4. Botun görebildiği normal bir kanalda örnek bir mesaj gönderip sil. Yalnız sana görünen komut yanıtlarını bu test için kullanma. Tekli silmede kanal ve mesaj kimliği, toplu silmede kanal ve adet kaydedilir. Metin önizlemesi için kurucu `/ayarlar → Mesajlar → Mesaj metni` seçeneğini açabilir. Önceki silmeler geriye dönük alınmaz.
 
+Ayrılma kartındaki **Çıkış nedeni** botun kendi atma ve yasak işlemlerinden veya Discord denetim kaydından okunur. Son bir dakikada atma ya da yasak kaydı yoksa *Kendi ayrıldı* yazar. Yetkili ve varsa sebep de gösterilir. Bunun için botun **Denetim Kaydını Görüntüle** izni olmalıdır. İzin yoksa neden *Belirlenemedi* olarak görünür.
+
 Silme bildirimleri için `ENABLE_EVENTS=1` gerekmez. Hedef kanal yalnızca yetkililere açık olmalı. Botun kanalı görme, mesaj gönderme ve bağlantı yerleştirme izinleri gerekir.
 
 ## İsteğe bağlı olay takibi
@@ -68,11 +70,12 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 
 ## Kayıt merkezi
 
-- /kayıt kişiye özel giriş veya durum kartı açar. Uygulamaya katıl düğmesiyle kurallar kabul edilir. Kullanıcı adı, yaş ve cinsiyet zorunludur. Oyunlar listeden seçilir. Oyun, doğum tarihi ve önizlemedeki renk isteğe bağlıdır. Başvuruyu gönder düğmesi kayıt yetkilisi rolünü etiketler. Bildirim için rol etiketlenebilir olmalı veya botun bu kanalda rol etiketleme izni olmalıdır. Üye bekleyen talebini geri çekebilir. Geri çekme ve ret sonrasında beş dakika beklenir.
+- Discord’un Sunucu Rehberi metinlerini bu akışa göre [Sunucu Rehberi metinleri](sunucu-rehberi.md) ile güncelle.
+- /kayıt kişiye özel giriş veya durum kartı açar. Başvur düğmesiyle kurallar kabul edilir. Kullanıcı adı, yaş ve cinsiyet zorunludur. Oyunlar listeden seçilir. Oyun ve doğum tarihi isteğe bağlıdır. Birinci sayfadan sonra özet ekranındaki Devam et düğmesi ikinci sayfayı açar. Discord, bir form gönderildiğinde ikinci formu kendiliğinden açmaya izin vermez. İkinci sayfada isim rengi isteğe bağlı seçilir ve Gönder kayıt yetkilisi rolünü etiketler. Bildirim için rol etiketlenebilir olmalı veya botun bu kanalda rol etiketleme izni olmalıdır. Üye bekleyen talebini geri çekebilir. Geri çekme ve ret sonrasında beş dakika beklenir.
 - /kayıtlar sunucu sahibi, Moderatör ve Kayıt Yetkilisi için sayfalı inceleme ekranıdır. Kayıt Yetkilisi rolü tek başına başka moderasyon komutlarını açmaz. Bekleyen talep varken /onayla yerine inceleme ekranı kullanılır. Doğrudan /onayla sadece moderatör ve kurucuya açıktır.
 - /kayıtpaneli kurucu önizlemesidir. yayımla seçeneği mevcut kartı günceller, silinmişse yenisini oluşturur. Sunucuya özel panel ve kanal kimlikleri bot.sqlite3 içinde saklanır. Panel düğmeleri bot yeniden başlatıldığında çalışmaya devam eder. Kişisel ekranlar zaman aşımına uğrarsa komutu yeniden kullan.
 - Kurucu /kayıtkur → Onay DM’si ile {üye} ve {sunucu} içeren metni düzenler. /yardım otomatik eklenir. Giriş-çıkış logunu aç düğmesi yetkililere özel giriş-çıkış-log kanalını oluşturur veya mevcut güvenli kanalı kullanır. Üye denetim kayıtları devam eder.
-- Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Karardan sonra kullanıcı adı, yaş, cinsiyet, doğum tarihi, renk tercihi ve oyun listesi veritabanında boşaltılır. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
+- Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Onayda doğum tarihinin yalnızca gün ve ayı doğum günü takvimine (/doğumgünü ile aynı kayıt) eklenir. Kutlama için /kutlama ile kanal seçilmiş olmalıdır. Karardan sonra kullanıcı adı, yaş, cinsiyet, doğum tarihi, renk tercihi ve oyun listesi başvuru kaydından boşaltılır. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
 - Onay sadece Üye rolünü ekler ve varsa Kayıtsız rolünü kaldırır. Discord ikinci rol değişikliğini reddederse yetkiliye hata gösterilir. Rol izinlerini düzelttikten sonra bekleyen talep tekrar onaylanabilir. Ret, üyeyi sunucudan çıkarmaz.
 - Acil durumda yeni başvuru alınmaz, karar yetkisi kurucuda kalır. İnceleme kartının gönderimi başarısız olsa da kalıcı talep /kayıtlar listesindedir. Kayıt bildirimleri için herkese açık kanal kullanma.
 

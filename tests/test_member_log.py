@@ -4,9 +4,11 @@ from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
 import discord
+import pytest
 
 from cogs.safety import Safety, attribution
 from database.store import Store
+from services.member_log import exit_reason
 
 
 def test_ambiguous_invites():
@@ -66,4 +68,60 @@ def test_membership_cycle(monkeypatch):
         g.invites.assert_awaited_once()
 
     asyncio.run(run())
+    store.db.close()
+
+
+def guild_with_audit(entries, allowed=True, error=None):
+    async def audit_logs(limit, action):
+        if error:
+            raise error
+        for entry in entries.get(action.name, []):
+            yield entry
+
+    return Obj(
+        id=1,
+        me=Obj(guild_permissions=Obj(view_audit_log=allowed)),
+        audit_logs=audit_logs,
+    )
+
+
+def entry(target, actor, reason, age=5):
+    return Obj(
+        target=Obj(id=target),
+        user_id=actor,
+        reason=reason,
+        created_at=discord.utils.utcnow() - timedelta(seconds=age),
+    )
+
+
+@pytest.mark.parametrize(
+    "entries,expected",
+    [
+        ({"ban": [entry(7, 50, "Hile")]}, ["Yasaklandı", "<@50>", "Sebep: Hile"]),
+        ({"kick": [entry(7, 51, None)]}, ["Atıldı", "<@51>", "Sebep belirtilmedi"]),
+        # Başka üyenin kaydı ve süresi geçmiş kayıt bu ayrılmaya bağlanmaz.
+        ({"kick": [entry(8, 51, "x"), entry(7, 51, "eski", age=600)]}, ["Kendi ayrıldı"]),
+        ({}, ["Kendi ayrıldı"]),
+    ],
+)
+def test_exit_reason_from_audit_log(entries, expected):
+    store = Store(":memory:")
+    bot = Obj(store=store)
+    text = asyncio.run(exit_reason(bot, guild_with_audit(entries), 7, attempts=2, delay=0))
+    assert all(part in text for part in expected), text
+    store.db.close()
+
+
+def test_exit_reason_prefers_bot_case_and_reports_missing_access():
+    store = Store(":memory:")
+    bot = Obj(store=store)
+    guild = guild_with_audit({}, allowed=False)
+    assert "izni yok" in asyncio.run(exit_reason(bot, guild, 7))
+    failure = discord.Forbidden(Obj(status=403, reason="Forbidden"), "")
+    assert "okunamadı" in asyncio.run(
+        exit_reason(bot, guild_with_audit({}, error=failure), 7, attempts=1)
+    )
+    store.reserve(1, 60, 7, "ban", "Reklam")
+    text = asyncio.run(exit_reason(bot, guild, 7))
+    assert "Yasaklandı" in text and "<@60>" in text and "Reklam" in text
     store.db.close()

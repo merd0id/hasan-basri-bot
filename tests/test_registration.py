@@ -284,7 +284,7 @@ def test_application_profile(store):
 
 
 def test_registration_preview_and_staff_ping(store):
-    from cogs.registration import ApplicationPreview
+    from cogs.registration import ApplicationPreview, ColorForm
     from cogs.registration_setup import WelcomeDM
 
     async def exercise():
@@ -297,7 +297,10 @@ def test_registration_preview_and_staff_ping(store):
         assert ApplicationForm().games.component.min_values == 0
         store.put(1, "custom_colors", '{"Test": 50}')
         view = ApplicationPreview(i, "Basri", 24, "Erkek", "Rust", "")
-        assert view.pages == 2 and len(view.pick.options) == 24 and view.card().fields
+        assert view.card().fields and view.next_step in view.children
+        form = ColorForm(view)
+        assert [len(p.component.options) for p in form.pickers] == [24, 1]
+        assert len(form.to_components()) == 3
         cog = Registration(bot)
         channel = Obj(send=AsyncMock(return_value=Obj(id=22)))
         with patch.object(cog, "check_new", return_value=channel):

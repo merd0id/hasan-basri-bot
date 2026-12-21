@@ -1,27 +1,45 @@
 import asyncio
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
-from cogs.registration import ApplicationPreview
+import pytest
+
+from cogs.registration import ApplicationPreview, ColorForm
+from database.store import Denied
 
 
-def test_color_selection_acknowledges_and_refreshes():
+def test_color_page_submits_single_choice():
     async def run():
-        for values, expected in [(["Nane"], "Nane"), ([], None)]:
-            view = SimpleNamespace(color=None, refresh=Mock(), card=Mock())
+        for values, expected in [([[], ["Nane"]], "Nane"), ([[], []], None)]:
+            submit = AsyncMock()
+            preview = SimpleNamespace(color="x", data={"alias": "Ali"}, stop=Mock())
+            form = SimpleNamespace(
+                preview=preview,
+                pickers=[SimpleNamespace(component=SimpleNamespace(values=v)) for v in values],
+            )
             interaction = SimpleNamespace(
                 response=SimpleNamespace(defer=AsyncMock()),
-                edit_original_response=AsyncMock(),
+                client=SimpleNamespace(store=None),
+                guild_id=1,
             )
-            await ApplicationPreview.pick(view, interaction, SimpleNamespace(values=values))
-            assert view.color == expected
-            interaction.response.defer.assert_awaited_once()
-            view.refresh.assert_called_once()
-            interaction.edit_original_response.assert_awaited_once_with(
-                embed=view.card.return_value, view=view
-            )
+            with (
+                patch("cogs.registration.custom_colors", return_value={}),
+                patch("cogs.registration.module", return_value=SimpleNamespace(submit=submit)),
+            ):
+                await ColorForm.on_submit(form, interaction)
+            submit.assert_awaited_once_with(interaction, color=expected, alias="Ali")
+            assert preview.color == expected
+            preview.stop.assert_called_once()
 
     asyncio.run(run())
+
+
+def test_color_page_rejects_two_choices():
+    form = SimpleNamespace(
+        pickers=[SimpleNamespace(component=SimpleNamespace(values=["Nane"]))] * 2
+    )
+    with pytest.raises(Denied):
+        asyncio.run(ColorForm.on_submit(form, SimpleNamespace()))
 
 
 def test_preview_timeout_removes_controls():

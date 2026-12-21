@@ -4,6 +4,7 @@ import asyncio
 import re
 from collections import defaultdict
 from dataclasses import dataclass
+from datetime import datetime
 
 import discord
 
@@ -131,6 +132,14 @@ def validate_applicant(guild, user, member, staff):
         raise Denied("Yetkili hesaplar bu formu kullanamaz.")
 
 
+def birthday_key(text):
+    """Başvurudaki GG.AA.YYYY tarihini doğum günü sisteminin AA-GG anahtarına çevir."""
+    try:
+        return datetime.strptime(text or "", "%d.%m.%Y").strftime("%m-%d")
+    except ValueError:
+        return None
+
+
 class Registry:
     def __init__(self, bot):
         """Başvuru kayıtlarını ve Discord rol işlemlerini birleştir."""
@@ -224,6 +233,12 @@ class Registry:
                 else:
                     nick_status = f"Sunucu takma adı · {clean(nick)}"
                     requests.record(request, nickname=nick)
+            if approve and request and (day := birthday_key(request.birthday)):
+                # Yıl ve yaş saklanmaz. /doğumgünü ile aynı gün-ay biçimi kutlamayı besler.
+                store.put(guild.id, f"birthday:{user}", day)
+                nick_status = (nick_status + "\n" if nick_status else "") + (
+                    "🎂 Doğum günü takvime eklendi"
+                )
         label = "Onaylandı" if approve else "Reddedildi"
         target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))
         actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))

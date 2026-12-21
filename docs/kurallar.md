@@ -19,12 +19,21 @@ Hepimiz burada arkadaşlarımızla oyun oynamak ve sohbet etmek için buluşuyor
 
 ---
 
+## 📝 Kayıt
+
+- Sunucuya katılmak için **kayıt-talep** kanalındaki **Başvur** düğmesine bas. Bu düğmeye basman kuralları kabul ettiğin anlamına gelir.
+- Kullanıcı adı, yaş ve cinsiyet zorunludur. Bilgilerini doğru gir. Yanlış yaş veya başkasının adıyla yapılan başvuru reddedilir.
+- Kayıt ekibi başvurunu otomatik olarak görür. Yetkilileri etiketleme veya özel mesajla rahatsız etme. Gerekirse seni **Ses Teyit** kanalına çağırırlar.
+- Sonucu **Durumum** düğmesinden veya `/kayıt` ile takip et. Düzeltme istenirse yeni başvuru açmadan bilgilerini güncelle. Ret durumunda gerekçe sana iletilir ve beş dakika sonra yeniden başvurabilirsin.
+
 ## 💬 Kanal ve oyun düzeni
 
 - Doğru kanalı kullan. Spam, gereksiz etiket, tekrarlanan mesaj ve sohbeti engelleyen GIF veya emoji kullanımından kaçın.
 - Ses kanallarında bağırma, mikrofon üzerinden izinsiz müzik açma, rahatsız edici sesler çıkarma veya sürekli girip çıkarak oyunu bölme.
 - Özel oda açtığında uygun bir ad seç. Oda yetkilerini taciz veya zorbalık için kullanma. Son kişi ayrılınca oda kapanır.
 - Hile, takım arkadaşlarını kasıtlı olarak sabote etme ve maç sonucunu kişisel saldırıya dönüştürme yasaktır.
+
+---
 
 ## 🤖 Hasan Basri ve güvenlik
 

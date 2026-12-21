@@ -221,7 +221,7 @@ const guide = [
     "Üyelik başvuruları",
     "Üyeliğe başvur veya başvuru durumunu takip et.",
     "",
-    "Uygulamaya katıl ile kuralları kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Oyunlar, doğum tarihi ve renk isteğe bağlı. Onaydan sonra /renk ile renk seç.",
+    "Başvur düğmesiyle kuralları kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Oyunlar, doğum tarihi ve renk isteğe bağlı. Doğum günün onaydan sonra takvime eklenir. Renk ikinci sayfada seçilir, sonra /renk ile değişir.",
     []
   ],
   [

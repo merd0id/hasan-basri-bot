@@ -1,6 +1,6 @@
 # İçerik denetimi
 
-[Üyelere duyurulacak kurallar](kurallar.md) iki mesaj olarak hazırlandı. Ayırıcı çizgiden bölerek paylaşabilirsin.
+[Üyelere duyurulacak kurallar](kurallar.md) üç mesaj olarak hazırlandı. Discord’un 2000 karakter sınırı için ayırıcı çizgilerden bölerek paylaş.
 
 ## /filtre paneli
 
