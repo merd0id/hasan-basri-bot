@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## Yayımlanmamış
+
+- Web panelinde modüller kategorilere ayrıldı. Her modülün anahtar, ayar, ilgili sayfa ve komut listesi içeren kendi sayfası var.
+- Modül tek dokunuşla açılır. Kapatırken onay istenir.
+- Kaydedilmemiş değişiklikler alt çubukta gösterilir. Kaydetmeden veya vazgeçmeden başka sayfaya geçilmez.
+- Koruma ve gizlilik seçenekleri Genel bakış’tan Ayarlar’a, mesaj başına XP Seviye modülüne taşındı.
+
 ## 11.0.0
 
 - Karşılama, veda, katılım ve onay DM’leri ile sunucu tanıtımı Discord’dan ve kurucu panelinden ayrı ayrı yönetilebilir.

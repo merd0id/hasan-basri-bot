@@ -183,15 +183,17 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 
 ![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/dashboard-1366.png)
 
-### Beş panel bölümü
+### Panel bölümleri
 
+- **Modüller** özellikleri Üyelik, Yönetim ve güvenlik, Topluluk ve eğlence başlıklarında toplar. Anahtar modülü açar. Kapatırken onay istenir. Karta dokununca modülün ayarları, ilgili sayfaları ve komutları açılır. Yan menüdeki yeşil nokta modülün açık olduğunu gösterir.
+- Bir formu değiştirdiğinde altta kaydetme çubuğu çıkar. Başka sayfaya geçmeden önce **Kaydet** veya **Vazgeç** seç.
 - **Genel bakış** altında aktivite, XP liderleri, saatlik mesaj yoğunluğu ve sunucu sağlığı yer alır. Saat hücresine dokunarak son yedi gündeki toplamı gör. Sistem ölçümleri saatte bir kaydedilir ve 30 gün tutulur. Haftalık rapor isteğe bağlıdır. Pazartesi 09.00 sonrasında bot loguna gider.
 - **Üyeler ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
 - **Loglar** son yedi gündeki en yeni 200 kaydı filtreler. İşlemi yapan kişi biliniyorsa adı veya ID ile ara. Ayrıntılar Discord’da açılır. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
 - **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve Veda Merkezi’nde kanalı seç, kartını tasarla ve kaydet.
-- **Ayarlar** altında modülleri, XP değerini ve işlem geçmişini yönet.
+- **Ayarlar** altında koruma, gizlilik ve rapor seçeneklerini yönet, işlem geçmişini incele.
 
-**Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Genel bakış bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
+**Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Ayarlar bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
 
 ### Log merkezi ve raporlar
 
@@ -212,11 +214,11 @@ Sunucu etkinliği bölümünden Puanlı mesajlar, Ses dakikası veya Aktif üyel
 
 ### Koruma ve ek özellikler
 
-Açık veya Kapalı düğmesine bas, değişiklik penceresini oku ve onayla. Koruma için mesaj içeriği erişimi gerekir. Acil durum moderasyon ve yeni oda açma gibi işlemleri sınırlar. Mevcut talepler ve bazı temel komutlar modül kapalıyken devam edebilir.
+**Ayarlar** bölümündeki anahtara bas, değişiklik penceresini oku ve onayla. Modüller **Modüller** sayfasından tek dokunuşla açılır, kapatırken onay istenir. Koruma için mesaj içeriği erişimi gerekir. Acil durum moderasyon ve yeni oda açma gibi işlemleri sınırlar. Mevcut talepler ve bazı temel komutlar modül kapalıyken devam edebilir.
 
 ### Mesaj XP değerini değiştir
 
-Seviye ayarlarında 1 ile 100 arasında bir tam sayı girip Kaydet’e bas. Bu değer sonraki uygun mesajlara uygulanır. Muaf rol ve duyuru kanalını Discord’dan /xpayar ile yönet. Panel işlem geçmişi son 20 değişikliği gösterir. Sunucu başına son 100 panel değişikliği tutulur.
+**Modüller → Seviye** sayfasında 1 ile 100 arasında bir tam sayı girip Kaydet’e bas. Bu değer sonraki uygun mesajlara uygulanır. Muaf rol ve duyuru kanalını Discord’dan /xpayar ile yönet. Panel işlem geçmişi son 20 değişikliği gösterir. Sunucu başına son 100 panel değişikliği tutulur.
 
 ### İsteğe bağlı ikinci doğrulama
 
