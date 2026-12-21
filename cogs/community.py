@@ -64,8 +64,9 @@ class Community(commands.Cog):
     async def ping(self, interaction):
         """Discord bağlantısının gecikmesini gösterir."""
         public(interaction)
-        latency = interaction.client.latency
-        body = f"**{latency * 1000:.0f} ms**" if latency >= 0 else "Ölçülüyor…"
+        from core.shortcuts import latency_text
+
+        body = latency_text(interaction.client)
         await reply(interaction, "Discord gecikmesi", body)
 
     @ac.command(

@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "10.1.0"
+version: "10.2.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v10.1.0 · 100 komut · 25 konu
+v10.2.0 · 100 komut · 25 konu
 
 ## 9.1 AutoMod
 
@@ -1369,3 +1369,13 @@ Otomasyonlar sayfasında hesap yaşı, ses odası doluluğu, ilk yanıt süresi,
 Silme ve yasaklama kuralları Koruma açıkken aynı yetkilinin son 60 saniyedeki işlemlerini sayar. Acil durum seçeneği yalnızca bu iki kuralda kullanılabilir. Durumu /acildurum ile kontrol et.
 
 Log kayıtlarında son yedi günün en yeni 200 işlemini süz. İnceleme notunu temizlemek için boş kaydet. Notlarım bölümünde tarihsiz, planlı ve tamamlanan notları ayrı listeleyebilirsin. Geçmiş üzerinden önceki metni taslağa alıp kontrol ettikten sonra kaydet. Tarih ve tekrar ayarları güncel kalır. Yedek alırken not anahtarını ayrıca koru.
+
+## Metin komutları
+
+Kurucu olarak `/webpanel` ile giriş yap. **Komut yönetimi** sayfasında Etkin kutusunu işaretle, örneğin #bot-komut kanalını seç ve kaydet. Mesaj içeriği erişimi gerekir. Metin komutları ilk kurulumda kapalıdır. Discord'un komut bazlı entegrasyon ayarları metin mesajlarına uygulanmaz. Erişimi botun komut kuralları ve izin verilen kanallarla sınırla.
+
+- `!` yardım menüsünü açar. `!yardım casino` ilgili örneği getirir. `!.yardim casino` da kullanılabilir.
+- `!ping` kanalda gecikmeyi gösterir. Diğer komutlar için çıkan düğmeyi yalnızca mesajı yazan kişi kullanabilir. Komutun kendisi ve açma kartı kanalda görünür.
+- `!bilgi @üye` ve `!seviye @üye` üye etiketi alır. Diğer seçenekler için slash komutlarını kullan. `/yardım` ayrıntılarında geçerli kısayolları bulabilirsin.
+- Varsayılan bekleme süresi kişi başına 3 saniye, açma kartının ömrü 60 saniyedir. Kişisel ekranların kendi süreleri korunur. İsteğe bağlı komut silme için Mesajları Yönet izni gerekir. Ekli mesajlar silinmez.
+- Kullanım sayaçları bot yeniden başladığında sıfırlanır. Yönetim, para transferi ve moderasyon işlemleri yalnızca slash komutlarıyla yapılır.

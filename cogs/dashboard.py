@@ -450,6 +450,13 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action in ("shortcuts", "shortcutsSave"):
+            from core.shortcuts import panel as shortcut_panel
+
+            try:
+                return web.json_response({"shortcuts": shortcut_panel(self.bot, g, data)})
+            except Denied as exc:
+                return web.json_response({"problem": str(exc)}, status=400)
         if action in ("flows", "flowTest", "flowSave"):
             from services import workflows
 

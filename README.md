@@ -157,7 +157,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 
 <img src="docs/assets/basri-coin.png" width="560" alt="Basri Coin cüzdanı. 12.450 Basri Coin, 126 oyun, 79 galibiyet ve yüzde 63 kazanma oranı.">
 
-[v10.1.0 özellikleri ve panel kılavuzu](CHANGELOG.md)
+[v10.2.0 özellikleri ve panel kılavuzu](CHANGELOG.md)
 
 `/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
 

@@ -25,6 +25,9 @@ function reset() {
   for(const id of ["flowEvent","flowTest","flowSave","flowOff"])el(id).onclick=el(id).onchange=null;
   for(const b of document.querySelectorAll("#tabs button"))b.classList.remove("filtered");
   for(const id of ["autoCards","autoEvents","autoSummary"])el(id).replaceChildren();
+  el("shortForm").hidden=true;el("shortForm").reset();
+  for(const id of ["shortRooms","shortNames","shortcutStats","shortExample","shortIntent"])el(id).replaceChildren();
+  el("shortForm").onsubmit=el("shortReset").onclick=null;
   noteList=[];el("noteStage").value="";folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
   clearTimeout(timeout);
   for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","opsHistory","changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
@@ -194,9 +197,10 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session && data.shortcuts)drawShortcuts(data.shortcuts);
     if(session && data.flows){
       if(action!=="flowTest")drawFlows(data.flows);
       el("flowResult").textContent=action==="flowTest"?"Deneme · "+data.trial+" (işlem uygulanmadı)":data.trial;
@@ -245,7 +249,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -262,7 +266,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>request(!el("flows").hidden?"flows":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>request(!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -281,6 +285,7 @@ function updatePager(){
   if(index<0)return;
   const hints = {
     notebook:"📝 Kurucuya özel Markdown notları ve hatırlatmalar",
+    shortcuts:"Komut yönetimi · Metin kısayolları ve kanal izinleri",
     flows:"⚡ Kuralları dene, etkinleştir ve sonuçları izle",
     autoMod:"🛡️ Discord filtrelerini yönet",
     features:"🧩 Modülleri seç ve değişiklikleri onayla",
@@ -318,6 +323,7 @@ function show(id) {
   menuOpen(false);
   window.scrollTo(0,0);
   if(id==="notebook" && session)request("notes");
+  if(id==="shortcuts" && session)request("shortcuts");
   if(id==="flows" && session)request("flows");
   if(id==="autoMod" && session) request("autoRules");
   if(id==="ops" && session) request("ops");
@@ -1125,3 +1131,53 @@ window.addEventListener("keydown",e=>{
     e.preventDefault();menuOpen(true);el("pageSearch").focus();
   }
 });
+
+function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
+  el("shortForm").hidden=false;
+  const stats=[["Etkin metin komutu",c.enabled?names.length-c.disabled.length:0],["Slash · Bu oturum",counts.slash||0],["Metin · Bu oturum",counts.text||0]];
+  el("shortcutStats").replaceChildren(...stats.map(([title,value])=>{
+    const box=item("div","","autoBox");
+    box.append(item("span",title),item("strong",number.format(value)));
+    return box;
+  }));
+  const prefix=el("shortPrefix"),alt=el("shortAlt");
+  prefix.replaceChildren(...prefixes.map(p=>new Option(p,p)));
+  alt.replaceChildren(new Option("Kapalı",""),...prefixes.map(p=>new Option(p,p)));
+  prefix.value=c.prefix;alt.value=c.alt;
+  el("shortEnabled").checked=c.enabled;
+  el("shortFold").checked=c.fold;
+  el("shortDelete").checked=c.delete;
+  el("shortWait").value=c.wait;
+  el("shortTtl").value=c.ttl;
+  el("shortIntent").textContent=intent?"Mesaj erişimi açık. Kişisel sonuçlar yalnızca komutu yazan kişiye açılır. Sayaçlar bot yeniden başlayınca sıfırlanır.":"Botun mesaj içeriği erişimi kapalı. Slash komutlarını kullanabilirsin.";
+  const examples=()=>{el("shortExample").textContent=[prefix.value,alt.value].filter(Boolean).map(p=>p+"yardım casino").join("   ·   ");};
+  prefix.onchange=alt.onchange=examples;examples();
+  function check(name,checked){
+    const label=item("label",""),box=item("input","");
+    box.type="checkbox";box.checked=checked;
+    label.append(box,document.createTextNode(" "+name));return label;
+  }
+  const channels=Object.entries(rooms).sort((a,b)=>a[1].localeCompare(b[1],"tr"));
+  el("shortRooms").replaceChildren(...channels.map(([id,name])=>{
+    const label=check("# "+name,c.channels.includes(id));
+    label.firstChild.value=id;
+    return label;
+  }));
+  el("shortNames").replaceChildren(...names.map(n=>{
+    const line=item("div","","flowPair"),input=item("input","");
+    input.value=c.aliases[n]||"";input.placeholder="Kısayol ekle";input.maxLength=48;input.setAttribute("aria-label",n+" kısayolları");
+    line.append(check("/"+n,!c.disabled.includes(n)),input);
+    return line;
+  }));
+  el("shortReset").onclick=()=>request("shortcuts");
+  el("shortForm").onsubmit=e=>{
+    e.preventDefault();
+    const aliases={},disabled=[];
+    Array.from(el("shortNames").children).forEach((line,k)=>{
+      if(!line.firstChild.firstChild.checked)disabled.push(names[k]);
+      const value=line.lastChild.value.trim();
+      if(value)aliases[names[k]]=value;
+    });
+    request("shortcutsSave",{config:{aliases,disabled,enabled:el("shortEnabled").checked,fold:el("shortFold").checked,delete:el("shortDelete").checked,prefix:prefix.value,alt:alt.value,wait:el("shortWait").valueAsNumber,ttl:el("shortTtl").valueAsNumber,channels:Array.from(el("shortRooms").querySelectorAll("input:checked"),x=>x.value)}});
+  };
+}

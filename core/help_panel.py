@@ -232,6 +232,19 @@ class HelpView(discord.ui.View):
                     name="⚡ Hızlı kullanım", value="Ek bilgi girmeden çalıştır.", inline=False
                 )
             embed.add_field(name="💡 İpucu", value=tip, inline=False)
+            from core.shortcuts import allowed, settings
+
+            cfg = settings(i.client.store, i.guild_id)
+            if allowed(i, cfg, name):
+                keys = [cfg["prefix"] + name]
+                if cfg["alt"]:
+                    keys.append(cfg["alt"] + name)
+                keys.extend(cfg["prefix"] + k for k in cfg["aliases"].get(name, "").split())
+                embed.add_field(
+                    name="⌨️ Bu kanaldaki kısayollar",
+                    value="  ·  ".join(f"`{k}`" for k in keys),
+                    inline=False,
+                )
         self.current = name
         pages = entries if name else list(self.topics)
         index = pages.index(name or self.topic)

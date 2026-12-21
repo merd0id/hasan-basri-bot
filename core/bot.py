@@ -6,7 +6,7 @@ import logging
 import os
 import statistics
 import time
-from collections import deque
+from collections import Counter, deque
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from time import monotonic
@@ -51,6 +51,7 @@ class Bot(commands.Bot):
         start = interaction.extras.get("hb_start")
         if start is not None:
             elapsed = (monotonic() - start) * 1000
+            self.shortcut_counts.setdefault(interaction.guild_id, Counter())["slash"] += 1
             self.timings.append(elapsed)
             self.panel_stats.append((interaction.guild_id, command.qualified_name, round(elapsed)))
             self.command_stats.append((command.qualified_name, round(elapsed)))
@@ -119,7 +120,7 @@ class Bot(commands.Bot):
                 logging.getLogger(__name__).error("Sunucuya erişilemiyor: %s", guild_id)
 
     async def on_message(self, message):
-        """Metin komutu işleme, mesaj olaylarını modül dinleyicilerine bırak."""
+        """Metin kısayollarını filtrelerden sonra Guard işler."""
         return
 
     def check_setup(self, guild):
@@ -270,6 +271,8 @@ def create_bot(store, allowed, events=False):
     bot.profile_lock = asyncio.Lock()
     bot.allowed = allowed
     bot.command_stats = deque(maxlen=100)
+    bot.shortcut_counts = {}
+    bot.shortcut_wait = {}
     bot.panel_stats = deque(maxlen=100)
     bot.panel_errors = deque(maxlen=100)
     bot.timings = deque(maxlen=100)

@@ -242,6 +242,10 @@ class Guard(commands.Cog):
                     actor_id=guild.me.id,
                 )
                 return
+        from core.shortcuts import handle
+
+        if await handle(self.bot, message):
+            return
         ranks = self.bot.get_cog("Ranks")
         if ranks:
             ranks.credit_message(message)

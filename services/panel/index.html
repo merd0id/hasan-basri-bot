@@ -38,6 +38,7 @@
 <button data-page="features" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
 </details>
 <details open><summary>Sunucu yönetimi</summary>
+<button data-page="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Komut yönetimi</button>
 <button data-page="flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-11 12h7l-1 8 12-13h-8z"/></svg>Otomasyonlar</button>
 <button data-page="autoMod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8M12 8v8"/></svg>AutoMod</button>
 <button data-page="ops" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
@@ -94,6 +95,19 @@
 <div id="autoSummary"></div><div id="autoCards" aria-live="polite"></div></article>
 <article><h2>Son ihlaller</h2><p>Son 7 günden en yeni 30 kayıt. Mesaj metni, önbellek ve gizlilik ayarlarına göre gösterilir.</p>
 <div id="autoEvents"></div></article></section>
+<section id="shortcuts" class="page" hidden>
+<div id="shortcutStats" class="autoStats"></div>
+<form id="shortForm" hidden><div class="split"><div>
+<article><div class="headline"><h2>Metin komutları</h2><label><input type="checkbox" id="shortEnabled"> Etkin</label></div>
+<p id="shortIntent"></p>
+<div class="flowPair"><label>Ön ek<select id="shortPrefix"></select></label><label>Alternatif<select id="shortAlt"></select></label></div>
+<p id="shortExample" class="autoBox"></p>
+<label><input id="shortFold" type="checkbox"> Türkçe harf alternatiflerini kabul et</label>
+<label><input id="shortDelete" type="checkbox"> Komut mesajını sil</label><p>Silmek için Mesajları Yönet izni gerekir. Hatalı yazımları silmeyiz.</p>
+<div class="flowPair"><label>Bekleme (sn)<input id="shortWait" type="number" required min="1" max="60"></label><label>Kart ömrü (sn)<input id="shortTtl" type="number" required min="10" max="300"></label></div></article>
+<article><h2>İzin verilen kanallar</h2><p>Bir veya daha fazla kanal seç. Özel not kanalı her zaman kapalıdır.</p><div id="shortRooms"></div></article>
+</div><article><h2>Komutlar ve kısayollar</h2><p>Bu seçimler yalnızca metin komutlarını etkiler. Her komut için en fazla dört kısayolu boşlukla ayır.</p><div id="shortNames"></div></article></div>
+<div class="shortBar"><button type="button" id="shortReset">Vazgeç</button><button type="submit" class="primary">Değişiklikleri kaydet</button></div></form></section>
 <section id="flows" class="page" hidden>
 <div id="flowStats" class="autoStats"></div>
 <div class="split"><div><article><div class="headline"><h2>Kural oluşturucu</h2><span id="flowState" class="badge"></span></div>

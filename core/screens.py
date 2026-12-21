@@ -131,6 +131,7 @@ def screen_modal(view, modal):
 async def personal(i, *args, seconds=None, mode="send", command_name=None, **kwargs):
     """Yalnızca kişisel yanıtlar için kullan. Etkin oyunlarda süreyi sıfır ver."""
     command = getattr(i, "command", None)
+    command_name = command_name or getattr(i, "extras", {}).get("shortcut")
     name = command_name or getattr(command, "qualified_name", None)
     if seconds is None:
         seconds = INFO if name in INFO_COMMANDS else SUCCESS

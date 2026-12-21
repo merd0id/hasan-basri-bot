@@ -183,7 +183,9 @@ def themed_card(card, name):
 
 def command_card(interaction, title, body):
     """Komut için ortak başlık ve alt bilgiyle kart oluştur."""
-    name = getattr(getattr(interaction, "command", None), "name", "")
+    name = getattr(interaction, "extras", {}).get("shortcut") or getattr(
+        getattr(interaction, "command", None), "name", ""
+    )
     _, _, color, _ = GROUPS[CATEGORY.get(name, "info")]
     card = discord.Embed(title=f"{ICONS.get(name, '✨')}  {title}", description=body, color=color)
     guild = getattr(interaction, "guild", None)

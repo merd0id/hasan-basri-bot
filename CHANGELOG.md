@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 10.2.0
+
+- Kurucu panelinden seçilen kanallarda 23 metin komutu etkinleştirilebilir. İlk kurulumda kapalıdır.
+- İki ön ek, özel kısayollar, Türkçe harf alternatifleri, yazım önerileri ve komut başına açma seçeneği eklendi.
+- Kişisel sonuçlar tek kullanımlık düğmeyle açılır. Ping doğrudan yanıt verir. Kartlar varsayılan olarak 60 saniye sonra silinir.
+- Slash ve metin kullanımları botun çalışma süresi boyunca sunucu bazında ayrı sayılır.
+
 ## 10.1.0
 
 - Discord komut kartları bölüm renkleri, yeni simgeler ve ortak başlıklarla güncellendi.

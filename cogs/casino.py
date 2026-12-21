@@ -500,7 +500,7 @@ class Casino(commands.Cog):
         if turn and kind not in (None, turn.kind):
             raise Denied("Açık oyun elini önce /casino ile tamamla.")
         if turn or tahmin:
-            await i.response.defer(ephemeral=True)
+            await i.response.defer(ephemeral=True, thinking=True)
         if not turn and tahmin:
             turn = play(db, i.guild_id, i.user.id, kind, tahmin or "", stake=bahis)
         if turn:

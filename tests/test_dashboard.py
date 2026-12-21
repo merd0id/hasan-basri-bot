@@ -54,6 +54,10 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             assert result["state"]["members"] == 69
             assert (await call(code)).status == 401
             key = result["session"]
+            short = (await (await call(key, "shortcuts")).json())["shortcuts"]
+            assert not short["config"]["enabled"]
+            assert (await call(key, "shortcutsSave", config=short["config"])).status == 200
+            assert (await call(key, "shortcutsSave", config={"enabled": True})).status == 400
             ops = (await (await call(key, "ops")).json())["ops"]
             assert ops["guild"] == "7" and ops["options"]["log_days"] == 7
             assert (await call(key, "opsSave", options={})).status == 400
@@ -151,6 +155,8 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
                 "ticketReply",
                 "routeLog",
                 "flows",
+                "shortcuts",
+                "shortcutsSave",
                 "flowTest",
                 "flowSave",
                 "reviewLog",

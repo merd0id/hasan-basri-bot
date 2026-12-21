@@ -353,7 +353,7 @@ class Ranks(commands.Cog):
         self, interaction, member, score, rank, embed, year=None, days=None, view=None
     ):
         """Üretilen kartı Discord yanıtına ekle."""
-        await interaction.response.defer(ephemeral=True)
+        await interaction.response.defer(ephemeral=True, thinking=True)
         kwargs = {"embed": embed}
         if view:
             kwargs["view"] = view
@@ -549,7 +549,7 @@ class Ranks(commands.Cog):
         )
         if not i.app_permissions.attach_files:
             return await personal(i, embed=card, seconds=INFO)
-        await i.response.defer(ephemeral=True)
+        await i.response.defer(ephemeral=True, thinking=True)
         buf = await asyncio.to_thread(activity_chart, days, series, label)
         card.set_image(url="attachment://aktivite.png")
         await personal(
