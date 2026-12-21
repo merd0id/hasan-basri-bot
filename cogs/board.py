@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from cogs.community import public
 from cogs.hub import View
+from cogs.starboard import configure
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
@@ -79,18 +80,26 @@ class Board(commands.Cog):
         description="Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.",
     )
     @ac.describe(
-        işlem="Topluluk işlemi", metin="Önerinin içeriği", mesaj="Bu kanaldaki mesaj kimliği"
+        işlem="Topluluk işlemi",
+        metin="Önerinin içeriği",
+        mesaj="Bu kanaldaki mesaj kimliği",
+        kanal="Kurucu: ⭐ alan mesajların taşınacağı pano. Boş bırakırsan kapanır.",
+        eşik="Kurucu: panoya girmek için gereken ⭐ sayısı",
     )
     @ac.checks.cooldown(3, 30)
     async def board(
         self,
         i,
-        işlem: Literal["öneri", "yıldız", "kaldır", "pano", "katılım"],
+        işlem: Literal["öneri", "yıldız", "kaldır", "pano", "pano-ayar", "katılım"],
         metin: ac.Range[str, 3, 900] | None = None,
         mesaj: str | None = None,
+        kanal: discord.TextChannel | None = None,
+        eşik: ac.Range[int, 1, 50] = 3,
     ):
         """Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele."""
         db = public(i).db
+        if işlem == "pano-ayar":
+            return await configure(i, kanal, eşik)
         if işlem == "öneri":
             if not metin or not metin.strip():
                 raise Denied("Önerini metin alanına yaz.")

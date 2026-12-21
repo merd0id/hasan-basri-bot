@@ -2,6 +2,13 @@
 
 ## Yayımlanmadı
 
+- **Turnuva** · `/turnuva` ile düğmeli kayıt, otomatik kura, eşleşme tablosu ve isteğe bağlı Basri Coin ödülü.
+- **Yayın bildirimi** · `/yayınbildir` yeni YouTube videolarını ve Twitch yayınlarını seçilen kanala duyurur.
+- **Uyarı kademesi** · Kurucu `/cezalar uyarı:3 dakika:60` ile belirli sayıda uyarıda otomatik susturma tanımlar. İlk kurulumda kapalıdır.
+- **Yıldız panosu** · `/topluluk işlem:pano-ayar` ile yeterli ⭐ alan mesajlar seçilen kanala taşınır.
+- `/etkinlik` Discord Etkinlikler’e de eklenir. Açıklama, süre, ses kanalı ve haftalık tekrar seçilebilir.
+- `/oylama` en fazla altı seçenek, 1–168 saat süre ve çoklu oy destekler.
+- Discord’un 100 komut sınırı nedeniyle `/destekrol` artık `/destekayar` içinde (kategori, rol), `/davetödül` ise `/davetayar` içinde (ödül). Kayıtlı ayarlar korunur.
 - Üyeye sağ tıklayıp **Uygulamalar** menüsünden profili ve sicili açabilir, uyarı verebilirsin. Uyarı ve sicil moderatör yetkisi ister.
 - Mesaja sağ tıklayıp **Yetkiliye bildir** ile şikâyet gönderilebilir. Bildirimler moderasyon loguna düşer.
 - /seviye, /sıralama, seviye atlama ve katılım/ayrılma kartları koyu zeminli, avatarlı yeni görünüme geçti.

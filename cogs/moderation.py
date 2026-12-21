@@ -12,6 +12,7 @@ from core.permissions import access, configure_roles
 from core.ui import reply
 from database.content_cases import count
 from database.store import Denied
+from services import warnings
 from services.moderation import ACTION_LABELS, STATUS_LABELS, perform
 
 Reason = ac.Range[str, 1, 180]
@@ -220,9 +221,32 @@ class Moderation(commands.Cog):
     @ac.command(
         name="cezalar", description="Bot kayıtlarına göre devam eden son 20 cezayı gösterir."
     )
-    async def penalties(self, interaction):
+    @ac.describe(
+        uyarı="Kurucu: kaçıncı uyarıda otomatik susturulsun?",
+        dakika="Otomatik susturma süresi. 0 kademeyi kaldırır.",
+    )
+    async def penalties(
+        self,
+        interaction,
+        uyarı: ac.Range[int, 2, 20] | None = None,
+        dakika: ac.Range[int, 0, 40320] | None = None,
+    ):
         """Bot kayıtlarına göre devam eden son 20 cezayı gösterir."""
-        guild, _, _ = access(interaction)
+        setting = uyarı is not None or dakika is not None
+        guild, _, _ = access(interaction, setting)
+        if setting:
+            if uyarı is None or dakika is None:
+                raise Denied("Kademe için uyarı ve dakika alanlarını birlikte doldur.")
+            warnings.configure(interaction.client.store, guild.id, uyarı, dakika)
+            steps = warnings.summary(interaction.client.store, guild.id) or "Kademe yok."
+            await reply(interaction, "Uyarı kademeleri", steps)
+            return await audit_event(
+                interaction.client,
+                guild,
+                f"Uyarı kademeleri\n{steps}",
+                "server",
+                actor_id=interaction.user.id,
+            )
         rows = interaction.client.store.penalties(guild.id)
         await reply(
             interaction,

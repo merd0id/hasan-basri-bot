@@ -550,6 +550,8 @@ class Safety(commands.Cog):
         hedef="Üye başına hedeflenen davet sayısı",
         üye="İşlem yapılacak sunucu üyesi",
         bonus="Seçilen üyenin yeni bonus miktarı",
+        ödül="Hedefe ulaşanlara verilecek kozmetik rol",
+        ödül_kaldır="Tanımlı ödül rolünü kaldır",
     )
     async def configure(
         self,
@@ -558,9 +560,18 @@ class Safety(commands.Cog):
         hedef: ac.Range[int, 0, 100000] = 0,
         üye: discord.Member | None = None,
         bonus: ac.Range[int, 0, 10000] = 0,
+        ödül: discord.Role | None = None,
+        ödül_kaldır: bool = False,
     ):
         """Davet takibini, hedefini ve üyeye ek bonusu düzenler."""
         g, _, _ = access(i, True)
+        if ödül:
+            from cogs.automation import validate
+            from cogs.hub import module
+
+            validate(module(i, "invites"), g, ödül)
+            if not hedef:
+                raise Denied("Ödül için sıfırdan büyük bir hedef gir.")
         if etkin:
             if not self.bot.intents.members:
                 raise Denied("Üye olaylarını etkinleştir.")
@@ -569,7 +580,14 @@ class Safety(commands.Cog):
         self.s.put(g.id, "goal", hedef)
         if üye:
             self.s.put(g.id, f"bonus:{üye.id}", bonus)
-        await reply(i, "Davet ayarları", f"Etkin • {etkin} / Hedef • {hedef}")
+        if ödül or ödül_kaldır:
+            self.s.put(g.id, "invite_reward", ödül.id if ödül else None)
+        reward = self.s.get(g.id, "invite_reward")
+        await reply(
+            i,
+            "Davet ayarları",
+            f"Etkin • {etkin} / Hedef • {hedef}\nÖdül • {f'<@&{reward}>' if reward else 'Yok'}",
+        )
 
     @commands.Cog.listener()
     async def on_invite_create(self, invite):

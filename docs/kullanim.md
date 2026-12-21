@@ -35,6 +35,18 @@ Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komut
 
 **Yetkiliye bildir** için `/ayarlar` içinde özel bir moderasyon log kanalı seç. Bildirenin adı kartta görünür. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Yaş sınırlı kanalların metni, **NSFW içerik göster** kapalıysa karta eklenmez. Aynı mesaj bir kez, saatte en fazla 5 mesaj bildirilebilir.
 
+## Turnuva, yayın bildirimi ve otomatik kurallar
+
+**Turnuva** · Moderatör `/turnuva işlem:oluştur başlık:Hafta sonu kupası` ile kaydı açar. Takımlar için `takım:True` seç. Formu dolduran üye takım kaptanı sayılır. `işlem:başlat` kura çeker, `işlem:sonuç kazanan:@Deniz` maçı işler. Sonuç geri alınamaz. En fazla 32 katılımcı ve sunucuda aynı anda bir turnuva olur. Basri Coin ödülünü yalnızca kurucu belirler ve şampiyona otomatik ödenir.
+
+**Yayın bildirimi** · Kurucu `/yayınbildir işlem:ekle` ile en fazla 20 hesap ekler. Beş dakikada bir denetlenir, eski yayınlar duyurulmaz. YouTube için UC ile başlayan kanal kimliği gerekir. Twitch için [Twitch geliştirici konsolunda](https://dev.twitch.tv/console) uygulama oluştur, `TWITCH_CLIENT_ID` ve `TWITCH_CLIENT_SECRET` değerlerini yerelde `.env`, VPS’te `/etc/hasan-basri-bot/bot.env` dosyasına ekle ve botu yeniden başlat.
+
+**Uyarı kademesi** · Kurucu `/cezalar uyarı:3 dakika:60` ile üçüncü uyarıda bir saatlik susturma tanımlar. İptal edilmemiş tüm uyarılar sayılır. Tanımdan önceki uyarılar da dahildir. `dakika:0` kademeyi kaldırır. Süren daha uzun kısıtlama değişmez. Otomatik susturma bot adına kaydedilir ve sunucunun toplam ceza sınırında sayılır.
+
+**Yıldız panosu** · Kurucu `/topluluk işlem:pano-ayar kanal:#pano eşik:3` ile açar. Yazarın kendi yıldızı ve botlar sayılmaz. Panoyu görebilen bir rolün göremediği kanallar, özel konular ve yaş sınırlı kanallar atlanır. Kaynak mesaj silinince panodaki kart da silinir.
+
+**Etkinlik** · `/etkinlik` duyurusu Discord Etkinlikler’e de eklenir. Bunun için bota **Etkinlik Oluştur** izni ver. İzin yoksa yalnızca kart gönderilir. `haftalık:True` yalnızca Discord etkinliğini tekrarlar, kart her hafta yeniden gönderilmez.
+
 ## Log kanalları
 
 1. Sunucu sahibi olarak `/ayarlar` yaz. **Kayıt kanalları** bölümünü kontrol et. Kanal oluşturmak tek başına bot ayarını değiştirmez.

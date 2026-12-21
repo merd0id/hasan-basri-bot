@@ -15,7 +15,7 @@ TOKEN = re.compile(r"(?<![\w-])[\w-]{20,64}\.[\w-]{5,16}\.[\w-]{20,128}")
 
 def redact(text: str) -> str:
     """Yalnızca çıktı üzerinde çalış. Kimlik bilgilerini değiştirme."""
-    for key in ("DISCORD_TOKEN", "DISCORD_OAUTH_SECRET"):
+    for key in ("DISCORD_TOKEN", "DISCORD_OAUTH_SECRET", "TWITCH_CLIENT_SECRET"):
         secret = os.getenv(key, "").strip()
         if secret:
             text = text.replace(secret, "[gizli]")

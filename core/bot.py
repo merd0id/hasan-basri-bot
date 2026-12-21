@@ -35,6 +35,9 @@ from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
+from cogs.starboard import Starboard
+from cogs.streams import Streams
+from cogs.tournament import Tournaments
 from cogs.welcome import Welcome
 from core import outage
 from core.availability import Availability
@@ -90,6 +93,9 @@ class Bot(commands.Bot):
             Policy(),
             Nicknames(),
             ContextMenus(self),
+            Starboard(self),
+            Streams(self),
+            Tournaments(self),
             Dashboard(self),
         ):
             await self.add_cog(module)
@@ -250,6 +256,8 @@ def create_bot(store, allowed, events=False):
         voice_states=True,
         # Silme bildirimleri içerik izni gerektirmez. XP ve filtreler Guard içinde ayrıca denetlenir.
         guild_messages=True,
+        # Yıldız panosu için. Ayrıcalıklı erişim değildir.
+        guild_reactions=True,
         invites=True,
         moderation=True,
         auto_moderation_execution=True,
