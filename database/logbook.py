@@ -49,6 +49,10 @@ def install(db):
     CREATE INDEX IF NOT EXISTS body_lookup ON log_body(guild,source,original,seq);
     CREATE INDEX IF NOT EXISTS body_age ON log_body(created);
     CREATE INDEX IF NOT EXISTS body_limit ON log_body(guild,seq);
+    CREATE TABLE IF NOT EXISTS log_media(guild INTEGER,source INTEGER,original INTEGER,aid INTEGER,ext TEXT,data BLOB,created INTEGER DEFAULT(unixepoch()),UNIQUE(guild,source,original,aid));
+    CREATE TRIGGER IF NOT EXISTS log_media_purge AFTER DELETE ON log_body BEGIN
+        DELETE FROM log_media WHERE guild=OLD.guild AND source=OLD.source AND original=OLD.original;
+    END;
     CREATE TABLE IF NOT EXISTS log_size(guild INTEGER PRIMARY KEY,n INTEGER);
     CREATE TRIGGER IF NOT EXISTS log_increment AFTER INSERT ON log_body BEGIN
         INSERT INTO log_size VALUES(NEW.guild,1) ON CONFLICT(guild) DO UPDATE SET n=n+1;
@@ -115,6 +119,7 @@ def cleanup(db):
         db.execute("DELETE FROM hb_rounds WHERE stamp<unixepoch()-2592000")
         db.execute("DELETE FROM hb_notes WHERE created<unixepoch()-2592000")
         db.execute("DELETE FROM hb_support WHERE opened<unixepoch()-2592000")
+        db.execute("DELETE FROM log_media WHERE created<=unixepoch()-86400")
         db.execute("DELETE FROM hb_failures WHERE stamp<unixepoch()-604800")
         db.execute(
             """DELETE FROM log_body WHERE created<=unixepoch()-86400*coalesce((SELECT CAST(value AS INTEGER) FROM preferences WHERE guild=log_body.guild AND key='log_days'),7)"""

@@ -298,7 +298,7 @@ GUIDE = {
     "sayaç": (
         "kanal:Aktif Üye tür:aktif-toplam",
         (
-            "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri "
+            "Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri "
             "kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
             "dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç."
         ),

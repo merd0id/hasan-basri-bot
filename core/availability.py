@@ -100,6 +100,7 @@ class Availability:
         now = int(time.time())
         for gid in self.connected:
             save(self.bot.store, gid, True, now)
+            self.bot.store.put(gid, "voice_checkpoint", now)
 
     async def change(self, online, guilds, *, gateway=False):
         """Önce tüm geçişleri kaydet, sonra Discord'a süre sınırıyla bildir."""
@@ -162,6 +163,7 @@ class Availability:
                         )
                 else:
                     self.connected.remove(gid)
+                    self.bot.store.put(gid, "voice_checkpoint", now)
                     card = offline_card(now)
                 save(
                     self.bot.store,

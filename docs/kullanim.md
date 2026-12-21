@@ -85,3 +85,9 @@ Kurucu `/karşılama` komutunu seçenek vermeden açar veya web panelinden **Yay
 - Discord’da Kart tasarımı ile renk, tema ve başlıkları düzenle. Özel fonu Mesaj ve kanal ekranına yükle. Web önizlemesinde örnek değerler kullanılır. Kaydettikten sonra DM ile dene.
 - Tanıtım için mevcut kanalı seç veya salt okunur bir kanal kur. Önizle ve yayımla. Aynı kanala tekrar yayımlarsan bot önceki mesajını günceller. Kanal değişirse eski mesaj yerinde kalır.
 - Sayaçları kur düğmesi eksik istatistik kanallarını oluşturur. Aktif sayısı için Presence Intent ve ENABLE_PRESENCES=1, Kayıtsız sayısı için kayıt kurulumu gerekir. Güncelleme aralığı 10 dakikadır. /sayaç ile tek tek durdurabilirsin.
+
+## Medya kanalı ve silinen ekler
+
+- Kurucu `/kayıtkur` ekranında **🤪 editli-videolar · Medya kuralını kur** düğmesine basar. Bot yalnızca bu adı taşıyan tek metin kanalında mevcut Üye rolünü düzenler. Kanalı zaten görebilen üyeler açıklamasız resim, ses ve video yükleyebilir, mesaj geçmişini okuyabilir ve tepki verebilir. Bot normal kullanıcılardan gelen diğer iletileri gönderildikten sonra siler. Eski mesajları taramaz. Botun mesaj içeriğine erişimi, mesaj ve rol yönetimi izinleri olmalıdır.
+- Özel mesaj logunda içerik gösterimini ve `/log önbellek:True` seçeneğini aç. İzinli ekler en fazla 24 saat, sunucu başına 64 MiB ile sınırlı olarak veritabanında bekler. Tek logda en fazla 9 ek ve toplam 8 MiB gönderilir. Moderasyon kanalına gönderilen kopyalar kanalın geçmişinde kalır. NSFW ayarı geçerlidir. Önceden silinmiş ekler geri getirilemez.
+- Bağlantılarda Discord’dan gelen başlık ve açıklama kullanılır. Bunlar yoksa alan adı ve bağlantı gösterilir. Ses oturumlarında kesinti sırasında oda değişmişse son doğrulanmış zamandan yeniden gözleme kadar olan aralık ayrı gösterilir.

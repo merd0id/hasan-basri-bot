@@ -356,6 +356,25 @@ class SetupWizard(View):
             await i.followup.send(text, ephemeral=True)
             await i.edit_original_response(view=self)
 
+    @discord.ui.button(label="🤪 editli-videolar · Medya kuralını kur", row=2)
+    async def media_rule(self, i, button):
+        from services.message_media import configure
+
+        await i.response.defer(ephemeral=True, thinking=True)
+        await configure(i)
+        await i.followup.send(
+            "Üye rolü medya yükleyebilir ve tepki verebilir. Metin ve açıklamalı dosyalar silinir.",
+            ephemeral=True,
+        )
+
+    @discord.ui.button(label="👋 Karşılama merkezi", row=2)
+    async def welcome_center(self, i, button):
+        from cogs.welcome_editor import Center
+
+        await i.response.send_message(
+            "Karşılama ve Veda Merkezi", view=Center(timeout=300), ephemeral=True
+        )
+
     @discord.ui.button(emoji="🏷️", label="Otomatik rol")
     async def toggle(self, i, button):
         self.auto = not self.auto

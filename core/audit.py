@@ -168,6 +168,7 @@ async def audit_event(
     original_id=None,
     case_id=None,
     bulk_text=None,
+    media=(),
     event_time=None,
 ):
     """Olayı ilgili log kanalına gönder."""
@@ -349,10 +350,34 @@ async def audit_event(
                 embed.add_field(
                     name="🔍 Değişen satırlar", value=f"```diff\n{delta}\n```", inline=False
                 )
+    if media:
+        if channel.permissions_for(guild.me).attach_files:
+            first = next(
+                (
+                    name
+                    for name, _ in media
+                    if name.endswith((".jpg", ".jpeg", ".webp", ".png", ".gif"))
+                ),
+                None,
+            )
+            if first:
+                embed.set_image(url="attachment://" + first)
+        else:
+            media = ()
+            if len(embed.fields) < 25 and len(embed) < 5800:
+                embed.add_field(name="Ekler", value="Dosya ekleme izni gerekli.")
     # 429 kesin ret. Belirsiz ağ hatalarında ikinci bir kart göndermeyelim.
     for attempt in range(2):
         try:
-            if transcript:
+            if media:
+                options["files"] = [
+                    discord.File(io.BytesIO(raw), filename=name) for name, raw in media
+                ]
+                if transcript:
+                    options["files"].append(
+                        discord.File(io.BytesIO(transcript), filename="mesaj.txt")
+                    )
+            elif transcript:
                 options["file"] = discord.File(io.BytesIO(transcript), filename="mesaj.txt")
             sent = await channel.send(
                 embed=embed, allowed_mentions=discord.AllowedMentions.none(), **options
@@ -360,6 +385,12 @@ async def audit_event(
             break
         except (discord.HTTPException, OSError) as exc:
             status = getattr(exc, "status", None)
+            if media and not attempt and status in (400, 413):
+                options.pop("files", None)
+                media = ()
+                embed.set_image(url=None)
+                embed.set_footer(text="Medya Discord tarafından kabul edilmedi.")
+                continue
             if status == 429 and not attempt:
                 try:
                     delay = float(exc.response.headers.get("Retry-After", "inf"))

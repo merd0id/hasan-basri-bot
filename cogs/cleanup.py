@@ -461,6 +461,8 @@ class Cleanup:
                 from core.log_cache import history, permitted
 
                 lines = []
+                media = []
+                remaining = 8 * 1024 * 1024
                 bot, guild, cid = self.origin.client, self.origin.guild, self.origin.channel.id
                 if (
                     self.deleted_ids
@@ -472,6 +474,20 @@ class Cleanup:
                         if rows:
                             uid, body, *_ = rows[0]
                             lines.append(f"{mid} • {uid}\n{body}")
+                            db = bot.store.db
+                            if len(media) < 9:
+                                for aid, ext, raw in db.execute(
+                                    "SELECT aid,ext,data FROM log_media WHERE guild=? AND source=? AND original=? AND created>unixepoch()-86400",
+                                    (guild.id, cid, mid),
+                                ):
+                                    if len(media) < 9 and len(raw) <= remaining:
+                                        media.append((f"{mid}-{aid}.{ext}", raw))
+                                        remaining -= len(raw)
+                    with bot.store.db:
+                        bot.store.db.executemany(
+                            "DELETE FROM log_media WHERE guild=? AND source=? AND original=?",
+                            ((guild.id, cid, mid) for mid in self.deleted_ids),
+                        )
                 await audit_event(
                     self.origin.client,
                     self.origin.guild,
@@ -480,5 +496,6 @@ class Cleanup:
                     actor_id=self.origin.user.id,
                     source_id=cid,
                     bulk_text="\n\n".join(lines),
+                    media=media,
                     title=title,
                 )

@@ -157,3 +157,110 @@ def test_pages_and_access(env):
         assert Reason("uyarısil", 42, 9).case == 9
 
     asyncio.run(run())
+
+
+def test_deleted_media_restart(env):
+    bot, g, target, msg, path = env
+    g.me = Obj(id=71)
+    msg.content = "https://example.com/video"
+    msg.attachments = [
+        Obj(
+            id=n,
+            filename="example." + ext,
+            content_type=mime,
+            size=4,
+            read=AsyncMock(return_value=b"data"),
+        )
+        for n, (ext, mime) in enumerate(
+            [("jpg", "image/jpeg"), ("mp4", "video/mp4"), ("ogg", "audio/ogg")]
+        )
+    ]
+
+    async def run():
+        guard = Guard(bot)
+        guard.content_guard.check = AsyncMock(return_value=True)
+        await guard.on_message(msg)
+        await asyncio.gather(*guard.previews.pending.values())
+        bot.store.db.close()
+        bot.store = Store(path)
+        await Guard(bot).on_raw_message_delete(
+            Obj(guild_id=1, channel_id=30, message_id=55, cached_message=None)
+        )
+        result = target.send.await_args.kwargs
+        assert len(result["files"]) == 3
+        assert result["embed"].image.url == "attachment://medya-0.jpg"
+        assert "Bağlantı önizlemesi" in str(result["embed"].to_dict())
+        assert not bot.store.db.execute("SELECT * FROM log_media").fetchall()
+
+    asyncio.run(run())
+
+
+def test_media_filter(env):
+    from services.message_media import enforce
+
+    bot, _g, _target, msg, _path = env
+    bot.store.put(1, "media_only", 30)
+    msg.delete = AsyncMock()
+    msg.attachments = [Obj(filename="sample.mp4", content_type="video/mp4")]
+
+    async def run():
+        assert await enforce(bot, msg)
+        msg.content = ""
+        assert not await enforce(bot, msg)
+        msg.attachments = []
+        assert await enforce(bot, msg)
+        assert msg.delete.await_count == 2
+        msg.channel = Obj(id=31)
+        assert not await enforce(bot, msg)
+        assert msg.delete.await_count == 2
+
+    asyncio.run(run())
+
+
+def test_media_purge(env):
+    bot, _g, _target, msg, _path = env
+    msg.attachments = [
+        Obj(
+            id=5,
+            filename="a.png",
+            content_type="image/png",
+            size=3,
+            read=AsyncMock(return_value=b"png"),
+        )
+    ]
+
+    async def run():
+        guard = Guard(bot)
+        guard.content_guard.check = AsyncMock(return_value=True)
+        await guard.on_message(msg)
+        await asyncio.gather(*guard.previews.pending.values())
+        assert bot.store.db.execute("SELECT count(*) FROM log_media").fetchone()[0] == 1
+        bot.store.put(1, "log_preview", 0)
+        assert bot.store.db.execute("SELECT count(*) FROM log_media").fetchone()[0] == 0
+
+    asyncio.run(run())
+
+
+def test_unavailable_media_keeps_message(env):
+    bot, g, target, msg, _path = env
+    g.me = Obj(id=71)
+    msg.pinned = False
+    msg.attachments = [
+        Obj(
+            id=45,
+            filename="test.mp4",
+            content_type="video/mp4",
+            size=20,
+            read=AsyncMock(side_effect=OSError()),
+        )
+    ]
+
+    async def run():
+        guard = Guard(bot)
+        await guard.on_raw_message_delete(
+            Obj(guild_id=1, channel_id=30, message_id=55, cached_message=msg)
+        )
+        card = target.send.await_args.kwargs["embed"].to_dict()
+        assert "Eksik önizleme" in str(card) and "merhaba" in str(card)
+
+    asyncio.run(run())

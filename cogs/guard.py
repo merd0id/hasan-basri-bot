@@ -20,7 +20,7 @@ from core import log_cache
 from core.audit import audit_event, profile
 from core.ui import reply
 from database.store import Denied
-from services import voice_log
+from services import message_media, voice_log
 
 
 def excerpts(bot, guild, cached, new=None, channel_id=None):
@@ -165,6 +165,7 @@ class Guard(commands.Cog):
     def __init__(self, bot):
         """Mesaj ve katılım olaylarının takibini başlat."""
         self.bot = bot
+        self.previews = message_media.Previews(bot)
         self.content_guard = ContentGuard(bot)
         self.messages = defaultdict(lambda: deque(maxlen=20))
         self.last_cleanup = time.monotonic()
@@ -188,6 +189,9 @@ class Guard(commands.Cog):
             log_cache.remember(
                 self.bot, guild, message, message.content, message.id, message.channel.id
             )
+            self.previews.remember(message)
+        if await message_media.enforce(self.bot, message):
+            return
         if self.bot.intents.message_content and await self.content_guard.check(message):
             return
         if (
@@ -427,12 +431,20 @@ class Guard(commands.Cog):
             ):
                 return
             cached = log_cache.restore(self.bot, guild, payload)
+            media, extras = [], []
+            if excerpts(self.bot, guild, cached):
+                media, extras = await self.previews.deleted(guild, payload, cached)
+                if excerpts(self.bot, guild, cached):
+                    extras += message_media.links(cached)
+                else:
+                    media, extras = [], []
             await audit_event(
                 self.bot,
                 guild,
                 "",
                 "message",
                 title="Mesaj silindi",
+                media=media,
                 original_id=payload.message_id,
                 subject_id=message_author(cached),
                 thumbnail=getattr(
@@ -444,7 +456,8 @@ class Guard(commands.Cog):
                 message_user=getattr(cached, "author", None),
                 fields=message_details(
                     self.bot, guild, payload, message_author(cached), cached=cached
-                ),
+                )
+                + tuple(extras),
             )
 
     @commands.Cog.listener()
@@ -454,6 +467,23 @@ class Guard(commands.Cog):
             payload.channel_id
         ):
             return
+        if payload.guild_id in self.bot.allowed and "attachments" in payload.data:
+            self.previews.prune(payload)
+        if (
+            payload.guild_id in self.bot.allowed
+            and self.bot.store.get(payload.guild_id, "media_only") == str(payload.channel_id)
+            and ("content" in payload.data or "attachments" in payload.data)
+        ):
+            guild = self.bot.get_guild(payload.guild_id)
+            ch = guild.get_channel(payload.channel_id) if guild else None
+            if ch:
+                try:
+                    if await message_media.enforce(
+                        self.bot, await ch.fetch_message(payload.message_id)
+                    ):
+                        return
+                except discord.HTTPException:
+                    return
         cached = getattr(payload, "cached_message", None)
         if (
             payload.guild_id in self.bot.allowed

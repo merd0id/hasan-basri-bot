@@ -371,7 +371,9 @@ async def install_counters(bot, g):
                 rid = int(raw.split(",")[-1])
                 if not g.get_role(rid):
                     continue
-            value = f"{kind}:{rid}"
+            if kind == "aktif" and "aktif:0" in existing:
+                continue
+            value = "aktif-toplam:0" if kind == "aktif" else f"{kind}:{rid}"
             if value in existing:
                 continue
             ch = await g.create_voice_channel(

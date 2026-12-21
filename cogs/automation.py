@@ -42,7 +42,7 @@ def active_title(g):
     """
     counts = active_counts(g)
     if counts is not None:
-        return f"Aktif Üye: {counts[0]} / {counts[1]}"
+        return f"🟢 Aktif Üye: {counts[0]} / {counts[1]}"
 
 
 def active_counts(g):
@@ -569,7 +569,7 @@ class Automation(commands.Cog):
         counts = active_counts(g)
         if counts is None:
             return
-        title = f"Aktif Üye: {counts[0]} / {counts[1]}"
+        title = f"🟢 Aktif Üye: {counts[0]} / {counts[1]}"
         # Kanal adı değişmese de her beş dakikada tek anonim ölçüm tut.
         with self.db:
             self.db.execute(
@@ -622,6 +622,14 @@ class Automation(commands.Cog):
         for key, value in rows:
             channel = g.get_channel(int(key.split(":")[1]))
             if not isinstance(channel, discord.VoiceChannel):
+                continue
+            if value == "aktif:0":
+                if (
+                    self.bot.intents.presences
+                    and (name := active_title(g))
+                    and channel.name != name
+                ):
+                    await channel.edit(name=name)
                 continue
             kind, rid = value.split(":")
             role = g.get_role(int(rid))

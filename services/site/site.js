@@ -269,7 +269,7 @@ const guide = [
     [
       [
         "🔘 önbellek • İsteğe bağlı",
-        "İzinli mesajların maskelenmiş sürümlerini diskte 7 gün tut. Kapatmak önbelleği siler.",
+        "İzinli metinleri en çok 7 gün, medya eklerini 24 saat tut. Kapatmak önbelleği siler.",
         "Evet (True) veya hayır (False)"
       ],
       [
@@ -1407,7 +1407,7 @@ const guide = [
     "Üye sayacı",
     "Otomatik adlandırılacak ses kanalını seç. Kaldır ile güncellemeyi durdur.",
     "kanal:Aktif Üye tür:aktif-toplam",
-    "Mevcut ses kanalını seç. Örneğin Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.",
+    "Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.",
     [
       [
         "#️⃣ kanal • Zorunlu",

@@ -48,7 +48,7 @@ class Admin(commands.Cog):
         name="log", description="Log merkezini aç, kalıcı önbelleği ve günlük rapor saatini ayarla."
     )
     @ac.describe(
-        önbellek="İzinli mesajların maskelenmiş sürümlerini diskte 7 gün tut. Kapatmak önbelleği siler.",
+        önbellek="İzinli metinleri en çok 7 gün, medya eklerini 24 saat tut. Kapatmak önbelleği siler.",
         rapor_saati="Dünün özetini bot loguna gönder. Türkiye saati 0–23, kapatmak için -1.",
     )
     async def logs(

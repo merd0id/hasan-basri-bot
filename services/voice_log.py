@@ -23,6 +23,7 @@ def start(channel, stamp, identity, partial=False):
         "joined": stamp,
         "since": stamp,
         "channel": channel.id,
+        "room_name": channel.name,
         "rooms": {},
         "partial": partial,
         "identity": identity,
@@ -49,9 +50,20 @@ def restore(store, guild):
             continue
         channel, identity = active[uid]
         saved = json.loads(raw)
-        if identity and saved["identity"] == identity and saved["channel"] == channel.id:
-            # Kesinti sırasında oda değişimleri gözden kaçmış olabilir.
-            saved["estimated"] = True
+        if identity and saved.get("identity") == identity:
+            if saved["channel"] != channel.id:
+                # Farklı oda görüldüyse gözlenmeyen aralığı hiçbir odaya yazma.
+                last = max(
+                    saved["since"], min(now, int(store.get(guild.id, "voice_checkpoint", 0)))
+                )
+                old = str(saved["channel"])
+                rooms = saved["rooms"]
+                name, elapsed = rooms.get(old, [saved.get("room_name", "Önceki oda"), 0])
+                rooms[old] = [name, elapsed + last - saved["since"]]
+                record(store, guild.id, uid, saved["channel"], saved["since"], last)
+                saved["gap"] = saved.get("gap", 0) + now - last
+                saved.update(channel=channel.id, since=now, room_name=channel.name)
+            saved.pop("estimated", None)
             store.put(guild.id, key, json.dumps(saved))
             active.pop(uid)
     for uid, (channel, identity) in active.items():
@@ -80,6 +92,31 @@ def activity(store, uid, gid, before, after):
         store.put(gid, key, json.dumps(state))
 
 
+def record(store, gid, uid, cid, since, now):
+    elapsed = max(0, now - since)
+    from datetime import datetime
+
+    from database.logbook import TR, day_start
+
+    day = day_start(datetime.fromtimestamp(now, TR))
+    with store.db:
+        if elapsed:
+            store.db.execute(
+                "INSERT INTO hb_room VALUES(?,?,?,?) ON CONFLICT(guild,day,channel) DO UPDATE SET seconds=seconds+excluded.seconds",
+                (gid, (now + 10800) // 86400, cid, elapsed),
+            )
+        store.db.execute(
+            "INSERT INTO log_voice VALUES(?,?,?,?) ON CONFLICT(guild,user,day) DO UPDATE SET seconds=seconds+excluded.seconds",
+            (
+                gid,
+                uid,
+                str(day.date()),
+                max(0, now - max(int(day.timestamp()), since)),
+            ),
+        )
+    return day
+
+
 def transition(store, uid, gid, before, after):
     """Oda değişiminde süreyi biriktir. Yalnızca sesten tamamen çıkıldığında özet döndür."""
     old, new = before.channel, after.channel
@@ -97,26 +134,7 @@ def transition(store, uid, gid, before, after):
         rooms = state["rooms"]
         previous = rooms.get(str(old.id), [None, 0])[1]
         rooms[str(old.id)] = [old.name, previous + elapsed]
-        from datetime import datetime
-
-        from database.logbook import TR, day_start
-
-        day = day_start(datetime.fromtimestamp(now, TR))
-        with store.db:
-            if elapsed:
-                store.db.execute(
-                    "INSERT INTO hb_room VALUES(?,?,?,?) ON CONFLICT(guild,day,channel) DO UPDATE SET seconds=seconds+excluded.seconds",
-                    (gid, (now + 10800) // 86400, old.id, elapsed),
-                )
-            store.db.execute(
-                "INSERT INTO log_voice VALUES(?,?,?,?) ON CONFLICT(guild,user,day) DO UPDATE SET seconds=seconds+excluded.seconds",
-                (
-                    gid,
-                    uid,
-                    str(day.date()),
-                    max(0, now - max(int(day.timestamp()), state["since"])),
-                ),
-            )
+        day = record(store, gid, uid, old.id, state["since"], now)
         if new is None:
             store.put(gid, key, None)
             report = summary(uid, state, now)
@@ -131,7 +149,7 @@ def transition(store, uid, gid, before, after):
         state["moves"] = (state.get("moves", []) + [f"<t:{now}:T> · <#{old.id}> → <#{new.id}>"])[
             -5:
         ]
-        state.update(channel=new.id, since=now, identity=session_key(after))
+        state.update(channel=new.id, room_name=new.name, since=now, identity=session_key(after))
     store.put(gid, key, json.dumps(state))
     return None
 
@@ -181,6 +199,6 @@ def summary(uid, state, end):
         text = "Giriş kaydı bulunamadı. Süre hesaplanamadı."
     elif partial:
         text += "\nGiriş gözlemlenemedi. Yalnızca izlenen süre gösteriliyor."
-    elif state.get("estimated"):
-        text += "\nBot yeniden bağlandı. Oda süreleri yaklaşık olabilir."
+    if state.get("gap"):
+        text += f"\nOda değişimi sırasında izlenemeyen {clock(state['gap'])} toplamın dışında."
     return {"title": "Ses oturumu sona erdi", "text": text, "fields": fields, "color": 0x38C9BC}

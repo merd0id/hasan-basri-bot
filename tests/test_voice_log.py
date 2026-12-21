@@ -74,6 +74,7 @@ def test_recovery(context, same):
     clock.now = 170
     report = voice_log.transition(db, 101, 1, a.voice_states[101], voice(None))
     assert ("00:01:10" if same else "00:00:20") in report["text"]
+    assert "yaklaşık" not in report["text"]
     assert ("Giriş" if same else "İlk gözlem") in dict(report["fields"])
 
 
@@ -150,3 +151,17 @@ def test_exact_voice_moves(monkeypatch):
         assert fetch.await_count == 3
 
     asyncio.run(run())
+
+
+def test_restore_moved_during_gap(context):
+    guard, member, clock, a, b, _ = context
+    store = guard.bot.store
+    voice_log.transition(store, 101, 1, voice(None), voice(a))
+    store.put(1, "voice_checkpoint", 130)
+    clock.now = 150
+    b.voice_states[101] = voice(b)
+    voice_log.restore(store, member.guild)
+    clock.now = 160
+    report = voice_log.transition(store, 101, 1, voice(b), voice(None))
+    assert "00:00:40" in report["text"] and "00:00:20" in report["text"]
+    assert "00:00:30" in dict(report["fields"])["Oda süreleri"]
