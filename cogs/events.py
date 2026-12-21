@@ -229,20 +229,22 @@ class Events(commands.Cog):
                 else ", ".join(f"<@{u}>" for u in result) or "Katılım yok"
             )
             channel = g.get_channel_or_thread(cid)
-            if not channel:
-                try:
-                    channel = await g.fetch_channel(cid)
-                except discord.NotFound:
-                    with self.db:
-                        self.db.execute("DELETE FROM entries WHERE message=?", (mid,))
-                        self.db.execute("DELETE FROM giveaways WHERE message=?", (mid,))
-                    return
             try:
+                if not channel:
+                    channel = await g.fetch_channel(cid)
                 await channel.get_partial_message(mid).edit(
                     embed=discord.Embed(title=prize, description=title), view=None
                 )
             except discord.NotFound:
                 await audit_event(self.bot, g, f"Çekiliş mesajı silinmiş • {mid} • {title}")
+            except discord.Forbidden:
+                # İzin geri gelmeden her turda yeniden denemek yalnızca günlüğü doldurur.
+                # Sonuç zaten kesinleşti. Arşive al ve kurucuya bir kez bildir.
+                await audit_event(
+                    self.bot,
+                    g,
+                    f"Çekiliş mesajı güncellenemedi, kanal izinlerini kontrol et • <#{cid}> • {mid} • {title}",
+                )
             archive(self.db, g.id, mid, cid, prize, result)
             self.bot.store.put(g.id, f"rules:{mid}", None)
 

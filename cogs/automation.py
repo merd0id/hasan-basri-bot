@@ -536,7 +536,21 @@ class Automation(commands.Cog):
                 try:
                     validate(self.s, g, role)
                     await member.remove_roles(role)
-                except (Denied, discord.HTTPException):
+                except (Denied, discord.Forbidden):
+                    # Rol sırası veya izin elle düzeltilmeden sonuç değişmez. Dakikada bir
+                    # denemek günlüğü doldurur. Saatte bir yeniden dene.
+                    logger.warning(
+                        "Süreli rol kaldırılamadı, 1 saat sonra yeniden denenecek • %s • %s",
+                        g.id,
+                        rid,
+                    )
+                    with self.db:
+                        self.db.execute(
+                            "UPDATE timed_roles SET expires=unixepoch()+3600 WHERE guild=? AND user=? AND role=? AND expires<=unixepoch()",
+                            (g.id, uid, rid),
+                        )
+                    continue
+                except discord.HTTPException:
                     logger.warning("Süreli rol kaldırılamadı • %s • %s", g.id, rid)
                     continue
             with self.db:
