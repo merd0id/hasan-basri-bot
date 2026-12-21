@@ -38,8 +38,15 @@ def test_help(context):
     async def exercise():
         bot = context.client
         await bot.load_modules()
-        assert set(ICONS) == set(CATEGORY) == {command.name for command in bot.tree.get_commands()}
-        for command in bot.tree.get_commands():
+        assert (
+            set(ICONS)
+            == set(CATEGORY)
+            == {
+                command.name
+                for command in bot.tree.get_commands(type=discord.AppCommandType.chat_input)
+            }
+        )
+        for command in bot.tree.get_commands(type=discord.AppCommandType.chat_input):
             assert command.to_dict(bot.tree)["description"].startswith(ICONS[command.name] + " ")
         store = bot.store
         store.put(1, "registration", "21,22,23,24,25,26")

@@ -20,6 +20,21 @@
 - Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /renk komutunu kullan veya /yardım → İsim rengi düğmesini seç.
 - Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odadavet ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
 
+## Sağ tık menüsü
+
+Bilgisayarda üyeye veya mesaja sağ tıkla, telefonda basılı tut ve **Uygulamalar** bölümünü aç.
+
+| Menü | Nerede? | Kim kullanabilir? | Sonuç |
+| --- | --- | --- | --- |
+| **Profili gör** | Üye | Herkes | `/kullanıcıbilgi` kartını açar. |
+| **Sicili aç** | Üye | Moderatör veya kurucu | Son sekiz işlemi gösterir. Sunucudan ayrılmış kişilerde de çalışır. |
+| **Uyar** | Üye | Moderatör veya kurucu | Sebep sorar ve `/uyar` ile aynı kaydı açar. |
+| **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. |
+
+Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil`, `/geçmiş` veya `/kullanıcıbilgi` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
+
+**Yetkiliye bildir** için `/ayarlar` içinde özel bir moderasyon log kanalı seç. Bildirenin adı kartta görünür. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Yaş sınırlı kanalların metni, **NSFW içerik göster** kapalıysa karta eklenmez. Aynı mesaj bir kez, saatte en fazla 5 mesaj bildirilebilir.
+
 ## Log kanalları
 
 1. Sunucu sahibi olarak `/ayarlar` yaz. **Kayıt kanalları** bölümünü kontrol et. Kanal oluşturmak tek başına bot ayarını değiştirmez.

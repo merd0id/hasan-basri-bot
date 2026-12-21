@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## Yayımlanmadı
+
+- Üyeye sağ tıklayıp **Uygulamalar** menüsünden profili ve sicili açabilir, uyarı verebilirsin. Uyarı ve sicil moderatör yetkisi ister.
+- Mesaja sağ tıklayıp **Yetkiliye bildir** ile şikâyet gönderilebilir. Bildirimler moderasyon loguna düşer.
+
 ## 11.0.0
 
 - Karşılama, veda, katılım ve onay DM’leri ile sunucu tanıtımı Discord’dan ve kurucu panelinden ayrı ayrı yönetilebilir.

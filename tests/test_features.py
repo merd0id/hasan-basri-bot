@@ -29,8 +29,8 @@ def test_sync_payload(store):
     assert not bot.tree.get_commands(guild=guild)
     assert bot.tree.sync.await_args_list[0].kwargs["guild"] is None
     assert bot.tree.sync.await_args_list[1].kwargs["guild"].id == 1
-    commands = bot.tree.get_commands()
-    assert all(c.guild_only for c in commands)
+    assert all(c.guild_only for c in bot.tree.get_commands())
+    commands = bot.tree.get_commands(type=discord.AppCommandType.chat_input)
     assert len(commands) == 100
     for command in commands:
         payload = command.to_dict(bot.tree)

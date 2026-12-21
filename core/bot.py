@@ -22,6 +22,7 @@ from cogs.board import Board
 from cogs.bot_profile import activity, line, presence
 from cogs.casino import Casino
 from cogs.community import Community
+from cogs.context_menus import ContextMenus
 from cogs.controls import Controls
 from cogs.dashboard import Dashboard
 from cogs.events import Events
@@ -88,6 +89,7 @@ class Bot(commands.Bot):
             Welcome(self),
             Policy(),
             Nicknames(),
+            ContextMenus(self),
             Dashboard(self),
         ):
             await self.add_cog(module)
@@ -234,7 +236,9 @@ class Bot(commands.Bot):
                 marker.write_text(os.environ["INVOCATION_ID"])
                 marker.chmod(0o644)
             logging.getLogger(__name__).info(
-                "Yayın doğrulandı v%s • %s komut", VERSION, len(self.tree.get_commands())
+                "Yayın doğrulandı v%s • %s komut",
+                VERSION,
+                len(self.tree.get_commands(type=discord.AppCommandType.chat_input)),
             )
         logging.getLogger(__name__).info("%s çevrimiçi", self.user)
 
