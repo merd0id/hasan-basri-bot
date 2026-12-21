@@ -111,12 +111,13 @@ def clean(value):
     return discord.utils.escape_markdown(discord.utils.escape_mentions(" ".join(value.split())))
 
 
-def detail(guild, row):
-    """Tek başvurunun ayrıntılarını hazırla."""
+def detail(guild, row, member_name=None):
+    """Tek başvurunun ayrıntılarını, arşivde de korunacak şekilde hazırla."""
+    name = clean(member_name or "Başvuru sahibi")
     embed = panel(
         guild,
         f"🔎  Başvuru #{row.id}",
-        f"<@{row.user}>   ·   `{row.user}`\nGönderildi   ·   <t:{row.created}:f>",
+        f"[{name}](https://discord.com/users/{row.user})   ·   `{row.user}`\nGönderildi   ·   <t:{row.created}:f>",
         ORANGE,
     )
     embed.add_field(name="👤  Kullanıcı adı", value=clean(row.alias), inline=False)
@@ -863,18 +864,31 @@ class Registration(commands.Cog):
             )
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
-    async def close_card(self, guild, row, label):
-        """Sonuçlanan başvurunun kartını kapat."""
+    async def close_card(self, guild, row, label, target, actor):
+        """Başvuru ayrıntılarını koruyarak sonuçlanmış kartı arşivle."""
         self.bot.store.put(guild.id, f"request_color:{row.id}", None)
         if row.message:
             try:
                 channel = private_channel(self.bot, guild, "review")
+                target_name = getattr(
+                    target, "display_name", getattr(target, "name", str(target.id))
+                )
+                actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
+                archived = detail(guild, row, target_name)
+                archived.color = GREEN if label == "Onaylandı" else RED
+                archived.add_field(name="📋  Sonuç", value=label, inline=False)
+                archived.add_field(
+                    name="🛡️  İşlemi yapan",
+                    value=f"[{clean(actor_name)}](https://discord.com/users/{actor.id})",
+                    inline=False,
+                )
+                archived.set_footer(text=f"{BOT_NAME}   /   Başvuru arşivi")
                 await channel.get_partial_message(row.message).edit(
-                    content=None, embed=panel(guild, f"📂  Başvuru #{row.id}", label), view=None
+                    content=None, embed=archived, view=None
                 )
             except (discord.HTTPException, Denied):
                 logging.getLogger(__name__).warning(
-                    "Eski inceleme kartı güncellenemedi: %s", row.id
+                    "Arşiv başvuru kartı güncellenemedi: %s", row.id
                 )
 
     async def resolve(self, interaction, number, approve, reason="", manual=None):
@@ -888,7 +902,13 @@ class Registration(commands.Cog):
             else None
         )
         if row:
-            await self.close_card(guild, row, "Onaylandı" if approve else "Reddedildi")
+            await self.close_card(
+                guild,
+                row,
+                "Onaylandı" if approve else "Reddedildi",
+                target,
+                getattr(interaction, "user", target),
+            )
         feedback = []
         if approve and choice:
             try:
