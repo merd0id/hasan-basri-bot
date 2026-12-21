@@ -37,7 +37,7 @@ def test_active_counter_with_multiple_bots():
     members.append(Obj(bot=True, status=discord.Status.idle))
     assert active_title(guild) == "🟢 Aktif Üye: 8"
     members[-1].status = discord.Status.offline
-    assert active_title(guild) == "🟢 Aktif Üye: 7 / 70"
+    assert active_title(guild) == "🟢 Aktif Üye: 7"
 
 
 def test_active_counter(monkeypatch):
@@ -66,7 +66,7 @@ def test_active_counter(monkeypatch):
         assert channel.edit.await_args.kwargs["name"] == "🟢 Aktif Üye: 2"
         channel.name = "🟢 Aktif Üye: 2 / 2"
         await cog.active_counter(g)
-        channel.edit.assert_awaited_once()
+        assert channel.edit.await_count == 2
         assert s.db.execute("SELECT DISTINCT online,total FROM presence_samples").fetchall() == [
             (2, 2)
         ]
@@ -75,7 +75,7 @@ def test_active_counter(monkeypatch):
         assert channel.edit.await_args.kwargs["name"] == "🟢 Aktif Üye: 1"
         s.put(1, "counter:77", None)
         await Automation(bot).active_counter(g)
-        assert channel.edit.await_count == 2
+        assert channel.edit.await_count == 3
         s.db.close()
 
     asyncio.run(run())
