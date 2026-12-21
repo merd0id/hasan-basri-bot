@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "10.2.0"
+version: "11.0.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v10.2.0 · 100 komut · 25 konu
+v11.0.0 · 100 komut · 25 konu
 
 ## 9.1 AutoMod
 
@@ -188,7 +188,7 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 - **Genel bakış** altında aktivite, XP liderleri, saatlik mesaj yoğunluğu ve sunucu sağlığı yer alır. Saat hücresine dokunarak son yedi gündeki toplamı gör. Sistem ölçümleri saatte bir kaydedilir ve 30 gün tutulur. Haftalık rapor isteğe bağlıdır. Pazartesi 09.00 sonrasında bot loguna gider.
 - **Üyeler ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
 - **Loglar** son yedi gündeki en yeni 200 kaydı filtreler. İşlemi yapan kişi biliniyorsa adı veya ID ile ara. Ayrıntılar Discord’da açılır. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
-- **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama şablonu için önce /karşılama ile kanal seç.
+- **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve Veda Merkezi’nde kanalı seç, kartını tasarla ve kaydet.
 - **Ayarlar** altında modülleri, XP değerini ve işlem geçmişini yönet.
 
 **Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Genel bakış bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
@@ -498,7 +498,7 @@ Katılım yanıtlarını /topluluk işlem:katılım ile kontrol et.
 
 `/kayıt`
 
-Uygulamaya katıl ile kuralları kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Oyunlar, doğum tarihi ve renk isteğe bağlı. Onaydan sonra /renk ile 24 renkten birini seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
+Uygulamaya katıl ile kuralları kabul et. Kullanıcı adı, yaş ve cinsiyet zorunlu. Oyunlar, doğum tarihi ve renk isteğe bağlı. Onaydan sonra /renk ile paletten bir renk seç veya Varsayılan seç. Daha üstteki renkli roller önceliklidir. Şifre veya kişisel iletişim bilgisi yazma. Başvurunu /kayıt ile takip et.
 
 #### /kayıtlar
 
@@ -588,13 +588,13 @@ Alanlar · `kayıt_kanalı · koruma · oda_girişi · kayıt_kapat`
 
 #### /karşılama
 
-**Sunucu sahibi** · Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat.
+**Sunucu sahibi** · Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla.
 
 `/karşılama kanal:#giriş dm:True`
 
 Alanlar · `kanal · mesaj · dm`
 
-Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.
+Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.
 
 #### /kayıtkur
 

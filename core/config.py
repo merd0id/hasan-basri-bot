@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 BOT_NAME = "Hasan Basri Bot"
-VERSION = "10.2.0"
+VERSION = "11.0.0"
 
 
 def guild_ids(raw: str, *, multiple: bool = False) -> set[int]:

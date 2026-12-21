@@ -420,6 +420,7 @@ class Automation(commands.Cog):
             f"counter:{kanal.id}",
             None if tür == "kaldır" else f"{tür}:{rol.id if rol else 0}",
         )
+        self.s.put(i.guild_id, f"stat_label:{kanal.id}", None)
         if tür == "aktif-toplam":
             await i.response.defer(ephemeral=True)
             await self.active_counter(i.guild)
@@ -627,7 +628,10 @@ class Automation(commands.Cog):
             count = len(role.members) if kind == "rol" and role else counts.get(kind)
             if count is None:
                 continue
-            title = f"{role.name if role and kind == 'rol' else kind.capitalize()} • {count}"[:100]
+            label = self.s.get(g.id, f"stat_label:{channel.id}") or (
+                role.name if role and kind == "rol" else kind.capitalize()
+            )
+            title = f"{label} • {count}"[:100]
             if channel.name != title:
                 await channel.edit(name=title)
 

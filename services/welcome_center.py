@@ -1,0 +1,420 @@
+"""Kurucu paneli ve Discord için ortak karşılama düzenleyicisi."""
+
+import asyncio
+import base64
+import json
+import logging
+import re
+from datetime import timedelta
+from io import BytesIO
+
+import discord
+from PIL import Image, ImageDraw, ImageOps
+
+from database.store import Denied
+from services.cards import font
+from services.publishing import destinations
+
+THEMES = {
+    "Ottoman": ("#471929", "#b87b39"),
+    "Galaksi": ("#322064", "#6773dd"),
+    "Okyanus": ("#115076", "#1ab8ab"),
+    "Neon": ("#66208d", "#146dba"),
+    "Sakura": ("#842959", "#eb98ab"),
+    "Gaming": ("#18294b", "#138473"),
+    "Minimal": ("#262834", "#505667"),
+}
+LABELS = {
+    "join": "Karşılama",
+    "leave": "Veda",
+    "dm": "Katılım DM’si",
+    "approval": "Onay DM’si",
+    "intro": "Sunucu tanıtımı",
+}
+DEFAULTS = {
+    "join": "Hoş geldin {üye}! {kurallar} kanalını oku ve {kayıt} üzerinden başvur.",
+    "leave": "Görüşmek üzere, {isim}! 👋",
+    "dm": "{isim}, {sunucu} sunucusuna hoş geldin! Başlamak için {kayıt} kanalını aç.",
+    "approval": "{üye}, {sunucu} sunucusuna hoş geldin! Üye kanalları artık sana açık.",
+    "intro": "**{sunucu} topluluğuna hoş geldin!**\n📖 {kurallar} kanalını oku.\n📝 {kayıt} üzerinden başvur.\n🧭 Komutlar için /yardım yaz.",
+}
+TITLES = {
+    "join": "Hoş geldin, {isim}",
+    "leave": "Görüşmek üzere, {isim}",
+    "dm": "Hoş geldin, {isim}",
+    "approval": "Başvurun onaylandı",
+    "intro": "{sunucu}",
+}
+COUNTERS = {
+    "üye": "👥 Üyeler",
+    "ses": "🎙️ Seste",
+    "boost": "💎 Takviyeler",
+    "bot": "🤖 Botlar",
+    "aktif": "🟢 Aktif",
+    "rol": "🏷️ Kayıtsız",
+}
+locks = {}
+
+
+def settings(store, gid, kind):
+    if kind not in LABELS:
+        raise Denied("Geçersiz mesaj türü.")
+    item = {
+        "enabled": kind == "approval",
+        "channel": "",
+        "body": DEFAULTS[kind],
+        "embed": True,
+        "card": kind == "intro",
+        "theme": "Ottoman",
+        "title": TITLES[kind],
+        "subtitle": "{sunucu} · {üye_sayısı} üye" if kind != "intro" else "Topluluk rehberi",
+        "color": "#FFFFFF",
+        "ring": "#FFD68B",
+        "bold": True,
+        "skip": True,
+    }
+    saved = store.get(gid, "arrival:" + kind)
+    if saved:
+        item.update(json.loads(saved))
+    elif kind in ("join", "dm") and (raw := store.get(gid, "greet")):
+        cid, body, dm = json.loads(raw)
+        item.update(
+            channel=str(cid) if kind == "join" else "",
+            body=body,
+            enabled=kind == "join" or dm,
+            embed=False,
+        )
+    if kind == "approval":
+        item["body"] = store.get(gid, "approval_dm") or DEFAULTS[kind]
+    return item
+
+
+def snapshot(store, gid):
+    return {k: settings(store, gid, k) for k in LABELS}
+
+
+def validate(g, kind, item):
+    if not isinstance(item, dict) or kind not in LABELS:
+        raise Denied("Geçersiz ayarlar.")
+    for k in ("enabled", "embed", "card", "bold", "skip"):
+        if type(item.get(k)) is not bool:
+            raise Denied("Açma kapama seçimi eksik.")
+    for k, n in (
+        ("title", 50),
+        ("subtitle", 50),
+        ("body", 1000),
+        ("theme", 20),
+        ("channel", 22),
+        ("color", 7),
+        ("ring", 7),
+    ):
+        if not isinstance(item.get(k), str) or len(item[k]) > n:
+            raise Denied("Alan uzunluğunu kontrol et.")
+    if (
+        not item["body"].strip()
+        or item["theme"] not in THEMES
+        or not all(re.fullmatch("#[0-9a-fA-F]{6}", item[k]) for k in ("color", "ring"))
+    ):
+        raise Denied("Metni, renkleri ve temayı kontrol et.")
+    if item["enabled"] and kind in ("join", "leave", "intro"):
+        ch = next((ch for ch in destinations(g) if str(ch.id) == item["channel"]), None)
+        if not ch:
+            raise Denied("Botun yazabildiği bir kanal seç.")
+        p = ch.permissions_for(g.me)
+        if (
+            (item["embed"] and not p.embed_links)
+            or (item["card"] and not p.attach_files)
+            or (kind == "intro" and not p.read_message_history)
+        ):
+            raise Denied("Kanalın bağlantı, dosya ve geçmiş izinlerini denetle.")
+    return {
+        k: item[k]
+        for k in (
+            "enabled",
+            "embed",
+            "card",
+            "bold",
+            "skip",
+            "title",
+            "subtitle",
+            "body",
+            "theme",
+            "channel",
+            "color",
+            "ring",
+        )
+    }
+
+
+def save(store, g, kind, item):
+    item = validate(g, kind, item)
+    if kind == "approval":
+        store.put(g.id, "approval_dm", item.pop("body"))
+    store.put(g.id, "arrival:" + kind, json.dumps(item))
+
+
+def normalize(raw):
+    try:
+        with Image.open(BytesIO(raw), formats=("PNG", "JPEG", "WEBP")) as src:
+            if src.width * src.height > 6000000:
+                raise Denied("Görsel en fazla 6 MP olabilir.")
+            img = ImageOps.fit(src.convert("RGB"), (900, 400))
+            out = BytesIO()
+            img.save(out, "JPEG", quality=82)
+            return base64.b64encode(out.getvalue()).decode()
+    except (Image.DecompressionBombError, OSError, ValueError) as exc:
+        raise Denied("PNG, JPEG veya WebP görseli seç.") from exc
+
+
+def expand(store, g, user, text, kind, plain=False):
+    uid = getattr(user, "id", 0)
+    name = getattr(user, "display_name", str(user))
+    rules, signup = "#kurallar", "/kayıt"
+    if raw := store.get(g.id, "registration"):
+        public, _, _, rid, *_ = raw.split(",")
+        rules, signup = f"<#{rid}>", f"<#{public}>"
+    inviter = "Bilinmiyor"
+    invites = "—"
+    if (
+        "{davet_" in text
+        and store.db.execute("SELECT 1 FROM sqlite_master WHERE name='member_origins'").fetchone()
+    ):
+        record = store.db.execute(
+            "SELECT inviter FROM member_origins WHERE guild=? AND user=?", (g.id, uid)
+        ).fetchone()
+        if record and record[0] and (person := g.get_member(record[0])):
+            inviter = person.display_name
+            invites = str(
+                store.db.execute(
+                    "SELECT count(*) FROM invitations WHERE guild=? AND inviter=? AND active=1",
+                    (g.id, person.id),
+                ).fetchone()[0]
+            )
+    now = discord.utils.utcnow()
+    age = (now - user.created_at).days if getattr(user, "created_at", None) else None
+
+    def safe(v):
+        return v if plain else discord.utils.escape_markdown(v)
+
+    values = {
+        "isim": safe(name),
+        "sunucu": safe(g.name),
+        "üye": user.mention if not plain and kind == "join" else safe(name),
+        "üye_sayısı": str(getattr(g, "member_count", None) or "—"),
+        "tarih": (now + timedelta(hours=3)).strftime("%d.%m.%Y"),
+        "hesap_yaşı": f"{age} gün" if age is not None else "—",
+        "kurallar": "#kurallar" if plain else rules,
+        "kayıt": "#kayıt-talep" if plain else signup,
+        "davet_eden": safe(inviter),
+        "davet_sayısı": invites,
+    }
+    return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), text)[:1800]
+
+
+def graphic(item, title, subtitle, avatar, background):
+    a, b = THEMES[item["theme"]]
+    base = ImageOps.colorize(
+        Image.linear_gradient("L").rotate(45).crop((39, 39, 217, 217)).resize((900, 400)), a, b
+    )
+    if background:
+        with Image.open(BytesIO(base64.b64decode(background))) as src:
+            base = src.convert("RGB")
+    overlay = Image.new("RGBA", base.size)
+    d = ImageDraw.Draw(overlay)
+    d.rounded_rectangle(
+        (21, 21, 878, 378), 24, fill=(10, 13, 30, 163), outline=(255, 255, 255, 65), width=2
+    )
+    image = Image.alpha_composite(base.convert("RGBA"), overlay)
+    draw = ImageDraw.Draw(image)
+    ring = item["ring"]
+    draw.ellipse((362, 49, 538, 225), fill="#191c32", outline=ring, width=6)
+    draw.text((450, 137), title[:1], font=font(58), anchor="mm", fill=ring)
+    if avatar:
+        try:
+            with Image.open(BytesIO(avatar)) as src:
+                face = ImageOps.fit(src.convert("RGB"), (156, 156))
+            mask = Image.new("L", face.size)
+            ImageDraw.Draw(mask).ellipse((0, 0, 155, 155), fill=255)
+            image.paste(face, (372, 59), mask)
+        except OSError:
+            pass
+    for value, y, size, bold in [(title, 272, 40, item["bold"]), (subtitle, 327, 25, False)]:
+        value = " ".join(value.split())[:100]
+        while size > 20 and draw.textlength(value, font=font(size, bold)) > 790:
+            size -= 2
+        while draw.textlength(value, font=font(size, bold)) > 790:
+            value = value[:-2] + "…"
+        draw.text((450, y), value, font=font(size, bold), anchor="mm", fill=item["color"])
+    out = BytesIO()
+    image.save(out, "PNG")
+    out.seek(0)
+    return out
+
+
+async def payload(store, g, user, kind, item):
+    body = expand(store, g, user, item["body"], kind)
+    if kind == "approval":
+        body += "\n\n🧭 Komutlar için **/yardım**, isim rengin için **/renk** kullan."
+    title = expand(store, g, user, item["title"], kind, True)
+    if kind == "approval":
+        title = "✅ Başvurun onaylandı"
+    data = {"allowed_mentions": discord.AllowedMentions.none()}
+    if item["embed"]:
+        data["embed"] = discord.Embed(
+            title=title[:256], description=body, color=int(item["ring"][1:], 16)
+        )
+    else:
+        data["content"] = ("✅ **Başvurun onaylandı**\n" if kind == "approval" else "") + body
+        if kind == "join":
+            data["allowed_mentions"] = discord.AllowedMentions(
+                everyone=False, roles=False, users=[user]
+            )
+    if item["card"]:
+        asset = g.icon if kind == "intro" else user.display_avatar
+        avatar = None
+        if asset:
+            try:
+                avatar = await asyncio.wait_for(asset.replace(size=256, format="png").read(), 4)
+            except (discord.HTTPException, TimeoutError):
+                pass
+        subtitle = expand(store, g, user, item["subtitle"], kind, True)
+        file = await asyncio.to_thread(
+            graphic,
+            item,
+            title.removeprefix("✅ "),
+            subtitle,
+            avatar,
+            store.get(g.id, "bg:" + kind),
+        )
+        data["file"] = discord.File(file, filename="basri.png")
+        if "embed" in data:
+            data["embed"].set_image(url="attachment://basri.png")
+    if kind in ("approval", "intro", "dm") and (raw := store.get(g.id, "registration")):
+        view = discord.ui.View(timeout=None)
+        ids = raw.split(",")
+        for label, cid in (
+            [("Sunucuya git", ids[3])]
+            if kind == "approval"
+            else [("Kurallar", ids[3]), ("Kayıt paneli", ids[0])]
+        ):
+            view.add_item(
+                discord.ui.Button(label=label, url=f"https://discord.com/channels/{g.id}/{cid}")
+            )
+        data["view"] = view
+    return data
+
+
+async def send_event(bot, g, user, kind):
+    item = settings(bot.store, g.id, kind)
+    if not item["enabled"] or (item["skip"] and user.bot) or bot.store.get(g.id, "emergency"):
+        return
+    dest = user if kind == "dm" else g.get_channel(int(item["channel"]))
+    if dest:
+        try:
+            data = await payload(bot.store, g, user, kind, item)
+            await dest.send(data.pop("content", None), **data)
+        except Exception:
+            logging.getLogger(__name__).warning(
+                "Karşılama iletilemedi • %s • %s", g.id, kind, exc_info=True
+            )
+
+
+async def publish(bot, g):
+    async with locks.setdefault(g.id, asyncio.Lock()):
+        item = validate(g, "intro", settings(bot.store, g.id, "intro"))
+        if not item["enabled"]:
+            raise Denied("Önce tanıtım kanalını seçip etkinleştir ve kaydet.")
+        ch = g.get_channel(int(item["channel"]))
+        data = await payload(bot.store, g, g.me, "intro", item)
+        key = f"intro_post:{ch.id}"
+        if mid := bot.store.get(g.id, key):
+            try:
+                msg = await ch.fetch_message(int(mid))
+                if msg.author.id != bot.user.id:
+                    raise Denied("Tanıtım mesajı doğrulanamadı.")
+                file = data.pop("file", None)
+                await msg.edit(
+                    content=data.pop("content", None),
+                    embed=data.pop("embed", None),
+                    view=data.pop("view", None),
+                    attachments=[file] if file else [],
+                    **data,
+                )
+                return
+            except discord.NotFound:
+                pass
+        msg = await ch.send(**data)
+        bot.store.put(g.id, key, msg.id)
+
+
+async def install_counters(bot, g):
+    from cogs.hub import enabled
+
+    if not enabled(bot.store, g.id, "counter") or not g.me.guild_permissions.manage_channels:
+        raise Denied("Sayaç modülünü ve Kanal Yönetimi iznini kontrol et.")
+    async with locks.setdefault(g.id, asyncio.Lock()):
+        existing = {
+            value
+            for key, value in bot.store.db.execute(
+                "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'counter:%'", (g.id,)
+            )
+            if g.get_channel(int(key.split(":")[1]))
+        }
+        for kind, label in COUNTERS.items():
+            if kind == "aktif" and not bot.intents.presences:
+                continue
+            rid = 0
+            if kind == "rol":
+                raw = bot.store.get(g.id, "registration")
+                if not raw:
+                    continue
+                rid = int(raw.split(",")[-1])
+                if not g.get_role(rid):
+                    continue
+            value = f"{kind}:{rid}"
+            if value in existing:
+                continue
+            ch = await g.create_voice_channel(
+                label + " • …",
+                overwrites={g.default_role: discord.PermissionOverwrite(connect=False)},
+                reason="Kurucu istatistik kanalları",
+            )
+            bot.store.put(g.id, f"counter:{ch.id}", value)
+            bot.store.put(g.id, f"stat_label:{ch.id}", label)
+
+
+async def intro_channel(bot, g):
+    """Mevcut kanallara dokunmadan salt okunur bir tanıtım kanalı aç."""
+    async with locks.setdefault(g.id, asyncio.Lock()):
+        name = "sunucu-tanıtımı"
+        if (
+            any(ch.name == name for ch in g.text_channels)
+            or bot.store.get(g.id, "intro_created")
+            and g.get_channel(int(bot.store.get(g.id, "intro_created")))
+        ):
+            raise Denied("Tanıtım kanalı zaten var. Kanal listesinden seç.")
+        channel = await g.create_text_channel(
+            name,
+            overwrites={
+                g.default_role: discord.PermissionOverwrite(
+                    view_channel=True,
+                    read_message_history=True,
+                    send_messages=False,
+                    create_public_threads=False,
+                    create_private_threads=False,
+                    send_messages_in_threads=False,
+                ),
+                g.me: discord.PermissionOverwrite(
+                    view_channel=True,
+                    send_messages=True,
+                    read_message_history=True,
+                    attach_files=True,
+                    embed_links=True,
+                ),
+            },
+            reason="Kurucu onaylı sunucu tanıtımı",
+        )
+        bot.store.put(g.id, "intro_created", channel.id)
+        item = settings(bot.store, g.id, "intro")
+        item.update(enabled=True, channel=str(channel.id))
+        save(bot.store, g, "intro", item)

@@ -1,6 +1,5 @@
 """Yeni üyelere karşılama iletimi."""
 
-import json
 import logging
 import time
 from typing import Literal
@@ -16,6 +15,7 @@ from core.permissions import access
 from core.ui import reply
 from database.store import Denied
 from services import notebook
+from services import welcome_center as wc
 
 log = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ class Welcome(commands.Cog):
 
     @ac.command(
         name="karşılama",
-        description="Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat.",
+        description="Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla.",
     )
     @ac.describe(
         kanal="Üyelerin göreceği giriş kanalı",
@@ -68,29 +68,32 @@ class Welcome(commands.Cog):
         mesaj: ac.Range[str, 1, 300] | None = None,
         dm: bool = False,
     ):
-        """Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat."""
+        """Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla."""
         g = self.owner(i)
         if not kanal and (dm or mesaj):
             raise Denied("Karşılama için bir kanal seç.")
         if kanal and not kanal.permissions_for(g.me).send_messages:
             raise Denied("Bot bu kanala yazamıyor.")
-        self.store.put(
-            g.id,
-            "greet",
-            json.dumps(
-                [
-                    kanal.id,
-                    mesaj or "Hoş geldin {üye}! {sunucu} ekibine katılmak için /kayıt yaz.",
-                    dm,
-                ]
+        from cogs.welcome_editor import Center
+
+        if kanal:
+            body = mesaj or wc.DEFAULTS["join"]
+            wc.save(
+                self.store,
+                g,
+                "join",
+                dict(
+                    wc.settings(self.store, g.id, "join"),
+                    enabled=True,
+                    channel=str(kanal.id),
+                    body=body,
+                ),
             )
-            if kanal
-            else None,
-        )
-        await reply(
-            i,
-            "Karşılama",
-            f"{kanal.mention} • DM {'açık' if dm else 'kapalı'}" if kanal else "Kapatıldı.",
+            wc.save(self.store, g, "dm", dict(wc.settings(self.store, g.id, "dm"), enabled=dm))
+        await i.response.send_message(
+            "👋 **Karşılama ve Veda Merkezi**\nMesajı ve kanalı seç. Kapatmak için Etkin seçimini kaldır. Önizleme sadece sana görünür. Tanıtım ve sayaç düğmeleri doğrudan sunucuda işlem yapar.",
+            view=Center(timeout=300),
+            ephemeral=True,
         )
 
     @ac.command(name="otorol", description="Yeni üyelere kozmetik rol ver. Rol vermeden kapat.")
@@ -106,7 +109,10 @@ class Welcome(commands.Cog):
     async def welcome_member(self, member):
         """Yeni üyeyi karşılama akışına al."""
         g = member.guild
-        if member.bot or g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
+        if g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
+            return
+        if member.bot:
+            await wc.send_event(self.bot, g, member, "join")
             return
         from cogs.registration_setup import assign_guest
 
@@ -121,27 +127,8 @@ class Welcome(commands.Cog):
                 await audit_event(
                     self.bot, g, "Otomatik rol verilemedi. /otorol ayarını denetle.", "role"
                 )
-        raw = self.store.get(g.id, "greet")
-        if not raw:
-            return
-        cid, template, dm = json.loads(raw)
-        text = template.replace("{üye}", member.mention).replace("{sunucu}", g.name)[:1900]
-        channel = g.get_channel(cid)
-        if channel:
-            try:
-                await channel.send(
-                    text,
-                    allowed_mentions=discord.AllowedMentions(
-                        everyone=False, roles=False, users=[member]
-                    ),
-                )
-            except discord.HTTPException:
-                await audit_event(self.bot, g, "Karşılama gönderilemedi.", "member")
-        if dm:
-            try:
-                await member.send(text, allowed_mentions=discord.AllowedMentions.none())
-            except discord.HTTPException:
-                pass
+        await wc.send_event(self.bot, g, member, "join")
+        await wc.send_event(self.bot, g, member, "dm")
 
     @ac.command(name="hatırlat", description="Özel mesajla hatırlatıcı kur, listele veya iptal et.")
     @ac.describe(

@@ -75,3 +75,13 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 - Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Karardan sonra kullanıcı adı, yaş, cinsiyet, doğum tarihi, renk tercihi ve oyun listesi veritabanında boşaltılır. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
 - Onay sadece Üye rolünü ekler ve varsa Kayıtsız rolünü kaldırır. Discord ikinci rol değişikliğini reddederse yetkiliye hata gösterilir. Rol izinlerini düzelttikten sonra bekleyen talep tekrar onaylanabilir. Ret, üyeyi sunucudan çıkarmaz.
 - Acil durumda yeni başvuru alınmaz, karar yetkisi kurucuda kalır. İnceleme kartının gönderimi başarısız olsa da kalıcı talep /kayıtlar listesindedir. Kayıt bildirimleri için herkese açık kanal kullanma.
+
+## Karşılama ve Veda Merkezi · v11
+
+Kurucu `/karşılama` komutunu seçenek vermeden açar veya web panelinden **Yayınlar** bölümüne girer. Önce mesaj türünü seç. **Mesaj ve kanal** bölümünde Etkin seçimini kaldırarak sadece o akışı durdurabilirsin. Eski karşılama kanalı ve mesajı yeni ayar kaydedilene kadar kullanılır. Kayıtsız rolü /kayıtkur üzerinden yönetilir. Yetkili giriş-çıkış kayıtları genel mesajlardan bağımsızdır.
+
+- Karşılama ve veda için ayrı kanallar belirle. Katılım DM’si sunucuya girildiğinde, onay DM’si üyelik kabul edildiğinde gönderilir. Onay mesajında /yardım ve /renk bulunur.
+- Metinde ve kartta `{üye}`, `{isim}`, `{sunucu}`, `{üye_sayısı}`, `{tarih}`, `{hesap_yaşı}`, `{davet_eden}`, `{davet_sayısı}`, `{kurallar}` ve `{kayıt}` kullanılabilir. Davet bilgisi eşleşmediyse bilinmiyor olarak gösterilir. Başvuru bilgileri genel kartlara eklenmez.
+- Discord’da Kart tasarımı ile renk, tema ve başlıkları düzenle. Özel fonu Mesaj ve kanal ekranına yükle. Web önizlemesinde örnek değerler kullanılır. Kaydettikten sonra DM ile dene.
+- Tanıtım için mevcut kanalı seç veya salt okunur bir kanal kur. Önizle ve yayımla. Aynı kanala tekrar yayımlarsan bot önceki mesajını günceller. Kanal değişirse eski mesaj yerinde kalır.
+- Sayaçları kur düğmesi eksik istatistik kanallarını oluşturur. Aktif sayısı için Presence Intent ve ENABLE_PRESENCES=1, Kayıtsız sayısı için kayıt kurulumu gerekir. Güncelleme aralığı 10 dakikadır. /sayaç ile tek tek durdurabilirsin.

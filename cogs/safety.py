@@ -682,6 +682,9 @@ class Safety(commands.Cog):
             report = member_report(self.s, g, user, joined, now, source, uid, True)
         await audit_event(self.bot, g, kind="member", **report)
         await post_arrival(self.bot, g, user, True)
+        from services.welcome_center import send_event
+
+        await send_event(self.bot, g, user, "leave")
 
     @ac.command(
         name="davetler",

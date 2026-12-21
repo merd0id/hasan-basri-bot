@@ -18,6 +18,7 @@ from core.config import VERSION
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services import welcome_center as wc
 from services.insights import insights
 from services.oauth import authorize, identity
 from services.publishing import drafts, schedule
@@ -185,7 +186,7 @@ class Dashboard(commands.Cog):
             response.headers.update(HEADERS)
             return response
 
-        app = web.Application(middlewares=[local], client_max_size=8192)
+        app = web.Application(middlewares=[local], client_max_size=200000)
 
         async def page(request):
             """Tarayıcıya panel sayfasını gönder."""
@@ -329,6 +330,8 @@ class Dashboard(commands.Cog):
         return {
             **insights(self.bot, g),
             **drafts(store, g),
+            "arrivals": wc.snapshot(store, g.id),
+            "backgrounds": {k: store.get(g.id, "bg:" + k) for k in wc.LABELS},
             "activity": [
                 [d.strftime("%d.%m"), *activity.get(d.isoformat(), [0, 0, 0])] for d in period
             ],
@@ -370,6 +373,8 @@ class Dashboard(commands.Cog):
         if not isinstance(data, dict):
             raise web.HTTPBadRequest()
         action = data.get("action")
+        if action != "arrivalSave" and len(await request.read()) > 8192:
+            raise web.HTTPBadRequest()
         public = request.get(PUBLIC_REQUEST, False)
         if public:
             if action in ("login", "oauth"):
@@ -888,6 +893,60 @@ class Dashboard(commands.Cog):
             await audit_event(
                 self.bot, g, f"Web paneli • {name} • {int(value)}", "bot", actor_id=owner
             )
+        elif action in (
+            "arrivalSave",
+            "arrivalTest",
+            "introPublish",
+            "introCreate",
+            "counterInstall",
+        ):
+            try:
+                if action == "introCreate":
+                    await wc.intro_channel(self.bot, g)
+                elif action == "introPublish":
+                    await wc.publish(self.bot, g)
+                elif action == "counterInstall":
+                    await wc.install_counters(self.bot, g)
+                else:
+                    kind = data.get("kind")
+                    if not isinstance(kind, str) or kind not in wc.LABELS:
+                        raise Denied("Mesaj türünü seç.")
+                    if action == "arrivalTest":
+                        user = g.get_member(owner)
+                        if not user:
+                            raise Denied("Kurucu bulunamadı.")
+                        await user.send(
+                            **await wc.payload(
+                                self.bot.store,
+                                g,
+                                user,
+                                kind,
+                                wc.settings(self.bot.store, gid, kind),
+                            )
+                        )
+                    else:
+                        bg = data.get("background")
+                        if bg:
+                            import base64
+
+                            if not isinstance(bg, str):
+                                raise Denied("Geçersiz görsel.")
+                            bg = await asyncio.to_thread(
+                                wc.normalize, base64.b64decode(bg, validate=True)
+                            )
+                        wc.save(self.bot.store, g, kind, data.get("item"))
+                        if bg is not None:
+                            self.bot.store.put(gid, "bg:" + kind, bg or None)
+            except (Denied, ValueError, discord.HTTPException) as exc:
+                return web.json_response(
+                    {
+                        "problem": str(exc)
+                        if isinstance(exc, Denied)
+                        else "İzinleri, DM ayarını veya görseli kontrol et."
+                    },
+                    status=400,
+                )
+            await audit_event(self.bot, g, "Karşılama merkezi • " + action, "bot", actor_id=owner)
         elif action in ("schedule", "cancel", "welcome"):
             schedule(self.bot.store, g, action, data)
             label = {

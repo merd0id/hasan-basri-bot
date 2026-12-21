@@ -900,16 +900,24 @@ class Registration(commands.Cog):
                 )
         if row:
             try:
-                title = "✅  Başvurun onaylandı" if approve else "📩  Başvurun hakkında"
-                body = (
-                    approval_message(self.bot.store, guild, target)
-                    if approve
-                    else f"{clean(reason)}\n\nBeş dakika sonra tekrar başvurabilirsin."
-                )
-                await target.send(
-                    allowed_mentions=discord.AllowedMentions.none(),
-                    embed=panel(guild, title, body, GREEN if approve else RED),
-                )
+                from services import welcome_center as wc
+
+                if approve:
+                    item = wc.settings(self.bot.store, guild.id, "approval")
+                    if item["enabled"]:
+                        await target.send(
+                            **await wc.payload(self.bot.store, guild, target, "approval", item)
+                        )
+                else:
+                    await target.send(
+                        allowed_mentions=discord.AllowedMentions.none(),
+                        embed=panel(
+                            guild,
+                            "📩  Başvurun hakkında",
+                            f"{clean(reason)}\n\nBeş dakika sonra tekrar başvurabilirsin.",
+                            RED,
+                        ),
+                    )
             except discord.HTTPException:
                 feedback.append("Özel mesaj iletilemedi. Sonuç /kayıt ekranında görünüyor.")
         result = panel(

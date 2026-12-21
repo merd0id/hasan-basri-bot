@@ -98,7 +98,7 @@ GUIDE = {
     "otorol": ("rol:@Yeni", "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat."),
     "karşılama": (
         "kanal:#giriş dm:True",
-        "Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.",
+        "Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.",
     ),
     "yardım": (
         "",

@@ -1,0 +1,118 @@
+import asyncio
+import json
+from types import SimpleNamespace as Obj
+from unittest.mock import AsyncMock, Mock
+
+import discord
+import pytest
+from PIL import Image
+
+from cogs.welcome_editor import Center, Edit
+from database.store import Denied, Store
+from services import welcome_center as wc
+
+
+@pytest.fixture
+def context():
+    store = Store(":memory:")
+    bot = Obj(store=store, user=Obj(id=4), intents=Obj(presences=False))
+    ch = Obj(
+        id=32,
+        permissions_for=lambda _: discord.Permissions.all(),
+        send=AsyncMock(return_value=Obj(id=102)),
+    )
+    g = Obj(
+        id=1,
+        name="Ottoman",
+        member_count=18,
+        icon=None,
+        me=Mock(display_name="Basri", created_at=None),
+        default_role=Mock(),
+        text_channels=[ch],
+        get_channel=lambda cid: ch if cid == 32 else None,
+    )
+    yield bot, g, ch
+    store.db.close()
+
+
+def test_transition(context):
+    bot, g, _ch = context
+    bot.store.put(1, "greet", json.dumps([32, "Hey {üye}", True]))
+    data = wc.snapshot(bot.store, 1)
+    assert data["dm"]["enabled"] and not data["leave"]["enabled"]
+    wc.save(bot.store, g, "join", dict(data["join"], enabled=False))
+    assert wc.snapshot(bot.store, 1)["dm"]["enabled"]
+    with pytest.raises(Denied):
+        wc.save(bot.store, g, "leave", dict(data["leave"], enabled=True, channel="5"))
+    with pytest.raises(Denied):
+        wc.save(bot.store, g, "dm", dict(data["dm"], ring="broken"))
+    with pytest.raises(Denied):
+        wc.normalize(b"not a picture")
+
+
+def test_forms_and_posts(context):
+    async def run():
+        bot, g, ch = context
+        i = Obj(client=bot, guild_id=1)
+        assert Center().to_components()
+        for kind in wc.LABELS:
+            for design in (True, False):
+                assert 0 < len(Edit(i, kind, design).to_components()) <= 5
+        intro = dict(wc.settings(bot.store, 1, "intro"), channel="32", enabled=True)
+        wc.save(bot.store, g, "intro", intro)
+        await wc.publish(bot, g)
+        first = ch.send.await_args.kwargs
+        assert first["embed"].title == "Ottoman"
+        assert Image.open(first["file"].fp).size == (900, 400)
+        post = Obj(author=bot.user, edit=AsyncMock())
+        ch.fetch_message = AsyncMock(return_value=post)
+        wc.save(bot.store, g, "intro", dict(intro, card=False, embed=False))
+        await wc.publish(bot, g)
+        assert post.edit.await_args.kwargs["attachments"] == []
+        ch.send.assert_awaited_once()
+
+    asyncio.run(run())
+
+
+def test_leave_and_mention(context):
+    async def run():
+        bot, g, ch = context
+        user = Obj(id=3, display_name="Ece", mention="<@3>", bot=False)
+        for kind in ("join", "leave"):
+            item = dict(
+                wc.settings(bot.store, 1, kind),
+                channel="32",
+                enabled=True,
+                embed=False,
+                body="{üye} {sunucu} {üye_sayısı}",
+            )
+            wc.save(bot.store, g, kind, item)
+            await wc.send_event(bot, g, user, kind)
+            assert (
+                ch.send.await_args.args[0] == ("<@3>" if kind == "join" else "Ece") + " Ottoman 18"
+            )
+        user.bot = True
+        await wc.send_event(bot, g, user, "leave")
+        assert ch.send.await_count == 2
+
+    asyncio.run(run())
+
+
+def test_counter_setup(context):
+    async def run():
+        bot, g, _ch = context
+        channels = {}
+
+        async def create(name, overwrites, reason):
+            assert overwrites[g.default_role].connect is False
+            new = Obj(id=100 + len(channels))
+            channels[new.id] = new
+            return new
+
+        g.get_channel = channels.get
+        g.create_voice_channel = create
+        await wc.install_counters(bot, g)
+        await wc.install_counters(bot, g)
+        assert len(channels) == 4
+
+    asyncio.run(run())

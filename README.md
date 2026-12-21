@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v10.2.0</h1>
+<h1 align="center">Hasan Basri Bot · v11.0.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -28,6 +28,10 @@
   <a href="docs/yayin.md">Linux VPS</a> ·
   <a href="CHANGELOG.md">Sürüm geçmişi</a>
 </p>
+
+## Karşılama ve Veda Merkezi
+
+Kurucu olarak `/karşılama` komutunu aç veya web panelinde **Yayınlar** bölümüne git. Karşılama, veda, katılım DM’si, üyelik onayı ve sunucu tanıtımı için ayrı şablonlar oluştur. Örnek kartı kontrol et ve kayıtlı sürümü kendine gönder. [Kurulum ve değişkenler](docs/kullanim.md)
 
 ## Discord’da ilk komutunu dene
 

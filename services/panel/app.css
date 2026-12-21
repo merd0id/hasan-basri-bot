@@ -388,3 +388,21 @@ button:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-v
 #shortNames label{margin:0;color:inherit}
 .shortBar{display:flex;justify-content:flex-end;gap:10px;position:sticky;bottom:0;padding:14px;background:#1f2230;border-radius:12px}
 #shortExample{font-family:monospace;color:#accaff}
+
+#arrivalStudio .split{align-items:start;gap:28px}
+#arrivalStudio .split>div{min-width:0}
+#arrivalStudio label{display:block;margin:12px 0 6px}
+#arrivalStudio [hidden]{display:none}
+#arrivalStudio .arrFlags{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+#arrivalStudio .arrFlags label{display:flex;align-items:center;gap:7px}
+#arrivalStudio input[type=checkbox]{width:18px;height:18px;accent-color:#40d4a1}
+#arrivalStudio input[type=color]{width:48px;height:38px;padding:3px}
+#arrivalStudio .tokens{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+#arrivalStudio .tokens button{font-size:13px;padding:8px 12px}
+.arrMock{background:#303238;border-radius:16px;padding:20px;margin:16px 0;overflow-wrap:anywhere}
+.arrMock strong{color:#6dd4ff}.arrMock small{color:white;background:#5865f2;padding:2px 5px;border-radius:4px}
+#arrBubble{margin-top:12px;padding:14px;border-radius:7px}
+.arrEmbedded{background:#22252a;border-left:4px solid #60dda3}
+#sample{white-space:pre-wrap;color:#eee}
+#arrCanvas{width:100%;height:auto;border-radius:9px}
+@media(max-width:900px){#arrivalStudio .split{display:block}}

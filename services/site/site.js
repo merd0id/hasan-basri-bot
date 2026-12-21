@@ -411,9 +411,9 @@ const guide = [
   [
     "karşılama",
     "Kayıt kurulumu",
-    "Katılım mesajını ve özel mesajı ayarla. Kanal vermeden kapat.",
+    "Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla.",
     "kanal:#giriş dm:True",
-    "Metinde {üye} ve {sunucu} kullan. Kapatmak için kanal vermeden çalıştır.",
+    "Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.",
     [
       [
         "#️⃣ kanal • İsteğe bağlı",

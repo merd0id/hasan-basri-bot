@@ -197,7 +197,7 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
     if(session && data.shortcuts)drawShortcuts(data.shortcuts);
@@ -249,7 +249,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -467,10 +467,7 @@ function review(title,detail,action,data){
 function publishing(s){
   const channels=new Map(s.channels || []);
   el("target").replaceChildren(new Option("Kanal seç",""),...Array.from(channels,([id,name])=>new Option("#"+name,id)));
-  el("template").value=s.welcome || "";
-  el("greet").hidden=!s.welcome;
-  el("template").oninput=()=>{el("charCount").textContent=el("template").value.length+" / 300";el("sample").textContent=el("template").value.replaceAll("{üye}","@YeniÜye").replaceAll("{sunucu}",s.name);};
-  el("template").oninput();
+  arrivalStudio(s);
   el("format").onchange=el("body").oninput=()=>{el("preview").textContent=announcement() || "Mesaj önizlemesi";};
   el("body").oninput();
   el("queue").replaceChildren(...(s.announcements||[]).map(([id,cid,due,text])=>{
@@ -492,11 +489,80 @@ el("announce").onsubmit=e=>{
   if(due+(repeat-1)*604800000>Date.now()+2592000000){el("preview").textContent="Son yayın da 30 gün içinde olmalı.";return;}
   review("Duyuru planlansın mı?",el("repeat").selectedOptions[0].text+" · "+el("lead").selectedOptions[0].text+" · "+el("target").selectedOptions[0].text+" · "+new Date(due).toLocaleString("tr-TR")+" · "+body,"schedule",{body,repeat,lead,due:Math.floor(due/1000),channel:el("target").value});
 };
-el("greet").onsubmit=e=>{
-  e.preventDefault();
-  review("Karşılama değiştirilsin mi?",el("sample").textContent,"welcome",{body:el("template").value.trim()});
-};
-
+const arrThemes={Ottoman:["#471929","#b87b39"],Galaksi:["#322064","#6773dd"],Okyanus:["#115076","#1ab8ab"],Neon:["#66208d","#146dba"],Sakura:["#842959","#eb98ab"],Gaming:["#18294b","#138473"],Minimal:["#262834","#505667"]};
+const arrKeys=["enabled","skip","embed","card","bold","channel","title","subtitle","theme","ring","color","body"];
+const arrField=k=>el(k==="body"?"template":"arr"+k[0].toUpperCase()+k.slice(1));
+function arrivalStudio(s){
+ if(!s.arrivals)return;
+ const kind=el("arrKind"),form=el("greet"),canvas=el("arrCanvas"),ctx=canvas.getContext("2d");
+ let bg,bitmap,revision=0;
+ const example={"üye":"@Deniz","isim":"Deniz","sunucu":s.name,"üye_sayısı":s.members,"tarih":new Date().toLocaleDateString("tr-TR"),"hesap_yaşı":"365 gün","davet_eden":"Ada","davet_sayısı":"3","kurallar":"#kurallar","kayıt":"#kayıt-talep"};
+ const sub=t=>t.replace(/\{([^}]+)\}/g,(m,k)=>Object.hasOwn(example,k)?example[k]:m);
+ function read(){return Object.fromEntries(arrKeys.map(k=>{const f=arrField(k);return [k,f.type==="checkbox"?f.checked:f.value];}));}
+ function preview(){
+  const a=read(),approval=kind.value==="approval",title=approval?"Başvurun onaylandı":sub(a.title);
+  example.üye=kind.value==="join"?"@Deniz":"Deniz";
+  el("arrHeading").textContent=a.embed||approval?title:"";
+  el("arrBubble").classList.toggle("arrEmbedded",a.embed);
+  el("sample").textContent=sub(a.body)+(approval?"\n\n🧭 Komutlar için /yardım, isim rengin için /renk kullan.":"");
+  el("charCount").textContent=a.body.length+" / 1000";
+  canvas.hidden=!a.card;
+  const grad=ctx.createLinearGradient(0,0,900,400);
+  arrThemes[a.theme].forEach((v,j)=>grad.addColorStop(j,v));
+  ctx.fillStyle=grad;ctx.fillRect(0,0,900,400);
+  if(bitmap)ctx.drawImage(bitmap,0,0,900,400);
+  ctx.fillStyle="#0a0d1ea3";ctx.beginPath();ctx.roundRect(21,21,858,358,24);ctx.fill();
+  ctx.beginPath();ctx.arc(450,137,85,0,2*Math.PI);ctx.fillStyle="#191c32";ctx.fill();ctx.lineWidth=6;ctx.strokeStyle=a.ring;ctx.stroke();
+  ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=a.ring;ctx.font="bold 60px sans-serif";ctx.fillText(kind.value==="intro"?s.name.slice(0,1):"D",450,137);
+  ctx.fillStyle=a.color;ctx.font=(a.bold?"bold ":"")+"40px sans-serif";ctx.fillText(title,450,272,790);ctx.font="25px sans-serif";ctx.fillText(sub(a.subtitle),450,327,790);
+ }
+ async function loadImage(blob){
+  const n=++revision;
+  const img=await createImageBitmap(blob);
+  if(n!==revision){img.close();return;}
+  bitmap?.close();bitmap=img;preview();
+ }
+ function load(){
+  revision++;bitmap?.close();bitmap=null;bg=undefined;
+  el("arrFile").value="";
+  const k=kind.value,a=s.arrivals[k];
+  el("arrTheme").replaceChildren(...Object.keys(arrThemes).map(t=>new Option(t,t)));
+  el("arrChannel").replaceChildren(new Option("Kanal seç",""),...s.channels.map(([id,n])=>new Option("#"+n,id)));
+  for(const key of arrKeys){const f=arrField(key);if(f.type==="checkbox")f.checked=a[key];else f.value=a[key];}
+  el("arrTarget").hidden=["approval","dm"].includes(k);
+  el("arrTitle").disabled=k==="approval";
+  el("arrCreate").hidden=el("arrPost").hidden=k!=="intro";
+  el("arrNote").textContent=k==="intro"?"Kaydettikten sonra yayımla. Aynı kanaldaki tanıtım güncellenir. Kapatmak eski mesajı silmez.":"Önizlemede örnek değerler kullanılır. Kanal veya mesaj türünü değiştirmeden önce kaydet.";
+  preview();
+  if(s.backgrounds[k])loadImage(new Blob([Uint8Array.from(atob(s.backgrounds[k]),c=>c.charCodeAt(0))]));
+ }
+ el("arrTokens").replaceChildren(...Object.keys(example).map(key=>{
+  const b=document.createElement("button");b.type="button";b.textContent="+ "+key;
+  b.onclick=()=>{const f=el("template");if(f.value.length+key.length+2<=1000)f.setRangeText("{"+key+"}",f.selectionStart,f.selectionEnd,"end");preview();f.focus();};return b;
+ }));
+ el("arrFile").onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const n=++revision;
+  try{
+   if(f.size>6000000)throw Error();
+   const img=await createImageBitmap(f),c=document.createElement("canvas");c.width=900;c.height=400;
+   const scale=Math.max(900/img.width,400/img.height),w=img.width*scale,h=img.height*scale;
+   c.getContext("2d").drawImage(img,(900-w)/2,(400-h)/2,w,h);img.close();
+   if(n!==revision)return;
+   const encoded=c.toDataURL("image/jpeg",0.75).split(",")[1];
+   if(encoded.length>180000)throw Error();
+   bg=encoded;await loadImage(new Blob([Uint8Array.from(atob(bg),v=>v.charCodeAt(0))]));
+  }catch{el("message").textContent="Daha küçük bir PNG, JPEG veya WebP görseli seç.";}
+ };
+ el("arrClear").onclick=()=>{revision++;bitmap?.close();bitmap=null;bg="";el("arrFile").value="";preview();};
+ form.oninput=e=>{if(e.target!==kind)preview();};kind.onchange=load;
+ form.onsubmit=e=>{e.preventDefault();review("Mesaj ayarları kaydedilsin mi?",kind.selectedOptions[0].text+" · "+el("sample").textContent,"arrivalSave",{kind:kind.value,item:read(),background:bg});};
+ el("arrTest").onclick=()=>request("arrivalTest",{kind:kind.value});
+ el("arrCreate").onclick=()=>review("Tanıtım kanalı oluşturulsun mu?","Herkesin görebileceği salt okunur #sunucu-tanıtımı açılır. Mevcut tanıtım hedefi değişir.","introCreate",{});
+ el("arrPost").onclick=()=>review("Tanıtım yayımlansın mı?","Kayıtlı kanal ve metin kullanılır.","introPublish",{});
+ el("arrStats").onclick=()=>review("Sayaçlar kurulsun mu?","En fazla altı yeni ses kanalı oluşturulur. Üyelerin bağlantı izni kapatılır.","counterInstall",{});
+ load();
+}
 function bytes(value){
   if(value==null) return "—";
   const unit=Math.min(4,Math.floor(Math.log2(Math.max(1,value))/10));
@@ -844,15 +910,6 @@ el("opsForm").onsubmit=e=>{
  const options={casino_cap:Number(el("casinoCap").value),log_days:Number(el("logDays").value),tone:el("opsTone").value,security_dm:Number(el("securityDm").value)};
  review("Sunucu tercihlerini kaydet",options.casino_cap+" BC · "+options.log_days+" gün · "+options.tone+" · Kurucuya DM "+(options.security_dm?"açık":"kapalı")+". Süreyi kısaltmak eski metinleri siler.","opsSave",{options});
 };
-
-for(const b of document.querySelectorAll("[data-token]")){
- b.onclick=()=>{
-   const field=el("template");
-   if(field.value.length-field.selectionEnd+field.selectionStart+b.dataset.token.length>field.maxLength)return;
-   field.setRangeText(b.dataset.token,field.selectionStart,field.selectionEnd,"end");
-   field.oninput();field.focus();
- };
-}
 
 function autoReport(info){
   const stats=item("div","","autoStats");

@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 11.0.0
+
+- Karşılama, veda, katılım ve onay DM’leri ile sunucu tanıtımı Discord’dan ve kurucu panelinden ayrı ayrı yönetilebilir.
+- Yedi tema, özel arka plan, yazı ve çerçeve renkleri, canlı örnek ve kurucuya test DM’si eklendi.
+- İstatistik kanalları ve salt okunur sunucu tanıtımı isteğe bağlı kurulabilir.
+- /karşılama artık boş çalıştırıldığında editörü açar. Mesajları kapatmak için ilgili türün Etkin seçimini kaldır.
+
 ## 10.2.0
 
 - Kurucu panelinden seçilen kanallarda 23 metin komutu etkinleştirilebilir. İlk kurulumda kapalıdır.

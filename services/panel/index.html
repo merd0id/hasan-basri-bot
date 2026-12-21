@@ -177,6 +177,33 @@
 <button class="primary">Palete ekle</button></form><p>Bir rengi düzenlemek için yeni tonu seçip ilgili satırda Uygula’ya bas. Bu rengi kullanan herkes etkilenir.</p>
 <div id="customList"></div><h3>Boş roller ve eski kayıtlar</h3><p>Temizlik paleti korur. Kullanılan roller silinmez.</p><div id="unused"></div></article></div></section>
 <section id="publish" class="page" hidden>
+<article id="arrivalStudio">
+<span class="eyebrow">ÜYE DENEYİMİ</span><h2>Karşılama ve Veda Merkezi</h2>
+<form id="greet">
+<div class="split">
+<div>
+<label for="arrKind">Mesaj türü</label><select id="arrKind"><option value="join">👋 Karşılama</option><option value="leave">🌙 Veda</option><option value="dm">✉️ Katılım DM’si</option><option value="approval">✅ Onay DM’si</option><option value="intro">📌 Sunucu tanıtımı</option></select>
+<div class="arrFlags"><label><input type="checkbox" id="arrEnabled">Etkin</label><label><input type="checkbox" id="arrSkip">Botları atla</label><label><input type="checkbox" id="arrEmbed">Embed mesajı</label></div>
+<label id="arrTarget">Gönderim kanalı<select id="arrChannel"></select></label>
+<label for="template">Mesaj metni</label><textarea id="template" required rows="4" maxlength="1000"></textarea>
+<div class="tokens" id="arrTokens"></div><small id="charCount"></small>
+<div class="arrFlags"><label><input type="checkbox" id="arrCard">Görsel kart</label><label><input type="checkbox" id="arrBold">Kalın başlık</label></div>
+<label>Başlık<input id="arrTitle" maxlength="50"></label>
+<label>Alt başlık<input id="arrSubtitle" maxlength="50"></label>
+<div class="arrFlags"><label>Tema<select id="arrTheme"></select></label><label>Yazı<input type="color" id="arrColor"></label><label>Çerçeve<input type="color" id="arrRing"></label></div>
+<label>Özel fon · PNG, JPEG veya WebP<input type="file" id="arrFile" accept="image/png,image/jpeg,image/webp"></label>
+<button type="button" id="arrClear">Tema fonuna dön</button>
+</div>
+<div>
+<span class="eyebrow">CANLI ÖNİZLEME · ÖRNEK ÜYE</span>
+<div class="arrMock"><strong>Hasan Basri</strong> <small>UYG</small>
+<div id="arrBubble"><h3 id="arrHeading"></h3><p id="sample"></p><canvas id="arrCanvas" width="900" height="400"></canvas></div></div>
+<p id="arrNote"></p>
+<div class="tokens"><button class="primary">Değişiklikleri kaydet</button><button type="button" id="arrTest">Kayıtlı örneği DM ile dene</button><button type="button" id="arrCreate">Tanıtım kanalı kur</button><button id="arrPost" type="button">Kayıtlı tanıtımı yayımla</button></div>
+<hr><h3>İstatistik kanalları</h3><p>Üye, ses, takviye ve bot sayılarını göster. Uygunsa aktif ve kayıtsız üyeler de eklenir. Otomatik yenileme 10 dakikada bir yapılır.</p>
+<button id="arrStats" type="button">Eksik sayaçları kur</button>
+</div></div></form></article>
+
 <div class="split">
 <article><span class="eyebrow">DUYURU</span><h2>Yeni yayın planla</h2>
 <form id="announce"><label for="format">Duyuru biçimi</label><select id="format"><option value="">Düz metin</option><option>📣 Duyuru</option><option>🎮 Oyun gecesi</option><option>🛠️ Bakım</option></select><label for="target">Kanal</label><select id="target" required></select>
@@ -186,10 +213,7 @@
 <label for="body">Mesaj · en fazla 300 karakter</label><textarea id="body" maxlength="300" required rows="4"></textarea>
 <small>En fazla 30 gün ileriye planla. Etiketler bildirim göndermez.</small>
 <p class="preview" id="preview"></p><button class="primary">Planı gözden geçir</button></form></article>
-<article><span class="eyebrow">KARŞILAMA</span><h2>Üye mesajı</h2><p>Önce Discord’da /karşılama ile kanal seç. Kanal ve DM tercihin korunur.</p>
-<form id="greet"><label for="template">Şablon · {üye} ve {sunucu}</label><textarea id="template" required rows="4" maxlength="300"></textarea>
-<div class="tokens"><button type="button" data-token="{üye}">+ Üye</button><button type="button" data-token="{sunucu}">+ Sunucu</button><small id="charCount"></small></div><h3>Discord önizlemesi</h3><p class="preview" id="sample"></p><button>Şablonu kaydet</button></form></article>
-</div><article><h2>Bekleyen duyurular</h2><div id="queue"></div></article>
+<article><h2>Bekleyen duyurular</h2><div id="queue"></div></article></div>
 </section>
 <section id="system" class="page" hidden>
 <span class="eyebrow">VPS / CANLI ÖLÇÜM</span>
