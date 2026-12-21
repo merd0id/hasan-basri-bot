@@ -23,6 +23,7 @@ from cogs.ticket_views import (
     topics,
 )
 from core.audit import audit_event, profile
+from core.loops import resilient
 from core.permissions import access
 from core.ui import confirm, reply
 from database.modules import draw, enter
@@ -700,6 +701,7 @@ class Events(commands.Cog):
                 )
 
     @tasks.loop(seconds=20)
+    @resilient
     async def timer(self):
         """Süresi dolan işlemleri denetle."""
         if not self.bot.is_ready():

@@ -11,6 +11,7 @@ from discord.ext import commands, tasks
 from cogs.automation import validate
 from cogs.community import public
 from core.audit import audit_event
+from core.loops import resilient
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
@@ -186,6 +187,7 @@ class Welcome(commands.Cog):
         await reply(i, "Hatırlatıcılar", text)
 
     @tasks.loop(seconds=20)
+    @resilient
     async def deliver(self):
         """Bekleyen karşılama iletilerini işle."""
         if not self.bot.is_ready():

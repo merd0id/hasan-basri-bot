@@ -100,16 +100,30 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
         try:
             access(interaction, True)
             validate(store, guild, quarantine)
-            if target.get_role(quarantine.id) or guild.get_role(quarantine.id) != quarantine:
+            if guild.get_role(quarantine.id) != quarantine:
                 raise Denied("Rol değişti.")
-            with store.db:
-                store.db.execute(
-                    "INSERT OR REPLACE INTO timed_roles VALUES(?,?,?,?)",
-                    (guild.id, target.id, quarantine.id, int(ends.timestamp()) + 1),
-                )
-            store.put(guild.id, key, quarantine.id)
-            await target.add_roles(quarantine, reason=audit)
-            marker = " · Karantina rolü eklendi"
+            until = int(ends.timestamp()) + 1
+            if target.get_role(quarantine.id):
+                # Karantinadaki üyeye yeni kısıtlama: rol önceki cezanın bitişinde düşmesin.
+                # Elle verilmiş, süresi kayıtlı olmayan role dokunma.
+                with store.db:
+                    extended = store.db.execute(
+                        "UPDATE timed_roles SET expires=max(expires,?) WHERE guild=? AND user=? AND role=?",
+                        (until, guild.id, target.id, quarantine.id),
+                    ).rowcount
+                if not extended:
+                    raise Denied("Rol süresiz olarak verilmiş.")
+                store.put(guild.id, key, quarantine.id)
+                marker = " · Karantina süresi uzatıldı"
+            else:
+                with store.db:
+                    store.db.execute(
+                        "INSERT OR REPLACE INTO timed_roles VALUES(?,?,?,?)",
+                        (guild.id, target.id, quarantine.id, until),
+                    )
+                store.put(guild.id, key, quarantine.id)
+                await target.add_roles(quarantine, reason=audit)
+                marker = " · Karantina rolü eklendi"
         except (Denied, discord.HTTPException):
             marker = " · Kısıtlama etkin, Karantina rolü eklenemedi"
     if action == "untimeout" and (rid := store.get(guild.id, key)):

@@ -20,6 +20,7 @@ from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
 from cogs.rooms import transfer_room
 from core.audit import audit_event
+from core.loops import resilient
 from core.permissions import access
 from core.ui import confirm, reply
 from database.release import activity_reward, prune
@@ -858,6 +859,7 @@ class Automation(commands.Cog):
         await workflows.waiting(self.bot, g)
 
     @tasks.loop(minutes=1)
+    @resilient
     async def tick(self):
         """Sunucu başına dönemsel görevleri çalıştır."""
         if not self.bot.is_ready():

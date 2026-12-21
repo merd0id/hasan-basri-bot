@@ -10,6 +10,7 @@ from discord.ext import commands, tasks
 
 from core.audit import destination, usable
 from core.log_cache import masked, permitted
+from core.loops import resilient
 from database.store import Denied
 from services import automod
 
@@ -130,6 +131,7 @@ class AutoModerator(commands.Cog):
             self.dirty.add(invite.guild.id)
 
     @tasks.loop(seconds=30)
+    @resilient
     async def refresh(self):
         bot = self.bot
         if not bot.is_ready():

@@ -14,6 +14,7 @@ from discord import app_commands as ac
 from discord.ext import commands, tasks
 
 from core.config import BOT_NAME
+from core.loops import resilient
 from core.permissions import access
 from core.presentation import command_card
 from core.screens import INFO, personal
@@ -317,6 +318,7 @@ class Ranks(commands.Cog):
         self.data.update_voice(guild.id, participants)
 
     @tasks.loop(seconds=20)
+    @resilient
     async def tick(self):
         """Ses süresini dönemsel olarak güncelle."""
         if self.bot.is_ready():

@@ -39,6 +39,7 @@ from core import outage
 from core.availability import Availability
 from core.config import VERSION, settings
 from core.errors import error
+from core.loops import resilient
 from core.permissions import PolicyTree, initial_setup
 from core.presentation import decorate
 from core.security import SafeFormatter
@@ -142,6 +143,7 @@ class Bot(commands.Bot):
         self.check_setup(after.guild)
 
     @tasks.loop(seconds=30)
+    @resilient
     async def heartbeat(self):
         """Ani kesinti halinde kullanılacak son bağlantı zamanını kaydet."""
         self.availability.heartbeat()
@@ -187,6 +189,7 @@ class Bot(commands.Bot):
             await super().close()
 
     @tasks.loop(minutes=5)
+    @resilient
     async def rotate_profile(self):
         if len(self.allowed) != 1 or not self.is_ready():
             return

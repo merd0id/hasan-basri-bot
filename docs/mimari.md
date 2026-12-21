@@ -45,6 +45,8 @@ flowchart TD
     M -->|Oturum ve yetki| J
 ```
 
+Dönemsel görevlerde `@tasks.loop` ile fonksiyon arasına [`@resilient`](../core/loops.py) ekle. discord.py, döngüden kaçan tek bir hatada görevi bot yeniden başlayana kadar durdurur.
+
 Komutlar, düğmeler ve olaylar farklı giriş noktalarıdır. Örneğin bir düğme, ilk komutun yetki denetiminden yeniden geçmez. Düğmeye basıldığında kullanıcıyı ve hedefi yeniden doğrula. Web panelinde düğmeyi gizlemek de tek başına yetki sağlamaz.
 
 [İlk geliştirme](gelistirme.md) · [Tablolar ve ilişkiler](veri.md)

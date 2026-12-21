@@ -9,6 +9,7 @@ from discord.ext import commands, tasks
 
 from cogs.hub import View, module
 from cogs.rooms import forget, owned, send_panel
+from core.loops import resilient
 from core.permissions import policy_allows
 from database.store import Denied
 
@@ -224,6 +225,7 @@ class Lobbies(commands.Cog):
         self.cleanup.cancel()
 
     @tasks.loop(seconds=60)
+    @resilient
     async def cleanup(self):
         """Ömrü biten ilanları temizle."""
         db = self.bot.store.db
