@@ -175,11 +175,13 @@ class Registry:
                 requests.finish(request, state, actor.id, reason)
             store.finish(case, "completed")
         label = "Onaylandı" if approve else "Reddedildi"
+        target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))
+        actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
         text = (
             f"**{label}**  •  "
-            f"[{clean(target.display_name)}](https://discord.com/users/{target.id})\n"
+            f"[{clean(target_name)}](https://discord.com/users/{target.id})\n"
             f"Yetkili  ·  "
-            f"[{clean(actor.display_name)}](https://discord.com/users/{actor.id})"
+            f"[{clean(actor_name)}](https://discord.com/users/{actor.id})"
             f"    /    İşlem #{case}"
         )
         if request:
