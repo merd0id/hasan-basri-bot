@@ -21,9 +21,21 @@ def insights(bot, g):
         return db.execute(sql, (g.id,)).fetchone()[0] or 0
 
     logs = [
-        [ts, ROUTES[k][1], str(uid or ""), f"https://discord.com/channels/{g.id}/{cid}/{mid}"]
-        for ts, k, uid, cid, mid in db.execute(
-            "SELECT created,kind,actor,channel,message FROM audit_index WHERE guild=? AND created>=unixepoch()-604800 ORDER BY created DESC,message DESC LIMIT 200",
+        [
+            ts,
+            ROUTES[k][1],
+            str(uid or ""),
+            f"https://discord.com/channels/{g.id}/{cid}/{mid}",
+            title or "",
+            str(subject or ""),
+            str(mid),
+            note,
+        ]
+        for ts, k, uid, cid, mid, title, subject, note in db.execute(
+            """SELECT a.created,a.kind,a.actor,a.channel,a.message,d.title,d.subject,r.note FROM audit_index a
+            LEFT JOIN log_detail d ON a.guild=d.guild AND a.message=d.message
+            LEFT JOIN hb_reviews r ON a.guild=r.guild AND a.message=r.message
+            WHERE a.guild=? AND a.created>=unixepoch()-604800 ORDER BY a.created DESC,a.message DESC LIMIT 200""",
             (g.id,),
         )
         if k in ROUTES
@@ -67,7 +79,8 @@ def insights(bot, g):
             [str(uid), members[uid], xp.get(uid, 0), wealth.get(uid, 0)]
             for uid in sorted(members, key=lambda u: -xp.get(u, 0))[:2000]
         ],
-        "logs": logs,
+        "logs": [row[:4] for row in logs],
+        "logDetails": {row[3]: row[4:] for row in logs},
     }
 
 

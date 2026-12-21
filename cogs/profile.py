@@ -64,6 +64,22 @@ def pages(i, member, score, medals, coins):
     stats.add_field(name="Son yedi gün", value="```\n" + "\n".join(lines) + "\n```", inline=False)
     awards = page("Başarı koleksiyonu", 0xFFC56D)
     awards.description = "  ·  ".join(medals) or "Henüz rozet yok."
+    days = {
+        d
+        for (d,) in data.db.execute(
+            "SELECT day FROM rank_daily WHERE guild=? AND user=? AND day>=? AND (messages>0 OR seconds>0)",
+            (gid, member.id, str(now - timedelta(days=364))),
+        )
+    }
+    streak = 0
+    while str(now - timedelta(days=streak)) in days:
+        streak += 1
+    thanks = data.db.execute(
+        "SELECT count(*) FROM hb_thanks WHERE guild=? AND target=?", (gid, member.id)
+    ).fetchone()[0]
+    stats.add_field(
+        name="🔥 Bugün dahil aktiflik serisi", value=f"{streak} gün · Son 365 gün", inline=False
+    )
     claimed = tag_claims(data.db, gid, member.id)
     for kind, (label, amount, xp) in TAG_BONUSES.items():
         state = "✅ Alındı" if kind in claimed else "Henüz alınmadı"
@@ -73,6 +89,9 @@ def pages(i, member, score, medals, coins):
         ("Geveze", score.messages, 1000),
         ("Mikrofon ustası", score.seconds // 3600, 100),
         ("Daimi üye", score.days, 30),
+        ("Sohbet emektarı", score.messages, 10000),
+        ("Topluluk destekçisi", thanks, 25),
+        ("Kesintisiz katılım", streak, 30),
     ):
         awards.add_field(
             name=("🏅 " if n >= goal else "🔒 ") + name,
@@ -118,6 +137,16 @@ def pages(i, member, score, medals, coins):
         ("Kazanma", f"%{100 * won // played}" if played else "—"),
     ):
         wallet.add_field(name=label, value=str(val))
+    history = i.client.store.db.execute(
+        "SELECT count(*),sum(net>0),sum(net) FROM hb_rounds WHERE guild=? AND user=? AND stamp>unixepoch()-604800",
+        (gid, member.id),
+    ).fetchone()
+    if history[0] and i.user.id == member.id:
+        wallet.add_field(
+            name="Son 7 gün",
+            value=f"{history[0]} tur · {history[1]} galibiyet · {history[2]:+} BC",
+            inline=False,
+        )
     return result
 
 

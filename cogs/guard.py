@@ -528,6 +528,19 @@ class Guard(commands.Cog):
         # Oda taşınmadan veya geçici kanal silinmeden önce olayı kaydet.
         store = self.bot.store
         report = voice_log.transition(store, member.id, guild.id, before, after)
+        if after.channel and store.get(guild.id, "v10_rules"):
+            from services import workflows
+
+            room = after.channel
+            size = len(room.voice_states)
+            await workflows.fire(
+                self.bot,
+                guild,
+                "voice",
+                size,
+                room.id,
+                f"<#{room.id}> odasında {size} bağlantı var.",
+            )
         key = guild.id, member.id
         now = time.monotonic()
         if key in self.voice:

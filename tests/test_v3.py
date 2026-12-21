@@ -142,6 +142,7 @@ def test_index_scoped(store):
             [(1, "message", 2, 3, 4), (9, "bot", 6, 7, 8)],
         )
     state = insights(Obj(store=store), Obj(id=1))
+    assert state["logDetails"][state["logs"][0][3]] == ["", "", "4", None]
     assert len(state["logs"]) == 1 and state["logs"][0][-1].endswith("/1/3/4")
     with store.db:
         store.db.execute("UPDATE audit_index SET created=1")

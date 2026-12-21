@@ -113,6 +113,12 @@ def summary(store, g):
         "previous": json.loads(store.get(gid, "ops_before", "null")),
         "games": games,
         "tickets": tickets,
+        "pendingReplies": {
+            str(cid): minutes
+            for cid, minutes in rows(
+                "SELECT channel,(unixepoch()-opened)/60 FROM hb_support WHERE guild=? AND first_reply IS NULL"
+            )
+        },
         "cases": cases,
         "cache": [count, total],
         "wallet": [*cash, vault],

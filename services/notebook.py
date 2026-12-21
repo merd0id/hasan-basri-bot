@@ -19,6 +19,25 @@ def install(db):
       id INTEGER PRIMARY KEY, guild INTEGER, owner INTEGER, body BLOB,
       due INTEGER, cycle TEXT, done INTEGER DEFAULT 0, revision INTEGER DEFAULT 1)""")
 
+    db.execute("""CREATE TABLE IF NOT EXISTS owner_versions(
+      guild INTEGER, owner INTEGER, note INTEGER, revision INTEGER, body BLOB,
+      PRIMARY KEY(guild,owner,note,revision))""")
+
+
+def history(db, gid, uid, nid):
+    install(db)
+    cipher = vault(db)
+    try:
+        return [
+            {"revision": rev, "body": cipher.decrypt(blob).decode()}
+            for rev, blob in db.execute(
+                "SELECT revision,body FROM owner_versions WHERE guild=? AND owner=? AND note=? ORDER BY revision DESC LIMIT 5",
+                (gid, uid, nid),
+            )
+        ]
+    except InvalidToken as exc:
+        raise Denied("Not geçmişinin anahtarını kontrol et.") from exc
+
 
 def vault(db):
     filename = db.execute("PRAGMA database_list").fetchone()[2]
@@ -66,6 +85,17 @@ def notes(db, gid, uid, data):
                 raise Denied("Tekrar için tarih seç.")
             blob = cipher.encrypt(body.strip().encode())
             if data.get("id"):
+                scope = (*ids, data["id"])
+                db.execute(
+                    """INSERT INTO owner_versions SELECT guild,owner,id,revision,body FROM owner_notes
+                    WHERE guild=? AND owner=? AND id=? AND revision=?""",
+                    (*scope, data["revision"]),
+                )
+                db.execute(
+                    """DELETE FROM owner_versions WHERE guild=? AND owner=? AND note=? AND revision NOT IN
+                    (SELECT revision FROM owner_versions WHERE guild=? AND owner=? AND note=? ORDER BY revision DESC LIMIT 5)""",
+                    scope * 2,
+                )
                 if not db.execute(
                     "UPDATE owner_notes SET body=?,due=?,cycle=?,revision=revision+1 WHERE guild=? AND owner=? AND id=? AND revision=?",
                     (blob, due, cycle, *ids, data["id"], data["revision"]),

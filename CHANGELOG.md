@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 10.0.0
+
+- Kurucu paneline sayfa araması, otomasyonlar, güvenlik kontrolleri ve son çalışma sonuçları eklendi.
+- Log merkezine tarih ve üye filtreleri, inceleme notları ve kart bağlantıları eklendi.
+- Not defteri son beş metin sürümünü şifreli saklar. Önceki metin düzenleme alanına alınabilir.
+- Destek ekranı ilk yanıtı bekleyen talepleri gösterir. Profilde aktiflik serisi ve yeni hedefler yer alır.
+- Ekip ilanlarında hazır durumu, panelde ses odaları ve haftalık ekonomi özeti gösterilir.
+
 ## 9.1.0
 
 - Web panelinde AutoMod bölümünden her kural için muaf rol ve kanalları seçip kaydet. Davet filtresi sunucunun etkin davetlerini üç bağlantı biçiminde eşitler. Elle eklenen istisnalar korunur. Discord’un 100 giriş sınırına sığmayan kodlar eklenmez.

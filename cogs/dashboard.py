@@ -450,14 +450,61 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + 900)
             return web.json_response({"session": token, "state": self.state(g, readonly)})
-        if action in ("notes", "noteSave", "noteDone"):
+        if action in ("flows", "flowTest", "flowSave"):
+            from services import workflows
+
+            try:
+                result = workflows.update(self.bot, g, data) if action != "flows" else ""
+                return web.json_response(
+                    {"flows": workflows.overview(self.bot, g), "trial": result}
+                )
+            except Denied as exc:
+                return web.json_response({"problem": str(exc)}, status=400)
+        if action == "reviewLog":
+            mid, note = data.get("message"), data.get("note")
+            if (
+                not isinstance(mid, str)
+                or not mid.isascii()
+                or not mid.isdecimal()
+                or not 1 <= len(mid) <= 19
+                or int(mid) >= 2**63
+                or not isinstance(note, str)
+                or len(note) > 200
+            ):
+                raise web.HTTPBadRequest()
+            db = self.bot.store.db
+            with db:
+                if not db.execute(
+                    "SELECT 1 FROM audit_index WHERE guild=? AND message=? AND created>=unixepoch()-604800",
+                    (gid, int(mid)),
+                ).fetchone():
+                    raise web.HTTPBadRequest()
+                if note.strip():
+                    db.execute(
+                        "INSERT OR REPLACE INTO hb_reviews VALUES(?,?,?,?)",
+                        (gid, int(mid), actor, note.strip()),
+                    )
+                else:
+                    db.execute(
+                        "DELETE FROM hb_reviews WHERE guild=? AND message=?", (gid, int(mid))
+                    )
+            return web.json_response({"reviewed": [mid, note.strip() or None]})
+        if action in ("notes", "noteSave", "noteDone", "noteHistory"):
+            from services.notebook import history as note_history
             from services.notebook import notes
 
-            if (action == "noteDone" or "id" in data) and any(
+            if (action in ("noteDone", "noteHistory") or "id" in data) and any(
                 type(data.get(k)) is not int or not 0 < data[k] < 2**53 for k in ("id", "revision")
             ):
                 raise web.HTTPBadRequest()
             try:
+                if action == "noteHistory":
+                    return web.json_response(
+                        {
+                            "noteHistory": note_history(self.bot.store.db, gid, actor, data["id"]),
+                            "noteId": data["id"],
+                        }
+                    )
                 return web.json_response({"notes": notes(self.bot.store.db, gid, actor, data)})
             except Denied as exc:
                 return web.json_response({"problem": str(exc)}, status=400)

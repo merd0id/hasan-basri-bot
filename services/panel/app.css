@@ -365,3 +365,19 @@ button:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-v
 #autoEvents{display:grid;gap:12px}
 #autoEvents pre{background:#101219;color:#ecedfb;margin:0;padding:14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:600px){.autoStats{gap:5px}.autoStats .autoBox{padding:8px;font-size:12px;overflow-wrap:anywhere}}
+#pageSearch{width:100%;box-sizing:border-box;margin:8px 0}
+#tabs button.filtered{display:none}
+#flows article{margin:0 0 16px}
+#flows label,#replyDialog label{display:grid;gap:7px;color:#c0c9df;margin:14px 0;min-width:0}
+#flows :is(select,input),#replyDialog :is(select,textarea){width:100%;box-sizing:border-box;min-width:0}
+.flowPair{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:center}
+.flowLine,.eventLine{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid #343947;padding:13px 0;overflow-wrap:anywhere}
+.flowLine strong,#flowScore,#flowResult{color:#9fc4ff}
+.flowLine strong{text-align:right}
+#flowActive button{display:block;text-align:left;height:auto;white-space:normal;margin:8px 0;width:100%}
+#logs .eventLine{align-items:flex-start;flex-direction:column}
+#logs .eventLine p{margin:0;color:#a7d7c2}
+#replyDialog{width:min(440px,85vw)}
+#flows .split{align-items:start}
+#flows .split>div{min-width:0}
+@media(max-width:520px){.flowPair{grid-template-columns:minmax(0,1fr)}.flowPair label{margin:0!important}.flowLine{flex-wrap:wrap}}

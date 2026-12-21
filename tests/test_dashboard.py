@@ -150,6 +150,11 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
                 "memberRole",
                 "ticketReply",
                 "routeLog",
+                "flows",
+                "flowTest",
+                "flowSave",
+                "reviewLog",
+                "noteHistory",
                 "guestAuto",
             ):
                 assert (await call(key, action)).status == 403

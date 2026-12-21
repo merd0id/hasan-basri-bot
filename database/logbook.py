@@ -15,6 +15,9 @@ def fold(value):
 def install(db):
     db.create_function("hb_fold", 1, fold, deterministic=True)
     db.executescript("""
+    CREATE TABLE IF NOT EXISTS hb_runs(id INTEGER PRIMARY KEY,guild INTEGER,event TEXT,subject INTEGER,stamp INTEGER,result TEXT);
+    CREATE INDEX IF NOT EXISTS hb_runs_stamp ON hb_runs(guild,stamp);
+    CREATE TABLE IF NOT EXISTS hb_reviews(guild INTEGER,message INTEGER,reviewer INTEGER,note TEXT,PRIMARY KEY(guild,message));
     CREATE TABLE IF NOT EXISTS hb_automod(
         id INTEGER PRIMARY KEY, guild INTEGER NOT NULL, actor INTEGER NOT NULL,
         source INTEGER NOT NULL, kind TEXT NOT NULL, stamp INTEGER NOT NULL DEFAULT(unixepoch()),
@@ -100,6 +103,10 @@ def cleanup(db):
             )
         db.execute("DELETE FROM hb_pause WHERE until<=unixepoch()")
 
+        db.execute("DELETE FROM hb_runs WHERE stamp<=unixepoch()-604800")
+        db.execute(
+            "DELETE FROM hb_reviews WHERE NOT EXISTS (SELECT 1 FROM audit_index a WHERE a.guild=hb_reviews.guild AND a.message=hb_reviews.message AND a.created>unixepoch()-604800)"
+        )
         db.execute("DELETE FROM hb_automod WHERE stamp<=unixepoch()-604800")
         db.execute(
             """UPDATE hb_automod SET body=NULL WHERE body IS NOT NULL AND stamp<=unixepoch()-86400*coalesce((SELECT CAST(value AS INTEGER) FROM preferences WHERE guild=hb_automod.guild AND key='log_days'),7)"""

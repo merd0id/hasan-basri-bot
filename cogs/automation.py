@@ -25,6 +25,7 @@ from core.ui import confirm, reply
 from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
+from services import workflows
 from services.cards import birthday_card, promotion_card
 from services.insights import record_health
 from services.publishing import publish_due
@@ -134,6 +135,20 @@ class Automation(commands.Cog):
     @commands.Cog.listener()
     async def on_member_join(self, member):
         """Üye katıldığında etiket ve isim ödüllerini denetle."""
+        if (
+            not member.bot
+            and member.guild.id in self.bot.allowed
+            and self.bot.store.get(member.guild.id, "v10_rules")
+        ):
+            age = (discord.utils.utcnow() - member.created_at).days
+            await workflows.fire(
+                self.bot,
+                member.guild,
+                "young",
+                age,
+                member.id,
+                f"<@{member.id}> sunucuya katıldı. Hesap yaşı {age} gün.",
+            )
         if self.bonuses_enabled(member.guild):
             self.grant(member.guild, member)
 
@@ -827,6 +842,9 @@ class Automation(commands.Cog):
                         current == int(n) if metric == "sezon" else current >= int(n),
                     )
 
+    async def pending_tickets(self, g):
+        await workflows.waiting(self.bot, g)
+
     @tasks.loop(minutes=1)
     async def tick(self):
         """Sunucu başına dönemsel görevleri çalıştır."""
@@ -840,7 +858,7 @@ class Automation(commands.Cog):
         for g in self.bot.guilds:
             if g.unavailable or g.id not in self.bot.allowed:
                 continue
-            jobs = [self.expire, self.announce]
+            jobs = [self.expire, self.announce, self.pending_tickets]
             if self.tick.current_loop % 10 == 0:
                 jobs.append(self.sample)
             if self.tick.current_loop % 5 == 0:

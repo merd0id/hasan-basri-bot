@@ -17,8 +17,15 @@ function item(tag, text, cls) {
 }
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
+  el("replyDialog").close();
+  el("replyBody").value=el("replyPreset").value=el("replyHeading").textContent="";
+  el("replySend").onclick=null;
+  for(const id of ["pageSearch","logFrom","logTo","logReview"])el(id).value="";
+  for(const id of ["flowStats","flowChecks","flowRooms","flowCoins","flowRuns","flowActive","flowResult","logCount","flowState","flowScore","criticalState"])el(id).replaceChildren();
+  for(const id of ["flowEvent","flowTest","flowSave","flowOff"])el(id).onclick=el(id).onchange=null;
+  for(const b of document.querySelectorAll("#tabs button"))b.classList.remove("filtered");
   for(const id of ["autoCards","autoEvents","autoSummary"])el(id).replaceChildren();
-  noteList=[];folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
+  noteList=[];el("noteStage").value="";folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
   clearTimeout(timeout);
   for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","opsHistory","changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
   el("memberRole").reset();el("guestAuto").onclick=el("logRouteForm").onsubmit=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("caseFilter").value="";el("caseFilter").oninput=el("opsRestore").onclick=el("logCsv").onclick=null;el("bodyMeter").value=0;
@@ -187,11 +194,21 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session && data.flows){
+      if(action!=="flowTest")drawFlows(data.flows);
+      el("flowResult").textContent=action==="flowTest"?"Deneme · "+data.trial+" (işlem uygulanmadı)":data.trial;
+    }
+    if(session && data.reviewed){
+      const line=records.find(r=>r[6]===data.reviewed[0]);
+      if(line)line[7]=data.reviewed[1];
+      filterLogs();
+    }
+    if(session && data.noteHistory)showVersions(data);
     if(session && data.notes){
-      noteList=data.notes;
+      noteList=data.notes;el("noteVersions").replaceChildren();
       if(action==="noteSave")editNote(null);
       drawNotes();
       if(folder)await syncNotes();
@@ -245,7 +262,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>request(!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>request(!el("flows").hidden?"flows":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -264,6 +281,7 @@ function updatePager(){
   if(index<0)return;
   const hints = {
     notebook:"📝 Kurucuya özel Markdown notları ve hatırlatmalar",
+    flows:"⚡ Kuralları dene, etkinleştir ve sonuçları izle",
     autoMod:"🛡️ Discord filtrelerini yönet",
     features:"🧩 Modülleri seç ve değişiklikleri onayla",
     overview:"📊 Etkinlik, yoğun saatler ve sıralama",
@@ -300,6 +318,7 @@ function show(id) {
   menuOpen(false);
   window.scrollTo(0,0);
   if(id==="notebook" && session)request("notes");
+  if(id==="flows" && session)request("flows");
   if(id==="autoMod" && session) request("autoRules");
   if(id==="ops" && session) request("ops");
   if(id==="inspect" && session) request("inspect");
@@ -345,12 +364,34 @@ function filterMembers() {
 function filterLogs() {
   const q=lower(el("logsearch").value.trim()), type=el("logtype").value;
   const names=new Map(people.map(([id,name])=>[id,name]));
-  const rows=records.filter(([,kind,id])=>(!type || kind===type) && lower(id+" "+(names.get(id)||"")).includes(q));
-  el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Kart\r\n"+rows.map(([ts,kind,id,url])=>[new Date(ts*1000).toISOString(),kind,id||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
-  el("logs").replaceChildren(...rows.map(([ts,kind,id,url])=>row(
-    item("span",kind,"badge"),item("small",new Date(ts*1000).toLocaleString("tr-TR")),
-    id?link(names.get(id)||id,"https://discord.com/users/"+id):item("span","—"),
-    link("Kaydı aç ↗",url))));
+  const start=el("logFrom").value,end=el("logTo").value,status=el("logReview").value;
+  const rows=records.filter(([ts,kind,id,url,title,subject,mid,note])=>{
+    const day=new Date((ts+10800)*1000).toISOString().slice(0,10);
+    return (!type||kind===type)&&(!start||day>=start)&&(!end||day<=end)&&(!status||Boolean(note)===(status==="done"))&&lower([id,names.get(id),subject,names.get(subject),title,mid,note].join(" ")).includes(q);
+  });
+  el("logCount").textContent=rows.length+" / "+records.length+" kayıt · Son 7 günden en yeni 200 işlem";
+  el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Üye;Kart\r\n"+rows.map(([ts,kind,id,url,title,subject])=>[new Date(ts*1000).toISOString(),kind,id||"",subject||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
+  el("logs").replaceChildren(...rows.map(([ts,kind,id,url,title,subject,mid,note])=>{
+    const box=item("div","","eventLine");
+    const mark=item("button",note?"✓ İncelendi":"İncele");
+    mark.onclick=()=>{
+      const value=prompt("Kurucu notu · En fazla 200 karakter. İncelemeyi kaldırmak için boş bırak.",note||"");
+      if(value!==null && (value.trim()||note))review("İncelemeyi kaydet",value.trim()||"İnceleme kaldırılacak.","reviewLog",{message:mid,note:value});
+    };
+    box.append(item("strong",title||kind),item("small",kind+" · "+new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})));
+    const controls=item("div","","autoHead");
+    for(const [key,label] of [[id,"İşlemi yapan"],[subject,"Üye"]]){
+      if(!key)continue;
+      const user=item("button",label+" · "+(names.get(key)||key));
+      user.onclick=()=>{el("logsearch").value=key;filterLogs();};
+      controls.append(user);
+    }
+    controls.append(link("Kaydı aç ↗",url),mark);
+    box.append(controls);
+    if(note)box.append(item("p",note));
+    return box;
+  }));
+  for(const id of ["logFrom","logTo","logReview"])el(id).onchange=filterLogs;
   if (!rows.length) el("logs").textContent="Bu filtreyle gösterilecek kayıt yok.";
 }
 el("membersearch").oninput=el("sort").onchange=filterMembers;
@@ -358,7 +399,7 @@ el("logsearch").oninput=el("logtype").onchange=filterLogs;
 // Panel ayrıntılarını gelen veriyle eşitle.
 function details(s) {
   const h=s.health, e=s.economy;
-  records=s.logs;
+  records=s.logs.map(row=>row.concat(s.logDetails?.[row[3]]||[]));
   people=s.people;
   const leaders=people.filter(p=>p[2]>0).slice(0,3);
   el("leaders").replaceChildren(...leaders.map((m,i)=>person(m,i,true)));
@@ -729,7 +770,21 @@ function paintOps(s){
  el("replyStats").textContent=s.replies[0]?s.replies[0]+" ilk yanıt · ort. "+s.replies[1]+" sn":"Henüz ilk yanıt ölçülmedi";
  grid("openRows",s.tickets.map(([cid,cat,user,staff,priority,end])=>{
    const b=item("button","Yanıtla");
-   b.onclick=()=>{const body=prompt(user+" · "+cat+" · Yanıtın (en fazla 1500 karakter)");if(body?.trim())review("Yanıtı "+user+" adlı üyeye gönder",body,"ticketReply",{channel:cid,body});};
+   const age=s.pendingReplies?.[cid];
+   if(age!=null)b.textContent="Yanıtla · "+age+" dk bekliyor";
+   b.onclick=()=>{
+     el("replyHeading").textContent=user+" · "+cat;
+     el("replyBody").value=el("replyPreset").value="";
+     el("replyPreset").onchange=()=>{el("replyBody").value=el("replyPreset").value;};
+     el("replyCancel").onclick=()=>el("replyDialog").close();
+     el("replySend").onclick=()=>{
+       const body=el("replyBody").value.trim();
+       if(!body)return el("replyBody").focus();
+       el("replyDialog").close();
+       review("Yanıtı "+user+" adlı üyeye gönder",body,"ticketReply",{channel:cid,body});
+     };
+     el("replyDialog").showModal();
+   };
    return [link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid),user,staff,clock(end),b];
  }));
  el("guestAuto").textContent="Yeni üyelere Kayıtsız · "+(s.guest?"Açık · Kapat":"Kapalı · Aç");
@@ -911,16 +966,30 @@ function noteTime(n){
   return n.due?new Date((n.due+10800)*1000).toISOString().slice(0,16):"";
 }
 function editNote(n){
+  el("noteVersions").replaceChildren();
   editing=n;
   el("noteBody").value=n?.body||"";
   el("noteDue").value= n?noteTime(n):"";
   el("noteCycle").value=n?.cycle||"tek";
   el("noteSave").textContent=n?"Değişikliği kaydet":"Not ekle";
 }
+function showVersions(data){
+  const n=noteList.find(x=>x.id===data.noteId);
+  if(!n)return;
+  const box=el("noteVersions");
+  box.replaceChildren(item("strong","Not #"+n.id+" · "+(data.noteHistory.length?"Önceki metinler":"Önceki sürüm yok")));
+  for(const v of data.noteHistory){
+    const b=item("button","Sürüm "+v.revision+" · Taslağa al");
+    b.onclick=()=>{editNote({...n,body:v.body});el("noteBody").focus();};
+    box.append(item("p",v.body),b);
+  }
+  box.scrollIntoView({block:"nearest"});
+}
 function drawNotes(){
   const search=el("noteFind").value.toLocaleLowerCase("tr");
   const day=el("noteDay").value;
-  const list=noteList.filter(n=>n.body.toLocaleLowerCase("tr").includes(search)&&noteTime(n).startsWith(day));
+  const stage=el("noteStage").value;
+  const list=noteList.filter(n=>(!stage||stage===(n.done?"done":n.due?"plan":"open"))&&n.body.toLocaleLowerCase("tr").includes(search)&&noteTime(n).startsWith(day));
   el("noteInfo").textContent=list.length+" not · "+list.filter(n=>!n.done).length+" açık";
   el("noteRows").replaceChildren(...list.map(n=>{
     const card=item("div","","autoBox");
@@ -929,12 +998,14 @@ function drawNotes(){
     const done=item("button",n.done?"Yeniden aç":"Tamamla");
     done.onclick=()=>request("noteDone",{id:n.id,revision:n.revision});
     const actions=item("div","","autoHead");
-    actions.append(edit,done);
+    const versions=item("button","Geçmiş");
+    versions.onclick=()=>request("noteHistory",{id:n.id,revision:n.revision});
+    actions.append(edit,versions,done);
     card.append(item("small","#"+n.id+" · "+(n.done?"Tamamlandı":noteTime(n).replace("T"," ")||"Tarihsiz")+" · "+n.cycle),item("p",n.body),actions);
     return card;
   }));
 }
-el("noteDay").oninput=el("noteFind").oninput=drawNotes;
+el("noteStage").onchange=el("noteDay").oninput=el("noteFind").oninput=drawNotes;
 el("noteNew").onclick=()=>editNote(null);
 el("noteSave").onclick=()=>request("noteSave",{
   ...(editing?{id:editing.id,revision:editing.revision}:{}),
@@ -973,3 +1044,84 @@ el("noteSync").onclick=async()=>{
     await syncNotes();
   }catch{el("noteInfo").textContent="Klasör seçilmedi veya yazma izni yok.";}
 };
+
+function drawFlows(data){
+  const event=el("flowEvent"),mode=el("flowMode"),limit=el("flowLimit"),wait=el("flowWait"),sample=el("flowSample");
+  const selected=event.value;
+  event.replaceChildren(...Object.entries(data.events).map(([key,[title]])=>new Option(title,key)));
+  if(data.events[selected])event.value=selected;
+  const stats=[["Etkin kural",Object.keys(data.rules).length],["Gelen · 7 gün",data.flow[0]],["Ayrılan · 7 gün",data.flow[1]]];
+  el("flowStats").replaceChildren(...stats.map(([title,value])=>{
+    const box=item("div","","autoBox");
+    box.append(item("span",title),item("strong",number.format(value)));
+    return box;
+  }));
+  const showLines=(id,rows,empty)=>{
+    el(id).replaceChildren(...(rows.length?rows.map(([a,b])=>{
+      const line=item("div","","flowLine");
+      line.append(item("span",a),item("strong",b));
+      return line;
+    }):[item("p",empty)]));
+  };
+  const passed=data.checks.filter(r=>r[1]).length;
+  el("flowScore").textContent=passed+" / "+data.checks.length;
+  el("criticalState").textContent=data.emergency?"⚠ Acil durum açık":"Acil durum kapalı";
+  showLines("flowChecks",data.checks.map(([title,ok])=>[title,ok?"✓ Hazır":"Eksik"]));
+  showLines("flowRooms",data.rooms.map(([name,n,cap])=>[name,n+(cap?" / "+cap:" kişi")]),"Şu an ses odalarında kimse yok.");
+  showLines("flowCoins",[["Güncel cüzdan toplamı",number.format(data.amount[1])+" BC"],["Oynanan tur",number.format(data.rounds[0])],["Toplam bahis",number.format(data.rounds[1])+" BC"],["Oyuncuların net sonucu",number.format(data.rounds[2])+" BC"]]);
+  showLines("flowRuns",data.runs.map(([ts,title,uid,result])=>[new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+uid,result]),"Henüz tetiklenen kural yok.");
+  el("flowActive").replaceChildren(...Object.entries(data.rules).map(([key,r])=>{
+    const b=item("button",data.events[key][0]+" · "+r.limit+" "+data.events[key][4]+" → "+data.actions[r.mode]);
+    b.onclick=()=>{event.value=key;load();event.focus();};
+    return b;
+  }));
+  if(!Object.keys(data.rules).length)el("flowActive").textContent="İlk kuralı yukarıdan oluşturabilirsin.";
+  function load(){
+    const key=event.value,r=data.rules[key];
+    const [,low,high,initial,unit]=data.events[key];
+    limit.min=low;limit.max=high;limit.value=r?.limit??initial;
+    wait.value=r?.wait??60;
+    sample.value=key==="young"?Number(limit.value)-1:limit.value;
+    el("flowLimitLabel").firstChild.nodeValue=unit+" ";
+    mode.replaceChildren(...Object.entries(data.actions).filter(([k])=>k!=="emergency"||["ban","delete"].includes(key)).map(([k,title])=>new Option(title,k)));
+    mode.value=r?.mode||"owner";
+    el("flowExplain").textContent="Her olay için bir kural kaydedilir. "+({young:"Üye olayları açık olmalı.",ticket:"Her dakika kontrol edilir.",voice:"Odaya biri katıldığında kontrol edilir.",ban:"Koruma modülü açık olmalı.",delete:"Koruma modülü açık olmalı."})[key];
+    el("flowSave").textContent=r?"Değişiklikleri kaydet":"Etkinleştir";
+    el("flowState").textContent=r?"Etkin":"Kapalı";
+    el("flowResult").textContent="";
+    el("flowOff").hidden=!r;
+  }
+  function submit(test,active){
+    const key=event.value;
+    if(active&&(!limit.reportValidity()||!wait.reportValidity()||(test&&!sample.reportValidity())))return;
+    const payload={event:key,active,...(active?{limit:Number(limit.value),wait:Number(wait.value),mode:mode.value}:data.rules[key])};
+    if(test)return request("flowTest",{...payload,sample:Number(sample.value)});
+    review(active?"Kuralı kaydet":"Kuralı kapat",data.events[key][0]+" · "+payload.limit+" "+data.events[key][4]+" · "+data.actions[payload.mode]+" · "+payload.wait+" dk bekleme","flowSave",payload);
+  }
+  event.onchange=load;
+  el("flowTest").onclick=()=>submit(true,true);
+  el("flowSave").onclick=()=>submit(false,true);
+  el("flowOff").onclick=()=>submit(false,false);
+  for(const field of [mode,limit,sample,wait])field.oninput=()=>{el("flowResult").textContent="";};
+  load();
+}
+
+el("pageSearch").oninput=()=>{
+  const query=lower(el("pageSearch").value.trim());
+  for(const b of document.querySelectorAll("#tabs button")){
+    b.classList.toggle("filtered",!lower(b.textContent).includes(query));
+    if(query&&!b.classList.contains("filtered"))b.closest("details").open=true;
+  }
+};
+el("pageSearch").onkeydown=e=>{
+  if(e.key==="Enter"||e.key==="Escape"){
+    const selected=document.querySelector("#tabs button:not([hidden]):not(.filtered)");
+    el("pageSearch").value="";el("pageSearch").oninput();
+    if(e.key==="Enter")selected?.click();
+  }
+};
+window.addEventListener("keydown",e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&session&&!el("tabs").hidden&&!document.querySelector("dialog[open]")){
+    e.preventDefault();menuOpen(true);el("pageSearch").focus();
+  }
+});

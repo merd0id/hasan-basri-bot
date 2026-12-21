@@ -71,6 +71,13 @@ def card(s, closed=False):
             name="Yedekler", value=" ".join(f"<@{uid}>" for uid in s["players"][n:]), inline=False
         )
     e.add_field(name="Hazır", value=f"{len(s['ready'])} / {n}")
+    if not closed and not full:
+        waiting = [f"<@{uid}>" for uid in team if uid not in s["ready"]]
+        e.add_field(name="Boş yer", value=str(n - len(team)))
+        if waiting:
+            e.add_field(name="Hazır yanıtı beklenenler", value=" · ".join(waiting), inline=False)
+    if len(s["players"]) > n:
+        e.set_footer(text="Bir oyuncu ayrıldığında ilk yedek kadroya geçer.")
     e.add_field(name="Bitiş", value=f"<t:{s['end']}:R>")
     for label, team_ids in zip(("🔵 Mavi takım", "🟠 Turuncu takım"), s.get("teams", [])):
         e.add_field(name=label, value=" ".join(f"<@{uid}>" for uid in team_ids), inline=False)

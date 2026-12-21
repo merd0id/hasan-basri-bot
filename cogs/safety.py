@@ -416,6 +416,28 @@ class Safety(commands.Cog):
         exempt = int(self.s.get(g.id, "audit_exempt", 0))
         if uid in (g.owner_id, self.bot.user.id) or (exempt and actor and actor.get_role(exempt)):
             return
+        if (
+            uid
+            and action in ("channel_delete", "role_delete", "ban")
+            and enabled(self.s, g.id, "guard")
+            and self.s.get(g.id, "v10_rules")
+        ):
+            from services import workflows
+
+            key = "ban" if action == "ban" else "delete"
+            samples = self.actions[g.id, uid, "v10_" + key]
+            stamp = time.monotonic()
+            while samples and samples[0] < stamp - 60:
+                samples.popleft()
+            samples.append(stamp)
+            await workflows.fire(
+                self.bot,
+                g,
+                key,
+                len(samples),
+                uid,
+                f"<@{uid}> · {workflows.EVENTS[key][0]} · {len(samples)}",
+            )
         if uid and action in ("channel_delete", "role_delete") and enabled(self.s, g.id, "guard"):
             series = self.actions[g.id, uid, "deletions"]
             stamp = time.monotonic()

@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "9.1.0"
+version: "10.0.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v9.1.0 · 100 komut · 25 konu
+v10.0.0 · 100 komut · 25 konu
 
 ## 9.1 AutoMod
 
@@ -1361,3 +1361,11 @@ Satın aldığın temayı ve bakiye hareketini buradan doğrula.
 ## Kurucu için kaynak takibi
 
 Web panelinde Sunucu durumu ekranındaki zaman çubuğunu sürükleyerek son 24 saatin CPU, RAM ve disk ortalamalarını incele. Grafikte boşluk varsa ölçüm alınmamıştır. Disk tahmini için en az 49 saatlik ölçüm noktası gerekir. Komut süresi bölümünde son 100 başarılı çalıştırmadan medyan süresi en yüksek beş komutu görebilirsin. Animasyon süreleri de hesaba katılır.
+
+## v10.0.0 kurucu paneli
+
+Otomasyonlar sayfasında hesap yaşı, ses odası doluluğu, ilk yanıt süresi, kanal veya rol silme ve yasaklama için birer kural kurabilirsin. Başlangıçta tüm kurallar kapalıdır. Örneğin ilk yanıt eşiğini 30 dakika seçip 29 ve 30 ile dene. Deneme bildirim göndermez. Kurucu mesajı veya özel moderasyon logunu seçip etkinleştir. Bekleme süresi aynı konuya ait tekrarları sınırlar. Son yedi gündeki en yeni 20 çalışmayı panelde inceleyebilirsin.
+
+Silme ve yasaklama kuralları Koruma açıkken aynı yetkilinin son 60 saniyedeki işlemlerini sayar. Acil durum seçeneği yalnızca bu iki kuralda kullanılabilir. Durumu /acildurum ile kontrol et.
+
+Log kayıtlarında son yedi günün en yeni 200 işlemini süz. İnceleme notunu temizlemek için boş kaydet. Notlarım bölümünde tarihsiz, planlı ve tamamlanan notları ayrı listeleyebilirsin. Geçmiş üzerinden önceki metni taslağa alıp kontrol ettikten sonra kaydet. Tarih ve tekrar ayarları güncel kalır. Yedek alırken not anahtarını ayrıca koru.
