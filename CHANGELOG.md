@@ -9,6 +9,10 @@
 - Hata kartları kırmızı, bekleme uyarıları turuncu şerit kullanır.
 - Karşılama mesajı ve katılım DM’si artık her yeni üyeye bir kez gönderilir.
 - `{davet_eden}` ve `{davet_sayısı}` veda mesajında da çalışır. Karşılama, davet kaydı tamamlanmadan gönderilmez.
+- Web panelinde modüller kategorilere ayrıldı. Her modülün anahtar, ayar, ilgili sayfa ve komut listesi içeren kendi sayfası var.
+- Modül tek dokunuşla açılır. Kapatırken onay istenir.
+- Kaydedilmemiş değişiklikler alt çubukta gösterilir. Kaydetmeden veya vazgeçmeden başka sayfaya geçilmez.
+- Koruma ve gizlilik seçenekleri Genel bakış’tan Ayarlar’a, mesaj başına XP Seviye modülüne taşındı.
 
 ## 11.0.0
 

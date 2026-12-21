@@ -64,6 +64,9 @@ def test_unique_ids():
     html = Path("services/panel/index.html").read_text()
     ids = re.findall(r'\bid="([^"]+)"', html)
     assert len(ids) == len(set(ids))
+    # Betikte sabit adla aranan her öğe sayfada bulunmalı.
+    script = Path("services/panel/app.js").read_text()
+    assert set(re.findall(r'\bel\("(\w+)"\)', script)) - {"pulseMetric"} <= set(ids)
     assert {"activityDays", "pulseRange", "routeCards", "memberRole"} <= set(ids)
 
 

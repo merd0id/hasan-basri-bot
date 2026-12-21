@@ -302,6 +302,15 @@ class Dashboard(commands.Cog):
         }
         return {**public, "readonly": True}
 
+    def commands_of(self, key):
+        """Modülün kayıtlı komutlarını açıklamalarıyla listele."""
+        from core.help_panel import summary
+
+        tree = getattr(self.bot, "tree", None)
+        names = [t[1:] for t in MODULES[key][2].split() if t.startswith("/")]
+        found = [tree.get_command(name) for name in names] if tree else []
+        return [[c.name, summary(c)] for c in found if c]
+
     def snapshot(self, g):
         """Panelde gösterilecek verileri derle."""
         store = self.bot.store
@@ -357,7 +366,12 @@ class Dashboard(commands.Cog):
             "weekly_report": store.get(g.id, "weekly_report") == "1",
             "protect": store.get(g.id, "protect") == "1",
             "modules": [
-                {"key": k, "title": MODULES[k][1], "on": enabled(store, g.id, k)}
+                {
+                    "key": k,
+                    "title": MODULES[k][1],
+                    "on": enabled(store, g.id, k),
+                    "commands": self.commands_of(k),
+                }
                 for k in MODULES
                 if k in SWITCHES
             ],

@@ -31,33 +31,35 @@
 <div id="message" role="status"></div>
 <!-- Oturum doğrulanınca app.js bu bölümü açar. Yetki denetimi sunucuda yapılır. -->
 <section id="dashboard" hidden>
-<nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><input id="pageSearch" type="search" placeholder="Sayfa ara   ⌘ K" aria-label="Sayfa ara"><details open><summary>Genel</summary>
+<nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><input id="pageSearch" type="search" placeholder="Sayfa ara   ⌘ K" aria-label="Sayfa ara">
+<details open><summary>Genel</summary>
 <button data-page="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Genel bakış</button>
-<button data-page="community" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Üyeler ve ekonomi</button>
+<button data-page="features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
+<button data-page="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Üyeler ve ekonomi</button>
 <button data-page="notebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M11 8h6m-6 4h4"/></svg>Notlarım</button>
-<button data-page="features" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
-</details>
-<details open><summary>Sunucu yönetimi</summary>
-<button data-page="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Komut yönetimi</button>
-<button data-page="flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-11 12h7l-1 8 12-13h-8z"/></svg>Otomasyonlar</button>
-<button data-page="autoMod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8M12 8v8"/></svg>AutoMod</button>
-<button data-page="ops" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
-<button data-page="records" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Log kayıtları</button>
-<button data-page="inspect" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c5 0-2-6 4-6s6-12-4-12ZM7 12h.5M10 8h.5M15 8h.5M17 11h.5"/></svg>Denetim ve renkler</button>
-<button data-page="publish" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l12-5v15L8 14H3zM6 14l2 7h4l-2-6M9 9v5"/></svg>Yayın ve karşılama</button>
-</details>
-<details open><summary>Yapılandırma</summary>
-<button data-page="settings" ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 17h10m4 0h4M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
+<button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 17h10m4 0h4M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
 <button data-page="system" id="hostTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1"/></svg>Sunucu sağlığı</button>
+</details>
+<details open><summary>Üyelik</summary>
+<button data-page="publish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l12-5v15L8 14H3zM6 14l2 7h4l-2-6M9 9v5"/></svg>Yayın ve karşılama</button>
+<div class="navPlugins" data-nav="member"></div>
+</details>
+<details open><summary>Yönetim ve güvenlik</summary>
+<button data-page="autoMod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8M12 8v8"/></svg>AutoMod</button>
+<button data-page="flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-11 12h7l-1 8 12-13h-8z"/></svg>Otomasyonlar</button>
+<button data-page="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Komut yönetimi</button>
+<button data-page="ops"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
+<button data-page="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Log kayıtları</button>
+<button data-page="inspect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c5 0-2-6 4-6s6-12-4-12ZM7 12h.5M10 8h.5M15 8h.5M17 11h.5"/></svg>Denetim ve renkler</button>
+<div class="navPlugins" data-nav="safety"></div>
+</details>
+<details open><summary>Topluluk ve eğlence</summary>
+<div class="navPlugins" data-nav="social"></div>
 </details>
 </nav>
 <button id="shade" aria-label="Menüyü kapat" hidden></button>
-<div class="pageHead"><div><h1 id="heading">Genel bakış</h1><p id="subtitle"></p></div><button id="refresh">↻ Yenile</button></div>
-<div id="pager" hidden>
-<button id="prevPage" aria-label="Önceki bölüm">←</button>
-<div aria-live="polite"><strong id="pageTitle"></strong><small id="pageHint"></small></div>
-<button id="nextPage" aria-label="Sonraki bölüm">→</button>
-</div>
+<button id="pluginBack" hidden>← Modüller</button>
+<div class="pageHead"><span id="headIcon" class="moduleIcon" aria-hidden="true" hidden></span><div class="headText"><h1 id="heading">Genel bakış</h1><p id="subtitle"></p></div><div id="headSwitch" hidden></div><button id="refresh">↻ Yenile</button></div>
 <section id="overview" class="page">
 <div class="sky" id="banner"><div><small>HASAN BASRİ  /  SUNUCU</small><h2 id="serverName"></h2><button id="toModules">Modülleri yönet →</button></div><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
 <circle cx="298" cy="76" r="70" fill="#6689ff" opacity=".14"/><circle cx="298" cy="76" r="56" fill="#89acff" opacity=".13"/>
@@ -72,7 +74,7 @@
 <div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
 <select aria-label="Dönem" id="period"><option>7</option><option>30</option></select> gün</div>
 <p id="summary"></p><div id="chart"></div><small>Türkiye saati · Günlük değerler</small></article>
-<article id="controls"><h2>Koruma</h2><div id="security"></div></article>
+<article id="quickMods"><div class="headline"><h2>Modüller</h2><strong id="quickCount"></strong></div><progress id="quickMeter" aria-label="Açık modül oranı"></progress><div id="quickList"></div></article>
 </div>
 <div class="split" id="privateStats">
 <article><span class="eyebrow">AYLIK SEZON</span><h2>XP liderleri</h2><div id="leaders"></div></article>
@@ -107,7 +109,7 @@
 <div class="flowPair"><label>Bekleme (sn)<input id="shortWait" type="number" required min="1" max="60"></label><label>Kart ömrü (sn)<input id="shortTtl" type="number" required min="10" max="300"></label></div></article>
 <article><h2>İzin verilen kanallar</h2><p>Bir veya daha fazla kanal seç. Özel not kanalı her zaman kapalıdır.</p><div id="shortRooms"></div></article>
 </div><article><h2>Komutlar ve kısayollar</h2><p>Bu seçimler yalnızca metin komutlarını etkiler. Her komut için en fazla dört kısayolu boşlukla ayır.</p><div id="shortNames"></div></article></div>
-<div class="shortBar"><button type="button" id="shortReset">Vazgeç</button><button type="submit" class="primary">Değişiklikleri kaydet</button></div></form></section>
+</form></section>
 <section id="flows" class="page" hidden>
 <div id="flowStats" class="autoStats"></div>
 <div class="split"><div><article><div class="headline"><h2>Kural oluşturucu</h2><span id="flowState" class="badge"></span></div>
@@ -154,7 +156,7 @@
 <label>Konuşma tarzı<select id="opsTone"><option>Resmî</option><option>Samimi</option><option>Eğlenceli</option></select></label>
 <label>Güvenlik uyarıları<select id="securityDm"><option value="0">Sadece log</option><option value="1">Log ve kurucuya DM</option></select></label></div>
 <p>Süre kısalınca eski önbellek kayıtları silinir. Önceki ayarlar silinen verileri geri getirmez.</p>
-<div class="actions"><button type="submit" class="primary">Kaydet</button><button id="opsRestore" type="button">Önceki ayarları getir</button><button type="button" id="structure">Kanal ve rol yapısını indir</button></div></form></article>
+<div class="actions"><button id="opsRestore" type="button">Önceki ayarları getir</button><button type="button" id="structure">Kanal ve rol yapısını indir</button></div></form></article>
 </section>
 <section id="records" class="page" hidden>
 <div class="actions"><button id="logCsv">CSV indir</button><button id="logPdf">Yazdır / PDF</button></div>
@@ -199,7 +201,7 @@
 <div class="arrMock"><strong>Hasan Basri</strong> <small>UYG</small>
 <div id="arrBubble"><h3 id="arrHeading"></h3><p id="sample"></p><canvas id="arrCanvas" width="900" height="400"></canvas></div></div>
 <p id="arrNote"></p>
-<div class="tokens"><button class="primary">Değişiklikleri kaydet</button><button type="button" id="arrTest">Kayıtlı örneği DM ile dene</button><button type="button" id="arrCreate">Tanıtım kanalı kur</button><button id="arrPost" type="button">Kayıtlı tanıtımı yayımla</button></div>
+<div class="tokens"><button type="button" id="arrTest">Kayıtlı örneği DM ile dene</button><button type="button" id="arrCreate">Tanıtım kanalı kur</button><button id="arrPost" type="button">Kayıtlı tanıtımı yayımla</button></div>
 <hr><h3>İstatistik kanalları</h3><p>Üye, ses, takviye ve bot sayılarını göster. Uygunsa aktif ve kayıtsız üyeler de eklenir. Otomatik yenileme 10 dakikada bir yapılır.</p>
 <button id="arrStats" type="button">Eksik sayaçları kur</button>
 </div></div></form></article>
@@ -248,13 +250,20 @@
 <div class="moduleTools"><input type="search" id="moduleQuery" placeholder="Modül veya komut ara" aria-label="Modül veya komut ara"><select id="moduleState" aria-label="Modül durumu"><option value="all">Tüm modüller</option><option value="on">Açık</option><option value="off">Kapalı</option></select><small id="totalModules" aria-live="polite"></small></div>
 <div id="modules"></div><p id="noModules" hidden>Bu aramaya uygun modül bulunamadı.</p>
 </section>
+<section id="plugin" class="page" hidden>
+<p id="pluginOff" class="notice" hidden>Bu modül kapalı. Ek özellikleri durdu. Temel komutlar ve bekleyen işlemler çalışmayı sürdürür.</p>
+<article id="pluginXp" hidden><h2>Seviye ayarları</h2><form id="xpform"><label for="xp">Yeni mesaj başına XP (1–100)</label><input id="xp" type="number" min="1" max="100" required></form></article>
+<div id="pluginLinks"></div>
+<article><h2>Komutlar</h2><p>Diğer ayarları Discord’da bu komutlarla yap. Komutu sunucunda / yazarak aç.</p><div id="pluginCommands"></div></article>
+</section>
 <section id="settings" class="page" hidden>
 <div class="split">
-<article><h2>Seviye ayarları</h2><form id="xpform"><label for="xp">Yeni mesaj başına XP (1–100)</label><input id="xp" type="number" min="1" max="100" required><button>Kaydet</button></form></article>
+<article id="controls"><h2>Koruma ve gizlilik</h2><div id="security"></div></article>
 <article><h2>Panel işlem geçmişi</h2><div id="history"></div></article></div>
 </section><footer>Oturum 15 dakika sürer. {{SESSION_HINT}}</footer>
 </section>
 </main>
+<div id="saveBar" role="region" aria-label="Kaydedilmemiş değişiklikler" hidden><span>Kaydedilmemiş değişikliklerin var.</span><button id="saveReset" type="button">Vazgeç</button><button id="saveNow" type="button" class="primary">Kaydet</button></div>
 <dialog id="replyDialog"><h2 id="replyHeading"></h2><label>Hazır yanıt<select id="replyPreset"><option value="">Kendi yanıtım</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select></label>
 <label>Yanıt<textarea id="replyBody" rows="6" maxlength="1500"></textarea></label><div class="actions"><button id="replyCancel">Vazgeç</button><button id="replySend" class="primary">Önizle</button></div></dialog>
 <dialog id="confirm"><form method="dialog"><span class="eyebrow">DEĞİŞİKLİĞİ ONAYLA</span><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
