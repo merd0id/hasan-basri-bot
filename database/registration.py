@@ -77,6 +77,27 @@ class Applications:
             ).lastrowid
         return self.open(guild, number)
 
+    def revise(self, previous, updated):
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if self.open(previous.guild, previous.id) != previous:
+                raise Denied("Başvuru değişti. İnceleme ekranını yeniden aç.")
+            self.db.execute(
+                """UPDATE applications SET alias=?,age=?,gender=?,games=?,birthday=?,favorite=?
+                WHERE guild=? AND id=? AND state='pending'""",
+                (
+                    updated.alias,
+                    updated.age,
+                    updated.gender,
+                    updated.games,
+                    updated.birthday,
+                    updated.favorite,
+                    previous.guild,
+                    previous.id,
+                ),
+            )
+        return self.open(previous.guild, previous.id)
+
     def link(self, request, message):
         """Başvuruya inceleme mesajının kimliğini bağla."""
         with self.db:

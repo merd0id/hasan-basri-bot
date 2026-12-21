@@ -2,7 +2,8 @@
 
 import asyncio
 import logging
-from contextlib import closing
+from contextlib import closing, suppress
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
@@ -639,9 +640,7 @@ class Review(View):
         cog = module(interaction)
         staff_access(interaction.client, interaction.guild, interaction.user)
         row = cog.requests.from_message(interaction.guild_id, interaction.message.id)
-        await interaction.response.send_message(
-            embed=detail(interaction.guild, row), view=Decision(row.id), ephemeral=True
-        )
+        await cog.show_review(interaction, row)
 
 
 class ReasonForm(Form, title="Başvuruyu geri gönder"):
@@ -655,34 +654,166 @@ class ReasonForm(Form, title="Başvuruyu geri gönder"):
         ),
     )
 
-    def __init__(self, number):
+    def __init__(self, number, expected=None):
         """Ret gerekçesini ilgili başvuru numarasına bağla."""
+        self.expected = expected
         super().__init__(timeout=300)
         self.number = number
 
     async def on_submit(self, interaction):
         """Karar gerekçesini kaydetmek üzere ilet."""
         await module(interaction).resolve(
-            interaction, self.number, False, self.reason.component.value.strip()
+            interaction,
+            self.number,
+            False,
+            self.reason.component.value.strip(),
+            expected=self.expected,
+        )
+
+
+class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
+    def __init__(self, view):
+        super().__init__(timeout=300)
+        self.review = view
+        self.snapshot = row = view.snapshot
+        self.alias.component.default = row.alias
+        self.age.component.default = str(row.age or "")
+        self.birthday.component.default = row.birthday or ""
+        self.games.text = "Üyenin oynadığı oyunlar"
+        for opt in self.games.component.options:
+            opt.default = opt.value in row.games.split(", ")
+        for opt in self.gender.component.options:
+            opt.default = opt.value == row.gender
+
+    async def on_submit(self, i):
+        birthday = self.birthday.component.value.strip()
+        alias, age = validate_profile(
+            self.alias.component.value, self.age.component.value.strip(), birthday
+        )
+        await self.review.save(
+            i,
+            self.snapshot,
+            alias=alias,
+            age=age,
+            birthday=birthday,
+            gender=self.gender.component.values[0],
+            games=", ".join(self.games.component.values),
         )
 
 
 class Decision(View):
-    def __init__(self, number):
-        """Karar düğmelerini tek bir başvuru için hazırla."""
+    def __init__(self, cog, source, row):
         super().__init__(timeout=300)
-        self.number = number
+        self.cog, self.source, self.snapshot = cog, source, row
+        self.page = 0
+        self.refresh()
 
-    @discord.ui.button(label="Üyeliği onayla", emoji="✅", style=discord.ButtonStyle.success)
+    def refresh(self):
+        colors, total = palette_page(
+            custom_colors(self.cog.bot.store, self.snapshot.guild), self.page
+        )
+        self.pages = (total + 23) // 24
+        self.palette.disabled = self.pages == 1
+        self.palette.label = f"Sonraki palet · {self.page + 1}/{self.pages}"
+        self.color.options = [
+            discord.SelectOption(label="Varsayılan", value="__clear__"),
+            *options(colors),
+        ]
+        for opt in self.color.options:
+            opt.default = opt.value == (self.snapshot.favorite or "__clear__")
+
+    def card(self):
+        row = self.snapshot
+        g = self.source.guild
+        member = g.get_member(row.user)
+        card = detail(g, row, member.display_name if member else None)
+        card.description = f"<@{row.user}> · `{row.user}` · [Profili aç](https://discord.com/users/{row.user})\n📥 Başvuru · <t:{row.created}:f> · <t:{row.created}:R>"
+        if member:
+            card.set_thumbnail(url=member.display_avatar.url)
+            if member.joined_at:
+                card.add_field(
+                    name="Sunucuya katıldı", value=f"<t:{int(member.joined_at.timestamp())}:f>"
+                )
+        cfg = config(self.cog.bot, g)
+        nick = (
+            registration_nick(nick_template(self.cog.bot.store, g.id), row.alias, row.age)
+            if row.age
+            else "Değişmeyecek"
+        )
+        card.add_field(name="🏷️ Onay sonrası takma ad", value=clean(nick), inline=False)
+        card.add_field(
+            name="Onay sonrası roller",
+            value=f"<@&{cfg.visitor}> kaldırılır → <@&{self.cog.bot.store.roles(g.id)[1]}> verilir",
+            inline=False,
+        )
+        card.set_footer(text="Değişiklikler kaydedilir. Üyelik için ayrıca onay ver.")
+        return card
+
+    async def close(self):
+        self.stop()
+        self.cog.reviews.discard(self)
+        try:
+            await self.source.delete_original_response()
+        except discord.HTTPException:
+            with suppress(discord.HTTPException):
+                await self.source.edit_original_response(
+                    content="İnceleme kapandı.", embed=None, view=None
+                )
+
+    async def on_timeout(self):
+        await self.close()
+
+    async def save(self, i, previous, **changes):
+        if (
+            i.guild_id != previous.guild
+            or i.user.id != self.source.user.id
+            or i.user.id == previous.user
+            or self.is_finished()
+        ):
+            raise Denied("Bu başvuruyu düzenleyemezsin.")
+        async with self.cog.registry.locks[previous.guild, previous.user]:
+            staff_access(i.client, i.guild, i.user)
+            self.snapshot = self.cog.requests.revise(previous, replace(previous, **changes))
+            if "favorite" in changes:
+                i.client.store.put(previous.guild, f"request_color:{previous.id}", None)
+            self.refresh()
+            await i.response.edit_message(embed=self.card(), view=self)
+
+    @discord.ui.select(placeholder="🎨 Üyenin rengini değiştir", row=0)
+    async def color(self, i, select):
+        name = select.values[0]
+        if name != "__clear__" and name not in (
+            PALETTE | custom_colors(i.client.store, i.guild_id)
+        ):
+            raise Denied("Renk kaldırıldı. Başvuruyu yeniden aç.")
+        await self.save(i, self.snapshot, favorite="" if name == "__clear__" else name)
+
+    @discord.ui.button(
+        label="Bilgileri düzenle", emoji="📝", style=discord.ButtonStyle.primary, row=1
+    )
+    async def edit_form(self, i, button):
+        staff_access(i.client, i.guild, i.user)
+        await i.response.send_modal(EditApplication(self))
+
+    @discord.ui.button(label="Sonraki palet", row=1)
+    async def palette(self, i, button):
+        staff_access(i.client, i.guild, i.user)
+        self.page = (self.page + 1) % self.pages
+        self.refresh()
+        await i.response.edit_message(embed=self.card(), view=self)
+
+    @discord.ui.button(label="Üyeliği onayla", emoji="✅", style=discord.ButtonStyle.success, row=2)
     async def approve(self, interaction, button):
-        """Onay akışını başlat."""
-        await module(interaction).resolve(interaction, self.number, True)
+        await module(interaction).resolve(
+            interaction, self.snapshot.id, True, expected=self.snapshot
+        )
 
-    @discord.ui.button(label="Gerekçeyle reddet", emoji="↩️", style=discord.ButtonStyle.danger)
+    @discord.ui.button(
+        label="Gerekçeyle reddet", emoji="↩️", style=discord.ButtonStyle.danger, row=2
+    )
     async def reject(self, interaction, button):
-        """Ret akışını başlat."""
         staff_access(interaction.client, interaction.guild, interaction.user)
-        await interaction.response.send_modal(ReasonForm(self.number))
+        await interaction.response.send_modal(ReasonForm(self.snapshot.id, self.snapshot))
 
 
 class Queue(View):
@@ -719,9 +850,7 @@ class Queue(View):
             async def choose(interaction):
                 """Kuyruktan bir başvuru seç."""
                 row = cog.requests.open(interaction.guild_id, int(select.values[0]))
-                await interaction.response.send_message(
-                    embed=detail(guild, row), view=Decision(row.id), ephemeral=True
-                )
+                await cog.show_review(interaction, row)
 
             select.callback = choose
             self.add_item(select)
@@ -759,6 +888,7 @@ class Registration(commands.Cog):
         self.bot = bot
         self.registry = Registry(bot)
         self.requests = self.registry.requests
+        self.reviews = set()
         bot.add_view(Entry())
         bot.add_view(Review())
 
@@ -869,12 +999,31 @@ class Registration(commands.Cog):
             )
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
-    async def close_card(self, guild, row, label, target, actor):
+    async def show_review(self, i, row):
+        staff_access(i.client, i.guild, i.user)
+        async with self.registry.locks[row.guild, row.user]:
+            view = Decision(self, i, self.requests.open(i.guild_id, row.id))
+            await i.response.send_message(embed=view.card(), view=view, ephemeral=True)
+            self.reviews.add(view)
+
+    async def close_card(self, guild, row, label, target=None, actor=None):
         """Başvuru ayrıntılarını koruyarak sonuçlanmış kartı arşivle."""
+        await asyncio.gather(
+            *(
+                v.close()
+                for v in self.reviews
+                if v.snapshot.guild == guild.id and v.snapshot.id == row.id
+            )
+        )
         self.bot.store.put(guild.id, f"request_color:{row.id}", None)
         if row.message:
             try:
                 channel = private_channel(self.bot, guild, "review")
+                if actor is None:
+                    await channel.get_partial_message(row.message).edit(
+                        content=None, embed=panel(guild, f"Başvuru #{row.id}", label), view=None
+                    )
+                    return
                 target_name = getattr(
                     target, "display_name", getattr(target, "name", str(target.id))
                 )
@@ -896,11 +1045,13 @@ class Registration(commands.Cog):
                     "Arşiv başvuru kartı güncellenemedi: %s", row.id
                 )
 
-    async def resolve(self, interaction, number, approve, reason="", manual=None):
+    async def resolve(self, interaction, number, approve, reason="", manual=None, *, expected=None):
         """Yetkili kararını başvuruya uygula."""
         await interaction.response.defer(ephemeral=True, thinking=True)
         guild = interaction.guild
-        target, row, text = await self.registry.decide(interaction, number, approve, reason, manual)
+        target, row, text = await self.registry.decide(
+            interaction, number, approve, reason, manual, expected=expected
+        )
         choice = (
             (row.favorite or self.bot.store.get(guild.id, f"request_color:{row.id}"))
             if row

@@ -138,7 +138,7 @@ class Registry:
         self.requests = Applications(bot.store)
         self.locks = defaultdict(asyncio.Lock)
 
-    async def decide(self, interaction, number, approve, reason="", manual=None):
+    async def decide(self, interaction, number, approve, reason="", manual=None, *, expected=None):
         """Yetkili kararını rol ve başvuru kayıtlarına uygula."""
         guild = interaction.guild
         bot = self.bot
@@ -147,6 +147,8 @@ class Registry:
         user = manual if manual is not None else requests.open(guild.id, number).user
         async with self.locks[guild.id, user]:
             request = requests.open(guild.id, number) if number else requests.latest(guild.id, user)
+            if expected is not None and request != expected:
+                raise Denied("Başvuru değişti. Güncel bilgileri incelemek için yeniden aç.")
             if request and request.state != "pending":
                 request = None
             if manual and request:

@@ -379,3 +379,50 @@ def test_nick_permission_failure(store):
     _, _, text = asyncio.run(registry.decide(ctx, row.id, True))
     assert "Takma ad uygulanamadı" in text
     assert registry.requests.latest(1, 12).state == "approved"
+
+
+def test_staff_edit_review_and_close(store):
+    from cogs.registration import EditApplication
+
+    async def run():
+        ctx, target = make_context(store)
+        ctx.guild.name = "Test"
+        ctx.guild.icon = None
+        ctx.guild.get_member = lambda _: None
+        ctx.guild_id = 1
+        ctx.client.add_view = lambda _: None
+        ctx.response = AsyncMock()
+        ctx.delete_original_response = AsyncMock()
+        cog = Registration(ctx.client)
+        row = cog.requests.submit(1, 12, "Mert", "Rust", age=25, gender="Erkek", favorite="Turkuaz")
+        await cog.show_review(ctx, row)
+        view = ctx.response.send_message.await_args.kwargs["view"]
+        assert "∮ Mert 25" in str(view.card().to_dict())
+        form = EditApplication(view)
+        assert len(form.to_components()) == 5
+        assert form.alias.component.default == "Mert"
+        assert [o.value for o in form.games.component.options if o.default] == ["Rust"]
+        await cog.show_review(ctx, row)
+        await view.save(ctx, row, alias="Efe", age=22)
+        with pytest.raises(Denied):
+            await cog.registry.decide(ctx, row.id, True, expected=row)
+        with pytest.raises(Denied):
+            await view.save(ctx, row, alias="Stale")
+        target.edit = AsyncMock()
+        target.send = AsyncMock()
+        ctx.response.defer = AsyncMock()
+        with (
+            patch("cogs.registration.personal", new_callable=AsyncMock),
+            patch("cogs.registration.private_channel", return_value=Obj(send=AsyncMock())),
+            patch("cogs.registration.apply_color", new_callable=AsyncMock) as color,
+            patch("cogs.registration.color_log", new_callable=AsyncMock),
+        ):
+            await cog.resolve(ctx, row.id, True, expected=view.snapshot)
+            assert color.await_args.args[-1] == "Turkuaz"
+        assert target.edit.await_args.kwargs["nick"] == "∮ Efe 22"
+        assert ctx.delete_original_response.await_count == 2
+        assert not cog.reviews and view.is_finished()
+        with pytest.raises(Denied):
+            await view.save(ctx, view.snapshot, age=21)
+
+    asyncio.run(run())
