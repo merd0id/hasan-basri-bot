@@ -870,12 +870,14 @@ class Registration(commands.Cog):
         if row.message:
             try:
                 channel = private_channel(self.bot, guild, "review")
-                archived = detail(guild, row, target.display_name)
+                target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))
+                actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
+                archived = detail(guild, row, target_name)
                 archived.color = GREEN if label == "Onaylandı" else RED
                 archived.add_field(name="📋  Sonuç", value=label, inline=False)
                 archived.add_field(
                     name="🛡️  İşlemi yapan",
-                    value=f"[{clean(actor.display_name)}](https://discord.com/users/{actor.id})",
+                    value=f"[{clean(actor_name)}](https://discord.com/users/{actor.id})",
                     inline=False,
                 )
                 archived.set_footer(text=f"{BOT_NAME}   /   Başvuru arşivi")
@@ -903,7 +905,7 @@ class Registration(commands.Cog):
                 row,
                 "Onaylandı" if approve else "Reddedildi",
                 target,
-                interaction.user,
+                getattr(interaction, "user", target),
             )
         feedback = []
         if approve and choice:
