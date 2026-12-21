@@ -166,7 +166,13 @@ def normalize(raw):
         raise Denied("PNG, JPEG veya WebP görseli seç.") from exc
 
 
-def expand(store, g, user, text, kind, plain=False):
+def needs_inviter(store, gid, kind):
+    """Etkin şablonun davet bilgisi kullanıp kullanmadığını bildir."""
+    item = settings(store, gid, kind)
+    return item["enabled"] and any("{davet_" in item[k] for k in ("title", "subtitle", "body"))
+
+
+def expand(store, g, user, text, kind, plain=False, inviter_id=None):
     uid = getattr(user, "id", 0)
     name = getattr(user, "display_name", str(user))
     rules, signup = "#kurallar", "/kayıt"
@@ -182,7 +188,9 @@ def expand(store, g, user, text, kind, plain=False):
         record = store.db.execute(
             "SELECT inviter FROM member_origins WHERE guild=? AND user=?", (g.id, uid)
         ).fetchone()
-        if record and record[0] and (person := g.get_member(record[0])):
+        # Ayrılan üyenin kaydı mesajdan önce silinir. Bu durumda kimlik çağırandan gelir.
+        inviter_id = inviter_id or (record[0] if record else None)
+        if inviter_id and (person := g.get_member(inviter_id)):
             inviter = person.display_name
             invites = str(
                 store.db.execute(
@@ -251,11 +259,11 @@ def graphic(item, title, subtitle, avatar, background):
     return out
 
 
-async def payload(store, g, user, kind, item):
-    body = expand(store, g, user, item["body"], kind)
+async def payload(store, g, user, kind, item, inviter=None):
+    body = expand(store, g, user, item["body"], kind, inviter_id=inviter)
     if kind == "approval":
         body += "\n\n🧭 Komutlar için **/yardım**, isim rengin için **/renk** kullan."
-    title = expand(store, g, user, item["title"], kind, True)
+    title = expand(store, g, user, item["title"], kind, True, inviter)
     if kind == "approval":
         title = "✅ Başvurun onaylandı"
     data = {"allowed_mentions": discord.AllowedMentions.none()}
@@ -277,7 +285,7 @@ async def payload(store, g, user, kind, item):
                 avatar = await asyncio.wait_for(asset.replace(size=256, format="png").read(), 4)
             except (discord.HTTPException, TimeoutError):
                 pass
-        subtitle = expand(store, g, user, item["subtitle"], kind, True)
+        subtitle = expand(store, g, user, item["subtitle"], kind, True, inviter)
         file = await asyncio.to_thread(
             graphic,
             item,
@@ -304,14 +312,14 @@ async def payload(store, g, user, kind, item):
     return data
 
 
-async def send_event(bot, g, user, kind):
+async def send_event(bot, g, user, kind, inviter=None):
     item = settings(bot.store, g.id, kind)
     if not item["enabled"] or (item["skip"] and user.bot) or bot.store.get(g.id, "emergency"):
         return
     dest = user if kind == "dm" else g.get_channel(int(item["channel"]))
     if dest:
         try:
-            data = await payload(bot.store, g, user, kind, item)
+            data = await payload(bot.store, g, user, kind, item, inviter)
             await dest.send(data.pop("content", None), **data)
         except Exception:
             logging.getLogger(__name__).warning(
