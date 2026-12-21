@@ -1,6 +1,17 @@
-import discord
+from types import SimpleNamespace as Obj
 
-from core.presentation import CATEGORY, GROUPS, themed_card
+import discord
+import pytest
+
+from core.presentation import (
+    ACTIONS,
+    CATEGORY,
+    GROUPS,
+    action_card,
+    command_card,
+    themed_card,
+    warning_card,
+)
 
 
 def test_theme_categories():
@@ -8,7 +19,7 @@ def test_theme_categories():
     for command, group in CATEGORY.items():
         result = themed_card(card, command)
         assert result.color.value == GROUPS[group][2]
-        assert result.author.name.endswith("/" + command)
+        assert not result.author.name
     assert card.color is None and not card.author.name
 
 
@@ -19,7 +30,7 @@ def test_theme_preserves_custom_cards():
     full = discord.Embed(description="a" * 4000)
     for _ in range(2):
         full.add_field(name="A", value="b" * 999)
-    assert len(themed_card(full, "ping")) == 6000
+    assert themed_card(full, "ping").color.value == GROUPS["info"][2]
 
 
 def test_progress_bounds():
@@ -28,3 +39,36 @@ def test_progress_bounds():
     assert progress(0, 0) == "▱" * 10
     assert progress(3, 6).count("▰") == 5
     assert progress(9, 8) == "▰" * 10
+
+
+@pytest.mark.parametrize("action", ACTIONS)
+def test_action_card(action):
+    target = Obj(id=12, display_name="Deniz", display_avatar=Obj(url="https://example.org/a.png"))
+    card = action_card(target, 10, action, 7, "*reklam*", ends=discord.utils.utcnow(), notes=["Ek"])
+    fields = {f.name: f.value for f in card.fields}
+    assert "Deniz" in card.author.name and card.author.icon_url == "https://example.org/a.png"
+    assert fields["Not" if action == "note" else "Sebep"] == r"\*reklam\*"
+    assert fields["Yetkili"] == "<@10>" and fields["Dosya"] == "#7" and fields["Bilgi"] == "Ek"
+    assert "Bitiş" in fields
+
+
+def test_every_moderation_action_has_card():
+    from services.moderation import ACTION_LABELS
+
+    # Bu işlemler perform dışında yürür ve kendi yanıtlarını kullanır.
+    assert set(ACTION_LABELS) - {"content", "decline", "unban", "revoke"} == set(ACTIONS)
+
+
+def test_warning_card_without_icon():
+    card = warning_card(Obj(name="Sunucu", icon=None), 7, "reklam")
+    assert card.author.name == "Sunucu"
+    assert [f.value for f in card.fields] == ["reklam", "#7"]
+
+
+def test_command_card_footer_follows_tone():
+    store = Obj(get=lambda guild, key: tone)
+    interaction = Obj(command=Obj(name="ping"), guild=Obj(id=1), client=Obj(store=store))
+    tone = None
+    assert not command_card(interaction, "Gecikme", "20 ms").footer.text
+    tone = "Samimi"
+    assert "/yardım" in command_card(interaction, "Gecikme", "20 ms").footer.text

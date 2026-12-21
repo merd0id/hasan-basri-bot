@@ -2,8 +2,6 @@
 
 import discord
 
-from core.config import BOT_NAME, VERSION
-
 # Simge, başlık, Discord rengi ve boşlukla ayrılan komutlar. Yetkiyi komutta da doğrula.
 GROUPS = {
     "registration": ("📥", "Kayıt masası", 0x39C6A4, "kayıtlar"),
@@ -152,8 +150,8 @@ def decorate(tree):
 
 
 def heading(section, detail=""):
-    """Kart başlığında bölüm ve konumu tutarlı göster."""
-    return f"{BOT_NAME}  /  {section}" + (f"  ·  {detail}" if detail else "")
+    """Çok adımlı ekranlarda bölümü ve konumu göster."""
+    return section + (f"  ·  {detail}" if detail else "")
 
 
 def progress(value, total, width=10):
@@ -163,26 +161,19 @@ def progress(value, total, width=10):
 
 
 def themed_card(card, name):
-    """Kişisel kartın özel alanlarını ve durum renklerini koru."""
-    if not isinstance(card, discord.Embed) or not name:
+    """Rengi seçilmemiş karta komut grubunun şerit rengini ver."""
+    if not isinstance(card, discord.Embed) or not name or card.color is not None:
         return card
     group = CATEGORY.get(name.split()[0])
     if not group:
         return card
-    _, category, accent, _ = GROUPS[group]
-    if card.color is not None and card.author.name:
-        return card
     result = card.copy()
-    if result.color is None:
-        result.color = accent
-    header = heading(category, f"/{name}")
-    if not result.author.name and len(result) + len(header) <= 6000:
-        result.set_author(name=header)
+    result.color = GROUPS[group][2]
     return result
 
 
 def command_card(interaction, title, body):
-    """Komut için ortak başlık ve alt bilgiyle kart oluştur."""
+    """Komut sonucunu renkli şerit, başlık ve metinden oluşan sade kartla göster."""
     name = getattr(interaction, "extras", {}).get("shortcut") or getattr(
         getattr(interaction, "command", None), "name", ""
     )
@@ -191,11 +182,51 @@ def command_card(interaction, title, body):
     guild = getattr(interaction, "guild", None)
     store = getattr(getattr(interaction, "client", None), "store", None)
     tone = store.get(guild.id, "tone") if getattr(guild, "id", None) and store else None
+    # Alt bilgi yalnızca kurucu bir konuşma tonu seçtiyse görünür.
     hint = {
         "Samimi": "Yardıma ihtiyacın olursa /yardım",
         "Eğlenceli": "Evladım, ipuçları /yardım içinde!",
-    }.get(tone, "/yardım → Ara")
-    return themed_card(card.set_footer(text=f"{hint}  ·  v{VERSION}"), name)
+    }.get(tone)
+    return card.set_footer(text=hint) if hint else card
+
+
+# Ceza sonucundaki cümle ve şerit rengi.
+ACTIONS = {
+    "warn": ("⚠️ {} uyarıldı", 0xFAA61A),
+    "timeout": ("🔇 {} susturuldu", 0xFAA61A),
+    "kick": ("🚪 {} sunucudan çıkarıldı", 0xF04747),
+    "ban": ("🔨 {} yasaklandı", 0xF04747),
+    "approve": ("✅ {} onaylandı", 0x43B581),
+    "untimeout": ("🔊 {} artık konuşabilir", 0x43B581),
+    "note": ("📝 {} için not eklendi", 0x4895FF),
+}
+
+
+def action_card(target, actor, action, case, reason, *, ends=None, notes=()):
+    """Moderasyon sonucunu üyenin avatarı, gerekçe ve dosya numarasıyla göster."""
+    sentence, color = ACTIONS[action]
+    card = discord.Embed(description=f"<@{target.id}>", color=color)
+    name = getattr(target, "display_name", None) or str(target.id)
+    avatar = getattr(getattr(target, "display_avatar", None), "url", None)
+    card.set_author(name=sentence.format(name), icon_url=avatar)
+    label = "Not" if action == "note" else "Sebep"
+    card.add_field(name=label, value=discord.utils.escape_markdown(reason)[:1024], inline=False)
+    card.add_field(name="Yetkili", value=f"<@{actor}>")
+    card.add_field(name="Dosya", value=f"#{case}")
+    if ends:
+        card.add_field(name="Bitiş", value=discord.utils.format_dt(ends, "R"))
+    if notes:
+        card.add_field(name="Bilgi", value="\n".join(notes), inline=False)
+    return card
+
+
+def warning_card(guild, case, reason):
+    """Uyarılan üyeye özel mesajla giden kart."""
+    card = discord.Embed(title="⚠️  Uyarı aldın", color=0xFAA61A)
+    icon = getattr(getattr(guild, "icon", None), "url", None)
+    card.set_author(name=guild.name, icon_url=icon)
+    card.add_field(name="Sebep", value=discord.utils.escape_markdown(reason)[:1024], inline=False)
+    return card.add_field(name="Dosya", value=f"#{case}")
 
 
 def website_button():

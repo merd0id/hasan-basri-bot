@@ -281,6 +281,7 @@ def test_leaderboard_navigation(context):
     async def exercise():
         context.response = AsyncMock()
         context.user.id = 11
+        context.app_permissions = discord.Permissions.none()
         scores = [Score(uid, 10) for uid in range(1, 12)] + [Score(12, 0)]
         view = Leaderboard(context, scores, "week", "xp", today())
         assert view.card().description.count("<@") == 10 and view.pages == 2
@@ -697,10 +698,10 @@ def test_full_palette_pages():
 def test_level_promotion_card():
     from PIL import Image
 
-    from services.cards import promotion_card
+    from services.social_cards import promotion_card
 
     with Image.open(promotion_card("Çağrı ∮ " * 8, 44, 45, 193600)) as card:
-        assert card.size == (800, 320)
+        assert card.size == (934, 282)
         assert card.format == "PNG"
         card.verify()
 

@@ -29,6 +29,13 @@ def test_sync_payload(store):
     assert not bot.tree.get_commands(guild=guild)
     assert bot.tree.sync.await_args_list[0].kwargs["guild"] is None
     assert bot.tree.sync.await_args_list[1].kwargs["guild"].id == 1
+    from cogs.hub import MODULES
+
+    panel = bot.get_cog("Dashboard")
+    for key in MODULES:
+        names = [t[1:] for t in MODULES[key][2].split() if t.startswith("/")]
+        listed = panel.commands_of(key)
+        assert [name for name, _ in listed] == names and all(text for _, text in listed)
     assert all(c.guild_only for c in bot.tree.get_commands())
     commands = bot.tree.get_commands(type=discord.AppCommandType.chat_input)
     assert len(commands) == 100

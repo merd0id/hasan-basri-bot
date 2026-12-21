@@ -58,7 +58,7 @@ def card(s, closed=False):
         description=discord.utils.escape_markdown(s["mode"], ignore_links=False),
         color=0x737789 if closed else 0x45DBAB if full else 0x9274FF,
     )
-    e.set_author(name="HASAN BASRİ    /    " + status)
+    e.set_author(name=status)
     e.add_field(
         name=f"Kadro   ·   {len(team)}/{n}",
         value="\n".join(

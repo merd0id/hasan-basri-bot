@@ -122,7 +122,7 @@ Profil kartı seçilen temayı, avatarı, Basri Coin bakiyesini ve seviye ilerle
 
 [Tanıtım sitesinde](https://hasanbasribot.merd0id.com/) herkes komutları inceleyebilir. **Discord ile giriş** üzerinden web panelini yalnızca bağlı Discord sunucusunun mevcut sahibi açabilir. Kurucu veya yönetici adlı bir rol tek başına erişim sağlamaz. Oturum 15 dakika sürer.
 
-Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
+**Modüller** sayfasında özellikleri kategoriye göre açıp kapatabilir, her modülün ayarlarını ve komutlarını kendi sayfasında görebilirsin. Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
 
 <p align="center">
   <a href="docs/assets/dashboard-1366.png"><img src="docs/assets/dashboard-1366.png" width="74%" alt="Örnek topluluğun etkinlik grafiği ve yönetim paneli, masaüstü"></a>

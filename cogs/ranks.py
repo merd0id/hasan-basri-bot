@@ -21,6 +21,7 @@ from core.screens import INFO, personal
 from core.ui import reply
 from database.community import close_month
 from database.store import Denied
+from services.avatars import member_photo
 from services.cards import activity_chart, monthly_scores, render
 from services.ranking import (
     METRICS,
@@ -35,6 +36,7 @@ from services.ranking import (
     streak,
     today,
 )
+from services.social_cards import leaderboard_card, rank_card
 
 periods = [ac.Choice(name=name, value=key) for key, name in PERIODS.items()]
 metrics = [ac.Choice(name=name, value=key) for key, name in METRICS.items()]
@@ -138,16 +140,47 @@ class Leaderboard(discord.ui.View):
         own = Score(self.actor) if index is None else self.scores[index]
         self.summary = f"Sen  •  {placement(scores, own, metric)}  •  {readable(own, metric)}"
 
-    def card(self):
-        """Geçerli sıralama kartını oluştur."""
+    def card(self, image=False):
+        """Geçerli sıralama kartını oluştur. image açıksa listeyi görsele bırak."""
         self.previous.disabled = self.page == 0
         self.next_page.disabled = self.page == self.pages - 1
         self.personal.disabled = self.mine is None or self.mine == self.page
-        body = board_page(self.scores, self.metric, self.page)
-        card = command_card(self.original, self.title, f"{self.dates}\n\n{body}\n\n{self.summary}")
+        if image:
+            card = command_card(self.original, self.title, self.summary)
+            card.set_image(url="attachment://siralama.png")
+        else:
+            body = board_page(self.scores, self.metric, self.page)
+            card = command_card(
+                self.original, self.title, f"{self.dates}\n\n{body}\n\n{self.summary}"
+            )
         return card.set_footer(
             text=f"Sayfa {self.page + 1} / {self.pages}  •  {len(self.scores)} kişi  •  Yenilemek için /sıralama"
         )
+
+    async def picture(self, i):
+        """Geçerli sayfanın görselini hazırla. Üretilemezse None döndür."""
+        leaders = self.scores[self.page * 10 : self.page * 10 + 10]
+        members = [i.guild.get_member(s.user) for s in leaders]
+        photos = await asyncio.gather(*(member_photo(m) for m in members))
+        rows = [
+            (
+                placement(self.scores, s, self.metric),
+                m.display_name if m else "Ayrılmış üye",
+                readable(s, self.metric),
+                photo,
+                s.user == self.actor,
+            )
+            for s, m, photo in zip(leaders, members, photos, strict=True)
+        ]
+        try:
+            buffer = await asyncio.to_thread(leaderboard_card, self.title, self.dates, rows)
+        except (OSError, ValueError):
+            return None
+        return discord.File(buffer, filename="siralama.png", description=self.title)
+
+    def pictured(self, i):
+        """Görsel için kayıt ve Dosya Ekle izni gerekir."""
+        return bool(self.scores) and i.app_permissions.attach_files
 
     async def interaction_check(self, i):
         """Etkileşimi işleme almadan önce erişimi denetle."""
@@ -156,7 +189,15 @@ class Leaderboard(discord.ui.View):
     async def change(self, i, target):
         """Sıralama görünümünü değiştir."""
         self.page = max(0, min(target, self.pages - 1))
-        await i.response.edit_message(embed=self.card(), view=self)
+        if not self.pictured(i):
+            # Önceki sayfa görselse eski ek mesajda kalmasın.
+            return await i.response.edit_message(embed=self.card(), view=self, attachments=[])
+        # Avatar indirme üç saniyelik yanıt süresini aşabilir.
+        await i.response.defer()
+        file = await self.picture(i)
+        await i.edit_original_response(
+            embed=self.card(file is not None), view=self, attachments=[file] if file else []
+        )
 
     @discord.ui.button(label="Önceki", emoji="◀️")
     async def previous(self, i, button):
@@ -347,18 +388,38 @@ class Ranks(commands.Cog):
         score = next((s for s in scores if s.user == member.id), Score(member.id))
         rank = placement(scores, score)
         body = f"{progress(score)}\n\nSıra **{rank}**  •  {score.messages} puanlı mesaj  •  {duration(score.seconds)}"
-        await self.send_card(
-            interaction, member, score, rank, command_card(interaction, member.display_name, body)
-        )
-
-    async def send_card(
-        self, interaction, member, score, rank, embed, year=None, days=None, view=None
-    ):
-        """Üretilen kartı Discord yanıtına ekle."""
         await interaction.response.defer(ephemeral=True, thinking=True)
-        kwargs = {"embed": embed}
-        if view:
-            kwargs["view"] = view
+        kwargs = {"embed": command_card(interaction, member.display_name, body)}
+        if interaction.app_permissions.attach_files:
+            store = interaction.client.store
+            photo = await member_photo(member, 256)
+            try:
+                buffer = await asyncio.to_thread(
+                    rank_card,
+                    member.display_name,
+                    score.xp,
+                    rank,
+                    photo,
+                    store.get(guild, f"theme:{member.id}"),
+                    json.loads(store.get(guild, f"palette:{member.id}", "{}")),
+                )
+                # Aynı bilgileri tekrarlamamak için görsel tek başına gönderilir.
+                kwargs = {
+                    "file": discord.File(
+                        buffer,
+                        filename="seviye.png",
+                        description=f"{member.display_name} · Seviye {level(score.xp)} · "
+                        f"{score.xp} XP · Sıra {rank}",
+                    )
+                }
+            except (OSError, ValueError):
+                pass
+        await personal(interaction, **kwargs, mode="followup", seconds=INFO)
+
+    async def send_recap(self, interaction, member, score, rank, embed, year, days, view):
+        """Yıl özetini görseliyle birlikte gönder."""
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        kwargs = {"embed": embed, "view": view}
         if interaction.app_permissions.attach_files:
             try:
                 buffer = await asyncio.to_thread(
@@ -375,9 +436,7 @@ class Ranks(commands.Cog):
                         )
                     ),
                 )
-                kwargs["file"] = discord.File(
-                    buffer, filename=f"hasan-basri-bot-{year or 'seviye'}.png"
-                )
+                kwargs["file"] = discord.File(buffer, filename=f"hasan-basri-bot-{year}.png")
             except (OSError, ValueError):
                 pass
         await personal(interaction, **kwargs, mode="followup", seconds=INFO)
@@ -401,8 +460,19 @@ class Ranks(commands.Cog):
         self.refresh(interaction.guild)
         scores = self.data.scores(guild, period, anchor)
         view = Leaderboard(interaction, scores, period, metric, anchor)
+        kwargs = {"view": view} if view.pages > 1 else {}
+        if not view.pictured(interaction):
+            return await personal(interaction, embed=view.card(), **kwargs, seconds=INFO)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        file = await view.picture(interaction)
+        if file:
+            kwargs["file"] = file
         await personal(
-            interaction, embed=view.card(), view=view if view.pages > 1 else None, seconds=INFO
+            interaction,
+            embed=view.card(file is not None),
+            **kwargs,
+            mode="followup",
+            seconds=INFO,
         )
 
     @ac.command(
@@ -454,7 +524,7 @@ class Ranks(commands.Cog):
         days = self.data.calendar(guild, member.id, year)
         rank = placement(scores, score)
         pages = summary_pages(member, score, rank, year, days)
-        await self.send_card(interaction, member, score, rank, pages[0], year, days, Recap(pages))
+        await self.send_recap(interaction, member, score, rank, pages[0], year, days, Recap(pages))
 
     @ac.command(
         name="puanayar",
