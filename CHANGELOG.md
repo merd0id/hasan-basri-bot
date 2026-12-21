@@ -7,6 +7,8 @@
 - Yazılı komut kartları sadeleşti: üstteki bot ve komut satırı ile sürümlü alt bilgi kaldırıldı.
 - Moderasyon sonuçları üyenin avatarını, sebebi, yetkiliyi ve dosya numarasını ayrı alanlarda gösterir. Uyarı DM’i de karta geçti.
 - Hata kartları kırmızı, bekleme uyarıları turuncu şerit kullanır.
+- Karşılama mesajı ve katılım DM’si artık her yeni üyeye bir kez gönderilir.
+- `{davet_eden}` ve `{davet_sayısı}` veda mesajında da çalışır. Karşılama, davet kaydı tamamlanmadan gönderilmez.
 
 ## 11.0.0
 

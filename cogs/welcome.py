@@ -107,15 +107,8 @@ class Welcome(commands.Cog):
         self.store.put(g.id, "join_role", rol.id if rol else None)
         await reply(i, "Otomatik rol", rol.mention if rol else "Kapatıldı.")
 
-    @commands.Cog.listener()
-    async def on_member_join(self, member):
-        """Discord yeni üye olayını karşılama akışına yönlendir."""
-        if member.guild.id not in self.bot.allowed:
-            return
-        await self.welcome_member(member)
-
     async def welcome_member(self, member):
-        """Yeni üyeyi karşılama akışına al."""
+        """Yeni üyeyi karşılama akışına al. Guard, toplu giriş denetiminden sonra çağırır."""
         g = member.guild
         if g.id not in self.bot.allowed or self.store.get(g.id, "emergency"):
             return
@@ -135,6 +128,10 @@ class Welcome(commands.Cog):
                 await audit_event(
                     self.bot, g, "Otomatik rol verilemedi. /otorol ayarını denetle.", "role"
                 )
+        if any(wc.needs_inviter(self.store, g.id, kind) for kind in ("join", "dm")) and (
+            safety := self.bot.get_cog("Safety")
+        ):
+            await safety.origin_recorded(g)
         await wc.send_event(self.bot, g, member, "join")
         await wc.send_event(self.bot, g, member, "dm")
 
