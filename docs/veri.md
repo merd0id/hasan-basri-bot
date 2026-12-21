@@ -25,6 +25,14 @@ case_id vakayı, dm bildirim bilgisini, appealed itirazı, reviewer kararı vere
 **applications** · `id, guild, user, alias, games, created, state, reviewer, reason, message, resolved`<br>
 alias ve games başvuru yanıtlarıdır. state ile durumu, reviewer ve resolved ile kararı izle. message inceleme iletisine bağlanır.
 
+Karar sonrasında alias, games, age, gender, birthday ve favorite temizlenir.
+
+**application_events** · `id, application_id, guild, actor, event, created, details`<br>
+Başvurunun işlem geçmişidir. details değişen alanların adını, seçilen rengi veya vaka numarasını tutar. Form yanıtı ve not metni yazılmaz. Süreyle silinmez.
+
+**application_archive** · `application_id, guild, claimed_by, claimed_at, nickname, color, color_applied, roles_added, roles_removed, staff_note, correction, card, updated_at`<br>
+Sonuç kartının işlem bilgileridir. NULL, bu tablo eklenmeden önce sonuçlanan başvurularda bilginin tutulmadığını gösterir. nickname uygulanan addır ve şablona göre yaş içerebilir. correction açık düzeltme isteğidir, üye yanıt verince veya karar çıkınca temizlenir. card, kartın yeni düzende yayımlandığını belirtir. Süreyle silinmez.
+
 **panel_history** · `id, guild, actor, setting, value, created`<br>
 Değişen setting, yeni value ve işlem zamanını tutar.
 

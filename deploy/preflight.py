@@ -28,6 +28,8 @@ async def check(source):
                     "settings",
                     "rank_daily",
                     "applications",
+                    "application_events",
+                    "application_archive",
                     "wallet",
                     "tag_claims",
                     "vault",

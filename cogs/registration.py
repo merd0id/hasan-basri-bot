@@ -12,7 +12,6 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from core.audit import audit_event, profile
-from core.config import BOT_NAME
 from core.errors import error
 from core.permissions import access, policy_allows
 from core.screens import MENU, SUCCESS, personal, screen_modal
@@ -36,26 +35,18 @@ from services.registration import (
     staff_access,
     validate_applicant,
 )
-
-PURPLE = 0x9075FF
-GREEN = 0x26BD96
-ORANGE = 0xE5A13A
-RED = 0xE76D64
-STATES = {
-    "pending": ("🕓 İncelemede", ORANGE),
-    "approved": ("✅ Onaylandı", GREEN),
-    "rejected": ("📩 Yeniden başvurabilirsin", RED),
-    "cancelled": ("↩️ Geri çekildi", PURPLE),
-    "left": ("🚪 Üyelik sona erdi", PURPLE),
-}
-
-
-def panel(guild, title, body, color=PURPLE):
-    """Sunucuya özgü kayıt kartı hazırla."""
-    embed = discord.Embed(title=title, description=body, color=color)
-    embed.set_author(name=guild.name, icon_url=guild.icon.url if guild.icon else None)
-    return embed.set_footer(text=f"{BOT_NAME}   /   Üye kaydı")
-
+from services.registration_cards import (
+    GREEN,
+    ORANGE,
+    PURPLE,
+    RED,
+    clean,
+    details_card,
+    history_card,
+    panel,
+    queue_card,
+    result_card,
+)
 
 DEFAULT_DM = "{üye}, {sunucu} sunucusuna hoş geldin! Üye kanalları artık sana açık."
 
@@ -99,23 +90,8 @@ def welcome(guild, cfg, text=None):
     return embed
 
 
-def queue_card(guild, row):
-    """Bekleyen başvuruları sayfalı karta yerleştir."""
-    return panel(
-        guild,
-        f"🕓  Kayıt talebi   /   #{row.id}",
-        f"<@{row.user}>   ·   <t:{row.created}:R>\n\nBaşvuruyu yalnızca senin göreceğin ekranda aç.",
-        ORANGE,
-    )
-
-
-def clean(value):
-    """Form metnini gösterime hazırla."""
-    return discord.utils.escape_markdown(discord.utils.escape_mentions(" ".join(value.split())))
-
-
 def detail(guild, row, member_name=None):
-    """Tek başvurunun ayrıntılarını, arşivde de korunacak şekilde hazırla."""
+    """Açık başvurunun form yanıtlarını yalnızca yetkili ekranı için hazırla."""
     name = clean(member_name or "Başvuru sahibi")
     embed = panel(
         guild,
@@ -634,7 +610,78 @@ class Withdraw(View):
             ),
             view=None,
         )
-        await cog.close_card(guild, row, "Geri çekildi")
+        await cog.close_card(guild, row, interaction.user)
+
+
+class Correction(Withdraw):
+    """Düzeltme istenen üyenin kendi yanıtlarını güncellemesini sağlar."""
+
+    def __init__(self, cog, row):
+        super().__init__(row.id)
+        self.cog, self.snapshot = cog, row
+
+    @discord.ui.button(label="Bilgilerimi düzelt", emoji="✏️", style=discord.ButtonStyle.primary)
+    async def correct(self, i, button):
+        """Mevcut yanıtlarla doldurulmuş formu aç."""
+        row = self.cog.requests.open(i.guild_id, self.number)
+        if row.user != i.user.id:
+            raise Denied("Bu başvuru sana ait değil.")
+        self.snapshot = row
+        form = EditApplication(self)
+        form.title = "Başvurunu düzelt"
+        form.games.text = "Oynadığın oyunlar"
+        await i.response.send_modal(form)
+
+    async def save(self, i, previous, **changes):
+        if i.guild_id != previous.guild or i.user.id != previous.user:
+            raise Denied("Bu başvuru sana ait değil.")
+        async with self.cog.registry.locks[previous.guild, previous.user]:
+            row = self.cog.requests.revise(previous, replace(previous, **changes), i.user.id)
+            await i.response.edit_message(
+                embed=panel(
+                    i.guild,
+                    f"📬  Düzeltmen alındı   /   #{row.id}",
+                    "Kayıt ekibi başvurunu yeniden inceleyecek.",
+                    GREEN,
+                ),
+                view=None,
+            )
+            await self.cog.refresh_card(i.guild, row)
+        self.stop()
+
+
+class ResultCard(View):
+    """Sonuç kartının yeniden başlatma sonrasında da çalışan düğmeleri."""
+
+    def __init__(self, user=None):
+        super().__init__(timeout=None)
+        if user:
+            self.add_item(
+                discord.ui.Button(
+                    label="Üye profili", emoji="👤", url=f"https://discord.com/users/{user}"
+                )
+            )
+
+    def load(self, i):
+        """Yetkiyi her basışta yeniden denetle, ardından kaydı oku."""
+        cog = module(i)
+        staff_access(i.client, i.guild, i.user)
+        row = cog.requests.from_message(i.guild_id, i.message.id, archived=True)
+        return row, cog.requests.archive(row), cog.requests.events(row)
+
+    @discord.ui.button(label="Başvuru detayları", emoji="📋", custom_id="registration:details")
+    async def details(self, i, button):
+        """Arşivlenen işlem bilgilerini göster."""
+        row, archive, events = self.load(i)
+        await i.response.send_message(
+            embed=details_card(i.guild, row, archive, events), ephemeral=True
+        )
+
+    @discord.ui.button(label="İşlem geçmişi", emoji="🕒", custom_id="registration:history")
+    async def history(self, i, button):
+        """Başvurunun adımlarını sırayla göster."""
+        row, _, events = self.load(i)
+        await i.response.send_message(embed=history_card(i.guild, row, events), ephemeral=True)
 
 
 class Review(View):
@@ -684,6 +731,24 @@ class ReasonForm(Form, title="Başvuruyu geri gönder"):
         )
 
 
+class StaffText(Form):
+    """Yetkili notu ve düzeltme isteği için tek alanlı form."""
+
+    def __init__(self, view, event, title, label, *, default=None, limit=500):
+        super().__init__(title=title, timeout=300)
+        self.review, self.event = view, event
+        self.text = discord.ui.TextInput(
+            style=discord.TextStyle.paragraph, min_length=3, max_length=limit, default=default
+        )
+        self.add_item(discord.ui.Label(text=label, component=self.text))
+
+    async def on_submit(self, i):
+        text = self.text.value.strip()
+        if len(text) < 3:
+            raise Denied("En az üç karakter yaz.")
+        await self.review.step(i, self.event, text)
+
+
 class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
     def __init__(self, view):
         super().__init__(timeout=300)
@@ -722,6 +787,13 @@ class Decision(View):
         self.refresh()
 
     def refresh(self):
+        self.archive = self.cog.requests.archive(self.snapshot)
+        mine = self.archive.claimed_by == self.source.user.id
+        self.claim.disabled = mine
+        self.claim.label = (
+            "Sende" if mine else "Devral" if self.archive.claimed_by else "Başvuruyu üstlen"
+        )
+        self.voice.disabled = self.cog.requests.confirmed(self.snapshot)
         colors, total = palette_page(
             custom_colors(self.cog.bot.store, self.snapshot.guild), self.page
         )
@@ -741,6 +813,22 @@ class Decision(View):
         member = g.get_member(row.user)
         card = detail(g, row, member.display_name if member else None)
         card.description = f"<@{row.user}> · `{row.user}` · [Profili aç](https://discord.com/users/{row.user})\n📥 Başvuru · <t:{row.created}:f> · <t:{row.created}:R>"
+        if self.archive.claimed_by:
+            card.description += (
+                f"\n🔍 Üstlenen · <@{self.archive.claimed_by}> · <t:{self.archive.claimed_at}:R>"
+            )
+        if self.voice.disabled:
+            card.description += "\n🎙️ Sesli teyit kaydedildi"
+        if self.archive.correction:
+            card.add_field(
+                name="🟠 Üyeden istenen düzeltme",
+                value=clean(self.archive.correction),
+                inline=False,
+            )
+        if self.archive.staff_note:
+            card.add_field(
+                name="📝 Yetkili notu", value=clean(self.archive.staff_note), inline=False
+            )
         if member:
             card.set_thumbnail(url=member.display_avatar.url)
             if member.joined_at:
@@ -776,21 +864,51 @@ class Decision(View):
     async def on_timeout(self):
         await self.close()
 
-    async def save(self, i, previous, **changes):
+    def check(self, i):
+        """Ekranın sahibini ve kayıt yetkisini doğrula."""
+        row = self.snapshot
         if (
-            i.guild_id != previous.guild
+            i.guild_id != row.guild
             or i.user.id != self.source.user.id
-            or i.user.id == previous.user
+            or i.user.id == row.user
             or self.is_finished()
         ):
             raise Denied("Bu başvuruyu düzenleyemezsin.")
+        staff_access(i.client, i.guild, i.user)
+
+    async def step(self, i, event, text=""):
+        """Üstlenme, not, sesli teyit veya düzeltme adımını kaydet."""
+        row = self.snapshot
+        requests = self.cog.requests
+        async with self.cog.registry.locks[row.guild, row.user]:
+            self.check(i)
+            if requests.open(row.guild, row.id) != row:
+                raise Denied("Başvuru değişti. İnceleme ekranını yeniden aç.")
+            if event == "claim":
+                requests.claim(row, i.user.id)
+            else:
+                requests.annotate(row, i.user.id, event, text)
+            self.refresh()
+            await i.response.edit_message(embed=self.card(), view=self)
+            await self.cog.refresh_card(i.guild, row)
+        if event == "correction" and not await self.cog.notify_correction(i.guild, row, text):
+            await i.followup.send(
+                "Düzeltme isteği kaydedildi ancak özel mesaj iletilemedi. Üye isteği **Durumum** ekranında görebilir.",
+                ephemeral=True,
+            )
+
+    async def save(self, i, previous, **changes):
+        self.check(i)
         async with self.cog.registry.locks[previous.guild, previous.user]:
             staff_access(i.client, i.guild, i.user)
-            self.snapshot = self.cog.requests.revise(previous, replace(previous, **changes))
+            self.snapshot = self.cog.requests.revise(
+                previous, replace(previous, **changes), i.user.id
+            )
             if "favorite" in changes:
                 i.client.store.put(previous.guild, f"request_color:{previous.id}", None)
             self.refresh()
             await i.response.edit_message(embed=self.card(), view=self)
+            await self.cog.refresh_card(i.guild, self.snapshot)
 
     @discord.ui.select(placeholder="🎨 Üyenin rengini değiştir", row=0)
     async def color(self, i, select):
@@ -828,11 +946,70 @@ class Decision(View):
         staff_access(interaction.client, interaction.guild, interaction.user)
         await interaction.response.send_modal(ReasonForm(self.snapshot.id, self.snapshot))
 
+    @discord.ui.button(label="Düzeltme iste", emoji="🟠", row=2)
+    async def correction(self, i, button):
+        self.check(i)
+        await i.response.send_modal(
+            StaffText(
+                self, "correction", "Üyeden düzeltme iste", "Üyeye iletilecek açıklama", limit=240
+            )
+        )
+
+    @discord.ui.button(label="Başvuruyu üstlen", emoji="🔍", row=3)
+    async def claim(self, i, button):
+        await self.step(i, "claim")
+
+    @discord.ui.button(label="Sesli teyit alındı", emoji="🎙️", row=3)
+    async def voice(self, i, button):
+        await self.step(i, "voice")
+
+    @discord.ui.button(label="Yetkili notu", emoji="💬", row=3)
+    async def note(self, i, button):
+        self.check(i)
+        await i.response.send_modal(
+            StaffText(
+                self,
+                "note",
+                "Yetkili notu",
+                "Yalnızca kayıt ekibi görür",
+                default=self.archive.staff_note or None,
+            )
+        )
+
+
+class RefreshCards(View):
+    """Eski kartlardaki kişisel yanıtları kaldırmadan önce kurucudan onay al."""
+
+    def __init__(self, cog):
+        super().__init__(timeout=120)
+        self.cog = cog
+
+    @discord.ui.button(label="Kartları güncelle", emoji="♻️", style=discord.ButtonStyle.danger)
+    async def confirm(self, i, button):
+        if i.user.id != i.guild.owner_id:
+            raise Denied("Eski kartları yalnızca sunucu sahibi güncelleyebilir.")
+        self.stop()
+        await i.response.edit_message(content="Kartlar güncelleniyor…", embed=None, view=None)
+        done, missing, failed, left = await self.cog.refresh_archive(i.guild)
+        lines = [f"✅ {done} kart güncellendi."]
+        if missing:
+            lines.append(f"{missing} kartın mesajı artık kanalda yok.")
+        if failed:
+            lines.append(f"⚠️ {failed} kart güncellenemedi. Bot izinlerini kontrol et.")
+        if left:
+            lines.append(f"{left} kart kaldı. İşlemi yeniden başlat.")
+        await i.edit_original_response(content="\n".join(lines))
+
 
 class Queue(View):
-    def __init__(self, cog, guild, page=0):
+    def __init__(self, cog, guild, page=0, owner=False):
         """Başvuruları getir ve sayfa sınırlarındaki gezinme düğmelerini kapat."""
         super().__init__(timeout=300)
+        old = len(cog.requests.outdated(guild.id)) if owner else 0
+        if old:
+            self.old_cards.label = f"Eski kartları güncelle · {old}"
+        else:
+            self.remove_item(self.old_cards)
         rows, self.page, count = cog.requests.queue(guild.id, page)
         self.previous.disabled = self.page == 0
         self.next_page.disabled = (self.page + 1) * 10 >= count
@@ -875,7 +1052,12 @@ class Queue(View):
 
     async def redraw(self, interaction, offset):
         """Kuyruğu güncel kayıtlarla yeniden çiz."""
-        view = Queue(module(interaction), interaction.guild, self.page + offset)
+        view = Queue(
+            module(interaction),
+            interaction.guild,
+            self.page + offset,
+            interaction.user.id == interaction.guild.owner_id,
+        )
         await interaction.response.edit_message(embed=view.embed, view=view)
         self.stop()
 
@@ -894,6 +1076,20 @@ class Queue(View):
         """Sonraki başvurulara git."""
         await self.redraw(interaction, 1)
 
+    @discord.ui.button(label="Eski kartları güncelle", emoji="♻️", row=2)
+    async def old_cards(self, i, button):
+        """Kurucuya değişikliği açıkla ve onay iste."""
+        await i.response.send_message(
+            embed=panel(
+                i.guild,
+                "♻️  Eski sonuç kartlarını güncelle",
+                "Sonuçlanmış kartlar yeni arşiv düzenine geçer. Bu kartlarda görünen kullanıcı adı, yaş, cinsiyet, doğum tarihi ve oyun bilgileri **kalıcı olarak kaldırılır**, geri getirilemez.\n\nEski başvurularda tutulmamış bilgiler *Kaydı yok* olarak görünür.",
+                ORANGE,
+            ),
+            view=RefreshCards(module(i)),
+            ephemeral=True,
+        )
+
 
 class Registration(commands.Cog):
     def __init__(self, bot):
@@ -904,6 +1100,7 @@ class Registration(commands.Cog):
         self.reviews = set()
         bot.add_view(Entry())
         bot.add_view(Review())
+        bot.add_view(ResultCard())
 
     @commands.Cog.listener()
     async def on_ready(self):
@@ -961,7 +1158,7 @@ class Registration(commands.Cog):
                     allowed_mentions=discord.AllowedMentions(
                         everyone=False, users=False, roles=[discord.Object(id=staff)]
                     ),
-                    embed=queue_card(guild, row),
+                    embed=queue_card(guild, row, self.requests.archive(row)),
                     view=Review(),
                 )
                 self.requests.link(row, message.id)
@@ -991,6 +1188,15 @@ class Registration(commands.Cog):
                 ORANGE,
             )
             view = Withdraw(row.id)
+            note = self.requests.archive(row).correction
+            if note:
+                embed = panel(
+                    guild,
+                    f"🟠  Düzeltme istendi   /   #{row.id}",
+                    f"**Kayıt ekibinin notu**\n{clean(note)}\n\n**Bilgilerimi düzelt** ile yanıtlarını güncelle. Yeni başvuru açman gerekmiyor.",
+                    ORANGE,
+                )
+                view = Correction(self, row)
         elif interaction.user.get_role(member.id):
             embed = panel(
                 guild,
@@ -1019,8 +1225,32 @@ class Registration(commands.Cog):
             await i.response.send_message(embed=view.card(), view=view, ephemeral=True)
             self.reviews.add(view)
 
-    async def close_card(self, guild, row, label, target=None, actor=None):
-        """Başvuru ayrıntılarını koruyarak sonuçlanmış kartı arşivle."""
+    async def edit_card(self, guild, row, embed, view):
+        """Başvurunun inceleme kanalındaki mesajını güncelle."""
+        channel = private_channel(self.bot, guild, "review")
+        await channel.get_partial_message(row.message).edit(content=None, embed=embed, view=view)
+
+    async def refresh_card(self, guild, row):
+        """Açık başvurunun kartını güncelle. Başvuru kilidi alınmışken çağır."""
+        row = self.requests.get(guild.id, row.id)
+        if not row.message or row.state != "pending":
+            return
+        try:
+            await self.edit_card(
+                guild, row, queue_card(guild, row, self.requests.archive(row)), Review()
+            )
+        except (discord.HTTPException, Denied):
+            logging.getLogger(__name__).warning("Başvuru kartı güncellenemedi: %s", row.id)
+
+    async def archive_card(self, guild, row, known=()):
+        """Sonuç kartını yayımla ve yeni düzende olduğunu kaydet."""
+        requests = self.requests
+        embed = result_card(guild, row, requests.archive(row), requests.events(row), known)
+        await self.edit_card(guild, row, embed, ResultCard(row.user))
+        requests.record(row, card=1)
+
+    async def close_card(self, guild, row, *known):
+        """Açık inceleme ekranlarını kapat ve kartı arşive dönüştür."""
         await asyncio.gather(
             *(
                 v.close()
@@ -1029,64 +1259,85 @@ class Registration(commands.Cog):
             )
         )
         self.bot.store.put(guild.id, f"request_color:{row.id}", None)
+        row = self.requests.get(guild.id, row.id)
         if row.message:
             try:
-                channel = private_channel(self.bot, guild, "review")
-                if actor is None:
-                    await channel.get_partial_message(row.message).edit(
-                        content=None, embed=panel(guild, f"Başvuru #{row.id}", label), view=None
-                    )
-                    return
-                target_name = getattr(
-                    target, "display_name", getattr(target, "name", str(target.id))
-                )
-                actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
-                archived = detail(guild, row, target_name)
-                archived.color = GREEN if label == "Onaylandı" else RED
-                archived.add_field(name="📋  Sonuç", value=label, inline=False)
-                archived.add_field(
-                    name="🛡️  İşlemi yapan",
-                    value=f"[{clean(actor_name)}](https://discord.com/users/{actor.id})",
-                    inline=False,
-                )
-                archived.set_footer(text=f"{BOT_NAME}   /   Başvuru arşivi")
-                await channel.get_partial_message(row.message).edit(
-                    content=None, embed=archived, view=None
-                )
+                await self.archive_card(guild, row, known)
             except (discord.HTTPException, Denied):
                 logging.getLogger(__name__).warning(
                     "Arşiv başvuru kartı güncellenemedi: %s", row.id
                 )
 
+    async def refresh_archive(self, guild, limit=50):
+        """Eski sonuç kartlarını sınırlı sayıda yeni düzene geçir."""
+        lock = self.registry.locks[guild.id, "cards"]
+        if lock.locked():
+            raise Denied("Kart güncellemesi zaten sürüyor.")
+        async with lock:
+            private_channel(self.bot, guild, "review")
+            rows = self.requests.outdated(guild.id)
+            done = missing = failed = 0
+            for row in rows[:limit]:
+                try:
+                    await self.archive_card(guild, row)
+                    done += 1
+                except discord.NotFound:
+                    self.requests.record(row, card=1)
+                    missing += 1
+                except (discord.HTTPException, Denied):
+                    failed += 1
+            return done, missing, failed, max(0, len(rows) - limit)
+
+    async def notify_correction(self, guild, row, text):
+        """Düzeltme isteğini üyeye özel mesajla ilet."""
+        try:
+            member = await guild.fetch_member(row.user)
+            await member.send(
+                allowed_mentions=discord.AllowedMentions.none(),
+                embed=panel(
+                    guild,
+                    "🟠  Başvurunda düzeltme gerekiyor",
+                    f"{clean(text)}\n\nSunucuda **/kayıt** veya **Durumum** ile bilgilerini güncelle.",
+                    ORANGE,
+                ),
+            )
+        except discord.HTTPException:
+            return False
+        return True
+
     async def resolve(self, interaction, number, approve, reason="", manual=None, *, expected=None):
         """Yetkili kararını başvuruya uygula."""
         await interaction.response.defer(ephemeral=True, thinking=True)
         guild = interaction.guild
-        target, row, text = await self.registry.decide(
-            interaction, number, approve, reason, manual, expected=expected
-        )
+        try:
+            target, row, text = await self.registry.decide(
+                interaction, number, approve, reason, manual, expected=expected
+            )
+        except Denied:
+            # Karar sırasında üyenin ayrıldığı anlaşıldıysa kart açık kalmasın.
+            if number and (gone := self.requests.get(guild.id, number)).state == "left":
+                await self.close_card(guild, gone)
+            raise
         choice = (
             (row.favorite or self.bot.store.get(guild.id, f"request_color:{row.id}"))
             if row
             else None
         )
-        if row:
-            await self.close_card(
-                guild,
-                row,
-                "Onaylandı" if approve else "Reddedildi",
-                target,
-                getattr(interaction, "user", target),
-            )
         feedback = []
         if approve and choice:
+            outcome = "failed"
             try:
-                await apply_color(self, guild, target.id, choice)
+                blocker = await apply_color(self, guild, target.id, choice)
+                outcome = "hidden" if blocker else "applied"
                 await color_log(interaction, target.id, choice, "Kayıt rengi uygulandı")
             except (Denied, discord.HTTPException):
                 feedback.append(
                     "Üyelik onaylandı. Renk uygulanamadı, üye /renk ile yeniden seçebilir."
                 )
+            if row:
+                self.requests.record(row, color=choice, color_applied=outcome)
+        if row:
+            await self.close_card(guild, row, target, getattr(interaction, "user", None))
         if row:
             try:
                 from services import welcome_center as wc
@@ -1133,7 +1384,7 @@ class Registration(commands.Cog):
             row = self.requests.latest(guild.id, member.id)
             if row and row.state == "pending":
                 self.requests.finish(row, "left", None)
-                await self.close_card(guild, row, "Üye ayrıldı")
+                await self.close_card(guild, row, member)
 
     @ac.command(name="renk", description="İsim rengini seç, değiştir veya varsayılana dön.")
     async def color(self, interaction):
@@ -1152,7 +1403,11 @@ class Registration(commands.Cog):
     async def pending(self, interaction):
         """Yetkili kayıt masasını aç ve bekleyen başvuruları incele."""
         staff_access(self.bot, interaction.guild, interaction.user)
-        view = Queue(self, interaction.guild)
+        view = Queue(
+            self,
+            interaction.guild,
+            owner=interaction.user.id == interaction.guild.owner_id,
+        )
         await interaction.response.send_message(embed=view.embed, view=view, ephemeral=True)
 
     @ac.command(

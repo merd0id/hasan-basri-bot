@@ -136,7 +136,7 @@ GUIDE = {
     ),
     "kayıtlar": (
         "",
-        "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et.",
+        "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et. Üstlen, sesli teyit, not ve düzeltme isteği işlem geçmişine yazılır.",
     ),
     "onayla": ("üye:@Deniz", "Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir."),
     "kayıtraporu": (

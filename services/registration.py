@@ -185,20 +185,34 @@ class Registry:
                 "Üye onayı" if approve else "Kayıt reddi",
                 actor.id == guild.owner_id,
             )
+            added = removed = ""
             try:
                 if approve:
                     if not target.get_role(member.id):
                         await target.add_roles(member, reason=f"Kayıt #{case} • {actor.id}")
+                        added = str(member.id)
                     if target.get_role(visitor.id):
                         await target.remove_roles(visitor, reason=f"Kayıt #{case} • {actor.id}")
+                        removed = str(visitor.id)
             except discord.HTTPException:
                 store.finish(case, "unknown")
+                if request:
+                    requests.log(request, actor.id, "role_error", f"İşlem #{case}")
                 raise Denied(
                     "Rol işlemi tamamlanamadı. Rolleri kontrol edip tekrar dene."
                 ) from None
             state = "approved" if approve else "rejected"
             if request:
-                requests.finish(request, state, actor.id, reason)
+                requests.finish(
+                    request,
+                    state,
+                    actor.id,
+                    reason,
+                    details=f"İşlem #{case}",
+                    nickname="",
+                    roles_added=added,
+                    roles_removed=removed,
+                )
             store.finish(case, "completed")
             nick_status = ""
             if approve and request and request.age:
@@ -209,6 +223,7 @@ class Registry:
                     nick_status = "Rol verildi. Takma ad uygulanamadı. Adı, rol sırasını ve Takma Adları Yönet iznini kontrol et."
                 else:
                     nick_status = f"Sunucu takma adı · {clean(nick)}"
+                    requests.record(request, nickname=nick)
         label = "Onaylandı" if approve else "Reddedildi"
         target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))
         actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))

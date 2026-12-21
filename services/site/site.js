@@ -229,7 +229,7 @@ const guide = [
     "Üyelik başvuruları",
     "Yetkili kayıt masasını aç ve bekleyen başvuruları incele.",
     "",
-    "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et.",
+    "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et. Üstlen, sesli teyit, not ve düzeltme isteği işlem geçmişine yazılır.",
     []
   ],
   [
