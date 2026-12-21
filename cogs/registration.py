@@ -485,7 +485,8 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
 
 class ApplicationPreview(View):
     def __init__(self, i, alias, age, gender, games, birthday):
-        super().__init__(timeout=300)
+        super().__init__(timeout=900)
+        self.preview_interaction = i
         self.uid = i.user.id
         self.guild = i.guild
         self.store = i.client.store
@@ -527,6 +528,16 @@ class ApplicationPreview(View):
         embed.add_field(name="İsim rengi", value=self.color or "Varsayılan")
         return embed
 
+    async def on_timeout(self):
+        try:
+            await self.preview_interaction.edit_original_response(
+                content="Başvuru süresi doldu. Lütfen kayıt formunu yeniden aç.",
+                embed=None,
+                view=None,
+            )
+        except discord.HTTPException:
+            pass
+
     async def interaction_check(self, i):
         if i.user.id != self.uid or i.guild_id != self.guild.id:
             raise Denied("Bu başvuru sana ait değil.")
@@ -534,15 +545,17 @@ class ApplicationPreview(View):
 
     @discord.ui.select(placeholder="🎨 İsim rengi seç · isteğe bağlı", min_values=0, row=0)
     async def pick(self, i, select):
+        await i.response.defer()
         self.color = next(iter(select.values), None)
         self.refresh()
-        await i.response.edit_message(embed=self.card(), view=self)
+        await i.edit_original_response(embed=self.card(), view=self)
 
     @discord.ui.button(label="Sonraki palet", row=1)
     async def more(self, i, button):
+        await i.response.defer()
         self.page = (self.page + 1) % self.pages
         self.refresh()
-        await i.response.edit_message(embed=self.card(), view=self)
+        await i.edit_original_response(embed=self.card(), view=self)
 
     @discord.ui.button(label="Başvuruyu gönder", style=discord.ButtonStyle.success, row=1)
     async def send_request(self, i, button):
