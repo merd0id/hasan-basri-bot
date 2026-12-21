@@ -69,7 +69,6 @@ def timeout(store, target, role, minutes):
         patch("services.moderation.access", return_value=(guild, True, (5, 2))),
         patch("services.moderation.check_target"),
         patch("services.moderation.audit_event", AsyncMock()),
-        patch("services.moderation.command_card"),
         patch("cogs.automation.validate"),
     ):
         asyncio.run(perform(interaction, target, "timeout", "test", minutes, quarantine=role))

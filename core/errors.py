@@ -44,8 +44,12 @@ async def error(interaction, exc):
         title = "Biraz bekle"
     elif isinstance(cause, discord.HTTPException):
         title = "Discord yanıtı"
-    card = discord.Embed(title="⚠️  " + title, description=message, color=0xE5A13A)
-    card.set_footer(text="Komut örnekleri için /yardım → Ara")
+    waiting = isinstance(cause, discord.app_commands.CommandOnCooldown)
+    card = discord.Embed(
+        title=("⏳  " if waiting else "❌  ") + title,
+        description=message,
+        color=0xFAA61A if waiting else 0xF04747,
+    )
     await personal(
         interaction,
         embed=card,
