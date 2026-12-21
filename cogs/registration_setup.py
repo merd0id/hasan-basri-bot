@@ -9,6 +9,7 @@ from cogs.hub import View, module
 from cogs.registration import publish_panel
 from core.audit import audit_event
 from core.permissions import access, safe_role
+from core.presentation import heading
 from database.store import Denied
 from services.registration import config, private_channel, registration_roles
 
@@ -250,6 +251,7 @@ class SetupWizard(View):
             self.run.disabled = True
             self.card.color = 0xED6565
             self.card.add_field(name="⚠️ Önce düzelt", value=str(exc), inline=False)
+        self.card.set_author(name=heading("Kayıt", "/kayıtkur"))
         self.card.set_footer(text="Yalnız sunucu sahibi · Paneli yayımlamak ayrı bir adımdır.")
 
     def label(self):

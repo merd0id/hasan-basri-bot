@@ -7,6 +7,7 @@ import logging
 import discord
 
 from core.config import BOT_NAME, VERSION
+from core.presentation import GROUPS, heading, progress
 from core.screens import ERROR, SETTINGS, SUCCESS, personal
 from core.security import permissions_card, redact
 from core.ui import confirm
@@ -406,13 +407,17 @@ def dashboard(bot, guild, kind=None):
     """Log ayarlarını özetleyen kartı hazırla."""
     store = bot.store
     lines = {}
+    active = broken = 0
     for key, (icon, label, _, _) in ROUTES.items():
         channel, status = destination(bot, guild, key)
         flag = "✅" if channel else "⚪" if status == "Kapalı" else "⚠️"
+        active += int(bool(channel))
+        broken += int(not channel and status != "Kapalı")
         lines[key] = f"{icon} **{label}**  {flag} {status}"
-    panel = discord.Embed(title="⚙️  Sunucu yönetimi", color=0x9474FF)
+    panel = discord.Embed(title="⚙️  Sunucu yönetimi", color=GROUPS["owner"][2])
     panel.set_author(
-        name=guild.name, icon_url=str(guild.icon.url) if getattr(guild, "icon", None) else None
+        name=heading("Yönetim", guild.name),
+        icon_url=str(guild.icon.url) if getattr(guild, "icon", None) else None,
     )
     panel.timestamp = discord.utils.utcnow()
     panel.description = "✅ Bağlı   ·   ⚪ Kapalı   ·   ⚠️ Kontrol gerekli"
@@ -430,11 +435,12 @@ def dashboard(bot, guild, kind=None):
         name="🚨  Acil durum", value="Açık" if store.get(guild.id, "emergency") else "Kapalı"
     )
     panel.add_field(name="🎙️  Oda girişi", value=f"<#{lobby}>" if lobby else "Kapalı")
-    for heading, keys in [
+    for section, keys in [
         ("🛡️ Denetim", ("moderation", "server", "message", "bot", "support")),
         ("👥 Topluluk", ("member", "invite", "voice", "role", "color")),
     ]:
-        panel.add_field(name=heading, value="\n".join(lines[k] for k in keys))
+        if not kind:
+            panel.add_field(name=section, value="\n".join(lines[k] for k in keys))
     enabled = store.get(guild.id, "log_preview") == "1"
     panel.add_field(
         name="💬 Mesaj metni",
@@ -471,13 +477,13 @@ def dashboard(bot, guild, kind=None):
 
     if not kind:
         panel.title = "📋 Log merkezi"
-        active = sum("✅" in line for line in lines.values())
-        broken = sum("⚠️" in line for line in lines.values())
+        if broken:
+            panel.color = 0xFFB547
         today = store.db.execute(
             "SELECT count(*) FROM audit_index WHERE guild=? AND created>=?",
             (guild.id, int(day_start().timestamp())),
         ).fetchone()[0]
-        panel.description = f"🟢 **{active}** bağlı  ·  ⚪ **{len(lines) - active - broken}** kapalı  ·  ⚠️ **{broken}** kontrol gerekli\n📊 Bugün **{today}** kayıt  ·  🔍 /logara"
+        panel.description = f"`{progress(active, len(lines))}`  **{active}/{len(lines)}** bağlı  ·  ⚪ **{len(lines) - active - broken}** kapalı  ·  ⚠️ **{broken}** kontrol gerekli\n📊 Bugün **{today}** kayıt  ·  🔍 /logara"
     hour = int(store.get(guild.id, "log_hour", -1))
     cache = "Açık" if store.get(guild.id, "log_cache") == "1" else "Kapalı"
     schedule = f"{hour:02}:00 TSİ" if hour >= 0 else "Kapalı"

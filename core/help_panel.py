@@ -7,7 +7,7 @@ import discord
 from core.errors import error
 from core.help_content import GUIDE, TOPICS
 from core.permissions import access, policy_allows
-from core.presentation import CATEGORY, GROUPS, ICONS, website_button
+from core.presentation import CATEGORY, GROUPS, ICONS, heading, website_button
 from core.screens import ERROR, personal, screen_modal
 from database.store import Denied
 from services.registration import staff_access
@@ -204,10 +204,10 @@ class HelpView(discord.ui.View):
         ]
         color = GROUPS[CATEGORY[name or entries[0]]][2]
         if not name:
-            lines = [f"{ICONS[n]} **/{n}**\n{summary(tree.get_command(n))}" for n in entries]
+            lines = [f"{ICONS[n]}  **`/{n}`**\n{summary(tree.get_command(n))}" for n in entries]
             embed = discord.Embed(
-                title=self.topic,
-                description="Komutu seçerek örneğini gör veya **Ara** ile bul.\n\n"
+                title=f"{ICONS[entries[0]]}  {self.topic}",
+                description="Örnekler için bir komut seç veya **Ara** ile bul.\n\n"
                 + "\n\n".join(lines),
                 color=color,
             )
@@ -218,11 +218,14 @@ class HelpView(discord.ui.View):
             )
             args, tip = GUIDE[name]
             embed.add_field(
-                name="⚡ Örnek kullanım", value=f"`/{name} {args}`".replace(" `", "`"), inline=False
+                name="⚡ Örnek kullanım",
+                value=f"```\n/{name} {args}".rstrip() + "\n```",
+                inline=False,
             )
             options = cmd.to_dict(tree).get("options", [])
             for opt in options:
                 label, hint, detail = option_lines(opt)
+                label = label.replace(" • ", "  ·  ")
                 embed.add_field(name=label, value=f"{hint}\n› {detail}", inline=False)
             if not options:
                 embed.add_field(
@@ -245,10 +248,8 @@ class HelpView(discord.ui.View):
         if self.query:
             trail = f"Arama • {self.query}  /  {trail}"
         unit = "Komut" if name else "Konu"
-        embed.set_author(name=f"{trail}   •   {unit} {index + 1}/{len(pages)}")
-        return embed.set_footer(
-            text="Sadece sana görünür • 5 dakika işlem yapmazsan bu mesaj silinir."
-        )
+        embed.set_author(name=heading("Komut rehberi", f"{unit} {index + 1}/{len(pages)}"))
+        return embed.set_footer(text=f"{trail}  ·  5 dakika işlem yapmazsan bu mesaj silinir.")
 
     async def select_group(self, i):
         """Seçilen konuya geç."""
@@ -278,11 +279,11 @@ class HelpView(discord.ui.View):
             return await self.show(i, self.topic, pages[index])
         await self.show(i, pages[index])
 
-    @discord.ui.button(label="Önceki", emoji="◀️", row=2)
+    @discord.ui.button(label="Önceki", emoji="⬅️", row=2)
     async def previous(self, i, button):
         await self.move(i, -1)
 
-    @discord.ui.button(label="Sonraki", emoji="▶️", row=2)
+    @discord.ui.button(label="Sonraki", emoji="➡️", row=2)
     async def forward(self, i, button):
         await self.move(i, 1)
 

@@ -190,6 +190,8 @@ class Panel(View):
     def card(self, i):
         """Seçili modülün yönetim kartını oluştur."""
         store = i.client.store
+        from core.presentation import GROUPS, ICONS, heading, progress
+
         keys = list(MODULES)
         position = keys.index(self.key) + 1 if self.key else 0
         self.previous.disabled = self.home.disabled = not self.key
@@ -203,9 +205,12 @@ class Panel(View):
             self.switch.disabled = True
             card = discord.Embed(
                 title="⚙️ Yönetim merkezi",
-                description="Bir sistem seç veya **Sonraki** ile sırayla ince. Durumlar ek özellikleri gösterir.",
-                color=0x26BD96,
+                color=GROUPS["owner"][2],
             )
+            count = sum(enabled(store, i.guild_id, key) for key in keys if key in SWITCHES)
+            total = sum(key in SWITCHES for key in keys)
+            card.set_author(name=heading("Yönetim", "Genel bakış"))
+            card.description = f"`{progress(count, total)}`  **{count}/{total}** ek özellik açık\nAyarları ve komutları görmek için bir sistem seç."
             self.switch.label = "Ek özellikler"
             for key, (icon, label, shortcuts) in MODULES.items():
                 state = (
@@ -220,7 +225,6 @@ class Panel(View):
         active = enabled(store, i.guild_id, self.key)
         self.switch.label = "Ek özellikleri kapat" if active else "Ek özellikleri aç"
         from core.help_panel import summary
-        from core.presentation import ICONS
 
         lines = []
         for token in help_text.split():
@@ -229,13 +233,13 @@ class Panel(View):
             name = token.lstrip("/")
             cmd = i.client.tree.get_command(name)
             if cmd:
-                lines.append(f"{ICONS[name]} **/{name}** · {summary(cmd)}")
-        desc = "\n".join(lines) or help_text
+                lines.append(f"{ICONS[name]}  **`/{name}`**\n{summary(cmd)}")
+        desc = "\n\n".join(lines) or help_text
         if not self.switch.disabled:
             desc += f"\n\nEk özellikler • {'Açık' if active else 'Kapalı'}\nMevcut temel komutlar ve bekleyen işlemlerin kapanışı etkilenmez."
-        return discord.Embed(title=f"{icon}  {label}", description=desc, color=0x26BD96).set_author(
-            name=f"Yönetim  ›  {label}   •   {position}/{len(keys)}"
-        )
+        return discord.Embed(
+            title=f"{icon}  {label}", description=desc, color=GROUPS["owner"][2]
+        ).set_author(name=heading("Yönetim", f"Sistem {position}/{len(keys)}"))
 
     async def select(self, i):
         """Panelde gösterilen modülü değiştir."""

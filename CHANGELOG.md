@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 10.1.0
+
+- Discord komut kartları bölüm renkleri, yeni simgeler ve ortak başlıklarla güncellendi.
+- /yardım örnekleri kod bloğunda gösterilir. /panel ve /ayarlar etkin sistem ve bağlı kanal oranlarını özetler.
+- /sunucubilgi, profil, cüzdan, casino, kayıt kurulumu ve filtre kartları yeniden düzenlendi.
+- Kişisel kartlarda Kapat düğmesi nötr renkte. Onay gerektiren işlemler ayrı bir uyarı kartında gösterilir.
+
 ## 10.0.0
 
 - Kurucu paneline sayfa araması, otomasyonlar, güvenlik kontrolleri ve son çalışma sonuçları eklendi.

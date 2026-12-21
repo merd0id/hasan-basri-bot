@@ -12,6 +12,7 @@ import discord
 from core.audit import audit_event
 from core.errors import error
 from core.permissions import owner_channel, policy_allows
+from core.presentation import heading
 from core.screens import ERROR, SUCCESS, personal
 from database.store import Denied
 from services.ranking import LOCAL
@@ -217,7 +218,7 @@ class Cleanup:
                 "done": 0x36CBAB,
             }.get(self.phase, 0x969BBC),
         )
-        e.set_author(name="HASAN BASRİ    /    KANAL TEMİZLİĞİ")
+        e.set_author(name=heading("Moderasyon", "/temizle"))
         e.description = f"{self.origin.channel.mention}   ·   **{self.label}**"
         if self.start:
             e.description += (

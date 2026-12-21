@@ -6,35 +6,35 @@ from core.config import BOT_NAME, VERSION
 
 # Simge, başlık, Discord rengi ve boşlukla ayrılan komutlar. Yetkiyi komutta da doğrula.
 GROUPS = {
-    "registration": ("📥", "Kayıt masası", 0x26BD96, "kayıtlar"),
+    "registration": ("📥", "Kayıt masası", 0x39C6A4, "kayıtlar"),
     "community": (
         "🎮",
         "Topluluk",
-        0x16B8A6,
+        0x7289FF,
         "topluluk ismim oyuncuara oylama odapaneli destekpuan çalış market satınal envanter afk oda taglılar takvim renk rolbilgi destek davetler bakiye günlük transfer zenginler casino doğumgünü rol odadavet hatırlat görev",
     ),
     "rank": (
         "🏆",
         "Seviye ve istatistik",
-        0xECA936,
+        0xB197FC,
         "seviye sıralama enler yılözeti puanbilgi istatistik kart grafik",
     ),
     "info": (
         "🧭",
         "Bilgi",
-        0x6095FF,
+        0x4895FF,
         "yardım kayıt ping botbilgi sunucubilgi profil kullanıcıbilgi",
     ),
     "mod": (
         "🛡️",
         "Moderasyon",
-        0xFC765D,
+        0xFF826E,
         "logara onayla uyar sustur susturmakaldır at yasakla geçmiş sicil cezalar notekle etkinlik çekiliş çekilişyönet talep çekilişşart destekraporu kayıtraporu isimdeğiştir sesyönet",
     ),
     "owner": (
         "⚙️",
         "Kurucu",
-        0x9678FF,
+        0x927CFF,
         "kurulum log ismimkur kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar davetödül destekrol rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel",
     ),
 }
@@ -55,31 +55,31 @@ ICONS = {
     "hatırlat": "⏰",
     "otorol": "🎫",
     "karşılama": "👋",
-    "davetödül": "🔹",
-    "korumaayar": "🔹",
-    "kayıtkur": "🔹",
-    "odakur": "🔹",
-    "destekayar": "🔹",
-    "destekraporu": "🔹",
-    "çekilişşart": "🔹",
-    "envanter": "🔹",
-    "satınal": "🔹",
-    "market": "🔹",
-    "çalış": "🔹",
-    "destekpuan": "🔹",
-    "odapaneli": "🔹",
+    "davetödül": "🎁",
+    "korumaayar": "🛡️",
+    "kayıtkur": "📝",
+    "odakur": "🔊",
+    "destekayar": "🎫",
+    "destekraporu": "📊",
+    "çekilişşart": "🎟️",
+    "envanter": "🎒",
+    "satınal": "🛒",
+    "market": "🛍️",
+    "çalış": "💼",
+    "destekpuan": "💎",
+    "odapaneli": "🎛️",
     "destekrol": "🎫",
     "xpayar": "⭐",
-    "oda": "🎮",
-    "taglılar": "🎮",
-    "takvim": "🎮",
-    "rolbilgi": "🎮",
-    "destek": "🎮",
-    "davetler": "🎮",
-    "bakiye": "🎮",
-    "günlük": "🎮",
-    "transfer": "🎮",
-    "zenginler": "🎮",
+    "oda": "🔊",
+    "taglılar": "🏷️",
+    "takvim": "🗓️",
+    "rolbilgi": "🪪",
+    "destek": "🎫",
+    "davetler": "🔗",
+    "bakiye": "🪙",
+    "günlük": "🎁",
+    "transfer": "💸",
+    "zenginler": "💎",
     "casino": "🎰",
     "kart": "✨",
     "çekiliş": "✨",
@@ -151,29 +151,55 @@ def decorate(tree):
             command.description = f"{icon} {command.description}"
 
 
+def heading(section, detail=""):
+    """Kart başlığında bölüm ve konumu tutarlı göster."""
+    return f"{BOT_NAME}  /  {section}" + (f"  ·  {detail}" if detail else "")
+
+
+def progress(value, total, width=10):
+    """Dar Discord ekranlarında da okunabilen oransal gösterge."""
+    filled = max(0, min(width, int(value * width / total))) if total else 0
+    return "▰" * filled + "▱" * (width - filled)
+
+
+def themed_card(card, name):
+    """Kişisel kartın özel alanlarını ve durum renklerini koru."""
+    if not isinstance(card, discord.Embed) or not name:
+        return card
+    group = CATEGORY.get(name.split()[0])
+    if not group:
+        return card
+    _, category, accent, _ = GROUPS[group]
+    if card.color is not None and card.author.name:
+        return card
+    result = card.copy()
+    if result.color is None:
+        result.color = accent
+    header = heading(category, f"/{name}")
+    if not result.author.name and len(result) + len(header) <= 6000:
+        result.set_author(name=header)
+    return result
+
+
 def command_card(interaction, title, body):
     """Komut için ortak başlık ve alt bilgiyle kart oluştur."""
     name = getattr(getattr(interaction, "command", None), "name", "")
-    _, label, color, _ = GROUPS[CATEGORY.get(name, "info")]
+    _, _, color, _ = GROUPS[CATEGORY.get(name, "info")]
     card = discord.Embed(title=f"{ICONS.get(name, '✨')}  {title}", description=body, color=color)
     guild = getattr(interaction, "guild", None)
-    if guild and getattr(guild, "name", None):
-        card.set_author(
-            name=f"{guild.name}  •  {label}", icon_url=str(guild.icon) if guild.icon else None
-        )
     store = getattr(getattr(interaction, "client", None), "store", None)
     tone = store.get(guild.id, "tone") if getattr(guild, "id", None) and store else None
     hint = {
         "Samimi": "Yardıma ihtiyacın olursa /yardım",
         "Eğlenceli": "Evladım, ipuçları /yardım içinde!",
     }.get(tone, "/yardım → Ara")
-    return card.set_footer(text=f"{BOT_NAME}  ·  v{VERSION}  •  {hint}")
+    return themed_card(card.set_footer(text=f"{hint}  ·  v{VERSION}"), name)
 
 
 def website_button():
     """Discord bağlantı düğmesi her görünüm için ayrı oluşturulur."""
     return discord.ui.Button(
-        label="Web sitesini ziyaret et",
+        label="Web sitesi",
         emoji="🌐",
         url="https://hasanbasribot.merd0id.com/",
         row=3,

@@ -87,7 +87,7 @@ class Arcade(commands.Cog):
         rate = f"%{100 * wins / total:.0f}" if total else "—"
         amount = f"{coins:,}".replace(",", ".")
         summary = f"{amount} Basri Coin • {total} oyun • {wins} galibiyet • Kazanma oranı {rate}"
-        card = discord.Embed(color=0xF3B64A)
+        card = discord.Embed(title="🪙  Basri Coin", color=0x7289FF)
         card.set_author(name=i.user.display_name, icon_url=str(i.user.display_avatar))
         card.add_field(
             name="Günlük ödül · 50 Basri Coin",
@@ -117,7 +117,6 @@ class Arcade(commands.Cog):
                 return
             except (OSError, discord.HTTPException):
                 card.set_image(url=None)
-        card.title = "🪙  Basri Coin"
         card.description = summary
         await personal(i, embed=card, view=view, attachments=[], mode="original", seconds=INFO)
 

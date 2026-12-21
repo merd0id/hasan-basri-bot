@@ -64,7 +64,9 @@ class Community(commands.Cog):
     async def ping(self, interaction):
         """Discord bağlantısının gecikmesini gösterir."""
         public(interaction)
-        await reply(interaction, "Gecikme", f"{interaction.client.latency * 1000:.0f} ms")
+        latency = interaction.client.latency
+        body = f"**{latency * 1000:.0f} ms**" if latency >= 0 else "Ölçülüyor…"
+        await reply(interaction, "Discord gecikmesi", body)
 
     @ac.command(
         name="yardım", description="Yetkine uygun komutları ve kullanım örneklerini gösterir."
@@ -116,11 +118,19 @@ class Community(commands.Cog):
         """Üye ve kanal sayısını gösterir."""
         public(interaction)
         guild = interaction.guild
-        await reply(
-            interaction,
-            guild.name,
-            f"{guild.member_count or '—'} üye • {len(guild.channels)} kanal",
-        )
+        card = command_card(interaction, guild.name, None)
+        if guild.icon:
+            card.set_thumbnail(url=str(guild.icon))
+        for label, value in (
+            ("👥 Üyeler", guild.member_count if guild.member_count is not None else "—"),
+            ("💬 Metin", len(guild.text_channels)),
+            ("🔊 Ses", len(guild.voice_channels)),
+            ("📁 Tüm kanallar", len(guild.channels)),
+            ("🏷️ Roller", len(guild.roles) - 1),
+            ("📅 Kuruluş", f"<t:{int(guild.created_at.timestamp())}:D>"),
+        ):
+            card.add_field(name=label, value=str(value))
+        await personal(interaction, embed=card, seconds=INFO)
 
     @ac.command(
         name="profil", description="Kendi profilini aç veya sunucudaki profil açıklamanı değiştir."

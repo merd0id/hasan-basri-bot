@@ -749,3 +749,26 @@ def test_lobby_preview(context, monkeypatch):
         assert "eksik" in casino.menu(50, None, 42)["embed"].description
 
     asyncio.run(exercise())
+
+
+def test_theme_navigation(context):
+    from cogs.hub import MODULES, Panel
+    from core.audit import dashboard
+
+    async def exercise():
+        await context.client.load_modules()
+        context.guild.name = "Deneme"
+        context.guild.get_channel = lambda _: None
+        panel = Panel()
+        for key in [None, *MODULES]:
+            panel.key = key
+            card = panel.card(context)
+            assert "Yönetim" in card.author.name
+            assert len(card) <= 6000 and len(card.description) <= 4096
+        for kind in [None, *ROUTES]:
+            card = dashboard(context.client, context.guild, kind)
+            assert "Yönetim" in card.author.name
+            assert len(card) <= 6000
+            assert any(f.name == "🛡️ Denetim" for f in card.fields) == (kind is None)
+
+    asyncio.run(exercise())

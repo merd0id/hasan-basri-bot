@@ -5,6 +5,7 @@ from functools import wraps
 
 import discord
 
+from core.presentation import themed_card
 from database.store import Denied
 
 SUCCESS = 30
@@ -56,7 +57,7 @@ class Screen:
         for item in view.children:
             if item.is_dispatchable():
                 item.callback = self.guard(item.callback)
-        button = discord.ui.Button(label="Kapat", emoji="✖️", style=discord.ButtonStyle.danger)
+        button = discord.ui.Button(label="Kapat", emoji="✖️", style=discord.ButtonStyle.secondary)
         button.callback = self.dismiss
         view.add_item(button)
 
@@ -134,6 +135,17 @@ async def personal(i, *args, seconds=None, mode="send", command_name=None, **kwa
     if seconds is None:
         seconds = INFO if name in INFO_COMMANDS else SUCCESS
     registry = Screens.for_interaction(i)
+    # Düğme ve menü etkileşimlerinde Discord komut adını iletmeyebilir.
+    source = registry.messages.get(getattr(getattr(i, "message", None), "id", None))
+    theme = name or (source.key[2] if source and source.key else None)
+    if kwargs.get("embed") is not None:
+        kwargs["embed"] = themed_card(kwargs["embed"], theme)
+    elif kwargs.get("embeds"):
+        cards = list(kwargs["embeds"])
+        first = themed_card(cards[0], theme)
+        if sum(map(len, cards)) - len(cards[0]) + len(first) <= 6000:
+            cards[0] = first
+            kwargs["embeds"] = cards
     screen = None
     if seconds:
         view = kwargs.get("view") or discord.ui.View(timeout=seconds)

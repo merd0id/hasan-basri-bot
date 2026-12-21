@@ -12,6 +12,7 @@ from discord.ext import commands
 
 from cogs.hub import View, module
 from core.errors import error
+from core.presentation import GROUPS, heading
 from core.screens import MENU, personal, screen_modal
 from database.modules import balance
 from database.store import Denied
@@ -257,6 +258,7 @@ class Table(View):
         card.set_footer(
             text=f"Net {sum(r[2] for r in rows):+} BC  •  Bakiye {balance(db, gid, uid)[0]} BC"
         )
+        card.set_author(name=heading("Casino", "Geçmiş"))
         await personal(i, embed=card, seconds=MENU)
 
     async def choose(self, i, kind, pick):
@@ -305,12 +307,12 @@ def menu(stake, kind, funds):
     if kind is None:
         ready = funds >= stake
         card = discord.Embed(
-            title="🎰 Casino lobisi",
+            title="🎰  Casino lobisi",
             description="Bahsini seç, ardından bir masaya geç. Masa seçimi ücretsiz."
             if ready
             else f"⚠️ **{stake - funds} BC eksik.** Bahsi azalt veya `/günlük` ile ödül al.",
-            color=0x18BA95 if ready else 0xFFB547,
-        )
+            color=GROUPS["community"][2] if ready else 0xFFB547,
+        ).set_author(name=heading("Casino", "Masalar"))
         card.add_field(name="💰 Bakiye", value=f"**{funds}** Basri Coin")
         card.add_field(name="🎟️ Bahis", value=f"**{stake}** BC")
         card.add_field(
@@ -319,9 +321,9 @@ def menu(stake, kind, funds):
         card.add_field(
             name="Masalar  ·  Kazanırsan alacağın tutar",
             value=(
-                "🎰 Slot · 🎯 Çark · ♠️ Beş kart poker — ödemeler masada\n"
+                "🎰 **Slot**  ·  🎯 **Çark**  ·  ♠️ **Poker**\nÖdeme tablosu için masayı seç.\n\n"
                 f"🎲 **Zar**  ·  Üç yüzün toplamı tek mi çift mi?  **{2 * stake} BC**\n"
-                f"🪙 **Yazı tura**  ·  1 TL mi, ay yıldız mi?  **{2 * stake} BC**\n"
+                f"🪙 **Yazı tura**  ·  1 TL mi, ay yıldız mı?  **{2 * stake} BC**\n"
                 f"🃏 **Blackjack**  ·  21’i aşmadan masayı yen.  **{2 * stake} BC**\n"
                 "🎡 **Rulet**  ·  Renk, aralık veya sayı seç.\n"
                 f"› Kırmızı, siyah veya 18 sayı  **{2 * stake} BC**\n"
@@ -346,9 +348,11 @@ def menu(stake, kind, funds):
     }
     card = discord.Embed(
         title=GAMES[kind],
-        description=f"Bahis **{stake} BC** · Bakiye **{funds} Basri Coin**\n{text[kind]}",
-        color=0x19B58C,
-    )
+        description=text[kind],
+        color=GROUPS["community"][2] if funds >= stake else 0xFFB547,
+    ).set_author(name=heading("Casino", "Masa kuralları"))
+    card.add_field(name="💰 Bakiye", value=f"**{funds}** BC")
+    card.add_field(name="🎟️ Bahis", value=f"**{stake}** BC")
     card.set_footer(
         text="Ödemeye bahis dahil • Blackjack’te 15 dk hareketsizlik bahsi kaybettirir."
         if kind == "blackjack"
@@ -366,16 +370,26 @@ async def show(i, turn, db, pick):
         description=turn.message,
         color=0xE8B656 if not net else 0x19B58C if net > 0 else 0xED5466,
     )
-    card.add_field(name="Bahis", value=f"{turn.stake} Basri Coin")
+    state = (
+        "El devam ediyor"
+        if net is None
+        else "Kazandın"
+        if net > 0
+        else "Kaybettin"
+        if net < 0
+        else "Bahis iade edildi"
+    )
+    card.set_author(name=heading("Casino", state))
+    card.add_field(name="🎟️ Bahis", value=f"{turn.stake} Basri Coin")
     card.add_field(
-        name="Net sonuç",
+        name="📊 Net sonuç" if net is not None else "Sıradaki hamle",
         value=f"{net:+} Basri Coin"
         if net is not None
         else ("Kart seç veya kor" if turn.kind == "poker" else "Kart al veya dur"),
     )
     funds = balance(db, i.guild_id, i.user.id)[0]
     cap, budget, n, delta, lost = limits(db, i.guild_id, i.user.id)
-    card.add_field(name="Bakiye", value=f"{funds} Basri Coin")
+    card.add_field(name="💰 Bakiye", value=f"{funds} Basri Coin")
     card.add_field(
         name="Bugün · TSİ",
         value=f"{n} el  ·  **{delta:+} BC**  ·  Kayıp {lost}"

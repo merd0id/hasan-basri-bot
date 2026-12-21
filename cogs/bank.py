@@ -99,8 +99,8 @@ class BankView(View):
             (i.guild_id, self.uid),
         )
         card = discord.Embed(
-            title="Cüzdan  /  Son 10 işlem",
-            color=0xFFD480,
+            title="🧾  Cüzdan  ·  Son 10 işlem",
+            color=0x7289FF,
             description="\n".join(
                 f"<t:{ts}:d>  ·  {name}  **{diff:+}**  →  {total}" for ts, name, diff, total in rows
             )

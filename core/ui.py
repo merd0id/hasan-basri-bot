@@ -38,6 +38,7 @@ class Confirmation(discord.ui.View):
         await personal(
             interaction,
             mode="edit",
+            embed=None,
             seconds=SUCCESS,
             content="Onay alındı. Sonuç ayrı bir yanıtta gösterilecek.",
         )
@@ -47,7 +48,9 @@ class Confirmation(discord.ui.View):
     @discord.ui.button(label="Vazgeç", emoji="↩️")
     async def cancel(self, interaction, button):
         """İptal seçimini kaydet."""
-        await personal(interaction, mode="edit", content="İşlem iptal edildi.", seconds=SUCCESS)
+        await personal(
+            interaction, mode="edit", embed=None, content="İşlem iptal edildi.", seconds=SUCCESS
+        )
         self.stop()
 
 
@@ -55,8 +58,14 @@ async def confirm(interaction, text):
     """Kullanıcının kararını veya zaman aşımını bekle."""
     view = Confirmation(interaction.user.id)
     await interaction.response.send_message(
-        "İşlemi onaylıyor musun?\n" + text, view=view, ephemeral=True
+        embed=discord.Embed(
+            title="⚠️  İşlemi onaylıyor musun?", description=text, color=0xFFB547
+        ).set_footer(text="35 saniye içinde onaylamazsan işlem iptal edilir."),
+        view=view,
+        ephemeral=True,
     )
     if await view.wait():
-        await personal(interaction, mode="original", content="Onay süresi doldu.", seconds=ERROR)
+        await personal(
+            interaction, mode="original", embed=None, content="Onay süresi doldu.", seconds=ERROR
+        )
     return view.accepted
