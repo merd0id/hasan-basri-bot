@@ -27,10 +27,12 @@ from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
 from services import workflows
-from services.cards import birthday_card, promotion_card
+from services.avatars import member_photo
+from services.cards import birthday_card
 from services.insights import record_health
 from services.publishing import publish_due
 from services.ranking import LOCAL, Score, level
+from services.social_cards import promotion_card
 
 logger = logging.getLogger(__name__)
 
@@ -834,7 +836,12 @@ class Automation(commands.Cog):
                     ):
                         try:
                             picture = await asyncio.to_thread(
-                                promotion_card, m.display_name, int(old), current_level, score.xp
+                                promotion_card,
+                                m.display_name,
+                                int(old),
+                                current_level,
+                                score.xp,
+                                await member_photo(m, 256),
                             )
                             extras["file"] = discord.File(
                                 picture,

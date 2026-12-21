@@ -1,7 +1,14 @@
 # Sürüm geçmişi
 
-## Yayımlanmamış
+## Yayımlanmadı
 
+- /seviye, /sıralama, seviye atlama ve katılım/ayrılma kartları koyu zeminli, avatarlı yeni görünüme geçti.
+- /sıralama ilk on kişiyi avatarlarıyla tek görselde gösterir. Dosya Ekle izni yoksa metin listesi kullanılır.
+- Yazılı komut kartları sadeleşti: üstteki bot ve komut satırı ile sürümlü alt bilgi kaldırıldı.
+- Moderasyon sonuçları üyenin avatarını, sebebi, yetkiliyi ve dosya numarasını ayrı alanlarda gösterir. Uyarı DM’i de karta geçti.
+- Hata kartları kırmızı, bekleme uyarıları turuncu şerit kullanır.
+- Karşılama mesajı ve katılım DM’si artık her yeni üyeye bir kez gönderilir.
+- `{davet_eden}` ve `{davet_sayısı}` veda mesajında da çalışır. Karşılama, davet kaydı tamamlanmadan gönderilmez.
 - Web panelinde modüller kategorilere ayrıldı. Her modülün anahtar, ayar, ilgili sayfa ve komut listesi içeren kendi sayfası var.
 - Modül tek dokunuşla açılır. Kapatırken onay istenir.
 - Kaydedilmemiş değişiklikler alt çubukta gösterilir. Kaydetmeden veya vazgeçmeden başka sayfaya geçilmez.

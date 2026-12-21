@@ -580,6 +580,13 @@ class Safety(commands.Cog):
                 invite.inviter.id if invite.inviter else None,
             )
 
+    async def origin_recorded(self, g):
+        """Aynı katılım olayındaki davet kaydının tamamlanmasını bekle."""
+        # Guard önce çalışır. Safety dinleyicisinin kilidi alabilmesi için sırayı bırak.
+        await asyncio.sleep(0)
+        async with self.locks[g.id]:
+            pass
+
     async def origin(self, g, member):
         if member.bot:
             return "Bot hesabı · davet sayacı kullanılmadı", None
@@ -690,7 +697,7 @@ class Safety(commands.Cog):
         await post_arrival(self.bot, g, user, True)
         from services.welcome_center import send_event
 
-        await send_event(self.bot, g, user, "leave")
+        await send_event(self.bot, g, user, "leave", inviter=uid)
 
     @ac.command(
         name="davetler",

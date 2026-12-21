@@ -70,11 +70,8 @@ def glass(image, x, y, length, earned, required, rim=None):
     return bar, mask
 
 
-def render(name, score, rank, year=None, days=None, theme=None, colors=None):
-    """960 piksel genişlikte özet veya yıllık kart çiz.
-
-    year verilirse takvim için yüksekliği 540 pikselden 1280 piksele çıkar.
-    """
+def render(name, score, rank, year, days, theme=None, colors=None):
+    """960 x 1280 piksellik yıl özeti kartını çiz."""
     colors = colors or {}
     ink, accent = {
         "kutup": ("#122C49", "#9AF9FF"),
@@ -84,8 +81,7 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
         "okyanus": ("#0A2348", "#66DBFF"),
         "günbatımı": ("#421E37", "#FFCA86"),
     }.get(theme, (INK, LIME))
-    height = 1280 if year else 540
-    image = Image.new("RGB", (960, height), ink)
+    image = Image.new("RGB", (960, 1280), ink)
     draw = ImageDraw.Draw(image)
 
     def label(x, y, text, size, color=WHITE, width=850, bold=True):
@@ -103,62 +99,51 @@ def render(name, score, rank, year=None, days=None, theme=None, colors=None):
     label(
         54,
         44,
-        BOT_NAME.replace("i", "İ").upper()
-        + "    /    "
-        + (f"{year}   YIL ÖZETİ" if year else "SEVİYE KARTI"),
+        BOT_NAME.replace("i", "İ").upper() + f"    /    {year}   YIL ÖZETİ",
         22,
         LIME,
     )
     label(52, 116, name, 65, WHITE, 540)
     label(54, 225, f"{score.xp:,} XP".replace(",", "."), 76, colors.get("xp", accent))
     label(54, 328, f"{rank}   /   Sunucu sıralaması", 27, colors.get("rank", WHITE))
-    if not year:
-        current = level(score.xp)
-        earned, required = level_progress(score.xp)
-        label(54, 399, f"Seviye {current}", 28, LILAC)
-        label(510, 402, f"Sonraki seviyeye {required - earned} XP", 24, WHITE, 390)
-        glass(image, 54, 462, 852, earned, required, colors.get("bar"))
-    else:
-        for index, (title, value, color) in enumerate(
-            [
-                ("PUANLI MESAJ", score.messages, LILAC),
-                ("SESTE", duration(score.seconds), CORAL),
-                ("AKTİF GÜN", score.days, LIME),
-                ("EN UZUN SERİ", f"{streak(d for d, v in days.items() if v.days)} gün", WHITE),
-            ]
-        ):
-            x = 54 + 434 * (index % 2)
-            y = 400 + 166 * (index // 2)
-            draw.rounded_rectangle((x, y, x + 418, y + 150), 22, fill=color)
-            label(x + 25, y + 22, title, 21, INK)
-            label(x + 25, y + 68, value, 53, INK, 365)
-        label(54, 775, "Ay ay kazandığın XP", 35)
-        values = monthly_scores(days)
-        peak = max(values)
-        for index, value in enumerate(values):
-            x = 55 + index * 72
-            bar = int(172 * value / max(1, peak))
-            color = LIME if value == peak and value else LILAC
-            draw.rounded_rectangle(
-                (x, 1040 - bar, x + 55, 1046), 3, fill=color if value else "#464062"
-            )
-            label(x, 1064, MONTHS[index][:3], 20)
-        best = max(days, key=lambda day: days[day].xp)
-        label(
-            54,
-            1144,
-            f"Zirve günün   /   {best.day} {MONTHS[best.month - 1]}   /   {days[best].xp} XP",
-            29,
-            LIME,
-        )
-        label(
-            54,
-            1210,
-            "Yalnızca botun kaydettiği etkinlikler   •   Türkiye saati",
-            21,
-            WHITE,
-            bold=False,
-        )
+    for index, (title, value, color) in enumerate(
+        [
+            ("PUANLI MESAJ", score.messages, LILAC),
+            ("SESTE", duration(score.seconds), CORAL),
+            ("AKTİF GÜN", score.days, LIME),
+            ("EN UZUN SERİ", f"{streak(d for d, v in days.items() if v.days)} gün", WHITE),
+        ]
+    ):
+        x = 54 + 434 * (index % 2)
+        y = 400 + 166 * (index // 2)
+        draw.rounded_rectangle((x, y, x + 418, y + 150), 22, fill=color)
+        label(x + 25, y + 22, title, 21, INK)
+        label(x + 25, y + 68, value, 53, INK, 365)
+    label(54, 775, "Ay ay kazandığın XP", 35)
+    values = monthly_scores(days)
+    peak = max(values)
+    for index, value in enumerate(values):
+        x = 55 + index * 72
+        bar = int(172 * value / max(1, peak))
+        color = LIME if value == peak and value else LILAC
+        draw.rounded_rectangle((x, 1040 - bar, x + 55, 1046), 3, fill=color if value else "#464062")
+        label(x, 1064, MONTHS[index][:3], 20)
+    best = max(days, key=lambda day: days[day].xp)
+    label(
+        54,
+        1144,
+        f"Zirve günün   /   {best.day} {MONTHS[best.month - 1]}   /   {days[best].xp} XP",
+        29,
+        LIME,
+    )
+    label(
+        54,
+        1210,
+        "Yalnızca botun kaydettiği etkinlikler   •   Türkiye saati",
+        21,
+        WHITE,
+        bold=False,
+    )
     buffer = BytesIO()
     image.save(buffer, "PNG")
     buffer.seek(0)
@@ -438,54 +423,3 @@ def profile_card(
         image.save(buf, "PNG")
     buf.seek(0)
     return buf
-
-
-def promotion_card(name, previous, current, xp):
-    """Duyuruyu uzak avatar indirmeden, bellekte hazırla."""
-    image = Image.new("RGB", (800, 320), "#111523")
-    draw = ImageDraw.Draw(image)
-    for r in range(480, 0, -1):
-        t = (1 - r / 480) ** 2
-        draw.ellipse(
-            (400 - r, 150 - r, 400 + r, 150 + r),
-            fill=(17 + int(10 * t), 21 + int(79 * t), 35 + int(58 * t)),
-        )
-    for r in range(118, 471, 26):
-        draw.arc((400 - r, 150 - r, 400 + r, 150 + r), 195, 345, fill="#265052", width=2)
-    for x in (80, 160, 640, 720):
-        draw.regular_polygon((x, 150, 5), 4, rotation=45, fill="#65F5BD")
-    draw.ellipse((315, 65, 485, 235), fill="#65F5BD", outline="#C8FFE4", width=4)
-    draw.ellipse((322, 72, 478, 228), outline="#269E81", width=2)
-    draw.text(
-        (400, 150),
-        str(current),
-        font=font(min(94, 210 // len(str(current)))),
-        anchor="mm",
-        fill="#102637",
-    )
-    draw.text((400, 33), "SEVİYE ATLADIN!", font=font(32), anchor="mm", fill="#8BFFD4")
-    unicode_font = Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf")
-    face = (
-        ImageFont.truetype(str(unicode_font), 30)
-        if "∮" in name and unicode_font.exists()
-        else font(30)
-    )
-    missing = bytes(face.getmask(chr(0x10FFFF)))
-    display = (
-        "".join(c for c in " ".join(name.split())[:40] if bytes(face.getmask(c)) != missing).strip()
-        or "Üye"
-    )
-    while draw.textlength(display, font=face) > 710:
-        display = display[:-2] + "…"
-    draw.text((400, 260), display, font=face, anchor="mm", fill=WHITE)
-    draw.text(
-        (400, 296),
-        f"Seviye {previous} → {current}   •   {xp:,} XP".replace(",", "."),
-        font=font(20),
-        anchor="mm",
-        fill="#ACD3CA",
-    )
-    output = BytesIO()
-    image.save(output, "PNG")
-    output.seek(0)
-    return output

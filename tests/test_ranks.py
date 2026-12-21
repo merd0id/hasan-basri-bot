@@ -121,10 +121,6 @@ def test_palette_and_activity_graph():
 
     from services.cards import activity_chart
 
-    with Image.open(render("Ada", Score(1, 5), 1, colors={"bar": "#FF00FF"})) as img:
-        assert img.convert("RGB").getpixel((90, 457)) == (255, 0, 255)
-        red, green, blue = img.convert("RGB").getpixel((90, 470))
-        assert red > green > blue
     for length in (7, 30):
         dates = [date(2026, 12, 1) + timedelta(days=k) for k in range(length)]
         with Image.open(activity_chart(dates, [0] * length, "XP")) as img:
