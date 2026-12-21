@@ -367,7 +367,8 @@ async def install_counters(bot, g):
                 existing.add(value)
                 if channel.category_id != category.id:
                     await channel.edit(
-                        category=category, reason="İstatistik kanallarını Sunucu Bilgileri altında topla"
+                        category=category,
+                        reason="İstatistik kanallarını Sunucu Bilgileri altında topla",
                     )
 
         for kind, label in COUNTERS.items():
