@@ -29,6 +29,8 @@
 
 Ayrılma kartındaki **Çıkış nedeni** botun kendi atma ve yasak işlemlerinden veya Discord denetim kaydından okunur. Son bir dakikada atma ya da yasak kaydı yoksa *Kendi ayrıldı* yazar. Yetkili ve varsa sebep de gösterilir. Bunun için botun **Denetim Kaydını Görüntüle** izni olmalıdır. İzin yoksa neden *Belirlenemedi* olarak görünür.
 
+Log kartları kısa bilgileri üç sütunda, uzun metinleri tam genişlikte gösterir. Kişiler tek satırda etiket ve kimlik numarasıyla yazılır; profil kartın altındaki **Profil** düğmesiyle açılır. Kaydın zamanı kartın alt satırında Discord'un kendi saatiyle görünür. Üye kartı sırasıyla zaman çizgisini (hesap açılışı, giriş, çıkış), kayıt bilgisini, katılım kaynağını ve rolleri verir.
+
 Silme bildirimleri için `ENABLE_EVENTS=1` gerekmez. Hedef kanal yalnızca yetkililere açık olmalı. Botun kanalı görme, mesaj gönderme ve bağlantı yerleştirme izinleri gerekir.
 
 ## İsteğe bağlı olay takibi

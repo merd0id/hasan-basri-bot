@@ -494,7 +494,7 @@ def test_delete_audit_separates_moderator_and_author(monkeypatch, bulk):
     asyncio.run(Safety.on_audit_log_entry_create(Obj(bot=bot), entry))
     sent = channel.send.await_args.kwargs
     fields = {f.name: f.value for f in sent["embed"].fields}
-    assert fields["İşlemi yapan"] == "<@42>\n[Profili aç](https://discord.com/users/42) · `42`"
+    assert fields["İşlemi yapan"] == "<@42> · `42`"
     assert fields["Kanal"] == "<#30>"
     assert ("Mesaj yazarı" in fields) is not bulk
     if not bulk:

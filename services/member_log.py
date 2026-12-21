@@ -12,7 +12,7 @@ from database import logbook
 
 
 def when(stamp):
-    return f"<t:{stamp}:F>\n<t:{stamp}:R>" if stamp else "Bilinmiyor"
+    return f"<t:{stamp}:f>\n<t:{stamp}:R>" if stamp else "Bilinmiyor"
 
 
 def registration(store, guild, user, joined):
@@ -40,7 +40,7 @@ def registration(store, guild, user, joined):
         result.extend(
             [
                 ("Kaydeden" if joined else "Son kayıt yetkilisi", profile(actor)),
-                ("Kayıt işlemi", f"#{number} · <t:{int(stamp)}:F>"),
+                ("Kayıt işlemi", f"#{number} · <t:{int(stamp)}:f>"),
             ]
         )
     else:
@@ -62,7 +62,7 @@ def registration(store, guild, user, joined):
             result.append(
                 (
                     "Son başvuru",
-                    f"#{n} · {label} · <t:{created}:F>"
+                    f"#{n} · {label} · <t:{created}:d>"
                     + (f"\nİnceleyen <@{reviewer}>" if reviewer else ""),
                 )
             )
@@ -116,28 +116,34 @@ async def exit_reason(bot, guild, user_id, attempts=3, delay=1.0):
     return "Kendi ayrıldı"
 
 
+def span(seconds):
+    d, rest = divmod(max(0, seconds), 86400)
+    h, m = rest // 3600, rest // 60 % 60
+    return " ".join(f"{n} {u}" for n, u in ((d, "gün"), (h, "sa"), (m, "dk")) if n) or "1 dk'dan az"
+
+
 def member_report(store, g, user, joined, now, source, inviter, leaving=False, reason=None):
+    """Kartı üç sütunlu bloklara diz: zaman çizgisi, kayıt, katılım, roller."""
     created = int(user.created_at.timestamp())
+    young = now - created < 172800
     fields = [
-        ("Hesap", profile(user.id)),
-        ("Kullanıcı adı", clean(user.name)),
-        ("Görünen ad", clean(user.display_name)),
-        ("Hesap açılışı", when(created)),
-        (
-            "Hesap yaşı",
-            f"{max(0, now - created) // 86400} gün"
-            + (" · ⚠️ Yeni hesap" if now - created < 172800 else ""),
-        ),
+        ("Hesap açılışı", when(created) + (" · ⚠️ Yeni hesap" if young else "")),
         ("Sunucuya giriş", when(joined)),
     ]
     if leaving:
-        duration = "Giriş kaydı yok"
-        if joined:
-            d, rest = divmod(max(0, now - joined), 86400)
-            h, rest = divmod(rest, 3600)
-            m, s = divmod(rest, 60)
-            duration = f"{d} gün {h} sa {m} dk {s} sn"
-        fields.extend([("Çıkış", when(now)), ("Üyelik süresi", duration)])
+        fields.append(("Çıkış", when(now)))
+    joins, seconds = logbook.member_stats(store.db, g.id, user.id, joined, now, leaving)
+    history = f"{joins} giriş · toplam {span(seconds)}"
+    if leaving:
+        fields.extend(
+            [
+                ("Üyelik süresi", span(now - joined) if joined else "Giriş kaydı yok"),
+                ("Geçmiş", history),
+            ]
+        )
+    registered = registration(store, g, user, joined)
+    status = registered.pop(0)
+    fields.append(status)
     if leaving:
         fields.append(
             (
@@ -146,20 +152,14 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False, r
                 or "Discord ayrılma olayında neden bildirmiyor. Atma ve yasak işlemleri için sunucu kayıtlarına bak.",
             )
         )
-    joins, seconds = logbook.member_stats(store.db, g.id, user.id, joined, now, leaving)
-    fields.extend(
-        [
-            ("İzlenen katılımlar", str(joins)),
-            (
-                "Toplam üyelik · tamamlanan",
-                f"{seconds // 86400} gün {seconds // 3600 % 24} sa {seconds // 60 % 60} dk",
-            ),
-        ]
-    )
-    fields.extend(registration(store, g, user, joined))
+    fields.extend(registered)
     fields.append(("Katılım kaynağı", source))
     if inviter:
         fields.append(("Olası davet eden", profile(inviter)))
+    if not leaving:
+        fields.append(("Geçmiş", history))
+    if getattr(user, "premium_since", None):
+        fields.append(("Takviye başlangıcı", when(int(user.premium_since.timestamp()))))
     if hasattr(user, "roles"):
         roles = [r for r in reversed(user.roles) if r.id != g.id]
         fields.append(
@@ -170,15 +170,17 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False, r
                 or "Ek rol yok",
             )
         )
-    if getattr(user, "premium_since", None):
-        fields.append(("Takviye başlangıcı", when(int(user.premium_since.timestamp()))))
+    names = clean(user.name)
+    if clean(user.display_name) != names:
+        names += f" · {clean(user.display_name)}"
+    text = f"**{'Bot' if user.bot else 'Üye'}** · <@{user.id}> · `{user.id}`\n{names}"
     if g.member_count is not None:
-        fields.append(("Sunucudaki hesaplar", f"{g.member_count} · Botlar dahil"))
+        text += f"\nSunucuda artık **{g.member_count}** hesap var · botlar dahil"
     return {
         "subject_id": user.id,
         "title": "Sunucudan ayrıldı" if leaving else "Sunucuya katıldı",
         "color": 0xF68A39 if leaving else 0x33D69F,
-        "text": f"**{'Bot' if user.bot else 'Üye'}** · <@{user.id}> · `{user.id}`",
+        "text": text,
         "fields": fields,
         "thumbnail": str(user.display_avatar.url),
     }

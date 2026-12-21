@@ -162,6 +162,21 @@ def palette_page(extra, page, favorites=None):
     return dict(items[page * 24 : page * 24 + 24]), len(items)
 
 
+def form_colors(extra, chosen=None, limit=25):
+    """Başvuru formu için tek liste: sunucunun özel renkleri önce, kalan yer paletten."""
+    every = extra | PALETTE
+    if len(every) <= limit:
+        return dict(sorted(every.items(), key=lambda pair: pair[0].casefold()))
+    picked = dict(list(extra.items())[:limit])
+    if chosen in every and chosen not in picked:
+        picked[chosen] = every[chosen]
+    for name, value in PALETTE.items():
+        if len(picked) >= limit:
+            break
+        picked.setdefault(name, value)
+    return dict(list(picked.items())[:limit])
+
+
 async def color_log(i, uid, name, title, previous=None):
     rgb = (PALETTE | custom_colors(i.client.store, i.guild_id)).get(name)
     rows = [("Üye", profile(uid))]
@@ -539,27 +554,23 @@ class ColorForm(Form, title="Üyelik başvurusu · 2/2"):
                 "Renk seçmeden de gönderebilirsin. Onaydan sonra **/renk** ile değiştirebilirsin."
             )
         )
-        self.pickers = []
-        _, total = palette_page(extra, 0)
-        for page in range((total + 23) // 24):
-            colors, _ = palette_page(extra, page)
-            choices = options(colors)
-            for opt in choices:
-                opt.default = opt.label == preview.color
-            label = discord.ui.Label(
-                text="İsim rengi" if page == 0 else "Diğer renkler",
-                description="İsteğe bağlı · Tek renk seç",
-                component=discord.ui.Select(
-                    required=False, min_values=0, max_values=1, options=choices
-                ),
-            )
-            self.pickers.append(label)
-            self.add_item(label)
+        colors = form_colors(extra, preview.color)
+        choices = options(colors)
+        for opt in choices:
+            opt.default = opt.label == preview.color
+        hidden = len(extra | PALETTE) - len(colors)
+        self.picker = discord.ui.Label(
+            text="İsim rengi",
+            description="İsteğe bağlı"
+            + (f" · {hidden} renk daha /renk ile seçilebilir" if hidden > 0 else ""),
+            component=discord.ui.Select(
+                required=False, min_values=0, max_values=1, options=choices
+            ),
+        )
+        self.add_item(self.picker)
 
     async def on_submit(self, i):
-        values = [v for label in self.pickers for v in label.component.values]
-        if len(values) > 1:
-            raise Denied("Yalnızca bir renk seç. Devam et ile ikinci sayfayı yeniden aç.")
+        values = self.picker.component.values
         color = values[0] if values else None
         if color and color not in (PALETTE | custom_colors(i.client.store, i.guild_id)):
             raise Denied("Renk kaldırıldı. Devam et ile ikinci sayfayı yeniden aç.")

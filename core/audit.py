@@ -104,49 +104,22 @@ def destination(bot, guild, kind):
 
 
 def profile(user_id):
-    """Kimlik varsa profil bağlantısı oluştur, yoksa belirsizliği göster."""
+    """Kimliği tek satırda göster. Profil, karttaki Profil düğmesinden açılır."""
     if not user_id:
         return "Belirlenemedi"
-    return f"<@{user_id}>\n[Profili aç](https://discord.com/users/{user_id}) · `{user_id}`"
+    return f"<@{user_id}> · `{user_id}`"
 
 
-# Alan adları veri kaynağında sade kalır. Görsel vurgular yalnızca Discord çıktısına eklenir.
+# Alan adları veri kaynağında kısa kalır. Kartta daha açıklayıcı başlık gösterilir.
 FIELD_LABELS = {
-    "Açan": "👤 Talebi açan",
-    "Sorumlu": "🛠️ Sorumlu",
-    "Kategori": "📂 Kategori",
-    "Kapanış nedeni": "📝 Kapanış nedeni",
-    "Açık kaldığı süre": "⏱️ Açık kaldığı süre",
-    "Giriş": "📥 Giriş",
-    "Çıkış": "📤 Çıkış",
-    "Katılan": "👤 Katılan",
-    "Olası davet eden": "🔗 Olası davet eden",
-    "Davet istatistiği": "📊 Davet istatistiği",
-    "Denetim kaydı": "🗂️ Denetim kaydı",
-    "İşlem zamanı": "📅 İşlem zamanı",
-    "Silinen metin": "💬 Silinen mesajın içeriği",
-    "Önce": "↩️ Önce",
-    "Sonra": "↪️ Sonra",
-    "Gerekçe": "📝 Gerekçe",
-    "Süre": "⏱️ Süre",
-    "Bitiş": "⏰ Bitiş",
-    "Hesap açılışı": "📅 Hesap açılışı",
-    "Sunucuya katılım": "📥 Sunucuya katılım",
-    "Kayıt durumu": "📋 Kayıt durumu",
-    "Katılım kaynağı": "🔗 Katılım kaynağı",
-    "Oda süreleri": "🎧 Oda süreleri",
-    "Değişiklikler": "🔎 Değişiklikler",
-    "Gönderim": "📅 Gönderim",
-    "Mesajın yaşı": "⏱️ Mesajın yaşı",
-    "Log zamanı": "🕒 Kayıt zamanı",
-    "Hedef": "🎯 Hedef",
-    "Sonuç": "📋 Sonuç",
-    "İşlem numarası": "🗂️ İşlem numarası",
-    "İşlem kanalı": "📍 İşlem kanalı",
-    "Kaydeden": "🛡️ Kaydeden",
-    "Üye": "👤 Üye",
-    "Hesap": "👤 Hesap",
+    "Açan": "Talebi açan",
+    "Silinen metin": "Silinen mesajın içeriği",
 }
+
+
+def short(value):
+    """Yan yana dizilecek kadar kısa mı: üç sütunlu düzende okunaklı kalsın."""
+    return len(value) <= 90 and value.count("\n") <= 2
 
 
 async def audit_event(
@@ -203,7 +176,6 @@ async def audit_event(
         )
     icon, label, color_default, _ = ROUTES[kind]
     now = event_time or discord.utils.utcnow()
-    stamp = int(now.timestamp())
     embed = discord.Embed(
         title=redact(f"{icon}  {title or label}")[:256],
         description=redact(text)[:3000] or None,
@@ -216,7 +188,7 @@ async def audit_event(
         name=f"{name}  /  {label}"[:256],
         icon_url=str(guild.icon.url) if getattr(guild, "icon", None) else None,
     )
-    embed.set_footer(text=f"{BOT_NAME} v{VERSION}  ·  Sunucu {guild.id}")
+    embed.set_footer(text=f"{BOT_NAME} v{VERSION}  ·  {label}")
     rows = []
     if actor_id:
         rows.append(("İşlemi yapan", profile(actor_id)))
@@ -229,8 +201,6 @@ async def audit_event(
             )
             if not thumbnail:
                 thumbnail = str(actor.display_avatar.url)
-    if not thumbnail and getattr(guild, "icon", None):
-        thumbnail = str(guild.icon.url)
     if thumbnail:
         embed.set_thumbnail(url=thumbnail)
     compact = kind == "message" and message_user is not None
@@ -280,15 +250,12 @@ async def audit_event(
     if kind == "message":
         rows.sort(key=lambda pair: pair[0] not in ("Silinen metin", "Önce", "Sonra"))
     if kind == "bot":
-        rows.append(("Sürüm", f"v{VERSION}"))
         delay = getattr(bot, "latency", None)
         if isinstance(delay, (float, int)) and 0 <= delay < 3600:
             rows.append(("Gateway gecikmesi", f"{delay * 1000:.0f} ms"))
-    if not compact:
-        rows.append(("Log zamanı", f"<t:{stamp}:D> · <t:{stamp}:T> · <t:{stamp}:R>"))
     # Uzun dökümler diğer alanların ve zaman bilgisinin kaybolmasına yol açmasın.
     if len(rows) > 25:
-        rows = rows[:23] + [("Özet", f"{len(rows) - 24} ek alan sığmadı."), rows[-1]]
+        rows = rows[:24] + [("Özet", f"{len(rows) - 24} ek alan sığmadı.")]
     for index, (key, value) in enumerate(rows):
         key = redact(str(key))[:100] or "Detay"
         heading = FIELD_LABELS.get(key, key)
@@ -316,13 +283,12 @@ async def audit_event(
             name=heading,
             value=value,
             inline=not compact
-            and len(value) < 160
+            and short(value)
             and key
             not in {
                 "Oda geçişi",
                 "Silinen metin",
                 "İçerik",
-                "Log zamanı",
                 "Gerekçe",
                 "Roller",
                 "Önce",
@@ -330,7 +296,8 @@ async def audit_event(
                 "Değişiklikler",
                 "Oda süreleri",
                 "Devamı",
-                "📍 Konum",
+                "Konum",
+                "Mesaj bilgileri",
                 "Katılım kaynağı",
                 "Gönderim",
             },

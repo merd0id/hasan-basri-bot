@@ -299,8 +299,8 @@ def test_registration_preview_and_staff_ping(store):
         view = ApplicationPreview(i, "Basri", 24, "Erkek", "Rust", "")
         assert view.card().fields and view.next_step in view.children
         form = ColorForm(view)
-        assert [len(p.component.options) for p in form.pickers] == [24, 1]
-        assert len(form.to_components()) == 3
+        assert len(form.picker.component.options) == 25
+        assert len(form.to_components()) == 2
         cog = Registration(bot)
         channel = Obj(send=AsyncMock(return_value=Obj(id=22)))
         with patch.object(cog, "check_new", return_value=channel):

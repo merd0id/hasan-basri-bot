@@ -77,28 +77,40 @@ def message_details(bot, guild, payload, author_id, new=None, cached=None, moder
     elapsed = max(0, int((discord.utils.utcnow() - sent).total_seconds()))
     action = "Silindi" if new is None else "Düzenlendi"
     info = [
-        f"👤 **Yazar** · {profile(author_id)}",
-        f"📅 **Gönderildi** · <t:{stamp}:D> · <t:{stamp}:T> (<t:{stamp}:R>)",
-        f"⏱️ **{action}** · {elapsed // 3600} sa {elapsed // 60 % 60} dk {elapsed % 60} sn içinde",
+        f"**Yazar** · {profile(author_id)}",
+        f"**Gönderildi** · <t:{stamp}:f> · <t:{stamp}:R>",
+        f"**{action}** · gönderiden {span(elapsed)} içinde",
     ]
     if cached and (getattr(cached, "attachments", ()) or getattr(cached, "pinned", False)):
         info.append(
-            f"📎 Ekler · {len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else "")
+            f"**Ekler** · {len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else "")
         )
     if new is None:
         info.insert(
             1,
-            f"🛡️ **Silen yetkili** · {profile(moderator)} (olası eşleşme)"
+            f"**Silen yetkili** · {profile(moderator)} (olası eşleşme)"
             if moderator
-            else "🔎 **Silen kişi** · Belirlenemedi",
+            else "**Silen** · Belirlenemedi",
         )
     link = f"https://discord.com/channels/{guild.id}/{cid}"
     jump = f"[Kanala git]({link})" if new is None else f"[Mesaja git]({link}/{mid})"
     return (
         *rows,
-        ("ℹ️ Mesaj bilgileri", "\n".join(info)),
-        ("📍 Mesajın konumu", f"<#{cid}> · {jump}\nMesaj ID · `{mid}`"),
+        ("Mesaj bilgileri", "\n".join(info)),
+        ("Konum", f"<#{cid}> · {jump} · `{mid}`"),
     )
+
+
+def span(seconds):
+    """Süreyi gereksiz sıfırlar olmadan yaz: 5 dk 3 sn, 2 sa 4 dk, 3 gün 1 sa."""
+    parts = [
+        (seconds // 86400, "gün"),
+        (seconds // 3600 % 24, "sa"),
+        (seconds // 60 % 60, "dk"),
+        (seconds % 60, "sn"),
+    ]
+    shown = [f"{n} {unit}" for n, unit in parts if n]
+    return " ".join(shown[:2]) or "0 sn"
 
 
 def message_author(message):

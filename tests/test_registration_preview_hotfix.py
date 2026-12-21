@@ -2,20 +2,17 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
-import pytest
-
 from cogs.registration import ApplicationPreview, ColorForm
-from database.store import Denied
 
 
 def test_color_page_submits_single_choice():
     async def run():
-        for values, expected in [([[], ["Nane"]], "Nane"), ([[], []], None)]:
+        for values, expected in [(["Nane"], "Nane"), ([], None)]:
             submit = AsyncMock()
             preview = SimpleNamespace(color="x", data={"alias": "Ali"}, stop=Mock())
             form = SimpleNamespace(
                 preview=preview,
-                pickers=[SimpleNamespace(component=SimpleNamespace(values=v)) for v in values],
+                picker=SimpleNamespace(component=SimpleNamespace(values=values)),
             )
             interaction = SimpleNamespace(
                 response=SimpleNamespace(defer=AsyncMock()),
@@ -34,12 +31,15 @@ def test_color_page_submits_single_choice():
     asyncio.run(run())
 
 
-def test_color_page_rejects_two_choices():
-    form = SimpleNamespace(
-        pickers=[SimpleNamespace(component=SimpleNamespace(values=["Nane"]))] * 2
-    )
-    with pytest.raises(Denied):
-        asyncio.run(ColorForm.on_submit(form, SimpleNamespace()))
+def test_color_page_lists_custom_colors_first_when_full():
+    from cogs.registration import PALETTE, form_colors
+
+    extra = {f"Özel {n}": n for n in range(10)}
+    colors = form_colors(extra, chosen=list(PALETTE)[-1])
+    assert len(colors) == 25
+    assert list(colors)[:10] == list(extra)
+    assert list(PALETTE)[-1] in colors
+    assert len(form_colors({"Tek": 1})) == len(PALETTE) + 1
 
 
 def test_preview_timeout_removes_controls():
