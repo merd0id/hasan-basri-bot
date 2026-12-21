@@ -57,6 +57,7 @@ class Safety(commands.Cog):
         self.bot = bot
         self.s = bot.store
         self.member_audits = deque(maxlen=512)
+        self.voice_moves = deque(maxlen=512)
         self.cache = {}
         self.locks = defaultdict(asyncio.Lock)
         self.actions = defaultdict(lambda: deque(maxlen=100))
@@ -129,27 +130,103 @@ class Safety(commands.Cog):
         return False
 
     @commands.Cog.listener()
+    async def on_voice_state_update(self, member, before, after):
+        """Sadece kısa süreli kaynak oda eşleştirmesi için geçişleri tut."""
+        if (
+            member.guild.id not in self.bot.allowed
+            or not before.channel
+            or before.channel == after.channel
+        ):
+            return
+        self.voice_moves.append(
+            (
+                time.time(),
+                member.guild.id,
+                member.id,
+                before.channel.id,
+                after.channel.id if after.channel else None,
+            )
+        )
+
+    async def voice_subject(self, entry):
+        extra = entry.extra
+        if int(getattr(extra, "count", 1)) != 1:
+            return None
+        uid = getattr(extra, "member_id", None) or getattr(
+            getattr(entry, "target", None), "id", None
+        )
+        if uid:
+            return int(uid)
+        # discord.py 2.7.1, options.member_id alanını dönüştürürken atıyor.
+        # Yakın zamandaki başka bir işlemi aynı üyeye mal etme.
+        try:
+            async with asyncio.timeout(4):
+                result = await self.bot.http.get_audit_logs(
+                    entry.guild.id, limit=10, before=entry.id + 1, action_type=entry.action.value
+                )
+        except (discord.HTTPException, TimeoutError, OSError):
+            return None
+        for row in result["audit_log_entries"]:
+            if row["id"] != str(entry.id):
+                continue
+            options = row.get("options") or {}
+            if int(options.get("unique_count", options.get("count", 1))) != 1:
+                return None
+            value = options.get("member_id") or row.get("target_id")
+            if value and str(value).isdecimal():
+                return int(value)
+        return None
+
+    async def voice_audit(self, entry):
+        g = entry.guild
+        move = entry.action.name == "member_move"
+        target = getattr(getattr(entry.extra, "channel", None), "id", None)
+        count = getattr(entry.extra, "count", 1)
+        uid = await self.voice_subject(entry)
+        source = None
+        if uid and (target or not move):
+            # Ses olayı denetim kaydından sonra da gelebilir.
+            stamp = entry.created_at.timestamp()
+            await asyncio.sleep(max(0, min(1.5, stamp + 1.5 - time.time())))
+            matches = [
+                v
+                for v in self.voice_moves
+                if v[1:3] == (g.id, uid) and v[4] == target and abs(v[0] - stamp) <= 3
+            ]
+            if len(matches) == 1:
+                source = matches[0][3]
+                self.voice_moves.remove(matches[0])
+        fields = []
+        if uid:
+            fields.append(("Taşınan üye" if move else "Bağlantısı kesilen üye", profile(uid)))
+        else:
+            fields.append(("Üye bilgisi", f"{count} kişi · Kimlik doğrulanamadı"))
+        old = f"<#{source}>" if source else "Kaynak oda doğrulanamadı"
+        if move:
+            new = f"<#{target}>" if target else "Hedef oda doğrulanamadı"
+            fields.append(("Oda geçişi", f"{old} → {new}"))
+        else:
+            fields.append(("Çıkış odası", old))
+        await audit_event(
+            self.bot,
+            g,
+            "",
+            "voice",
+            actor_id=entry.user_id,
+            subject_id=uid,
+            title="Yetkili ses taşıması" if move else "Ses bağlantısı kesildi",
+            fields=fields,
+            event_time=entry.created_at,
+        )
+
+    @commands.Cog.listener()
     async def on_audit_log_entry_create(self, entry):
         """Yeni denetim olayını güvenlik kurallarına göre değerlendir."""
         g = entry.guild
         if g.id not in self.bot.allowed:
             return
         if entry.action.name in ("member_move", "member_disconnect"):
-            target = getattr(entry.extra, "channel", None)
-            await audit_event(
-                self.bot,
-                g,
-                "Discord bu kayıtta taşınan veya çıkarılan üyelerin kimliğini bildirmeyebilir.",
-                "voice",
-                actor_id=entry.user_id,
-                title="Yetkili ses taşıması"
-                if entry.action.name == "member_move"
-                else "Ses bağlantısı kesildi",
-                fields=[
-                    ("Hesap sayısı", getattr(entry.extra, "count", "—")),
-                    ("Hedef oda", target.mention if target else "—"),
-                ],
-            )
+            await self.voice_audit(entry)
             return
         # Discord silme kayıtlarını gruplayabilir. Tek bir mesajla eşleştirme.
         if entry.action.name in ("message_delete", "message_bulk_delete"):

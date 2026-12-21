@@ -167,6 +167,7 @@ async def audit_event(
     original_id=None,
     case_id=None,
     bulk_text=None,
+    event_time=None,
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
@@ -199,7 +200,7 @@ async def audit_event(
             options["view"], subject_id, case_id, original_id, source_id, url, bool(versions)
         )
     icon, label, color_default, _ = ROUTES[kind]
-    now = discord.utils.utcnow()
+    now = event_time or discord.utils.utcnow()
     stamp = int(now.timestamp())
     embed = discord.Embed(
         title=redact(f"{icon}  {title or label}")[:256],
@@ -316,6 +317,7 @@ async def audit_event(
             and len(value) < 160
             and key
             not in {
+                "Oda geçişi",
                 "Silinen metin",
                 "İçerik",
                 "Log zamanı",

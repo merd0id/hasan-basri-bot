@@ -98,3 +98,55 @@ def test_many_rooms(context):
     assert "100 oda" in report["text"]
     assert all(len(value) <= 1024 for _, value in report["fields"])
     assert sum(len(value) for _, value in report["fields"]) < 5000
+
+
+def test_exact_voice_moves(monkeypatch):
+    import datetime
+
+    from cogs.safety import Safety
+
+    async def run():
+        send = AsyncMock()
+        monkeypatch.setattr("cogs.safety.audit_event", send)
+        monkeypatch.setattr("cogs.safety.time", Obj(time=lambda: 102))
+        fetch = AsyncMock(
+            return_value={
+                "audit_log_entries": [
+                    {"id": "900", "options": {"member_id": "404"}},
+                    {"id": "800", "options": {"member_id": "101"}},
+                    {"id": "801", "options": {"member_id": "101"}},
+                ]
+            }
+        )
+        safety = Safety(Obj(allowed={1}, store=None, http=Obj(get_audit_logs=fetch)))
+        g = Obj(id=1)
+        a, b = Obj(id=11), Obj(id=12)
+        for uid, start, end in [(101, a, b), (404, a, b), (101, b, a)]:
+            await safety.on_voice_state_update(Obj(guild=g, id=uid), voice(start), voice(end))
+        for i, target, expected in [
+            (800, b, "<#11> → <#12>"),
+            (801, a, "<#12> → <#11>"),
+            (802, b, None),
+        ]:
+            entry = Obj(
+                id=i,
+                guild=g,
+                action=Obj(name="member_move", value=26),
+                user_id=55,
+                extra=Obj(channel=target, count=1),
+                created_at=datetime.datetime.fromtimestamp(100, datetime.UTC),
+            )
+            await safety.on_audit_log_entry_create(entry)
+            card = send.await_args.kwargs
+            assert card["actor_id"] == 55 and card["event_time"] == entry.created_at
+            fields = dict(card["fields"])
+            if expected:
+                assert card["subject_id"] == 101 and "<@101>" in fields["Taşınan üye"]
+                assert fields["Oda geçişi"] == expected
+            else:
+                assert card["subject_id"] is None and "Taşınan üye" not in fields
+        entry.extra.count = 2
+        assert await safety.voice_subject(entry) is None
+        assert fetch.await_count == 3
+
+    asyncio.run(run())
