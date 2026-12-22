@@ -22,7 +22,7 @@
 
 ## Örnek akış · Zar oyunu
 
-`/oyun tür:zar tahmin:tek` çağrısında komut önce tahmini doğrular. `play` giriş ücretini düşer, `move` sonucu belirler. Kazanç ve oyun istatistikleri aynı SQLite işlemi içinde güncellenir. Discord katmanı dönen `Turn` nesnesinden animasyonu ve metni oluşturur.
+`/casino oyun:zar tahmin:tek` çağrısında komut önce tahmini doğrular. `play` giriş ücretini düşer, `move` sonucu belirler. Kazanç ve oyun istatistikleri aynı SQLite işlemi içinde güncellenir. Discord katmanı dönen `Turn` nesnesinden animasyonu ve metni oluşturur.
 
 [Testlerde](../tests/test_dice.py) zarın yüzünü sabitleyerek aynı sonucu tekrar üretebilirsin. Proje kökünde `.runtime/bin/python -m pytest -q tests/test_dice.py` çalıştır.
 

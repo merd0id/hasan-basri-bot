@@ -79,7 +79,7 @@ Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın b
 
 ### Üye olarak başla
 
-Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Bu kılavuz v5.2.0 içindir. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
+Komut kanalında / yaz, uygulamalar arasından Hasan Basri’yi seç. /ping ile bağlantıyı, /botbilgi ile çalışan sürümü kontrol et. Kılavuzun hangi sürüme ait olduğu ilk sayfada yazar. Daha eski sürümlerde bazı düğmeler görünmeyebilir.
 
 ~~~text
 /yardım
@@ -608,7 +608,7 @@ Yedek erişim için /webpanel yerel:True ile tünelden yerel paneli aç. Tek kul
 
 **Sunucu sahibi** · Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır.
 
-`/komutayar komut:oyun işlem:ayarla kanal:#oyun`
+`/komutayar komut:casino işlem:ayarla kanal:#oyun`
 
 Alanlar · `komut* · işlem* · rol · kanal`
 
