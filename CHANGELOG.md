@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.1.0
+
+- **Ortak kart teması** · Profil, cüzdan, grafik, yıl özeti, doğum günü, turnuva, renk paleti ve casino görselleri seviye kartının koyu panel ve açık mavi düzenine geçti. Üyenin `/kart` ile seçtiği tema, çerçeve, zemin ve renkler çalışmaya devam eder.
+- **Daha anlaşılır bilgiler** · Profilde seviye, coin, seri ve rozet ayrı kutularda durur. Grafik toplamı ve en yüksek günü yazar, ses süresini saniye yerine saat ve dakikayla gösterir. Seviye atlama kartı sonraki seviyeye kalan XP'yi yazar. Doğum günü ve yıl özeti kartlarında üyenin avatarı görünür.
+- **Kart renkleri** · Discord kartlarının şeritleri tek palete indi. Mavi bilgi, yeşil başarılı işlem, turuncu uyarı, kırmızı hata ve ceza, altın ödül anlamına gelir.
+- **Yazı tipi** · Görseller her sunucuda aynı görünen Inter yazı tipini kullanır.
+
 ## 12.0.3
 
 - **Karşılama ve veda kanalları** · `/karşılama` ve web panelindeki **Kanal izinlerini ayarla** düğmesi karşılama kanalını herkese, veda kanalını yalnızca Üye rolüne ve yetkililere açar. Yazma izinleri ve diğer rollerin erişimi korunur.

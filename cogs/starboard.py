@@ -9,6 +9,7 @@ from discord.ext import commands
 
 from core.audit import audit_event
 from core.permissions import access
+from core.theme import GOLD
 from core.ui import reply
 from database.store import Denied
 
@@ -109,7 +110,7 @@ class Starboard(commands.Cog):
                 self.db.execute("UPDATE starboard SET stars=? WHERE source=?", (stars, mid))
             return
         card = discord.Embed(
-            description=message.content[:3500] or None, timestamp=message.created_at, color=0xFFAC33
+            description=message.content[:3500] or None, timestamp=message.created_at, color=GOLD
         ).set_author(
             name=message.author.display_name[:256], icon_url=message.author.display_avatar.url
         )

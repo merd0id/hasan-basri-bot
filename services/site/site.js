@@ -1185,7 +1185,7 @@ const guide = [
       ],
       [
         "✏️ çubuk • İsteğe bağlı",
-        "Cam çubuğun dış çerçevesi • #99FFCC",
+        "XP çubuğunun dış çerçevesi • #99FFCC",
         "Metin"
       ],
       [

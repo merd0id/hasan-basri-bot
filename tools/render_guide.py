@@ -10,6 +10,7 @@ from core.help_panel import option_lines, summary
 from core.shortcuts import COMMANDS, DEFAULTS
 from database.store import Store
 from services.cards import profile_card, wallet_card
+from services.member_colors import palette_png
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -56,6 +57,7 @@ async def main():
         (assets / "profile-current.gif").write_bytes(image.read())
     with wallet_card(12450, 126, 79) as image:
         (assets / "basri-coin.png").write_bytes(image.read())
+    (assets / "palette.png").write_bytes(palette_png())
 
 
 if __name__ == "__main__":

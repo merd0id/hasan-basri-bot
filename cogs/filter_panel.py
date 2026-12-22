@@ -11,6 +11,7 @@ from core.errors import error
 from core.permissions import access
 from core.presentation import heading
 from core.screens import SETTINGS, personal, screen_modal
+from core.theme import GREEN, ORANGE
 from database.store import Denied
 from services.content_filter import LISTED
 
@@ -49,7 +50,7 @@ def card(i):
     e = discord.Embed(
         title="🛡️  Mesaj filtreleri",
         description="Mesaj içeriği erişimi  ·  " + light(intent),
-        color=0x42C9A0 if intent else 0xED8552,
+        color=GREEN if intent else ORANGE,
     )
     e.set_author(name=heading("Koruma", "/filtre"))
     log = destination(i.client, g, "moderation")[0]

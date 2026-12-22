@@ -8,6 +8,7 @@ from core.audit import audit_event, profile
 from core.audit_details import clean
 from core.permissions import access, check_target, safe_role
 from core.presentation import action_card, warning_card
+from core.theme import GREEN, RED
 from core.ui import confirm, target_label
 from database.store import Denied
 from services.warnings import escalate
@@ -171,9 +172,9 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
         actor_id=interaction.user.id,
         subject_id=target.id,
         case_id=case if action in ("warn", "timeout", "ban") else None,
-        color=0xB42342
+        color=RED
         if action in ("ban", "kick")
-        else 0x26BD96
+        else GREEN
         if action in ("approve", "untimeout")
         else None,
         title=ACTION_LABELS[action],

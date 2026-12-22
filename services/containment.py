@@ -10,6 +10,7 @@ from datetime import timedelta
 import discord
 
 from core.audit import audit_event, destination, profile
+from core.theme import ORANGE, RED
 from core.ui import confirm
 from database.store import Denied
 
@@ -120,7 +121,7 @@ async def notify(bot, guild, case, uid, reason, roles, problems, member):
     card = discord.Embed(
         title="🛡️ Yetkili durduruldu" if stopped else "🚨 Yetkili durdurulamadı",
         description=f"**{discord.utils.escape_markdown(guild.name)}** · {profile(uid)}\n{reason}",
-        color=0xF59E0B if stopped else 0xB42342,
+        color=ORANGE if stopped else RED,
         timestamp=discord.utils.utcnow(),
     )
     card.add_field(
@@ -540,5 +541,5 @@ async def restrict(bot, guild):
         guild,
         f"{done}/{len(targets)} yeni hesap {minutes} dakika susturuldu. Yanlış kişi varsa /susturmakaldır kullan.",
         title="Toplu giriş koruması",
-        color=0x951E41,
+        color=RED,
     )

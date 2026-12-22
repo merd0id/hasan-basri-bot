@@ -7,6 +7,7 @@ import discord
 from aiohttp import web
 
 from core.audit import audit_event
+from core.theme import ACCENT
 
 
 def destinations(g):
@@ -117,7 +118,7 @@ async def publish_due(bot, g):
                         title="📅  Etkinlik",
                         description=body + f"\n\nBaşlangıç · <t:{starts}:F> · <t:{starts}:R>",
                         timestamp=datetime.fromtimestamp(starts, UTC),
-                        color=0x8176EF,
+                        color=ACCENT,
                     )
                     await channel.send(
                         embed=embed,

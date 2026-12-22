@@ -8,6 +8,7 @@ import pytest
 
 from cogs.safety import Safety, attribution
 from core.audit import audit_event
+from core.theme import RED
 from database.store import Store
 from services.member_log import exit_reason, member_report, nick_report
 
@@ -173,7 +174,7 @@ def test_member_card_layout(monkeypatch, leaving):
     assert not fields["🔗 Katılım kaynağı"].inline and "🎭 Roller" not in fields
     if leaving:
         assert [f.inline for f in card.fields[:6]] == [True] * 6
-        assert not fields["🚪 Çıkış nedeni"].inline and card.color.value == 0xED4245
+        assert not fields["🚪 Çıkış nedeni"].inline and card.color.value == RED
     else:
         assert [f.inline for f in card.fields[:3]] == [True] * 3
         assert "🛡️ Kaydeden" not in fields

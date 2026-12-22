@@ -3,13 +3,11 @@
 import json
 import re
 from functools import lru_cache
-from io import BytesIO
 
 import discord
-from PIL import Image, ImageDraw
 
 from database.store import Denied
-from services.cards import font
+from services.canvas import MUTED, PANEL, TRACK, WHITE, Canvas
 from services.registration import registration_roles
 
 PALETTE = {
@@ -67,22 +65,17 @@ def add_color(store, gid, name, code):
 def palette_png(items=()):
     """Menü sırasındaki gerçek rol renklerini bir kez çiz."""
     items = items or tuple(PALETTE.items())
-    image = Image.new("RGB", (900, 24 + 92 * ((len(items) + 2) // 3)), "#161623")
-    draw = ImageDraw.Draw(image)
+    card = Canvas(900, 24 + 92 * ((len(items) + 2) // 3))
     for index, (name, rgb) in enumerate(items):
         x = 12 + 292 * (index % 3)
         y = 12 + 92 * (index // 3)
         code = f"#{rgb:06X}"
-        draw.rounded_rectangle((x, y, x + 282, y + 82), 16, fill="#252539")
-        draw.rounded_rectangle((x + 12, y + 12, x + 70, y + 70), 14, fill=code)
-        size = 27
-        while size > 10 and font(size).getlength(name) > 188:
-            size -= 1
-        draw.text((x + 86, y + 10), name, font=font(size), fill="#FAFAFF")
-        draw.text((x + 87, y + 46), code, font=font(21, False), fill="#BDBDD4")
-    data = BytesIO()
-    image.save(data, "PNG")
-    return data.getvalue()
+        # Koyu renkler panelden ayrılsın diye örneğin çevresine ince çizgi çek.
+        card.box(x, y, 282, 82, 12, PANEL)
+        card.box(x + 12, y + 12, 58, 58, 12, code, TRACK, 1)
+        card.fit(x + 86, y + 38, name, 24, limit=184)
+        card.text(x + 86, y + 64, code, 18, MUTED, bold=False)
+    return card.png().getvalue()
 
 
 def swatch(rgb):
@@ -265,11 +258,11 @@ async def manage_color(bot, g, actor, data):
 
 def name_preview(name, rgb):
     """Kişisel önizlemeyi ortak palet önbelleğinin dışında üret."""
-    image = Image.new("RGB", (840, 138), "#202127")
-    draw = ImageDraw.Draw(image)
-    draw.ellipse((24, 26, 110, 112), fill=f"#{rgb:06X}")
-    draw.text((134, 21), name[:32], font=font(34), fill=f"#{rgb:06X}")
-    draw.text((134, 74), "Bugün hangi oyuna giriyoruz?", font=font(26, False), fill="#DDDDE3")
-    data = BytesIO()
-    image.save(data, "PNG")
-    return data.getvalue()
+    color = f"#{rgb:06X}"
+    card = Canvas(840, 138)
+    card.panel(12, 12)
+    shown = card.name(name)
+    card.avatar(32, 31, 76, None, shown, color)
+    card.text(130, 63, shown, 30, color, limit=670)
+    card.text(130, 98, "Bugün hangi oyuna giriyoruz?", 23, WHITE, bold=False)
+    return card.png().getvalue()

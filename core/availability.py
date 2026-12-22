@@ -8,6 +8,7 @@ import time
 from core import outage
 from core.audit import audit_event
 from core.config import VERSION
+from core.theme import ACCENT, GRAY, GREEN, ORANGE, RED
 
 GRACE = 15
 KEY = "bot_availability"
@@ -46,19 +47,19 @@ def save(store, gid, online, stamp, sent=False, **context):
 def offline_card(stamp, state=None):
     state = state or {}
     title, color, reason = {
-        "gateway": ("Discord Gateway bağlantısı kesildi", 0xF59E0B, "Yeniden bağlantı bekleniyor"),
+        "gateway": ("Discord Gateway bağlantısı kesildi", ORANGE, "Yeniden bağlantı bekleniyor"),
         "deploy": (
             "Planlı bakım",
-            0x4285FA,
+            ACCENT,
             f"Yeni sürüm yükleniyor · hedef `{state.get('target', '')[:8]}`",
         ),
         "failure": (
             "Beklenmeyen kapanma",
-            0xED626C,
+            RED,
             f"systemd · {state.get('result')} · {state.get('exit')}",
         ),
-        "stop": ("Servis durduruldu", 0x64748B, "Servis kapanışı kaydedildi"),
-    }.get(state.get("cause"), ("Bot çevrimdışı", 0xED626C, "Bağlantı kesildi"))
+        "stop": ("Servis durduruldu", GRAY, "Servis kapanışı kaydedildi"),
+    }.get(state.get("cause"), ("Bot çevrimdışı", RED, "Bağlantı kesildi"))
     return {
         "title": title,
         "color": color,
@@ -130,7 +131,7 @@ class Availability:
                     self.connected.add(gid)
                     card = {
                         "title": "Bot çevrimiçi",
-                        "color": 0x36CBAB,
+                        "color": GREEN,
                         "text": f"Hasan Basri  ·  v{VERSION}",
                     }
                     if not last:

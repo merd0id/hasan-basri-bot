@@ -7,6 +7,7 @@ import discord
 
 from core.audit import audit_event
 from core.screens import ERROR, personal
+from core.theme import ORANGE, RED
 from database.store import Denied
 
 
@@ -48,7 +49,7 @@ async def error(interaction, exc):
     card = discord.Embed(
         title=("⏳  " if waiting else "❌  ") + title,
         description=message,
-        color=0xFAA61A if waiting else 0xF04747,
+        color=ORANGE if waiting else RED,
     )
     await personal(
         interaction,

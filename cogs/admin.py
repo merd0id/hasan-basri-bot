@@ -10,6 +10,7 @@ from cogs.cleanup import SCOPES, Cleanup, ScopeMenu, verify
 from core.audit import ROUTES, SettingsView, audit_event, dashboard, usable
 from core.permissions import access, owner_channel
 from core.screens import INFO, SETTINGS, personal
+from core.theme import ACCENT
 from core.ui import reply
 from database.store import Denied
 
@@ -272,7 +273,7 @@ class Admin(commands.Cog):
             card = discord.Embed(
                 title="🗑️  Kanal temizliği",
                 description=f"{interaction.channel.mention} için bir kapsam seç. Önce mesajları sayacağım.",
-                color=0x968AFF,
+                color=ACCENT,
             )
             previous = self.last_cleanup.get(interaction.channel_id)
             if previous:

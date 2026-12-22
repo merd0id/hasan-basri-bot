@@ -9,6 +9,7 @@ from core.audit import destination
 from core.log_cache import history
 from core.permissions import access, policy_allows
 from core.screens import ERROR, INFO, personal
+from core.theme import ACCENT
 from database.logbook import TR
 from database.store import Denied
 
@@ -133,7 +134,7 @@ class Versions(discord.ui.View):
         card = discord.Embed(
             title=f"🕓 Mesaj geçmişi · {len(rows) - self.page}/{len(rows)}",
             description=f"<@{uid}> · <t:{stamp}:F>\n```\n{body[:3900]}\n```",
-            color=0x568DFF,
+            color=ACCENT,
         )
         card.set_footer(text="En fazla 20 sürüm • Metnin tamamı için indir")
         return card

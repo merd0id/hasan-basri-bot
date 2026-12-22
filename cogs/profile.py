@@ -5,6 +5,7 @@ from datetime import timedelta
 import discord
 
 from core.errors import error
+from core.theme import ACCENT
 from database.rewards import TAG_BONUSES, tag_claims
 from services.ranking import Score, bounds, duration, placement, today
 
@@ -31,14 +32,16 @@ def pages(i, member, score, medals, coins):
     month, rows = period("month", now)
     result = []
 
-    def page(label, color):
+    def page(label):
         """Seçilen profil sayfasını oluştur."""
-        card = discord.Embed(title=label, color=color, url=f"https://discord.com/users/{member.id}")
+        card = discord.Embed(
+            title=label, color=ACCENT, url=f"https://discord.com/users/{member.id}"
+        )
         card.set_author(name=member.display_name, icon_url=member.display_avatar.url)
         result.append(card)
         return card
 
-    stats = page("📈  Aktivite  /  Haftalık karşılaştırma", 0x62DFCB)
+    stats = page("📈  Aktivite  /  Haftalık karşılaştırma")
     for label, key, fmt in (
         ("XP", "xp", str),
         ("Puanlı mesaj", "messages", str),
@@ -61,7 +64,7 @@ def pages(i, member, score, medals, coins):
         xp = daily.get(str(d), 0)
         lines.append(f"{d:%d.%m}  {meter(xp, peak)}  {xp:>5} XP")
     stats.add_field(name="Son yedi gün", value="```\n" + "\n".join(lines) + "\n```", inline=False)
-    awards = page("🏅  Başarı koleksiyonu", 0xFFC56D)
+    awards = page("🏅  Başarı koleksiyonu")
     awards.description = "  ·  ".join(medals) or "Henüz rozet yok."
     days = {
         d
@@ -97,7 +100,7 @@ def pages(i, member, score, medals, coins):
             value=f"{meter(n, goal)}  {min(n, goal)}/{goal}",
             inline=False,
         )
-    season = page("🏆  Aylık sezon  /  " + now.strftime("%m.%Y"), 0xB59BFF)
+    season = page("🏆  Aylık sezon  /  " + now.strftime("%m.%Y"))
     first, end = bounds("month", now)
     season.description = f"**{month.xp} XP**   ·   Sıra **{placement(rows, month)}**   ·   {month.days} aktif gün\nYeni sezon {end:%d.%m.%Y} tarihinde başlar. Kalıcı XP korunur."
     for label, board in (
@@ -125,7 +128,7 @@ def pages(i, member, score, medals, coins):
             ),
             inline=False,
         )
-    wallet = page("🪙  Basri Coin  /  Oyun karnesi", 0xFFD480)
+    wallet = page("🪙  Basri Coin  /  Oyun karnesi")
     played, won = i.client.store.db.execute(
         "SELECT played,won FROM wallet WHERE guild=? AND user=?", (gid, member.id)
     ).fetchone() or (0, 0)

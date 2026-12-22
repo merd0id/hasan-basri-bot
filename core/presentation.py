@@ -2,37 +2,39 @@
 
 import discord
 
+from core.theme import ACCENT, GREEN, ORANGE, RED
+
 # Simge, başlık, Discord rengi ve boşlukla ayrılan komutlar. Yetkiyi komutta da doğrula.
 GROUPS = {
-    "registration": ("📥", "Kayıt masası", 0x39C6A4, "kayıtlar"),
+    "registration": ("📥", "Kayıt masası", ACCENT, "kayıtlar"),
     "community": (
         "🎮",
         "Topluluk",
-        0x7289FF,
+        ACCENT,
         "topluluk ismim oyuncuara oylama odapaneli destekpuan çalış market satınal envanter afk oda taglılar takvim renk rolbilgi destek davetler bakiye günlük transfer zenginler casino doğumgünü rol odadavet hatırlat görev",
     ),
     "rank": (
         "🏆",
         "Seviye ve istatistik",
-        0xB197FC,
+        ACCENT,
         "seviye sıralama enler yılözeti puanbilgi istatistik kart grafik",
     ),
     "info": (
         "❓",
         "Bilgi",
-        0x4895FF,
+        ACCENT,
         "yardım kayıt ping botbilgi sunucubilgi profil kullanıcıbilgi",
     ),
     "mod": (
         "🛡️",
         "Moderasyon",
-        0xFF826E,
+        ACCENT,
         "logara onayla uyar sustur susturmakaldır at yasakla geçmiş sicil cezalar notekle etkinlik turnuva çekiliş çekilişyönet talep çekilişşart destekraporu kayıtraporu isimdeğiştir sesyönet",
     ),
     "owner": (
         "⚙️",
         "Kurucu",
-        0x927CFF,
+        ACCENT,
         "kurulum log ismimkur kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla puanayar xpayar panel destekkur destekayar odakur kayıtkur korumaayar rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel yayınbildir",
     ),
 }
@@ -199,13 +201,13 @@ def command_card(interaction, title, body):
 
 # Ceza sonucundaki cümle ve şerit rengi.
 ACTIONS = {
-    "warn": ("⚠️ {} uyarıldı", 0xFAA61A),
-    "timeout": ("🔇 {} susturuldu", 0xFAA61A),
-    "kick": ("🚪 {} sunucudan çıkarıldı", 0xF04747),
-    "ban": ("🔨 {} yasaklandı", 0xF04747),
-    "approve": ("✅ {} onaylandı", 0x43B581),
-    "untimeout": ("🔊 {} artık konuşabilir", 0x43B581),
-    "note": ("📝 {} için not eklendi", 0x4895FF),
+    "warn": ("⚠️ {} uyarıldı", ORANGE),
+    "timeout": ("🔇 {} susturuldu", ORANGE),
+    "kick": ("🚪 {} sunucudan çıkarıldı", RED),
+    "ban": ("🔨 {} yasaklandı", RED),
+    "approve": ("✅ {} onaylandı", GREEN),
+    "untimeout": ("🔊 {} artık konuşabilir", GREEN),
+    "note": ("📝 {} için not eklendi", ACCENT),
 }
 
 
@@ -229,7 +231,7 @@ def action_card(target, actor, action, case, reason, *, ends=None, notes=()):
 
 def warning_card(guild, case, reason):
     """Uyarılan üyeye özel mesajla giden kart."""
-    card = discord.Embed(title="⚠️  Uyarı aldın", color=0xFAA61A)
+    card = discord.Embed(title="⚠️  Uyarı aldın", color=ORANGE)
     icon = getattr(getattr(guild, "icon", None), "url", None)
     card.set_author(name=guild.name, icon_url=icon)
     card.add_field(name="Sebep", value=discord.utils.escape_markdown(reason)[:1024], inline=False)

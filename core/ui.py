@@ -9,6 +9,7 @@ import discord
 
 from core.presentation import command_card
 from core.screens import ERROR, SUCCESS, personal
+from core.theme import ORANGE
 
 
 def target_label(member):
@@ -113,7 +114,7 @@ async def confirm(interaction, text):
     view = Confirmation(interaction.user.id)
     await interaction.response.send_message(
         embed=discord.Embed(
-            title="⚠️  İşlemi onaylıyor musun?", description=text, color=0xFFB547
+            title="⚠️  İşlemi onaylıyor musun?", description=text, color=ORANGE
         ).set_footer(text="35 saniye içinde onaylamazsan işlem iptal edilir."),
         view=view,
         ephemeral=True,

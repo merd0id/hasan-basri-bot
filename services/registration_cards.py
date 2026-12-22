@@ -3,19 +3,11 @@
 import discord
 
 from core.config import BOT_NAME
-
-PURPLE = 0x9075FF
-GREEN = 0x26BD96
-ORANGE = 0xE5A13A
-RED = 0xE76D64
-YELLOW = 0xF2C94C
-BLUE = 0x4A90E2
-GRAY = 0xA7ADB5
-DARK = 0x4B5058
+from core.theme import ACCENT, DARK, GOLD, GRAY, GREEN, ORANGE, RED
 
 STAGES = {
-    "pending": ("🟡", "Beklemede", YELLOW),
-    "claimed": ("🔵", "İnceleniyor", BLUE),
+    "pending": ("🟡", "Beklemede", GOLD),
+    "claimed": ("🔵", "İnceleniyor", ACCENT),
     "correction": ("🟠", "Düzeltme istendi", ORANGE),
     "approved": ("🟢", "Onaylandı", GREEN),
     "rejected": ("🔴", "Reddedildi", RED),
@@ -47,7 +39,7 @@ MISSING = "Kaydı yok"
 HISTORY_LIMIT = 20
 
 
-def panel(guild, title, body, color=PURPLE):
+def panel(guild, title, body, color=ACCENT):
     """Sunucuya özgü kayıt kartı hazırla."""
     embed = discord.Embed(title=title, description=body, color=color)
     embed.set_author(name=guild.name, icon_url=guild.icon.url if guild.icon else None)

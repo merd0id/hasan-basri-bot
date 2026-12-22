@@ -15,6 +15,7 @@ from core.audit import audit_event
 from core.errors import error
 from core.permissions import access
 from core.screens import INFO, personal
+from core.theme import GOLD
 from core.ui import confirm, reply
 from database.store import Denied
 from services import tournament as cups
@@ -35,7 +36,7 @@ def stage(size):
 
 def card(cup, names, champion=None, teams=None, image=False):
     """Kayıt listesini veya eşleşme tablosunu çiz. Görsel varsa yalnızca süren tur yazılır."""
-    embed = discord.Embed(title="🏆 " + cup["title"], color=0xF2B84B)
+    embed = discord.Embed(title="🏆 " + cup["title"], color=GOLD)
     facts = [f"{len(names)}/{cup['capacity']} {'takım' if cup['teams'] else 'oyuncu'}"]
     if cup["prize"]:
         facts.append(f"Ödül {cup['prize']} Basri Coin")

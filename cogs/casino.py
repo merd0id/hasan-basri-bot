@@ -14,6 +14,7 @@ from cogs.hub import View, module
 from core.errors import error
 from core.presentation import GROUPS, heading
 from core.screens import MENU, personal, screen_modal
+from core.theme import GOLD, GREEN, ORANGE, RED
 from database.modules import balance
 from database.store import Denied
 from services.casino_art import animation
@@ -253,7 +254,7 @@ class Table(View):
         card = discord.Embed(
             title="🕘 Son oyunlar",
             description="\n".join(lines) or "Henüz tamamlanan oyun yok.",
-            color=0x19B58C,
+            color=GREEN,
         )
         card.set_footer(
             text=f"Net {sum(r[2] for r in rows):+} BC  •  Bakiye {balance(db, gid, uid)[0]} BC"
@@ -311,7 +312,7 @@ def menu(stake, kind, funds):
             description="Bahsini seç, ardından bir masaya geç. Masa seçimi ücretsiz."
             if ready
             else f"⚠️ **{stake - funds} BC eksik.** Bahsi azalt veya `/günlük` ile ödül al.",
-            color=GROUPS["community"][2] if ready else 0xFFB547,
+            color=GROUPS["community"][2] if ready else ORANGE,
         ).set_author(name=heading("Casino", "Masalar"))
         card.add_field(name="💰 Bakiye", value=f"**{funds}** Basri Coin")
         card.add_field(name="🎟️ Bahis", value=f"**{stake}** BC")
@@ -349,7 +350,7 @@ def menu(stake, kind, funds):
     card = discord.Embed(
         title=GAMES[kind],
         description=text[kind],
-        color=GROUPS["community"][2] if funds >= stake else 0xFFB547,
+        color=GROUPS["community"][2] if funds >= stake else ORANGE,
     ).set_author(name=heading("Casino", "Masa kuralları"))
     card.add_field(name="💰 Bakiye", value=f"**{funds}** BC")
     card.add_field(name="🎟️ Bahis", value=f"**{stake}** BC")
@@ -368,7 +369,7 @@ async def show(i, turn, db, pick):
     card = discord.Embed(
         title=GAMES[turn.kind],
         description=turn.message,
-        color=0xE8B656 if not net else 0x19B58C if net > 0 else 0xED5466,
+        color=GOLD if not net else GREEN if net > 0 else RED,
     )
     state = (
         "El devam ediyor"

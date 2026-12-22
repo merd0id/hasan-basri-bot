@@ -10,19 +10,20 @@ from core.config import BOT_NAME, VERSION
 from core.presentation import GROUPS, heading, progress
 from core.screens import ERROR, SETTINGS, SUCCESS, personal
 from core.security import permissions_card, redact
+from core.theme import ACCENT, GOLD, GREEN, ORANGE, PURPLE, RED
 from core.ui import confirm
 
 ROUTES = {
-    "support": ("🎫", "Destek", 0x26BD96, "Talep açma, yönetme ve kapatma"),
-    "server": ("🔧", "Sunucu", 0xE7B149, "Kanal, emoji, webhook ve yetkili işlemleri"),
-    "member": ("👥", "Üyeler", 0x37BF93, "Katılım, ayrılma, yeni hesap ve üye onayı"),
-    "moderation": ("🛡️", "Moderasyon", 0xEE705C, "Ceza, koruma ve kanal yönetimi"),
-    "message": ("💬", "Mesajlar", 0x569BFF, "Silme, düzenleme ve toplu temizlik"),
-    "color": ("🎨", "Renkler", 0xFF90BC, "İsim renkleri, kayıt tercihleri ve palet işlemleri"),
-    "role": ("🏷️", "Roller", 0xAD85F5, "Üyelerin aldığı ve bıraktığı roller"),
-    "voice": ("🎧", "Ses", 0x2FCAC7, "Odaya katılma, geçiş ve ayrılma"),
-    "invite": ("🔗", "Davetler", 0xF6AC4C, "Oluşturma, silme ve katılım tahmini"),
-    "bot": ("🤖", "Bot", 0x7284EA, "Bağlantı, kesinti süresi, ayar değişiklikleri ve hatalar"),
+    "support": ("🎫", "Destek", GREEN, "Talep açma, yönetme ve kapatma"),
+    "server": ("🔧", "Sunucu", ORANGE, "Kanal, emoji, webhook ve yetkili işlemleri"),
+    "member": ("👥", "Üyeler", GREEN, "Katılım, ayrılma, yeni hesap ve üye onayı"),
+    "moderation": ("🛡️", "Moderasyon", RED, "Ceza, koruma ve kanal yönetimi"),
+    "message": ("💬", "Mesajlar", ACCENT, "Silme, düzenleme ve toplu temizlik"),
+    "color": ("🎨", "Renkler", PURPLE, "İsim renkleri, kayıt tercihleri ve palet işlemleri"),
+    "role": ("🏷️", "Roller", PURPLE, "Üyelerin aldığı ve bıraktığı roller"),
+    "voice": ("🎧", "Ses", ACCENT, "Odaya katılma, geçiş ve ayrılma"),
+    "invite": ("🔗", "Davetler", GOLD, "Oluşturma, silme ve katılım tahmini"),
+    "bot": ("🤖", "Bot", ACCENT, "Bağlantı, kesinti süresi, ayar değişiklikleri ve hatalar"),
 }
 
 
@@ -476,7 +477,7 @@ def dashboard(bot, guild, kind=None):
     if not kind:
         panel.title = "📋 Log merkezi"
         if broken:
-            panel.color = 0xFFB547
+            panel.color = ORANGE
         today = store.db.execute(
             "SELECT count(*) FROM audit_index WHERE guild=? AND created>=?",
             (guild.id, int(day_start().timestamp())),

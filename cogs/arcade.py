@@ -14,6 +14,7 @@ from cogs.hub import View, enabled, module
 from core.permissions import policy_allows
 from core.presentation import command_card
 from core.screens import INFO, personal
+from core.theme import ACCENT
 from core.ui import confirm, countdown, remaining, reply
 from database.community import funds, gift, prices
 from database.logbook import fold
@@ -138,7 +139,7 @@ class Arcade(commands.Cog):
         rate = f"%{100 * wins / total:.0f}" if total else "—"
         amount = f"{coins:,}".replace(",", ".")
         summary = f"{amount} Basri Coin • {total} oyun • {wins} galibiyet • Kazanma oranı {rate}"
-        card = discord.Embed(title="🪙  Basri Coin", color=0x7289FF)
+        card = discord.Embed(title="🪙  Basri Coin", color=ACCENT)
         card.set_author(name=i.user.display_name, icon_url=str(i.user.display_avatar))
         card.add_field(
             name="Günlük ödül · 50 Basri Coin",
@@ -276,7 +277,7 @@ class Arcade(commands.Cog):
         card = discord.Embed(
             title="Kozmetik market",
             description=f"Bugünün fırsatı  ·  **{sale.capitalize()} %20 indirimli**\nHer gece Türkiye saatiyle 00.00’da yenilenir.",
-            color=0xAD8BFF,
+            color=ACCENT,
         )
         for (name, price), icon in zip(catalog.items(), ["❄️", "🌋", "🌌", "⭐", "🦉", "🏆"]):
             card.add_field(

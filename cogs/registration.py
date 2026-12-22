@@ -15,6 +15,7 @@ from core.audit import audit_event, profile
 from core.errors import error
 from core.permissions import access, policy_allows
 from core.screens import MENU, SUCCESS, personal, screen_modal
+from core.theme import ACCENT
 from database.store import Denied
 from services.member_colors import (
     PALETTE,
@@ -38,7 +39,6 @@ from services.registration import (
 from services.registration_cards import (
     GREEN,
     ORANGE,
-    PURPLE,
     RED,
     clean,
     details_card,
@@ -260,7 +260,7 @@ class ColorPicker(View):
             i.guild,
             title,
             "Önce rengi seç, ardından **Uygula** düğmesine bas. **Varsayılan** renk tercihini kaldırır.",
-            (PALETTE | self.extra).get(self.pending or self.current, PURPLE),
+            (PALETTE | self.extra).get(self.pending or self.current, ACCENT),
         )
         card.add_field(name="Seçili renk", value=self.current)
         card.add_field(

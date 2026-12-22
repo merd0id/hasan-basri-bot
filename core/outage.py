@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 
 from core.config import ROOT, VERSION
+from core.theme import ACCENT, GREEN, ORANGE, RED
 
 
 def boot_id():
@@ -61,13 +62,13 @@ def recovery(last, current):
     cause = last.get("cause")
     fields = []
     if last.get("boot") and BOOT and last["boot"] != BOOT:
-        title, color = "VPS yeniden başlatıldı", 0xA78BFA
+        title, color = "VPS yeniden başlatıldı", ACCENT
         fields.append(("Kanıt", "Linux açılış kimliği değişti."))
     elif target and current and target != current:
-        title, color = "Hedef sürüm devrede değil", 0xF59E0B
+        title, color = "Hedef sürüm devrede değil", ORANGE
         fields.append(("Hedef commit", f"`{target[:8]}`"))
     elif current and (target == current or (old and old != current)):
-        title, color = "Güncelleme tamamlandı", 0x36CBAB
+        title, color = "Güncelleme tamamlandı", GREEN
         fields.append(
             (
                 "Önceki sürüm",
@@ -75,9 +76,9 @@ def recovery(last, current):
             )
         )
     elif cause == "gateway":
-        title, color = "Discord Gateway bağlantısı geri geldi", 0x36CBAB
+        title, color = "Discord Gateway bağlantısı geri geldi", GREEN
     elif cause == "failure" or last["online"]:
-        title, color = "Beklenmeyen kapanma sonrası yeniden çevrimiçi", 0xED626C
+        title, color = "Beklenmeyen kapanma sonrası yeniden çevrimiçi", RED
         fields.append(
             (
                 "Servis sonucu",
@@ -87,9 +88,9 @@ def recovery(last, current):
             )
         )
     elif cause == "stop":
-        title, color = "Servis yeniden çevrimiçi", 0x36CBAB
+        title, color = "Servis yeniden çevrimiçi", GREEN
     else:
-        title, color = "Bot yeniden çevrimiçi", 0x36CBAB
+        title, color = "Bot yeniden çevrimiçi", GREEN
     if current:
         fields.append(("Çalışan sürüm", f"v{VERSION} · `{current[:8]}`"))
     return title, color, fields

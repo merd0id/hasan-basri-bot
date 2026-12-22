@@ -5,21 +5,22 @@ from io import BytesIO
 
 from PIL import Image, ImageDraw
 
-from services.cards import font
+from services.canvas import GOLD, MUTED, OUTER, PANEL, TILE, TRACK, WHITE, font, symbols
 from services.wheel_render import render_spin
 
-INK = "#111827"
-GOLD = "#F8CE83"
+INK = "#17191C"
+SUIT = "#D0364A"
 
 
 def cards(message):
     lines = message.splitlines()
-    face = font(19)
+    face = symbols(19)
     for k in range(13):
-        image = Image.new("RGB", (460, 210), "#093D36")
+        image = Image.new("RGB", (460, 210), OUTER)
         draw = ImageDraw.Draw(image)
+        draw.rounded_rectangle((4, 4, 455, 205), 14, fill=PANEL)
         for y, label, row in [(10, "Masa", lines[1]), (110, "Sen", lines[4])]:
-            draw.text((12, y + 40), label, font=face, anchor="lm", fill=GOLD)
+            draw.text((18, y + 42), label, font=font(17), anchor="lm", fill=MUTED)
             hand = row.split()
             for j, c in enumerate(hand):
                 x = (
@@ -31,8 +32,8 @@ def cards(message):
                 draw.rounded_rectangle(
                     (x, y, x + 59, y + 84),
                     7,
-                    fill=INK if hidden else "#FFF8ED",
-                    outline=GOLD,
+                    fill=TILE if hidden else WHITE,
+                    outline=TRACK,
                     width=2,
                 )
                 draw.text(
@@ -40,7 +41,7 @@ def cards(message):
                     "?" if hidden else c,
                     font=face,
                     anchor="mm",
-                    fill=GOLD if hidden else "#C32A41" if c[-1] in "♥♦" else INK,
+                    fill=GOLD if hidden else SUIT if c[-1] in "♥♦" else INK,
                 )
         yield image
 
@@ -49,11 +50,11 @@ def specials(turn):
     from services.games import PRIZES
 
     _, result = turn.asset.split("-", 1)
-    face = font(28)
+    face = symbols(28)
     for k in range(30):
-        image = Image.new("RGB", (460, 280), "#0C2529")
+        image = Image.new("RGB", (460, 280), OUTER)
         d = ImageDraw.Draw(image)
-        d.rounded_rectangle((8, 8, 451, 271), 20, outline="#43766F", width=2)
+        d.rounded_rectangle((8, 8, 451, 271), 16, fill=PANEL)
         if turn.kind == "çark":
             start = -112.5 - 45 * int(result) + 1080 * (1 - k / 29) ** 3
             for j, prize in enumerate(PRIZES):
@@ -62,8 +63,9 @@ def specials(turn):
                     (112, 22, 348, 258),
                     a,
                     a + 45,
-                    fill=["#172E39", "#277C72", "#A34842", "", "#9B621C"][prize],
-                    outline=GOLD,
+                    fill=[TILE, "#2B7F98", "#B5475A", "", "#B8860B"][prize],
+                    outline=PANEL,
+                    width=2,
                 )
                 rad = math.radians(a + 22.5)
                 d.text(
@@ -73,16 +75,16 @@ def specials(turn):
                     fill="white",
                     anchor="mm",
                 )
-            d.ellipse((204, 114, 256, 166), fill=INK, outline=GOLD, width=3)
+            d.ellipse((204, 114, 256, 166), fill=PANEL, outline=GOLD, width=3)
             d.polygon([(218, 12), (242, 12), (230, 36)], fill=GOLD)
         else:
             slot = turn.kind == "slot"
             d.text(
                 (230, 45),
-                "BASRİ   /   SLOT" if slot else "BASRİ   /   POKER",
+                "SLOT" if slot else "POKER",
                 anchor="mm",
                 font=font(17),
-                fill=GOLD,
+                fill=MUTED,
             )
             for j, c in enumerate(result if slot else result.split()):
                 x = 230 + (j - (1 if slot else 2)) * (112 if slot else 83)
@@ -92,8 +94,8 @@ def specials(turn):
                 d.rounded_rectangle(
                     (x - 37, y - 57, x + 37, y + 57),
                     10,
-                    fill=INK if slot else "#FFF8ED",
-                    outline=GOLD,
+                    fill=TILE if slot else WHITE,
+                    outline=TRACK,
                     width=2,
                 )
                 d.text(
@@ -101,7 +103,7 @@ def specials(turn):
                     c,
                     anchor="mm",
                     font=face,
-                    fill=GOLD if slot else "#C32A41" if c[-1] in "♥♦" else INK,
+                    fill=GOLD if slot else SUIT if c[-1] in "♥♦" else INK,
                 )
         yield image
 

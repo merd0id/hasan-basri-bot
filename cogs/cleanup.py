@@ -14,6 +14,7 @@ from core.errors import error
 from core.permissions import owner_channel, policy_allows
 from core.presentation import heading
 from core.screens import ERROR, SUCCESS, personal
+from core.theme import ACCENT, GRAY, GREEN, ORANGE, RED
 from database.store import Denied
 from services.ranking import LOCAL
 
@@ -211,12 +212,12 @@ class Cleanup:
         e = discord.Embed(
             title="🗑️  " + title,
             color={
-                "scan": 0x968AFF,
-                "review": 0xF8B955,
-                "confirm": 0xEF6363,
-                "delete": 0xEBA45D,
-                "done": 0x36CBAB,
-            }.get(self.phase, 0x969BBC),
+                "scan": ACCENT,
+                "review": ORANGE,
+                "confirm": RED,
+                "delete": ORANGE,
+                "done": GREEN,
+            }.get(self.phase, GRAY),
         )
         e.set_author(name=heading("Moderasyon", "/temizle"))
         e.description = f"{self.origin.channel.mention}   ·   **{self.label}**"
@@ -317,7 +318,7 @@ class Cleanup:
                 handoff = discord.Embed(
                     title="🗑️  Uzun temizlik · durum takibi",
                     description="Canlı takip süresi doldu. **Durumu yenile** ile ilerlemeyi veya sonucu göster. Düğme kapanırsa **/temizle** kullan.",
-                    color=0x968AFF,
+                    color=ACCENT,
                 )
                 await ui.edit_original_response(embed=handoff, view=StatusView(self))
                 self.detached = ui
