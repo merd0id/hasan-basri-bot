@@ -21,7 +21,7 @@ from core.audit import audit_event, profile
 from core.theme import ACCENT, ORANGE, PURPLE, RED
 from core.ui import reply
 from database.store import Denied
-from services import delete_match, message_media, voice_log
+from services import delete_actor, message_media, voice_log
 
 
 def excerpts(bot, guild, cached, new=None, channel_id=None):
@@ -58,7 +58,7 @@ def excerpts(bot, guild, cached, new=None, channel_id=None):
     return tuple((key, log_cache.masked(value) or "Metin yok") for key, value in rows)
 
 
-def message_details(bot, guild, payload, author_id, new=None, cached=None, moderator=None):
+def message_details(bot, guild, payload, author_id, new=None, cached=None, deleter=None):
     """Metni öne çıkar. Silme olayında yazarı silen kişi olarak gösterme."""
     cached = cached or getattr(payload, "cached_message", None)
     mid, cid = payload.message_id, payload.channel_id
@@ -80,7 +80,10 @@ def message_details(bot, guild, payload, author_id, new=None, cached=None, moder
     # Yan yana üçerli iki sıra: önce kişiler ve yer, sonra zaman ve kimlik.
     info = [("👤 Yazar", person(author_id))]
     if new is None:
-        info.append(("🗑️ Silen yetkili" if moderator else "🗑️ Silen", person(moderator)))
+        deleter = deleter or delete_actor.Result()
+        who = f"<@{deleter.user_id}>" if deleter.note and deleter.user_id else None
+        who = who or person(deleter.user_id)
+        info.append((deleter.label, f"{who}\n{deleter.note}" if deleter.note else who))
     info.append(("📍 Kanal", f"<#{cid}>"))
     if new is not None:
         link = f"https://discord.com/channels/{guild.id}/{cid}/{mid}"
@@ -253,6 +256,7 @@ class Guard(commands.Cog):
             problem = problem or extra_filter(store, guild.id, message.author, message.content)
             if problem:
                 try:
+                    delete_actor.mark_own(self.bot, message.id)
                     await message.delete()
                     status = "Mesaj silindi"
                 except discord.HTTPException:
@@ -458,16 +462,18 @@ class Guard(commands.Cog):
                 return
             cached = log_cache.restore(self.bot, guild, payload)
             author = message_author(cached)
-            entry = await delete_match.match(
+            deleter = await delete_actor.identify(
                 self.bot,
-                guild.id,
+                guild,
                 payload.channel_id,
-                author or getattr(cached, "webhook_id", None),
+                payload.message_id,
+                author,
+                getattr(cached, "webhook_id", None),
             )
             user = getattr(cached, "author", None)
-            if entry and cached is None:
+            if deleter.target and cached is None:
                 # Mesaj önbellekte yoksa yazar yalnızca denetim kaydından öğrenilir.
-                user = entry.target
+                user = deleter.target
                 author = getattr(user, "id", None)
             media, extras = [], []
             if excerpts(self.bot, guild, cached):
@@ -495,7 +501,7 @@ class Guard(commands.Cog):
                     payload,
                     author,
                     cached=cached,
-                    moderator=entry.user_id if entry else None,
+                    deleter=deleter,
                 )
                 + tuple(extras),
             )
@@ -641,6 +647,13 @@ class Guard(commands.Cog):
         """Yeniden başlatma sonrası oda ve itiraz düğmelerini tekrar kaydet."""
         self.bot.add_view(RoomControls())
         self.bot.add_view(Appeal())
+
+    @commands.Cog.listener("on_ready")
+    async def read_deletion_counts(self):
+        """Silme sayaçlarının başlangıç değerlerini al."""
+        for guild in self.bot.guilds:
+            if guild.id in self.bot.allowed and not guild.unavailable:
+                await delete_actor.baseline(self.bot, guild)
 
     @commands.Cog.listener()
     async def on_ready(self):

@@ -123,6 +123,14 @@ Kurucu `/karşılama` komutunu seçenek vermeden açar veya web panelinden **Yay
 - Tanıtım için mevcut kanalı seç veya salt okunur bir kanal kur. Önizle ve yayımla. Aynı kanala tekrar yayımlarsan bot önceki mesajını günceller. Kanal değişirse eski mesaj yerinde kalır.
 - Sayaçları kur düğmesi eksik istatistik kanallarını oluşturur. Aktif sayısı için Presence Intent ve ENABLE_PRESENCES=1, Kayıtsız sayısı için kayıt kurulumu gerekir. Güncelleme aralığı 10 dakikadır. /sayaç ile tek tek durdurabilirsin.
 
+## Mesajı kim sildi
+
+Silme kartındaki **Silen** alanı Discord denetim kaydından okunur. Botun **Denetim Kaydını Görüntüle** izni olmalıdır.
+
+- *Silen yetkili* · Başkasının mesajını silen kişi.
+- *Büyük olasılıkla kendisi* · Yetkili kaydı yok. Discord, kendi mesajını silenleri kaydetmez. Başka bir botun sildiği mesaj da böyle görünebilir.
+- *Belirlenemedi* · İzin eksik, mesajın yazarı bilinmiyor veya aynı anda birden fazla silme var.
+
 ## Medya kanalı ve silinen ekler
 
 - Kurucu `/kayıtkur` ekranında **🤪 editli-videolar · Medya kuralını kur** düğmesine basar. Bot yalnızca bu adı taşıyan tek metin kanalında mevcut Üye rolünü düzenler. Kanalı zaten görebilen üyeler açıklamasız resim, ses ve video yükleyebilir, mesaj geçmişini okuyabilir ve tepki verebilir. Bot normal kullanıcılardan gelen diğer iletileri gönderildikten sonra siler. Eski mesajları taramaz. Botun mesaj içeriğine erişimi, mesaj ve rol yönetimi izinleri olmalıdır.

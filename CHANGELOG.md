@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.8.2
+
+- **Mesajı silen** · Silme kartı, aynı yetkilinin art arda sildiği mesajlarda da silen kişiyi gösterir. Discord’da yetkili kaydı yoksa kartta *Büyük olasılıkla kendisi* yazar. Hasan Basri’nin kurala göre sildiği mesajlarda bot görünür.
+
 ## 12.8.1
 
 - **Avatarı aç** · `/kullanıcıbilgi` kartındaki düğme avatarı tarayıcı yerine Discord içinde, tam boyutta ve yalnızca sana görünen bir mesajda açar. Hareketli avatarlar GIF olarak gelir.
