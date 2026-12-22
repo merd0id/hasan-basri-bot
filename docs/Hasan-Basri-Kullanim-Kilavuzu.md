@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.8.0"
+version: "12.8.1"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.8.0 · 100 komut · 25 konu
+v12.8.1 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -448,7 +448,7 @@ Bir sorun bildirirken sürümü de belirt.
 
 Alanlar · `üye`
 
-Kendi profilin için üye seçme. Avatarı aç düğmesi görseli büyütür.
+Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içinde tam boyutta gösterir.
 
 ### Sohbet ve etkinlik
 

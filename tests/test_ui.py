@@ -263,7 +263,20 @@ def test_profile_and_avatar(context):
         await Community.user_info.callback(None, context)
         sent = context.response.send_message.await_args.kwargs
         assert sent["ephemeral"]
-        assert sent["view"].children[0].url == avatar.with_size.return_value.url
+        button = sent["view"].children[0]
+        assert button.label == "Avatarı aç" and not button.url
+        click = Obj(
+            client=context.client,
+            user=context.user,
+            message=None,
+            response=Obj(send_message=AsyncMock()),
+        )
+        await button.callback(click)
+        shown = click.response.send_message.await_args.kwargs
+        avatar.with_size.assert_called_with(4096)
+        assert shown["ephemeral"]
+        assert shown["embed"].image.url == avatar.with_size.return_value.url
+        assert not sent["view"].is_finished()
         assert "0 XP" in sent["embed"].fields[2].value
         assert sent["embed"].fields[1].value == "Bilinmiyor"
         context.user.bot = True
@@ -325,7 +338,7 @@ def test_profile_attachment(context, monkeypatch, failure):
             monkeypatch.setattr("cogs.community.profile_card", Mock(side_effect=OSError()))
 
         async def edit(*, embed, view, attachments):
-            assert view.children[0].url == avatar.with_size.return_value.url
+            assert view.children[0].label == "Avatarı aç" and not view.children[0].url
             assert "0 XP" in embed.fields[2].value
             assert f"`{member.id}`" in embed.description
             assert "1.250" in next(f.value for f in embed.fields if f.name == "Basri Coin")
