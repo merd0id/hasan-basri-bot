@@ -4,6 +4,7 @@ import discord
 
 from core.errors import error
 from core.permissions import access
+from core.ui import confirm
 from database.store import Denied
 from services import welcome_center as wc
 
@@ -108,7 +109,13 @@ class Edit(discord.ui.Modal):
             elif self.clear.value:
                 store.put(g.id, "bg:" + self.kind, None)
         await i.followup.send(
-            "Kaydedildi. Önizleme ile sonucu kontrol edebilirsin.", ephemeral=True
+            "Kaydedildi. Önizleme ile sonucu kontrol edebilirsin."
+            + (
+                " Kanalı kimin göreceğini **Kanal izinlerini ayarla** düğmesiyle belirle."
+                if self.kind in ("join", "leave")
+                else ""
+            ),
+            ephemeral=True,
         )
 
 
@@ -163,6 +170,19 @@ class Center(discord.ui.View):
         await i.followup.send(
             "Sayaçlar hazır. Değerler 10 dakika içinde yenilenir.", ephemeral=True
         )
+
+    @discord.ui.button(label="Kanal izinlerini ayarla", emoji="👁️", row=3)
+    async def visibility(self, i, b):
+        plan = wc.visibility_plan(i.client, i.guild)
+        scopes = {
+            "join": "sunucuya giren herkes görür",
+            "leave": "yalnızca Üye rolü ve yetkililer görür",
+        }
+        text = "\n".join(f"{ch.mention} · {scopes[kind]}" for kind, (ch, _) in plan.items())
+        if not await confirm(i, text + "\n\nYazma izinleri ve diğer rollerin erişimi korunur."):
+            return
+        g = access(i, True)[0]
+        await i.followup.send(await wc.set_visibility(i.client, g), ephemeral=True)
 
     @discord.ui.button(label="Tanıtım kanalı kur", row=3)
     async def create_intro(self, i, b):

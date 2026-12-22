@@ -71,9 +71,11 @@ def test_member_audit_cards():
             ]:
                 entry.action, entry.after = Obj(name=action), after
                 await listener.on_audit_log_entry_create(entry)
-                assert send.await_args.args[3] == route
+                call = send.await_args
+                assert (call.kwargs.get("kind") or call.args[3]) == route
                 assert send.await_args.kwargs["actor_id"] == 2
-                assert "<@12>" in dict(send.await_args.kwargs["fields"])["Hedef"]
+                fields = dict(call.kwargs["fields"])
+                assert "<@12>" in fields["👤 Üye" if route == "member" else "Hedef"]
             assert await listener.audit_received(member, "nick", (None, "Yeni"))
             assert not await listener.audit_received(member, "nick", (None, "Yeni"))
             assert await listener.audit_received(member, "roles", (frozenset(), frozenset({42})))

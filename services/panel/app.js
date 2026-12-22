@@ -354,7 +354,7 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave","systems","systemsSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave","systems","systemsSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
     saved={presenceSave:"presenceForm",bioSave:"bioForm",arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
@@ -409,7 +409,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -700,7 +700,7 @@ function arrivalStudio(s){
   for(const key of arrKeys){const f=arrField(key);if(f.type==="checkbox")f.checked=a[key];else f.value=a[key];}
   el("arrTarget").hidden=["approval","dm"].includes(k);
   el("arrTitle").disabled=k==="approval";
-  el("arrCreate").hidden=el("arrPost").hidden=k!=="intro";
+  el("arrCreate").hidden=el("arrPost").hidden=k!=="intro";el("arrAccess").hidden=!["join","leave"].includes(k);
   el("arrNote").textContent=k==="intro"?"Kaydettikten sonra yayımla. Aynı kanaldaki tanıtım güncellenir. Kapatmak eski mesajı silmez.":"Önizlemede örnek değerler kullanılır. Deneme ve yayımlama kayıtlı sürümü kullanır.";
   preview();
   settle("greet",load);
@@ -730,6 +730,7 @@ function arrivalStudio(s){
  el("arrTest").onclick=()=>request("arrivalTest",{kind:kind.value});
  el("arrCreate").onclick=()=>held()||review("Tanıtım kanalı oluşturulsun mu?","Herkesin görebileceği salt okunur #sunucu-tanıtımı açılır. Mevcut tanıtım hedefi değişir.","introCreate",{});
  el("arrPost").onclick=()=>review("Tanıtım yayımlansın mı?","Kayıtlı kanal ve metin kullanılır.","introPublish",{});
+ el("arrAccess").onclick=()=>held()||review("Kanal izinleri ayarlansın mı?","Etkin karşılama kanalını herkes, veda kanalını yalnızca Üye rolü ve yetkililer görür. Yazma izinleri korunur.","arrivalAccess",{});
  el("arrStats").onclick=()=>review("Sayaçlar kurulsun mu?","En fazla altı yeni ses kanalı oluşturulur. Üyelerin bağlantı izni kapatılır.","counterInstall",{});
  load();
 }

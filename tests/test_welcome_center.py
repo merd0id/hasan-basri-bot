@@ -124,3 +124,69 @@ def test_counter_setup(context):
         assert all(ch.category_id == 55 for ch in channels.values())
 
     asyncio.run(run())
+
+
+class Room:
+    """Overwrite kopyası döndüren sahte kanal. discord.py de her okumada kopya verir."""
+
+    def __init__(self, cid, rules):
+        self.id, self.rules, self.mention, self.edits = cid, rules, f"<#{cid}>", 0
+
+    @property
+    def overwrites(self):
+        return {k: discord.PermissionOverwrite.from_pair(*v.pair()) for k, v in self.rules.items()}
+
+    async def edit(self, overwrites, reason):
+        self.rules = overwrites
+        self.edits += 1
+
+
+@pytest.fixture
+def rooms():
+    store = Store(":memory:")
+    store.setup(1, 2, 3)
+    store.put(1, "registration", "40,41,42,43,5,6")
+    roles = {n: Mock(id=n) for n in (1, 2, 3, 5, 6, 8)}
+    channels = {
+        32: Room(32, {}),
+        33: Room(33, {roles[8]: discord.PermissionOverwrite(view_channel=True)}),
+    }
+    me = Mock(guild_permissions=discord.Permissions.all())
+    g = Obj(id=1, me=me, default_role=roles[1], get_role=roles.get, get_channel=channels.get)
+    for kind, cid in (("join", "32"), ("leave", "33")):
+        store.put(1, "arrival:" + kind, json.dumps({"enabled": True, "channel": cid}))
+    yield Obj(store=store), g, channels, roles
+    store.db.close()
+
+
+def test_visibility(rooms):
+    bot, g, channels, roles = rooms
+    channels[33].rules[roles[3]] = discord.PermissionOverwrite(send_messages=False)
+    text = asyncio.run(wc.set_visibility(bot, g))
+    assert "herkes görebilir" in text and "yalnızca üyeler" in text
+    join, leave = channels[32].rules, channels[33].rules
+    # Karşılama: @everyone, Kayıtsız ve Üye. Veda: Üye ve yetkililer.
+    assert all(join[roles[n]].view_channel for n in (1, 6, 3, 2, 5))
+    assert [leave[roles[n]].view_channel for n in (1, 6, 3, 2, 5)] == [False] * 2 + [True] * 3
+    assert leave[roles[3]].send_messages is False and leave[roles[8]].view_channel
+    assert leave[g.me].view_channel and leave[g.me].send_messages
+    # İkinci çalıştırma gereksiz istek göndermez.
+    asyncio.run(wc.set_visibility(bot, g))
+    assert channels[32].edits == channels[33].edits == 1
+
+
+@pytest.mark.parametrize(
+    "key,value",
+    [
+        ("arrival:leave", json.dumps({"enabled": True, "channel": "32"})),
+        ("log:member", "33"),
+        ("arrival_cards", "33"),
+        ("registration", "40,41,42,33,5,6"),
+    ],
+)
+def test_visibility_keeps_other_channels_safe(rooms, key, value):
+    bot, g, channels, _ = rooms
+    bot.store.put(1, key, value)
+    with pytest.raises(Denied):
+        asyncio.run(wc.set_visibility(bot, g))
+    assert not channels[32].edits and not channels[33].edits

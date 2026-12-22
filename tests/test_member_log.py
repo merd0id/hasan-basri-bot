@@ -7,8 +7,9 @@ import discord
 import pytest
 
 from cogs.safety import Safety, attribution
+from core.audit import audit_event
 from database.store import Store
-from services.member_log import exit_reason
+from services.member_log import exit_reason, member_report, nick_report
 
 
 def test_ambiguous_invites():
@@ -48,23 +49,23 @@ def test_membership_cycle(monkeypatch):
     async def run():
         await cog.on_member_join(member)
         first = send.await_args_list[0].kwargs
-        assert "Kayıtsız" in dict(first["fields"])["Kayıt durumu"]
+        assert "Kayıtsız" in dict(first["fields"])["🏷️ Kayıt durumu"]
         assert code not in str(send.await_args_list)
         store.db.execute(
             "INSERT INTO cases VALUES(NULL,1,888,7,'approve','',unixepoch(),'completed')"
         )
         await cog.on_raw_member_remove(Obj(guild_id=1, user=user))
         last = dict(send.await_args.kwargs["fields"])
-        assert "<@42>" in last["Olası davet eden"]
-        assert "<@888>" in last["Kaydeden"]
-        assert "1 sa" in last["Üyelik süresi"]
+        assert "<@42>" in last["🤝 Olası davet eden"]
+        assert "<@888>" in last["🛡️ Kaydeden"]
+        assert "1 sa" in last["⏳ Üyelik süresi"]
         assert not store.db.execute("SELECT * FROM member_origins").fetchall()
         store.put(1, "track", 0)
         member.roles = [Obj(id=3, mention="<@&3>")]
         await cog.on_member_join(member)
         fields = dict(send.await_args.kwargs["fields"])
-        assert "Üye" in fields["Kayıt durumu"]
-        assert "kapalı" in fields["Katılım kaynağı"]
+        assert "Üye" in fields["🏷️ Kayıt durumu"]
+        assert "kapalı" in fields["🔗 Katılım kaynağı"]
         g.invites.assert_awaited_once()
 
     asyncio.run(run())
@@ -125,3 +126,65 @@ def test_exit_reason_prefers_bot_case_and_reports_missing_access():
     text = asyncio.run(exit_reason(bot, guild, 7))
     assert "Yasaklandı" in text and "<@60>" in text and "Reklam" in text
     store.db.close()
+
+
+def render(monkeypatch, report):
+    """Raporu gerçek kart üreticisinden geçir."""
+    store = Store(":memory:")
+    send = AsyncMock(return_value=Obj(id=500))
+    channel = Obj(id=70, send=send, permissions_for=lambda _: discord.Permissions.all())
+    monkeypatch.setattr("core.audit.destination", lambda *_: (channel, "ok"))
+    guild = Obj(id=1, name="Ottoman", icon=None, me=Obj(), get_member=lambda _: None)
+    bot = Obj(store=store, allowed={1})
+    asyncio.run(audit_event(bot, guild, kind="member", **report))
+    row = store.db.execute("SELECT title,subject FROM log_detail").fetchone()
+    store.db.close()
+    return send.await_args.kwargs["embed"], row
+
+
+@pytest.mark.parametrize("leaving", [False, True])
+def test_member_card_layout(monkeypatch, leaving):
+    store = Store(":memory:")
+    now = discord.utils.utcnow()
+    stamp = int(now.timestamp())
+    user = Obj(
+        id=123456789012345678,
+        name="tester",
+        display_name="Tester",
+        bot=False,
+        roles=[],
+        created_at=now - timedelta(days=1 if not leaving else 900),
+        display_avatar=Obj(url="https://example.org/a.png"),
+    )
+    guild = Obj(id=1, owner_id=99, member_count=25, get_role=lambda _: None)
+    why = "Yasaklandı · Yetkili <@5>\nSebep: Hile"
+    report = member_report(
+        store, guild, user, stamp - 7200, stamp, "Davet", 42, leaving, why if leaving else None
+    )
+    card, row = render(monkeypatch, report)
+    title = "Sunucudan ayrıldı" if leaving else "Sunucuya katıldı"
+    assert card.author.name == f"Tester · {title}" and card.author.icon_url
+    assert card.title is None and not card.thumbnail.url
+    assert card.footer.text.endswith("Üye kaydı")
+    # Günlük özet bu başlıkları sayar.
+    assert row == (title, user.id)
+    fields = {f.name: f for f in card.fields}
+    assert ("Yeni hesap" in card.description) is (not leaving)
+    assert not fields["🔗 Katılım kaynağı"].inline and "🎭 Roller" not in fields
+    if leaving:
+        assert [f.inline for f in card.fields[:6]] == [True] * 6
+        assert not fields["🚪 Çıkış nedeni"].inline and card.color.value == 0xED4245
+    else:
+        assert [f.inline for f in card.fields[:3]] == [True] * 3
+        assert "🛡️ Kaydeden" not in fields
+    store.db.close()
+
+
+def test_nick_card(monkeypatch):
+    user = Obj(id=7, name="tester", display_name="Yeni", display_avatar=Obj(url="https://e.org/a"))
+    card, _ = render(monkeypatch, nick_report(user, None, "Yeni", 7))
+    assert [f.value for f in card.fields[1:]] == ["tester", "Yeni", "Kendisi"]
+    assert "adını değiştirdi" in card.description
+    card, _ = render(monkeypatch, nick_report(user, "Eski", None, 9, "Uygunsuz ad"))
+    assert "<@9>" in card.fields[3].value and "Uygunsuz ad" in card.fields[4].value
+    assert "kaldırıldı" in card.description

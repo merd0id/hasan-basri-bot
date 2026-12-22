@@ -60,7 +60,7 @@ Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komut
 
 Ayrılma kartındaki **Çıkış nedeni** botun kendi atma ve yasak işlemlerinden veya Discord denetim kaydından okunur. Son bir dakikada atma ya da yasak kaydı yoksa *Kendi ayrıldı* yazar. Yetkili ve varsa sebep de gösterilir. Bunun için botun **Denetim Kaydını Görüntüle** izni olmalıdır. İzin yoksa neden *Belirlenemedi* olarak görünür.
 
-Log kartları kısa bilgileri üç sütunda, uzun metinleri tam genişlikte gösterir. Kişiler tek satırda etiket ve kimlik numarasıyla yazılır; profil kartın altındaki **Profil** düğmesiyle açılır. Kaydın zamanı kartın alt satırında Discord'un kendi saatiyle görünür. Üye kartı sırasıyla zaman çizgisini (hesap açılışı, giriş, çıkış), kayıt bilgisini, katılım kaynağını ve rolleri verir.
+Log kartları kısa bilgileri üç sütunda, uzun metinleri tam genişlikte gösterir. Kişiler tek satırda etiket ve kimlik numarasıyla yazılır; profil kartın altındaki **Profil** düğmesiyle açılır. Kaydın zamanı kartın alt satırında Discord'un kendi saatiyle görünür. Üye kartının başlığında üyenin adı ve resmi, altında kişi, zaman, kayıt, davet ve rol bilgileri bulunur. Boş bilgiler katılma kartında gösterilmez.
 
 Silme bildirimleri için `ENABLE_EVENTS=1` gerekmez. Hedef kanal yalnızca yetkililere açık olmalı. Botun kanalı görme, mesaj gönderme ve bağlantı yerleştirme izinleri gerekir.
 
@@ -117,6 +117,7 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 Kurucu `/karşılama` komutunu seçenek vermeden açar veya web panelinden **Yayınlar** bölümüne girer. Önce mesaj türünü seç. **Mesaj ve kanal** bölümünde Etkin seçimini kaldırarak sadece o akışı durdurabilirsin. Eski karşılama kanalı ve mesajı yeni ayar kaydedilene kadar kullanılır. Kayıtsız rolü /kayıtkur üzerinden yönetilir. Yetkili giriş-çıkış kayıtları genel mesajlardan bağımsızdır.
 
 - Karşılama ve veda için ayrı kanallar belirle. Katılım DM’si sunucuya girildiğinde, onay DM’si üyelik kabul edildiğinde gönderilir. Onay mesajında /yardım ve /renk bulunur.
+- **Kanal izinlerini ayarla** düğmesi etkin karşılama kanalını herkese, veda kanalını yalnızca Üye rolüne, moderatöre ve kayıt yetkilisine açar. Üye, kaydı onaylanınca veda kanalını görür. İki mesaj için ayrı kanal gerekir. Log, başvuru ve inceleme kanalları kullanılamaz. Yazma izinleri değişmez. Botun **Kanalları Yönet** ve **Rolleri Yönet** izinleri olmalıdır.
 - Metinde ve kartta `{üye}`, `{isim}`, `{sunucu}`, `{üye_sayısı}`, `{tarih}`, `{hesap_yaşı}`, `{davet_eden}`, `{davet_sayısı}`, `{kurallar}` ve `{kayıt}` kullanılabilir. Davet bilgisi eşleşmediyse bilinmiyor olarak gösterilir. Başvuru bilgileri genel kartlara eklenmez.
 - Discord’da Kart tasarımı ile renk, tema ve başlıkları düzenle. Özel fonu Mesaj ve kanal ekranına yükle. Web önizlemesinde örnek değerler kullanılır. Kaydettikten sonra DM ile dene.
 - Tanıtım için mevcut kanalı seç veya salt okunur bir kanal kur. Önizle ve yayımla. Aynı kanala tekrar yayımlarsan bot önceki mesajını günceller. Kanal değişirse eski mesaj yerinde kalır.
