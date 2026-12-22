@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.8.0
+
+- **RGB teması** · Site görünümü sayfasında yeni palet. Düğmeler, çizgiler, ışıklar ve oyun masaları sürekli renk değiştirir.
+- **Renkler dönsün** · RGB’yi başka bir paletin zeminiyle veya web panelinde de kullanabilirsin. Cihazda hareketi azalt ayarı açıksa renkler sabit kalır.
+
 ## 12.7.0
 
 - **Site görünümü** · Web panelinde yeni sayfa. Tanıtım sitesi için sekiz hazır paletten birini seç veya beş rengi kendin ayarla. Yazı renkleri zeminde okunacak şekilde ayarlanır.

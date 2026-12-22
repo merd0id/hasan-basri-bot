@@ -32,7 +32,7 @@ def test_stylesheet_matches_default_palette():
 @pytest.mark.parametrize("key", site_look.PALETTES)
 def test_palettes_are_readable(key):
     colors = dict(zip(site_look.COLORS, site_look.PALETTES[key][1:], strict=True))
-    assert site_look.check(look(colors=colors))["palette"] == key
+    assert site_look.check(look(colors=colors, rgb=key == "rgb"))["palette"] == key
     assert site_look.contrast(site_look.ink(colors["led"]), colors["led"]) >= 4.5
     for dark in (True, False):
         found = site_look.tones(colors, dark)
@@ -78,6 +78,7 @@ def test_bad_looks_are_refused():
         look(mode="x"),
         look(panelMode=["dark"]),
         look(panel="evet"),
+        look(rgb="evet"),
         look(hide=["body"]),
         look(texts={"title": "x" * 91}),
         look(texts={"title": 5}),
@@ -156,6 +157,33 @@ def test_panel_colors():
         colors = dict(zip(site_look.COLORS, site_look.PALETTES[key][1:], strict=True))
         blue = re.search(r"--blue:(#\w+)", site_look.panel_css(look(panel=True, colors=colors)))[1]
         assert site_look.contrast(blue, "#ffffff") >= 4.5
+
+
+def test_rgb_stays_readable():
+    """Dönen renklerin ara tonlarında da düğme ve yazılar okunur."""
+    row = site_look.RAINBOW
+    colors = dict(zip(site_look.COLORS, site_look.PALETTES["rgb"][1:], strict=True))
+    decks = [site_look.tones(colors, dark)["deck"] for dark in (False, True)]
+    for i, start in enumerate(row):
+        for step in range(10):
+            led = site_look.mix(start, row[(i + 1) % len(row)], step / 10)
+            assert site_look.contrast("#041016", led) >= 4.5
+            assert site_look.contrast(site_look.mix("#000000", led, 0.42), decks[0]) >= 4.5
+            assert site_look.contrast(site_look.mix("#ffffff", led, 0.55), decks[1]) >= 4.5
+            assert site_look.contrast(site_look.mix("#000000", led, 0.45), "#ffffff") >= 4.5
+
+
+def test_rgb_is_optional():
+    assert "@keyframes" not in site_look.site_css(look())
+    on = look(rgb=True)
+    css = site_look.site_css(on)
+    assert "@keyframes rgb" in css and "prefers-reduced-motion:no-preference" in css
+    assert site_look.panel_css(on) == ""
+    assert "@keyframes rgb" in site_look.panel_css({**on, "panel": True})
+    # Önceki sürümün kaydında bu alan yoktur.
+    old = look()
+    del old["rgb"]
+    assert site_look.check(old)["rgb"] is False
 
 
 def test_setup_script_links_site():

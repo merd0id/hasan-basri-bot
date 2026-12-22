@@ -11,6 +11,10 @@
 .lookPalette[aria-pressed=true]{border-color:var(--accent);background:var(--pick)}
 .lookDots{display:flex;height:26px;border-radius:7px;overflow:hidden;border:1px solid var(--edge)}
 .lookDots i{flex:1}
+.lookDots.rgb{background:linear-gradient(90deg,#ff4d4d,#ffd24d,#4dff6a,#4df0ff,#6f8dff,#ff5df0,#ff4d4d) 0/200% 100%;animation:lookSlide 4s linear infinite}
+.lookDots.rgb i{opacity:0}
+@keyframes lookSlide{to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.lookDots.rgb{animation:none}}
 .lookColors{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
 .lookColors .field{display:flex;align-items:center;gap:10px;margin:0;color:var(--text)}
 .lookColors input{width:46px;height:40px;min-height:0;padding:3px;flex:none;cursor:pointer}
