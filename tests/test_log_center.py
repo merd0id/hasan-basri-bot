@@ -289,7 +289,7 @@ def test_single_delete_card(env, monkeypatch, reverse):
         await asyncio.gather(*(events[::-1] if reverse else events))
         target.send.assert_awaited_once()
         card = str(target.send.await_args.kwargs["embed"].to_dict())
-        assert all(s in card for s in ("merhaba", "<@42>", "<@93>", "olası eşleşme", "<#30>"))
+        assert all(s in card for s in ("merhaba", "<@42>", "<@93>", "Silen yetkili", "<#30>"))
 
     asyncio.run(run())
 
@@ -335,8 +335,12 @@ def test_uncached_delete_card(env, monkeypatch, reverse):
         await asyncio.gather(*(events[::-1] if reverse else events))
         target.send.assert_awaited_once()
         card = str(target.send.await_args.kwargs["embed"].to_dict())
-        assert all(s in card for s in ("Önbellekte yok", "<@42>", "<@93>", "olası eşleşme"))
-        assert "Belirlenemedi" not in card
+        assert all(s in card for s in ("Önbellekte yok", "<@42>", "<@93>", "Silen yetkili"))
+        assert "Belirlenemedi" not in card and "olası" not in card
+        embed = target.send.await_args.kwargs["embed"]
+        # Metnin altında üçerli iki sıra. Küçük görsel sütunları daraltmaz.
+        assert [f.inline for f in embed.fields] == [False] + [True] * 6
+        assert not embed.thumbnail.url
 
     asyncio.run(run())
 
