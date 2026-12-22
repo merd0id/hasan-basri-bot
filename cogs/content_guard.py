@@ -11,6 +11,7 @@ from core.ui import confirm, reply
 from database import content_cases as cases
 from database.store import Denied
 from services.content_filter import age_restricted, inspect_message
+from services.delete_actor import mark_own
 
 log = logging.getLogger(__name__)
 
@@ -73,6 +74,7 @@ class ContentGuard:
             # İzlemeden kaldırmaya geçildiğinde aynı mesajın yeni sürümünü de engelle.
             if mode == "kaldır":
                 try:
+                    mark_own(self.bot, message.id)
                     await message.delete()
                 except discord.NotFound:
                     pass
@@ -82,6 +84,7 @@ class ContentGuard:
         status = "İzleme • silinmedi"
         if mode == "kaldır":
             try:
+                mark_own(self.bot, message.id)
                 await message.delete()
                 status = "Kaldırıldı"
             except discord.NotFound:

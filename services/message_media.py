@@ -9,6 +9,7 @@ import discord
 
 from core import log_cache
 from database.store import Denied
+from services.delete_actor import mark_own
 
 LIMIT = 8 * 1024 * 1024
 CAP = 64 * 1024 * 1024
@@ -76,6 +77,7 @@ async def enforce(bot, msg):
     if msg.attachments and not msg.content.strip() and all(media_ext(a) for a in msg.attachments):
         return False
     try:
+        mark_own(bot, msg.id)
         await msg.delete()
     except discord.NotFound:
         pass

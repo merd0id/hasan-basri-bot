@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.8.1"
+version: "12.8.2"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.8.1 · 100 komut · 25 konu
+v12.8.2 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -220,7 +220,7 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 - `/log önbellek:True` için önce Mesajlar hedefini ve mesaj metnini aç. Botun bundan sonra gördüğü izinli üye mesajlarının maskelenmiş metinleri SQLite içinde en fazla 7 gün ve sunucu başına 100.000 sürüm tutulur. Bot ve webhook mesajları diske alınmaz. Sürümler düğmesi en son 20 kaydı kişisel dosya olarak verir. Kapatınca etkin önbellek temizlenir. Önceki yedekler kendi süreleri dolana kadar kayıt içerebilir.
 - `/logara` ile kurucu ve moderatörler son yedi günlük logları üye, yetkili, kanal, kategori, tam kart başlığı ve tarihe göre arar. Metin için kaynak kanal seç. Sonuçlar yalnızca okunabilen güncel log kanallarına bağlantı verir.
 - `/log rapor_saati:9` önceki takvim gününün özetini Türkiye saatiyle 09.00 itibarıyla Bot loguna yollar. -1 ile kapatılır. Rapor ve disk önbelleği başlangıçta kapalıdır.
-- Ceza kartlarındaki işlemlerde komut izinleri yeniden kontrol edilir. Uyarı iptalinde vaka numarasını yaz. Discord tekil silen kişiyi bildirmediğinde ayrı denetim kaydını incele.
+- Ceza kartlarındaki işlemlerde komut izinleri yeniden kontrol edilir. Uyarı iptalinde vaka numarasını yaz. Mesaj silme kartında yetkili kaydı yoksa silen kişi *Büyük olasılıkla kendisi* olarak gösterilir.
 
 **Log metni** kapalı başlar. Özel kanallar, botlar ve webhook’lar dahil önbellekteki tekil silme ve düzenlemelerin tam metni yetkili loguna gider. **NSFW içerik göster** varsayılan olarak kapalıdır ve yalnızca metni kapsar. Kart sınırı aşılırsa tam metin için Dosya Ekle izni gerekir. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
 

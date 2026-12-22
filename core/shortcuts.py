@@ -14,6 +14,7 @@ from core.permissions import policy_allows
 from core.presentation import ICONS, heading
 from core.theme import ACCENT
 from database.store import Denied
+from services.delete_actor import mark_own
 
 KEY = "text_commands"
 COMMANDS = [
@@ -246,6 +247,7 @@ class Launch(discord.ui.View):
         finally:
             self.stop()
             try:
+                mark_own(i.client, i.message.id)
                 await i.message.delete()
             except discord.HTTPException:
                 pass
@@ -320,6 +322,7 @@ async def handle(bot, m):
             and (direct or view is not None)
             and not getattr(m, "attachments", None)
         ):
+            mark_own(bot, m.id)
             await m.delete()
     except discord.HTTPException:
         pass
