@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.4.0
+
+- **Yeni tanıtım sitesi** · Rulet, blackjack, poker, slot, zar, yazı tura ve çark tarayıcıda oynanır. Kurallar ve ödeme oranları Discord’dakiyle aynıdır. 500 deneme coin’i yalnızca tarayıcıda durur, Discord bakiyesini etkilemez.
+- **Deneme sohbeti ve isim rengi** · Ziyaretçi komut yazıp botun örnek kartını görür, 24 renkli paleti kendi adıyla dener.
+- **Güncel ekranlar** · Web panelinin yedi masaüstü ve üç telefon görüntüsü örnek verilerle yenilendi. Görseller WebP oldu, ana sayfa artık 2 MB’lık maskot dosyasını indirmez.
+- **WordPress eklentisi 2.0.0** · `[hasan_basri_oyun oyun="rulet"]` yalnızca oyun salonunu, `[hasan_basri menu="hayir"]` menüsüz sayfayı ekler.
+
 ## 12.3.0
 
 - **İstatistikler sayfası** · Web panelinde ses, mesaj ve kanal liderlerini gün, hafta, ay, yıl veya tüm zamanlar için incele. 29 ölçüt, yoğun saatler, seste birlikte olan üyeler, emojiler ve komutlar var. Üyenin adına basınca hangi kanalda ne kadar kaldığı açılır. Liste CSV olarak iner.

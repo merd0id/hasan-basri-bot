@@ -1,18 +1,41 @@
 <?php
 /**
  * Plugin Name: Hasan Basri Tanıtım
- * Description: Elementor veya WordPress sayfasında [hasan_basri] ile botu tanıtın.
- * Version: 1.3.0
+ * Description: [hasan_basri] ile tanıtım sayfasını, [hasan_basri_oyun] ile yalnızca oyun salonunu ekleyin.
+ * Version: 2.0.0
+ * Requires at least: 5.8
+ * Requires PHP: 7.4
  * Author: merd0id
  * License: MIT
  */
 defined('ABSPATH') || exit;
 
-function hb_bot_landing_shortcode() {
-    wp_enqueue_script('hb-bot-frame', plugins_url('frame.js', __FILE__), array(), '1.3.0', true);
+const HB_BOT_VERSION = '2.0.0';
+
+function hb_bot_frame($title, $args) {
+    wp_enqueue_script('hb-bot-frame', plugins_url('frame.js', __FILE__), array(), HB_BOT_VERSION, true);
+    $args['v'] = HB_BOT_VERSION;
     return sprintf(
-        '<iframe class="hb-bot-frame" title="Hasan Basri komut rehberi" src="%s" style="display:block;width:100%%;height:90vh;border:0"></iframe>',
-        esc_url(plugins_url('site/index.html?v=1.3.0', __FILE__))
+        '<iframe class="hb-bot-frame" title="%s" src="%s" allow="clipboard-write" style="display:block;width:100%%;height:90vh;border:0"></iframe>',
+        esc_attr($title),
+        esc_url(add_query_arg(array_map('rawurlencode', $args), plugins_url('site/index.html', __FILE__)))
     );
 }
+
+// Tema menüsüyle çakışırsa [hasan_basri menu="hayir"] sayfanın kendi menüsünü gizler.
+function hb_bot_landing_shortcode($atts) {
+    $atts = shortcode_atts(array('menu' => 'evet'), $atts, 'hasan_basri');
+    $hide = in_array(strtolower($atts['menu']), array('hayir', 'hayır', '0'), true);
+    return hb_bot_frame('Hasan Basri tanıtım sayfası', $hide ? array('menu' => '0') : array());
+}
 add_shortcode('hasan_basri', 'hb_bot_landing_shortcode');
+
+// Örnek: [hasan_basri_oyun oyun="blackjack"]. Bilinmeyen oyun adı ruleti açar.
+function hb_bot_game_shortcode($atts) {
+    $atts = shortcode_atts(array('oyun' => 'rulet'), $atts, 'hasan_basri_oyun');
+    $games = array('rulet', 'blackjack', 'poker', 'slot', 'zar', 'yazi-tura', 'cark');
+    $game = strtr($atts['oyun'], array('ı' => 'i', 'ç' => 'c', 'Ç' => 'c'));
+    $game = in_array(strtolower($game), $games, true) ? strtolower($game) : 'rulet';
+    return hb_bot_frame('Hasan Basri oyun salonu', array('gorunum' => 'oyun', 'oyun' => $game));
+}
+add_shortcode('hasan_basri_oyun', 'hb_bot_game_shortcode');

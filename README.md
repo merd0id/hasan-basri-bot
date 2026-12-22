@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.3.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.4.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -59,11 +59,11 @@ Metin komutları ilk kurulumda kapalıdır. Mesaj içeriği erişimini ve `ENABL
 
 [WordPress eklentisini indir](https://github.com/merd0id/hasan-basri-bot/raw/refs/heads/main/docs/downloads/hasan-basri-wordpress.zip) · [Kurulum rehberi](docs/web-site.md)
 
-ZIP’i açmadan WordPress’e yükle, etkinleştir ve tam genişlikte bir sayfanın kısa kod bloğuna `[hasan_basri]` ekle. Tanıtım sayfası komut rehberini ve görselleri kendi dosyalarından yükler. Discord girişi botun harici paneline yönlendirir.
+ZIP’i açmadan WordPress’e yükle, etkinleştir ve tam genişlikte bir sayfanın kısa kod bloğuna `[hasan_basri]` ekle. Yalnızca oyun salonu için `[hasan_basri_oyun]` kullan. Sayfa oyunları, komut rehberini ve görselleri kendi dosyalarından yükler. Discord girişi botun harici paneline yönlendirir.
 
 ## Sistemleri keşfet
 
-[Örnek ekranlar](https://hasanbasribot.merd0id.com/#galeri) · [Aranabilir komut kataloğu](https://hasanbasribot.merd0id.com/#kesfet)
+[Oyunları tarayıcıda dene](https://hasanbasribot.merd0id.com/#oyunlar) · [Örnek ekranlar](https://hasanbasribot.merd0id.com/#ekranlar) · [Aranabilir komut kataloğu](https://hasanbasribot.merd0id.com/#kesfet)
 
 | Yazı tura · `/casino oyun:yazı-tura` | Zar · `/casino oyun:zar` |
 | --- | --- |

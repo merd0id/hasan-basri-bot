@@ -7,7 +7,7 @@ domain=hasanbasribot.merd0id.com
 [[ -f "$base/services/site/index.html" && -f "$base/docs/assets/hasan-basri.png" ]] || exit 1
 publish_static() {
     sudo install -d -m755 /srv/hasan-basri/gallery
-    sudo install -m644 "$base"/docs/assets/{dashboard-1366.png,dashboard-390.png,profile-current.gif,basri-coin.png,palette.png,command-panel.png,webhook-security.png} "$base"/services/assets/{coin-Y.gif,die-1.gif} /srv/hasan-basri/gallery/
+    sudo install -o root -g root -m644 "$base"/services/site/gallery/* /srv/hasan-basri/gallery/
     sudo install -d -o root -g root -m 755 /srv/hasan-basri
     sudo install -o root -g root -m644 "$base"/services/site/{index.html,site.css,site.js} /srv/hasan-basri/
     sudo install -o root -g root -m644 "$base/docs/assets/hasan-basri.png" /srv/hasan-basri/mascot.png
