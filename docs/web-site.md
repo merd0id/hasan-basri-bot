@@ -17,6 +17,12 @@ bash /opt/hasan-basri-bot/current/deploy/setup-site.sh
 
 5. Telefonda ana sayfayı aç, sağ üstten Discord ile giriş yap. Yetkilendirmeden sonra panel açılır. Çıkıştan sonra /panel tekrar Discord onayına yönlendirmeli. Farklı hesapla yapılan giriş paneli açmamalı.
 
+## Oyunlar ve görseller
+
+Oyun salonu `services/site/gallery/games.js` içinde çalışır ve `services/games.py` ile aynı kuralları kullanır. `tests/test_site.py` iki tarafı karşılaştırır, bir oranı değiştirirsen ikisini birlikte güncelle. Deneme coin’i ziyaretçinin tarayıcısında durur, siteden bota istek gitmez.
+
+Kart görsellerini `.runtime/bin/python -m tools.render_site` üretir ve numpy ister. `panel-*.webp` ekran görüntüleri örnek verilerle elle alınır. Yeni dosyalar Caddy’nin zaten izin verdiği `/gallery/` altında durur.
+
 ## Erişim ve bakım
 
 Caddy HTTPS'i sonlandırır. Tanıtım sayfası bot durduğunda da /srv/hasan-basri üzerinden çalışır. Panel yalnızca 127.0.0.1:8766 adresinde dinler. Yerel tünel ve tek kullanımlık kod için `/webpanel yerel:True` kullanılabilir. Web oturumları bellektedir. İşlem yapılmazsa 15 dakikada, her durumda 8 saatte veya bot yeniden başladığında sona erer. Panel profil görsellerini yalnızca cdn.discordapp.com adresinden yükler. Oturum çerezi Secure, HttpOnly ve SameSite=Lax kullanır. POST istekleri tam HTTPS origin ile sınırlandırılır. Discord erişim anahtarı kalıcı olarak saklanmaz. OAuth dönüş sorgularını erişim günlüklerine ekleme.
@@ -37,12 +43,20 @@ Aşağıdaki iki yöntemden birini kullan. Mevcut WordPress kurulumunu korumak i
 
 ### WordPress ve Elementor
 
-Eklenti **1.3.0**, Hasan Basri **v10.2.0** tanıtımını içerir. Eski sürüm kuruluysa yeni ZIP’i yükleyip mevcut eklentiyi yüklenenle değiştir. Sayfadaki `[hasan_basri]` kısa kodunu koru. Önbellek kullanıyorsan güncellemeden sonra sayfa önbelleğini temizle.
+Eklenti **2.0.0**, Hasan Basri **v12.4.0** tanıtımını ve yedi oyunu içerir. Eski sürüm kuruluysa yeni ZIP’i yükleyip mevcut eklentiyi yüklenenle değiştir. Sayfadaki `[hasan_basri]` kısa kodunu koru. Önbellek kullanıyorsan güncellemeden sonra sayfa önbelleğini temizle.
 
 1. [Eklenti ZIP dosyasını](downloads/hasan-basri-wordpress.zip) açmadan WordPress yönetiminde Eklentiler → Yeni eklenti ekle → Eklenti yükle ile kur ve etkinleştir.
 2. Sayfalar → Yeni sayfa ile Hasan Basri sayfasını oluştur. Kalıcı bağlantı kısa adını `hasan-basri` yap.
 3. Elementor ile düzenle. Sayfa düzeni olarak Elementor Canvas seç. Tam genişlikte bir kapsayıcı ekle. İç boşlukları ve dış kenar boşluklarını sıfırla.
-4. Shortcode (Kısa kod) bileşenine `[hasan_basri]` yaz. Önizlemede komutları ve SSS bölümünü dene, sonra yayınla.
+4. Shortcode (Kısa kod) bileşenine `[hasan_basri]` yaz. Önizlemede bir oyun ve komut araması dene, sonra yayınla.
+
+   | Kısa kod | Ne ekler? |
+   | --- | --- |
+   | `[hasan_basri]` | Bütün tanıtım sayfası |
+   | `[hasan_basri menu="hayir"]` | Aynı sayfa, kendi üst menüsü olmadan |
+   | `[hasan_basri_oyun]` | Yalnızca oyun salonu, rulet açık |
+   | `[hasan_basri_oyun oyun="blackjack"]` | Seçilen masa. Diğer adlar: `rulet`, `poker`, `slot`, `zar`, `yazi-tura`, `cark` |
+
 5. Eklenti kendi tasarımını iframe içinde gösterir. Elementor sayfa yerleşimini yönetir. İç kartları değiştirmek için services/site kaynaklarını güncelle ve `.runtime/bin/python tools/package_site.py` ile paketleri yeniden oluştur.
 
 ### cPanel ile bağımsız sayfa

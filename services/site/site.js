@@ -2111,86 +2111,183 @@ const guide = [
   ]
 ];
 // catalog:end
-const input=document.querySelector("#lookup"), results=document.querySelector("#results");
+const palette = {"Mercan":"#ff665e","Kehribar":"#ffaf38","Limon":"#f5d94b","Zümrüt":"#25c982","Turkuaz":"#24c9d2","Mavi":"#529bff","Mor":"#ad80fa","Pembe":"#f77cb5","Bordo":"#992442","Yakut":"#ec174b","Şeftali":"#ffab91","Bakır":"#b86e41","Altın":"#ffd700","Adaçayı":"#a9c9a4","Nane":"#74f9c4","Orman":"#18844b","Buz":"#b6e8ff","Okyanus":"#007eae","Lacivert":"#4056a1","Lavanta":"#c7b4ff","Fuşya":"#eb30c0","Gül":"#fb7185","Gümüş":"#acb6c7","İnci":"#fff6ea"};
+const pick=s=>document.querySelector(s);
 const normalize=s=>s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("ı","i").replace(/[^a-z0-9]/g,"");
-const topicFilter=document.querySelector("#topic");
-for(const topic of new Set(guide.map(entry=>entry[1]))){
-  topicFilter.add(new Option(topic,topic));
+function make(tag,text="",cls=""){
+  const node=document.createElement(tag);
+  node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
 }
-const tabs=document.querySelectorAll(".tabs button");
-for(const tab of tabs){
-  tab.addEventListener("click",()=>{
-    for(const button of tabs){
-      button.setAttribute("aria-pressed",String(button===tab));
-      document.getElementById(button.getAttribute("aria-controls")).hidden=button!==tab;
-    }
-  });
-}
-const shortOnly=document.querySelector("#shortOnly");
-function lookup(){
-  const raw=input.value.trim();
-  const text=raw.startsWith("!");
+// !b, !.b ve !bakiye aynı komuta gider.
+function shortcut(raw){
   const token=normalize(raw.replace(/^!\.?/,"").split(/\s+/)[0]);
-  const target=text?Object.keys(aliases).find(n=>normalize(n)===token||aliases[n].some(a=>normalize(a)===token)):null;
-  const q=normalize(target||raw);
-  results.replaceChildren();
-  results.scrollTop=0;
-  const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
-  const matches=guide.filter(([name])=>(!text&&!shortOnly.checked)||Object.hasOwn(aliases,name)).filter(entry=>!target||target===entry[0]).filter(entry=>!topicFilter.value||entry[1]===topicFilter.value).filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
-  matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
-  results.textContent=matches.length?matches.length+" komut bulundu. Kullanım için birini aç.":"Komut bulunamadı. Örneğin renk veya ses yaz.";
-  for(const [name,topic,desc,args,tip,options] of matches){
-    const item=document.createElement("details");
-    for(const [tag,value] of [["summary","/"+name+" · "+topic],["p",desc],["code",("/"+name+" "+args).trim()],["p","💡 "+tip]]){
-      const node=document.createElement(tag);node.textContent=value;item.append(node);
-    }
-    if(Object.hasOwn(aliases,name)){
-      const row=document.createElement("p");
-      row.className="aliases";
-      row.textContent="Varsayılan kısayollar · "+["!"+name,"!."+name,...aliases[name].map(a=>"!"+a)].join("  ·  ");
-      item.append(row);
-    }
-    if(target)item.open=true;
-    for(const [label,hint,values] of options){
-      const field=document.createElement("div");
-      field.className="argument";
-      for(const [tag,text] of [["strong",label],["span",hint],["small",values]]){
-        const part=document.createElement(tag);
-        part.textContent=text;
-        field.append(part);
-      }
-      item.append(field);
-    }
-    results.append(item);
-  }
+  return Object.keys(aliases).find(n=>normalize(n)===token||aliases[n].some(a=>normalize(a)===token));
 }
-shortOnly.addEventListener("change",lookup);
-document.querySelector("#seeShort").addEventListener("click",()=>{
-  shortOnly.checked=true;input.value="";topicFilter.value="";lookup();
-});
-input.addEventListener("input",()=>lookup());
-const allCommands=document.querySelector("#all");
+
+// WordPress kısa kodu menüyü gizleyebilir veya yalnızca oyunları gösterebilir.
+const query=new URLSearchParams(location.search), embedded=window.self!==window.top;
+document.documentElement.classList.toggle("only-games",query.get("gorunum")==="oyun");
+document.documentElement.classList.toggle("no-menu",query.get("menu")==="0");
+
+// ---- Komut rehberi
+const input=pick("#lookup"), results=pick("#results"), topicFilter=pick("#topic"), shortOnly=pick("#shortOnly"), allCommands=pick("#all");
+const FIRST=12;
+let everything=false;
+for(const topic of new Set(guide.map(entry=>entry[1])))topicFilter.add(new Option(topic,topic));
+function entryCard([name,topic,desc,args,tip,options]){
+  const item=make("details"), summary=make("summary"), inside=make("div","","inside");
+  summary.append(make("b","/"+name),make("span",desc),make("small",topic));
+  const usage=make("div","","usage");
+  usage.append(make("code",("/"+name+" "+args).trim()));
+  if(name==="casino"){
+    const link=make("a","Masaları burada dene");
+    link.href="#oyunlar";usage.append(link);
+  }
+  inside.append(usage,make("p",tip));
+  if(Object.hasOwn(aliases,name))inside.append(make("p","Varsayılan kısayollar: "+["!"+name,"!."+name,...aliases[name].map(a=>"!"+a)].join(", ")));
+  if(options.length){
+    const list=make("div","","args");
+    for(const [label,hint,values] of options){
+      const field=make("div");
+      field.append(make("strong",label),make("span",hint),make("small",values));
+      list.append(field);
+    }
+    inside.append(list);
+  }
+  item.append(summary,inside);
+  return item;
+}
+function lookup(){
+  const raw=input.value.trim(), text=raw.startsWith("!"), target=text?shortcut(raw):null;
+  const q=normalize(target||raw);
+  const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
+  const matches=guide.filter(([name])=>(!text&&!shortOnly.checked)||Object.hasOwn(aliases,name))
+    .filter(entry=>!target||target===entry[0])
+    .filter(entry=>!topicFilter.value||entry[1]===topicFilter.value)
+    .filter(entry=>exact(entry[0])||normalize(entry.flat(2).join(" ")).includes(q));
+  matches.sort(([a],[b])=>Number(exact(b))-Number(exact(a)));
+  const shown=everything||q?matches:matches.slice(0,FIRST);
+  results.replaceChildren(...shown.map(entryCard));
+  if(target||(q&&matches.length&&exact(matches[0][0])))results.firstElementChild.open=true;
+  pick("#found").textContent=!matches.length?"Komut bulunamadı. Örneğin renk veya ses yaz.":matches.length+" komut"+(shown.length<matches.length?", ilk "+shown.length+" tanesi görünüyor":"");
+  allCommands.hidden=shown.length===matches.length;
+  allCommands.textContent="Tümünü göster ("+matches.length+")";
+}
+input.addEventListener("input",lookup);
 topicFilter.addEventListener("change",lookup);
-allCommands.textContent="Tümünü göster ("+guide.length+")";
-allCommands.addEventListener("click",()=>{
-  shortOnly.checked=false;
-  input.value="";
-  topicFilter.value="";
-  lookup();
-});
+shortOnly.addEventListener("change",lookup);
+allCommands.addEventListener("click",()=>{everything=true;lookup();});
 lookup();
-for(const link of document.querySelectorAll("[data-command]")){
-  link.addEventListener("click",()=>{
-    topicFilter.value="";
-    shortOnly.checked=false;
-    input.value="/"+link.dataset.command;
-    lookup();
-    if(results.firstElementChild)results.firstElementChild.open=true;
+
+// ---- Örnek sohbet. Kart görselleri tools/render_site.py çıktısıdır.
+const replies={
+  "kullanıcıbilgi":["kart-profil",960,340,"Seviye 7, 12.450 Basri Coin ve 3 rozetli örnek profil kartı"],
+  "profil":["kart-profil",960,340,"Seviye 7, 12.450 Basri Coin ve 3 rozetli örnek profil kartı"],
+  "seviye":["kart-seviye",934,282,"Seviye 14, sunucuda üçüncü sırada"],
+  "sıralama":["kart-siralama",934,510,"Haftanın ses sıralaması, ilk beş üye"],
+  "bakiye":["kart-cuzdan",1000,442,"12.450 Basri Coin, 126 oyun, 79 galibiyet"],
+  "grafik":["kart-grafik",1000,490,"Son yedi günün mesaj grafiği"],
+  "turnuva":["kart-turnuva",726,414,"Sekiz kişilik turnuva eşleşmeleri"],
+  "renk":["kart-renkler",900,760,"24 renkli isim paleti"],
+  "puanbilgi":["kart-terfi",934,282,"12. seviyeye geçen üyenin kartı"],
+};
+const words={
+  "ping":"Buradayım. Discord’da bu komut gerçek gecikmeyi yazar.",
+  "günlük":"Günlük ödülün 50 Basri Coin. 24 saat sonra yeniden alabilirsin.",
+};
+const chatLog=pick("#chatLog"), chatInput=pick("#chatInput"), chatHints=pick("#chatHints");
+const STARTERS=["/kullanıcıbilgi","/bakiye","!top","/turnuva","/grafik","/renk","/casino"];
+function line(bot,...content){
+  const row=make("div","","msg"), body=make("div");
+  if(bot){
+    const face=make("img");
+    face.src="gallery/icon.png";face.alt="";row.append(face);
+  }else row.append(make("span","S","dot"));
+  body.append(make("b",bot?"Hasan Basri":"Sen"));
+  if(bot)body.append(make("span","Bot","tag"));
+  for(const part of content)body.append(part);
+  row.append(body);
+  chatLog.append(row);
+  while(chatLog.children.length>12)chatLog.firstChild.remove();
+}
+function answer(raw){
+  const typed=raw.trim();
+  if(!typed)return;
+  line(false,make("div",typed));
+  const token=normalize(typed.split(/\s+/)[0]);
+  const name=typed.startsWith("!")?shortcut(typed):guide.find(([n])=>normalize(n)===token)?.[0];
+  if(!name)line(true,make("div",typed.startsWith("!")?"Bu kısayolu tanımıyorum. !yardım veya !top dene.":"Bu komutu tanımıyorum. /yardım yazıp hepsine bakabilirsin."));
+  else if(replies[name]){
+    const [file,width,height,alt]=replies[name], image=make("img","","reply");
+    Object.assign(image,{src:"gallery/"+file+".webp",width,height,alt});
+    line(true,image);
+  }else{
+    const [,,desc,args]=guide.find(([n])=>n===name), link=make("a",name==="casino"?"Masaya otur":"Rehberde aç");
+    link.href=name==="casino"?"#oyunlar":"#kesfet";
+    if(name!=="casino")link.addEventListener("click",()=>{topicFilter.value="";shortOnly.checked=false;input.value="/"+name;lookup();});
+    const example=make("div");
+    example.append(make("code",("/"+name+" "+args).trim())," ",link);
+    line(true,make("div",words[name]||desc),example);
+  }
+  chatLog.scrollTop=chatLog.scrollHeight;
+}
+function hints(){
+  const raw=chatInput.value.trim(), q=normalize(raw);
+  const names=!q?STARTERS:raw.startsWith("!")?Object.keys(aliases).filter(n=>normalize(n).startsWith(q)||aliases[n].some(a=>a.startsWith(q))).map(n=>"!"+n):guide.map(([n])=>"/"+n).filter(n=>normalize(n).startsWith(q));
+  chatHints.replaceChildren(...names.slice(0,7).map(name=>{
+    const button=make("button",name);
+    button.type="button";
+    button.addEventListener("click",()=>{answer(name);chatInput.value="";hints();});
+    return button;
+  }));
+}
+pick("#chatForm").addEventListener("submit",e=>{e.preventDefault();answer(chatInput.value);chatInput.value="";hints();});
+chatInput.addEventListener("input",hints);
+hints();answer("/kullanıcıbilgi");answer("!b");
+chatLog.scrollTop=0;
+
+// ---- İsim rengi
+const paintName=pick("#paintName"), paintShow=pick("#paintShow"), swatches=pick("#swatches");
+function paint(name){
+  paintShow.style.color=palette[name];
+  for(const button of swatches.children)button.setAttribute("aria-pressed",String(button.title===name));
+  pick("#paintInfo").textContent=name+", "+palette[name].toUpperCase();
+}
+for(const [name,code] of Object.entries(palette)){
+  const button=make("button");
+  button.type="button";button.title=name;button.setAttribute("aria-label",name);
+  button.style.setProperty("--c",code);
+  button.addEventListener("click",()=>paint(name));
+  swatches.append(button);
+}
+paintName.addEventListener("input",()=>{paintShow.textContent=paintName.value.trim()||"Deniz";});
+paint("Turkuaz");
+
+// ---- Panel ekranları
+const shot=pick("#shot"), shotLink=pick("#shotLink"), viewer=pick("#viewer");
+for(const button of document.querySelectorAll("#shots button")){
+  button.addEventListener("click",()=>{
+    for(const other of button.parentElement.children)other.setAttribute("aria-pressed",String(other===button));
+    shotLink.href=shot.src="gallery/panel-"+button.dataset.shot+".webp";
+    shot.alt="Web paneli, "+button.querySelector("b").textContent;
   });
 }
-const login=new URLSearchParams(location.search).get("login");
+// Uzun iframe içinde pencere ekranın dışında açılırdı. Orada bağlantı yeni sekmeye gider.
+if(!embedded&&viewer.showModal){
+  shotLink.addEventListener("click",e=>{
+    if(e.ctrlKey||e.metaKey||e.shiftKey)return;
+    e.preventDefault();
+    pick("#viewerImage").src=shot.src;pick("#viewerImage").alt=shot.alt;viewer.showModal();
+  });
+  viewer.addEventListener("click",e=>{if(e.target===viewer)viewer.close();});
+  pick("#viewerClose").addEventListener("click",()=>viewer.close());
+}
+
+const login=query.get("login");
 if(login){
-  const notice=document.querySelector("#notice");
+  const notice=pick("#notice");
   notice.textContent=login==="denied"?"Bu panel yalnızca Discord sunucusunun sahibine açık.":"Oturum sona erdi veya giriş tamamlanamadı. Discord ile tekrar giriş yapabilirsin.";
   notice.hidden=false;history.replaceState(null,"","/");
 }
