@@ -5,6 +5,7 @@ from datetime import timedelta
 import discord
 
 from core.errors import error
+from core.screens import MENU, personal
 from core.theme import ACCENT
 from database.rewards import TAG_BONUSES, tag_claims
 from services.ranking import Score, bounds, duration, placement, today
@@ -154,16 +155,25 @@ def pages(i, member, score, medals, coins):
     return result
 
 
+def avatar_card(member):
+    """Avatarı Discord'un sakladığı en büyük boyutta göster. Hareketli avatar GIF kalır."""
+    card = discord.Embed(title=f"🖼️  {member.display_name}", color=ACCENT)
+    return card.set_image(url=member.display_avatar.with_size(4096).url)
+
+
 class ProfileView(discord.ui.View):
     def __init__(self, i, member, card, extra):
         """Sekme seçimini komutu çağıran hesaba bağla."""
         super().__init__(timeout=300)
         self.owner = i.user.id
-        self.add_item(
-            discord.ui.Button(
-                label="Avatarı aç", url=member.display_avatar.with_size(1024).url, row=1
-            )
-        )
+        avatar = discord.ui.Button(label="Avatarı aç", emoji="🖼️", row=1)
+
+        async def show_avatar(interaction):
+            """Avatarı tarayıcı yerine yalnızca tıklayana görünen ayrı bir mesajda aç."""
+            await personal(interaction, embed=avatar_card(member), seconds=MENU)
+
+        avatar.callback = show_avatar
+        self.add_item(avatar)
         self.add_item(discord.ui.Button(label="Discord profili", url=card.url, row=1))
         if not extra:
             return

@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.8.1
+
+- **Avatarı aç** · `/kullanıcıbilgi` kartındaki düğme avatarı tarayıcı yerine Discord içinde, tam boyutta ve yalnızca sana görünen bir mesajda açar. Hareketli avatarlar GIF olarak gelir.
+
 ## 12.8.0
 
 - **RGB teması** · Site görünümü sayfasında yeni palet. Düğmeler, çizgiler, ışıklar ve oyun masaları sürekli renk değiştirir.
