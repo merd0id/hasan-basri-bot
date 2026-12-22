@@ -20,6 +20,7 @@ from core.config import VERSION
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services import site_look
 from services import welcome_center as wc
 from services.insights import insights
 from services.live_panel import owner_reply
@@ -55,6 +56,9 @@ MANAGE = {
     "conversation",
     "entrants",
     "stats",
+    "site",
+    "siteMock",
+    "siteSave",
 }
 # Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
 BODY_LIMITS = {
@@ -63,6 +67,8 @@ BODY_LIMITS = {
     "setupSave": 32768,
     "deskAct": 16384,
     "mock": 32768,
+    "siteMock": 65536,
+    "siteSave": 65536,
 }
 DOMAIN = "hasanbasribot.merd0id.com"
 PUBLIC = "https://" + DOMAIN
@@ -71,7 +77,7 @@ COOKIE = "__Host-hb_session"
 BIND = "__Host-hb_login"
 HEADERS = {
     "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https://cdn.discordapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://cdn.discordapp.com; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -150,6 +156,11 @@ class Dashboard(commands.Cog):
 
     @commands.Cog.listener()
     async def on_ready(self):
+        # Yeni sürümün site dosyaları ve kayıtlı görünüm yayınla birlikte siteye geçer.
+        try:
+            await site_look.publish(self.bot)
+        except OSError as exc:
+            log.warning("Tanıtım sitesi yazılamadı • %s", type(exc).__name__)
         if not self.public_enabled or not self.secret:
             return
         async with self.lock:
@@ -263,9 +274,11 @@ class Dashboard(commands.Cog):
             content = (STATIC / filename).read_text(encoding="utf8")
             # Yönetim ekranları ayrı dosyada durur. Vekil sunucu yalnızca bilinen yolları iletir.
             if filename in ("app.js", "app.css"):
-                for part in ("manage", "stats", "live"):
+                for part in ("manage", "stats", "live", "look"):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")
+            if filename == "app.css":
+                content += self.colors()
             if filename == "index.html":
                 hint = (
                     "Süre dolduğunda Discord ile yeniden giriş yap."
@@ -282,8 +295,30 @@ class Dashboard(commands.Cog):
             app.router.add_get("/auth/callback", self.finish_login, allow_head=False)
         for path in ("/panel" if public else "/", "/app.js", "/app.css"):
             app.router.add_get(path, page)
+
+        async def asset(request):
+            """Site önizlemesinin görsel, yazı tipi ve oyun dosyaları.
+
+            Dış adreste bu yolları Caddy yanıtlar.
+            """
+            names = {path.name: path for path in (site_look.SITE / "gallery").iterdir()}
+            names["site.js"] = site_look.SITE / "site.js"
+            name = request.match_info.get("name", "site.js")
+            if name not in names:
+                raise web.HTTPNotFound()
+            return web.FileResponse(names[name])
+
+        app.router.add_get("/site.js", asset)
+        app.router.add_get("/gallery/{name}", asset)
         app.router.add_post("/api", self.api)
         return app
+
+    def colors(self):
+        """Panelin seçili renkleri. Birden çok sunucu varsa ortak dosya değişmez."""
+        if len(self.bot.allowed) != 1:
+            return ""
+        look = site_look.load(self.bot.store, next(iter(self.bot.allowed)))
+        return "\n" + site_look.panel_css(look)
 
     async def start(self):
         """Yerel HTTP dinleyicisini başlat."""
@@ -492,6 +527,10 @@ class Dashboard(commands.Cog):
                 return web.json_response({"live": live_panel.counts(bot, g)})
             if action == "watch":
                 return web.json_response({"watch": live_status.overview(bot, g)})
+            if action == "site":
+                return web.json_response({"site": site_look.overview(bot, g)})
+            if action == "siteMock":
+                return web.json_response({"mock": site_look.mock(data)})
             if action == "mock":
                 if data.get("kind") == "list":
                     return web.json_response({"gallery": previews.gallery()})
@@ -512,9 +551,12 @@ class Dashboard(commands.Cog):
                 return web.json_response({"conversation": talk})
             if action == "entrants":
                 return web.json_response({"entrants": live_panel.entrants(bot, g, data)})
-            module = {"memberAct": member_panel, "setupSave": setup_panel, "deskAct": live_panel}[
-                action
-            ]
+            module = {
+                "memberAct": member_panel,
+                "setupSave": setup_panel,
+                "deskAct": live_panel,
+                "siteSave": site_look,
+            }[action]
             async with self.lock:
                 # Kilit beklenirken sunucu sahibi değişmiş olabilir.
                 if g.owner_id != actor or g.id not in bot.allowed:
@@ -527,6 +569,8 @@ class Dashboard(commands.Cog):
                 subject = member.display_name if member else subject
             elif action == "setupSave":
                 scope, subject = "Kurulum", setup_panel.GROUPS[data["group"]].title
+            elif action == "siteSave":
+                scope, subject = "Site", ""
             else:
                 scope, subject = "Yönetim", ""
             self.remember(g.id, actor, scope, f"{subject} · {note}".strip(" ·")[:200])

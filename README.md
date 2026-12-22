@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.6.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.7.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -127,6 +127,8 @@ Profil kartı seçilen temayı, avatarı, Basri Coin bakiyesini ve seviye ilerle
 **İstatistikler** sayfasında kimin hangi kanalda ne kadar kaldığını, mesaj ve ses liderlerini, yoğun saatleri ve geçmiş dönemleri incele. Kayıtlar yıl özeti için saklanır, mesaj metni tutulmaz.
 
 **Canlı durum** sayfasında seste kimlerin olduğunu ve üyelerin çevrimiçi durumunu izle. **Önizleme** sayfasında botun gönderdiği mesajları ve kartları kimseye göndermeden gör. Çevrimiçi bilgisi için Presence Intent ve `ENABLE_PRESENCES=1` gerekir, ses kanalları bu izin olmadan da görünür.
+
+**Site görünümü** sayfasında tanıtım sitesinin paletini, yazılarını ve bölümlerini düzenle, sonucu kaydetmeden gör. Site ve panel cihazın açık veya koyu temasını izler. [Site bağlantısı](docs/web-site.md#panelden-renk-ve-yazı-düzenleme) bir kez kurulur.
 
 **Modüller** sayfasında özellikleri kategoriye göre açıp kapatabilir, her modülün ayarlarını ve komutlarını kendi sayfasında görebilirsin. **Sunucu sistemleri** sayfası koruma, uyarı, market, turnuva ve duyuru ayarlarını toplar. Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
 

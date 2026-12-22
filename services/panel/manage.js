@@ -1,6 +1,6 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["watch","previews","roster","applications","tickets","draws","channels","setup","stats"];
+const managePages=["watch","previews","roster","applications","tickets","draws","channels","setup","stats","look"];
 const rosterFilters=[["all","Tümü"],["online","🟢 Aktif"],["offline","⚫ Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
@@ -253,6 +253,7 @@ function manageReady(s){
 function resetManage(){
   resetStats();
   resetLive();
+  resetLook();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";
@@ -300,12 +301,14 @@ function loadPage(id,quiet=false){
   if(id==="roster")return guard(loadRoster());
   if(id==="setup")return guard(loadSetup());
   if(id==="stats")return guard(loadStats());
+  if(id==="look")return guard(loadLook());
   return guard(loadDesk(id,quiet));
 }
 function reloadManage(){
   const page=managePages.find(id=>!el(id).hidden);
   if(!page)return false;
   if(page==="setup")baselines.delete("setupForm");
+  if(page==="look")baselines.delete("lookForm");
   loadPage(page);
   return true;
 }

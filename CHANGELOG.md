@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 12.7.0
+
+- **Site görünümü** · Web panelinde yeni sayfa. Tanıtım sitesi için sekiz hazır paletten birini seç veya beş rengi kendin ayarla. Yazı renkleri zeminde okunacak şekilde ayarlanır.
+- **Site yazıları** · Başlıkları, açıklamaları, düğmeleri, menüyü ve sık sorulan soruları panelden değiştir. İstemediğin bölümü gizle.
+- **Canlı önizleme ve geri alma** · Değişikliği kaydetmeden bilgisayar, telefon, açık ve koyu görünümde gör. Son beş görünüm saklanır.
+- **Açık ve koyu tema** · Tanıtım sitesi ve web paneli cihazın temasını izler. Açık temada zemin beyazdır. İkisini ayrı ayrı hep açık veya hep koyu yapabilirsin.
+- **Güncel site** · Bağlantı kurulduktan sonra site dosyaları her yayında kendiliğinden yenilenir. Bir kez `setup-site.sh --tema` çalıştırılır.
+- **WordPress eklentisi 2.2.0** · Açık ve koyu temayı içerir. Panelden seçilen palet ve yazılar WordPress kopyasına geçmez.
+
 ## 12.6.0
 
 - **Karanlık site teması** · Tanıtım sitesi siyah zemin ve LED çizgilerle yenilendi. Düğmelerin üzerine gelince çevrelerinde ışık döner. Rulet, zar, kartlar ve slot aynı temaya geçti.

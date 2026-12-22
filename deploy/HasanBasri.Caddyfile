@@ -16,6 +16,7 @@ hasanbasribot.merd0id.com {
     handle @site {
         root * /srv/hasan-basri
         header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+        try_files /live{path}/index.html /live{path} {path}
         file_server
     }
     handle {

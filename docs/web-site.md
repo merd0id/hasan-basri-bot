@@ -33,6 +33,18 @@ Tanıtım sayfası değiştiğinde dosyaları güncellemek için aşağıdaki ko
 bash /opt/hasan-basri-bot/current/deploy/setup-site.sh --static
 ~~~
 
+### Panelden renk ve yazı düzenleme
+
+Web panelindeki **Site görünümü** sayfasının siteyi değiştirebilmesi için aşağıdaki komutu bir kez çalıştır. Betik, botun yazabildiği `/srv/hasan-basri/live` klasörünü açar, Caddy yapılandırmasını günceller ve botu yeniden başlatır.
+
+~~~bash
+bash /opt/hasan-basri-bot/current/deploy/setup-site.sh --tema
+~~~
+
+Bundan sonra kaydettiğin görünüm hemen siteye geçer. Yeni sürümün site dosyaları da yayınla birlikte yenilenir, `--static` gerekmez. Bot kapalıyken site son kaydedilen görünümle açılır. Caddy önce `live` klasörüne, orada yoksa `/srv/hasan-basri` içindeki dosyalara bakar.
+
+Bağlantıyı kaldırmak için `/etc/systemd/system/hasan-basri-bot.service.d/site.conf` dosyasını ve `/srv/hasan-basri/live` klasörünü sil, `sudo systemctl daemon-reload` çalıştır ve botu yeniden başlat.
+
 Mevcut bir Caddy kurulumunda yalnızca statik dosyaları kur. deploy/HasanBasri.Caddyfile içindeki alan adı bloğunu kendi yapılandırmana ekle. systemd bot servisine ayrı bir EnvironmentFile ile HB_PUBLIC_PANEL=1 ve DISCORD_OAUTH_SECRET tanımla. Farklı alan adı kullanacaksan cogs/dashboard.py içindeki DOMAIN, Caddy, kurulum betiği ve Discord dönüş adresi birlikte değişmeli.
 
 Dış paneli devreden çıkarmak için sudoedit ile /etc/hasan-basri-bot/public-panel.env içinde HB_PUBLIC_PANEL=0 yap ve botu yeniden başlat. Web sunucusundan panel rotalarını kaldır. Tanıtım sayfası çalışmaya devam eder.
@@ -43,7 +55,7 @@ Aşağıdaki iki yöntemden birini kullan. Mevcut WordPress kurulumunu korumak i
 
 ### WordPress ve Elementor
 
-Eklenti **2.1.0**, Hasan Basri **v12.6.0** tanıtımını ve yedi oyunu içerir. Eski sürüm kuruluysa yeni ZIP’i yükleyip mevcut eklentiyi yüklenenle değiştir. Sayfadaki `[hasan_basri]` kısa kodunu koru. Önbellek kullanıyorsan güncellemeden sonra sayfa önbelleğini temizle.
+Eklenti **2.2.0**, Hasan Basri **v12.7.0** tanıtımını ve yedi oyunu içerir. Eski sürüm kuruluysa yeni ZIP’i yükleyip mevcut eklentiyi yüklenenle değiştir. Sayfadaki `[hasan_basri]` kısa kodunu koru. Önbellek kullanıyorsan güncellemeden sonra sayfa önbelleğini temizle.
 
 1. [Eklenti ZIP dosyasını](downloads/hasan-basri-wordpress.zip) açmadan WordPress yönetiminde Eklentiler → Yeni eklenti ekle → Eklenti yükle ile kur ve etkinleştir.
 2. Sayfalar → Yeni sayfa ile Hasan Basri sayfasını oluştur. Kalıcı bağlantı kısa adını `hasan-basri` yap.

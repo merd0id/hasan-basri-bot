@@ -237,7 +237,7 @@ el("moduleQuery").oninput=el("moduleState").onchange=filterModules;
 
 // Form değerlerini son kayıtla karşılaştır. Fark varsa kaydetme çubuğunu göster.
 const baselines=new Map(),discards=new Map();
-const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm"];
+const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm","lookForm"];
 let saved=null;
 function serialize(form){
  return JSON.stringify([form.dataset.touched||"",...[...form.elements].filter(f=>f.id!=="arrKind"&&f.type!=="button").map(f=>["checkbox","radio"].includes(f.type)?f.checked:f.value)]);
@@ -462,6 +462,7 @@ let records = [], people = [];
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
 const pageHints={
   watch:"Seste ve çevrimiçi olanlar, 10 saniyede bir yenilenir",
+  look:"Tanıtım sitesinin renklerini ve yazılarını düzenle",
   previews:"Botun gönderdiği tüm mesajları ve kartları gör",
   roster:"Üyeleri bul, sicilini incele ve işlem yap",
   applications:"Bekleyen üyelik başvurularını incele ve karara bağla",
