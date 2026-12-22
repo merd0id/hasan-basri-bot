@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.0.2
+
+- **Mesaj kartları** · Silinen ve düzenlenen mesaj kartlarında yazar, kanal, zaman ve kimlik bilgileri üç sütunda yan yana durur.
+
 ## 12.0.1
 
 - **Geri sayım** · `/günlük` ve `/çalış` kalan süreyi saat, dakika ve saniye olarak canlı gösterir. Ödülü alınca da sonraki zaman yazar. `/bakiye` kalan süreyi saat ve dakika olarak gösterir.
@@ -7,7 +11,6 @@
 - **Açıklamalar** · 100 komutun açıklaması denetlendi. Aktif üye sayacı örneği düzeltildi, eksik kalan seçenekler eklendi.
 - `/doğumgünü` bugünü Türkiye saatine göre hesaplar.
 - **Mesaj logu** · Bir yetkili önbellekte olmayan eski bir mesajı sildiğinde iki kart yerine tek kart gelir. Yazar ve silen yetkili bu kartta görünür.
-- **Mesaj kartları** · Silinen ve düzenlenen mesaj kartlarında yazar, kanal, zaman ve kimlik bilgileri üç sütunda yan yana durur.
 
 ## 12.0.0
 
