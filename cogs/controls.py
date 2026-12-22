@@ -23,12 +23,24 @@ def rules_text(mid, tag, days, messages, voice):
     return f"Yeni katılımlar • {mid} • Tag {tag or '—'} • {days} gün • {messages} mesaj • {voice} dakika ses"
 
 
+def merge_rules(store, gid, mid, given):
+    """Yazılan ek şartları kaydet, yazılmayanları koru. Sayıda 0, tagda - şartı kaldırır."""
+    key = f"rules:{mid}"
+    old = json.loads(store.get(gid, key) or "[null, 0, 0, 0]")
+    new = [before if v is None else v for v, before in zip(given, old)]
+    if new[0] == "-":
+        new[0] = None
+    store.put(gid, key, json.dumps(new) if any(new) else None)
+    return new
+
+
 class Controls(commands.Cog):
     @ac.command(
-        name="odapaneli", description="Özel odanda davetleri yönetir ve üye erişimini düzenler."
+        name="odapaneli",
+        description="Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir.",
     )
     async def room(self, i):
-        """Özel odanda davetleri yönetir ve üye erişimini düzenler."""
+        """Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir."""
         room = current_room(i)
         await personal(
             i,
@@ -119,47 +131,6 @@ class Controls(commands.Cog):
         await audit_event(
             i.client, g, "Kayıt kanalları ve roller güncellendi.", "bot", actor_id=i.user.id
         )
-
-    @ac.command(
-        name="çekilişşart",
-        description="Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.",
-    )
-    @ac.describe(
-        kimlik="Çekiliş mesaj kimliği",
-        tag="Kullanıcı adında gereken metin. Kaldırmak için - gir.",
-        gün="Sunucuda geçirilen gün. 0 kaldırır.",
-        mesaj="Puanlı mesaj sayısı. 0 kaldırır.",
-        ses="Puanlı ses dakikası. 0 kaldırır.",
-    )
-    async def rules(
-        self,
-        i,
-        kimlik: str,
-        tag: ac.Range[str, 1, 20] | None = None,
-        gün: ac.Range[int, 0, 3650] | None = None,
-        mesaj: ac.Range[int, 0, 1000000] | None = None,
-        ses: ac.Range[int, 0, 1000000] | None = None,
-    ):
-        """Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler."""
-        access(i)
-        s = module(i, "draw")
-        row = s.db.execute(
-            "SELECT message,channel FROM giveaways WHERE guild=? AND message=? AND deadline>unixepoch() AND result IS NULL",
-            (i.guild_id, kimlik),
-        ).fetchone()
-        if not row or row[1] != i.channel_id:
-            raise Denied("Çekilişin açıldığı kanalda geçerli kimlik kullan.")
-        given = (tag, gün, mesaj, ses)
-        if all(v is None for v in given):
-            raise Denied("Değiştirmek istediğin en az bir şartı yaz.")
-        key = f"rules:{row[0]}"
-        old = json.loads(s.get(i.guild_id, key) or "[null, 0, 0, 0]")
-        # Yazılmayan şart kayıtlı değerini korur.
-        new = [before if v is None else v for v, before in zip(given, old)]
-        if new[0] == "-":
-            new[0] = None
-        s.put(i.guild_id, key, json.dumps(new) if any(new) else None)
-        await i.response.send_message(rules_text(row[0], *new))
 
     @ac.command(
         name="korumaayar",

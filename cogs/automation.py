@@ -18,7 +18,6 @@ from discord.ext import commands, tasks
 from cogs.community import Community
 from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
-from cogs.rooms import save, transfer_room
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
@@ -320,41 +319,6 @@ class Automation(commands.Cog):
             self.bot, g, f"Rol {rol.id} • {işlem} • {done} üye", "role", actor_id=i.user.id
         )
         await reply(i, "Rol yönetimi", f"{done} işlem tamamlandı.")
-
-    @ac.command(
-        name="oda",
-        description="Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.",
-    )
-    @ac.describe(
-        isim="Yeni oda adı", limit="Üst sınır, sıfır sınırsız", devret="Odanın yeni sahibi"
-    )
-    async def room(
-        self,
-        i,
-        isim: ac.Range[str, 1, 70] | None = None,
-        limit: ac.Range[int, 0, 99] | None = None,
-        devret: discord.Member | None = None,
-    ):
-        """Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir."""
-        s = module(i, "room")
-        room = i.user.voice and i.user.voice.channel
-        if not room or s.get(i.guild_id, f"room:{room.id}") != str(i.user.id):
-            raise Denied("Kendi özel odanda olmalısın.")
-        args = {}
-        if isim:
-            args["name"] = isim
-        if limit is not None:
-            args["user_limit"] = limit
-        if devret:
-            await transfer_room(s, room, devret)
-        if args:
-            await room.edit(**args)
-            # /odapaneli gibi sonraki oda için de sakla. Yazılmayan tercih değişmez.
-            keep = {"name": isim, "limit": limit}
-            save(s, i.guild_id, i.user.id, **{k: v for k, v in keep.items() if v is not None})
-        await reply(
-            i, "Özel oda", f"{room.mention} • Sahip <@{s.get(i.guild_id, f'room:{room.id}')}>"
-        )
 
     @ac.command(
         name="tag",

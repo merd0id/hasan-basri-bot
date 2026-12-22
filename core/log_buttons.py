@@ -189,9 +189,8 @@ class Action(
                 return await personal(i, embed=view.card(i), view=view, seconds=180)
             if self.kind == "record":
                 authorize(i, "sicil")
-                authorize(i, "geçmiş")
-                cmd = i.client.tree.get_command("geçmiş")
-                return await cmd.callback(cmd.binding, i, str(self.uid))
+                cmd = i.client.tree.get_command("sicil")
+                return await cmd.callback(cmd.binding, i, member_id=str(self.uid))
             cmd = "notekle"
             if self.kind == "undo":
                 row = i.client.store.db.execute(

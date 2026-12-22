@@ -6,7 +6,7 @@ import re
 import time
 from pathlib import Path
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -80,18 +80,36 @@ def draw(bot):  # noqa: F811
         )
 
 
+def manage(bot, g, i, *args, **kwargs):  # noqa: F811
+    """Çekilişi yönet, kanala giden son metni döndür."""
+    message = Obj(edit=AsyncMock())
+    channel = Obj(get_partial_message=lambda mid: message, send=AsyncMock())
+    with (
+        patch.object(g, "get_channel_or_thread", lambda cid: channel, create=True),
+        patch("cogs.events.access", lambda i, owner=False: (i.guild, None, None)),
+        patch("cogs.events.reply", AsyncMock()),
+    ):
+        cog = bot.get_cog("Events")
+        asyncio.run(cog.manage.callback(cog, i, *args, **kwargs))
+    return channel.send.await_args.args[0] if channel.send.await_args else ""
+
+
 def test_draw_rules_merge(bot, g):  # noqa: F811
     draw(bot)
     i = context(bot, g)
     rules = lambda: json.loads(bot.store.get(1, "rules:777") or "null")
-    call(bot, "Controls", "rules", i, "777", tag="HB", gün=7)
-    call(bot, "Controls", "rules", i, "777", mesaj=50)
+    text = manage(bot, g, i, "düzenle", "777", tag="HB", gün=7)
+    assert "Tag HB" in text and "7 gün" in text
+    manage(bot, g, i, "düzenle", "777", mesaj=50)
     assert rules() == ["HB", 7, 50, 0]
-    call(bot, "Controls", "rules", i, "777", tag="-", gün=0)
+    # Diğer alanları düzenlemek şartlara dokunmaz ve duyuru yapmaz.
+    assert manage(bot, g, i, "düzenle", "777", ödül="Yeni") == ""
+    assert rules() == ["HB", 7, 50, 0]
+    manage(bot, g, i, "düzenle", "777", tag="-", gün=0)
     assert rules() == [None, 0, 50, 0]
     with pytest.raises(Denied):
-        call(bot, "Controls", "rules", i, "777")
-    call(bot, "Controls", "rules", i, "777", mesaj=0)
+        manage(bot, g, i, "bitir", "777", gün=3)
+    manage(bot, g, i, "düzenle", "777", mesaj=0)
     assert rules() is None
 
 
@@ -105,16 +123,25 @@ def test_card_keeps_colors(bot, g):  # noqa: F811
     assert colors() == {"rank": "#FFFFFF"}
 
 
-def test_room_command_saves_preferences(bot, g):  # noqa: F811
-    from cogs.rooms import saved
+def test_room_panel_saves_preferences(bot, g):  # noqa: F811
+    from cogs.rooms import EditRoom, saved
 
     i = context(bot, g)
-    room = Obj(id=33, mention="#oda", edit=AsyncMock())
-    i.user.voice = Obj(channel=room)
-    bot.store.put(1, "room:33", OWNER)
-    call(bot, "Automation", "room", i, isim="Takım", limit=5)
-    call(bot, "Automation", "room", i, limit=0)
-    assert saved(bot.store, 1, OWNER) == {"name": "Takım", "limit": 0}
+    i.response.defer = AsyncMock()
+    room = Obj(id=33, name="Oda", user_limit=0, mention="#oda", edit=AsyncMock())
+
+    async def submit():
+        form = EditRoom(room)
+        form.name._value, form.limit._value = "Takım", "5"
+        with (
+            patch("cogs.rooms.current_room", lambda i: room),
+            patch("cogs.rooms.reply", AsyncMock()),
+        ):
+            await form.on_submit(i)
+
+    asyncio.run(submit())
+    room.edit.assert_awaited_once_with(name="Takım", user_limit=5)
+    assert saved(bot.store, 1, OWNER) == {"name": "Takım", "limit": 5}
 
 
 def test_panel_blank_still_clears(bot, g):  # noqa: F811
@@ -137,7 +164,11 @@ def test_panel_draw_rules_replace(bot, g):  # noqa: F811
     bot.store.put(1, "rules:777", json.dumps(["HB", 7, 50, 0]))
     values = {"tag": "", "days": 0, "messages": 0, "voice": 30}
     data = {"id": "777", "values": values}
-    asyncio.run(live_panel.draw_act(bot, g, OWNER, "rules", data))
+    channel = MagicMock(send=AsyncMock())
+    channel.get_partial_message.return_value.edit = AsyncMock()
+    with patch.object(g, "get_channel_or_thread", lambda cid: channel, create=True):
+        asyncio.run(live_panel.draw_act(bot, g, OWNER, "rules", data))
+    assert "30 dakika" in channel.send.await_args.args[0]
     assert json.loads(bot.store.get(1, "rules:777")) == [None, 0, 0, 30]
 
 

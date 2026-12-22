@@ -26,7 +26,6 @@ COMMANDS = [
     "kullanıcıbilgi",
     "seviye",
     "sıralama",
-    "enler",
     "yılözeti",
     "puanbilgi",
     "grafik",
@@ -56,10 +55,17 @@ DEFAULTS = {
 PREFIXES = ("!", "!.", ".", "?", "!!", "$", "-", "+", "~")
 
 
+def current(cfg):
+    """Kaldırılmış komutlara kalan kısayol ayarlarını yok say."""
+    cfg["disabled"] = [n for n in cfg["disabled"] if n in COMMANDS]
+    cfg["aliases"] = {n: words for n, words in cfg["aliases"].items() if n in COMMANDS}
+    return cfg
+
+
 def settings(store, gid):
     raw = store.get(gid, KEY)
     return (
-        json.loads(raw)
+        current(json.loads(raw))
         if raw
         else {
             "enabled": False,

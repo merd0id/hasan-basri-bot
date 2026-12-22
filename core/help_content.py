@@ -26,21 +26,21 @@ TOPICS = {
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
-    "Moderasyon kayıtları": ["logara", "isimdeğiştir", "geçmiş", "sicil", "notekle", "cezalar"],
+    "Moderasyon kayıtları": ["logara", "isimdeğiştir", "sicil", "notekle", "cezalar"],
     "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
     "Koruma ve acil durum": ["baskın", "filtre", "güvenlik", "korumaayar", "acildurum"],
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
-    "Sıralamalar": ["grafik", "sıralama", "enler", "istatistik", "yılözeti"],
-    "Puan ve ödül ayarları": ["puanayar", "xpayar", "seviyeödül"],
+    "Sıralamalar": ["grafik", "sıralama", "istatistik", "yılözeti"],
+    "Puan ve ödül ayarları": ["xpayar", "seviyeödül"],
     "Roller ve isim rengi": ["otorol", "rolbilgi", "roltanımla", "renk", "rol"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
-    "Ses odaları": ["sesyönet", "odakur", "oda", "odadavet", "odapaneli"],
+    "Ses odaları": ["sesyönet", "odakur", "odapaneli"],
     "Üye sayacı": ["sayaç"],
     "Davetler": ["davetayar", "davetler"],
     "Doğum günleri": ["doğumgünü", "kutlama", "takvim"],
-    "Çekiliş": ["çekiliş", "çekilişşart", "çekilişyönet"],
+    "Çekiliş": ["çekiliş", "çekilişyönet"],
     "Destek kurulumu": ["destekkur", "destekayar"],
-    "Destek talepleri": ["destek", "talep", "destekpuan", "destekraporu"],
+    "Destek talepleri": ["destek", "talep", "destekraporu"],
     "Basri Coin": ["görev", "bakiye", "günlük", "çalış", "transfer", "zenginler"],
     "Tema mağazası": ["market", "satınal", "envanter"],
     "Casino": ["casino"],
@@ -214,13 +214,9 @@ GUIDE = {
         "üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi",
         "Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez.",
     ),
-    "geçmiş": (
-        "üye_kimliği:123456789012345678",
-        "Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan.",
-    ),
     "sicil": (
         "üye:@Deniz",
-        "İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+        "Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     ),
     "notekle": (
         "üye:@Deniz not:İtiraz incelendi",
@@ -272,21 +268,16 @@ GUIDE = {
     ),
     "sıralama": (
         "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
-        "Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
+        "Haftalık XP varsayılandır. ölçüt:Hepsinin liderleri her türün birincisini tek kartta gösterir. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
     ),
-    "enler": ("dönem:Gün tarih:2026-12-18", "Tarih seçmeden günlük liderlere bakabilirsin."),
     "istatistik": (
         "üye:@Deniz dönem:Ay",
         "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
     ),
     "yılözeti": ("yıl:2026", "Başka bir yıl için dört basamaklı yıl gir."),
-    "puanayar": (
-        "kanal:#sohbet etkin:True",
-        "Puan kazanılmasını istemediğin kanallarda False seç.",
-    ),
     "xpayar": (
         "puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!",
-        "Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Boş gönderirsen güncel ayarları görürsün.",
+        "Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Bir kanalda puanı kapatmak için puan_kanalı seçip puan_açık:False yaz. Boş gönderirsen güncel ayarları görürsün.",
     ),
     "seviyeödül": (
         "rol:@Deneyimli ölçüt:seviye eşik:10",
@@ -312,14 +303,9 @@ GUIDE = {
     ),
     "taglılar": ("sayfa:1", "Diğer üyeler için sayfa numarasını artır."),
     "odakur": ("kategori:Oyun Odaları", "Kurulan giriş kanalına katılarak özel odanı oluştur."),
-    "oda": (
-        "isim:Takım odası limit:5",
-        "Ad ve kişi sınırı sonraki odanda da kullanılır. Sahipliği aktarırken devret alanından yeni sahibini seç.",
-    ),
-    "odadavet": ("üye:@Deniz", "Hedef üyenin kayıt onayını kontrol et."),
     "odapaneli": (
         "",
-        "Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.",
+        "Adı, kişi sınırını, davetleri ve oda sahibini buradan değiştir. Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.",
     ),
     "sayaç": (
         "kanal:Aktif Üye tür:aktif-toplam",
@@ -350,14 +336,11 @@ GUIDE = {
         "ödül:Oyun kodu dakika:60 kazanan:2 limit:0",
         "Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.",
     ),
-    "çekilişşart": (
-        "kimlik:123456789012345678 tag:HB gün:7",
-        "Çekilişin açıldığı kanalda gerçek kimliği gir. Yazmadığın şartlar korunur. Sayıyı kaldırmak için 0, tag için - gir. Yeni şartlar sonraki katılımları etkiler.",
-    ),
     "çekilişyönet": (
         "işlem:katılanlar kimlik:123456789012345678",
         (
-            "Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar "
+            "Kimliği bulmak için işlem:liste seç. işlem:düzenle ile tag, gün, mesaj ve ses şartı eklenir. Yazmadığın "
+            "şart korunur, sayıda 0 ve tagda - kaldırır. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar "
             "dışarıda kalır."
         ),
     ),
@@ -374,15 +357,11 @@ GUIDE = {
     ),
     "destek": (
         "konu:Teknik destek",
-        "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.",
+        "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön. puan:5 son kapanan talebini puanlar. Her talep bir kez puanlanır.",
     ),
     "talep": (
         "işlem:kapat",
         "Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
-    ),
-    "destekpuan": (
-        "puan:5",
-        "Talep kapanınca gelen özel mesajdaki yıldızları da kullanabilirsin. Her talep bir kez puanlanır.",
     ),
     "destekraporu": (
         "",

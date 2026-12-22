@@ -242,7 +242,7 @@ class RoomControls(View):
     async def invite(self, i, select):
         """Seçilen üyeye oda erişimi ver."""
         guard = i.client.get_cog("Guard")
-        await guard.invite.callback(guard, i, select.values[0])
+        await guard.invite(i, select.values[0])
 
     @discord.ui.select(
         cls=discord.ui.UserSelect, placeholder="Sahipliği devret", custom_id="hb:room:give", row=2

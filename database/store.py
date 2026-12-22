@@ -1,13 +1,48 @@
 """Sunucu ayarları ve moderasyon vakaları için SQLite erişimi."""
 
+import json
 import sqlite3
 import time
 
 from database import logbook, stats
 
+# 12.9.0'da kaldırılan komutlar ve işlevlerini devralanlar.
+MERGED = {
+    "geçmiş": "sicil",
+    "oda": "odapaneli",
+    "odadavet": "odapaneli",
+    "enler": "sıralama",
+    "çekilişşart": "çekilişyönet",
+    "puanayar": "xpayar",
+    "destekpuan": "destek",
+}
+
 
 class Denied(Exception):
     pass
+
+
+def move_policies(db):
+    """Kaldırılan komutun rol ve kanal sınırını devralan komuta taşı.
+
+    Devralan komutun kendi seçimi korunur, yalnızca boş alanı eski sınırla dolar.
+    """
+    with db:
+        for old, new in MERGED.items():
+            rows = db.execute(
+                "SELECT guild,value FROM preferences WHERE key=?", ("policy:" + old,)
+            ).fetchall()
+            for guild, value in rows:
+                kept = db.execute(
+                    "SELECT value FROM preferences WHERE guild=? AND key=?",
+                    (guild, "policy:" + new),
+                ).fetchone()
+                pairs = zip(json.loads(kept[0]) if kept else (0, 0), json.loads(value))
+                db.execute(
+                    "INSERT OR REPLACE INTO preferences VALUES(?,?,?)",
+                    (guild, "policy:" + new, json.dumps([a or b for a, b in pairs])),
+                )
+            db.execute("DELETE FROM preferences WHERE key=?", ("policy:" + old,))
 
 
 class Store:
@@ -34,6 +69,7 @@ class Store:
 
         # Biriktiriciler preferences, ledger ve hb_rounds tablolarını okur. En son kurulur.
         stats.install(self.db)
+        move_policies(self.db)
 
         # Sınırları uygulamadan önce eski vakaları güncel işlem adlarına dönüştür.
         if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:

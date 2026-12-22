@@ -42,6 +42,7 @@ from services.social_cards import leaderboard_card, rank_card
 
 periods = [ac.Choice(name=name, value=key) for key, name in PERIODS.items()]
 metrics = [ac.Choice(name=name, value=key) for key, name in METRICS.items()]
+metrics.append(ac.Choice(name="Hepsinin liderleri", value="all"))
 
 
 def anchor_date(value):
@@ -123,6 +124,24 @@ def board_page(leaders, metric, page):
         )
         or "Bu dönem için kayıt yok."
     )
+
+
+def winners(scores, period, anchor):
+    """Her ölçütün liderlerini tek metinde topla. Eşit puanlar aynı sırayı paylaşır."""
+    if not scores:
+        return "Bu dönemde henüz kayıt yok."
+    lines = [period_label(period, anchor)]
+    for key, label in METRICS.items():
+        if key == "days" and period == "day":
+            continue
+        peak = max((getattr(s, key) for s in scores), default=0)
+        if peak:
+            tied = [s for s in scores if getattr(s, key) == peak]
+            users = " · ".join(f"<@{s.user}>" for s in tied[:5])
+            if len(tied) > 5:
+                users += f" ve {len(tied) - 5} kişi"
+            lines.append(f"**{label}**  /  {readable(tied[0], key)}\n{users}")
+    return "\n\n".join(lines)
 
 
 class Leaderboard(discord.ui.View):
@@ -460,6 +479,10 @@ class Ranks(commands.Cog):
         anchor = anchor_date(reference)
         self.refresh(interaction.guild)
         scores = self.data.scores(guild, period, anchor)
+        if metric == "all":
+            return await reply(
+                interaction, f"Enler  /  {PERIODS[period]}", winners(scores, period, anchor)
+            )
         view = Leaderboard(interaction, scores, period, metric, anchor)
         kwargs = {"view": view} if view.pages > 1 else {}
         if not view.pictured(interaction):
@@ -474,35 +497,6 @@ class Ranks(commands.Cog):
             **kwargs,
             mode="followup",
             seconds=INFO,
-        )
-
-    @ac.command(
-        name="enler", description="Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir."
-    )
-    @ac.rename(period="dönem", reference="tarih")
-    @ac.describe(period="Takvim dönemi", reference="Geçmiş bir dönem için YYYY-AA-GG")
-    @ac.choices(period=periods)
-    async def winners(self, interaction, period: str = "day", reference: str | None = None):
-        """Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir."""
-        guild = scope(interaction)
-        anchor = anchor_date(reference)
-        self.refresh(interaction.guild)
-        scores = self.data.scores(guild, period, anchor)
-        lines = [period_label(period, anchor)]
-        for key, label in METRICS.items():
-            if key == "days" and period == "day":
-                continue
-            peak = max((getattr(s, key) for s in scores), default=0)
-            if peak:
-                tied = [s for s in scores if getattr(s, key) == peak]
-                users = " · ".join(f"<@{s.user}>" for s in tied[:5])
-                if len(tied) > 5:
-                    users += f" ve {len(tied) - 5} kişi"
-                lines.append(f"**{label}**  /  {readable(tied[0], key)}\n{users}")
-        await reply(
-            interaction,
-            f"Enler  /  {PERIODS[period]}",
-            "\n\n".join(lines) if scores else "Bu dönemde henüz kayıt yok.",
         )
 
     @ac.command(
@@ -528,25 +522,8 @@ class Ranks(commands.Cog):
         await self.send_recap(interaction, member, score, rank, pages[0], year, days, Recap(pages))
 
     @ac.command(
-        name="puanayar",
-        description="Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır.",
-    )
-    @ac.rename(channel="kanal", enabled="etkin")
-    @ac.describe(channel="Puanlama yapılacak kanal", enabled="Kapalıyken yeni XP verilmez.")
-    async def settings(
-        self, interaction, channel: discord.TextChannel | discord.VoiceChannel, enabled: bool
-    ):
-        """Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır."""
-        guild, _, _ = access(interaction, True)
-        self.bot.store.put(guild.id, f"rank_off:{channel.id}", None if enabled else "1")
-        self.refresh(guild)
-        await reply(
-            interaction, "Puan ayarı", f"{channel.mention} • {'Açık' if enabled else 'Kapalı'}"
-        )
-
-    @ac.command(
         name="xpayar",
-        description="Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.",
+        description="Mesaj XP’sini, muaf rolü, seviye duyurusunu ve puan kanallarını ayarlar.",
     )
     @ac.describe(
         puan="Mesaj başına XP",
@@ -554,6 +531,8 @@ class Ranks(commands.Cog):
         kanal="Seviye duyuru kanalı",
         mesaj="Şablon içinde {üye} ve {seviye} kullan",
         kaldır="Muaf rolü veya duyuru kanalını ayardan çıkar",
+        puan_kanalı="Puan kazanımı açılacak veya kapatılacak kanal",
+        puan_açık="Seçtiğin kanalda puan kazanılsın mı?",
     )
     async def xpconfig(
         self,
@@ -563,9 +542,16 @@ class Ranks(commands.Cog):
         kanal: discord.TextChannel | None = None,
         mesaj: ac.Range[str, 1, 300] | None = None,
         kaldır: Literal["muaf", "kanal"] | None = None,
+        puan_kanalı: discord.TextChannel | discord.VoiceChannel | None = None,
+        puan_açık: bool | None = None,
     ):
-        """Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar."""
+        """Mesaj XP’sini, muaf rolü, seviye duyurusunu ve puan kanallarını ayarlar."""
         access(i, True)
+        if (puan_kanalı is None) != (puan_açık is None):
+            raise Denied("puan_kanalı ve puan_açık alanlarını birlikte doldur.")
+        if puan_kanalı:
+            self.bot.store.put(i.guild_id, f"rank_off:{puan_kanalı.id}", None if puan_açık else "1")
+            self.refresh(i.guild)
         for key, value in [
             ("message_xp", puan),
             ("xp_exempt", muaf.id if muaf else None),
@@ -584,12 +570,22 @@ class Ranks(commands.Cog):
             return self.bot.store.get(i.guild_id, key)
 
         role, channel = saved("xp_exempt"), saved("level_channel")
+        closed = [
+            f"<#{key[9:]}>"
+            for (key,) in self.bot.store.db.execute(
+                "SELECT key FROM preferences WHERE guild=? AND key GLOB 'rank_off:*' ORDER BY key",
+                (i.guild_id,),
+            )
+        ]
         await reply(
             i,
             "XP ayarları",
             f"Yeni mesajlar • **{saved('message_xp') or 10} XP**\n"
             f"Muaf rol • {f'<@&{role}>' if role else 'Yok'}\n"
-            f"Seviye duyurusu • {f'<#{channel}>' if channel else 'Kapalı'}\n\n"
+            f"Seviye duyurusu • {f'<#{channel}>' if channel else 'Kapalı'}\n"
+            f"Puansız kanallar • {' '.join(closed[:20]) or 'Yok'}"
+            + (f" ve {len(closed) - 20} kanal" if len(closed) > 20 else "")
+            + "\n\n"
             "Yazmadığın ayarlar ve önceki puanlar korunur.",
         )
 

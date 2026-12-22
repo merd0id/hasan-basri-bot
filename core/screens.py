@@ -18,7 +18,7 @@ INFO_COMMANDS = {
     "ping",
     "webpanel",
     "sunucubilgi",
-    "enler",
+    "sıralama",
     "puanbilgi",
     "zenginler",
     "kayıtraporu",

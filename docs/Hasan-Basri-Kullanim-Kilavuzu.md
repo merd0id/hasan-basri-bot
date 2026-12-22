@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.8.5"
+version: "12.9.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.8.5 · 100 komut · 25 konu
+v12.9.0 · 93 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -317,14 +317,10 @@ Onaylı üye “Özel oda oluştur” kanalına girdiğinde kendi odasına taş�
 ### Arkadaşlarını davet et
 
 ~~~text
-/oda isim:Takım odası limit:5
+/odapaneli
 ~~~
 
-~~~text
-/odadavet üye:@Deniz
-~~~
-
-0 sınırı kaldırır. Açık mod onaylı üyelere erişim verir. Davet kilidi yeni davetleri durdurur. Çıkar işlemi açık odaya dönüşü engellemez. Bunun için oda yasağını kullan. Yasak listesini panelden görebilirsin.
+İsim ve limit düğmesiyle adı ve kişi sınırını değiştir, 0 sınırı kaldırır. Davet et menüsünden arkadaşını seç. Açık mod onaylı üyelere erişim verir. Davet kilidi yeni davetleri durdurur. Çıkar işlemi açık odaya dönüşü engellemez. Bunun için oda yasağını kullan. Yasak listesini panelden görebilirsin.
 
 ### Odadan ayrıl
 
@@ -798,25 +794,15 @@ Alanlar · `üye* · isim* · sebep*`
 
 Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izni gerekir.
 
-#### /geçmiş
-
-**Moderatör veya kurucu** · Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir.
-
-`/geçmiş üye_kimliği:123456789012345678`
-
-Alanlar · `üye_kimliği`
-
-Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan.
-
 #### /sicil
 
-**Moderatör veya kurucu** · Üye için son sekiz işlem ve gerekçelerini gösterir.
+**Moderatör veya kurucu** · Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.
 
 `/sicil üye:@Deniz`
 
-Alanlar · `üye* · vaka · karar`
+Alanlar · `üye · vaka · karar · üye_kimliği`
 
-İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
+Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
 
 #### /notekle
 
@@ -984,17 +970,7 @@ Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün hen
 
 Alanlar · `dönem · ölçüt · tarih`
 
-Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.
-
-#### /enler
-
-**Üye** · Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir.
-
-`/enler dönem:Gün tarih:2026-12-18`
-
-Alanlar · `dönem · tarih`
-
-Tarih seçmeden günlük liderlere bakabilirsin.
+Haftalık XP varsayılandır. ölçüt:Hepsinin liderleri her türün birincisini tek kartta gösterir. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.
 
 #### /istatistik
 
@@ -1018,25 +994,15 @@ Başka bir yıl için dört basamaklı yıl gir.
 
 ### Puan ve ödül ayarları
 
-#### /puanayar
-
-**Sunucu sahibi** · Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır.
-
-`/puanayar kanal:#sohbet etkin:True`
-
-Alanlar · `kanal* · etkin*`
-
-Puan kazanılmasını istemediğin kanallarda False seç.
-
 #### /xpayar
 
-**Sunucu sahibi** · Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.
+**Sunucu sahibi** · Mesaj XP’sini, muaf rolü, seviye duyurusunu ve puan kanallarını ayarlar.
 
 `/xpayar puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!`
 
-Alanlar · `puan · muaf · kanal · mesaj · kaldır`
+Alanlar · `puan · muaf · kanal · mesaj · kaldır · puan_kanalı · puan_açık`
 
-Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Boş gönderirsen güncel ayarları görürsün.
+Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Bir kanalda puanı kapatmak için puan_kanalı seçip puan_açık:False yaz. Boş gönderirsen güncel ayarları görürsün.
 
 #### /seviyeödül
 
@@ -1152,33 +1118,13 @@ Alanlar · `kategori*`
 
 Kurulan giriş kanalına katılarak özel odanı oluştur.
 
-#### /oda
-
-**Oda sahibi** · Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.
-
-`/oda isim:Takım odası limit:5`
-
-Alanlar · `isim · limit · devret`
-
-Ad ve kişi sınırı sonraki odanda da kullanılır. Sahipliği aktarırken devret alanından yeni sahibini seç.
-
-#### /odadavet
-
-**Oda sahibi** · Kendi özel ses odana onaylı bir üyeyi davet eder.
-
-`/odadavet üye:@Deniz`
-
-Alanlar · `üye*`
-
-Hedef üyenin kayıt onayını kontrol et.
-
 #### /odapaneli
 
-**Oda sahibi** · Özel odanda davetleri yönetir ve üye erişimini düzenler.
+**Oda sahibi** · Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir.
 
 `/odapaneli`
 
-Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.
+Adı, kişi sınırını, davetleri ve oda sahibini buradan değiştir. Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.
 
 ### Üye sayacı
 
@@ -1256,25 +1202,15 @@ Alanlar · `ödül* · dakika* · kazanan · limit · rol · xp`
 
 Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.
 
-#### /çekilişşart
-
-**Moderatör veya kurucu** · Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.
-
-`/çekilişşart kimlik:123456789012345678 tag:HB gün:7`
-
-Alanlar · `kimlik* · tag · gün · mesaj · ses`
-
-Çekilişin açıldığı kanalda gerçek kimliği gir. Yazmadığın şartlar korunur. Sayıyı kaldırmak için 0, tag için - gir. Yeni şartlar sonraki katılımları etkiler.
-
 #### /çekilişyönet
 
 **Moderatör veya kurucu** · Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir.
 
 `/çekilişyönet işlem:katılanlar kimlik:123456789012345678`
 
-Alanlar · `işlem* · kimlik · sayfa · dakika · ödül · xp · şart · kaldır`
+Alanlar · `işlem* · kimlik · sayfa · dakika · ödül · xp · şart · kaldır · tag · gün · mesaj · ses`
 
-Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.
+Kimliği bulmak için işlem:liste seç. işlem:düzenle ile tag, gün, mesaj ve ses şartı eklenir. Yazmadığın şart korunur, sayıda 0 ve tagda - kaldırır. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.
 
 ### Destek kurulumu
 
@@ -1302,13 +1238,13 @@ Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için
 
 #### /destek
 
-**Üye** · Özel bir destek talebi açar. Süre sonunda kanal silinir.
+**Üye** · Özel destek talebi açar veya son kapanan talebini puanlar.
 
 `/destek konu:Teknik destek`
 
-Alanlar · `konu* · yeniden`
+Alanlar · `konu · yeniden · puan`
 
-Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.
+Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön. puan:5 son kapanan talebini puanlar. Her talep bir kez puanlanır.
 
 #### /talep
 
@@ -1319,16 +1255,6 @@ Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.
 Alanlar · `işlem* · üye · kategori · not_metni`
 
 Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.
-
-#### /destekpuan
-
-**Üye** · Son 30 gündeki son kapalı talebine bir kez puan ver.
-
-`/destekpuan puan:5`
-
-Alanlar · `puan*`
-
-Talep kapanınca gelen özel mesajdaki yıldızları da kullanabilirsin. Her talep bir kez puanlanır.
 
 #### /destekraporu
 

@@ -114,34 +114,6 @@ class Moderation(commands.Cog):
         """Üyeyi mesajlarını silmeden yasaklar."""
         await perform(interaction, member, "ban", reason)
 
-    @ac.command(
-        name="geçmiş",
-        description="Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir.",
-    )
-    @ac.rename(member_id="üye_kimliği")
-    @ac.describe(member_id="Geçmişi gösterilecek kişinin Discord kullanıcı kimliği")
-    async def history(self, interaction: discord.Interaction, member_id: str | None = None):
-        """Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir."""
-        guild, _, _ = access(interaction)
-        if member_id and (
-            not member_id.isdecimal() or len(member_id) > 19 or int(member_id) >= 2**63
-        ):
-            raise Denied("Geçerli bir kullanıcı kimliği gir.")
-        rows = interaction.client.store.history(guild.id, int(member_id) if member_id else None)
-        lines = [
-            f"#{case_id} <t:{int(created)}:R> {ACTION_LABELS.get(action, 'Bilinmeyen işlem')} • "
-            f"{STATUS_LABELS.get(status, 'Sonuç belirsiz')} • <@{actor}> → <@{target}>\n"
-            + discord.utils.escape_markdown(reason[:65])
-            for case_id, actor, target, action, reason, created, status in rows
-        ]
-        appeals = interaction.client.store.db.execute(
-            """SELECT id FROM cases JOIN content_reviews ON cases.id=case_id WHERE guild=? AND (? IS NULL OR target=?) AND appealed=1 ORDER BY id DESC LIMIT 10""",
-            (guild.id, member_id, member_id),
-        ).fetchall()
-        if appeals:
-            lines.insert(0, "Bekleyen itirazlar • " + ", ".join(f"#{n}" for (n,) in appeals))
-        await reply(interaction, "İşlem geçmişi", "\n\n".join(lines) or "Kayıt yok.")
-
     @ac.command(name="susturmakaldır", description="Üyenin iletişim kısıtlamasını kaldırır.")
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Kısıtlaması kaldırılacak üye", reason="İşlemin gerekçesi")
@@ -202,21 +174,52 @@ class Moderation(commands.Cog):
         )
         await reply(interaction, "Uyarı iptal edildi", f"#{case}")
 
-    @ac.command(name="sicil", description="Üye için son sekiz işlem ve gerekçelerini gösterir.")
-    @ac.rename(member="üye")
-    @ac.describe(member="İşlemleri görüntülenecek üye")
+    @ac.command(
+        name="sicil",
+        description="Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.",
+    )
+    @ac.rename(member="üye", member_id="üye_kimliği")
+    @ac.describe(
+        member="İşlemleri görüntülenecek üye. Boş bırakırsan sunucunun son işlemleri gelir.",
+        member_id="Sunucudan ayrılan kişinin Discord kullanıcı kimliği",
+    )
     @ac.describe(vaka="İçerik incelemesi numarası", karar="Sicil kararı, ayrıca ceza uygulamaz")
     async def record(
         self,
         interaction,
-        member: discord.Member,
+        member: discord.Member | None = None,
         vaka: ac.Range[int, 1] | None = None,
         karar: Literal["doğrula", "iptal", "itirazı-reddet"] | None = None,
+        member_id: str | None = None,
     ):
-        """Üye için son sekiz işlem ve gerekçelerini gösterir."""
+        """Üyenin, ayrılan birinin veya bütün sunucunun son sekiz işlemini gösterir."""
+        guild, _, _ = access(interaction)
+        if member and member_id:
+            raise Denied("Üye veya üye_kimliği alanlarından yalnızca birini doldur.")
         if vaka or karar:
+            if not member:
+                raise Denied("İçerik incelemesi için üyeyi de seç.")
             return await review(interaction, member, vaka, karar)
-        await self.history.callback(self, interaction, str(member.id))
+        if member:
+            member_id = str(member.id)
+        if member_id and (
+            not member_id.isdecimal() or len(member_id) > 19 or int(member_id) >= 2**63
+        ):
+            raise Denied("Geçerli bir kullanıcı kimliği gir.")
+        rows = interaction.client.store.history(guild.id, int(member_id) if member_id else None)
+        lines = [
+            f"#{case_id} <t:{int(created)}:R> {ACTION_LABELS.get(action, 'Bilinmeyen işlem')} • "
+            f"{STATUS_LABELS.get(status, 'Sonuç belirsiz')} • <@{actor}> → <@{target}>\n"
+            + discord.utils.escape_markdown(reason[:65])
+            for case_id, actor, target, action, reason, created, status in rows
+        ]
+        appeals = interaction.client.store.db.execute(
+            """SELECT id FROM cases JOIN content_reviews ON cases.id=case_id WHERE guild=? AND (? IS NULL OR target=?) AND appealed=1 ORDER BY id DESC LIMIT 10""",
+            (guild.id, member_id, member_id),
+        ).fetchall()
+        if appeals:
+            lines.insert(0, "Bekleyen itirazlar • " + ", ".join(f"#{n}" for (n,) in appeals))
+        await reply(interaction, "İşlem geçmişi", "\n\n".join(lines) or "Kayıt yok.")
 
     @ac.command(
         name="cezalar",

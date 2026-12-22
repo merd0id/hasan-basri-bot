@@ -124,7 +124,7 @@ def test_help(context):
             return {n for ns in visible_topics(context).values() for n in ns}
 
         assert "kayıtlar" in visible()
-        assert not visible().intersection({"rol", "renk", "oda", "talep", "uyar", "kurulum"})
+        assert not visible().intersection({"rol", "renk", "odapaneli", "talep", "uyar", "kurulum"})
         store.db.execute("INSERT INTO tickets(guild,channel,user) VALUES(1,12,11)")
         assert "talep" in visible()
         context.user.get_role = lambda role: role == 5

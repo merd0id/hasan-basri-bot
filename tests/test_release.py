@@ -133,11 +133,13 @@ def test_ticket_rating(store):
             response=Obj(is_done=lambda: False, send_message=AsyncMock()),
         )
         cog = bot.get_cog("Events")
+        with pytest.raises(Denied):
+            await cog.support.callback(cog, i, "Öneri", puan=5)
         with store.db:
             store.db.execute("INSERT INTO support_history VALUES(1,7,9,3,'test',unixepoch(),NULL)")
-        await cog.rate.callback(cog, i, 5)
+        await cog.support.callback(cog, i, puan=5)
         with pytest.raises(Denied):
-            await cog.rate.callback(cog, i, 1)
+            await cog.support.callback(cog, i, puan=1)
         assert store.db.execute("SELECT rating FROM support_history").fetchone() == (5,)
 
     asyncio.run(run())
