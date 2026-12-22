@@ -40,8 +40,11 @@ PALETTES = {
     "okyanus": ("Okyanus", "#4d9bff", "#27e0c5", "#7dffb0", "#060c18", "#ffffff"),
     "kiraz": ("Kiraz çiçeği", "#ff7eb6", "#8f7bff", "#6ff0c0", "#150a12", "#fffafc"),
     "kahve": ("Türk kahvesi", "#e8b073", "#d8604a", "#a8d86e", "#120c08", "#fffdf9"),
+    "rgb": ("RGB", "#ff4d4d", "#4df0ff", "#57ff9a", "#08080c", "#ffffff"),
     "sade": ("Siyah beyaz", "#e8ecf4", "#8d97ab", "#57d98f", "#0a0b0d", "#ffffff"),
 }
+# RGB açıkken ana renk bu sırayla döner, karşı renk yarım tur geriden gelir.
+RAINBOW = ("#ff4d4d", "#ffd24d", "#4dff6a", "#4df0ff", "#6f8dff", "#ff5df0")
 # Bölüm, yazılar: anahtar, etiket, en fazla karakter, çok satırlı
 TEXTS = (
     (
@@ -191,12 +194,45 @@ def pairs(dark, bright):
     return "".join(f"--{k}:light-dark({bright[k]},{dark[k]});" for k in dark)
 
 
+def rgb_css(rules):
+    """Ana ve karşı rengi döndür.
+
+    Her renk geçişi 10 adımdır. Saniyede beş boyama, eski telefonları da yormaz.
+    Hareketi azalt ayarı açık olan cihazda renkler sabit kalır.
+    """
+    count = len(RAINBOW)
+    frames = "".join(
+        f"{round(100 * i / count, 2)}%{{--led:{RAINBOW[i % count]};"
+        f"--hot:{RAINBOW[(i + count // 2) % count]}}}"
+        for i in range(count + 1)
+    )
+    kinds = "".join(
+        f'@property --{name}{{syntax:"<color>";inherits:true;initial-value:{RAINBOW[0]}}}\n'
+        for name in ("led", "hot")
+    )
+    return (
+        f"{kinds}@keyframes rgb{{{frames}}}\n:root{{{rules}}}\n"
+        "@media(prefers-reduced-motion:no-preference)"
+        "{:root{animation:rgb 12s steps(10) infinite}}\n"
+    )
+
+
+def follow(name):
+    """Dönen rengin zeminde okunan yazı karşılığı."""
+    return (
+        f"light-dark(color-mix(in srgb,var(--{name}) 42%,#000),"
+        f"color-mix(in srgb,var(--{name}) 55%,#fff))"
+    )
+
+
 def site_css(look, mode=None):
     """site.css içindeki palet bölümü."""
     colors = look["colors"]
     hidden = "".join(
         f'#{name},a[href="#{name}"]{{display:none!important}}\n' for name in look["hide"]
     )
+    if look["rgb"]:
+        hidden += rgb_css(f"--ink:#041016;--led-text:{follow('led')};--hot-text:{follow('hot')};")
     return (
         f"/* palet */\n:root{{color-scheme:{scheme(mode or look['mode'])};"
         f"--ink:{ink(colors['led'])};{pairs(tones(colors, True), tones(colors, False))}}}\n"
@@ -234,7 +270,14 @@ def panel_css(look):
         )
     # Panelin dolu düğmelerinde yazı beyazdır.
     blue = readable(look["colors"]["led"], "#ffffff")
-    return css + f":root{{--blue:{blue};{pairs(*both)}}}\n"
+    css += f":root{{--blue:{blue};{pairs(*both)}}}\n"
+    if look["rgb"]:
+        css += rgb_css(
+            f"--led:{look['colors']['led']};--accent:{follow('led')};"
+            "--blue:color-mix(in srgb,var(--led) 45%,#000);"
+            "--pick:color-mix(in srgb,var(--led) 20%,var(--bg));"
+        )
+    return css
 
 
 def markup(text):
@@ -289,6 +332,7 @@ def fresh():
     return {
         "palette": "neon",
         "colors": dict(zip(COLORS, PALETTES["neon"][1:], strict=True)),
+        "rgb": False,
         "mode": "system",
         "panel": False,
         "panelMode": "system",
@@ -323,8 +367,15 @@ def check(data):
         raise Denied("Koyu zemin için daha koyu bir renk seç.")
     if light(colors["light"]) < 0.7:
         raise Denied("Açık zemin için daha açık bir renk seç.")
+    if not isinstance(look["rgb"], bool):
+        raise Denied("RGB seçimini kontrol et.")
     look["palette"] = next(
-        (k for k, row in PALETTES.items() if list(row[1:]) == list(colors.values())), ""
+        (
+            key
+            for key, row in PALETTES.items()
+            if list(row[1:]) == list(colors.values()) and (key == "rgb") == look["rgb"]
+        ),
+        "",
     )
     for key in ("mode", "panelMode"):
         if not isinstance(look[key], str) or look[key] not in MODES:
@@ -512,7 +563,7 @@ def mock(data):
         "css": BLOCK.sub(lambda _: site_css(look, mode), base),
         "texts": {k: markup(v) for k, v in shown.items() if not k.startswith("seo")},
         "faq": faq_html(rows if look["faq"] is None else look["faq"]),
-        "notes": notes(look["colors"]),
+        "notes": [] if look["rgb"] else notes(look["colors"]),
     }
     if data.get("page") is True:
         # Stil dosyası yerine yukarıdaki CSS kullanılır.

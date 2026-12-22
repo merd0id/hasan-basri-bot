@@ -18,10 +18,11 @@ function drawLook(){
   };
   // Paletler
   const swatches=group("lookPalettes",...palettes.map(([key,name,...tones])=>{
-    const button=press("",()=>{colors.forEach(([id],i)=>{lookField("c-"+id).value=tones[i];});lookChanged();},"lookPalette");
+    const button=press("",()=>{colors.forEach(([id],i)=>{lookField("c-"+id).value=tones[i];});lookField("rgb").checked=key==="rgb";lookChanged();},"lookPalette");
     const dots=item("span","","lookDots");
     dots.append(...[tones[3],tones[0],tones[1],tones[2],tones[4]].map(color=>{const dot=item("i","");dot.style.background=color;return dot;}));
-    button.dataset.tones=tones.join();
+    button.dataset.tones=tones.join()+(key==="rgb");
+    if(key==="rgb")dots.classList.add("rgb");
     button.append(dots,item("strong",name));
     return button;
   }));
@@ -59,7 +60,7 @@ function drawLook(){
   const questions=document.createElement("details");
   questions.append(item("summary","Sık sorulan sorular"),list,plus);
   form.replaceChildren(
-    card("Palet","Birini seç veya renkleri kendin ayarla.",swatches,pickers,press("Koyu zemini siyah, açık zemini beyaz yap",()=>{lookField("c-dark").value="#050506";lookField("c-light").value="#ffffff";lookChanged();},"small")),
+    card("Palet","Birini seç veya renkleri kendin ayarla.",swatches,pickers,check("rgb","Renkler dönsün (RGB)",look.rgb,"Ana ve karşı renk sürekli değişir. Zemin renkleri senin seçtiğin gibi kalır."),press("Koyu zemini siyah, açık zemini beyaz yap",()=>{lookField("c-dark").value="#050506";lookField("c-light").value="#ffffff";lookChanged();},"small")),
     card("Açık ve koyu tema","Cihaza uy seçiliyse ziyaretçinin bilgisayarı koyuysa koyu, açıksa beyaz zemin görünür.",choice("mode","Tanıtım sitesi",look.mode),choice("panelMode","Web paneli",look.panelMode),check("panel","Paleti web panelinde de kullan",look.panel)),
     card("Yazılar","Boş bıraktığın alan ilk haline döner. `kod` ve [yazı](https://adres) kullanabilirsin.",...words,questions),
     card("Görünen bölümler","Kapattığın bölüm menüden de kalkar.",...sections.map(([id,label])=>check("s-"+id,label,!look.hide.includes(id)))),
@@ -73,12 +74,12 @@ function drawLook(){
 function readLook(){
   const pick=(prefix,read)=>Object.fromEntries([...el("lookForm").elements].filter(f=>f.name.startsWith(prefix)).map(f=>[f.name.slice(2),read(f)]));
   const shown=pick("s-",f=>f.checked);
-  return {colors:pick("c-",f=>f.value),mode:lookField("mode").value,panelMode:lookField("panelMode").value,panel:lookField("panel").checked,
+  return {rgb:lookField("rgb").checked,colors:pick("c-",f=>f.value),mode:lookField("mode").value,panelMode:lookField("panelMode").value,panel:lookField("panel").checked,
     texts:pick("t-",f=>f.value),hide:Object.keys(shown).filter(id=>!shown[id]),
     faq:[...document.querySelectorAll(".lookQuestion")].map(row=>[row.querySelector("input").value,row.querySelector("textarea").value])};
 }
 function markPalette(){
-  const now=lookData.colors.map(([id])=>lookField("c-"+id).value).join();
+  const now=lookData.colors.map(([id])=>lookField("c-"+id).value).join()+lookField("rgb").checked;
   for(const button of document.querySelectorAll(".lookPalette"))button.setAttribute("aria-pressed",String(button.dataset.tones===now));
 }
 function lookChanged(){
