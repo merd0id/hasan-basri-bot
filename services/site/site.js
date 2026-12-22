@@ -998,7 +998,7 @@ const guide = [
     "Koruma ve acil durum",
     "Sohbet ve yetişkin içerik filtrelerini ayarlar. NSFW denetimi bağımsızdır.",
     "büyükharf:80 emoji:8 bağlantı:True",
-    "Parametresiz /filtre paneli açar. Yetişkin sitelerini engellemek için özel moderasyon kanalını bağla ve Kaldır seç. Görsel ve video taranmaz.",
+    "Parametresiz /filtre paneli açar. Yetişkin ve yasadışı siteleri engellemek için özel moderasyon kanalını bağla ve Kaldır seç. Görsel ve video taranmaz.",
     [
       [
         "🔢 büyükharf • İsteğe bağlı",
