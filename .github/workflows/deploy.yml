@@ -36,7 +36,10 @@ jobs:
       - name: Bağımlılık güvenliği
         run: |
           uv export --locked --no-dev --no-hashes --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
-          uvx --python 3.13 pip-audit==2.9.0 --disable-pip --no-deps -r "$RUNNER_TEMP/requirements.txt"
+          # Açık bulununca pip-audit 1 döndürür. Kararı rapora göre audit_deps verir.
+          uvx --python 3.13 pip-audit==2.9.0 --disable-pip --no-deps -f json \
+            -o "$RUNNER_TEMP/audit.json" -r "$RUNNER_TEMP/requirements.txt" || [ $? -eq 1 ]
+          .runtime/bin/python tools/audit_deps.py "$RUNNER_TEMP/audit.json"
   publish:
     needs: verify
     if: (inputs.publish || github.event_name == 'push') && vars.HB_DEPLOY == '1' && github.ref == 'refs/heads/main'

@@ -68,6 +68,15 @@ Mac’te proje kökünde `bash yayinla.sh --stage` çalıştırmak son commit’
 
 Yayın sonrasında /botbilgi, /kullanıcıbilgi, /bakiye ve /webpanel ekranlarını kontrol et. Haftalık raporlar, log metni, moderatör özeti ve hareketli profil ilk kurulumda kapalıdır.
 
+## Bağımlılık açığı yayını durdurursa
+
+Yayın akışındaki **Bağımlılık güvenliği** adımı nedeni yazar.
+
+- **Düzeltme çıktı** ise paketi güncelle ve `uv.lock` dosyasını yenile.
+- **Düzeltme yok** ise açığın hangi bölümü etkilediğini resmi duyurudan oku. Bot o bölümü kullanmıyorsa `tools/audit_deps.py` içindeki `ACCEPTED` listesine açık kimliğini, bölüm adını ve gerekçeyi ekle. Kullanıyorsa düzeltmeyi bekle.
+
+İstisna, düzeltme çıktığında veya bot o bölümü kullanmaya başladığında kendiliğinden geçersiz olur.
+
 ## Bot logu ve bağlantı takibi
 
 `/ayarlar` içinde Bot kategorisine özel bir log kanalı bağla. Gateway koptuğunda ve servis normal kapandığında bot, Discord REST API üzerinden çevrimdışı kartı göndermeye çalışır. systemd servisinde `ExecStopPost` işlemi kapanış kaydı yoksa aynı kanalın güncel izinlerini kontrol eder ve bildirimi göndermeyi dener. Bu işlem ikinci bir Gateway bağlantısı kurmaz.
