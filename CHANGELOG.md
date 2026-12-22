@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 12.2.0
+
+- **Üyeler** · Web panelinde üyeleri ada veya duruma göre bul. Üye kartında sicil, rol, seviye, coin ve davet bilgileri tek ekranda durur. Uyarma, susturma, atma, yasaklama, not, takma ad, ses, süreli rol, coin, XP ve özel mesaj işlemleri buradan yapılır.
+- **Başvurular** · Bekleyen üyelik başvurularını panelden onayla, reddet, düzeltme iste veya üstlen.
+- **Destek talepleri** · Görüşmeyi panelden oku ve yanıtla. Talebi yetkiliye ver, konusunu değiştir, uzat veya kapat.
+- **Çekilişler** · Panelden çekiliş aç, düzenle, ek şart koy, bitir ve yeniden kazanan seç.
+- **Kanallar ve mesajlar** · Kanalı kilitle, yavaşlat veya temizle. Mesaj, oylama ve etkinlik gönder. Seste kimlerin olduğunu gör.
+- **Kurulum** · Roller, kayıt, loglar, koruma, destek, seviye, davet, doğum günü, özel oda, sayaç ve komut erişimi ayarları tek sayfada toplandı.
+- **Telefon ve hız** · Telefonda alt menü ve bekleyen iş sayıları görünür. **Ara** düğmesi veya ⌘K ile üye, ayar ve sayfa bulunur. Sayılar 30 saniyede bir yenilenir.
+- **Oturum** · İşlem yaptıkça panel oturumu uzar. İşlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır.
+
 ## 12.1.0
 
 - **Ortak kart teması** · Profil, cüzdan, grafik, yıl özeti, doğum günü, turnuva, renk paleti ve casino görselleri seviye kartının koyu panel ve açık mavi düzenine geçti. Üyenin `/kart` ile seçtiği tema, çerçeve, zemin ve renkler çalışmaya devam eder.

@@ -1,0 +1,738 @@
+// Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
+// Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
+const managePages=["roster","applications","tickets","draws","channels","setup"];
+const rosterFilters=[["all","Tümü"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
+let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
+let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
+
+// İstekler birbirini beklemez. Hata metni çağıran ekranda gösterilir.
+async function call(action,data={}){
+  let result;
+  try{result=await send(action,data,session);}
+  catch{throw Error("Bağlantı kesildi. İnternetini kontrol edip yeniden dene.");}
+  if([401,403].includes(result.status)){
+    if(session){
+      reset();
+      if(remote)location.replace("/?login=expired");
+      else el("message").textContent="Oturum sona erdi. /webpanel ile yeni kod al.";
+    }
+    throw Error("Oturum sona erdi.");
+  }
+  const body=await result.json().catch(()=>({}));
+  if(!result.ok)throw Error(body.problem||"İşlem doğrulanamadı. Sayfayı yenileyip tekrar dene.");
+  if(!session)throw Error("Oturum sona erdi.");
+  if(action!=="live"&&!data.quiet)keepAlive();
+  if(body.live)paintLive(body.live);
+  return body;
+}
+// Pencere açıkken sayfadaki bildirim arkada kalır. O durumda üst katman kullanılır.
+function say(text,seconds=4){
+  text=text.replace(/\s*\n\s*/g," · ");
+  clearTimeout(successTimer);
+  const toast=el("toast"),above=Boolean(document.querySelector("dialog[open]"));
+  hush();
+  (above?toast:el("message")).textContent=text;
+  if(above)toast.showPopover();
+  successTimer=setTimeout(hush,seconds*1000);
+}
+function hush(){
+  el("message").textContent="";
+  el("toast").textContent="";
+  if(el("toast").matches(":popover-open"))el("toast").hidePopover();
+}
+const failed=err=>{if(session)say(err.message,7);};
+const guard=promise=>promise.catch(failed);
+
+// Küçük yapı taşları
+const when=ts=>ts?new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"medium",timeStyle:"short"}):"—";
+function ago(ts){
+  if(!ts)return "—";
+  const gap=Math.round(Date.now()/1000-ts),size=Math.abs(gap);
+  const [n,unit]=size<60?[0,""]:size<3600?[Math.floor(size/60),"dk"]:size<86400?[Math.floor(size/3600),"sa"]:size<86400*60?[Math.floor(size/86400),"gün"]:size<86400*700?[Math.floor(size/2592000),"ay"]:[Math.floor(size/31536000),"yıl"];
+  if(!unit)return "şimdi";
+  return n+" "+unit+(gap>0?" önce":" kaldı");
+}
+function press(text,act,cls=""){
+  const button=item("button",text,cls);
+  button.type="button";
+  button.onclick=act;
+  return button;
+}
+function group(cls,...nodes){
+  const box=item("div","",cls);
+  box.append(...nodes.filter(Boolean));
+  return box;
+}
+function photo(url,name,size=""){
+  const letter=()=>{const x=item("span",Array.from(name||"?")[0].toLocaleUpperCase("tr-TR"),"face "+size);x.setAttribute("aria-hidden","true");return x;};
+  if(!url)return letter();
+  const image=document.createElement("img");
+  image.className="face "+size;
+  image.alt="";
+  image.loading="lazy";
+  image.referrerPolicy="no-referrer";
+  image.onerror=()=>image.replaceWith(letter());
+  image.src=url;
+  return image;
+}
+const tag=(text,tone="")=>item("span",text,"pill "+tone);
+function memberLink(id,name){
+  const known=people.find(p=>p[0]===id);
+  return press(name||known?.[1]||id,()=>openMember(id),"plainLink");
+}
+const empty=text=>item("p",text,"emptyNote");
+
+// Form alanları. Sunucudaki Field tanımından çizilir.
+function control(def,value,lists={}){
+  const label=item("label","","field"),caption=item("span",def.label);
+  if(value===undefined||value===null)value=def.default??(def.kind==="bool"?false:def.kind==="chats"?[]:"");
+  let input,read,found;
+  const pick=(rows,blank)=>{
+    input=document.createElement("select");
+    if(blank)input.append(new Option(blank,""));
+    input.append(...rows.map(([id,name])=>new Option(name,id)));
+    // Silinmiş seçim sessizce ilk seçeneğe dönmesin.
+    if(value&&!rows.some(([id])=>id===value))input.append(new Option("⚠️ Artık yok · yeniden seç",value));
+    input.value=value||(blank?"":rows[0]?.[0]??"");
+    read=()=>input.value;
+  };
+  if(def.kind==="bool"){
+    label.classList.add("check");
+    input=document.createElement("input");
+    input.type="checkbox";
+    input.checked=value;
+    read=()=>input.checked;
+  }else if(def.kind==="int"){
+    input=document.createElement("input");
+    input.type="number";
+    input.inputMode="numeric";
+    input.min=def.low;input.max=def.high;input.step=1;
+    input.value=value;
+    read=()=>input.value===""?null:Number(input.value);
+  }else if(def.kind==="area"){
+    input=document.createElement("textarea");
+    input.rows=def.high>300?5:3;
+    input.maxLength=def.high;
+    input.value=value;
+    read=()=>input.value;
+  }else if(def.kind==="chats"){
+    input=item("div","","checkList");
+    input.append(...(lists.chat||[]).map(([id,name])=>{
+      const line=item("label","","check"),box=document.createElement("input");
+      box.type="checkbox";box.value=id;box.checked=value.includes(id);
+      line.append(box,item("span",name));
+      return line;
+    }));
+    read=()=>[...input.querySelectorAll("input:checked")].map(box=>box.value);
+  }else if(def.kind==="choice")pick(def.options||[],"");
+  else if(def.kind==="text"){
+    input=document.createElement("input");
+    input.type="text";
+    input.maxLength=def.high;
+    input.value=value;
+    read=()=>input.value;
+  }else if(def.kind==="member"){
+    let chosen="",wait=null,run=0;
+    input=document.createElement("input");
+    input.type="search";
+    input.maxLength=64;
+    input.placeholder="Ad veya kimlik yaz";
+    input.autocomplete="off";
+    found=item("div","","pickList");
+    input.oninput=()=>{
+      chosen="";
+      clearTimeout(wait);
+      const turn=++run,q=input.value.trim();
+      found.replaceChildren();
+      if(!q)return;
+      wait=setTimeout(async()=>{
+        try{
+          const {members}=await call("members",{q,filter:"all",quiet:true});
+          if(turn!==run)return;
+          found.replaceChildren(...members.rows.slice(0,5).map(m=>memberRow(m,()=>{chosen=m.id;input.value=m.name;found.replaceChildren();})));
+          if(!members.rows.length)found.replaceChildren(empty("Eşleşen üye yok."));
+        }catch(err){if(turn===run)found.replaceChildren(empty(err.message));}
+      },200);
+    };
+    read=()=>chosen||input.value.trim();
+  }else pick(lists[def.kind]||[],def.required?"Seç":"Seçilmedi");
+  if(def.required&&"required" in input)input.required=true;
+  if(def.kind==="chats"){
+    const box=item("fieldset","","field");
+    box.append(item("legend",def.label),input);
+    return {node:box,read};
+  }
+  if(def.kind==="bool"){
+    caption.append(...(def.hint?[item("small",def.hint)]:[]));
+    label.append(input,caption);
+  }else{
+    label.append(caption,input);
+    if(def.hint)label.append(item("small",def.hint));
+  }
+  if(!found)return {node:label,read};
+  // Sonuç düğmeleri etiketin içinde kalırsa dokunuş yazı alanına gider.
+  return {node:group("",label,found),read};
+}
+function controls(defs,values={},lists={}){
+  const parts=defs.map(def=>[def.key,control(def,values[def.key],lists)]);
+  return {nodes:parts.map(([,part])=>part.node),read:()=>Object.fromEntries(parts.map(([key,part])=>[key,part.read()]))};
+}
+// Onay penceresi. İşlem başarısız olursa yazılanlar korunur ve hata pencerede görünür.
+function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=false},run){
+  const dialog=el("ask"),form=el("askForm"),button=el("askOk");
+  const inputs=controls(fields,values,lists);
+  el("askTitle").textContent=title;
+  el("askText").textContent=text;
+  el("askError").textContent="";
+  el("askFields").replaceChildren(...inputs.nodes);
+  button.textContent=ok;
+  button.className=danger?"danger":"primary";
+  button.disabled=false;
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(button.disabled)return;
+    button.disabled=true;
+    el("askError").textContent="";
+    try{
+      const note=await run(inputs.read());
+      dialog.close();
+      if(note)say(note);
+    }catch(err){el("askError").textContent=err.message;}
+    finally{button.disabled=false;}
+  };
+  dialog.showModal();
+}
+for(const [id,box] of [["askCancel","ask"],["sheetClose","sheet"],["talkClose","talk"],["finderClose","finder"]])el(id).onclick=()=>el(box).close();
+// Pencerenin dışına dokunmak kapatır. Form penceresi yazılanlar silinmesin diye açık kalır.
+for(const id of ["sheet","talk","finder"])el(id).addEventListener("click",e=>{if(e.target===el(id))el(id).close();});
+el("sheet").onclose=()=>{memberId=null;};
+el("talk").onclose=()=>{talkRow=null;};
+
+// Canlı sayılar
+function paintLive(next){
+  const before=live;
+  live=next;
+  for(const node of document.querySelectorAll("[data-count]")){
+    const n=next[node.dataset.count]||0;
+    node.textContent=n>99?"99+":String(n);
+    node.hidden=!n;
+  }
+  const waiting=next.pending+next.waiting;
+  document.title=(waiting?"("+waiting+") ":"")+"Hasan Basri · Yönetim";
+  el("emergencyNote").hidden=!next.emergency;
+  const cards=el("metrics").querySelectorAll("b");
+  [next.members,next.pending,next.tickets,next.draws].forEach((n,i)=>{if(cards[i]&&n!=null)cards[i].textContent=number.format(n);});
+  if(!before)return;
+  if(next.pending>before.pending)say("📝 Yeni üyelik başvurusu var.",8);
+  else if(next.tickets>before.tickets)say("🎫 Yeni destek talebi var.",8);
+  const changed={applications:"pending",tickets:"tickets",draws:"draws"};
+  for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&next[key]!==before[key])guard(loadDesk(page,true));
+}
+async function pulseLive(){
+  if(!session||document.hidden)return;
+  try{
+    await call("live");
+    if(talkRow)await loadTalk(true);
+  }catch{/* Bağlantı gelince bir sonraki turda yenilenir. */}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulseLive();});
+function manageReady(s){
+  el("dock").hidden=el("finderOpen").hidden=el("quickBox").hidden=false;
+  document.body.classList.add("managed");
+  el("dock").dataset.guild=s.guildId;
+  drawQuick();
+  if(liveTimer)return;
+  liveTimer=setInterval(pulseLive,30000);
+  pulseLive();
+  const page=location.hash.slice(1);
+  history.replaceState({page:"overview"},"",location.pathname+location.search);
+  if(page!=="overview"&&document.querySelector('#tabs button[data-page="'+CSS.escape(page)+'"]:not([hidden])'))show(page);
+}
+function resetManage(){
+  clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
+  live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
+  rosterRun++;finderRun++;rosterKind="all";
+  document.title="Hasan Basri · Yönetim";
+  document.body.classList.remove("managed");
+  for(const id of ["ask","sheet","talk","finder"])el(id).close();
+  el("askForm").onsubmit=el("talkForm").onsubmit=null;
+  el("rosterQuery").value=el("finderQuery").value=el("channelQuery").value=el("talkBody").value="";
+  for(const id of ["askTitle","askText","askError","askFields","sheetBody","talkTitle","talkMeta","talkActions","talkLines","finderRows","quickActions","rosterFilters","rosterInfo","rosterRows","appWaiting","appRecent","ticketRows","ticketPast","drawRows","drawPast","talkingRows","channelRows","eventRows","setupGrid","setupHead","setupForm","setupExtra"])el(id).replaceChildren();
+  for(const node of document.querySelectorAll("[data-count]"))node.hidden=true;
+  hush();
+  delete el("dock").dataset.guild;
+  for(const id of ["dock","finderOpen","quickBox","emergencyNote","setupGroup"])el(id).hidden=true;
+}
+
+// Gezinme. Telefonun geri tuşu önce açık pencereyi, sonra önceki sayfayı kapatır.
+function openManage(id,key){
+  for(const button of document.querySelectorAll("#dock button[data-dock]"))button.setAttribute("aria-current",button.dataset.dock===id?"page":"false");
+  if(!session)return;
+  setupId=id==="setup"?wantedSetup:null;
+  wantedSetup=null;
+  if(!moving)history.pushState({page:id,key,setup:setupId},"","#"+id);
+  if(id!=="setup")baselines.delete("setupForm");
+  if(managePages.includes(id))loadPage(id);
+}
+window.addEventListener("popstate",e=>{
+  if(!session)return;
+  const open=document.querySelector("dialog[open]"),state=e.state||{page:"overview"};
+  if(open||dirtyForm()){
+    history.pushState(currentPage(),"","#"+currentPage().page);
+    if(open)open.close();else held();
+    return;
+  }
+  moving=true;
+  wantedSetup=state.setup||null;
+  try{show(state.page,state.key||null);}finally{moving=false;}
+});
+function currentPage(){
+  const page=[...document.querySelectorAll(".page")].find(p=>!p.hidden)?.id||"overview";
+  return {page,key:page==="plugin"?plugin:null,setup:setupId};
+}
+function loadPage(id,quiet=false){
+  if(id==="roster")return guard(loadRoster());
+  if(id==="setup")return guard(loadSetup());
+  return guard(loadDesk(id,quiet));
+}
+function reloadManage(){
+  const page=managePages.find(id=>!el(id).hidden);
+  if(!page)return false;
+  if(page==="setup")baselines.delete("setupForm");
+  loadPage(page);
+  return true;
+}
+for(const button of document.querySelectorAll("#dock button[data-dock]"))button.onclick=()=>show(button.dataset.dock);
+el("dockMenu").onclick=()=>menuOpen(el("shade").hidden);
+el("finderOpen").onclick=()=>openFinder();
+
+// Hızlı işlemler
+const quickList=[
+  ["🔎","Üye bul","ban, sustur, uyar, rol",()=>openFinder()],
+  ["📣","Mesaj gönder","duyuru yaz",()=>composer("send")],
+  ["🎉","Çekiliş aç","ödül",()=>newDraw()],
+  ["📊","Oylama aç","anket",()=>composer("poll")],
+  ["📅","Etkinlik duyur","takvim",()=>composer("event")],
+  ["🔒","Kanal kilitle","aç, yavaş mod, temizle",()=>show("channels")],
+  ["🚨","Acil durum","moderatörleri durdur",()=>toggleEmergency()]
+];
+function drawQuick(){
+  el("quickActions").replaceChildren(...quickList.map(([icon,title,,act])=>{
+    const button=press("",act,"quick");
+    button.append(item("span",icon),item("strong",title));
+    return button;
+  }));
+}
+function toggleEmergency(){
+  const on=Boolean(live?.emergency);
+  ask({title:on?"Acil durum kapatılsın mı?":"Acil durum açılsın mı?",text:on?"Moderatör işlemleri ve başvurular yeniden açılır.":"Moderatör komutları, yeni başvurular ve talepler sen kapatana kadar durur.",ok:on?"Kapat":"Aç",danger:!on},async()=>{
+    const data=await call("set",{key:"emergency",value:!on});
+    paint(data.state);
+    await pulseLive();
+    return on?"Acil durum kapandı.":"Acil durum açıldı.";
+  });
+}
+el("emergencyOff").onclick=toggleEmergency;
+
+// Üyeler
+async function loadRoster(){
+  const run=++rosterRun;
+  el("rosterFilters").replaceChildren(...rosterFilters.map(([key,title])=>{
+    const button=press(title,()=>{rosterKind=key;guard(loadRoster());});
+    button.setAttribute("aria-pressed",String(rosterKind===key));
+    return button;
+  }));
+  const {members}=await call("members",{q:el("rosterQuery").value.trim().slice(0,64),filter:rosterKind});
+  if(run!==rosterRun)return;
+  el("rosterInfo").textContent=members.total>members.rows.length?number.format(members.total)+" üyeden ilk "+members.rows.length+" kişi. Aramayla daralt.":number.format(members.total)+" kişi";
+  el("rosterRows").replaceChildren(...members.rows.map(memberRow));
+  if(!members.rows.length)el("rosterRows").replaceChildren(empty(rosterKind==="banned"?"Yasaklı hesap yok.":"Eşleşen üye yok."));
+}
+function memberRow(m,open=()=>openMember(m.id)){
+  const button=press("",open,"memberRow");
+  const body=group("grow",item("strong",m.name),item("small","@"+m.username+(m.joined?" · "+ago(m.joined)+" katıldı":"")+(m.banned?" · "+m.banned:"")));
+  button.append(photo(m.avatar,m.name),body,...[m.bot&&tag("Bot"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.banned&&tag("Yasaklı","bad")].filter(Boolean));
+  return button;
+}
+el("rosterQuery").oninput=()=>{clearTimeout(rosterWait);rosterWait=setTimeout(()=>guard(loadRoster()),250);};
+
+// Üye kartı
+async function openMember(id){
+  if(!/^\d{1,19}$/.test(id))return;
+  memberId=id;
+  el("sheetBody").replaceChildren(empty("Üye bilgileri yükleniyor…"));
+  if(!el("sheet").open)el("sheet").showModal();
+  await loadMember();
+}
+async function loadMember(){
+  const id=memberId;
+  try{
+    const {member}=await call("member",{id});
+    if(memberId===id)drawMember(member);
+  }catch(err){
+    if(memberId===id)el("sheetBody").replaceChildren(empty(err.message));
+  }
+}
+// İşlemden sonra kartı ve arkasındaki listeyi güncelle.
+async function memberAct(op,extra={}){
+  const {note}=await call("memberAct",{op,member:memberId,...extra});
+  if(memberId)await loadMember();
+  if(!el("roster").hidden)guard(loadRoster());
+  return note;
+}
+const reasonField={key:"reason",label:"Sebep",kind:"text",low:1,high:180,required:true};
+const amountField=(label,hint,low=-10000000)=>({key:"amount",label,kind:"int",low,high:10000000,required:true,hint});
+function drawMember(m){
+  const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonField],ok,danger},v=>memberAct(op,v));
+  const acts=[];
+  if(m.present&&m.manageable){
+    if(!m.registered)acts.push(["✅","Onayla",()=>ask({title:m.name+" onaylansın mı?",text:"Üye rolü verilir. Kayıt sistemi açıksa Kayıtsız rolü kaldırılır.",ok:"Onayla"},()=>memberAct("approve"))]);
+    acts.push(["⚠️","Uyar",simple("uyarılsın mı?","Uyar","warn",false,"Uyarı siciline işlenir ve özel mesajla bildirilir. Uyarı kademeleri uygulanır.")]);
+    acts.push(m.timeout?["🔊","Kısıtlamayı kaldır",simple("yeniden konuşabilsin mi?","Kaldır","untimeout",false)]:["🔇","Sustur",()=>ask({title:m.name+" susturulsun mu?",fields:[{key:"minutes",label:"Süre",kind:"choice",options:[["5","5 dakika"],["15","15 dakika"],["60","1 saat"],["360","6 saat"],["1440","1 gün"],["10080","7 gün · yalnızca tekrarlı içerik ihlali"]]},reasonField,{key:"quarantine",label:"Karantina rolünü ekle",kind:"bool",hint:"Sunucuda izinleri boş bir Karantina rolü olmalı."}],values:{minutes:"60"},ok:"Sustur",danger:true},v=>memberAct("timeout",{...v,minutes:Number(v.minutes)}))]);
+    acts.push(["🚪","At",simple("sunucudan çıkarılsın mı?","Çıkar","kick",true,"Yeni bir davetle geri dönebilir.")]);
+    acts.push(["🔨","Yasakla",simple("yasaklansın mı?","Yasakla","ban",true,"Mesajları silinmez. Yasağı buradan kaldırabilirsin.")]);
+    acts.push(["📝","Not ekle",simple("için not ekle","Kaydet","note",false,"Notu yalnızca yetkililer görür.")]);
+    acts.push(["✏️","Takma ad",()=>ask({title:"Takma adı değiştir",fields:[{key:"name",label:"Takma ad",kind:"text",low:1,high:32,hint:"Boş bırakırsan takma ad kaldırılır."}],values:{name:m.nick},ok:"Kaydet"},v=>memberAct("nick",v))]);
+    if(m.voice)acts.push(["🎧","Odaya taşı",()=>guard(moveMember(m))],["📴","Sesten çıkar",()=>ask({title:m.name+" ses kanalından çıkarılsın mı?",ok:"Çıkar"},()=>memberAct("disconnect"))]);
+  }
+  if(m.present&&!m.bot){
+    if(!m.owner)acts.push(["💌","Özel mesaj",()=>ask({title:m.name+" adlı üyeye yaz",text:"Mesaj bot hesabından gider.",fields:[{key:"body",label:"Mesaj",kind:"area",low:1,high:1500,required:true}],ok:"Gönder"},v=>memberAct("dm",v))]);
+    acts.push(["🪙","Basri Coin",()=>ask({title:"Cüzdanı düzenle",text:"Cüzdanda "+number.format(m.wallet)+" BC var.",fields:[amountField("Tutar","Eklemek için 500, düşmek için -500 yaz."),{...reasonField,high:100}],ok:"Uygula"},v=>memberAct("coins",v))]);
+    acts.push(["⭐","XP",()=>ask({title:"XP düzenle",text:"Toplam "+number.format(m.xp)+" XP · Seviye "+m.level,fields:[amountField("Miktar","Eklemek için 100, düşmek için -100 yaz.")],ok:"Uygula"},v=>memberAct("xp",v))]);
+    acts.push(["🔗","Davet bonusu",()=>ask({title:"Davet bonusu",text:"Gerçek davetlere eklenir.",fields:[{...amountField("Ek davet sayısı","0 bonusu kaldırır.",0),high:10000}],values:{amount:m.invites[2]},ok:"Kaydet"},v=>memberAct("invites",v))]);
+  }
+  if(m.banned)acts.push(["🕊️","Yasağı kaldır",simple("için yasak kalksın mı?","Kaldır","unban",false,m.banned)]);
+  const head=group("sheetHead",photo(m.avatar,m.name,"big"),group("grow",item("h2",m.name),item("small","@"+m.username+" · "+m.id)));
+  const pills=group("pills",m.owner&&tag("👑 Kurucu"),m.staff&&tag("Yetkili"),m.bot&&tag("Bot"),m.present&&!m.bot&&tag(m.registered?"Onaylı üye":"Kayıtsız",m.registered?"good":"warn"),!m.present&&tag("Sunucuda değil"),m.banned&&tag("Yasaklı","bad"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.warnings>0&&tag(m.warnings+" geçerli uyarı","warn"));
+  const grid=group("actGrid",...acts.map(([icon,title,act])=>{const b=press("",act,"act");b.append(item("span",icon),item("strong",title));return b;}));
+  const facts=group("facts",...[["Seviye",m.level+" · "+number.format(m.xp)+" XP"],["Basri Coin",number.format(m.wallet)+" + "+number.format(m.bank)+" banka"],["Puanlı mesaj",number.format(m.messages)],["Ses",m.voiceHours.toLocaleString("tr-TR")+" saat"],["Katılım",m.joined?when(m.joined):"—"],["Hesap açılışı",when(m.created)],["Davetleri",m.invites[1]+" etkin / "+m.invites[0]+(m.invites[2]?" + "+m.invites[2]+" bonus":"")],["Davet eden",m.inviter]].map(([name,value])=>{
+    const cell=group("",item("small",name));
+    cell.append(Array.isArray(value)?memberLink(...value):item("strong",value||"Bilinmiyor"));
+    return cell;
+  }));
+  const parts=[head,pills];
+  if(m.present&&!m.manageable&&!m.owner&&!m.bot)parts.push(empty("Bu üyenin rolü botun rolüne eşit veya üstünde, ya da temel roller seçilmemiş. Ceza işlemleri kapalı."));
+  parts.push(grid,facts);
+  if(m.roles){
+    const chips=group("pills",...m.roles.map(r=>{
+      const chip=tag(r.name+(r.until?" · "+ago(r.until):""));
+      if(r.color)chip.style.borderColor=r.color;
+      if(r.removable&&m.manageable){
+        const x=press("×",()=>ask({title:r.name+" rolü alınsın mı?",text:m.name,ok:"Rolü al"},()=>memberAct("roleRemove",{role:r.id})));
+        x.setAttribute("aria-label",r.name+" rolünü al");
+        chip.append(x);
+      }
+      return chip;
+    }));
+    if(m.manageable&&m.assign.length)chips.append(press("+ Rol ver",()=>ask({title:"Rol ver",text:"Üye rolünün altındaki ek izinsiz roller listelenir.",fields:[{key:"role",label:"Rol",kind:"choice",options:m.assign},{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:43200,hint:"Boş bırakırsan rol süresiz kalır."}],ok:"Ver"},v=>memberAct("roleAdd",v)),"small"));
+    parts.push(item("h3","Roller"),chips);
+  }
+  parts.push(item("h3","Sicil"));
+  parts.push(...(m.cases.length?m.cases.map(c=>{
+    const line=group("caseLine",group("grow",item("strong","#"+c.id+" · "+c.action+(c.status==="Tamamlandı"?"":" · "+c.status)),item("p",c.reason),item("small",c.actor+" · "+when(c.created))));
+    if(c.revoke)line.append(press("Uyarıyı sil",()=>ask({title:"#"+c.id+" numaralı uyarı silinsin mi?",text:"Kayıt geçmişte İptal edildi olarak kalır.",ok:"Uyarıyı sil"},()=>memberAct("revoke",{case:c.id})),"small"));
+    return line;
+  }):[empty("Sicili temiz.")]));
+  const profile=link("Discord profilini aç ↗","https://discord.com/users/"+m.id);
+  parts.push(profile);
+  el("sheetBody").replaceChildren(...parts);
+}
+async function moveMember(m){
+  const {desk}=await call("desk",{view:"channels"});
+  ask({title:m.name+" taşınsın mı?",fields:[{key:"channel",label:"Hedef ses kanalı",kind:"voice",required:true}],lists:desk.lists,ok:"Taşı"},v=>memberAct("move",v));
+}
+
+// Başvuru, talep, çekiliş ve kanal sayfaları aynı istekten beslenir.
+async function loadDesk(view,quiet=false){
+  const {desk}=await call("desk",{view,quiet});
+  deskCache=desk;
+  ({applications:drawApplications,tickets:drawTickets,draws:drawDraws,channels:drawChannels})[view](desk.data);
+}
+async function deskAct(view,op,data={}){
+  const {note}=await call("deskAct",{view,op,...data});
+  if(!el(view).hidden)guard(loadDesk(view));
+  return note;
+}
+function drawApplications({waiting,recent}){
+  el("appWaiting").replaceChildren(...waiting.map(a=>{
+    const act=(op,extra={})=>deskAct("applications",op,{id:a.id,rev:a.rev,...extra});
+    const write=(title,ok,op,high,text,danger=false,value="")=>()=>ask({title,text,fields:[{key:"text",label:op==="note"?"Not":"Üyeye iletilecek açıklama",kind:"area",low:3,high,required:true}],values:{text:value},ok,danger},v=>act(op,v));
+    const card=item("article","","deskCard");
+    const user=press("",()=>openMember(a.user),"memberRow");
+    user.append(photo(a.avatar,a.name),group("grow",item("strong",a.name),item("small","#"+a.id+" · "+ago(a.created)+(a.account?" · hesap yaşı "+Math.floor((Date.now()/1000-a.account)/86400)+" gün":" · üye bulunamadı"))));
+    card.append(user);
+    card.append(group("pills",a.claimed&&tag("İnceleyen "+a.claimed),a.voice&&tag("Sesli teyitli","good"),a.correction&&tag("Düzeltme bekleniyor","warn")));
+    card.append(group("facts",...[["İsim",a.alias],["Yaş",a.age],["Cinsiyet",a.gender],["Doğum tarihi",a.birthday],["Renk",a.color],["Oyunlar",a.games]].filter(([,v])=>v).map(([k,v])=>group("",item("small",k),item("strong",String(v))))));
+    if(a.correction)card.append(item("p","Düzeltme isteği: "+a.correction));
+    if(a.note)card.append(item("p","Yetkili notu: "+a.note));
+    card.append(group("deskActs",
+      press("Onayla",()=>ask({title:a.name+" onaylansın mı?",text:"Üye rolü ve "+a.alias+" adına göre takma ad verilir.",ok:"Onayla"},()=>act("approve")),"primary"),
+      press("Reddet",write(a.name+" reddedilsin mi?","Reddet","reject",240,"Açıklama özel mesajla iletilir. Üye beş dakika sonra yeniden başvurabilir.",true),"danger"),
+      press("Düzeltme iste",write("Düzeltme iste","Gönder","correction",500,"Üye bilgilerini güncelleyip yeniden gönderir.",false,a.correction)),
+      press("Not",write("Yetkili notu","Kaydet","note",500,"Üye bu notu görmez.",false,a.note)),
+      !a.voice&&press("Sesli teyit",()=>ask({title:"Sesli teyit yapıldı mı?",text:a.name+" ile sesli görüşme başvuruya işlenir.",ok:"Kaydet"},()=>act("voice"))),
+      press("Üstlen",()=>guard(act("claim").then(say)))));
+    return card;
+  }));
+  if(!waiting.length)el("appWaiting").replaceChildren(empty("🎉 Bekleyen başvuru yok."));
+  el("appRecent").replaceChildren(...recent.map(([id,uid,name,state,who,reason,at])=>group("caseLine",group("grow",memberLink(uid,name),item("small","#"+id+" · "+who+" · "+when(at)+(reason?" · "+reason:""))),tag(state,state==="Onaylandı"?"good":state==="Reddedildi"?"bad":""))));
+  if(!recent.length)el("appRecent").replaceChildren(empty("Henüz karar yok."));
+}
+
+function drawTickets({open,closed}){
+  el("ticketRows").replaceChildren(...open.map(t=>{
+    const row=press("",()=>openTalk(t),"memberRow");
+    row.append(photo(t.avatar,t.name),group("grow",item("strong",(t.priority?"⚑ ":"")+t.category+" · "+t.name),item("small",ago(t.opened)+" açıldı · "+(t.handler?"Yetkili "+t.handler:"Yetkili atanmadı")+" · "+ago(t.deadline))),tag(t.answered?"Yanıtlandı":"Yanıt bekliyor",t.answered?"good":"warn"));
+    return row;
+  }));
+  if(!open.length)el("ticketRows").replaceChildren(empty("🎉 Açık destek talebi yok."));
+  el("ticketPast").replaceChildren(...closed.map(([,name,who,category,at,stars])=>group("caseLine",group("grow",item("strong",category+" · "+name),item("small","Yetkili "+who+" · "+when(at))),stars&&tag("⭐ "+stars+" / 5","good"))));
+  if(!closed.length)el("ticketPast").replaceChildren(empty("Son 30 günde kapanan talep yok."));
+  if(talkRow){
+    const fresh=open.find(t=>t.id===talkRow.id);
+    if(fresh){talkRow=fresh;drawTalkHead();}
+    else{el("talk").close();say("Talep kapandı.");}
+  }
+}
+async function openTalk(row){
+  talkRow=row;
+  drawTalkHead();
+  el("talkBody").value="";
+  el("talkLines").replaceChildren(empty("Görüşme yükleniyor…"));
+  el("talk").showModal();
+  await loadTalk();
+}
+async function loadTalk(quiet=false){
+  const row=talkRow;
+  if(!row)return;
+  try{
+    const {conversation}=await call("conversation",{channel:row.id,quiet});
+    if(talkRow?.id!==row.id)return;
+    const box=el("talkLines"),bottom=box.scrollHeight-box.scrollTop-box.clientHeight<60||!box.querySelector(".bubble");
+    box.replaceChildren(...conversation.notes.map(([who,body,at])=>item("p","📌 "+who+" · "+when(at)+"\n"+body,"staffNote")),...conversation.messages.map(m=>{
+      const line=group("bubble"+(m.mine?" mine":""),item("small",m.name+" · "+when(m.at)),item("p",m.text||(m.files?"":"(boş mesaj)")));
+      if(m.files)line.append(item("small","📎 "+m.files+" ek · Discord’da aç"));
+      return line;
+    }));
+    if(!conversation.messages.length)box.append(empty("Henüz mesaj yok."));
+    if(bottom)box.scrollTop=box.scrollHeight;
+  }catch(err){if(talkRow&&!quiet)el("talkLines").replaceChildren(empty(err.message));}
+}
+function drawTalkHead(){
+  const t=talkRow,data=deskCache.data,guildId=el("dock").dataset.guild;
+  const act=(op,extra={})=>deskAct("tickets",op,{channel:t.id,...extra});
+  const direct=op=>()=>guard(act(op).then(say));
+  const person=(title,op,ok)=>()=>ask({title,fields:[{key:"member",label:"Üye",kind:"member",required:true}],ok},v=>act(op,v));
+  el("talkTitle").textContent=t.category+" · "+t.name;
+  el("talkMeta").textContent=(t.handler?"Yetkili "+t.handler:"Yetkili atanmadı")+" · "+when(t.deadline)+" kapanır"+(t.priority?" · Öncelikli":"");
+  el("talkActions").replaceChildren(
+    press("Kapat",()=>ask({title:"Talep kapatılsın mı?",text:"Özel kanal ve mesajları silinir. Döküm açıksa destek loguna eklenir.",ok:"Talebi kapat",danger:true},()=>act("close")),"danger"),
+    ...(t.handler?[]:[press("Üstlen",direct("claim"))]),
+    press("Yetkiliye ver",()=>ask({title:"Talebi devret",fields:[{key:"member",label:"Yetkili",kind:"choice",options:data.staff}],ok:"Devret"},v=>act("assign",v))),
+    press("Konuyu değiştir",()=>ask({title:"Konuyu değiştir",text:"Kanalın geçmişi yeni konunun yetkililerine açılır.",fields:[{key:"topic",label:"Konu",kind:"choice",options:data.topics}],values:{topic:t.category},ok:"Aktar"},v=>act("transfer",v))),
+    press("+24 saat",direct("extend")),
+    press(t.priority?"Önceliği kaldır":"Öncelik ver",direct("priority")),
+    press("Üyeyi sustur",direct("lock")),press("Yazmayı aç",direct("unlock")),
+    press("Not ekle",()=>ask({title:"Yetkili notu",text:"Üye bu notu görmez.",fields:[{key:"text",label:"Not",kind:"area",low:1,high:300,required:true}],ok:"Kaydet"},async v=>{const note=await act("note",v);await loadTalk();return note;})),
+    press("Üye ekle",person("Talebe üye ekle","add","Ekle")),press("Üye çıkar",person("Talepten üye çıkar","remove","Çıkar")),
+    press("Ses odası aç",direct("voice")),
+    press("Üye kartı",()=>openMember(t.user)),
+    link("Discord’da aç ↗","https://discord.com/channels/"+guildId+"/"+t.id));
+  el("talkForm").onsubmit=async e=>{
+    e.preventDefault();
+    const body=el("talkBody").value.trim(),button=el("talkSend");
+    if(!body||button.disabled)return;
+    button.disabled=true;
+    try{
+      await call("ticketReply",{channel:t.id,body});
+      el("talkBody").value="";
+      await loadTalk();
+      if(!el("tickets").hidden)guard(loadDesk("tickets"));
+    }catch(err){failed(err);}
+    finally{button.disabled=false;}
+  };
+}
+el("talkPreset").onchange=()=>{if(el("talkPreset").value)el("talkBody").value=el("talkPreset").value;el("talkPreset").value="";el("talkBody").focus();};
+
+// Çekilişler
+async function formData(view="channels"){
+  if(deskCache)return deskCache;
+  const {desk}=await call("desk",{view});
+  return deskCache=desk;
+}
+const channelField={key:"channel",label:"Kanal",kind:"chat",required:true};
+async function newDraw(){
+  try{
+    const {forms,lists}=await formData("draws");
+    ask({title:"Çekiliş aç",fields:[channelField,...forms.draw],lists,ok:"Yayımla"},({channel,...values})=>deskAct("draws","create",{channel,values}));
+  }catch(err){failed(err);}
+}
+el("drawNew").onclick=newDraw;
+function drawDraws({active,past}){
+  const {forms,lists}=deskCache;
+  el("drawRows").replaceChildren(...active.map(d=>{
+    const card=item("article","","deskCard"),act=(op,extra={})=>deskAct("draws",op,{id:d.id,...extra});
+    const rules=d.rules||["",0,0,0];
+    card.append(group("headline",item("h2","🎉 "+d.prize),tag(d.over?"Sonuçlanıyor":ago(d.deadline),"good")));
+    card.append(group("facts",...[["Kanal","#"+d.room],["Katılan",number.format(d.joined)+(d.capacity?" / "+number.format(d.capacity):"")],["Kazanan",d.winners],["Bitiş",when(d.deadline)],["Şart",[d.roleName&&"@"+d.roleName,d.xp&&number.format(d.xp)+" XP",rules[0]&&"“"+rules[0]+"”",rules[1]&&rules[1]+" gün",rules[2]&&rules[2]+" mesaj",rules[3]&&rules[3]+" dk ses"].filter(Boolean).join(" · ")||"Yok"]].map(([k,v])=>group("",item("small",k),item("strong",String(v))))));
+    card.append(group("deskActs",
+      press("Şimdi bitir",()=>ask({title:"Çekiliş şimdi bitsin mi?",text:d.prize+" · "+d.joined+" katılımcı arasından "+d.winners+" kazanan seçilir.",ok:"Kazananı seç"},()=>act("finish")),"primary"),
+      press("Düzenle",()=>ask({title:"Çekilişi düzenle",fields:forms.drawEdit,values:{prize:d.prize,role:d.role,xp:d.xp},lists,ok:"Kaydet"},values=>act("edit",{values}))),
+      press("Ek şartlar",()=>ask({title:"Ek katılım şartları",text:"Yeni katılımlara uygulanır ve kanalda duyurulur. Hepsini boşaltırsan kaldırılır.",fields:forms.drawRules,values:{tag:rules[0]||"",days:rules[1],messages:rules[2],voice:rules[3]},ok:"Kaydet"},values=>act("rules",{values}))),
+      press("Katılanlar",()=>guard(showEntrants(d))),
+      press("İptal et",()=>ask({title:"Çekiliş iptal edilsin mi?",text:"Kazanan seçilmez.",ok:"İptal et",danger:true},()=>act("cancel")),"danger")));
+    return card;
+  }));
+  if(!active.length)el("drawRows").replaceChildren(empty("Süren çekiliş yok."));
+  el("drawPast").replaceChildren(...past.map(([id,prize,winners,joined,at])=>group("caseLine",group("grow",item("strong",prize),item("small","Kazanan "+winners.join(", ")+" · "+joined+" katılımcı · "+when(at))),press("Yeniden çek",()=>ask({title:"Yeni kazanan seçilsin mi?",text:prize+" · Önceki kazananlar hariç tutulur ve sonuç kanalda duyurulur.",ok:"Yeniden çek"},()=>deskAct("draws","reroll",{id})),"small"))));
+  if(!past.length)el("drawPast").replaceChildren(empty("Son 7 günde sonuçlanan çekiliş yok."));
+}
+async function showEntrants(d){
+  const {entrants}=await call("entrants",{id:d.id});
+  memberId=null;
+  el("sheetBody").replaceChildren(item("h2",d.prize),item("p",entrants.length+" katılımcı"),...entrants.map(([id,name,avatar])=>{
+    const row=press("",()=>openMember(id),"memberRow");
+    row.append(photo(avatar,name),group("grow",item("strong",name)));
+    return row;
+  }));
+  el("sheet").showModal();
+}
+
+// Kanallar
+async function composer(kind,channel=""){
+  const text={send:["Mesaj gönder","Mesaj bot hesabından gider. Etiketler bildirim göndermez.","Gönder"],poll:["Oylama aç","Üyeler Discord’daki oylamadan seçim yapar.","Yayımla"],event:["Etkinlik duyur","Kanala kart gönderilir ve Discord Etkinlikler’e eklenir.","Duyur"]}[kind];
+  try{
+    const {forms,lists}=await formData();
+    ask({title:text[0],text:text[1],fields:[channelField,...forms[kind]],values:{channel},lists,ok:text[2]},({channel,...values})=>deskAct("channels",kind,{channel,values}));
+  }catch(err){failed(err);}
+}
+el("chSend").onclick=()=>composer("send");
+el("chPoll").onclick=()=>composer("poll");
+el("chEvent").onclick=()=>composer("event");
+el("channelQuery").oninput=()=>{if(deskCache?.view==="channels")drawChannelRows(deskCache.data.rows);};
+function drawChannels({rows,talking,events}){
+  el("talkingRows").replaceChildren(...talking.map(([room,members])=>group("talkRoom",item("strong","🔊 "+room+" · "+members.length),group("pills",...members.map(([id,name,avatar])=>{const b=press("",()=>openMember(id),"pill");b.append(photo(avatar,name,"tiny"),item("span",name));return b;})))));
+  if(!talking.length)el("talkingRows").replaceChildren(empty("Şu anda seste kimse yok."));
+  el("eventRows").replaceChildren(...events.map(([name,at,url])=>group("caseLine",group("grow",item("strong",name),item("small",when(at))),link("Aç ↗",url))));
+  if(!events.length)el("eventRows").replaceChildren(empty("Yaklaşan etkinlik yok."));
+  drawChannelRows(rows);
+}
+function drawChannelRows(rows){
+  const q=lower(el("channelQuery").value.trim()),sections=new Map();
+  for(const c of rows)if(lower(c.name+" "+c.category).includes(q))sections.set(c.category,[...(sections.get(c.category)||[]),c]);
+  el("channelRows").replaceChildren(...[...sections].flatMap(([category,list])=>[item("h3",category),...list.map(c=>{
+    const act=(op,extra={})=>deskAct("channels",op,{channel:c.id,...extra});
+    const line=group("channelLine",group("grow",item("strong",(c.voice?"🔊 ":"# ")+c.name),item("small",[c.locked&&"Kilitli",c.slow&&"Yavaş mod "+c.slow+" sn",!c.write&&"Bot yazamıyor"].filter(Boolean).join(" · "))));
+    line.append(group("deskActs",
+      c.manage&&press(c.locked?"🔓 Aç":"🔒 Kilitle",()=>ask({title:"#"+c.name+(c.locked?" açılsın mı?":" kilitlensin mi?"),text:c.locked?"Önceki yazma izni geri gelir.":"Üyeler sen açana kadar yazamaz. Özel rol izinleri korunur.",ok:c.locked?"Aç":"Kilitle"},()=>act(c.locked?"unlock":"lock")),"small"),
+      c.manage&&press("Yavaş mod",()=>ask({title:"#"+c.name+" yavaş mod",fields:[{key:"seconds",label:"İki mesaj arası bekleme",kind:"choice",options:[["0","Kapalı"],["5","5 saniye"],["10","10 saniye"],["30","30 saniye"],["60","1 dakika"],["300","5 dakika"],["900","15 dakika"],["3600","1 saat"],["21600","6 saat"]]}],values:{seconds:["0","5","10","30","60","300","900","3600","21600"].includes(String(c.slow))?String(c.slow):"0"},ok:"Uygula"},v=>act("slow",{seconds:Number(v.seconds)})),"small"),
+      c.clean&&press("Temizle",()=>ask({title:"#"+c.name+" temizlensin mi?",text:"Son mesajlar kalıcı olarak silinir. Sabitlenen ve 14 günden eski mesajlar korunur.",fields:[{key:"count",label:"Mesaj sayısı",kind:"int",low:1,high:100,required:true}],values:{count:10},ok:"Sil",danger:true},v=>act("purge",v)),"small"),
+      c.write&&press("Mesaj",()=>composer("send",c.id),"small")));
+    return line;
+  })]));
+  if(!sections.size)el("channelRows").replaceChildren(empty("Eşleşen kanal yok."));
+}
+
+// Kurulum
+function openSetup(id){wantedSetup=id;show("setup");wantedSetup=null;}
+async function loadSetup(){
+  const {setup}=await call("setup");
+  setupData=setup;
+  drawSetup();
+}
+function drawSetup(){
+  const current=setupData.groups.find(g=>g.id===setupId);
+  el("setupGrid").hidden=Boolean(current);
+  el("setupGroup").hidden=!current;
+  if(current)return drawSetupGroup(current);
+  baselines.delete("setupForm");
+  syncBar();
+  const sections=[...new Set(setupData.groups.map(g=>g.section))];
+  el("setupGrid").replaceChildren(...sections.map(section=>{
+    const box=item("section","","moduleGroup"),grid=item("div","","moduleGrid");
+    grid.append(...setupData.groups.filter(g=>g.section===section).map(g=>moduleCard(g.icon,g.title,g.hint,g.off?"Modül kapalı":[g.fields.length&&g.fields.length+" ayar",...g.items.map(i=>i.rows.length+" kayıt")].filter(Boolean).join(" · "),()=>openSetup(g.id))));
+    box.append(item("h2",section),grid);
+    return box;
+  }));
+}
+async function setupAct(data){
+  const {note}=await call("setupSave",{group:setupId,...data});
+  baselines.delete("setupForm");
+  await loadSetup();
+  return note;
+}
+function drawSetupGroup(g){
+  const head=[item("h2",g.icon+" "+g.title),item("p",g.hint)];
+  if(g.off){
+    const off=group("offNote",item("span","Bu modül kapalı. Ayarlar saklanır ama çalışmaz."),press("Modülü aç",()=>guard((async()=>{paint((await call("set",{key:g.module,value:true})).state);await loadSetup();say("Modül açıldı.");})())));
+    head.push(off);
+  }
+  el("setupHead").replaceChildren(...head);
+  const form=el("setupForm"),inputs=controls(g.fields,g.values,setupData.lists);
+  form.hidden=!g.fields.length;
+  form.replaceChildren(...inputs.nodes);
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    try{say(await setupAct({op:"save",values:inputs.read()}));}catch(err){failed(err);}
+  };
+  if(g.fields.length)settle("setupForm",()=>drawSetupGroup(g));
+  const extra=[];
+  for(const list of g.items){
+    const box=item("article","","deskCard");
+    box.append(group("headline",item("h2",list.title),press("+ Ekle",()=>held()||ask({title:list.title,fields:list.fields,lists:setupData.lists,ok:"Ekle"},values=>setupAct({op:"add",name:list.id,values})),"primary")));
+    box.append(...(list.rows.length?list.rows.map(([id,name,detail])=>group("caseLine",group("grow",item("strong",name),item("small",detail)),press("Kaldır",()=>held()||ask({title:name+" kaldırılsın mı?",text:detail,ok:"Kaldır",danger:true},()=>setupAct({op:"remove",name:list.id,id})),"small"))):[empty(list.empty)]));
+    extra.push(box);
+  }
+  if(g.actions.length){
+    const box=item("article","","deskCard");
+    box.append(item("h2","İşlemler"),...g.actions.map(a=>group("caseLine",group("grow",item("strong",a.title),item("small",a.hint)),press("Başlat",()=>held()||ask({title:a.title,text:a.hint,fields:a.fields,lists:setupData.lists,ok:"Başlat"},values=>setupAct({op:"run",name:a.id,values})),"small"))));
+    extra.push(box);
+  }
+  el("setupExtra").replaceChildren(...extra);
+}
+el("setupBack").onclick=()=>show("setup");
+
+// Genel arama: sayfalar, ayarlar, hızlı işlemler ve üyeler
+function openFinder(){
+  if(!session)return;
+  el("finderQuery").value="";
+  drawFinder([]);
+  el("finder").showModal();
+  el("finderQuery").focus();
+  if(!setupData)call("setup",{quiet:true}).then(r=>{setupData??=r.setup;if(el("finder").open)drawFinder([]);}).catch(()=>{});
+}
+function drawFinder(members){
+  const q=lower(el("finderQuery").value.trim()),match=text=>lower(text).includes(q);
+  const run=act=>()=>{el("finder").close();act();};
+  const entry=(icon,title,detail,act)=>{const b=press("",run(act),"memberRow");b.append(item("span",icon,"face"),group("grow",item("strong",title),item("small",detail)));return b;};
+  const pages=[...document.querySelectorAll("#tabs button[data-page]:not([hidden])")].map(b=>[pageName(b),pageHints[b.dataset.page]||"",()=>show(b.dataset.page)]).filter(([a,b])=>match(a+" "+b));
+  const settings=(setupData?.groups||[]).filter(g=>match([g.title,g.hint,...g.fields.map(f=>f.label),...g.items.map(i=>i.title),...g.actions.map(a=>a.title)].join(" ")));
+  const quick=quickList.filter(([,title,words])=>match(title+" "+words));
+  const section=(title,rows)=>rows.length?[item("h3",title),...rows]:[];
+  el("finderRows").replaceChildren(
+    ...section("Üyeler",members.map(m=>memberRow(m,run(()=>openMember(m.id))))),
+    ...section("Hızlı işlemler",quick.map(([icon,title,words,act])=>entry(icon,title,words,act)).slice(q?0:1)),
+    ...section("Ayarlar",q?settings.slice(0,8).map(g=>entry(g.icon,g.title,g.hint,()=>openSetup(g.id))):[]),
+    ...section("Sayfalar",q?pages.slice(0,8).map(([title,hint,act])=>entry("↗",title,hint,act)):[]));
+  if(!el("finderRows").childElementCount)el("finderRows").replaceChildren(empty("Sonuç yok."));
+}
+el("finderQuery").oninput=()=>{
+  clearTimeout(finderWait);
+  const run=++finderRun,q=el("finderQuery").value.trim().slice(0,64);
+  drawFinder([]);
+  if(q.length<2)return;
+  finderWait=setTimeout(async()=>{
+    try{
+      const {members}=await call("members",{q,filter:"all",quiet:true});
+      if(run===finderRun&&el("finder").open)drawFinder(members.rows.slice(0,8));
+    }catch{/* Sayfa ve ayar sonuçları görünmeye devam eder. */}
+  },200);
+};
+el("finder").onkeydown=e=>{
+  const rows=[...el("finderRows").querySelectorAll("button")],at=rows.indexOf(document.activeElement);
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+    e.preventDefault();
+    const next=at+(e.key==="ArrowDown"?1:-1);
+    (rows[next]||(next<0?el("finderQuery"):rows.at(-1)))?.focus();
+  }else if(e.key==="Enter"&&e.target===el("finderQuery")){e.preventDefault();rows[0]?.click();}
+};

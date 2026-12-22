@@ -67,7 +67,7 @@ Bütün kartların renkleri `core/theme.py` içindedir. Yeni bir embed eklerken 
 
 `cogs/profile.py` sekme seçimini yönetir. Uzun Türkçe ad, sıfır XP, seviye eşiğine bir puan kalması ve yeni seviyeye geçişi dene. Kart üretimi başarısız olduğunda metin yanıtını da kontrol et.
 
-Web panelinde `services/panel/index.html` bölüm ve düğme kimliklerini, `app.css` kök renkleri, `app.js` görünüm ve istekleri yönetir. `cogs/dashboard.py` içindeki state ve api işlevlerini birlikte incele. Salt okunur hesap için hassas alanları yanıt oluşmadan çıkar. Yazma isteğini sunucuda da reddet. Oturum kodlarını konsola yazma.
+Web panelinde `services/panel/index.html` bölüm ve düğme kimliklerini, `app.css` kök renkleri, `app.js` görünüm ve istekleri yönetir. Üye, başvuru, talep, çekiliş, kanal ve kurulum ekranları `manage.js` ile `manage.css` içindedir. Sunucu bu iki dosyayı `app.js` ve `app.css` sonuna ekler. Yeni bir ayar eklemek için `services/setup_panel.py` içindeki `GROUPS` tanımına alan ekle, form kendiliğinden çizilir. `cogs/dashboard.py` içindeki state ve api işlevlerini birlikte incele. Salt okunur hesap için hassas alanları yanıt oluşmadan çıkar. Yazma isteğini sunucuda da reddet. Oturum kodlarını konsola yazma.
 
 ## 6. Hata ayıklama ve yayın
 

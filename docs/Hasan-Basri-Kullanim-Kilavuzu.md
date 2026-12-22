@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.1.0"
+version: "12.2.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.1.0 · 100 komut · 25 konu
+v12.2.0 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -137,7 +137,7 @@ Mevcut ses kanalını seç. Botun Kanalları Yönet izni olmalı. Çevrimiçi, b
 
 ### Telefonda ve bilgisayarda Discord ile giriş
 
-Web sitesi kurulduğunda https://hasanbasribot.merd0id.com adresinden **Discord ile giriş** seç. Sunucu sahibi hesabını onayla. Oturum 15 dakika geçerlidir. Diğer hesaplar tanıtım sayfasını kullanabilir. Yerel erişim gerekiyorsa aşağıdaki adımları izle.
+Web sitesi kurulduğunda https://hasanbasribot.merd0id.com adresinden **Discord ile giriş** seç. Sunucu sahibi hesabını onayla. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır. Diğer hesaplar tanıtım sayfasını kullanabilir. Yerel erişim gerekiyorsa aşağıdaki adımları izle.
 
 ### 1   Mac’te tüneli aç
 
@@ -169,11 +169,23 @@ Mac’te aşağıdaki adresi aç. Giriş alanına yalnızca Discord’un üretti
 http://127.0.0.1:8765/
 ~~~
 
-Sunucu adını kontrol et. Oturum 15 dakika sürer. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
+Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
 
 ### Güvenlik
 
 8765 portunu internete açma. Bot token’ını, OAuth uygulama sırrını veya SSH parolanı panele girme. Ekran görüntülerinde giriş kodunu gizle.
+
+## Panelden yönetim
+
+**Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
+
+**Başvurular**, **Destek talepleri** ve **Çekilişler** bekleyen işleri gösterir. Menüdeki kırmızı sayılar 30 saniyede bir yenilenir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
+
+**Kanallar ve mesajlar** sayfasında kanal kilitle, yavaş mod ayarla, son mesajları temizle veya mesaj, oylama ve etkinlik gönder. Temizlik sabitlenen ve 14 günden eski mesajları silmez.
+
+**Kurulum** sayfasında bir ayar grubu seç, alanları değiştir ve **Kaydet**’e bas. Bot, komutlardaki rol ve kanal denetimlerini burada da uygular.
+
+Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K kısayolunu kullan.
 
 ## Paneli okuma
 
@@ -554,7 +566,7 @@ Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.
 
 `/webpanel`
 
-Yedek erişim için /webpanel yerel:True ile tünelden yerel paneli aç. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.
+Yedek erişim için /webpanel yerel:True ile tünelden yerel paneli aç. Tek kullanımlık kod iki dakika, işlem yapılmayan oturum 15 dakika geçerlidir. Kodu paylaşma.
 
 #### /komutayar
 

@@ -442,7 +442,7 @@ const guide = [
     "Sunucu ayarları",
     "Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.",
     "",
-    "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
+    "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, işlem yapılmayan oturum 15 dakika geçerlidir. Kodu paylaşma.",
     [
       [
         "🔘 yerel • İsteğe bağlı",

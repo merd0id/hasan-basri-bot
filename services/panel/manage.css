@@ -1,0 +1,126 @@
+/* Yönetim ekranları. Sunucu bu dosyayı app.css sonuna ekler. */
+.count{margin-left:auto;min-width:20px;padding:1px 6px;border-radius:10px;background:#e5484d;color:#fff;font-size:12px;font-style:normal;font-weight:700;line-height:18px;text-align:center}
+.plainLink{padding:0;border:0;background:none;color:#eef0ff;font-weight:600;text-align:left;min-height:0;overflow-wrap:anywhere}
+.plainLink:hover{text-decoration:underline}
+.plainLink small{display:block;font-weight:400}
+button.metric{display:block;text-align:left;color:inherit;width:100%}
+.danger{background:#5a2329;border-color:#8a3a43;color:#ffd9dc}
+.small{padding:6px 11px;font-size:13px}
+.face{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#364b83;color:#dfeaff;font-weight:700;object-fit:cover}
+.face.big{width:68px;height:68px;font-size:26px}
+.face.tiny{width:20px;height:20px;font-size:11px}
+.grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.grow small,.grow strong{display:block}
+.memberRow{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;margin:2px 0;border:0;background:none;text-align:left;font-weight:400}
+.memberRow:hover,.memberRow:focus-visible{background:var(--rise)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:14px;background:var(--rise);font-size:13px;font-weight:600;white-space:nowrap;min-height:0;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.pill.good{background:#173a2f;color:#8cf0c3;border-color:#23533f}
+.pill.warn{background:#45351a;color:#ffd591;border-color:#66502a}
+.pill.bad{background:#4b2228;color:#ffb3ba;border-color:#6c333b}
+.pill button{padding:0 4px;border:0;background:none;font-size:18px;line-height:1;min-height:0}
+.pills,.chips,.deskActs,.topActs,#talkActions{display:flex;flex-wrap:wrap;gap:8px}
+.pills{margin:12px 0}
+.pills:empty{display:none}
+.chips{margin:0 0 12px}
+.chips button{padding:7px 13px;border-radius:18px;font-size:13px}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.topActs{margin:0 0 16px}
+.emptyNote{margin:12px 0;color:var(--hint)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:12px;margin:14px 0}
+.facts small,.facts strong{display:block;overflow-wrap:anywhere}
+.facts strong{font-size:14px}
+.deskGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;margin-bottom:18px}
+.deskGrid>.emptyNote{padding:26px;border:1px dashed var(--line);border-radius:14px;text-align:center}
+.deskCard .memberRow{padding-left:0}
+.deskCard .headline{margin:0 0 10px}
+.deskCard p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px}
+#roster article,#applications>article,#tickets>article,#draws>article,#channels>article,#setupGroup article{margin:0 0 18px}
+.caseLine,.channelLine{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.caseLine:last-child,.channelLine:last-child{border-bottom:0}
+.caseLine p{margin:2px 0;color:inherit}
+.caseLine>button,.caseLine>a{flex:none}
+#channelRows h3{margin:20px 0 0;font-size:13px;color:var(--hint)}
+.talkRoom{padding:10px 0}
+.talkRoom .pill{cursor:pointer}
+.offNote{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;margin:14px 0;padding:14px 16px;border:1px solid #66502a;border-radius:12px;background:#372c19;color:#ffe3b3}
+#quickActions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:16px 0}
+.quick,.act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:14px;background:var(--surface);font-size:13px;text-align:center}
+.quick span,.act span{font-size:22px;line-height:1.2}
+.actGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:14px 0}
+.act{background:var(--rise);padding:11px 4px}
+/* Form alanları */
+.field{display:grid;gap:7px;margin:0 0 16px;padding:0;border:0;min-width:0;color:var(--hint);font-size:14px}
+.field input,.field select,.field textarea{width:100%;margin:0;color:#f4f6ff}
+.field.check,.checkList .check{display:flex;align-items:flex-start;gap:11px;min-height:32px;color:#f4f6ff;cursor:pointer}
+.field.check small{display:block}
+.field input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;margin:1px 0 0;accent-color:var(--blue)}
+.checkList{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 14px;max-height:260px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:10px}
+#setupForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:4px 24px;align-items:start;margin-top:18px}
+#setupForm:has(fieldset) fieldset{grid-column:1/-1}
+#setupBack{margin-bottom:14px}
+#ask{width:min(500px,94vw)}
+#askError{color:#ff9aa8;margin:0 0 12px}
+#askError:empty,#askText:empty{display:none}
+#askText{white-space:pre-wrap;overflow-wrap:anywhere}
+/* Yandan açılan pencereler */
+.drawer{width:min(560px,100vw);max-width:none;height:100dvh;max-height:none;margin:0 0 0 auto;border-radius:18px 0 0 18px;padding:26px;overflow:auto}
+.closeX{position:absolute;top:14px;right:14px;z-index:1;width:40px;height:40px;padding:0;border-radius:50%;font-size:22px;line-height:1}
+.sheetHead{display:flex;align-items:center;gap:16px;padding-right:44px}
+.sheetHead h2{margin:0;overflow-wrap:anywhere}
+#sheetBody h3{margin:22px 0 4px}
+#talk[open]{display:flex;flex-direction:column;gap:10px}
+#talkTitle{margin:0;padding-right:46px;overflow-wrap:anywhere}
+#talkActions{align-items:center}
+#talkActions button{padding:6px 11px;font-size:13px}
+#talkActions a{color:#cdd8f5;font-size:14px}
+#talkLines{flex:1;min-height:160px;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.bubble{width:fit-content;max-width:88%;margin:0 0 10px;padding:9px 13px;border-radius:12px;background:var(--rise)}
+.bubble.mine{margin-left:auto;background:#2f3b78}
+.bubble p,.staffNote{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#f4f6ff}
+.staffNote{padding:10px;margin-bottom:10px;border-radius:10px;background:#372c19}
+#talkForm{display:grid;grid-template-columns:1fr auto;gap:8px}
+#talkForm textarea{margin:0;grid-row:2}
+#talkForm select{grid-column:1/-1;margin:0}
+#finder{width:min(620px,94vw);margin-top:9vh;padding:18px}
+#finderQuery{width:calc(100% - 50px);margin:0 0 8px}
+#finderRows{max-height:60dvh;overflow:auto}
+#finderRows h3{margin:14px 12px 4px;font-size:12px;color:var(--hint)}
+#finderOpen{margin-left:auto}
+.guide-link:has(~#finderOpen:not([hidden])){order:1}
+#exit{order:2}
+#dock{display:none}
+@media(max-width:1100px){#quickActions{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:900px){
+ .managed #dock:not([hidden]){position:fixed;z-index:13;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(5,1fr);background:#1d1e27;border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+ #dock button{position:relative;display:grid;justify-items:center;gap:1px;padding:6px 2px;border:0;border-radius:10px;background:none;color:var(--hint);font-size:11px}
+ #dock button span{font-size:19px;line-height:1.3}
+ #dock button[aria-current=page]{background:var(--rise);color:#fff}
+ #dock .count{position:absolute;top:2px;left:calc(50% + 6px)}
+ .managed main{padding-bottom:90px}
+ .managed #saveBar{bottom:calc(74px + env(safe-area-inset-bottom))}
+ .managed #message:not(:empty){bottom:calc(86px + env(safe-area-inset-bottom))}
+ .guide-link{display:none}
+ #finderOpen span{display:none}
+}
+@media(max-width:600px){
+ .drawer{height:94dvh;margin:auto 0 0;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+ .channelLine{flex-direction:column;align-items:stretch}
+ .channelLine .deskActs button{flex:1}
+ #applications .deskActs button,#draws .deskActs button{flex:1 1 40%}
+ .memberRow{padding-inline:4px;flex-wrap:wrap}
+ .memberRow .grow{flex-basis:60%}
+ .topActs button{flex:1}
+ .chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-4px;padding:0 4px 4px}
+ .chips button{flex:none}
+ #talkActions{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}
+ #talkActions>*{flex:none}
+ #finder{margin-top:12px}
+}
+@media print{#dock{display:none!important}}
+#toast{position:fixed;inset:auto auto calc(24px + env(safe-area-inset-bottom)) 50%;transform:translateX(-50%);margin:0;width:max-content;max-width:90vw;padding:12px 18px;border:1px solid var(--accent);border-radius:12px;background:#1d1e27;color:#f4f6ff;overflow-wrap:anywhere}
+.pickList{margin:-8px 0 14px}
+@media(max-width:600px){
+ #setupGrid .moduleGrid{gap:8px}
+ #setupGrid .moduleCard p{display:none}
+}
+@media(max-width:900px){.managed #toast{bottom:calc(86px + env(safe-area-inset-bottom))}}

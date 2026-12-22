@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import logging
 import os
 import secrets
 from datetime import timedelta
@@ -22,16 +23,37 @@ from database.store import Denied
 from services import welcome_center as wc
 from services.insights import insights
 from services.oauth import authorize, identity
+from services.panel_fields import snowflake
 from services.publishing import drafts, schedule
 from services.ranking import today
 from services.system_health import maintenance, sample
 
+log = logging.getLogger(__name__)
 STATIC = Path(__file__).resolve().parents[1] / "services" / "panel"
 # Paneli yalnızca yerel arayüzde dinle. Uzak yönetim için SSH tüneli kullan.
 HOST = "127.0.0.1"
 PORT = 8765
 ORIGIN = f"http://{HOST}:{PORT}"
 PUBLIC_REQUEST = web.RequestKey("hb_public", bool)
+RENEWED = web.RequestKey("hb_renewed", str)
+# İşlem yapıldıkça oturum 15 dakika uzar. Giriş ne kadar etkin olursa olsun 8 saatte yenilenir.
+IDLE = 900
+LONGEST = 8 * 3600
+# services/ altındaki yönetim modüllerine giden istekler
+MANAGE = {
+    "live",
+    "members",
+    "member",
+    "memberAct",
+    "setup",
+    "setupSave",
+    "desk",
+    "deskAct",
+    "conversation",
+    "entrants",
+}
+# Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
+BODY_LIMITS = {"arrivalSave": 200000, "presenceSave": 32768, "setupSave": 32768, "deskAct": 16384}
 DOMAIN = "hasanbasribot.merd0id.com"
 PUBLIC = "https://" + DOMAIN
 CALLBACK = PUBLIC + "/auth/callback"
@@ -39,7 +61,7 @@ COOKIE = "__Host-hb_session"
 BIND = "__Host-hb_login"
 HEADERS = {
     "Cache-Control": "no-store",
-    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src https://cdn.discordapp.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
 }
@@ -54,6 +76,7 @@ class Dashboard(commands.Cog):
         self.secret = os.getenv("DISCORD_OAUTH_SECRET", "").strip()
         self.pending = {}
         self.sessions = {}
+        self.births = {}
         self.runner = None
         self.lock = asyncio.Lock()
         self.avatar = (None, None)
@@ -70,6 +93,15 @@ class Dashboard(commands.Cog):
             for key, (_, _, _, expires) in list(mapping.items()):
                 if expires <= monotonic():
                     del mapping[key]
+        self.births = {k: v for k, v in self.births.items() if k in self.sessions}
+
+    def renew(self, key):
+        """Etkin oturumu uzat. Kalan süreyi saniye olarak döndür."""
+        now = monotonic()
+        born = self.births.setdefault(key, now)
+        expires = min(now + IDLE, born + LONGEST)
+        self.sessions[key] = (*self.sessions[key][:3], expires)
+        return max(0, int(expires - now))
 
     def reader(self, g, uid):
         """Okuma yetkisini sunucu ve kullanıcı için denetle."""
@@ -158,11 +190,12 @@ class Dashboard(commands.Cog):
             raise web.HTTPFound("/?login=denied")
         self.cleanup()
         token = secrets.token_urlsafe(32)
-        self.sessions["public:" + token] = (g.id, uid, uid, monotonic() + 900)
+        self.sessions["public:" + token] = (g.id, uid, uid, monotonic() + IDLE)
+        self.births["public:" + token] = monotonic()
         response = web.HTTPFound("/panel?renk=1" if pending[3] else "/panel")
         response.del_cookie(BIND, path="/", secure=True, httponly=True, samesite="Lax")
         response.set_cookie(
-            COOKIE, token, secure=True, httponly=True, samesite="Lax", max_age=900, path="/"
+            COOKIE, token, secure=True, httponly=True, samesite="Lax", max_age=IDLE, path="/"
         )
         raise response
 
@@ -186,6 +219,18 @@ class Dashboard(commands.Cog):
                 exc.headers.update(HEADERS)
                 raise
             response.headers.update(HEADERS)
+            if token := request.get(RENEWED):
+                left = int(self.sessions.get("public:" + token, (0, 0, 0, 0))[3] - monotonic())
+                if left > 0:
+                    response.set_cookie(
+                        COOKIE,
+                        token,
+                        secure=True,
+                        httponly=True,
+                        samesite="Lax",
+                        max_age=left,
+                        path="/",
+                    )
             return response
 
         app = web.Application(middlewares=[local], client_max_size=200000)
@@ -206,6 +251,10 @@ class Dashboard(commands.Cog):
                 "/app.css": ("app.css", "text/css"),
             }[request.path]
             content = (STATIC / filename).read_text(encoding="utf8")
+            # Yönetim ekranları ayrı dosyada durur. Vekil sunucu yalnızca bilinen yolları iletir.
+            if filename in ("app.js", "app.css"):
+                extra = filename.replace("app", "manage")
+                content += "\n" + (STATIC / extra).read_text(encoding="utf8")
             if filename == "index.html":
                 hint = (
                     "Süre dolduğunda Discord ile yeniden giriş yap."
@@ -414,6 +463,58 @@ class Dashboard(commands.Cog):
             ],
         }
 
+    async def manage(self, g, actor, action, data):
+        """Üye, kurulum ve canlı yönetim sayfalarının isteklerini ilgili modüle ilet."""
+        from services import live_panel, member_panel, setup_panel
+
+        bot = self.bot
+        try:
+            if action == "live":
+                return web.json_response({"live": live_panel.counts(bot, g)})
+            if action == "members":
+                return web.json_response({"members": await member_panel.search(bot, g, data)})
+            if action == "member":
+                uid = snowflake(data.get("id"))
+                return web.json_response({"member": await member_panel.card(bot, g, uid)})
+            if action == "setup":
+                return web.json_response({"setup": setup_panel.overview(bot, g)})
+            if action == "desk":
+                return web.json_response({"desk": live_panel.desk(bot, g, data.get("view"))})
+            if action == "conversation":
+                talk = await live_panel.conversation(bot, g, data)
+                return web.json_response({"conversation": talk})
+            if action == "entrants":
+                return web.json_response({"entrants": live_panel.entrants(bot, g, data)})
+            module = {"memberAct": member_panel, "setupSave": setup_panel, "deskAct": live_panel}[
+                action
+            ]
+            async with self.lock:
+                # Kilit beklenirken sunucu sahibi değişmiş olabilir.
+                if g.owner_id != actor or g.id not in bot.allowed:
+                    raise web.HTTPForbidden()
+                run = module.update if action == "setupSave" else module.act
+                note = await run(bot, g, actor, data)
+            if action == "memberAct":
+                scope, subject = "Üye", str(data.get("member") or "")
+                member = g.get_member(int(subject)) if subject.isdecimal() else None
+                subject = member.display_name if member else subject
+            elif action == "setupSave":
+                scope, subject = "Kurulum", setup_panel.GROUPS[data["group"]].title
+            else:
+                scope, subject = "Yönetim", ""
+            self.remember(g.id, actor, scope, f"{subject} · {note}".strip(" ·")[:200])
+            return web.json_response({"note": note, "live": live_panel.counts(bot, g)})
+        except Denied as exc:
+            return web.json_response({"problem": str(exc)}, status=400)
+        except (discord.HTTPException, OSError) as exc:
+            log.warning("Panel işlemi tamamlanamadı • %s • %s", action, type(exc).__name__)
+            return web.json_response(
+                {
+                    "problem": "Discord işlemi doğrulamadı. Botun izinlerini ve rol sırasını kontrol et."
+                },
+                status=400,
+            )
+
     async def api(self, request):
         """Oturum ve yetkiye göre API isteğini işle."""
         self.cleanup()
@@ -424,8 +525,7 @@ class Dashboard(commands.Cog):
         if not isinstance(data, dict):
             raise web.HTTPBadRequest()
         action = data.get("action")
-        limits = {"arrivalSave": 200000, "presenceSave": 32768}
-        if len(await request.read()) > limits.get(action, 8192):
+        if not isinstance(action, str) or len(await request.read()) > BODY_LIMITS.get(action, 8192):
             raise web.HTTPBadRequest()
         public = request.get(PUBLIC_REQUEST, False)
         if public:
@@ -470,6 +570,11 @@ class Dashboard(commands.Cog):
             return response
         if readonly and action not in ("login", "oauth", "status"):
             raise web.HTTPForbidden()
+        # Arka planda yenilenen istekler oturumu uzatmaz. Açık unutulan sekme yine kapanır.
+        if key in self.sessions and action != "live" and data.get("quiet") is not True:
+            self.renew(key)
+            if public:
+                request[RENEWED] = key.removeprefix("public:")
         redirect = ORIGIN + "/"
         if action == "login" and self.secret:
             state = secrets.token_urlsafe(32)
@@ -505,7 +610,8 @@ class Dashboard(commands.Cog):
                 raise web.HTTPForbidden()
         if action in ("login", "oauth"):
             token = secrets.token_urlsafe(32)
-            self.sessions[token] = (gid, owner, actor, monotonic() + 900)
+            self.sessions[token] = (gid, owner, actor, monotonic() + IDLE)
+            self.births[token] = monotonic()
             return web.json_response({"session": token, "state": self.state(g, readonly)})
         if action in ("presence", "presenceSave", "bioSave"):
             from services import presence
@@ -589,6 +695,8 @@ class Dashboard(commands.Cog):
                     {"problem": "Discord işlemi doğrulamadı. İzinleri ve rol sırasını kontrol et."},
                     status=400,
                 )
+        if action in MANAGE:
+            return await self.manage(g, actor, action, data)
         if action == "reviewLog":
             mid, note = data.get("message"), data.get("note")
             if (

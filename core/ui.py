@@ -111,6 +111,11 @@ class Confirmation(discord.ui.View):
 
 async def confirm(interaction, text):
     """Kullanıcının kararını veya zaman aşımını bekle."""
+    from core.panel_actor import PanelInteraction
+
+    if isinstance(interaction, PanelInteraction):
+        # Web panelinde onay, istek gönderilmeden önce tarayıcıda alınır.
+        return True
     view = Confirmation(interaction.user.id)
     await interaction.response.send_message(
         embed=discord.Embed(

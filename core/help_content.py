@@ -74,7 +74,7 @@ GUIDE = {
     ),
     "webpanel": (
         "",
-        "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, oturum 15 dakika geçerlidir. Kodu paylaşma.",
+        "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, işlem yapılmayan oturum 15 dakika geçerlidir. Kodu paylaşma.",
     ),
     "sesyönet": (
         "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
