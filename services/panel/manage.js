@@ -1,7 +1,7 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["roster","applications","tickets","draws","channels","setup","stats"];
-const rosterFilters=[["all","Tümü"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
+const managePages=["watch","previews","roster","applications","tickets","draws","channels","setup","stats"];
+const rosterFilters=[["all","Tümü"],["online","🟢 Aktif"],["offline","⚫ Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
 
@@ -178,7 +178,7 @@ function controls(defs,values={},lists={}){
   return {nodes:parts.map(([,part])=>part.node),read:()=>Object.fromEntries(parts.map(([key,part])=>[key,part.read()]))};
 }
 // Onay penceresi. İşlem başarısız olursa yazılanlar korunur ve hata pencerede görünür.
-function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=false},run){
+function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=false,preview=null},run){
   const dialog=el("ask"),form=el("askForm"),button=el("askOk");
   const inputs=controls(fields,values,lists);
   el("askTitle").textContent=title;
@@ -201,6 +201,7 @@ function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=fals
     finally{button.disabled=false;}
   };
   dialog.showModal();
+  askPreview(preview,inputs.read);
 }
 for(const [id,box] of [["askCancel","ask"],["sheetClose","sheet"],["talkClose","talk"],["finderClose","finder"]])el(id).onclick=()=>el(box).close();
 // Pencerenin dışına dokunmak kapatır. Form penceresi yazılanlar silinmesin diye açık kalır.
@@ -217,6 +218,7 @@ function paintLive(next){
     node.textContent=n>99?"99+":String(n);
     node.hidden=!n;
   }
+  paintStrip(next);
   const waiting=next.pending+next.waiting;
   document.title=(waiting?"("+waiting+") ":"")+"Hasan Basri · Yönetim";
   el("emergencyNote").hidden=!next.emergency;
@@ -242,7 +244,7 @@ function manageReady(s){
   el("dock").dataset.guild=s.guildId;
   drawQuick();
   if(liveTimer)return;
-  liveTimer=setInterval(pulseLive,30000);
+  liveTimer=setInterval(pulseLive,15000);
   pulseLive();
   const page=location.hash.slice(1);
   history.replaceState({page:"overview"},"",location.pathname+location.search);
@@ -250,6 +252,7 @@ function manageReady(s){
 }
 function resetManage(){
   resetStats();
+  resetLive();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";
@@ -292,6 +295,8 @@ function currentPage(){
   return {page,key:page==="plugin"?plugin:null,setup:setupId};
 }
 function loadPage(id,quiet=false){
+  if(id==="watch")return guard(startWatch());
+  if(id==="previews")return guard(loadGallery());
   if(id==="roster")return guard(loadRoster());
   if(id==="setup")return guard(loadSetup());
   if(id==="stats")return guard(loadStats());
@@ -353,7 +358,7 @@ async function loadRoster(){
 function memberRow(m,open=()=>openMember(m.id)){
   const button=press("",open,"memberRow");
   const body=group("grow",item("strong",m.name),item("small","@"+m.username+(m.joined?" · "+ago(m.joined)+" katıldı":"")+(m.banned?" · "+m.banned:"")));
-  button.append(photo(m.avatar,m.name),body,...[m.bot&&tag("Bot"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.banned&&tag("Yasaklı","bad")].filter(Boolean));
+  button.append(face(m),body,...[m.bot&&tag("Bot"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.banned&&tag("Yasaklı","bad")].filter(Boolean));
   return button;
 }
 el("rosterQuery").oninput=()=>{clearTimeout(rosterWait);rosterWait=setTimeout(()=>guard(loadRoster()),250);};
@@ -385,7 +390,7 @@ async function memberAct(op,extra={}){
 const reasonField={key:"reason",label:"Sebep",kind:"text",low:1,high:180,required:true};
 const amountField=(label,hint,low=-10000000)=>({key:"amount",label,kind:"int",low,high:10000000,required:true,hint});
 function drawMember(m){
-  const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonField],ok,danger},v=>memberAct(op,v));
+  const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonField],ok,danger,preview:op==="warn"&&{kind:"warn"}},v=>memberAct(op,v));
   const acts=[];
   if(m.present&&m.manageable){
     if(!m.registered)acts.push(["✅","Onayla",()=>ask({title:m.name+" onaylansın mı?",text:"Üye rolü verilir. Kayıt sistemi açıksa Kayıtsız rolü kaldırılır.",ok:"Onayla"},()=>memberAct("approve"))]);
@@ -398,13 +403,13 @@ function drawMember(m){
     if(m.voice)acts.push(["🎧","Odaya taşı",()=>guard(moveMember(m))],["📴","Sesten çıkar",()=>ask({title:m.name+" ses kanalından çıkarılsın mı?",ok:"Çıkar"},()=>memberAct("disconnect"))]);
   }
   if(m.present&&!m.bot){
-    if(!m.owner)acts.push(["💌","Özel mesaj",()=>ask({title:m.name+" adlı üyeye yaz",text:"Mesaj bot hesabından gider.",fields:[{key:"body",label:"Mesaj",kind:"area",low:1,high:1500,required:true}],ok:"Gönder"},v=>memberAct("dm",v))]);
+    if(!m.owner)acts.push(["💌","Özel mesaj",()=>ask({title:m.name+" adlı üyeye yaz",text:"Mesaj bot hesabından gider.",fields:[{key:"body",label:"Mesaj",kind:"area",low:1,high:1500,required:true}],ok:"Gönder",preview:{kind:"dm"}},v=>memberAct("dm",v))]);
     acts.push(["🪙","Basri Coin",()=>ask({title:"Cüzdanı düzenle",text:"Cüzdanda "+number.format(m.wallet)+" BC var.",fields:[amountField("Tutar","Eklemek için 500, düşmek için -500 yaz."),{...reasonField,high:100}],ok:"Uygula"},v=>memberAct("coins",v))]);
     acts.push(["⭐","XP",()=>ask({title:"XP düzenle",text:"Toplam "+number.format(m.xp)+" XP · Seviye "+m.level,fields:[amountField("Miktar","Eklemek için 100, düşmek için -100 yaz.")],ok:"Uygula"},v=>memberAct("xp",v))]);
     acts.push(["🔗","Davet bonusu",()=>ask({title:"Davet bonusu",text:"Gerçek davetlere eklenir.",fields:[{...amountField("Ek davet sayısı","0 bonusu kaldırır.",0),high:10000}],values:{amount:m.invites[2]},ok:"Kaydet"},v=>memberAct("invites",v))]);
   }
   if(m.banned)acts.push(["🕊️","Yasağı kaldır",simple("için yasak kalksın mı?","Kaldır","unban",false,m.banned)]);
-  const head=group("sheetHead",photo(m.avatar,m.name,"big"),group("grow",item("h2",m.name),item("small","@"+m.username+" · "+m.id)));
+  const head=group("sheetHead",face(m,"big"),group("grow",item("h2",m.name),item("small","@"+m.username+" · "+m.id)));
   const pills=group("pills",m.owner&&tag("👑 Kurucu"),m.staff&&tag("Yetkili"),m.bot&&tag("Bot"),m.present&&!m.bot&&tag(m.registered?"Onaylı üye":"Kayıtsız",m.registered?"good":"warn"),!m.present&&tag("Sunucuda değil"),m.banned&&tag("Yasaklı","bad"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.warnings>0&&tag(m.warnings+" geçerli uyarı","warn"));
   const grid=group("actGrid",...acts.map(([icon,title,act])=>{const b=press("",act,"act");b.append(item("span",icon),item("strong",title));return b;}));
   const facts=group("facts",...[["Seviye",m.level+" · "+number.format(m.xp)+" XP"],["Basri Coin",number.format(m.wallet)+" + "+number.format(m.bank)+" banka"],["Puanlı mesaj",number.format(m.messages)],["Ses",m.voiceHours.toLocaleString("tr-TR")+" saat"],["Katılım",m.joined?when(m.joined):"—"],["Hesap açılışı",when(m.created)],["Davetleri",m.invites[1]+" etkin / "+m.invites[0]+(m.invites[2]?" + "+m.invites[2]+" bonus":"")],["Davet eden",m.inviter]].map(([name,value])=>{
@@ -458,7 +463,7 @@ async function deskAct(view,op,data={}){
 function drawApplications({waiting,recent}){
   el("appWaiting").replaceChildren(...waiting.map(a=>{
     const act=(op,extra={})=>deskAct("applications",op,{id:a.id,rev:a.rev,...extra});
-    const write=(title,ok,op,high,text,danger=false,value="")=>()=>ask({title,text,fields:[{key:"text",label:op==="note"?"Not":"Üyeye iletilecek açıklama",kind:"area",low:3,high,required:true}],values:{text:value},ok,danger},v=>act(op,v));
+    const write=(title,ok,op,high,text,danger=false,value="")=>()=>ask({title,text,fields:[{key:"text",label:op==="note"?"Not":"Üyeye iletilecek açıklama",kind:"area",low:3,high,required:true}],values:{text:value},ok,danger,preview:op!=="note"&&{kind:op}},v=>act(op,v));
     const card=item("article","","deskCard");
     const user=press("",()=>openMember(a.user),"memberRow");
     user.append(photo(a.avatar,a.name),group("grow",item("strong",a.name),item("small","#"+a.id+" · "+ago(a.created)+(a.account?" · hesap yaşı "+Math.floor((Date.now()/1000-a.account)/86400)+" gün":" · üye bulunamadı"))));
@@ -468,7 +473,7 @@ function drawApplications({waiting,recent}){
     if(a.correction)card.append(item("p","Düzeltme isteği: "+a.correction));
     if(a.note)card.append(item("p","Yetkili notu: "+a.note));
     card.append(group("deskActs",
-      press("Onayla",()=>ask({title:a.name+" onaylansın mı?",text:"Üye rolü ve "+a.alias+" adına göre takma ad verilir.",ok:"Onayla"},()=>act("approve")),"primary"),
+      press("Onayla",()=>ask({title:a.name+" onaylansın mı?",text:"Üye rolü ve "+a.alias+" adına göre takma ad verilir. Üyeye giden mesaj aşağıda.",ok:"Onayla",preview:{kind:"approval",member:a.user}},()=>act("approve")),"primary"),
       press("Reddet",write(a.name+" reddedilsin mi?","Reddet","reject",240,"Açıklama özel mesajla iletilir. Üye beş dakika sonra yeniden başvurabilir.",true),"danger"),
       press("Düzeltme iste",write("Düzeltme iste","Gönder","correction",500,"Üye bilgilerini güncelleyip yeniden gönderir.",false,a.correction)),
       press("Not",write("Yetkili notu","Kaydet","note",500,"Üye bu notu görmez.",false,a.note)),
@@ -566,7 +571,7 @@ const channelField={key:"channel",label:"Kanal",kind:"chat",required:true};
 async function newDraw(){
   try{
     const {forms,lists}=await formData("draws");
-    ask({title:"Çekiliş aç",fields:[channelField,...forms.draw],lists,ok:"Yayımla"},({channel,...values})=>deskAct("draws","create",{channel,values}));
+    ask({title:"Çekiliş aç",fields:[channelField,...forms.draw],lists,ok:"Yayımla",preview:{kind:"draw"}},({channel,...values})=>deskAct("draws","create",{channel,values}));
   }catch(err){failed(err);}
 }
 el("drawNew").onclick=newDraw;
@@ -579,8 +584,8 @@ function drawDraws({active,past}){
     card.append(group("facts",...[["Kanal","#"+d.room],["Katılan",number.format(d.joined)+(d.capacity?" / "+number.format(d.capacity):"")],["Kazanan",d.winners],["Bitiş",when(d.deadline)],["Şart",[d.roleName&&"@"+d.roleName,d.xp&&number.format(d.xp)+" XP",rules[0]&&"“"+rules[0]+"”",rules[1]&&rules[1]+" gün",rules[2]&&rules[2]+" mesaj",rules[3]&&rules[3]+" dk ses"].filter(Boolean).join(" · ")||"Yok"]].map(([k,v])=>group("",item("small",k),item("strong",String(v))))));
     card.append(group("deskActs",
       press("Şimdi bitir",()=>ask({title:"Çekiliş şimdi bitsin mi?",text:d.prize+" · "+d.joined+" katılımcı arasından "+d.winners+" kazanan seçilir.",ok:"Kazananı seç"},()=>act("finish")),"primary"),
-      press("Düzenle",()=>ask({title:"Çekilişi düzenle",fields:forms.drawEdit,values:{prize:d.prize,role:d.role,xp:d.xp},lists,ok:"Kaydet"},values=>act("edit",{values}))),
-      press("Ek şartlar",()=>ask({title:"Ek katılım şartları",text:"Yeni katılımlara uygulanır ve kanalda duyurulur. Hepsini boşaltırsan kaldırılır.",fields:forms.drawRules,values:{tag:rules[0]||"",days:rules[1],messages:rules[2],voice:rules[3]},ok:"Kaydet"},values=>act("rules",{values}))),
+      press("Düzenle",()=>ask({title:"Çekilişi düzenle",fields:forms.drawEdit,values:{prize:d.prize,role:d.role,xp:d.xp},lists,ok:"Kaydet",preview:{kind:"drawEdit",id:d.id}},values=>act("edit",{values}))),
+      press("Ek şartlar",()=>ask({title:"Ek katılım şartları",text:"Yeni katılımlara uygulanır ve kanalda duyurulur. Hepsini boşaltırsan kaldırılır.",fields:forms.drawRules,values:{tag:rules[0]||"",days:rules[1],messages:rules[2],voice:rules[3]},ok:"Kaydet",preview:{kind:"drawRules",id:d.id}},values=>act("rules",{values}))),
       press("Katılanlar",()=>guard(showEntrants(d))),
       press("İptal et",()=>ask({title:"Çekiliş iptal edilsin mi?",text:"Kazanan seçilmez.",ok:"İptal et",danger:true},()=>act("cancel")),"danger")));
     return card;
@@ -605,7 +610,7 @@ async function composer(kind,channel=""){
   const text={send:["Mesaj gönder","Mesaj bot hesabından gider. Etiketler bildirim göndermez.","Gönder"],poll:["Oylama aç","Üyeler Discord’daki oylamadan seçim yapar.","Yayımla"],event:["Etkinlik duyur","Kanala kart gönderilir ve Discord Etkinlikler’e eklenir.","Duyur"]}[kind];
   try{
     const {forms,lists}=await formData();
-    ask({title:text[0],text:text[1],fields:[channelField,...forms[kind]],values:{channel},lists,ok:text[2]},({channel,...values})=>deskAct("channels",kind,{channel,values}));
+    ask({title:text[0],text:text[1],fields:[channelField,...forms[kind]],values:{channel},lists,ok:text[2],preview:{kind}},({channel,...values})=>deskAct("channels",kind,{channel,values}));
   }catch(err){failed(err);}
 }
 el("chSend").onclick=()=>composer("send");
@@ -646,6 +651,7 @@ function drawSetup(){
   const current=setupData.groups.find(g=>g.id===setupId);
   el("setupGrid").hidden=Boolean(current);
   el("setupGroup").hidden=!current;
+  if(!current)setupPreview(null);
   if(current)return drawSetupGroup(current);
   baselines.delete("setupForm");
   syncBar();
@@ -678,16 +684,19 @@ function drawSetupGroup(g){
     try{say(await setupAct({op:"save",values:inputs.read()}));}catch(err){failed(err);}
   };
   if(g.fields.length)settle("setupForm",()=>drawSetupGroup(g));
+  // Alanı olmayan grupta önceki formun kaydı kalırsa sayfa değişmiş sayılır.
+  else baselines.delete("setupForm");
+  setupPreview(g.id,inputs.read);
   const extra=[];
   for(const list of g.items){
     const box=item("article","","deskCard");
-    box.append(group("headline",item("h2",list.title),press("+ Ekle",()=>held()||ask({title:list.title,fields:list.fields,lists:setupData.lists,ok:"Ekle"},values=>setupAct({op:"add",name:list.id,values})),"primary")));
+    box.append(group("headline",item("h2",list.title),press("+ Ekle",()=>held()||ask({title:list.title,fields:list.fields,lists:setupData.lists,ok:"Ekle",preview:setupShows(g.id,list.id)&&{kind:"setup",group:g.id,name:list.id}},values=>setupAct({op:"add",name:list.id,values})),"primary")));
     box.append(...(list.rows.length?list.rows.map(([id,name,detail])=>group("caseLine",group("grow",item("strong",name),item("small",detail)),press("Kaldır",()=>held()||ask({title:name+" kaldırılsın mı?",text:detail,ok:"Kaldır",danger:true},()=>setupAct({op:"remove",name:list.id,id})),"small"))):[empty(list.empty)]));
     extra.push(box);
   }
   if(g.actions.length){
     const box=item("article","","deskCard");
-    box.append(item("h2","İşlemler"),...g.actions.map(a=>group("caseLine",group("grow",item("strong",a.title),item("small",a.hint)),press("Başlat",()=>held()||ask({title:a.title,text:a.hint,fields:a.fields,lists:setupData.lists,ok:"Başlat"},values=>setupAct({op:"run",name:a.id,values})),"small"))));
+    box.append(item("h2","İşlemler"),...g.actions.map(a=>group("caseLine",group("grow",item("strong",a.title),item("small",a.hint)),press("Başlat",()=>held()||ask({title:a.title,text:a.hint,fields:a.fields,lists:setupData.lists,ok:"Başlat",preview:setupShows(g.id,a.id)&&{kind:"setup",group:g.id,name:a.id}},values=>setupAct({op:"run",name:a.id,values})),"small"))));
     extra.push(box);
   }
   el("setupExtra").replaceChildren(...extra);

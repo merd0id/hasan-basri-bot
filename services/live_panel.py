@@ -10,6 +10,7 @@ import discord
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from database.store import Denied
+from services import live_status
 from services.member_panel import avatar, name_of
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
 
@@ -94,6 +95,12 @@ def counts(bot, g):
         "voice": sum(
             not m.bot for c in getattr(g, "voice_channels", []) for m in getattr(c, "members", [])
         ),
+        "rooms": [
+            [c.name, len(c.members)]
+            for c in getattr(g, "voice_channels", [])
+            if getattr(c, "members", [])
+        ],
+        "states": live_status.tally(bot, g),
         "emergency": bool(bot.store.get(g.id, "emergency")),
     }
 
@@ -473,6 +480,30 @@ async def ticket_act(bot, g, actor, op, data):
     return "Talep güncellendi."
 
 
+def message(v):
+    """Formdaki mesajı veya kartı gönderilecek hale getir."""
+    if not v["card"]:
+        return {"content": v["body"]}
+    return {
+        "embed": discord.Embed(
+            title=v["title"] or None, description=v["body"], color=discord.Color.blurple()
+        )
+    }
+
+
+def poll_answers(text):
+    """Her satırdaki seçeneği ayır ve Discord sınırlarını denetle."""
+    answers = [a.strip() for a in text.splitlines() if a.strip()]
+    if not 2 <= len(answers) <= 6 or any(len(a) > 55 for a in answers):
+        raise Denied("2–6 seçenek yaz. Her seçenek en fazla 55 karakter olabilir.")
+    return answers
+
+
+def owner_reply(actor, body):
+    """Kurucunun destek talebine panelden yazdığı yanıt."""
+    return f"**🛟 Kurucu yanıtı · <@{actor}>**\n{body.strip()}"
+
+
 def writable(g, data):
     """Botun mesaj ve kart gönderebildiği sohbeti doğrula."""
     channel = parse(g, Field("channel", "Kanal", "chat", required=True), data.get("channel"))
@@ -490,18 +521,10 @@ async def channel_act(bot, g, actor, op, data):
         v = read(g, FORMS[op], data.get("values"))
         i = PanelInteraction(bot, g, actor, channel)
         if op == "send":
-            if v["card"]:
-                embed = discord.Embed(
-                    title=v["title"] or None, description=v["body"], color=discord.Color.blurple()
-                )
-                await channel.send(embed=embed, allowed_mentions=discord.AllowedMentions.none())
-            else:
-                await channel.send(v["body"], allowed_mentions=discord.AllowedMentions.none())
+            await channel.send(**message(v), allowed_mentions=discord.AllowedMentions.none())
             label = "Mesaj gönderildi"
         elif op == "poll":
-            answers = [a.strip() for a in v["answers"].splitlines() if a.strip()]
-            if not 2 <= len(answers) <= 6 or any(len(a) > 55 for a in answers):
-                raise Denied("2–6 seçenek yaz. Her seçenek en fazla 55 karakter olabilir.")
+            answers = poll_answers(v["answers"])
             await community.poll.callback(
                 community,
                 i,

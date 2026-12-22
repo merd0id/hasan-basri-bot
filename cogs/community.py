@@ -4,7 +4,7 @@ import asyncio
 import json
 import time
 from contextlib import closing
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from time import monotonic
 from typing import Literal
 
@@ -33,6 +33,18 @@ def public(interaction):
     if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
         raise Denied("Sunucu etkin değil.")
     return interaction.client.store
+
+
+def event_card(interaction, title, start, details=None, voice=None):
+    """Etkinlik duyurusunun kartı."""
+    body = f"Başlangıç • <t:{start}:F> (<t:{start}:R>)"
+    if voice:
+        body += f"\nYer • {voice.mention}"
+    if details:
+        body += f"\n\n{discord.utils.escape_mentions(details)}"
+    card = command_card(interaction, title, body)
+    card.timestamp = datetime.fromtimestamp(start, UTC)
+    return card
 
 
 def reject_palette_role(store, guild_id, role_id):
@@ -410,20 +422,12 @@ class Community(commands.Cog):
         haftalık: bool = False,
     ):
         """Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler."""
-        from datetime import UTC, datetime
-
         from cogs.board import Ballot
         from services.schedule import publish
 
         access(interaction)
         start = int(time.time()) + minutes * 60
-        body = f"Başlangıç • <t:{start}:F> (<t:{start}:R>)"
-        if ses:
-            body += f"\nYer • {ses.mention}"
-        if açıklama:
-            body += f"\n\n{discord.utils.escape_mentions(açıklama)}"
-        card = command_card(interaction, title, body)
-        card.timestamp = datetime.fromtimestamp(start, UTC)
+        card = event_card(interaction, title, start, açıklama, ses)
         await interaction.response.send_message(embed=card, view=Ballot(True))
         message = await interaction.original_response()
         db = interaction.client.store.db

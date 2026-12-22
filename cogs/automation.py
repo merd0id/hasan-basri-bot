@@ -60,6 +60,44 @@ def active_counts(g):
     return active, len(members)
 
 
+def count_titles(bot, g, tag):
+    """Sayaç türlerinin o andaki değerleri. Durum izni yoksa çevrimiçi sayıları verilmez."""
+    counts = {
+        "üye": g.member_count,
+        "ses": sum(len(c.members) for c in g.voice_channels),
+        "boost": g.premium_subscription_count,
+        "bot": sum(m.bot for m in g.members),
+        "tag": sum(tagged(m, tag) for m in g.members),
+    }
+    if bot.intents.presences:
+        for name, status in [("çevrimiçi", "online"), ("meşgul", "dnd"), ("boşta", "idle")]:
+            counts[name] = sum(str(m.status) == status for m in g.members)
+        counts["aktif"] = sum(counts[k] for k in ("çevrimiçi", "meşgul", "boşta"))
+    return counts
+
+
+def counter_title(counts, kind, role=None, label=None):
+    """Sayaç kanalının adı. Değer bilinmiyorsa None döner."""
+    count = len(role.members) if kind == "rol" and role else counts.get(kind)
+    if count is None:
+        return None
+    label = label or (role.name if role and kind == "rol" else kind.capitalize())
+    return f"{label} • {count}"[:100]
+
+
+def roles_text(ids):
+    """Rol seçim panelinin metni."""
+    return (
+        "**Rol seçimi** • Aynı rolü tekrar seçerek bırak. İsim rengini 🎨 düğmesinden değiştir.\n"
+        + " ".join(f"<@&{rid}>" for rid in ids[:60])
+    )
+
+
+def level_text(template, member, level):
+    """Seviye duyurusunun metni."""
+    return template.replace("{üye}", member.mention).replace("{seviye}", str(level))
+
+
 def validate(store, g, role):
     """Panel rolünün güvenli ve bot rolünün altında olduğunu doğrula."""
     Community.validate(g, role, store.roles(g.id))
@@ -182,12 +220,11 @@ class Automation(commands.Cog):
             "SELECT key FROM preferences WHERE guild=? AND key LIKE 'role:%' AND value='1'",
             (i.guild_id,),
         )
-        names = [f"<@&{k.split(':')[1]}>" for (k,) in rows]
+        names = [k.split(":")[1] for (k,) in rows]
         if not names:
             raise Denied("Önce /roltanımla kullan.")
         await i.response.send_message(
-            "**Rol seçimi** • Aynı rolü tekrar seçerek bırak. İsim rengini 🎨 düğmesinden değiştir.\n"
-            + " ".join(names[:60]),
+            roles_text(names),
             view=Roles(),
             allowed_mentions=discord.AllowedMentions.none(),
         )
@@ -629,17 +666,7 @@ class Automation(commands.Cog):
         if not rows:
             return
         tag = self.s.get(g.id, "tag")
-        counts = {
-            "üye": g.member_count,
-            "ses": sum(len(c.members) for c in g.voice_channels),
-            "boost": g.premium_subscription_count,
-            "bot": sum(m.bot for m in g.members),
-            "tag": sum(tagged(m, tag) for m in g.members),
-        }
-        if self.bot.intents.presences:
-            for name, status in [("çevrimiçi", "online"), ("meşgul", "dnd"), ("boşta", "idle")]:
-                counts[name] = sum(str(m.status) == status for m in g.members)
-            counts["aktif"] = sum(counts[k] for k in ("çevrimiçi", "meşgul", "boşta"))
+        counts = count_titles(self.bot, g, tag)
         for key, value in rows:
             channel = g.get_channel(int(key.split(":")[1]))
             if not isinstance(channel, discord.VoiceChannel):
@@ -654,14 +681,8 @@ class Automation(commands.Cog):
                 continue
             kind, rid = value.split(":")
             role = g.get_role(int(rid))
-            count = len(role.members) if kind == "rol" and role else counts.get(kind)
-            if count is None:
-                continue
-            label = self.s.get(g.id, f"stat_label:{channel.id}") or (
-                role.name if role and kind == "rol" else kind.capitalize()
-            )
-            title = f"{label} • {count}"[:100]
-            if channel.name != title:
+            title = counter_title(counts, kind, role, self.s.get(g.id, f"stat_label:{channel.id}"))
+            if title and channel.name != title:
                 await channel.edit(name=title)
 
     async def sync_role(self, g, m, role, key, wanted):
@@ -857,7 +878,7 @@ class Automation(commands.Cog):
                         except (ValueError, OSError):
                             pass  # Görsel üretilemese de duyuru metni gönderilir.
                     await level_channel.send(
-                        msg.replace("{üye}", m.mention).replace("{seviye}", str(current_level)),
+                        level_text(msg, m, current_level),
                         **extras,
                         allowed_mentions=discord.AllowedMentions(users=[m]),
                     )

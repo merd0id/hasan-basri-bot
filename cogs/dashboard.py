@@ -22,6 +22,7 @@ from core.ui import reply
 from database.store import Denied
 from services import welcome_center as wc
 from services.insights import insights
+from services.live_panel import owner_reply
 from services.oauth import authorize, identity
 from services.panel_fields import snowflake
 from services.publishing import drafts, schedule
@@ -42,6 +43,8 @@ LONGEST = 8 * 3600
 # services/ altındaki yönetim modüllerine giden istekler
 MANAGE = {
     "live",
+    "watch",
+    "mock",
     "members",
     "member",
     "memberAct",
@@ -54,7 +57,13 @@ MANAGE = {
     "stats",
 }
 # Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
-BODY_LIMITS = {"arrivalSave": 200000, "presenceSave": 32768, "setupSave": 32768, "deskAct": 16384}
+BODY_LIMITS = {
+    "arrivalSave": 200000,
+    "presenceSave": 32768,
+    "setupSave": 32768,
+    "deskAct": 16384,
+    "mock": 32768,
+}
 DOMAIN = "hasanbasribot.merd0id.com"
 PUBLIC = "https://" + DOMAIN
 CALLBACK = PUBLIC + "/auth/callback"
@@ -254,7 +263,7 @@ class Dashboard(commands.Cog):
             content = (STATIC / filename).read_text(encoding="utf8")
             # Yönetim ekranları ayrı dosyada durur. Vekil sunucu yalnızca bilinen yolları iletir.
             if filename in ("app.js", "app.css"):
-                for part in ("manage", "stats"):
+                for part in ("manage", "stats", "live"):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")
             if filename == "index.html":
@@ -468,12 +477,25 @@ class Dashboard(commands.Cog):
 
     async def manage(self, g, actor, action, data):
         """Üye, kurulum ve canlı yönetim sayfalarının isteklerini ilgili modüle ilet."""
-        from services import live_panel, member_panel, setup_panel, stats_report
+        from services import (
+            live_panel,
+            live_status,
+            member_panel,
+            previews,
+            setup_panel,
+            stats_report,
+        )
 
         bot = self.bot
         try:
             if action == "live":
                 return web.json_response({"live": live_panel.counts(bot, g)})
+            if action == "watch":
+                return web.json_response({"watch": live_status.overview(bot, g)})
+            if action == "mock":
+                if data.get("kind") == "list":
+                    return web.json_response({"gallery": previews.gallery()})
+                return web.json_response({"mock": await previews.show(bot, g, actor, data)})
             if action == "members":
                 return web.json_response({"members": await member_panel.search(bot, g, data)})
             if action == "member":
@@ -867,7 +889,7 @@ class Dashboard(commands.Cog):
                             ):
                                 raise web.HTTPBadRequest()
                             await channel.send(
-                                f"**🛟 Kurucu yanıtı · <@{actor}>**\n{body.strip()}",
+                                owner_reply(actor, body),
                                 allowed_mentions=discord.AllowedMentions.none(),
                                 suppress_embeds=True,
                             )

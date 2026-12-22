@@ -28,7 +28,8 @@ class Field:
         data = {"key": self.key, "label": self.label, "kind": self.kind}
         for name in ("low", "high", "hint", "required", "default"):
             value = getattr(self, name)
-            if value not in (0, "", None, False) or name == "low":
+            # Sıfır varsayılanı da gönderilir, yoksa zorunlu sayı alanı boş açılır.
+            if value or name == "low" or (name == "default" and value == 0):
                 data[name] = value
         if self.options:
             data["options"] = [list(o) for o in self.options]

@@ -16,7 +16,12 @@ from services.ranking import Score, level, level_progress, today
 LIMIT = 60
 WEEK = 7 * 86400
 REASON = Field("reason", "Sebep", "text", 1, 180, required=True)
-FILTERS = ("all", "timeout", "voice", "new", "guest", "staff", "banned")
+FILTERS = ("all", "online", "offline", "timeout", "voice", "new", "guest", "staff", "banned")
+
+
+def direct_card(g, body):
+    """Panelden üyeye giden özel mesaj kartı."""
+    return discord.Embed(title=f"📩  {g.name}", description=body)
 
 
 def stamp(value):
@@ -42,8 +47,8 @@ def limited(member):
     return stamp(until) if until and until > discord.utils.utcnow() else None
 
 
-def brief(member):
-    """Liste satırında gösterilecek üye özeti."""
+def brief(member, state=None):
+    """Liste satırında gösterilecek üye özeti. state bilinmiyorsa durum noktası çizilmez."""
     voice = getattr(member, "voice", None)
     return {
         "id": str(member.id),
@@ -54,6 +59,7 @@ def brief(member):
         "timeout": limited(member),
         "voice": voice.channel.name if voice and voice.channel else "",
         "bot": member.bot,
+        "state": state,
     }
 
 
@@ -76,10 +82,17 @@ async def search(bot, g, data):
             if query in f"{entry.user.name} {entry.user.id}".casefold()
         ]
         return {"rows": rows[:LIMIT], "total": len(rows)}
+    from services import live_status
+
+    visible = live_status.known(bot, g)
+    if kind in ("online", "offline") and not visible:
+        raise Denied("Çevrimiçi bilgisi için durum izni gerekir. Adımlar Canlı durum sayfasında.")
     roles = bot.store.roles(g.id)
     now = time.time()
     tests = {
         "all": lambda m: True,
+        "online": lambda m: live_status.state(m) != "offline" and not m.bot,
+        "offline": lambda m: live_status.state(m) == "offline" and not m.bot,
         "timeout": limited,
         "voice": lambda m: m.voice and m.voice.channel,
         "new": lambda m: m.joined_at and m.joined_at.timestamp() > now - WEEK,
@@ -100,7 +113,8 @@ async def search(bot, g, data):
             -(stamp(m.joined_at) or 0),
         )
     )
-    return {"rows": [brief(m) for m in found[:LIMIT]], "total": len(found)}
+    rows = [brief(m, live_status.state(m) if visible else None) for m in found[:LIMIT]]
+    return {"rows": rows, "total": len(found)}
 
 
 def score_of(db, gid, uid):
@@ -352,7 +366,7 @@ async def act(bot, g, actor, data):
         body = parse(g, Field("body", "Mesaj", "area", 1, 1500, required=True), data.get("body"))
         try:
             await member.send(
-                embed=discord.Embed(title=f"📩  {g.name}", description=body),
+                embed=direct_card(g, body),
                 allowed_mentions=discord.AllowedMentions.none(),
             )
         except discord.Forbidden:

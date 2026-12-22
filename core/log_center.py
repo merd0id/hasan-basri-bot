@@ -82,6 +82,19 @@ def report(bot, guild, start):
     return embed
 
 
+def digest_text(store, guild, digest):
+    """Kurucuya özel mesajla giden günlük veya haftalık rapor."""
+    from services.operations import report as stats
+
+    days = 7 if digest == "Haftalık" else 1
+    daily = stats(store, guild, days + 1)["daily"][:-1]
+    return (
+        f"📊 **{guild.name} · {digest} rapor** · Son {days} tam gün\n"
+        f"💬 {sum(r[2] for r in daily)} mesaj · ↗ {sum(r[3] for r in daily)} giriş · ↘ {sum(r[4] for r in daily)} çıkış\n"
+        "Tercihlerini /panel özet ile değiştir."
+    )
+
+
 async def tick(bot, now=None):
     now = now or datetime.now(book.TR)
     store = bot.store
@@ -99,17 +112,11 @@ async def tick(bot, now=None):
             and store.get(gid, "digest_sent") != day
             and guild.owner
         ):
-            from services.operations import report as stats
-
-            days = 7 if digest == "Haftalık" else 1
-            daily = stats(store, guild, days + 1)["daily"][:-1]
-            text = (
-                f"📊 **{guild.name} · {digest} rapor** · Son {days} tam gün\n"
-                f"💬 {sum(r[2] for r in daily)} mesaj · ↗ {sum(r[3] for r in daily)} giriş · ↘ {sum(r[4] for r in daily)} çıkış\n"
-                "Tercihlerini /panel özet ile değiştir."
-            )
             try:
-                await guild.owner.send(text, allowed_mentions=discord.AllowedMentions.none())
+                await guild.owner.send(
+                    digest_text(store, guild, digest),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
             except discord.HTTPException:
                 pass
             store.put(gid, "digest_sent", day)
