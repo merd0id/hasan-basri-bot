@@ -159,6 +159,7 @@ class Controls(commands.Cog):
         tekrar="Sekiz saniyede aynı mesaj sayısı",
         acil="Yetkili limiti aşılınca botun acil durumunu aç",
         muaf="Yetkili işlem limitinden muaf rol",
+        yetki_al="Limit aşılınca kişinin yetkili rollerini al ve kurucuya sor",
     )
     async def shield(
         self,
@@ -168,10 +169,19 @@ class Controls(commands.Cog):
         tekrar: ac.Range[int, 2, 20] = 3,
         acil: bool = False,
         muaf: discord.Role | None = None,
+        yetki_al: bool | None = None,
     ):
         """Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar."""
         access(i, True)
         s = module(i, "guard")
+        if yetki_al is not None and (etiket, hız, tekrar, acil, muaf) == (5, 6, 3, False, None):
+            # Yalnızca bu seçenek yazıldıysa kayıtlı sınırları ve muaf rolü sıfırlama.
+            s.put(i.guild_id, "auto_strip", int(yetki_al))
+            return await reply(
+                i,
+                "Koruma",
+                f"Yetki alma {'açık' if yetki_al else 'kapalı'}. Diğer ayarlar korundu.",
+            )
         if acil and not await confirm(
             i,
             "Limitte moderatör komutları ve yeni odalar kurucu /acildurum ile açana kadar duracak.",
@@ -186,10 +196,14 @@ class Controls(commands.Cog):
             ("audit_exempt", muaf.id if muaf else None),
         ]:
             s.put(i.guild_id, key, val)
+        # Verilmediğinde korumayı kapatma. Panelden açılmış olabilir.
+        if yetki_al is not None:
+            s.put(i.guild_id, "auto_strip", int(yetki_al))
+        strip = s.get(i.guild_id, "auto_strip") == "1"
         await reply(
             i,
             "Koruma",
-            f"Etiket {etiket} • Hız {hız} • Tekrar {tekrar} • Otomatik acil durum {acil}",
+            f"Etiket {etiket} • Hız {hız} • Tekrar {tekrar} • Otomatik acil durum {acil} • Yetki alma {'açık' if strip else 'kapalı'}",
         )
 
     @ac.command(

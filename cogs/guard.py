@@ -14,7 +14,7 @@ from discord.ext import commands
 
 from cogs.content_guard import Appeal, ContentGuard
 from cogs.hub import enabled
-from cogs.rooms import RoomControls, forget, owned, reconcile, send_panel
+from cogs.rooms import RoomControls, befriend, forget, owned, reconcile, restored, send_panel
 from cogs.safety import extra_filter
 from core import log_cache
 from core.audit import audit_event, profile
@@ -280,11 +280,15 @@ class Guard(commands.Cog):
             return
         arrivals = self.joins[guild.id]
         store = self.bot.store
+        from services import containment
+
+        containment.arrived(self.bot, member)
         limit, window, emergency = json.loads(store.get(guild.id, "raid", "[10,30,false]"))
         if join_limit(arrivals, time.monotonic(), limit, window):
             if emergency:
                 store.put(guild.id, "emergency", 1)
             state = "Acil durum açıldı" if emergency else "Yalnızca uyarı"
+            containment.raid(self.bot, guild, window)
             await audit_event(
                 self.bot,
                 guild,
@@ -295,6 +299,7 @@ class Guard(commands.Cog):
         welcome = self.bot.get_cog("Welcome")
         if welcome:
             await welcome.welcome_member(member)
+        await containment.restrict(self.bot, guild)
 
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
@@ -687,10 +692,12 @@ class Guard(commands.Cog):
                 await member.move_to(existing)
                 return
             forget(store, guild.id, cid)
+        options, rules = restored(store, guild, member)
         room = await guild.create_voice_channel(
-            f"{member.display_name} • Oda",
+            **{"name": f"{member.display_name} • Oda"} | options,
             category=after.channel.category,
-            overwrites={
+            overwrites=rules
+            | {
                 guild.default_role: discord.PermissionOverwrite(view_channel=False, connect=False),
                 member: discord.PermissionOverwrite(view_channel=True, connect=True),
                 guild.me: discord.PermissionOverwrite(
@@ -738,6 +745,7 @@ class Guard(commands.Cog):
         if store.get(guild.id, f"locked_room:{room.id}"):
             raise Denied("Önce /odapaneli üzerinden davet kilidini aç.")
         await room.set_permissions(member, view_channel=True, connect=True)
+        befriend(store, guild.id, interaction.user.id, member.id, True)
         await reply(interaction, "Oda erişimi", f"{member.mention} artık odaya katılabilir.")
 
     @ac.command(

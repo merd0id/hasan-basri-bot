@@ -152,6 +152,7 @@ def overview(bot, g):
         ("Toplu silme kuralı", "delete" in current),
         ("Toplu yasaklama kuralı", "ban" in current),
         ("Baskın eşiği", bool(store.get(gid, "raid"))),
+        ("Limitte yetki alma", store.get(gid, "auto_strip") == "1"),
     ]
     rooms = [
         [r.name, len(r.voice_states), r.user_limit]

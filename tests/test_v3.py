@@ -115,6 +115,7 @@ def test_lobby_restart(store):
             channel_id=6,
             response=AsyncMock(),
             edit_original_response=AsyncMock(),
+            followup=AsyncMock(),
         )
         await LobbyView().press(i, "join")
         await LobbyView().press(i, "ready")

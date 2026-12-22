@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v11.0.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.0.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -77,8 +77,8 @@ Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabi
 | --- | --- | --- |
 | Üyelik | Başvuru kuyruğu, rol atama, karşılama mesajı | `/kayıt` · `/kayıtlar` |
 | Oyun odaları | Takım ilanı, hazır kontrolü, özel oda ve erişim izinleri | `/oyuncuara` · `/odapaneli` |
-| Moderasyon | Vaka geçmişi, içerik filtresi, itiraz ve kanal temizliği | `/sicil` · `/filtre` · `/temizle` |
-| Etkinlik | Anket, çekiliş, etkinlik duyurusu ve katılım takibi | `/oylama` · `/çekiliş` |
+| Moderasyon | Vaka geçmişi, içerik filtresi, uyarı kademeleri ve yetkili koruması | `/sicil` · `/filtre` · `/korumaayar` |
+| Etkinlik | Turnuva, anket, çekiliş, etkinlik duyurusu ve hatırlatma | `/turnuva` · `/etkinlik` |
 | Profil ve ekonomi | XP, sezon sıralaması, rozetler, Basri Coin ve banka | `/kullanıcıbilgi` · `/bakiye` |
 | Yönetim | Modül ayarları, log yönlendirme, bağlantı durumu ve yayın takvimi | `/panel` · `/ayarlar` · `/webpanel` |
 
@@ -92,7 +92,7 @@ Kişisel ekranı **✖ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar ku
 
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
-**Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` sonraki zafer hedefini gösterir. `/oyuncuara` ilanında kadro dolunca ilan sahibi takımları dağıtabilir.
+**Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` günün üç görevini gösterir. `/oyuncuara` ilanında kadro dolunca lider takımları dağıtabilir.
 
 **Log filtreleri** · Sunucu sahibi yeni mesaj, davet ve kanal adı değişikliği kartlarından kaynak kanal için ilgili kayıt türünü onayla susturabilir. `/ayarlar` → **Log filtreleri** ekranında tüm kuralları inceleyebilir, seçtiğin kaydı yeniden açabilir ve otomatik sayaç loglarını yönetebilirsin. Sayaç varsayılan olarak sessizdir. Elle yapılan sayaç değişiklikleri, kanal silme ve izin olayları görünür kalır.
 
@@ -122,7 +122,7 @@ Profil kartı seçilen temayı, avatarı, Basri Coin bakiyesini ve seviye ilerle
 
 [Tanıtım sitesinde](https://hasanbasribot.merd0id.com/) herkes komutları inceleyebilir. **Discord ile giriş** üzerinden web panelini yalnızca bağlı Discord sunucusunun mevcut sahibi açabilir. Kurucu veya yönetici adlı bir rol tek başına erişim sağlamaz. Oturum 15 dakika sürer.
 
-**Modüller** sayfasında özellikleri kategoriye göre açıp kapatabilir, her modülün ayarlarını ve komutlarını kendi sayfasında görebilirsin. Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
+**Modüller** sayfasında özellikleri kategoriye göre açıp kapatabilir, her modülün ayarlarını ve komutlarını kendi sayfasında görebilirsin. **Sunucu sistemleri** sayfası koruma, uyarı, market, turnuva ve duyuru ayarlarını toplar. Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
 
 <p align="center">
   <a href="docs/assets/dashboard-1366.png"><img src="docs/assets/dashboard-1366.png" width="74%" alt="Örnek topluluğun etkinlik grafiği ve yönetim paneli, masaüstü"></a>

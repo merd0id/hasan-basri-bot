@@ -1,12 +1,18 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "11.0.0"
+version: "12.0.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v11.0.0 · 100 komut · 25 konu
+v12.0.0 · 100 komut · 25 konu
+
+## 12.0 yenilikleri
+
+- **Sunucu sistemleri** sayfası koruma, uyarı kademeleri, market, turnuva, yayın bildirimi, yıldız panosu ve talep dökümünü tek yerde toplar.
+- Yetkili koruması ve toplu girişte susturma ilk kurulumda kapalıdır. Botun rolünü yetkili rollerinin üstüne taşıyıp sayfadan aç.
+- Ayrıntılar için [Discord kullanım rehberi](kullanim.md) belgesine bak.
 
 ## 9.1 AutoMod
 
@@ -39,7 +45,7 @@ v11.0.0 · 100 komut · 25 konu
 
 ## Hızlı başlangıç
 
-**Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` sonraki zafer hedefini gösterir. `/oyuncuara` ilanında kadro dolunca ilan sahibi takımları dağıtabilir.
+**Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` günün üç görevini gösterir. `/oyuncuara` ilanında kadro dolunca lider takımları dağıtabilir.
 
 **Kurucu araçları** · `/panel denetim:True` rol ve log ayarlarını inceler. Web panelinde renk seçiciyle renk ekleyebilir, değiştirebilir ve kullanılmayan renk rollerini tek tek temizleyebilirsin. Duyuruları 30 gün içinde en fazla dört hafta için planla. Etkinlik bildirimi için 15 dakika, 1 saat veya 1 gün öncesini seçebilirsin.
 
@@ -61,11 +67,11 @@ Bot açılışta ve yaklaşık beş dakikada bir mevcut üyeleri kontrol eder. �
 
 `/bakiye` ekranında Yatır ve Çek ile cüzdan ve banka arasında para taşı. Banka faiz vermez. /zenginler dönem:hafta veya dönem:ay son 7 ya da 30 günlük brüt kazancı gösterir. Transfer ve bankadan çekme bu hesaba katılmaz.
 
-`/satınal tema:lav alıcı:@Deniz` bir temayı hediye eder. Onaydan önce fiyatı ve alıcıyı kontrol et. Her gün bir tema %20 indirimlidir. /görev ile günlük aktivite bonusunu kontrol et. Gün içinde 50 oyun ödülüne ulaşınca yeni ücretli oyun ertesi gün açılır.
+`/satınal tema:lav alıcı:@Deniz` bir temayı hediye eder. Onaydan önce fiyatı ve alıcıyı kontrol et. Her gün bir tema %20 indirimlidir. Gün içinde 50 oyun ödülüne ulaşınca yeni ücretli oyun ertesi gün açılır.
 
 ### Ekip ve sezon
 
-`/oyuncuara oyun:Valorant kişi:5 mod:Rekabetçi` ile 30 dakikalık ilan aç. Bot yeniden başlasa da süre bitene kadar düğmeler çalışır. İlan sahibi ayrılırsa ilan kapanır. Tam kadro hazır olunca ilan sahibi bir ses kanalından ekip odası açabilir. Önce /odakur yapılandırılmalı, tüm oyuncular onaylı olmalı ve ilan sahibinin başka özel odası olmamalı. Diğer oyuncular oda bağlantısına kendileri tıklar.
+`/oyuncuara oyun:Valorant kişi:5 mod:Rekabetçi` ile 30 dakikalık ilan aç. Bot yeniden başlasa da süre bitene kadar düğmeler çalışır. İlan sahibi ayrılırsa liderlik sıradaki oyuncuya geçer. Lider ilanı uzatabilir veya kapatabilir. Tam kadro hazır olunca ilan sahibi bir ses kanalından ekip odası açabilir. Önce /odakur yapılandırılmalı, tüm oyuncular onaylı olmalı ve ilan sahibinin başka özel odası olmamalı. Diğer oyuncular oda bağlantısına kendileri tıklar.
 
 Kurucu, `/seviyeödül rol:@Şampiyon ölçüt:sezon eşik:1` ile geçen ayın birincisine otomatik rol tanımlayabilir. İkinci ve üçüncü için ayrı roller ve 2 veya 3 kullan. Üye erişimi ve gerekli rol izinleri açık olmalı.
 
@@ -185,6 +191,7 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 - **Üyeler ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
 - **Loglar** son yedi gündeki en yeni 200 kaydı filtreler. İşlemi yapan kişi biliniyorsa adı veya ID ile ara. Ayrıntılar Discord’da açılır. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
 - **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve Veda Merkezi’nde kanalı seç, kartını tasarla ve kaydet.
+- **Sunucu sistemleri** altında yetkili koruması, uyarı kademeleri, market, turnuva, yayın bildirimi, yıldız panosu ve talep dökümünü yönet.
 - **Ayarlar** altında koruma, gizlilik ve rapor seçeneklerini yönet, işlem geçmişini incele.
 
 **Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Ayarlar bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
@@ -309,7 +316,7 @@ Sahip çıktığında içeride başka odası olmayan, uygun bir onaylı üye var
 /casino oyun:zar tahmin:tek
 ~~~
 
-Zar oyununa giriş 5 Coin, kazanç 10 Coin. Aynı gün üç oyun kazanınca /görev ile 25 Coin al. Pazartesi 00.00’dan itibaren beş galibiyet ve üç günlük ödül topladıysan aynı komut haftalık sandığı açar. Sandık 25, 50 veya 75 Coin verir. Dönemler Türkiye saatine göredir.
+Zar oyununa giriş 5 Coin, kazanç 10 Coin. Her gün üç farklı görev gelir. Bitirdiklerinin ödülünü aynı gün /görev ile al, üçünü de tamamlarsan 20 Coin daha kazan. Pazartesi 00.00’dan itibaren beş görev veya galibiyet ve üç günlük ödül topladıysan aynı komut haftalık sandığı açar. Sandık 25, 50 veya 75 Coin verir. Dönemler Türkiye saatine göredir.
 
 ### Profilini kişiselleştir
 
@@ -457,9 +464,9 @@ Döndüğünde /afk komutunu sebep girmeden çalıştır.
 
 `/oyuncuara oyun:Valorant kişi:5`
 
-Alanlar · `oyun* · kişi* · mod`
+Alanlar · `oyun* · kişi* · mod · rol`
 
-Katıl ve Hazırım seçeneklerini kullan. Kadro dolduğunda beş kişi yedekte bekleyebilir.
+rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.
 
 #### /oylama
 
@@ -479,7 +486,7 @@ En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy
 
 Alanlar · `başlık* · dakika* · açıklama · süre · ses · haftalık`
 
-Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True her hafta tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.
+Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.
 
 #### /turnuva
 
@@ -487,9 +494,9 @@ Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True h
 
 `/turnuva işlem:oluştur başlık:Hafta sonu kupası kontenjan:16`
 
-Alanlar · `işlem* · başlık · takım · kontenjan · ödül · kazanan`
+Alanlar · `işlem* · başlık · takım · kontenjan · ödül · kazanan · üçüncülük · oda`
 
-Üyeler düğmeyle katılır. Başlat ile kura çekilir. Sonuç için kazananı, takımda kaptanı seç. Ödülü yalnızca kurucu belirler.
+Üyeler düğmeyle katılır, kaptan Kadro ile takımını seçer. Başlat kurayı çeker ve maç odalarını açar. Kazanan bildirir, rakip onaylar. Anlaşmazlıkta sonuç, yanlışta düzelt işlemini kullan. Ödülü yalnızca kurucu belirler.
 
 #### /yayınbildir
 
@@ -759,9 +766,9 @@ Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri 
 
 `/cezalar`
 
-Alanlar · `uyarı · dakika`
+Alanlar · `uyarı · dakika · ceza · geçerlilik`
 
-Tek bir üyenin geçmişi için /sicil kullan. Kurucu uyarı:3 dakika:60 ile üçüncü uyarıda otomatik susturma tanımlar.
+Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.
 
 ### Kanal yönetimi
 
@@ -809,13 +816,13 @@ Uzun silmelerde Durumu yenile ile canlı takibi uzat. /temizle ile devam eden i�
 
 #### /baskın
 
-**Sunucu sahibi** · Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla.
+**Sunucu sahibi** · Toplu giriş eşiğini, acil durumu ve yeni hesap susturmasını ayarla.
 
 `/baskın eşik:10 saniye:30 acil:False`
 
-Alanlar · `eşik* · saniye · acil`
+Alanlar · `eşik* · saniye · acil · sustur`
 
-Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.
+Önce sustur:0 ile dene. sustur:60 eşik aşıldığında ve sonraki 10 dakikada katılan, 7 günden yeni hesapları bir saat susturur. Acil durumdan çıkmak için /acildurum etkin:False kullan.
 
 #### /filtre
 
@@ -843,9 +850,9 @@ Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını ka
 
 `/korumaayar etiket:5 hız:6 tekrar:3 acil:False`
 
-Alanlar · `etiket · hız · tekrar · acil · muaf`
+Alanlar · `etiket · hız · tekrar · acil · muaf · yetki_al`
 
-Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle.
+yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.
 
 #### /acildurum
 
@@ -1099,7 +1106,7 @@ Hedef üyenin kayıt onayını kontrol et.
 
 `/odapaneli`
 
-Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle.
+Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.
 
 ### Üye sayacı
 
@@ -1237,9 +1244,9 @@ Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.
 
 `/talep işlem:kapat`
 
-Alanlar · `işlem* · üye · kategori`
+Alanlar · `işlem* · üye · kategori · not_metni`
 
-Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.
+Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.
 
 #### /destekpuan
 
@@ -1249,25 +1256,25 @@ Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Di�
 
 Alanlar · `puan*`
 
-Talep kapandıktan sonra 1 ile 5 arasında puan seç.
+Talep kapanınca gelen özel mesajdaki yıldızları da kullanabilirsin. Her talep bir kez puanlanır.
 
 #### /destekraporu
 
-**Moderatör veya kurucu** · Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.
+**Moderatör veya kurucu** · Son 30 günün taleplerini, ilk yanıt süresini ve ortalama puanı gösterir.
 
 `/destekraporu`
 
-Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir.
+Ortalama ilk yanıt süresini, puanı ve kapanan talep sayısını birlikte değerlendir.
 
 ### Basri Coin
 
 #### /görev
 
-**Üye** · Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al.
+**Üye** · Günün üç görevini, sandığını ve ödüllerini gösterir.
 
 `/görev`
 
-Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla.
+Her gün mesaj, ses, ekip, etkinlik ve oyun görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.
 
 #### /bakiye
 
@@ -1315,21 +1322,21 @@ Kendi bakiyen için /bakiye kullan.
 
 #### /market
 
-**Üye** · Kart temalarını ve fiyatlarını gösterir.
+**Üye** · Kart temalarını, unvanları ve günün indirimini gösterir.
 
 `/market`
 
-Satın almadan önce fiyatı /bakiye ile karşılaştır.
+Hazır temaların yanında sunucuya özel roller, renkler ve unvanlar bulunur. Menüden seçip al. Kurucu ürünleri web panelindeki Sunucu sistemleri sayfasından ekler.
 
 #### /satınal
 
-**Üye** · Basri Coin karşılığında seviye kartı teması alır.
+**Üye** · Marketten kendine ürün al veya bir üyeye hediye et.
 
 `/satınal tema:kutup`
 
 Alanlar · `tema* · alıcı`
 
-Kutup 50, lav 75, galaksi 100 Coin. Günlük indirim için /market yaz. Temayı seçmek için /kart kullan.
+Ürün adını yazarken önerilerden seç. Tema ve unvanı alıcı ile hediye edebilirsin. Süreli rolü tekrar alırsan süresi uzar. Temayı /envanter ile etkinleştir.
 
 #### /envanter
 

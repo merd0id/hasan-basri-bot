@@ -16,6 +16,7 @@ ATOM = "{http://www.w3.org/2005/Atom}"
 VIDEO = "{http://www.youtube.com/xml/schemas/2015}videoId"
 FAILURES = (ClientError, TimeoutError, ValueError, KeyError, ElementTree.ParseError)
 _token = ["", 0.0]
+LIMIT = 20
 
 
 def install(db):
@@ -130,3 +131,32 @@ async def resolve(platform, target):
             raise Denied("Twitch kanalı bulunamadı.")
         live = (await twitch(http, [target])).get(target)
         return users[0]["display_name"], live["id"] if live else ""
+
+
+async def follow(db, guild, platform, account, channel, role=None):
+    """Hesabı ve kanal izinlerini doğrulayıp takibi kaydet. Hesap adını döndür."""
+    target = parse_target(platform, account)
+    perms = channel.permissions_for(guild.me)
+    if not (perms.view_channel and perms.send_messages and perms.embed_links):
+        raise Denied("Botun bu kanalda mesaj ve bağlantı gönderme izni yok.")
+    if role and (role.is_default() or not (role.mentionable or perms.mention_everyone)):
+        raise Denied("Bot bu rolü etiketleyemez. Rolü etiketlenebilir yap.")
+    try:
+        name, seen = await resolve(platform, target)
+    except FAILURES:
+        raise Denied(f"{platform.title()} yanıt vermedi. Biraz sonra tekrar dene.") from None
+    args = (guild.id, platform, target)
+    with db:
+        known = db.execute(
+            "SELECT 1 FROM feeds WHERE guild=? AND platform=? AND target=?", args
+        ).fetchone()
+        count = db.execute("SELECT count(*) FROM feeds WHERE guild=?", (guild.id,)).fetchone()
+        if not known and count[0] >= LIMIT:
+            raise Denied(f"En fazla {LIMIT} hesap takip edilebilir.")
+        db.execute(
+            """INSERT INTO feeds(guild,platform,target,name,channel,role,seen) VALUES(?,?,?,?,?,?,?)
+            ON CONFLICT(guild,platform,target) DO UPDATE SET name=excluded.name,
+            channel=excluded.channel,role=excluded.role""",
+            (*args, name, channel.id, role.id if role else 0, seen),
+        )
+    return name

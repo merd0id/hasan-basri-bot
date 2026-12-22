@@ -480,3 +480,20 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 .presPager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:14px;color:var(--hint);text-align:center}
 @media(max-width:1100px){#presBody aside{position:static;order:-1}}
 @media(max-width:520px){.screenHead{gap:5px}.screenHead button{padding:8px}.screenHead select{padding-inline:8px}.screenPick span{display:none}}
+#systems .split{align-items:start}
+#systems form{display:grid;gap:12px;margin-top:14px}
+#systems form label{display:grid;gap:7px;color:var(--hint);font-size:14px;margin:0;align-content:start}
+#systems form label.check{display:flex;align-items:center;gap:9px}
+#systems label.check input{width:auto;margin:0}
+#systems input[type=color]{height:44px;padding:5px}
+#sysCup .flowPair{margin:8px 0}
+#sysError:empty{display:none}
+#sysError{color:#ff9aa8}
+#systems .split>div{display:grid;gap:14px;min-width:0}
+#systems .split article{margin:0}
+#systems .flowPair{align-items:end}
+#systems form input:not([type=checkbox]),#systems form select{margin:0;width:100%}
+#systems .flowLine button{flex:none;white-space:nowrap}
+#systems label.check{min-height:44px}
+#systems .headline{margin-top:0}
+#sysCup label{display:grid;gap:7px;color:var(--hint);font-size:14px;margin:12px 0}

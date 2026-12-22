@@ -48,6 +48,7 @@
 <details open><summary>Yönetim ve güvenlik</summary>
 <button data-page="autoMod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8M12 8v8"/></svg>AutoMod</button>
 <button data-page="flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-11 12h7l-1 8 12-13h-8z"/></svg>Otomasyonlar</button>
+<button data-page="systems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 4h5v6h-5zM6 14h5v6H6z"/></svg>Sunucu sistemleri</button>
 <button data-page="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Komut yönetimi</button>
 <button data-page="ops"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
 <button data-page="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Log kayıtları</button>
@@ -126,6 +127,45 @@
 <article><h2>Ses odaları</h2><div id="flowRooms"></div></article>
 <article><h2>Ekonomi · son 7 gün</h2><div id="flowCoins"></div></article></div></div>
 <article><h2>Çalışma geçmişi</h2><p>Son 7 günün en yeni 20 işlemi</p><div id="flowRuns"></div></article>
+</section>
+<section id="systems" class="page" hidden>
+<p id="sysError" role="alert"></p>
+<div class="split"><div>
+<article><div class="headline"><h2>Yetkili koruması</h2><span id="sysStripState" class="badge"></span></div>
+<p>Bir yetkili kısa sürede çok sayıda kanal, rol silerse veya üye atarsa bot yetkili rollerini alır. Sana özel mesajla Geri ver ve Yasakla düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı.</p>
+<div class="actions"><button id="sysStrip"></button></div></article>
+<article><div class="headline"><h2>Toplu giriş</h2><span id="sysRaidState" class="badge"></span></div>
+<form id="sysRaid"><div class="flowPair"><label>Katılan hesap<input name="count" type="number" min="2" max="100" value="10" required></label><label>Süre · saniye<input name="seconds" type="number" min="5" max="300" value="30" required></label></div>
+<div class="flowPair"><label>Yeni hesapları sustur · dakika<input name="timeout" type="number" min="0" max="1440" value="0" required></label><label class="check"><input name="emergency" type="checkbox"> Acil durumu aç</label></div>
+<small>Susturma 7 günden yeni hesaplara ve sonraki 10 dakikada gelenlere uygulanır. 0 kapatır. Özel ayar yokken 30 saniyede 10 katılım yalnızca uyarı verir.</small>
+<div class="actions"><button class="primary">Kaydet</button><button type="button" id="sysRaidOff">Varsayılana dön</button></div></form></article>
+<article><h2>Uyarı kademeleri</h2><div id="sysSteps"></div>
+<form id="sysStep"><div class="flowPair"><label>Kaçıncı uyarı<input name="count" type="number" min="2" max="20" value="3" required></label><label>Ceza<select name="kind"><option value="minutes">Sustur</option><option value="kick">Sunucudan çıkar</option><option value="ban">Yasakla</option></select></label></div>
+<label id="sysMinutes">Susturma · dakika<input name="minutes" type="number" min="1" max="40320" value="60" required></label>
+<div class="actions"><button class="primary">Kademe ekle</button></div></form>
+<form id="sysDays"><label>Uyarı geçerliliği · gün (0 süresiz)<input name="days" type="number" min="0" max="365" required></label><div class="actions"><button>Süreyi kaydet</button></div></form></article>
+<article><div class="headline"><h2>Talep dökümü</h2><span id="sysTranscriptState" class="badge"></span></div><p id="sysTranscriptNote"></p><div class="actions"><button id="sysTranscript"></button></div></article>
+</div><div>
+<article><h2>Market ürünleri</h2><div id="sysShop"></div>
+<form id="sysProduct"><div class="flowPair"><label>Ürün adı<input name="name" minlength="2" maxlength="40" required></label><label>Tür<select name="kind"><option value="role">Rol</option><option value="color">Özel renk</option><option value="title">Unvan</option></select></label></div>
+<label data-kind="role">Verilecek rol<select name="role"></select></label><label data-kind="color" hidden>Renk<input name="color" type="color" value="#9274ff"></label>
+<div class="flowPair"><label>Fiyat · BC<input name="price" type="number" min="1" max="1000000" value="250" required></label><label data-days>Kullanım süresi · gün (0 süresiz)<input name="days" type="number" min="0" max="365" value="30" required></label></div>
+<div class="flowPair"><label>Stok (boş sınırsız)<input name="stock" type="number" min="1" max="10000"></label><label>Satışta kalma · gün (boş süresiz)<input name="sale" type="number" min="1" max="365"></label></div>
+<div class="actions"><button class="primary">Ürün ekle</button></div></form></article>
+<article><h2>Turnuva</h2><div id="sysCup"></div>
+<form id="sysCupNew"><label>Başlık<input name="title" maxlength="80" required></label>
+<div class="flowPair"><label>Kayıt kanalı<select name="channel"></select></label><label>Kontenjan<input name="capacity" type="number" min="2" max="32" value="16" required></label></div>
+<label>Ödül · BC<input name="prize" type="number" min="0" max="100000" value="0" required></label>
+<label class="check"><input name="teams" type="checkbox"> Takım turnuvası</label><label class="check"><input name="third" type="checkbox"> Üçüncülük maçı</label><label class="check"><input name="rooms" type="checkbox" checked> Maç odaları aç</label>
+<div class="actions"><button class="primary">Kayıtları aç</button></div></form></article>
+<article><h2>Yayın bildirimleri</h2><div id="sysFeeds"></div>
+<form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>
+<div class="flowPair"><label>Duyuru kanalı<select name="channel"></select></label><label>Etiketlenecek rol<select name="role"></select></label></div>
+<div class="actions"><button class="primary">Takip et</button></div></form></article>
+<article><div class="headline"><h2>Yıldız panosu</h2><span id="sysStarState" class="badge"></span></div>
+<form id="sysStar"><div class="flowPair"><label>Pano kanalı<select name="channel"></select></label><label>Gereken ⭐<input name="stars" type="number" min="1" max="50" value="3" required></label></div>
+<div class="actions"><button class="primary">Kaydet</button><button type="button" id="sysStarOff">Kapat</button></div></form></article>
+</div></div>
 </section>
 <section id="ops" class="page" hidden>
 <div class="headline"><div><span class="eyebrow">KURUCU · SON 30 GÜN</span><h2>İşlem merkezi</h2></div><button id="opsRefresh">↻ Yenile</button></div>

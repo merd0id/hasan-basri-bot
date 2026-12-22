@@ -3,6 +3,7 @@
 import json
 import secrets
 
+from database import systems
 from database.store import Denied
 
 
@@ -161,6 +162,7 @@ def prune(db):
         db.execute("DELETE FROM ledger WHERE created<unixepoch()-2592000")
         db.execute("DELETE FROM votes WHERE created<unixepoch()-7776000")
         expire_games(db)
+        systems.prune(db)
         db.execute(
             "DELETE FROM preferences WHERE key GLOB 'ticket_cooldown:*' AND CAST(value AS INTEGER)<unixepoch()"
         )

@@ -174,7 +174,7 @@ const guide = [
     "Sohbet ve etkinlik",
     "30 dakika boyunca katılım düğmeli ekip ilanı açar.",
     "oyun:Valorant kişi:5",
-    "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
+    "rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.",
     [
       [
         "✏️ oyun • Zorunlu",
@@ -190,6 +190,11 @@ const guide = [
         "✏️ mod • İsteğe bağlı",
         "Oyun modu, lig veya tercih edilen rütbe",
         "Metin • 1–60 karakter"
+      ],
+      [
+        "🏷️ rol • İsteğe bağlı",
+        "Haber verilecek oyun rolü. Yalnızca rol panelindeki roller seçilebilir.",
+        "Rol"
       ]
     ]
   ],
@@ -252,7 +257,7 @@ const guide = [
     "Sohbet ve etkinlik",
     "Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
     "başlık:Oyun gecesi dakika:60",
-    "Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True her hafta tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
+    "Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
     [
       [
         "✏️ başlık • Zorunlu",
@@ -291,12 +296,12 @@ const guide = [
     "Sohbet ve etkinlik",
     "Kayıtlı, eşleşme tablolu ve ödüllü bir turnuva yönetir.",
     "işlem:oluştur başlık:Hafta sonu kupası kontenjan:16",
-    "Üyeler düğmeyle katılır. Başlat ile kura çekilir. Sonuç için kazananı, takımda kaptanı seç. Ödülü yalnızca kurucu belirler.",
+    "Üyeler düğmeyle katılır, kaptan Kadro ile takımını seçer. Başlat kurayı çeker ve maç odalarını açar. Kazanan bildirir, rakip onaylar. Anlaşmazlıkta sonuç, yanlışta düzelt işlemini kullan. Ödülü yalnızca kurucu belirler.",
     [
       [
         "📋 işlem • Zorunlu",
         "Yapılacak işlem",
-        "oluştur, başlat, sonuç, tablo, iptal"
+        "oluştur, başlat, sonuç, düzelt, tablo, iptal"
       ],
       [
         "✏️ başlık • İsteğe bağlı",
@@ -322,6 +327,16 @@ const guide = [
         "👤 kazanan • İsteğe bağlı",
         "Maçı kazanan oyuncu veya takım kaptanı",
         "Üye"
+      ],
+      [
+        "🔘 üçüncülük • İsteğe bağlı",
+        "Yarı finalde elenenler üçüncülük maçı oynasın",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔘 oda • İsteğe bağlı",
+        "Her maç için özel başlık aç. Kapalıysa maçlar bu kanalda duyurulur.",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
@@ -906,17 +921,27 @@ const guide = [
     "Moderasyon kayıtları",
     "Bot kayıtlarına göre devam eden son 20 cezayı gösterir.",
     "",
-    "Tek bir üyenin geçmişi için /sicil kullan. Kurucu uyarı:3 dakika:60 ile üçüncü uyarıda otomatik susturma tanımlar.",
+    "Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
     [
       [
         "🔢 uyarı • İsteğe bağlı",
-        "Kurucu: kaçıncı uyarıda otomatik susturulsun?",
+        "Kurucu: kaçıncı uyarıda otomatik ceza verilsin?",
         "Tam sayı • 2–20"
       ],
       [
         "🔢 dakika • İsteğe bağlı",
         "Otomatik susturma süresi. 0 kademeyi kaldırır.",
         "Tam sayı • 0–40320"
+      ],
+      [
+        "📋 ceza • İsteğe bağlı",
+        "Kurucu: susturma yerine uygulanacak ceza",
+        "çıkar, yasakla"
+      ],
+      [
+        "🔢 geçerlilik • İsteğe bağlı",
+        "Kurucu: uyarılar kaç gün sayılsın? 0 süresizdir.",
+        "Tam sayı • 0–365"
       ]
     ]
   ],
@@ -972,9 +997,9 @@ const guide = [
   [
     "baskın",
     "Koruma ve acil durum",
-    "Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla.",
+    "Toplu giriş eşiğini, acil durumu ve yeni hesap susturmasını ayarla.",
     "eşik:10 saniye:30 acil:False",
-    "Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
+    "Önce sustur:0 ile dene. sustur:60 eşik aşıldığında ve sonraki 10 dakikada katılan, 7 günden yeni hesapları bir saat susturur. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
     [
       [
         "🔢 eşik • Zorunlu",
@@ -990,6 +1015,11 @@ const guide = [
         "🔘 acil • İsteğe bağlı",
         "Eşikte botun acil durumunu aç",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔢 sustur • İsteğe bağlı",
+        "Eşikte 7 günden yeni hesapları kaç dakika sustur? 0 kapatır.",
+        "Tam sayı • 0–1440"
       ]
     ]
   ],
@@ -1056,7 +1086,7 @@ const guide = [
     "Koruma ve acil durum",
     "Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.",
     "etiket:5 hız:6 tekrar:3 acil:False",
-    "Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle.",
+    "yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
     [
       [
         "🔢 etiket • İsteğe bağlı",
@@ -1082,6 +1112,11 @@ const guide = [
         "🏷️ muaf • İsteğe bağlı",
         "Yetkili işlem limitinden muaf rol",
         "Rol"
+      ],
+      [
+        "🔘 yetki_al • İsteğe bağlı",
+        "Limit aşılınca kişinin yetkili rollerini al ve kurucuya sor",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
@@ -1553,7 +1588,7 @@ const guide = [
     "Ses odaları",
     "Özel odanda davetleri yönetir ve üye erişimini düzenler.",
     "",
-    "Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle.",
+    "Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.",
     []
   ],
   [
@@ -1893,7 +1928,7 @@ const guide = [
     "Destek talepleri",
     "Bu destek kanalını yönetir. Kapatma kanalı siler.",
     "işlem:kapat",
-    "Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
+    "Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
     [
       [
         "📋 işlem • Zorunlu",
@@ -1922,7 +1957,7 @@ const guide = [
     "Destek talepleri",
     "Son 30 gündeki son kapalı talebine bir kez puan ver.",
     "puan:5",
-    "Talep kapandıktan sonra 1 ile 5 arasında puan seç.",
+    "Talep kapanınca gelen özel mesajdaki yıldızları da kullanabilirsin. Her talep bir kez puanlanır.",
     [
       [
         "🔢 puan • Zorunlu",
@@ -1934,17 +1969,17 @@ const guide = [
   [
     "destekraporu",
     "Destek talepleri",
-    "Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.",
+    "Son 30 günün taleplerini, ilk yanıt süresini ve ortalama puanı gösterir.",
     "",
-    "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir.",
+    "Ortalama ilk yanıt süresini, puanı ve kapanan talep sayısını birlikte değerlendir.",
     []
   ],
   [
     "görev",
     "Basri Coin",
-    "Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al.",
+    "Günün üç görevini, sandığını ve ödüllerini gösterir.",
     "",
-    "Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla.",
+    "Her gün mesaj, ses, ekip, etkinlik ve oyun görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.",
     []
   ],
   [
@@ -2009,20 +2044,20 @@ const guide = [
     "Tema mağazası",
     "Kart temalarını, unvanları ve günün indirimini gösterir.",
     "",
-    "Satın almadan önce fiyatı /bakiye ile karşılaştır.",
+    "Hazır temaların yanında sunucuya özel roller, renkler ve unvanlar bulunur. Menüden seçip al. Kurucu ürünleri web panelindeki Sunucu sistemleri sayfasından ekler.",
     []
   ],
   [
     "satınal",
     "Tema mağazası",
-    "Kendine veya başka bir üyeye tema veya unvan al.",
+    "Marketten kendine ürün al veya bir üyeye hediye et.",
     "tema:kutup",
-    "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
+    "Ürün adını yazarken önerilerden seç. Tema ve unvanı alıcı ile hediye edebilirsin. Süreli rolü tekrar alırsan süresi uzar. Temayı /envanter ile etkinleştir.",
     [
       [
-        "📋 tema • Zorunlu",
-        "Satın alınacak tema veya unvan",
-        "kutup, lav, galaksi, Kutup Yıldızı, Gece Kuşu, Masa Ustası"
+        "✏️ tema • Zorunlu",
+        "Marketteki ürünün adı",
+        "Metin • 1–40 karakter"
       ],
       [
         "👤 alıcı • İsteğe bağlı",

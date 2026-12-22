@@ -13,6 +13,7 @@ from cogs.starboard import configure
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
+from services import quests
 
 
 def vote(db, gid, channel, message, user, kind, value):
@@ -60,6 +61,8 @@ class Ballot(View):
                 if not card.timestamp or card.timestamp <= discord.utils.utcnow():
                     raise Denied("Katılım süresi doldu.")
                 counts = vote(db, i.guild_id, i.channel_id, i.message.id, i.user.id, self.kind, v)
+                if self.kind == "event" and v == 1:
+                    quests.mark(db, i.guild_id, i.user.id, i.message.id)
                 card.clear_fields()
                 for k in (1, 2):
                     card.add_field(name=self.children[k].label, value=str(counts.get(k, 0)))
@@ -72,8 +75,15 @@ class Ballot(View):
 class Board(commands.Cog):
     def __init__(self, bot):
         """Eski mesajların oy düğmelerini tekrar bota bağla."""
+        self.db = bot.store.db
         bot.add_view(Ballot())
         bot.add_view(Ballot(True))
+
+    @commands.Cog.listener()
+    async def on_raw_message_delete(self, payload):
+        """Duyurusu silinen etkinlik için hatırlatma gönderme."""
+        with self.db:
+            self.db.execute("DELETE FROM event_reminders WHERE message=?", (payload.message_id,))
 
     @ac.command(
         name="topluluk",

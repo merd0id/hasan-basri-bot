@@ -9,16 +9,18 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.bank import BankView
-from cogs.hub import View, module
+from cogs.hub import View, enabled, module
 from core.permissions import policy_allows
 from core.presentation import command_card
 from core.screens import ERROR, INFO, personal
 from core.ui import confirm, reply
 from database.community import funds, gift, prices
+from database.logbook import fold
 from database.modules import DailyCooldown, balance, daily_deadline, transfer
 from database.release import credit, purchase
 from database.rewards import badges, series, weekly
 from database.store import Denied
+from services import quests, shop
 from services.cards import wallet_card
 from services.games import GAMES
 from services.ranking import today
@@ -72,6 +74,54 @@ class Wardrobe(View):
             "Profil güncellendi",
             "Unvan kaldırıldı." if value == "-" else f"Seçimin • **{value}** · /kullanıcıbilgi",
         )
+
+
+async def checkout(i, name, target):
+    """Onay al, fiyatı yeniden doğrula ve ürünü teslim et."""
+    db = module(i, "games").db
+    if target.bot:
+        raise Denied("Botlara ürün gönderilemez.")
+    catalog = {fold(n): n for n in prices(today())[0]}
+    own = catalog.get(fold(name.strip()))
+    if own:
+        price = prices(today())[0][own]
+    else:
+        product = shop.find(db, i.guild_id, name.strip())
+        own, price = product.name, product.price
+        if product.kind != "title" and target.id != i.user.id:
+            raise Denied("Rol ve renk ürünleri hediye edilemez.")
+    if not await confirm(i, f"{target.mention} için {own} ürününe {price} Basri Coin harcanacak."):
+        return
+    db = module(i, "games").db
+    if fold(own) not in catalog:
+        text = await shop.buy(i.client.store, i.guild, i.user, target, product)
+    else:
+        if price != prices(today())[0][own]:
+            raise Denied("Fiyat değişti. /market ile yeniden kontrol et.")
+        if target.id == i.user.id:
+            purchase(db, i.guild_id, i.user.id, own, price)
+        else:
+            gift(db, i.guild_id, i.user.id, target.id, own, price)
+        text = "/envanter ile etkinleştir."
+    await reply(i, "Ürün teslim edildi", f"{target.mention} • {own} • {text}")
+
+
+class Counter(View):
+    def __init__(self, names):
+        """Market kartındaki satın alma menüsü."""
+        super().__init__(timeout=INFO)
+        menu = discord.ui.Select(
+            placeholder="Satın alınacak ürünü seç",
+            options=[discord.SelectOption(label=n) for n in names],
+        )
+
+        async def pick(i):
+            if not policy_allows(i, "satınal"):
+                raise Denied("Bu kanalda satın alma kapalı.")
+            await checkout(i, i.data["values"][0], i.user)
+
+        menu.callback = pick
+        self.add_item(menu)
 
 
 class Arcade(commands.Cog):
@@ -167,7 +217,7 @@ class Arcade(commands.Cog):
         else:
             days = 7 if dönem == "hafta" else 30
             rows = db.execute(
-                """SELECT user,sum(delta) FROM ledger WHERE guild=? AND created>=unixepoch()-? AND delta>0 AND reason NOT LIKE 'Transfer%' AND reason!='Bankadan çekme' GROUP BY user ORDER BY sum(delta) DESC,user LIMIT 10""",
+                """SELECT user,sum(delta) FROM ledger WHERE guild=? AND created>=unixepoch()-? AND delta>0 AND reason NOT LIKE 'Transfer%' AND reason NOT LIKE 'Market iadesi%' AND reason!='Bankadan çekme' GROUP BY user ORDER BY sum(delta) DESC,user LIMIT 10""",
                 (i.guild_id, days * 86400),
             )
             label = f"Son {days} gün · Brüt kazanç"
@@ -221,39 +271,35 @@ class Arcade(commands.Cog):
                 value=f"**{price} BC**\n"
                 + ("✓ Koleksiyonda" if name in owned else "Satın alınabilir"),
             )
-        card.set_footer(text="/satınal ile al veya hediye et   ·   /envanter ile kullan")
-        await personal(i, embed=card, seconds=INFO)
+        special = shop.listing(db, i.guild_id)
+        for product in special[:12]:
+            card.add_field(
+                name=f"{shop.KINDS[product.kind][0]}  {product.name}",
+                value=f"**{product.price} BC** · {shop.describe(product)}",
+                inline=False,
+            )
+        card.set_footer(text="Menüden al veya /satınal ile hediye et   ·   /envanter ile kullan")
+        names = [n for n in catalog if n not in owned] + [
+            p.name for p in special if p.name not in owned and p.stock != 0
+        ]
+        await personal(i, embed=card, view=Counter(names[:25]) if names else None, seconds=INFO)
 
-    @ac.command(name="satınal", description="Kendine veya başka bir üyeye tema veya unvan al.")
-    @ac.describe(
-        tema="Satın alınacak tema veya unvan", alıcı="Hediye edilecek üye, boşsa kendine alırsın"
-    )
-    async def buy(
-        self,
-        i,
-        tema: Literal["kutup", "lav", "galaksi", "Kutup Yıldızı", "Gece Kuşu", "Masa Ustası"],
-        alıcı: discord.Member | None = None,
-    ):
-        """Kendine veya başka bir üyeye marketten kart teması al."""
-        db = module(i, "games").db
-        price = prices(today())[0][tema]
-        target = alıcı or i.user
-        if target.bot:
-            raise Denied("Botlara tema gönderilemez.")
-        if not await confirm(
-            i, f"{target.mention} için {tema} ürününe {price} Basri Coin harcanacak."
-        ):
-            return
-        db = module(i, "games").db
-        if price != prices(today())[0][tema]:
-            raise Denied("Fiyat değişti. /market ile yeniden kontrol et.")
-        if target.id == i.user.id:
-            purchase(db, i.guild_id, i.user.id, tema, price)
-        else:
-            gift(db, i.guild_id, i.user.id, target.id, tema, price)
-        await reply(
-            i, "Ürün teslim edildi", f"{target.mention} • {tema} • /envanter ile etkinleştir."
-        )
+    @ac.command(name="satınal", description="Marketten kendine ürün al veya bir üyeye hediye et.")
+    @ac.describe(tema="Marketteki ürünün adı", alıcı="Hediye edilecek üye, boşsa kendine alırsın")
+    async def buy(self, i, tema: ac.Range[str, 1, 40], alıcı: discord.Member | None = None):
+        """Marketten kendine ürün al veya bir üyeye hediye et."""
+        await checkout(i, tema, alıcı or i.user)
+
+    @buy.autocomplete("tema")
+    async def products(self, i, current):
+        """Hazır temaları ve sunucunun kendi ürünlerini öner."""
+        if i.guild_id not in i.client.allowed:
+            return []
+        names = [
+            *prices(today())[0],
+            *(p.name for p in shop.listing(i.client.store.db, i.guild_id) if p.stock != 0),
+        ]
+        return [ac.Choice(name=n, value=n) for n in names if fold(current.strip()) in fold(n)][:25]
 
     @ac.command(
         name="envanter", description="Sahip olduğun temaları ve son on bakiye işlemini görüntüler."
@@ -289,57 +335,21 @@ class Arcade(commands.Cog):
             seconds=INFO,
         )
 
-    @ac.command(
-        name="görev", description="Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."
-    )
+    @ac.command(name="görev", description="Günün üç görevini, sandığını ve ödüllerini gösterir.")
     async def quest(self, i):
-        """Bugünkü üç galibiyet görevini kontrol et ve 25 Basri Coin al."""
-        db = module(i, "games").db
-        gid, uid = i.guild_id, i.user.id
-        with db:
-            start = db.execute(
-                "SELECT unixepoch('now','+3 hours','start of day','-3 hours')"
-            ).fetchone()[0]
-            rows = db.execute(
-                "SELECT reason FROM ledger WHERE guild=? AND user=? AND created>=? AND delta>0",
-                (gid, uid, start),
-            )
-            wins = sum(r in GAMES for (r,) in rows)
-            paid = db.execute(
-                "SELECT 1 FROM ledger WHERE guild=? AND user=? AND reason='Günlük görev' AND created>=?",
-                (gid, uid, start),
-            ).fetchone()
-            result = "Üç oyun kazanıp tekrar /görev yaz."
-            if paid:
-                result = "Bugünkü ödülü aldın."
-            elif wins >= 3:
-                credit(db, gid, uid, 25, "Günlük görev")
-                result = "Ödülün • +25 Basri Coin"
-        challenge = ""
-        if db.execute("SELECT 1 FROM sqlite_master WHERE name='rank_daily'").fetchone():
-            day = today()
-            metric, goal, label = [
-                ("messages", 10, "puanlı mesaj"),
-                ("seconds", 900, "saniye ses"),
-                ("messages", 20, "puanlı mesaj"),
-            ][day.toordinal() % 3]
-            row = db.execute(
-                "SELECT messages,seconds FROM rank_daily WHERE guild=? AND user=? AND day=?",
-                (gid, uid, str(day)),
-            ).fetchone() or (0, 0)
-            current = row[metric == "seconds"]
-            challenge = f"**Günün bonusu** · {min(goal, current)}/{goal} {label} · 15 BC"
-            with db:
-                if (
-                    current >= goal
-                    and not db.execute(
-                        "SELECT 1 FROM ledger WHERE guild=? AND user=? AND created>=? AND reason='Aktivite bonusu'",
-                        (gid, uid, start),
-                    ).fetchone()
-                ):
-                    credit(db, gid, uid, 15, "Aktivite bonusu")
-                if current >= goal:
-                    challenge += " ✓ Alındı"
+        """Günün üç görevini, sandığını ve ödüllerini gösterir."""
+        store = module(i, "games")
+        db, gid, uid = store.db, i.guild_id, i.user.id
+        rows, paid = quests.settle(db, gid, uid, ranked=enabled(store, gid, "rank"))
+        lines = [
+            f"{'✅' if n >= goal else '▫️'} {text} · **{min(n, goal)}/{goal}** · {coins} BC"
+            for text, n, goal, coins in rows
+        ]
+        finished = all(n >= goal for _, n, goal, _ in rows)
+        lines.append(
+            f"{'🎁' if finished else '🔒'} Üçünü de bitir · {quests.BONUS} BC"
+            + (" · Alındı" if finished else "")
+        )
         loot = weekly(db, gid, uid, GAMES)
         total = (
             db.execute("SELECT won FROM wallet WHERE guild=? AND user=?", (gid, uid)).fetchone()
@@ -362,5 +372,7 @@ class Arcade(commands.Cog):
         await reply(
             i,
             "Görevler ve başarımlar",
-            f"**{min(wins, 3)} / 3 galibiyet** • {result}\nYenilenme <t:{start + 86400}:R>\n\n{challenge}\n\n{loot}\n\nRozetler • {medals}\nZafer hedefi • {goal}",
+            (f"**+{paid} Basri Coin kazandın!**\n\n" if paid else "")
+            + "\n".join(lines)
+            + f"\nYenilenme <t:{quests.tomorrow()}:R>\n\n{loot}\n\nRozetler • {medals}\nZafer hedefi • {goal}",
         )

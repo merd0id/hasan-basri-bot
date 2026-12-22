@@ -27,6 +27,8 @@ function reset() {
   for(const id of ["pageSearch","logFrom","logTo","logReview"])el(id).value="";
   for(const id of ["flowStats","flowChecks","flowRooms","flowCoins","flowRuns","flowActive","flowResult","logCount","flowState","flowScore","criticalState"])el(id).replaceChildren();
   for(const id of ["flowEvent","flowTest","flowSave","flowOff"])el(id).onclick=el(id).onchange=null;
+  for(const id of ["sysError","sysSteps","sysShop","sysCup","sysFeeds"])el(id).replaceChildren();
+  for(const form of document.querySelectorAll("#systems form")){form.reset();for(const box of form.querySelectorAll('select[name="channel"],select[name="role"]'))box.replaceChildren();}
   for(const b of document.querySelectorAll("#tabs button"))b.classList.remove("filtered");
   for(const id of ["autoCards","autoEvents","autoSummary"])el(id).replaceChildren();
   el("shortForm").hidden=true;el("shortForm").reset();
@@ -101,13 +103,14 @@ const moduleInfo={
 // Yan menü ve modül kataloğu aynı kategorileri kullanır.
 const moduleGroups=[
  ["member","Üyelik",["publish"],["registration","roles","invites","tag","birthday"]],
- ["safety","Yönetim ve güvenlik",["autoMod","flows","shortcuts"],["guard","ticket"]],
+ ["safety","Yönetim ve güvenlik",["autoMod","flows","systems","shortcuts"],["guard","ticket"]],
  ["social","Topluluk ve eğlence",[],["rank","room","counter","games","draw"]]
 ];
 const toolInfo={
  publish:["👋","Karşılama ve yayınlar","Karşılama, veda ve tanıtım mesajlarını tasarla, duyuru planla."],
  autoMod:["🚫","AutoMod","Davet, kelime, spam ve etiket filtrelerini yönet."],
  flows:["⚡","Otomasyonlar","Olaylara bağlı kurallar oluştur ve örnek değerlerle dene."],
+ systems:["🧩","Sunucu sistemleri","Koruma, uyarı, market, turnuva, yayın ve yıldız panosunu ayarla."],
  shortcuts:["⌨️","Komut yönetimi","Metin komutlarını, ön ekleri ve izinli kanalları seç."]
 };
 // Panelde ayarı bulunan modülleri ilgili sayfaya bağla.
@@ -115,11 +118,11 @@ const moduleLinks={
  rank:[["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
  registration:[["publish","Karşılama ve onay mesajları","Onay DM’sini ve karşılama kartını düzenle."]],
  roles:[["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["ops","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
- guard:[["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],
- ticket:[["ops","Açık talepler","Bekleyen destek taleplerini yanıtla."]],
+ guard:[["systems","Yetkili koruması","Yetki alma, toplu giriş ve uyarı kademelerini ayarla."],["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],
+ ticket:[["ops","Açık talepler","Bekleyen destek taleplerini yanıtla."],["systems","Talep dökümü","Kapanan taleplerin kaydını aç veya kapat."]],
  room:[["flows","Ses odaları","Odaların doluluğunu izle."]],
  counter:[["publish","İstatistik kanalları","Eksik sayaç kanallarını kur."]],
- games:[["ops","Casino","En yüksek bahsi ayarla ve sonuçları incele."],["community","Basri Coin","Cüzdan ve banka toplamlarını gör."]]
+ games:[["systems","Market ve turnuva","Ürün ekle, turnuva başlat ve sonuç gir."],["ops","Casino","En yüksek bahsi ayarla ve sonuçları incele."],["community","Basri Coin","Cüzdan ve banka toplamlarını gör."]]
 };
 let mods=[],plugin=null;
 const about=key=>moduleInfo[key]||["✦","Sunucundaki özelliği yönet."];
@@ -351,12 +354,13 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave","systems","systemsSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
     saved={presenceSave:"presenceForm",bioSave:"bioForm",arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
     if(session && data.presence)drawPresence(data.presence);
     if(session && data.shortcuts)drawShortcuts(data.shortcuts);
+    if(session && data.systems)drawSystems(data.systems,more.op);
     if(session && data.flows){
       if(action!=="flowTest")drawFlows(data.flows);
       el("flowResult").textContent=action==="flowTest"?"Deneme · "+data.trial+" (işlem uygulanmadı)":data.trial;
@@ -405,7 +409,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -414,6 +418,7 @@ async function request(action,more={},state="") {
     }
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
+    if(action==="systemsSave")el("sysError").textContent=err.message;
     el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. Bağlantını kontrol edip sayfayı yenile." : err.message;
   } finally {
     saved=null;
@@ -423,7 +428,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>held()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>held()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("systems").hidden?"systems":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -439,6 +444,7 @@ const pageHints={
   notebook:"Kurucuya özel Markdown notları ve hatırlatmalar",
   shortcuts:"Metin kısayolları ve kanal izinleri",
   flows:"Kuralları dene, etkinleştir ve sonuçları izle",
+  systems:"Koruma, uyarı, market, turnuva ve duyuru ayarları",
   autoMod:"Discord filtrelerini yönet",
   features:"Sunucunda kullanacağın özellikleri seç ve ayarla",
   overview:"Etkinlik, yoğun saatler ve sıralama",
@@ -485,6 +491,7 @@ function show(id,key=null) {
   if(id==="presence" && session)request("presence");
   if(id==="shortcuts" && session)request("shortcuts");
   if(id==="flows" && session)request("flows");
+  if(id==="systems" && session)request("systems");
   if(id==="autoMod" && session) request("autoRules");
   if(id==="ops" && session) request("ops");
   if(id==="inspect" && session) request("inspect");
@@ -1572,3 +1579,103 @@ el("presenceForm").onsubmit=e=>{
   request("presenceSave",{config:{items:screens,status:el("presStates").querySelector("input:checked").value,rotate:el("presMode").value==="1",every:Number(el("presEvery").value),pick:Math.max(0,screens.indexOf(pinnedScreen))}});
 };
 el("bioForm").onsubmit=e=>{e.preventDefault();request("bioSave",{bio:el("bioText").value});};
+// Sunucu sistemleri. Her form tek ayarı gönderir, sunucu yanıtı bütün sayfayı yeniler.
+const sysSave=(op,data={})=>{el("sysError").textContent="";request("systemsSave",{op,...data});};
+const sysReview=(title,detail,op,data)=>{el("sysError").textContent="";review(title,detail,"systemsSave",{op,...data});};
+const sysNumber=(form,key)=>form.elements[key].value===""?null:Number(form.elements[key].value);
+function sysOptions(select,rows,first){
+  const keep=select.value;
+  select.replaceChildren(...(first?[new Option(first,"")]:[]),...rows.map(([id,name])=>new Option(name,id)));
+  if([...select.options].some(o=>o.value===keep))select.value=keep;
+}
+function sysRows(id,rows,empty){
+  el(id).replaceChildren(...(rows.length?rows.map(([text,detail,label,act])=>{
+    const line=item("div","","flowLine"),names=item("span",text),button=item("button",label);
+    if(detail)names.append(document.createElement("br"),item("small",detail));
+    button.onclick=act;
+    line.append(names,button);
+    return line;
+  }):[item("p",empty)]));
+}
+function drawSystems(s,op){
+  const badge=(id,on)=>{el(id).textContent=on?"Etkin":"Kapalı";};
+  if({shopAdd:1,feedAdd:1,cupCreate:1}[op])el({shopAdd:"sysProduct",feedAdd:"sysFeed",cupCreate:"sysCupNew"}[op]).reset();
+  badge("sysStripState",s.strip);
+  el("sysStrip").textContent=s.strip?"Kapat":"Etkinleştir";
+  el("sysStrip").className=s.strip?"":"primary";
+  el("sysStrip").onclick=()=>s.strip?sysReview("Yetkili koruması kapatılsın mı?","Bot artık kimsenin rolünü otomatik almaz.","strip",{active:false}):sysReview("Yetkili koruması açılsın mı?","60 saniyede 3 silme, atma veya yasaklama yapan yetkilinin rolleri alınır. Sunucu sahibi ve muaf rol etkilenmez.","strip",{active:true});
+  el("sysRaidState").textContent=s.raid?"Özel":"Varsayılan";
+  const raid=el("sysRaid").elements;
+  if(s.raid){raid.count.value=s.raid.count;raid.seconds.value=s.raid.seconds;raid.emergency.checked=s.raid.emergency;raid.timeout.value=s.raidTimeout;}
+  el("sysRaidOff").hidden=!s.raid;
+  sysRows("sysSteps",s.steps.map(([n,,text])=>[n+". uyarı",text,"Kaldır",()=>sysReview("Kademe kaldırılsın mı?",n+". uyarı · "+text,"warnStep",{count:n,penalty:0})]),"Henüz kademe yok.");
+  el("sysDays").elements.days.value=s.warnDays;
+  badge("sysTranscriptState",s.transcript&&s.transcriptReady);
+  el("sysTranscriptNote").textContent=!s.transcriptReady?"Döküm için özel destek logunu ve mesaj içeriği erişimini ayarla.":s.transcript?"Kapanan talebin son 500 mesajı özel destek loguna eklenir. Üyeye kapatmadan önce bildirilir.":"Kapanan taleplerin mesajları kaydedilmez.";
+  el("sysTranscript").textContent=s.transcript?"Kapat":"Aç";
+  el("sysTranscript").onclick=()=>sysSave("transcript",{active:!s.transcript});
+  sysRows("sysShop",s.shop.map(([id,name,price,icon,text])=>[icon+" "+name+" · "+number.format(price)+" BC",text,"Kaldır",()=>sysReview("Ürün satıştan kalksın mı?",name+" · Daha önce alanlarda kalır.","shopRemove",{id})]),"Henüz özel ürün yok. Hazır temalar satışta kalır.");
+  sysOptions(el("sysProduct").elements.role,s.roles);
+  for(const id of ["sysCupNew","sysFeed","sysStar"])sysOptions(el(id).elements.channel,s.channels.map(([id,name])=>[id,"#"+name]));
+  sysOptions(el("sysFeed").elements.role,s.mentions,"Etiketleme yok");
+  sysRows("sysFeeds",s.feeds.map(([id,platform,name,channel])=>[name,(platform==="twitch"?"Twitch":"YouTube")+" → #"+channel,"Kaldır",()=>sysReview("Takip kaldırılsın mı?",name,"feedRemove",{id})]),"Takip edilen hesap yok.");
+  badge("sysStarState",s.star);
+  if(s.star){el("sysStar").elements.channel.value=s.star[0];el("sysStar").elements.stars.value=s.star[1];}
+  el("sysStarOff").hidden=!s.star;
+  drawCup(s.cup);
+  sysKind();
+}
+function drawCup(cup){
+  el("sysCupNew").hidden=Boolean(cup);
+  if(!cup){el("sysCup").replaceChildren(item("p","Açık turnuva yok."));return;}
+  const open=cup.state==="kayıt",actions=item("div","","actions"),cancel=item("button","İptal et");
+  const parts=[item("p",cup.title+" · "+(open?"Kayıt "+cup.count+" / "+cup.capacity:cup.matches.length+" maç bekliyor"))];
+  if(open){
+    const start=item("button","Başlat","primary");
+    start.onclick=()=>sysReview("Turnuva başlasın mı?","Kayıtlar kapanır ve eşleşmeler belirlenir.","cupStart");
+    actions.append(start);
+  }else{
+    for(const [a,left,b,right] of cup.matches){
+      const line=item("div","","flowPair");
+      for(const [id,name,other] of [[a,left,right],[b,right,left]]){
+        const button=item("button",name+" kazandı");
+        button.onclick=()=>sysReview("Sonuç kaydedilsin mi?",name+", "+other+" karşısında kazandı.","cupResult",{winner:id});
+        line.append(button);
+      }
+      parts.push(line);
+    }
+    const label=item("label","Yanlış sonucu düzelt · gerçek kazanan"),select=item("select",""),fix=item("button","Düzelt");
+    sysOptions(select,cup.players);
+    label.append(select);
+    fix.onclick=()=>sysReview("Son maçın sonucu değişsin mi?",select.selectedOptions[0].text+" kazanan olarak yazılacak.","cupFix",{winner:select.value});
+    parts.push(label);
+    actions.append(fix);
+  }
+  cancel.onclick=()=>sysReview("Turnuva iptal edilsin mi?","Ödül verilmez ve maç odaları kapanır.","cupCancel");
+  actions.append(cancel);
+  el("sysCup").replaceChildren(...parts,actions);
+}
+// Seçilen türe ait alanları göster. Gizli alan zorunlu kalmaz.
+function sysKind(){
+  const product=el("sysProduct"),kind=product.elements.kind.value;
+  for(const field of product.querySelectorAll("[data-kind]"))field.hidden=field.dataset.kind!==kind;
+  product.querySelector("[data-days]").hidden=kind==="title";
+  product.elements.days.disabled=kind==="title";
+  const step=el("sysStep"),timed=step.elements.kind.value==="minutes";
+  el("sysMinutes").hidden=!timed;
+  step.elements.minutes.disabled=!timed;
+}
+el("sysProduct").elements.kind.onchange=el("sysStep").elements.kind.onchange=sysKind;
+function sysForm(id,send){el(id).onsubmit=e=>{e.preventDefault();send(e.target,e.target.elements);};}
+sysForm("sysRaid",(f,x)=>sysSave("raid",{active:true,count:sysNumber(f,"count"),seconds:sysNumber(f,"seconds"),timeout:sysNumber(f,"timeout"),emergency:x.emergency.checked}));
+el("sysRaidOff").onclick=()=>sysSave("raid",{active:false});
+sysForm("sysStep",(f,x)=>{
+  const data={count:sysNumber(f,"count"),penalty:x.kind.value==="minutes"?sysNumber(f,"minutes"):x.kind.value};
+  sysReview("Kademe kaydedilsin mi?",data.count+". uyarıda · "+x.kind.selectedOptions[0].text+(x.kind.value==="minutes"?" · "+data.penalty+" dakika":""),"warnStep",data);
+});
+sysForm("sysDays",f=>sysSave("warnDays",{days:sysNumber(f,"days")}));
+sysForm("sysProduct",(f,x)=>sysSave("shopAdd",{name:x.name.value,kind:x.kind.value,role:x.role.value,color:x.color.value,price:sysNumber(f,"price"),days:sysNumber(f,"days"),stock:sysNumber(f,"stock"),sale:sysNumber(f,"sale")}));
+sysForm("sysCupNew",(f,x)=>sysReview("Turnuva kayıtları açılsın mı?","#"+x.channel.selectedOptions[0]?.text.slice(1)+" kanalına kayıt kartı gönderilir.","cupCreate",{title:x.title.value,channel:x.channel.value,capacity:sysNumber(f,"capacity"),prize:sysNumber(f,"prize"),teams:x.teams.checked,third:x.third.checked,rooms:x.rooms.checked}));
+sysForm("sysFeed",(f,x)=>sysSave("feedAdd",{platform:x.platform.value,target:x.target.value,channel:x.channel.value,role:x.role.value}));
+sysForm("sysStar",(f,x)=>sysSave("star",{active:true,channel:x.channel.value,stars:sysNumber(f,"stars")}));
+el("sysStarOff").onclick=()=>sysSave("star",{active:false});

@@ -16,6 +16,12 @@ key ayar adını, value metin değerini saklar. Aynı anahtar farklı sunuculard
 **cases** · `id, guild, actor, target, action, reason, created, status`<br>
 action ve reason işlemi anlatır. created açılış anı, status sonuçtur.
 
+**containments** · `id, guild, user, roles, reason, state, created`<br>
+Korumanın aldığı rolleri ve kurucunun kararını tutar. 90 gün saklanır.
+
+**deleted_items** · `guild, item, kind, name, data, actor, restored, created`<br>
+Silinen kanal veya rolün adı, izinleri, sırası ve rol üyeleridir. Mesaj içermez. 7 gün saklanır.
+
 **expiry** · `id, until`<br>
 id vakaya bağlanır. until süreli yaptırımın bitişidir.
 
@@ -54,6 +60,12 @@ amount bankadaki tutardır. Cüzdanla guild ve user üzerinden eşleşir.
 **ledger** · `id, guild, user, delta, total, reason, created`<br>
 delta imzalı değişim, total işlem sonrası tutar, reason gerekçedir. Eski hareketler temizlenebilir.
 
+**quest_progress** · `guild, user, day, kind, n`, **quest_claims** · `guild, user, day, quest`<br>
+Günlük ilerleme ve ödenen görevlerdir. 14 gün saklanır. **quest_marks**, sayılan ekip ve etkinlik iletisini 90 gün tutar.
+
+**shop_items** · `id, guild, name, kind, price, role, days, stock, ends`<br>
+Kurucunun market ürünleridir. stock boşsa sınırsız, ends boşsa süresizdir.
+
 **inventory** · `guild, user, item`<br>
 item bir kozmetik ürün anahtarıdır.
 
@@ -83,6 +95,18 @@ season dönemini, points arena puanını saklar.
 
 **lobby** · `guild, message, channel, host, expires, state`<br>
 host ilan sahibidir. state kadro ve hazır olma bilgisini içerir.
+
+**lobby_past** · `guild, message, state, created`<br>
+Kapanan ekip ilanının kadrosudur. Aynı ekibi yeniden çağırmak için bir gün saklanır.
+
+**cups** · `id, guild, channel, message, title, teams, capacity, prize, state, rounds, third, rooms`<br>
+rounds eşleşmeleri ve kazananları, third üçüncülük maçını JSON olarak tutar.
+
+**cup_entries** · `cup, user, name`, **cup_roster** · `cup, captain, user`<br>
+Katılımcılar veya kaptanlar ile takım arkadaşlarıdır.
+
+**cup_rooms** · `cup, a, b, channel, message, claim`<br>
+Süren maçın duyurusudur. claim galibiyet bildiren hesaptır. Maç bitince silinir.
 
 **votes** · `guild, channel, message, user, kind, value, created`<br>
 kind oylama türünü, value seçimi tutar. message oylama iletisidir.
@@ -114,6 +138,9 @@ inviter davet eden hesap, active üyeliğin durumudur.
 **timed_roles** · `guild, user, role, expires`<br>
 role geçici rolü belirtir. Süre dolunca otomasyon üyeyi ve rolü yeniden denetler.
 
+**event_reminders** · `guild, channel, message, title, starts, due, voice`<br>
+due hatırlatma zamanıdır. Satır, hatırlatma gönderilmeden önce kaldırılır.
+
 **traffic** · `guild, day, hour, channel, n`<br>
 n kanalın ilgili gün ve saatteki etkinlik sayısıdır.
 
@@ -123,3 +150,7 @@ stamp ölçüm anı, ping milisaniye cinsinden gecikme, size bayt cinsinden veri
 ## Geçici ses oturumları ve kesinti takibi
 
 `preferences` içinde `voice_session:<üye kimliği>` anahtarı yalnızca devam eden oturum için oda adlarını, kimliklerini, sürelerini ve oturumun karşılaştırma özetini tutar. Ses içeriği kaydedilmez. Oturum sonlanınca bu satır kaldırılır. Açılışta artık bağlı olmayan üyelerin eski oturumları temizlenir. `bot_availability` her sunucunun son bağlantı veya kesinti zamanını tutar.
+
+## Oda tercihleri
+
+`preferences` içindeki `roompref:<üye kimliği>` anahtarı üyenin son oda adını, kişi sınırını, erişim seçimini ve en fazla 20 davetli hesabın kimliğini tutar.

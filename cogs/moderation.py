@@ -222,22 +222,34 @@ class Moderation(commands.Cog):
         name="cezalar", description="Bot kayıtlarına göre devam eden son 20 cezayı gösterir."
     )
     @ac.describe(
-        uyarı="Kurucu: kaçıncı uyarıda otomatik susturulsun?",
+        uyarı="Kurucu: kaçıncı uyarıda otomatik ceza verilsin?",
         dakika="Otomatik susturma süresi. 0 kademeyi kaldırır.",
+        ceza="Kurucu: susturma yerine uygulanacak ceza",
+        geçerlilik="Kurucu: uyarılar kaç gün sayılsın? 0 süresizdir.",
     )
     async def penalties(
         self,
         interaction,
         uyarı: ac.Range[int, 2, 20] | None = None,
         dakika: ac.Range[int, 0, 40320] | None = None,
+        ceza: Literal["çıkar", "yasakla"] | None = None,
+        geçerlilik: ac.Range[int, 0, 365] | None = None,
     ):
         """Bot kayıtlarına göre devam eden son 20 cezayı gösterir."""
-        setting = uyarı is not None or dakika is not None
+        setting = any(value is not None for value in (uyarı, dakika, ceza, geçerlilik))
         guild, _, _ = access(interaction, setting)
         if setting:
-            if uyarı is None or dakika is None:
-                raise Denied("Kademe için uyarı ve dakika alanlarını birlikte doldur.")
-            warnings.configure(interaction.client.store, guild.id, uyarı, dakika)
+            step = any(value is not None for value in (uyarı, dakika, ceza))
+            if step and (uyarı is None or (dakika is None) == (ceza is None)):
+                raise Denied(
+                    "Kademe için uyarı sayısını ve dakika veya ceza alanından birini doldur."
+                )
+            store = interaction.client.store
+            if step:
+                penalty = {"çıkar": "kick", "yasakla": "ban"}.get(ceza, dakika)
+                warnings.configure(store, guild.id, uyarı, penalty)
+            if geçerlilik is not None:
+                store.put(guild.id, warnings.DAYS, geçerlilik or None)
             steps = warnings.summary(interaction.client.store, guild.id) or "Kademe yok."
             await reply(interaction, "Uyarı kademeleri", steps)
             return await audit_event(

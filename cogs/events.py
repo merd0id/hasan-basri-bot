@@ -22,7 +22,7 @@ from cogs.ticket_views import (
     ticket_access,
     topics,
 )
-from core.audit import audit_event, profile
+from core.audit import audit_event, destination, profile
 from core.loops import resilient
 from core.permissions import access
 from core.ui import confirm, reply
@@ -41,6 +41,55 @@ def drawing(prize, deadline, winners, cap, role, xp):
         + (f"<@&{role}>" if role else "Herkes"),
         color=0xF2B84B,
     )
+
+
+def span(seconds):
+    """Saniyeyi okunur süreye çevir."""
+    if seconds is None:
+        return "—"
+    minutes = round(seconds / 60)
+    if minutes < 1:
+        return "1 dakikadan kısa"
+    hours, minutes = divmod(minutes, 60)
+    return f"{hours} sa {minutes} dk" if hours else f"{minutes} dk"
+
+
+class Rating(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"hb:rate:([0-9]{1,20}):([0-9]{1,20}):([1-5])",
+):
+    """Özel mesajdaki yıldız düğmesi. Yalnızca talebi açan üye bir kez kullanabilir."""
+
+    def __init__(self, gid, cid, stars):
+        self.gid, self.cid, self.stars = gid, cid, stars
+        super().__init__(
+            discord.ui.Button(
+                label=str(stars), emoji="⭐", custom_id=f"hb:rate:{gid}:{cid}:{stars}"
+            )
+        )
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(*map(int, match.groups()))
+
+    async def callback(self, i):
+        db = i.client.store.db
+        with db:
+            saved = (
+                self.gid in i.client.allowed
+                and db.execute(
+                    "UPDATE support_history SET rating=? WHERE guild=? AND channel=? AND user=? AND rating IS NULL AND closed>unixepoch()-2592000",
+                    (self.stars, self.gid, self.cid, i.user.id),
+                ).rowcount
+            )
+        text = (
+            f"{'⭐' * self.stars}  Teşekkürler, puanın kaydedildi."
+            if saved
+            else "Bu talep zaten puanlandı veya süresi doldu."
+        )
+        await i.response.edit_message(
+            embed=discord.Embed(description=text, color=0x28C59B), view=None
+        )
 
 
 class Join(View):
@@ -410,20 +459,9 @@ class Events(commands.Cog):
             if not i.channel.permissions_for(i.user).read_message_history:
                 raise Denied("Mesaj geçmişi izni gerekiyor.")
             await i.response.defer(ephemeral=True)
-            lines = []
-            async for msg in i.channel.history(limit=500):
-                part = " ".join(msg.content.split())
-                embeds = " ".join(
-                    e.description or "" for e in msg.embeds if msg.author.id == self.bot.user.id
-                )
-                lines.append(
-                    f"{msg.created_at.isoformat()} • {msg.author.id} • {part} {embeds}"[:2500]
-                )
             from html import escape
 
-            from core.log_cache import masked
-
-            body = masked("\n".join(reversed(lines)))
+            body = await self.transcript(i.channel)
             if işlem == "html":
                 body = (
                     '<!doctype html><meta charset="utf-8"><title>Destek</title><style>body{background:#141625;color:#f8f8ff;font:16px system-ui;max-width:900px;margin:auto;padding:32px}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}</style><h1>Destek geçmişi</h1><pre>'
@@ -556,6 +594,66 @@ class Events(commands.Cog):
             ),
         )
 
+    async def transcript(self, channel):
+        """Son 500 mesajı, parola ve belirteçleri gizleyerek metne dönüştür."""
+        from core.log_cache import masked
+
+        lines = []
+        async for msg in channel.history(limit=500):
+            part = " ".join(msg.content.split())
+            embeds = " ".join(
+                e.description or "" for e in msg.embeds if msg.author.id == self.bot.user.id
+            )
+            lines.append(f"{msg.created_at.isoformat()} • {msg.author.id} • {part} {embeds}"[:2500])
+        return masked("\n".join(reversed(lines)))
+
+    async def keep_transcript(self, g, channel, owner):
+        """Kanal silinmeden önce dökümü özel destek loguna gönder. Durum metni döndür.
+
+        Döküm alınamaması kapanışı engellemez.
+        """
+        if self.bot.store.get(g.id, "ticket_transcript") == "0":
+            return "Kapalı"
+        target = destination(self.bot, g, "support")[0]
+        if not target:
+            return "Destek logu ayarlı değil"
+        if not self.bot.intents.message_content:
+            return "Mesaj içeriği erişimi kapalı"
+        try:
+            body = await self.transcript(channel)
+            await target.send(
+                f"📄 Talep dökümü · `{channel.id}` · Açan <@{owner}> · Özel tut.",
+                file=discord.File(
+                    io.BytesIO(body.encode()[:7_000_000]), filename=f"talep-{channel.id}.txt"
+                ),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except discord.HTTPException:
+            log.warning("Talep dökümü kaydedilemedi • %s", channel.id)
+            return "Kaydedilemedi"
+        return "Kaydedildi"
+
+    async def ask_rating(self, g, cid, uid):
+        """Üyeye özel mesajla beş yıldızlı puanlama gönder."""
+        user = self.bot.get_user(uid)
+        if not user:
+            return
+        view = discord.ui.View(timeout=None)
+        for n in range(1, 6):
+            view.add_item(Rating(g.id, cid, n))
+        try:
+            await user.send(
+                embed=discord.Embed(
+                    title="Destek talebin kapandı",
+                    description=f"**{discord.utils.escape_markdown(g.name)}**\nAldığın desteği nasıl buldun? Puanını 30 gün içinde bir kez verebilirsin.",
+                    color=0x28C59B,
+                ),
+                view=view,
+            )
+        except discord.HTTPException:
+            # Özel mesajı kapalı üye /destekpuan kullanabilir.
+            log.info("Puanlama mesajı iletilemedi • %s", cid)
+
     async def end_ticket(self, g, cid, actor):
         """Destek talebini kapat."""
         if (
@@ -572,7 +670,9 @@ class Events(commands.Cog):
             return
         await self.clear_voice(g, cid)
         channel = g.get_channel(cid)
+        saved = "Kanal bulunamadı"
         if channel:
+            saved = await self.keep_transcript(g, channel, row[0])
             await channel.delete(reason=f"Talep kapandı • {actor}")
         with self.db:
             self.db.execute(
@@ -606,8 +706,10 @@ class Events(commands.Cog):
                     .replace("days", "gün")
                     .replace("day", "gün"),
                 ),
+                ("Döküm", saved),
             ),
         )
+        await self.ask_rating(g, cid, row[0])
 
     @ac.command(
         name="destekpuan", description="Son 30 gündeki son kapalı talebine bir kez puan ver."
@@ -627,23 +729,32 @@ class Events(commands.Cog):
 
     @ac.command(
         name="destekraporu",
-        description="Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir.",
+        description="Son 30 günün taleplerini, ilk yanıt süresini ve ortalama puanı gösterir.",
     )
     async def report(self, i):
-        """Son 30 gündeki kapatılan talepleri ve ortalama puanı gösterir."""
+        """Son 30 günün taleplerini, ilk yanıt süresini ve ortalama puanı gösterir."""
         access(i)
         rows = self.db.execute(
-            "SELECT handler,count(*),avg(rating) FROM support_history WHERE guild=? AND closed>unixepoch()-2592000 GROUP BY handler ORDER BY count(*) DESC LIMIT 30",
+            """SELECT handler,count(*),avg(rating),avg(first_reply-opened) FROM support_history h
+            LEFT JOIN hb_support s ON s.guild=h.guild AND s.channel=h.channel
+            WHERE h.guild=? AND closed>unixepoch()-2592000 GROUP BY handler ORDER BY count(*) DESC LIMIT 30""",
             (i.guild_id,),
-        )
+        ).fetchall()
+        timed = self.db.execute(
+            "SELECT avg(first_reply-opened),count(first_reply) FROM hb_support WHERE guild=? AND opened>unixepoch()-2592000",
+            (i.guild_id,),
+        ).fetchone()
         await reply(
             i,
             "Destek performansı",
-            "\n".join(
-                f"{uid or 'Atanmadı'} • {count} talep • {round(avg, 2) if avg else '—'}"
-                for uid, count, avg in rows
-            )
-            or "Kayıt yok.",
+            f"Ortalama ilk yanıt • **{span(timed[0])}** ({timed[1]} talep)\n\n"
+            + (
+                "\n".join(
+                    f"{f'<@{uid}>' if uid else 'Atanmadı'} • {count} talep • ⭐ {round(avg, 2) if avg else '—'} • İlk yanıt {span(first)}"
+                    for uid, count, avg, first in rows
+                )
+                or "Kapanan talep yok."
+            ),
         )
 
     async def clear_voice(self, g, cid):
@@ -697,6 +808,45 @@ class Events(commands.Cog):
                     (gid, message.channel.id),
                 )
 
+    async def remind(self):
+        """Zamanı gelen etkinlikler için "Katılacağım" diyenleri bir kez etiketle."""
+        rows = self.db.execute(
+            "SELECT guild,channel,message,title,starts,voice FROM event_reminders WHERE due<=unixepoch() LIMIT 10"
+        ).fetchall()
+        for gid, cid, mid, title, starts, voice in rows:
+            # Kayıt gönderimden önce silinir. Kesintide çift etiketleme yapılmaz.
+            with self.db:
+                self.db.execute("DELETE FROM event_reminders WHERE message=?", (mid,))
+            g = self.bot.get_guild(gid)
+            channel = g and g.get_channel_or_thread(cid)
+            if gid not in self.bot.allowed or not channel or starts < time.time() - 600:
+                continue
+            users = [
+                uid
+                for (uid,) in self.db.execute(
+                    "SELECT user FROM votes WHERE guild=? AND channel=? AND message=? AND kind='event' AND value=1 ORDER BY user",
+                    (gid, cid, mid),
+                )
+            ]
+            head = f"⏰ **{discord.utils.escape_markdown(title)}** <t:{starts}:R> başlıyor."
+            if voice:
+                head += f" <#{voice}>"
+            for n in range(0, len(users), 80):
+                part = users[n : n + 80]
+                try:
+                    await channel.send(
+                        (head + "\n" if not n else "") + " ".join(f"<@{uid}>" for uid in part),
+                        reference=discord.MessageReference(
+                            message_id=mid, channel_id=cid, fail_if_not_exists=False
+                        ),
+                        allowed_mentions=discord.AllowedMentions(
+                            users=[discord.Object(id=uid) for uid in part], replied_user=False
+                        ),
+                    )
+                except discord.HTTPException:
+                    log.warning("Etkinlik hatırlatması gönderilemedi • %s", mid)
+                    break
+
     @tasks.loop(seconds=20)
     @resilient
     async def timer(self):
@@ -709,6 +859,10 @@ class Events(commands.Cog):
             self.db.execute(
                 "DELETE FROM preferences WHERE key GLOB 'claim:*' AND CAST(value AS INTEGER)<=unixepoch()"
             )
+        try:
+            await self.remind()
+        except Exception:
+            log.exception("Etkinlik hatırlatması başarısız")
         if self.timer.current_loop % 3 == 0:
             from core.log_center import tick
 

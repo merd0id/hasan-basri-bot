@@ -18,7 +18,7 @@ from core.permissions import access
 from core.screens import INFO, personal
 from core.ui import reply
 from database.store import Denied
-from services import delete_match
+from services import containment, delete_match
 from services.arrival_cards import post_arrival
 from services.member_log import exit_reason, member_report
 
@@ -222,6 +222,46 @@ class Safety(commands.Cog):
         )
 
     @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel):
+        """Yeniden kurulabilmesi için silinen kanalın ayarlarını sakla."""
+        if channel.guild.id in self.bot.allowed:
+            containment.remember(self.s.db, channel.guild.id, containment.channel_data(channel))
+
+    @commands.Cog.listener()
+    async def on_guild_role_delete(self, role):
+        """Yeniden kurulabilmesi için silinen rolün izinlerini ve üyelerini sakla."""
+        if role.guild.id in self.bot.allowed:
+            containment.remember(self.s.db, role.guild.id, containment.role_data(role))
+
+    async def stop_attack(self, entry, action, kind):
+        """Limit aşıldığında kişinin yetkili rollerini al."""
+        g, uid = entry.guild, entry.user_id
+        if action in ("channel_delete", "role_delete") and uid and entry.target:
+            containment.blame(self.s.db, g.id, entry.target.id, uid)
+        if (
+            not uid
+            or self.s.get(g.id, "auto_strip") != "1"
+            or not enabled(self.s, g.id, "guard")
+            or uid in (g.owner_id, self.bot.user.id)
+            # Kanal düzenleme veya üyeye rol verme olağan yetkili işidir, rol kaybettirmez.
+            or action not in containment.DESTRUCTIVE
+        ):
+            return
+        actor = g.get_member(uid)
+        exempt = int(self.s.get(g.id, "audit_exempt", 0))
+        if exempt and actor and actor.get_role(exempt):
+            return
+        limit = int(self.s.get(g.id, "limit:" + kind, 0)) or containment.DEFAULT_LIMIT
+        samples = self.actions[g.id, uid, "strip_" + kind]
+        now = time.monotonic()
+        while samples and samples[0] < now - 60:
+            samples.popleft()
+        samples.append(now)
+        if len(samples) >= limit:
+            samples.clear()
+            await containment.contain(self.bot, g, uid, f"60 saniyede {limit} {kind} işlemi")
+
+    @commands.Cog.listener()
     async def on_audit_log_entry_create(self, entry):
         """Yeni denetim olayını güvenlik kurallarına göre değerlendir."""
         g = entry.guild
@@ -350,6 +390,8 @@ class Safety(commands.Cog):
                         )
                     except discord.HTTPException:
                         pass
+        # Log gönderimi hız sınırına takılabilir. Saldırıyı kayıt yazılmadan önce durdur.
+        await self.stop_attack(entry, action, kind)
         counter_id = None
         source_id = None
         if action == "channel_update" and getattr(entry, "target", None):
