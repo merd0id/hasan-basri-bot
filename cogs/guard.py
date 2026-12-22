@@ -76,29 +76,29 @@ def message_details(bot, guild, payload, author_id, new=None, cached=None, moder
     stamp = int(sent.timestamp())
     elapsed = max(0, int((discord.utils.utcnow() - sent).total_seconds()))
     action = "Silindi" if new is None else "Düzenlendi"
-    info = [
-        f"**Yazar** · {profile(author_id)}",
-        f"**Gönderildi** · <t:{stamp}:f> · <t:{stamp}:R>",
-        f"**{action}** · gönderiden {span(elapsed)} içinde",
+    # Yan yana üçerli iki sıra: önce kişiler ve yer, sonra zaman ve kimlik.
+    info = [("👤 Yazar", person(author_id))]
+    if new is None:
+        info.append(("🗑️ Silen yetkili" if moderator else "🗑️ Silen", person(moderator)))
+    info.append(("📍 Kanal", f"<#{cid}>"))
+    if new is not None:
+        link = f"https://discord.com/channels/{guild.id}/{cid}/{mid}"
+        info.append(("🔗 Bağlantı", f"[Mesaja git]({link})"))
+    info += [
+        ("📅 Gönderildi", f"<t:{stamp}:f>\n<t:{stamp}:R>"),
+        (f"⏱️ {action}", f"{span(elapsed)} içinde"),
+        ("🆔 Mesaj kimliği", f"`{mid}`"),
     ]
     if cached and (getattr(cached, "attachments", ()) or getattr(cached, "pinned", False)):
         info.append(
-            f"**Ekler** · {len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else "")
+            ("📎 Ekler", f"{len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else ""))
         )
-    if new is None:
-        info.insert(
-            1,
-            f"**Silen yetkili** · {profile(moderator)} (olası eşleşme)"
-            if moderator
-            else "**Silen** · Belirlenemedi",
-        )
-    link = f"https://discord.com/channels/{guild.id}/{cid}"
-    jump = f"[Kanala git]({link})" if new is None else f"[Mesaja git]({link}/{mid})"
-    return (
-        *rows,
-        ("Mesaj bilgileri", "\n".join(info)),
-        ("Konum", f"<#{cid}> · {jump} · `{mid}`"),
-    )
+    return (*rows, *info)
+
+
+def person(user_id):
+    """Kişiyi dar sütuna sığacak biçimde iki satırda göster."""
+    return f"<@{user_id}>\n`{user_id}`" if user_id else "Belirlenemedi"
 
 
 def span(seconds):
@@ -481,11 +481,10 @@ class Guard(commands.Cog):
                 media=media,
                 original_id=payload.message_id,
                 subject_id=author,
-                thumbnail=getattr(getattr(user, "display_avatar", None), "url", None),
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
                 source_id=payload.channel_id,
                 color=0xF97362,
-                message_user=getattr(cached, "author", None),
+                message_user=user,
                 fields=message_details(
                     self.bot,
                     guild,

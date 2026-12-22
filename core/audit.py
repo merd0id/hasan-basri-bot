@@ -210,8 +210,8 @@ async def audit_event(
         username = getattr(message_user, "display_name", None) or "Kullanıcı"
         embed.set_author(name=redact(f"{username} · {title}")[:256], icon_url=avatar)
         embed.title = None
-        if avatar:
-            embed.set_thumbnail(url=avatar)
+        # Profil resmi başlıkta durur. Küçük görsel üç sütunu daraltırdı.
+        embed.set_thumbnail(url=None)
         embed.set_footer(text=f"{BOT_NAME} · Mesaj kaydı")
     if kind == "message" and original_id and source_id and len(versions) > 1:
         embed.set_footer(
@@ -282,8 +282,7 @@ async def audit_event(
         embed.add_field(
             name=heading,
             value=value,
-            inline=not compact
-            and short(value)
+            inline=short(value)
             and key
             not in {
                 "Oda geçişi",
@@ -296,8 +295,6 @@ async def audit_event(
                 "Değişiklikler",
                 "Oda süreleri",
                 "Devamı",
-                "Konum",
-                "Mesaj bilgileri",
                 "Katılım kaynağı",
                 "Gönderim",
             },
