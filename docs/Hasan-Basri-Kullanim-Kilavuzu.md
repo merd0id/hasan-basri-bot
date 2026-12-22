@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.2.0"
+version: "12.3.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.2.0 · 100 komut · 25 konu
+v12.3.0 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -219,6 +219,12 @@ Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen
 **Log metni** kapalı başlar. Özel kanallar, botlar ve webhook’lar dahil önbellekteki tekil silme ve düzenlemelerin tam metni yetkili loguna gider. **NSFW içerik göster** varsayılan olarak kapalıdır ve yalnızca metni kapsar. Kart sınırı aşılırsa tam metin için Dosya Ekle izni gerekir. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Hassas bilgi filtresi kusursuz değildir. Discord’a gönderilen içerik panel dizini temizlendiğinde silinmez. Panel dizini mesaj gövdesi içermez.
 
 ## Panel ayarları ve OAuth2
+
+### İstatistikler sayfası
+
+**İstatistikler** sayfasında gün, hafta, ay, yıl veya tüm zamanları seç, oklarla geçmiş dönemlere git. 29 ölçütün sıralaması, kanal toplamları, yoğun saatler, seste birlikte olan üyeler, emojiler ve komutlar aynı sayfadadır. Üyenin adına basınca hangi kanalda ne kadar kaldığı ve her ölçütteki sırası açılır. **CSV indir** bütün üyelerin değerlerini verir, süreler saniyedir.
+
+Ayrıntılı kayıt 12.3.0 ile başlar, önceki aylar için yalnızca XP vardır. Mesaj metni kaydedilmez. **Ayarlar → Ayrıntılı istatistik** kaydı durdurur, eski veriler silinmez.
 
 ### Etkinliği karşılaştır
 
@@ -940,11 +946,13 @@ Tarih seçmeden günlük liderlere bakabilirsin.
 
 #### /istatistik
 
-**Üye** · Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.
+**Üye** · Ses ve mesaj liderlerini, kanal sürelerini veya bir üyenin ayrıntılarını gösterir.
 
-`/istatistik`
+`/istatistik üye:@Deniz dönem:Ay`
 
-Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir.
+Alanlar · `üye`, `dönem`
+
+Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.
 
 #### /yılözeti
 

@@ -1270,10 +1270,21 @@ const guide = [
   [
     "istatistik",
     "Sıralamalar",
-    "Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.",
-    "",
-    "Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir.",
-    []
+    "Ses ve mesaj liderlerini, kanal sürelerini veya bir üyenin ayrıntılarını gösterir.",
+    "üye:@Deniz dönem:Ay",
+    "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "Kanal kanal süresini görmek istediğin üye",
+        "Üye"
+      ],
+      [
+        "📋 dönem • İsteğe bağlı",
+        "Takvim dönemi, varsayılan hafta",
+        "Gün, Hafta, Ay, Yıl, Tüm zamanlar"
+      ]
+    ]
   ],
   [
     "yılözeti",

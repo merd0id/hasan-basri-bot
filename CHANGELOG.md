@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 12.3.0
+
+- **İstatistikler sayfası** · Web panelinde ses, mesaj ve kanal liderlerini gün, hafta, ay, yıl veya tüm zamanlar için incele. 29 ölçüt, yoğun saatler, seste birlikte olan üyeler, emojiler ve komutlar var. Üyenin adına basınca hangi kanalda ne kadar kaldığı açılır. Liste CSV olarak iner.
+- **/istatistik** · Dönem ve üye seçilebilir. Üye kartı kanal kanal ses süresini ve mesaj sayısını gösterir. Göremediğin kanallar listelenmez.
+- **Yıl özeti için kayıt** · Üye, kanal, gün ve saat bazındaki sayılar kalıcı olarak saklanır. Mesaj metni kaydedilmez. Kayıt bu sürümle başlar, **Ayarlar → Ayrıntılı istatistik** ile durdurulabilir.
+
 ## 12.2.0
 
 - **Üyeler** · Web panelinde üyeleri ada veya duruma göre bul. Üye kartında sicil, rol, seviye, coin ve davet bilgileri tek ekranda durur. Uyarma, susturma, atma, yasaklama, not, takma ad, ses, süreli rol, coin, XP ve özel mesaj işlemleri buradan yapılır.

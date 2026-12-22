@@ -466,9 +466,11 @@ def test_manage_ids():
     """Yönetim ekranının kullandığı her alan sayfada bulunmalı."""
     root = Path("services/panel")
     html = (root / "index.html").read_text(encoding="utf8")
-    script = (root / "manage.js").read_text(encoding="utf8")
+    script = "".join((root / f).read_text(encoding="utf8") for f in ("manage.js", "stats.js"))
     ids = set(re.findall(r'\bid="([^"]+)"', html))
-    assert set(re.findall(r'\bel\("([^"]+)"\)', script)) <= ids
+    # Sıralama alanlarını stats.js çizer.
+    drawn = {"statMetric", "statSearch", "statLeaders"}
+    assert set(re.findall(r'\bel\("([^"]+)"\)', script)) <= ids | drawn
     assert "innerHTML" not in script
     pages = re.search(r"managePages=(\[.*?\])", script)[1]
     assert set(json.loads(pages)) <= ids

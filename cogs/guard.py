@@ -271,6 +271,9 @@ class Guard(commands.Cog):
         ranks = self.bot.get_cog("Ranks")
         if ranks:
             ranks.credit_message(message)
+        stats = self.bot.get_cog("Stats")
+        if stats:
+            stats.data.message(message)
         register(store, guild.id, message.author.id, "message", 1, message.channel.id)
 
     @commands.Cog.listener()
@@ -754,35 +757,3 @@ class Guard(commands.Cog):
         await room.set_permissions(member, view_channel=True, connect=True)
         befriend(store, guild.id, interaction.user.id, member.id, True)
         await reply(interaction, "Oda erişimi", f"{member.mention} artık odaya katılabilir.")
-
-    @ac.command(
-        name="istatistik",
-        description="Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir.",
-    )
-    async def stats(self, interaction):
-        """Son yedi günün mesaj ve tamamlanan ses oturumu sıralamasını gösterir."""
-        if interaction.guild_id not in interaction.client.allowed:
-            raise Denied("Sunucu etkin değil.")
-        totals = defaultdict(lambda: [0, 0])
-        rows = interaction.client.store.db.execute(
-            "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'activity:%'",
-            (interaction.guild_id,),
-        )
-        for key, value in rows:
-            _, day, kind, user = key.split(":")
-            if int(day) >= int(time.time() // 86400) - 6:
-                totals[user][kind == "voice"] += int(value)
-        sections = []
-        for index, title in enumerate(["Mesaj", "Ses • dakika"]):
-            leaders = sorted(totals, key=lambda user: totals[user][index], reverse=True)[:10]
-            sections.append(
-                f"**{title}**\n"
-                + "\n".join(
-                    f"<@{user}> • {totals[user][index] // (60 if index else 1)}"
-                    for user in leaders
-                    if totals[user][index]
-                )
-            )
-        await reply(
-            interaction, "Haftalık etkinlik", "\n".join(sections) if totals else "Henüz veri yok."
-        )

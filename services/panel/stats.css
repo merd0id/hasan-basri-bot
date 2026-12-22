@@ -1,0 +1,53 @@
+/* İstatistikler sayfası. Sunucu bu dosyayı manage.css sonuna ekler. */
+#stats{--mark:#6f9bff}
+.statBar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:8px}
+.statBar .chips{margin:0}
+.statStep{display:flex;align-items:center;gap:8px}
+.statStep button{width:40px;height:40px;padding:0}
+#statLabel{min-width:150px;text-align:center}
+#statCsv{margin-left:auto}
+#statBody[aria-busy=true]{opacity:.55}
+#statBody>*{margin:0 0 18px}
+.statTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.statTiles.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.statTiles .metric{min-width:0;overflow-wrap:anywhere}
+.statTiles .metric b{display:block;font-size:22px}
+.statGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:18px;align-items:start}
+.statGrid.three{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.statCard{margin:0;min-width:0}
+.statCard>p{margin:0 0 12px}
+.statCard .filters{display:flex;gap:8px;margin-bottom:10px}
+.statCard .filters>*{flex:1;min-width:0;margin:0}
+.statRows{list-style:none;margin:0 0 10px;padding:0}
+.statRows li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:7px 0}
+.statRows b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.statPlace{color:var(--hint);font-size:13px;font-variant-numeric:tabular-nums}
+.statTrack{grid-column:2/-1;height:5px;border-radius:3px;background:var(--rise);overflow:hidden}
+.statTrack i{display:block;height:100%;border-radius:0 3px 3px 0;background:var(--mark)}
+.statPair{display:flex;flex-wrap:wrap;gap:0 6px;color:var(--hint)}
+.statEmoji{font-size:20px;line-height:1.3}
+.statEmoji img{width:24px;height:24px;object-fit:contain;vertical-align:middle}
+.statChampions{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:8px;max-height:560px;overflow:auto}
+.statChampion{display:grid;gap:2px;padding:10px 12px;text-align:left;background:var(--rise);min-width:0;overflow-wrap:anywhere;align-content:start}
+.statChampion small{font-size:12px;font-weight:400}
+.statPlot{display:flex;align-items:flex-end;gap:2px;height:170px;margin-top:10px;padding-bottom:22px}
+.statPlot button{position:relative;display:flex;align-items:flex-end;flex:1;min-width:0;height:100%;padding:0;border:0;border-radius:4px;background:none}
+.statPlot button:hover,.statPlot button:focus-visible{background:var(--rise)}
+.statPlot i{display:block;width:100%;max-width:34px;margin:auto auto 0;border-radius:4px 4px 0 0;background:var(--mark)}
+.statPlot span{position:absolute;top:calc(100% + 4px);left:0;color:var(--hint);font-size:11px;font-weight:400;white-space:nowrap}
+.statScroll{overflow-x:auto;padding-bottom:6px}
+.statHeat{display:grid;grid-template-columns:32px repeat(24,minmax(11px,1fr));gap:2px;min-width:380px;font-size:11px;color:var(--hint)}
+.statHeat span{overflow:visible;white-space:nowrap}
+.statHeat i{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--mark) var(--v,0%),var(--rise))}
+.statHeat i:hover{outline:2px solid #fff}
+.statFacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
+.statFacts small,.statFacts strong{display:block}
+.statWho{font-size:26px;overflow-wrap:anywhere}
+#statTip{position:fixed;z-index:30;transform:translateX(-50%);max-width:90vw;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#11131b;color:#f4f6ff;font-size:13px;pointer-events:none}
+@media(max-width:600px){
+ .statTiles,.statTiles.three{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .statTiles .metric{padding:13px}
+ .statTiles .metric b{font-size:18px}
+ #statCsv{margin-left:0}
+ #statBody>.statGrid>*{min-width:0}
+}
