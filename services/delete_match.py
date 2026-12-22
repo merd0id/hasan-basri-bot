@@ -5,31 +5,45 @@ import asyncio
 WINDOW = 2.0
 
 
+def compatible(delete, audit):
+    """Yazarı bilinmeyen silme, aynı kanaldaki her tekil denetim kaydına uyabilir."""
+    return delete[0] is None or delete[0] == audit[0]
+
+
 async def match(bot, guild_id, channel_id, author_id, *, audit=None):
-    """Tek bir silme ve tek bir denetim varsa yetkili kimliğini iki dinleyiciye döndür."""
-    if not channel_id or not author_id:
+    """Silmeye denetim kaydını, denetime True döndür. Tek aday yoksa None döndür."""
+    if not channel_id or (audit is not None and not author_id):
         return None
-    key = guild_id, channel_id, author_id
+    if audit is not None and getattr(audit.extra, "count", None) != 1:
+        return None
+    loop = asyncio.get_running_loop()
+    key = guild_id, channel_id
     pending = vars(bot).setdefault("_pending_message_deletes", {})
-    if key not in pending:
-        loop = asyncio.get_running_loop()
-        result = loop.create_future()
-        events = []
-        pending[key] = events, result
+    events = pending.setdefault(key, [])
+    event = author_id, audit, loop.create_future()
+    events.append(event)
 
-        def finish():
-            del pending[key]
-            entries = [item for item in events if item is not None]
-            actor = None
-            if (
-                len(events) == 2
-                and len(entries) == 1
-                and getattr(entries[0].extra, "count", None) == 1
-            ):
-                actor = entries[0].user_id
-            result.set_result(actor)
+    def finish():
+        # Sonuçlanan olay bir süre daha kalır. Böylece geç gelen kayıt yanlış silmeye bağlanmaz.
+        loop.call_later(WINDOW, forget)
+        if event[2].done():
+            return
+        partners = candidates(event)
+        if len(partners) == 1 and not partners[0][2].done() and len(candidates(partners[0])) == 1:
+            for item, other in ((event, partners[0]), (partners[0], event)):
+                item[2].set_result(other[1] or True)
+        else:
+            event[2].set_result(None)
 
-        loop.call_later(WINDOW, finish)
-    events, result = pending[key]
-    events.append(audit)
-    return await asyncio.shield(result)
+    def candidates(item):
+        if item[1] is None:
+            return [e for e in events if e[1] is not None and compatible(item, e)]
+        return [e for e in events if e[1] is None and compatible(e, item)]
+
+    def forget():
+        events.remove(event)
+        if not events:
+            pending.pop(key, None)
+
+    loop.call_later(WINDOW, finish)
+    return await asyncio.shield(event[2])

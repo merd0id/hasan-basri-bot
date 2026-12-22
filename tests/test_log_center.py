@@ -310,3 +310,61 @@ def test_ambiguous_deletion(monkeypatch):
         )
 
     asyncio.run(run())
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_uncached_delete_card(env, monkeypatch, reverse):
+    from cogs.safety import Safety
+
+    monkeypatch.setattr("services.delete_match.WINDOW", 0)
+    bot, guild, target, msg, _path = env
+    payload = Obj(guild_id=1, channel_id=30, message_id=55, cached_message=None)
+    entry = Obj(
+        guild=guild,
+        action=Obj(name="message_delete"),
+        user_id=93,
+        target=msg.author,
+        extra=Obj(count=1, channel=msg.channel),
+    )
+
+    async def run():
+        events = [
+            Guard(bot).on_raw_message_delete(payload),
+            Safety.on_audit_log_entry_create(Obj(bot=bot), entry),
+        ]
+        await asyncio.gather(*(events[::-1] if reverse else events))
+        target.send.assert_awaited_once()
+        card = str(target.send.await_args.kwargs["embed"].to_dict())
+        assert all(s in card for s in ("Önbellekte yok", "<@42>", "<@93>", "olası eşleşme"))
+        assert "Belirlenemedi" not in card
+
+    asyncio.run(run())
+
+
+def test_uncached_deletion_stays_ambiguous(monkeypatch):
+    from services.delete_match import match
+
+    monkeypatch.setattr("services.delete_match.WINDOW", 0.02)
+    entry = Obj(user_id=93, extra=Obj(count=1))
+
+    async def run():
+        bot = Obj()
+        # Aynı kanalda yazarı bilinen ve bilinmeyen iki silme tek kayda uyuyor.
+        assert (
+            await asyncio.gather(
+                match(bot, 1, 30, None), match(bot, 1, 30, 42), match(bot, 1, 30, 42, audit=entry)
+            )
+            == [None] * 3
+        )
+        await asyncio.sleep(0.05)
+        assert not bot._pending_message_deletes
+        # Başka yazarın silmesi eşleşmeyi bozmaz.
+        assert await asyncio.gather(
+            match(bot, 1, 30, 7), match(bot, 1, 30, 42), match(bot, 1, 30, 42, audit=entry)
+        ) == [None, entry, True]
+        await asyncio.sleep(0.05)
+        # Süresi geçmiş silme, sonradan gelen kayda bağlanmaz.
+        assert await match(bot, 1, 30, None) is None
+        assert await match(bot, 1, 30, 42, audit=entry) is None
+
+    asyncio.run(run())
