@@ -1,7 +1,6 @@
 """Üyelerin kendi takma adlarını değiştirmesi."""
 
 import re
-import time
 import unicodedata
 
 import discord
@@ -62,19 +61,21 @@ def nickname(member, raw, symbol):
     return value if raw or prefix else None
 
 
+def named(role):
+    """Kurucunun elle açtığı rolü büyük küçük harf farkı olmadan tanı."""
+    return " ".join(role.name.split()).casefold().replace("\u0307", "") == ROLE.casefold().replace(
+        "\u0307", ""
+    )
+
+
 def check(i):
-    """Form açılırken ve kaydedilirken rolü ve bekleme süresini denetle."""
+    """Form açılırken ve kaydedilirken rolü denetle."""
     store = i.client.store
     if not policy_allows(i, "ismim") or store.get(i.guild_id, "emergency"):
         raise Denied("Bu işlem şu anda kullanılamıyor.")
     role = int(store.get(i.guild_id, ROLE_KEY, 0))
-    if not role or not i.user.get_role(role):
+    if not (role and i.user.get_role(role)) and not any(named(r) for r in i.user.roles):
         raise Denied(f"{ROLE} rolü gerekiyor.")
-    key = f"nickname_until:{i.user.id}"
-    until = int(store.get(i.guild_id, key, 0))
-    if until > time.time():
-        raise Denied(f"Tekrar değiştirebileceğin zaman <t:{until}:f> (<t:{until}:R>).")
-    return key
 
 
 class NameForm(discord.ui.Modal, title="Sunucu adım"):
@@ -82,7 +83,7 @@ class NameForm(discord.ui.Modal, title="Sunucu adım"):
         label="Yeni isim • sıfırlamak için boş bırak",
         required=False,
         max_length=32,
-        placeholder="24 saatte bir değiştirebilirsin",
+        placeholder="İstediğin zaman değiştirebilirsin",
     )
 
     def __init__(self, i, busy):
@@ -93,7 +94,7 @@ class NameForm(discord.ui.Modal, title="Sunucu adım"):
     async def on_submit(self, i):
         if self.actor != (i.guild_id, i.user.id) or self.actor in self.busy:
             raise Denied("Bu form şu anda kullanılamıyor.")
-        key = check(i)
+        check(i)
         store = i.client.store
         value = nickname(i.user, self.name_input.value, store.get(i.guild_id, "nickname_symbol"))
         if value == i.user.nick:
@@ -102,7 +103,6 @@ class NameForm(discord.ui.Modal, title="Sunucu adım"):
         try:
             await i.response.defer(ephemeral=True, thinking=True)
             await i.user.edit(nick=value, reason=f"/ismim • {i.user.id}")
-            store.put(i.guild_id, key, int(time.time()) + 86400)
         finally:
             self.busy.discard(self.actor)
         await personal(i, "Sunucudaki takma adın güncellendi.", mode="followup", seconds=SUCCESS)
@@ -117,7 +117,7 @@ class Nicknames(commands.Cog):
 
     @ac.command(
         name="ismim",
-        description="Kendi takma adını değiştir veya sıfırla. 24 saatte bir kullanılabilir.",
+        description="Kendi takma adını değiştir veya sıfırla. İsim Değiştirme rolü gerekir.",
     )
     async def change(self, i):
         check(i)
@@ -125,7 +125,7 @@ class Nicknames(commands.Cog):
 
     @ac.command(
         name="ismimkur",
-        description="İzinleri boş İsim Değiştirme rolünü oluştur. Rolü üyelere elle ver.",
+        description="İsim Değiştirme rolünü oluştur veya mevcut rolü kullan. Rolü üyelere elle ver.",
     )
     @ac.describe(
         sembol="Varsa korunacak mevcut isim ön eki. Boş bırakırsan baştaki simgeler korunur."
@@ -136,12 +136,12 @@ class Nicknames(commands.Cog):
         store = i.client.store
         role = guild.get_role(int(store.get(guild.id, ROLE_KEY, 0)))
         if not role:
-            if discord.utils.get(guild.roles, name=ROLE):
-                raise Denied("Aynı adlı kayıt dışı rol var. Önce o rolü yeniden adlandır.")
-            await i.response.defer(ephemeral=True, thinking=True)
-            role = await guild.create_role(
-                name=ROLE, permissions=discord.Permissions.none(), reason="/ismimkur"
-            )
+            role = discord.utils.find(named, guild.roles)
+            if not role:
+                await i.response.defer(ephemeral=True, thinking=True)
+                role = await guild.create_role(
+                    name=ROLE, permissions=discord.Permissions.none(), reason="/ismimkur"
+                )
             store.put(guild.id, ROLE_KEY, role.id)
         store.put(guild.id, "nickname_symbol", (sembol or "").strip() or None)
         await reply(

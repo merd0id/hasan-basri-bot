@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.8.3"
+version: "12.8.4"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.8.3 · 100 komut · 25 konu
+v12.8.4 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -738,11 +738,11 @@ Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden su
 
 #### /ismimkur
 
-Kurucu `/ismimkur sembol:★` ile izinleri boş **İsim Değiştirme** rolünü oluşturur ve seçtiği üyelere elle verir. Bot için Rolleri Yönet ve Takma Adları Yönet izinleri gerekir. Bot rolü üyelerin üzerinde olmalıdır. Discord üzerinden sınırın aşılmaması için @everyone ve diğer üye rollerinde Takma Adı Değiştir iznini kapatın.
+Kurucu `/ismimkur sembol:★` ile izinleri boş **İsim Değiştirme** rolünü oluşturur, aynı adlı rol varsa onu kullanır ve seçtiği üyelere elle verir. Bot için Rolleri Yönet ve Takma Adları Yönet izinleri gerekir. Bot rolü üyelerin üzerinde olmalıdır. Diğer üyelerin Discord üzerinden adını değiştirememesi için @everyone ve diğer üye rollerinde Takma Adı Değiştir iznini kapatın.
 
 #### /ismim
 
-Yeni adını yaz veya profil adına dönmek için boş gönder. Her iki işlem için ortak süre 24 saattir. Mevcut ön ek korunur. Sembol belirtilmediyse baştaki simgeler korunur. Sembol korunarak sıfırlandığında o anki profil adı takma ada kopyalanır. Değişiklikler üye logunda görünür.
+Yeni adını yaz veya profil adına dönmek için boş gönder. Bekleme süresi yoktur. Mevcut ön ek korunur. Sembol belirtilmediyse baştaki simgeler korunur. Sembol korunarak sıfırlandığında o anki profil adı takma ada kopyalanır. Değişiklikler üye logunda görünür.
 
 #### /isimdeğiştir
 

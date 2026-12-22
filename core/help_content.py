@@ -61,9 +61,12 @@ GUIDE = {
     ),
     "ismim": (
         "",
-        "İsim Değiştirme rolü gerekir. Sıfırlamak için boş gönder. İki işlem de aynı 24 saatlik sınırı kullanır.",
+        "İsim Değiştirme rolü gerekir. Sıfırlamak için boş gönder. Bekleme süresi yoktur.",
     ),
-    "ismimkur": ("sembol:★", "Kurucu izinleri boş rolü oluşturur ve seçtiği üyelere elle verir."),
+    "ismimkur": (
+        "sembol:★",
+        "Aynı adlı rol varsa onu kullanır, yoksa izinleri boş bir rol oluşturur. Kurucu rolü seçtiği üyelere elle verir.",
+    ),
     "casino": (
         "oyun:zar tahmin:tek",
         "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, ay yıldız tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",

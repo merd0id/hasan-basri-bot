@@ -827,7 +827,7 @@ GROUPS = {
         actions={
             "create": Action(
                 "İsim Değiştirme rolünü oluştur",
-                "İzinsiz bir rol açar. Rolü istediğin üyelere sen verirsin.",
+                "Aynı adlı rol varsa onu kullanır, yoksa izinsiz bir rol açar. Rolü istediğin üyelere sen verirsin.",
                 nickname_create,
             )
         },
