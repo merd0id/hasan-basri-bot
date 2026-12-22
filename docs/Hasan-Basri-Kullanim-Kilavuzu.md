@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.6.0"
+version: "12.7.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.6.0 · 100 komut · 25 konu
+v12.7.0 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -180,6 +180,8 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 **Canlı durum** sayfası seste kimlerin olduğunu, hangi kanalda ne kadar kaldıklarını ve üyelerin aktif, boşta veya çevrimdışı olduğunu gösterir. Sayfa açıkken 10 saniyede bir yenilenir. Çevrimiçi bilgisi için Developer Portal’da Presence Intent, bot ortamında ENABLE_PRESENCES=1 açık olmalı. Ses süresi için Ayarlar’daki Ayrıntılı istatistik açık olmalı.
 
 **Önizleme** sayfasında bir mesaj veya kart seç, istersen örnek üyeyi değiştir. Kimseye mesaj gitmez. Mesaj, çekiliş, uyarı ve kurulum formlarında önizleme yazdıkça yenilenir. Duyuru, talep yanıtı ve sunucu sistemlerinde Önizle düğmesine bas.
+
+**Site görünümü** sayfasında tanıtım sitesi için bir palet seç veya renkleri kendin ayarla. Yazıları, soruları ve görünen bölümleri aynı sayfadan değiştir. Önizleme sen yazdıkça yenilenir, Kaydet’e basınca siteye geçer. Eski görünümler bölümünden önceki kayda dönebilirsin. Cihaza uy seçiliyken site ve panel, bilgisayarın veya telefonun açık ya da koyu temasını izler.
 
 **Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
 

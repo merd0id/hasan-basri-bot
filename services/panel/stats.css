@@ -39,11 +39,11 @@
 .statHeat{display:grid;grid-template-columns:32px repeat(24,minmax(11px,1fr));gap:2px;min-width:380px;font-size:11px;color:var(--hint)}
 .statHeat span{overflow:visible;white-space:nowrap}
 .statHeat i{aspect-ratio:1;border-radius:3px;background:color-mix(in srgb,var(--mark) var(--v,0%),var(--rise))}
-.statHeat i:hover{outline:2px solid #fff}
+.statHeat i:hover{outline:2px solid var(--text)}
 .statFacts{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px}
 .statFacts small,.statFacts strong{display:block}
 .statWho{font-size:26px;overflow-wrap:anywhere}
-#statTip{position:fixed;z-index:30;transform:translateX(-50%);max-width:90vw;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:#11131b;color:#f4f6ff;font-size:13px;pointer-events:none}
+#statTip{position:fixed;z-index:30;transform:translateX(-50%);max-width:90vw;padding:7px 11px;border:1px solid var(--line);border-radius:8px;background:var(--well);color:var(--text);font-size:13px;pointer-events:none}
 @media(max-width:600px){
  .statTiles,.statTiles.three{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
  .statTiles .metric{padding:13px}

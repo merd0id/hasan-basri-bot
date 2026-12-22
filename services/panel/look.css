@@ -1,0 +1,37 @@
+/* Site görünümü sayfası. Sunucu bu dosyayı app.css sonuna ekler. */
+#look .split{grid-template-columns:minmax(330px,430px) minmax(0,1fr);align-items:start}
+#lookForm{display:grid;gap:16px;min-width:0}
+#lookForm article{margin:0}
+#lookForm h2{margin-top:0}
+#lookLink{align-items:start;flex-direction:column;justify-content:start}
+#lookLink[hidden]{display:none}
+#lookLink code{padding:8px 11px;border-radius:8px;background:var(--well);color:var(--text);overflow-wrap:anywhere;user-select:all}
+.lookPalettes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.lookPalette{display:grid;gap:8px;padding:10px;text-align:left;font-size:13px}
+.lookPalette[aria-pressed=true]{border-color:var(--accent);background:var(--pick)}
+.lookDots{display:flex;height:26px;border-radius:7px;overflow:hidden;border:1px solid var(--edge)}
+.lookDots i{flex:1}
+.lookColors{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.lookColors .field{display:flex;align-items:center;gap:10px;margin:0;color:var(--text)}
+.lookColors input{width:46px;height:40px;min-height:0;padding:3px;flex:none;cursor:pointer}
+#lookForm details{padding:4px 0;border-bottom:1px solid var(--line)}
+#lookForm summary{padding:10px 0;cursor:pointer;font-weight:600}
+.lookQuestion{display:grid;gap:8px;margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:12px}
+.lookQuestion input,.lookQuestion textarea{margin:0;width:100%}
+#lookShow{position:sticky;top:calc(var(--top) + 16px);margin:0}
+#lookShow .headline{flex-wrap:wrap;margin:0 0 12px;gap:10px}
+#lookShow .headline h2{margin:0}
+#lookBar{margin:0 0 0 auto}
+#lookStage{height:calc(100dvh - var(--top) - 190px);min-height:380px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--well)}
+#lookFrame{display:block;border:0;transform-origin:0 0}
+#lookNote{margin-top:10px}
+#lookNote:empty{display:none}
+#lookOpen{display:none}
+@media(max-width:1100px){
+ #look .split{grid-template-columns:minmax(0,1fr)}
+ #look #lookShow{display:none}
+ #lookOpen{display:block;position:fixed;z-index:12;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));box-shadow:0 6px 24px #0006}
+ body:has(#saveBar:not([hidden])) #lookOpen{bottom:calc(178px + env(safe-area-inset-bottom))}
+ #sheet #lookShow{position:static;padding:0;border:0;box-shadow:none;background:none}
+ #sheet #lookStage{height:calc(94dvh - 190px)}
+}

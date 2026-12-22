@@ -12,26 +12,51 @@ publish_static() {
     sudo install -o root -g root -m644 "$base"/services/site/{index.html,site.css,site.js} /srv/hasan-basri/
     sudo install -o root -g root -m644 "$base/docs/assets/hasan-basri.png" /srv/hasan-basri/mascot.png
 }
-if [[ ${1:-} == --static ]]; then
-    site=/etc/caddy/HasanBasri.Caddyfile
-    if sudo test -f "$site" && ! sudo grep -Fq '/gallery/*' "$site"; then
-        # Yalnızca eski stok yapılandırmayı otomatik güncelle.
-        if ! sed 's| /gallery/[*]||' "$base/deploy/HasanBasri.Caddyfile" | sudo cmp -s - "$site"; then
-            echo "Özel Caddy yapılandırması var. @site path satırına /gallery/* ekleyip Caddy'yi yeniden yükle."
-            exit 1
-        fi
-        sudo caddy validate --adapter caddyfile --config "$base/deploy/HasanBasri.Caddyfile"
-        sudo install -m644 "$base/deploy/HasanBasri.Caddyfile" "$site"
-        sudo systemctl reload caddy
+site=/etc/caddy/HasanBasri.Caddyfile
+# Yalnızca eski stok yapılandırmayı otomatik güncelle. Elle değiştirilmiş dosyaya dokunma.
+update_caddy() {
+    local new="$base/deploy/HasanBasri.Caddyfile"
+    sudo test -f "$site" || return 0
+    sudo cmp -s "$new" "$site" && return 0
+    if ! sed '/try_files/d' "$new" | sudo cmp -s - "$site" &&
+       ! sed -e '/try_files/d' -e 's| /gallery/[*]||' "$new" | sudo cmp -s - "$site"; then
+        echo "Özel Caddy yapılandırması var. deploy/HasanBasri.Caddyfile içindeki @site bölümünü kendi dosyana aktarıp Caddy'yi yeniden yükle."
+        return 1
     fi
+    sudo caddy validate --adapter caddyfile --config "$new"
+    sudo install -m644 "$new" "$site"
+    sudo systemctl reload caddy
+}
+# Panelden seçilen renk ve yazıları bot bu klasöre yazar. Bot başka bir web dosyasını değiştiremez.
+enable_theme() {
+    local live=/srv/hasan-basri/live
+    sudo install -d -o discordbot -g discordbot -m755 "$live" "$live/gallery"
+    sudo install -o discordbot -g discordbot -m644 "$base"/services/site/gallery/* "$live/gallery/"
+    sudo install -o discordbot -g discordbot -m644 "$base"/services/site/{index.html,site.css,site.js} "$live/"
+    sudo install -o discordbot -g discordbot -m644 "$base/docs/assets/hasan-basri.png" "$live/mascot.png"
+    sudo install -d -m755 /etc/systemd/system/hasan-basri-bot.service.d
+    printf '[Service]\nEnvironment=HB_SITE_DIR=%s\nReadWritePaths=-%s\n' "$live" "$live" |
+        sudo tee /etc/systemd/system/hasan-basri-bot.service.d/site.conf >/dev/null
+    sudo systemctl daemon-reload
+}
+if [[ ${1:-} == --static ]]; then
+    update_caddy
     publish_static
+    exit 0
+fi
+if [[ ${1:-} == --tema ]]; then
+    sudo test -f "$site" || { echo "Önce bu betiği seçeneksiz çalıştırıp siteyi kur."; exit 1; }
+    publish_static
+    enable_theme
+    update_caddy
+    sudo systemctl restart hasan-basri-bot
+    echo "Site bağlantısı hazır. Renk ve yazıları panelde Site görünümü sayfasından değiştir."
     exit 0
 fi
 if ! getent ahostsv4 "$domain" | awk '{print $1}' | grep -Fxf <(hostname -I | tr ' ' '\n' | grep -E '^[0-9.]+$') >/dev/null; then
     echo "Önce $domain için VPS IPv4 adresine A kaydı ekle ve DNS yayılımını bekle."
     exit 1
 fi
-site=/etc/caddy/HasanBasri.Caddyfile
 if ! sudo test -e "$site"; then
     if command -v caddy >/dev/null || [[ -n $(ss -H -ltn '( sport = :80 or sport = :443 )') ]]; then
         echo "Mevcut web sunucusu algılandı. docs/web-site.md içindeki elle kurulum yolunu kullan."
@@ -68,6 +93,7 @@ if ! sudo test -s "$cfg"; then
     unset secret
 fi
 printf '[Service]\nEnvironmentFile=%s\n' "$cfg" | sudo tee /etc/systemd/system/hasan-basri-bot.service.d/public-panel.conf >/dev/null
+enable_theme
 sudo systemctl daemon-reload
 sudo systemctl restart hasan-basri-bot
 for n in {1..45}; do

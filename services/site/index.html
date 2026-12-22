@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#07090f">
+<meta name="theme-color" media="(prefers-color-scheme:dark)" content="#07090f">
+<meta name="theme-color" media="(prefers-color-scheme:light)" content="#ffffff">
 <meta name="description" content="Hasan Basri, Ottoman Herdaim’in Türkçe Discord botu. Yedi casino oyununu tarayıcıda dene, 100 komutu ara, web panelini ve kartları gör.">
 <meta property="og:title" content="Hasan Basri, Discord topluluk botu">
 <meta property="og:description" content="Yedi oyunu tarayıcıda dene, 100 komutu ara, web panelini gör.">
@@ -15,9 +16,9 @@
 <title>Hasan Basri, Discord topluluk botu</title>
 <link rel="icon" href="gallery/icon.png">
 <link rel="preload" href="gallery/oxanium-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css?v=12.6.0">
-<script src="gallery/games.js?v=12.6.0" defer></script>
-<script src="/site.js?v=12.6.0" defer></script>
+<link rel="stylesheet" href="/site.css?v=12.7.0">
+<script src="gallery/games.js?v=12.7.0" defer></script>
+<script src="/site.js?v=12.7.0" defer></script>
 </head>
 <body>
 <svg hidden aria-hidden="true">
@@ -35,23 +36,23 @@
 <symbol id="s-E" viewBox="0 0 64 64"><rect x="9" y="12" width="46" height="46" rx="11" fill="#b9b2c4"/><rect x="9" y="8" width="46" height="46" rx="11" fill="#fff"/><g fill="#2a1536"><circle cx="21" cy="20" r="4.500"/><circle cx="43" cy="20" r="4.500"/><circle cx="21" cy="42" r="4.500"/><circle cx="43" cy="42" r="4.500"/></g><circle cx="32" cy="31" r="5" fill="#d8323f"/></symbol>
 </svg>
 <header><nav aria-label="Ana menü"><a class="brand" href="/"><img src="gallery/icon.png" width="40" height="40" alt="">Hasan Basri</a>
-<div class="links"><a href="#oyunlar">Oyunlar</a><a href="#dene">Dene</a><a href="#ekranlar">Ekranlar</a><a href="#kesfet">Komutlar</a><a href="#sss">Sorular</a></div>
-<a class="login" href="/panel">Discord ile giriş</a></nav></header>
+<div class="links"><a data-t="navPlay" href="#oyunlar">Oyunlar</a><a data-t="navTry" href="#dene">Dene</a><a data-t="navScreens" href="#ekranlar">Ekranlar</a><a data-t="navCommands" href="#kesfet">Komutlar</a><a data-t="navFaq" href="#sss">Sorular</a></div>
+<a data-t="login" class="login" href="/panel">Discord ile giriş</a></nav></header>
 <main>
 <p hidden id="notice" role="status"></p>
 <section class="hero">
 <div class="wrap">
 <div class="copy">
-<h1>Takım hazır mı?<br>Basri hazır.</h1>
-<p class="lead">Hasan Basri, Ottoman Herdaim’in Türkçe Discord botu. Ekibini toplar, ses odanı açar, seviyeni sayar ve masayı kurar. Yedi oyununu burada, kayıt olmadan dene.</p>
-<div class="actions"><a class="button" href="#oyunlar">Oyun salonuna geç</a><a class="button ghost" href="#kesfet">100 komutu gör</a></div>
+<h1 data-t="title">Takım hazır mı?<br>Basri hazır.</h1>
+<p data-t="lead" class="lead">Hasan Basri, Ottoman Herdaim’in Türkçe Discord botu. Ekibini toplar, ses odanı açar, seviyeni sayar ve masayı kurar. Yedi oyununu burada, kayıt olmadan dene.</p>
+<div class="actions"><a data-t="goPlay" class="button" href="#oyunlar">Oyun salonuna geç</a><a data-t="goCommands" class="button ghost" href="#kesfet">100 komutu gör</a></div>
 </div>
 <div class="halo"><img src="gallery/mascot.webp" width="1000" height="1000" alt="Gülümseyen Hasan Basri maskotu" fetchpriority="high"></div>
 </div>
 <div class="tape" aria-hidden="true"></div>
 </section>
 <section id="oyunlar"><div class="wrap">
-<div class="intro"><h2>Oyun salonu</h2><p>Yedi masa, Discord’daki oranlarla aynı kurallar. Coin sahte, para yok.</p></div>
+<div class="intro"><h2 data-t="play">Oyun salonu</h2><p data-t="playText">Yedi masa, Discord’daki oranlarla aynı kurallar. Coin sahte, para yok.</p></div>
 <div id="salon">
 <div id="tables" role="group" aria-label="Masa seç">
 <button type="button" data-table="rulet" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#t-rulet"/></svg>Rulet</button>
@@ -84,22 +85,22 @@
 </div></section>
 <section id="dene"><div class="wrap split">
 <div>
-<h2>Bir komut yaz, Basri cevap versin</h2>
-<p class="sub">Kartlar botun kendi çizimleri, içlerindeki üyeler örnek.</p>
+<h2 data-t="chat">Bir komut yaz, Basri cevap versin</h2>
+<p data-t="chatText" class="sub">Kartlar botun kendi çizimleri, içlerindeki üyeler örnek.</p>
 <div class="chat"><p class="chat-top"># bot-komut</p><div id="chatLog" role="log" aria-label="Örnek sohbet" tabindex="0"></div>
 <div id="chatHints" class="row"></div>
 <form id="chatForm"><label class="sr" for="chatInput">Komut yaz</label><input id="chatInput" maxlength="60" placeholder="/bakiye veya !top" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="button small">Gönder</button></form></div>
 </div>
 <div>
-<h2>Adına renk seç</h2>
-<p class="sub">Paletteki 24 renk Discord’da <code>/renk</code> ile gelir.</p>
+<h2 data-t="paint">Adına renk seç</h2>
+<p data-t="paintText" class="sub">Paletteki 24 renk Discord’da <code>/renk</code> ile gelir.</p>
 <div class="paint lit"><label for="paintName">Adın</label><input id="paintName" maxlength="20" value="Deniz" autocomplete="off">
 <div class="msg"><img src="gallery/icon.png" width="44" height="44" alt=""><p><b id="paintShow">Deniz</b><small>bugün 21.40</small><br>Bugün hangi oyuna giriyoruz?</p></div>
 <div id="swatches" role="group" aria-label="Renkler"></div><p id="paintInfo" role="status"></p></div>
 </div>
 </div></section>
 <section id="ekranlar"><div class="wrap">
-<div class="intro"><h2>Sunucunu tarayıcıdan yönet</h2><p>Web paneli yalnızca sunucu sahibine açılır. Görüntülerdeki sunucu ve üyeler örnektir.</p></div>
+<div class="intro"><h2 data-t="screens">Sunucunu tarayıcıdan yönet</h2><p data-t="screensText">Web paneli yalnızca sunucu sahibine açılır. Görüntülerdeki sunucu ve üyeler örnektir.</p></div>
 <div class="screens"><a id="shotLink" href="gallery/panel-genel.webp" target="_blank" rel="noopener"><img id="shot" src="gallery/panel-genel.webp" width="1800" height="1125" loading="lazy" alt="Web paneli, Genel bakış"></a>
 <div id="shots" role="group" aria-label="Ekran seç">
 <button type="button" data-shot="genel" aria-pressed="true"><b>Genel bakış</b><span>Üye, başvuru ve talep sayıları, haftalık etkinlik ve sık kullanılan işlemler tek ekranda.</span></button>
@@ -110,13 +111,13 @@
 <button type="button" data-shot="kanallar" aria-pressed="false"><b>Kanallar</b><span>Seste kimler var gör. Kanalı kilitle, yavaşlat, mesaj veya oylama gönder.</span></button>
 <button type="button" data-shot="kurulum" aria-pressed="false"><b>Kurulum</b><span>Rollerden loglara bütün sunucu ayarları tek sayfada.</span></button>
 </div></div>
-<div class="phones"><div><h3>Telefonda da aynı panel</h3><p>Alt menüden başvurulara ve taleplere geç, bekleyen iş sayısını gör. Discord’da <code>/webpanel</code> yaz veya buradan giriş yap.</p><a class="button" href="/panel">Paneli aç</a></div>
+<div class="phones"><div><h3 data-t="phone">Telefonda da aynı panel</h3><p data-t="phoneText">Alt menüden başvurulara ve taleplere geç, bekleyen iş sayısını gör. Discord’da <code>/webpanel</code> yaz veya buradan giriş yap.</p><a data-t="openPanel" class="button" href="/panel">Paneli aç</a></div>
 <img src="gallery/panel-mobil-genel.webp" width="600" height="1298" loading="lazy" alt="Telefonda genel bakış">
 <img src="gallery/panel-mobil-istatistik.webp" width="600" height="1298" loading="lazy" alt="Telefonda istatistikler">
 <img src="gallery/panel-mobil-uyeler.webp" width="600" height="1298" loading="lazy" alt="Telefonda üye listesi"></div>
 </div></section>
 <section id="kesfet"><div class="wrap">
-<div class="intro"><h2>Komut rehberi</h2><p>100 slash komutu, 23 metin komutu. Discord’da <code>/</code> yazıp Hasan Basri’yi seç.</p></div>
+<div class="intro"><h2 data-t="commands">Komut rehberi</h2><p data-t="commandsText">100 slash komutu, 23 metin komutu. Discord’da <code>/</code> yazıp Hasan Basri’yi seç.</p></div>
 <div class="filters"><label for="lookup">Ara<input type="search" id="lookup" maxlength="70" placeholder="!b, /renk veya özel oda" autocomplete="off"></label>
 <label for="topic">Konu<select id="topic"><option value="">Tüm konular</option></select></label>
 <label class="check" for="shortOnly"><input type="checkbox" id="shortOnly"> Yalnızca metin komutu olanlar</label></div>
@@ -124,15 +125,17 @@
 <noscript>Discord’da /yardım komutuyla tüm komutları listeleyebilirsin.</noscript>
 </div></section>
 <section id="sss"><div class="wrap split">
-<div><h2>Sık sorulanlar</h2>
+<div><h2 data-t="faq">Sık sorulanlar</h2>
+<!--faq-->
 <details><summary>Sitedeki oyunlar Discord’daki cüzdanımı etkiler mi?</summary><p>Hayır. Buradaki 500 coin denemeliktir ve yalnızca bu tarayıcıda durur. Discord’daki Basri Coin bakiyen, günlük sınırların ve sıralaman değişmez. İki tarafta da gerçek para yoktur.</p></details>
 <details><summary>Ünlemle yazdığım komut neden çalışmıyor?</summary><p>Kurucu metin komutlarını açmalı ve bu kanala izin vermeli. Ön ekler sunucuya göre değişebilir. Geçerli kısayolları <code>/yardım</code> içindeki komut ayrıntılarında bulabilirsin.</p></details>
 <details><summary>Otomasyonlar nasıl çalışır?</summary><p>Kurucu hesap yaşı, ses odasındaki kişi sayısı, yanıtsız destek talepleri, toplu silme ve yasaklama için eşikler belirler. Kuralı etkinleştirmeden önce örnek bir değerle sonucunu görebilir.</p></details>
 <details><summary>İsim rengimi nasıl değiştiririm?</summary><p>Başvuruda renk seçebilirsin. Üyeliğin onaylandıktan sonra <code>/renk</code> ile paletten seçim yap veya varsayılana dön.</p></details>
 <details><summary>Giriş yapmak zorunda mıyım?</summary><p>Komutlar Discord’da çalışır. Web girişi sunucu sahibinin yönetim paneli içindir. Discord’dan yalnızca hesap kimliğini doğrulama izni isteriz.</p></details>
 <details><summary>Kendi sunucumda kullanabilir miyim?</summary><p>Bu kurulum Ottoman Herdaim’e özel. Açık kaynak kodunu <a href="https://github.com/merd0id/hasan-basri-bot">GitHub’dan</a> alıp kendi botunu kurabilirsin.</p></details>
-<details><summary>Oturum bilgilerim nasıl kullanılıyor?</summary><p>Discord kimliğin sunucu sahipliğiyle karşılaştırılır. Oturum işlem yapılmazsa 15 dakikada, her durumda 8 saatte kapanır. Giriş için gerekli çerezler dışında takip çerezi kullanılmaz.</p></details></div>
-<div id="belgeler"><h2>Belgeler</h2><ul class="docs">
+<details><summary>Oturum bilgilerim nasıl kullanılıyor?</summary><p>Discord kimliğin sunucu sahipliğiyle karşılaştırılır. Oturum işlem yapılmazsa 15 dakikada, her durumda 8 saatte kapanır. Giriş için gerekli çerezler dışında takip çerezi kullanılmaz.</p></details>
+<!--/faq--></div>
+<div id="belgeler"><h2 data-t="docs">Belgeler</h2><ul class="docs">
 <li><a href="https://github.com/merd0id/hasan-basri-bot/blob/main/docs/Hasan-Basri-Kullanim-Kilavuzu.md"><b>Kullanım kılavuzu</b>Komutlar ve örnekler</a></li>
 <li><a href="https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/Hasan-Basri-Kullanim-Kilavuzu.pdf"><b>PDF kılavuz</b>Çevrimdışı okumak için</a></li>
 <li><a href="https://github.com/merd0id/hasan-basri-bot/blob/main/docs/kurulum.md"><b>Kurulum</b>Kendi botunu çalıştır</a></li>
@@ -142,6 +145,6 @@
 </ul></div>
 </div></section>
 </main>
-<footer><div class="wrap"><span>Hasan Basri v12.6.0</span><a href="https://github.com/merd0id/hasan-basri-bot">GitHub’da kaynak kodu</a><a href="https://github.com/merd0id">merd0id</a></div></footer>
+<footer><div class="wrap"><span><b data-t="footer">Hasan Basri</b> v12.7.0</span><a href="https://github.com/merd0id/hasan-basri-bot">GitHub’da kaynak kodu</a><a href="https://github.com/merd0id">merd0id</a></div></footer>
 <dialog id="viewer" aria-label="Ekran görüntüsü"><button type="button" class="button small" id="viewerClose">Kapat</button><img id="viewerImage" alt=""></dialog>
 </body></html>

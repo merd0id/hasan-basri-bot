@@ -37,7 +37,7 @@
 .mock:empty::before{content:"Önizleme hazırlanıyor…";color:var(--hint);font-size:14px}
 form>.mock{margin-top:14px;grid-column:1/-1}
 .mockTo{color:var(--hint);font-weight:600}
-.mockProblem{margin:0;padding:10px 12px;border-radius:10px;background:#45351a;color:#ffd591;font-size:14px}
+.mockProblem{margin:0;padding:10px 12px;border-radius:10px;background:light-dark(#f3e8d7,#45351a);color:light-dark(#493204,#ffd591);font-size:14px}
 .mockNote{margin:0;color:var(--hint);font-size:14px}
 .dcMessage{display:flex;gap:14px;padding:14px;border-radius:10px;background:#313338;color:#dbdee1;font-size:15px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .dcBody{flex:1;min-width:0;display:grid;gap:6px;justify-items:start}
