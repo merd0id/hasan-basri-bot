@@ -87,9 +87,9 @@ const guide = [
   [
     "ismim",
     "İlk adımlar",
-    "Kendi takma adını değiştir veya sıfırla. 24 saatte bir kullanılabilir.",
+    "Kendi takma adını değiştir veya sıfırla. İsim Değiştirme rolü gerekir.",
     "",
-    "İsim Değiştirme rolü gerekir. Sıfırlamak için boş gönder. İki işlem de aynı 24 saatlik sınırı kullanır.",
+    "İsim Değiştirme rolü gerekir. Sıfırlamak için boş gönder. Bekleme süresi yoktur.",
     []
   ],
   [
@@ -555,9 +555,9 @@ const guide = [
   [
     "ismimkur",
     "Sunucu ayarları",
-    "İzinleri boş İsim Değiştirme rolünü oluştur. Rolü üyelere elle ver.",
+    "İsim Değiştirme rolünü oluştur veya mevcut rolü kullan. Rolü üyelere elle ver.",
     "sembol:★",
-    "Kurucu izinleri boş rolü oluşturur ve seçtiği üyelere elle verir.",
+    "Aynı adlı rol varsa onu kullanır, yoksa izinleri boş bir rol oluşturur. Kurucu rolü seçtiği üyelere elle verir.",
     [
       [
         "✏️ sembol • İsteğe bağlı",

@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.8.4
+
+- **Kendi adını değiştir** · `/ismim` komutunda 24 saat bekleme kalktı. İsim Değiştirme rolü olan üye adını istediği zaman değiştirir veya sıfırlar.
+- **Elle açılan rol** · Bot, adı *İsim Değiştirme* olan mevcut rolü de tanır. `/ismimkur` aynı adlı rol varsa yenisini istemez, onu kullanır.
+
 ## 12.8.3
 
 - **Sitede yazı tura** · Safari’de para artık sonuçta yazan yüzde durur. Önceden dönüş bitince hep yazıya dönüyordu. Rulet ve çark da doğru yerde kalır.
