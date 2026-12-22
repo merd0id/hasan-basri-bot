@@ -36,7 +36,7 @@ DEFAULTS = {
     "leave": "Görüşmek üzere, {isim}! 👋",
     "dm": "{isim}, {sunucu} sunucusuna hoş geldin! Başlamak için {kayıt} kanalını aç.",
     "approval": "{üye}, {sunucu} sunucusuna hoş geldin! Üye kanalları artık sana açık.",
-    "intro": "**{sunucu} topluluğuna hoş geldin!**\n📖 {kurallar} kanalını oku.\n📝 {kayıt} üzerinden başvur.\n🧭 Komutlar için /yardım yaz.",
+    "intro": "**{sunucu} topluluğuna hoş geldin!**\n📖 {kurallar} kanalını oku.\n📝 {kayıt} üzerinden başvur.\n❓ Komutlar için /yardım yaz.",
 }
 TITLES = {
     "join": "Hoş geldin, {isim}",
@@ -262,7 +262,7 @@ def graphic(item, title, subtitle, avatar, background):
 async def payload(store, g, user, kind, item, inviter=None):
     body = expand(store, g, user, item["body"], kind, inviter_id=inviter)
     if kind == "approval":
-        body += "\n\n🧭 Komutlar için **/yardım**, isim rengin için **/renk** kullan."
+        body += "\n\n❓ Komutlar için **/yardım**, isim rengin için **/renk** kullan."
     title = expand(store, g, user, item["title"], kind, True, inviter)
     if kind == "approval":
         title = "✅ Başvurun onaylandı"

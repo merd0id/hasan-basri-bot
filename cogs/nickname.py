@@ -73,7 +73,7 @@ def check(i):
     key = f"nickname_until:{i.user.id}"
     until = int(store.get(i.guild_id, key, 0))
     if until > time.time():
-        raise Denied(f"Tekrar değiştirebileceğin zaman <t:{until}:R>.")
+        raise Denied(f"Tekrar değiştirebileceğin zaman <t:{until}:f> (<t:{until}:R>).")
     return key
 
 

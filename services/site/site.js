@@ -46,9 +46,9 @@ const guide = [
   [
     "sunucubilgi",
     "İlk adımlar",
-    "Üye ve kanal sayısını gösterir.",
+    "Üye, kanal ve rol sayısını, sunucunun kuruluş tarihini gösterir.",
     "",
-    "Aktif üye sayacındaki toplam, botları da içerir.",
+    "Üye sayısı botları da içerir.",
     []
   ],
   [
@@ -653,7 +653,7 @@ const guide = [
     "Uyarı ve kısıtlama",
     "Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.",
     "üye:@Deniz sebep:Tekrarlanan reklam",
-    "Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et.",
+    "Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
     [
       [
         "👤 üye • Zorunlu",
@@ -919,7 +919,7 @@ const guide = [
   [
     "cezalar",
     "Moderasyon kayıtları",
-    "Bot kayıtlarına göre devam eden son 20 cezayı gösterir.",
+    "Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar.",
     "",
     "Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
     [
@@ -1067,7 +1067,7 @@ const guide = [
     "Koruma ve acil durum",
     "Bir yetkilinin 60 saniyedeki aynı tür işlem sayısı için uyarı sınırı belirler.",
     "tür:kanal limit:3",
-    "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır.",
+    "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır. /korumaayar yetki_al açıksa kanal, rol, atma ve yasaklama için sınır yine 3 olur.",
     [
       [
         "📋 tür • Zorunlu",
@@ -1084,7 +1084,7 @@ const guide = [
   [
     "korumaayar",
     "Koruma ve acil durum",
-    "Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.",
+    "Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.",
     "etiket:5 hız:6 tekrar:3 acil:False",
     "yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
     [
@@ -1159,7 +1159,7 @@ const guide = [
   [
     "kart",
     "Seviye ve kart",
-    "Seviye kartının renk temasını seçer.",
+    "Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.",
     "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
     "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
     [
@@ -1340,7 +1340,7 @@ const guide = [
   [
     "seviyeödül",
     "Puan ve ödül ayarları",
-    "Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır.",
+    "Seviye, mesaj, ses, boost veya sezon için kozmetik rol tanımlar. 0 kaldırır.",
     "rol:@Deneyimli ölçüt:seviye eşik:10",
     "Sezon için geçen ayın sırasını (1–3), boost için 1 seç. Kaldırmak için 0 gir.",
     [
@@ -1596,7 +1596,7 @@ const guide = [
     "Üye sayacı",
     "Otomatik adlandırılacak ses kanalını seç. Kaldır ile güncellemeyi durdur.",
     "kanal:Aktif Üye tür:aktif-toplam",
-    "Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.",
+    "Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 görünür. Sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.",
     [
       [
         "#️⃣ kanal • Zorunlu",
@@ -1977,9 +1977,9 @@ const guide = [
   [
     "görev",
     "Basri Coin",
-    "Günün üç görevini, sandığını ve ödüllerini gösterir.",
+    "Günün üç görevini, haftalık sandığı ve rozetlerini gösterir.",
     "",
-    "Her gün mesaj, ses, ekip, etkinlik ve oyun görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.",
+    "Her gün mesaj, ses, ekip, etkinlik ve Basri Coin görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.",
     []
   ],
   [
@@ -1995,7 +1995,7 @@ const guide = [
     "Basri Coin",
     "Her 24 saatte bir 50 Basri Coin al.",
     "",
-    "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz.",
+    "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi saat, dakika ve saniye olarak görmek için /günlük yaz.",
     []
   ],
   [
@@ -2003,7 +2003,7 @@ const guide = [
     "Basri Coin",
     "Saatte bir 15 Basri Coin kazan.",
     "",
-    "Günlük ödülden ayrı olarak kullanabilirsin.",
+    "Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.",
     []
   ],
   [
@@ -2028,9 +2028,9 @@ const guide = [
   [
     "zenginler",
     "Basri Coin",
-    "Sunucunun en yüksek on bakiyesini gösterir.",
+    "En zengin on üyeyi veya haftanın ve ayın en çok kazananlarını gösterir.",
     "",
-    "Kendi bakiyen için /bakiye kullan.",
+    "Toplam varlık bankayı da içerir. dönem ile son 7 veya 30 günün brüt kazancını gör. Kendi bakiyen için /bakiye kullan.",
     [
       [
         "📋 dönem • İsteğe bağlı",
@@ -2042,7 +2042,7 @@ const guide = [
   [
     "market",
     "Tema mağazası",
-    "Kart temalarını, unvanları ve günün indirimini gösterir.",
+    "Kart temalarını, unvanları, sunucuya özel ürünleri ve günün indirimini gösterir.",
     "",
     "Hazır temaların yanında sunucuya özel roller, renkler ve unvanlar bulunur. Menüden seçip al. Kurucu ürünleri web panelindeki Sunucu sistemleri sayfasından ekler.",
     []
@@ -2069,7 +2069,7 @@ const guide = [
   [
     "envanter",
     "Tema mağazası",
-    "Sahip olduğun temaları ve son on bakiye işlemini görüntüler.",
+    "Temalarını ve unvanlarını, son on bakiye işlemini görüntüler.",
     "",
     "Tema ve sandık unvanını menüden seç. Son on hareketini incele.",
     []

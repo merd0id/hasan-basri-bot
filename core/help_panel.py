@@ -7,7 +7,7 @@ import discord
 from core.errors import error
 from core.help_content import GUIDE, TOPICS
 from core.permissions import access, policy_allows
-from core.presentation import CATEGORY, GROUPS, ICONS, heading, website_button
+from core.presentation import CATEGORY, GROUPS, ICONS, TOPIC_ICONS, heading, website_button
 from core.screens import ERROR, personal, screen_modal
 from database.store import Denied
 from services.registration import staff_access
@@ -187,7 +187,7 @@ class HelpView(discord.ui.View):
             discord.SelectOption(
                 label=t,
                 description=" · ".join("/" + n for n in ns)[:100],
-                emoji=ICONS[ns[0]],
+                emoji=TOPIC_ICONS.get(t, ICONS[ns[0]]),
                 default=t == self.topic,
             )
             for t, ns in self.topics.items()
@@ -206,7 +206,7 @@ class HelpView(discord.ui.View):
         if not name:
             lines = [f"{ICONS[n]}  **`/{n}`**\n{summary(tree.get_command(n))}" for n in entries]
             embed = discord.Embed(
-                title=f"{ICONS[entries[0]]}  {self.topic}",
+                title=f"{TOPIC_ICONS.get(self.topic, ICONS[entries[0]])}  {self.topic}",
                 description="Örnekler için bir komut seç veya **Ara** ile bul.\n\n"
                 + "\n\n".join(lines),
                 color=color,
@@ -292,11 +292,11 @@ class HelpView(discord.ui.View):
             return await self.show(i, self.topic, pages[index])
         await self.show(i, pages[index])
 
-    @discord.ui.button(label="Önceki", emoji="⬅️", row=2)
+    @discord.ui.button(label="Önceki", emoji="◀️", row=2)
     async def previous(self, i, button):
         await self.move(i, -1)
 
-    @discord.ui.button(label="Sonraki", emoji="➡️", row=2)
+    @discord.ui.button(label="Sonraki", emoji="▶️", row=2)
     async def forward(self, i, button):
         await self.move(i, 1)
 

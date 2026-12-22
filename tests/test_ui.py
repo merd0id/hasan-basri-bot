@@ -784,3 +784,19 @@ def test_theme_navigation(context):
             assert any(f.name == "🛡️ Denetim" for f in card.fields) == (kind is None)
 
     asyncio.run(exercise())
+
+
+def test_icons():
+    """Aynı simge iki komutta kullanılmaz. Koyu temada görünmeyen simge hiç kullanılmaz."""
+    from pathlib import Path
+
+    from core.presentation import TOPIC_ICONS
+
+    assert len(set(ICONS.values())) == len(ICONS)
+    assert set(TOPIC_ICONS) <= set(TOPICS)
+    assert ICONS["yardım"] == "❓"
+    for folder in ("cogs", "core", "services"):
+        for path in Path(folder).glob("*.py"):
+            for number, line in enumerate(path.read_text(encoding="utf8").splitlines(), 1):
+                if "emoji=" in line:
+                    assert not set(line) & set("✖✔➕➖➗〰➰"), f"{path}:{number}"

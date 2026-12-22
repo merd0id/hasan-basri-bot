@@ -57,7 +57,8 @@ class Screen:
         for item in view.children:
             if item.is_dispatchable():
                 item.callback = self.guard(item.callback)
-        button = discord.ui.Button(label="Kapat", emoji="✖️", style=discord.ButtonStyle.secondary)
+        # ✖️ koyu temada görünmez. ❌ iki temada da kırmızıdır.
+        button = discord.ui.Button(label="Kapat", emoji="❌", style=discord.ButtonStyle.secondary)
         button.callback = self.dismiss
         view.add_item(button)
 

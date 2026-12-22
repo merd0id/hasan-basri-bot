@@ -151,7 +151,7 @@ class Controls(commands.Cog):
 
     @ac.command(
         name="korumaayar",
-        description="Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.",
+        description="Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.",
     )
     @ac.describe(
         etiket="Toplu etiket sınırı",
@@ -171,7 +171,7 @@ class Controls(commands.Cog):
         muaf: discord.Role | None = None,
         yetki_al: bool | None = None,
     ):
-        """Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar."""
+        """Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar."""
         access(i, True)
         s = module(i, "guard")
         if yetki_al is not None and (etiket, hız, tekrar, acil, muaf) == (5, 6, 3, False, None):

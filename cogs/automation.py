@@ -433,7 +433,10 @@ class Automation(commands.Cog):
             f"{kanal.mention} • {tür} • Güncelleme aralığı {5 if tür == 'aktif-toplam' else 10} dakika.",
         )
 
-    @ac.command(name="kart", description="Seviye kartının renk temasını seçer.")
+    @ac.command(
+        name="kart",
+        description="Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.",
+    )
     @ac.describe(
         unvan="Envanterindeki unvanı gir. Otomatiğe dönmek için - kullan.",
         hareketli="Profilde hareketli ışık efektini aç veya kapat",
@@ -454,7 +457,7 @@ class Automation(commands.Cog):
         sıra: str | None = None,
         çerçeve: Literal["yok", "altın", "buz", "neon"] | None = None,
     ):
-        """Seviye kartının renk temasını seçer."""
+        """Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer."""
         colors = {}
         for key, value in (("xp", xp), ("bar", çubuk), ("rank", sıra)):
             if value is not None:
@@ -499,7 +502,7 @@ class Automation(commands.Cog):
 
     @ac.command(
         name="seviyeödül",
-        description="Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır.",
+        description="Seviye, mesaj, ses, boost veya sezon için kozmetik rol tanımlar. 0 kaldırır.",
     )
     @ac.describe(
         rol="İlgili sunucu rolü",
@@ -513,7 +516,7 @@ class Automation(commands.Cog):
         ölçüt: Literal["seviye", "mesaj", "dakika", "boost", "sezon"],
         eşik: ac.Range[int, 0, 1000000],
     ):
-        """Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır."""
+        """Seviye, mesaj, ses, boost veya sezon için kozmetik rol tanımlar. 0 kaldırır."""
         g, _, _ = access(i, True)
         if eşik:
             validate(self.s, g, rol)

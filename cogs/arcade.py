@@ -1,6 +1,7 @@
 """Oyun düğmeleri, sonuç animasyonları ve Basri Coin komutları."""
 
 import asyncio
+import time
 from contextlib import closing
 from typing import Literal
 
@@ -12,8 +13,8 @@ from cogs.bank import BankView
 from cogs.hub import View, enabled, module
 from core.permissions import policy_allows
 from core.presentation import command_card
-from core.screens import ERROR, INFO, personal
-from core.ui import confirm, reply
+from core.screens import INFO, personal
+from core.ui import confirm, countdown, remaining, reply
 from database.community import funds, gift, prices
 from database.logbook import fold
 from database.modules import DailyCooldown, balance, daily_deadline, transfer
@@ -142,7 +143,7 @@ class Arcade(commands.Cog):
         card.add_field(
             name="Günlük ödül · 50 Basri Coin",
             value=(
-                f"<t:{deadline}:R> · <t:{deadline}:f> itibarıyla **/günlük** yaz."
+                f"⏳ {remaining(deadline - time.time(), False)} kaldı\n<t:{deadline}:f> itibarıyla **/günlük** yaz."
                 if deadline
                 else "Ödülün hazır! Almak için **/günlük** yaz."
             ),
@@ -176,22 +177,24 @@ class Arcade(commands.Cog):
         try:
             coins, *_ = balance(module(i, "games").db, i.guild_id, i.user.id, True)
         except DailyCooldown as wait:
-            return await reply(
+            return await countdown(
                 i,
                 "Günlük ödülünü zaten aldın",
-                f"**Sonraki 50 Basri Coin**  •  <t:{wait.available_at}:R>\n"
-                f"<t:{wait.available_at}:f> itibarıyla yeniden **/günlük** yazabilirsin.",
-                seconds=ERROR,
+                "Sonraki 50 Basri Coin",
+                wait.available_at,
+                "günlük",
             )
         streak, _ = series(i.client.store.db, i.guild_id, i.user.id)
         bonus = " + 50 seri bonusu" if streak % 7 == 0 else ""
-        await reply(
+        await countdown(
             i,
             {
                 "Samimi": "Günlük ödülün hazır",
                 "Eğlenceli": "Bugünkü harçlığın benden, evladım!",
             }.get(i.client.store.get(i.guild_id, "tone"), "Günlük ödül"),
-            f"+50 Basri Coin{bonus} • Bakiye {coins} Basri Coin\nSeri • {streak} gün · Her 7. ödülde bonus",
+            f"+50 Basri Coin{bonus} • Bakiye {coins} Basri Coin\nSeri • {streak} gün · Her 7. ödülde bonus\n\nSonraki ödül",
+            daily_deadline(i.client.store.db, i.guild_id, i.user.id),
+            "günlük",
         )
 
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")
@@ -203,10 +206,13 @@ class Arcade(commands.Cog):
         transfer(module(i, "games").db, i.guild_id, i.user.id, üye.id, miktar)
         await reply(i, "Transfer", f"{üye.mention} • {miktar} Basri Coin")
 
-    @ac.command(name="zenginler", description="Sunucunun en yüksek on bakiyesini gösterir.")
+    @ac.command(
+        name="zenginler",
+        description="En zengin on üyeyi veya haftanın ve ayın en çok kazananlarını gösterir.",
+    )
     @ac.describe(dönem="Toplam varlık veya son 7 ve 30 günün brüt kazancı")
     async def top(self, i, dönem: Literal["toplam", "hafta", "ay"] = "toplam"):
-        """Sunucunun en yüksek on bakiyesini gösterir."""
+        """En zengin on üyeyi veya haftanın ve ayın en çok kazananlarını gösterir."""
         db = module(i, "games").db
         if dönem == "toplam":
             rows = db.execute(
@@ -236,6 +242,7 @@ class Arcade(commands.Cog):
         """Saatte bir 15 Basri Coin kazan."""
         store = module(i, "games")
         key = f"work:{i.user.id}"
+        ready = None
         with store.db:
             if not store.db.execute(
                 """INSERT INTO preferences VALUES(?,?,unixepoch())
@@ -243,12 +250,18 @@ class Arcade(commands.Cog):
               WHERE CAST(value AS INTEGER)<=unixepoch()-3600""",
                 (i.guild_id, key),
             ).rowcount:
-                raise Denied("Saatte bir çalışabilirsin.")
-            credit(store.db, i.guild_id, i.user.id, 15, "Çalışma")
+                ready = int(store.get(i.guild_id, key)) + 3600
+            else:
+                credit(store.db, i.guild_id, i.user.id, 15, "Çalışma")
+        if ready:
+            return await countdown(
+                i, "Saatte bir çalışabilirsin", "Sonraki 15 Basri Coin", ready, "çalış"
+            )
         await reply(i, "Çalışma tamamlandı", "+15 Basri Coin")
 
     @ac.command(
-        name="market", description="Kart temalarını, unvanları ve günün indirimini gösterir."
+        name="market",
+        description="Kart temalarını, unvanları, sunucuya özel ürünleri ve günün indirimini gösterir.",
     )
     async def shop(self, i):
         """Kart temalarını ve fiyatlarını gösterir."""
@@ -302,10 +315,10 @@ class Arcade(commands.Cog):
         return [ac.Choice(name=n, value=n) for n in names if fold(current.strip()) in fold(n)][:25]
 
     @ac.command(
-        name="envanter", description="Sahip olduğun temaları ve son on bakiye işlemini görüntüler."
+        name="envanter", description="Temalarını ve unvanlarını, son on bakiye işlemini görüntüler."
     )
     async def inventory(self, i):
-        """Sahip olduğun temaları ve son on bakiye işlemini görüntüler."""
+        """Temalarını ve unvanlarını, son on bakiye işlemini görüntüler."""
         db = module(i, "games").db
         args = (i.guild_id, i.user.id)
         items = ", ".join(
@@ -335,9 +348,11 @@ class Arcade(commands.Cog):
             seconds=INFO,
         )
 
-    @ac.command(name="görev", description="Günün üç görevini, sandığını ve ödüllerini gösterir.")
+    @ac.command(
+        name="görev", description="Günün üç görevini, haftalık sandığı ve rozetlerini gösterir."
+    )
     async def quest(self, i):
-        """Günün üç görevini, sandığını ve ödüllerini gösterir."""
+        """Günün üç görevini, haftalık sandığı ve rozetlerini gösterir."""
         store = module(i, "games")
         db, gid, uid = store.db, i.guild_id, i.user.id
         rows, paid = quests.settle(db, gid, uid, ranked=enabled(store, gid, "rank"))

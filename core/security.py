@@ -85,7 +85,7 @@ def permissions_card(client: discord.Client, guild: discord.Guild) -> discord.Em
     for label, names in groups.items():
         card.add_field(
             name=label,
-            value="\n".join(("✅ " if getattr(perms, n) else "➖ ") + n for n in names),
+            value="\n".join(("✅ " if getattr(perms, n) else "❌ ") + n for n in names),
             inline=False,
         )
     card.set_footer(
