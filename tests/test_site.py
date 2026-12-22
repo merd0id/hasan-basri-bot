@@ -74,6 +74,31 @@ def test_rules_match_bot():
     assert result["hands"] == expected
 
 
+MOVE = """
+const source = require("fs").readFileSync(process.argv[1], "utf8");
+const body = source.match(/async function move\\([\\s\\S]*?\\n  }/)[0];
+const move = new Function("still", body + "; return move;")({matches: false});
+const node = {style: {transform: ""}, animate: () => ({
+  finished: Promise.resolve(), finish() {}, cancel() {}, commitStyles() {},
+})};
+move(node, [{transform: "rotateX(0deg)"}, {transform: "rotateX(1980deg)"}], {duration: 1})
+  .then(() => console.log(node.style.transform));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js kurulu değil")
+def test_animation_keeps_last_frame_without_commit_styles():
+    """Safari commitStyles sonucunu uygulamaz. Son kare yine de kalmalı."""
+    result = subprocess.run(
+        ["node", "-e", MOVE, str(SITE / "gallery/games.js")],
+        capture_output=True,
+        text=True,
+        encoding="utf8",
+        check=True,
+    )
+    assert result.stdout.strip() == "rotateX(1980deg)"
+
+
 def test_page_files_and_version():
     html = (SITE / "index.html").read_text(encoding="utf8")
     script = (SITE / "site.js").read_text(encoding="utf8")

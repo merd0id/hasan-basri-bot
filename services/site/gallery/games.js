@@ -131,7 +131,9 @@ if (typeof document !== "undefined") (() => {
     const animation = node.animate(frames, {fill: "forwards", easing: "cubic-bezier(.15,.7,.2,1)", ...options, duration: still.matches ? 1 : options.duration});
     // Arka plandaki sekmede animasyon durabilir. Tur yine de sonuçlanmalı.
     await Promise.race([animation.finished, new Promise(done => setTimeout(done, (still.matches ? 1 : options.duration) + 400))]);
-    animation.finish(); animation.commitStyles?.(); animation.cancel();
+    // Son kareyi elle yaz. Safari commitStyles ile yazılan stili uygulamaz, para hep yazıya dönerdi.
+    node.style.transform = frames.at(-1).transform;
+    animation.cancel();
   }
 
   function makeCoin() {
