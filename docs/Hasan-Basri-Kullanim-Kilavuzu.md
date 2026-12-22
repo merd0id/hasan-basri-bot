@@ -825,7 +825,7 @@ Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum
 
 Alanlar · `büyükharf · emoji · bağlantı · muaf · nsfw · alanlar`
 
-Yalnız yetişkin siteleri için özel moderasyon kanalını bağla ve Kaldır seç. Genel bağlantı engelini kapalı tut. Görsel ve video taranmaz. Belirtilmeyen ayarlar korunur.
+Yalnız yetişkin ve yasadışı siteler için özel moderasyon kanalını bağla ve Kaldır seç. Genel bağlantı engelini kapalı tut. Görsel ve video taranmaz. Belirtilmeyen ayarlar korunur.
 
 #### /güvenlik
 

@@ -12,7 +12,7 @@ from core.permissions import access
 from core.presentation import heading
 from core.screens import SETTINGS, personal, screen_modal
 from database.store import Denied
-from services.content_filter import DOMAINS
+from services.content_filter import LISTED
 
 LIMITS = {
     "caps": ("Büyük harf % · 0 kapatır", 0, 100, 0),
@@ -61,8 +61,8 @@ def card(i):
     if not intent:
         adult += " · çalışmıyor"
     e.add_field(
-        name="Yetişkin siteleri  ·  " + adult,
-        value=f"Yaş kısıtlı kanallar hariç yalnızca bağlantılar. Ekler taranmaz.\n{len(DOMAINS)} hazır alan adı · Ek liste: {get('nsfw_domains', '') or 'yok'}\nKayıt: {log.mention if log else '⚠️ Özel moderasyon kanalı ayarla'}",
+        name="Yetişkin ve yasadışı siteler  ·  " + adult,
+        value=f"Yaş kısıtlı kanallar hariç. GIF ve diğer bağlantılar serbest. Ekler taranmaz.\n{LISTED} hazır alan adı + kaçak bahis ve sahte Discord/Steam kalıpları · Ek liste: {get('nsfw_domains', '') or 'yok'}\nKayıt: {log.mention if log else '⚠️ Özel moderasyon kanalı ayarla'}",
         inline=False,
     )
     e.add_field(
@@ -85,7 +85,7 @@ def card(i):
         e.add_field(
             name="Koruma modülü kapalı", value="Ek kurallar için /panel üzerinden etkinleştir."
         )
-    e.set_footer(text="Yetişkin sitesi filtresi sohbet korumasından bağımsızdır.")
+    e.set_footer(text="Site filtresi sohbet korumasından bağımsızdır.")
     return e
 
 
@@ -163,7 +163,7 @@ class Filters(discord.ui.View):
         await error(i, exc)
 
     @discord.ui.select(
-        placeholder="Yetişkin siteleri · işlem seç",
+        placeholder="Yetişkin ve yasadışı siteler · işlem seç",
         options=[
             discord.SelectOption(label=t, value=v)
             for t, v in [

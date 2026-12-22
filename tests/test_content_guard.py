@@ -60,6 +60,35 @@ def test_domains_and_threads():
     assert not cf.age_restricted(Obj(name="nsfw", nsfw=False))
 
 
+def test_adult_and_illegal_sites():
+    for s, why in {
+        "https://tr.pornhub.com/x": "Yetişkin",
+        "[tıkla](https://ornek.xxx/a)": "Yetişkin",
+        "https://www.bets10.com": "Yasadışı",
+        "https://casibom742.com/giris": "Yasadışı",
+        "https://jojobet-giris.net": "Yasadışı",
+        "https://dlscord-gift.ru/nitro": "Yasadışı",
+        "https://steamcomunity.com/trade": "Yasadışı",
+        "http://ornek.onion": "Yasadışı",
+        "https://1337x.to/a": "Yasadışı",
+    }.items():
+        assert (cf.blocked(s) or "").startswith(why), s
+    for s in [
+        "https://klipy.com/gifs/onehappyinsaan-anupamaa-111",
+        "https://tenor.com/view/a",
+        "https://media.giphy.com/a.gif",
+        "https://discord.com/channels/1/2",
+        "https://discord.gift/a",
+        "https://steamcommunity.com/id/a",
+        "https://www.nesine.com",
+        "https://www.essex.ac.uk",
+        "https://google.com/search?q=casibom.com",
+        "Güzel bir sahabet.Sonra konuşuruz",
+        "Konu bu.Sex eğitimi önemli",
+    ]:
+        assert not cf.blocked(s), s
+
+
 def test_media_ignored(setup):
     bot, m, audit = setup
     bot.store.put(3, "nsfw", "kaldır")

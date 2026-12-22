@@ -4,7 +4,7 @@ import re
 import unicodedata
 from urllib.parse import urlsplit
 
-DOMAINS = frozenset(
+ADULT = frozenset(
     [
         "pornhub.com",
         "xvideos.com",
@@ -24,27 +24,93 @@ DOMAINS = frozenset(
         "porntrex.com",
         "youjizz.com",
         "sex.com",
+        "xhamster.desi",
+        "xhamsterlive.com",
+        "beeg.com",
+        "eporner.com",
+        "hqporner.com",
+        "txxx.com",
+        "porn.com",
+        "motherless.com",
+        "thumbzilla.com",
+        "rule34video.com",
+        "gelbooru.com",
+        "nhentai.net",
+        "hanime.tv",
+        "e-hentai.org",
+        "bongacams.com",
+        "livejasmin.com",
+        "cam4.com",
+        "myfreecams.com",
+        "onlyfans.com",
+        "fansly.com",
+        "redgifs.com",
     ]
 )
+ADULT_TLDS = frozenset(["xxx", "porn", "sex", "adult"])
+PIRACY = frozenset(
+    [
+        "thepiratebay.org",
+        "1337x.to",
+        "rarbg.to",
+        "torrentgalaxy.to",
+        "fitgirl-repacks.site",
+        "steamunlocked.net",
+    ]
+)
+# Kaçak bahis siteleri sık sık numara değiştirir (ör. marka123.com). Lisanslı siteler listede yoktur.
+BETTING = re.compile(
+    r"""(?:1xbet|22bet|bets10|betboo|betebet|betist|betpark|betpas|betturkey|casibom|grandpashabet
+    |holiganbet|imajbet|jojobet|marsbahis|matbet|melbet|meritking|mobilbahis|mostbet|onwin|restbet
+    |sekabet|superbahis|tipobet|vdcasino|sahabet(?=-?\d))(?:-?(?:\d+|tr|giris|guncel|yeni))*""",
+    re.VERBOSE,
+)
+# Hesap çalmak için kullanılan Discord ve Steam taklitleri. Gerçek adlar eşleşmez.
+PHISHING = re.compile(
+    r"""(?:dlscord|d1scord|disc0rd|discorcl|discrod|dicsord)[a-z0-9-]*
+    |(?:discord|steam)-?(?:free-?)?nitro[a-z0-9-]*|free-?nitro[a-z0-9-]*
+    |stearncomm?unity|steamcomunity|steamcornmunity|steamconmunity|steamcommunlty|steamcommunitty""",
+    re.VERBOSE,
+)
+LISTED = len(ADULT | PIRACY)
 URL = re.compile(r"""https?://[^\s<>()]+|(?<![\w@.-])(?:[\w-]+\.)+[a-z]{2,63}\b""", re.IGNORECASE)
 
 
+def classify(host, linked, extra=()):
+    """Alan adının engellenme nedenini döndür."""
+    labels = host.split(".")
+    parents = {".".join(labels[n:]) for n in range(len(labels))}
+    # Noktadan sonra boşluk unutulan cümleler site sayılmasın diye uzantıyı yalnızca açık bağlantıda ara.
+    if parents & ADULT or (linked and labels[-1] in ADULT_TLDS):
+        return "Yetişkin içerik bağlantısı"
+    if (
+        parents & PIRACY
+        or (linked and labels[-1] == "onion")
+        or any(BETTING.fullmatch(x) or PHISHING.fullmatch(x) for x in labels[:-1])
+    ):
+        return "Yasadışı veya dolandırıcı site bağlantısı"
+    if parents & set(extra):
+        return "Engelli site bağlantısı"
+    return None
+
+
 def blocked(text, extra=()):
-    """Metni normalleştirip engellenen içeriği ara."""
+    """Metni normalleştirip ilk engelli bağlantının nedenini döndür."""
     text = "".join(
         c for c in unicodedata.normalize("NFKC", text) if unicodedata.category(c) != "Cf"
     )
     for token in URL.findall(text):
+        linked = "://" in token
         try:
-            host = urlsplit(token if "://" in token else "//" + token).hostname
+            host = urlsplit(token if linked else "//" + token).hostname
             if not host:
                 continue
             host = host.rstrip(".").encode("idna").decode("ascii").lower()
         except (ValueError, UnicodeError):
             continue
-        if any(host == d or host.endswith("." + d) for d in (*DOMAINS, *extra) if d):
-            return True
-    return False
+        if why := classify(host, linked, extra):
+            return why
+    return None
 
 
 def age_restricted(channel):
@@ -55,9 +121,9 @@ def age_restricted(channel):
 
 
 def inspect_message(message, extra=()):
-    if blocked(message.content, extra):
-        return "Yetişkin içerik bağlantısı"
-    if any(
-        blocked(snapshot.content, extra) for snapshot in getattr(message, "message_snapshots", ())
-    ):
-        return "İletilmiş yetişkin içerik bağlantısı"
+    if why := blocked(message.content, extra):
+        return why
+    for snapshot in getattr(message, "message_snapshots", ()):
+        if why := blocked(snapshot.content, extra):
+            return "İletilmiş mesaj · " + why
+    return None

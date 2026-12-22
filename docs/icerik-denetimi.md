@@ -4,7 +4,11 @@
 
 ## /filtre paneli
 
-Parametre vermeden açmak ayarları korur. Üst menüden yetişkin sitelerini kapatabilir, izleyebilir veya kaldırabilirsin. Ek siteler düğmesiyle boşlukla ayrılmış alan adlarını düzenle. Sohbet, davet, tekrar, etiket ve hız korumasını yönetir. Eşikleri düzenle düğmesiyle sınırları ayarla. Genel link engeli normal siteleri de etkiler. Yalnızca yetişkin sitelerini engellemek için genel link engelini kapalı tut.
+Parametre vermeden açmak ayarları korur. Üst menüden yetişkin ve yasadışı site denetimini kapatabilir, izlemeye veya kaldırmaya alabilirsin. Ek siteler düğmesiyle boşlukla ayrılmış alan adlarını düzenle. Sohbet, davet, tekrar, etiket ve hız korumasını yönetir. Eşikleri düzenle düğmesiyle sınırları ayarla. Genel link engeli normal siteleri de etkiler. Yalnızca yetişkin ve yasadışı siteleri engellemek için genel link engelini kapalı tut.
+
+### GIF ve normal bağlantılar engelleniyorsa
+
+Discord’un **Sunucu Ayarları → AutoMod** bölümünde `http*` gibi tüm bağlantıları yakalayan elle eklenmiş bir kural varsa kapat. Bu kural mesajı bota ulaşmadan engeller ve ayarlandıysa üyeyi susturur. Bot başka hesapların kurallarını değiştirmez. Ardından `/filtre nsfw:kaldır` kullan. Site denetimi kendiliğinden susturma uygulamaz.
 
 ## Kurucu için ilk kurulum
 
@@ -25,6 +29,6 @@ Parametre vermeden açmak ayarları korur. Üst menüden yetişkin sitelerini ka
 
 ## Kapsam ve sınırlar
 
-Yeni, düzenlenen veya iletilen mesaj metnindeki alan adları ve alt alanları listeyle karşılaştırılır. Discord’da yaş kısıtlı kanallar ve bunların başlıkları hariçtir. Bağlantılar açılmaz. Kısaltılmış bağlantıların hedefleri ve listede bulunmayan siteler tespit edilemez. Görseller, videolar ve diğer dosyalar indirilmez veya taranmaz.
+Yeni, düzenlenen veya iletilen mesaj metnindeki alan adları ve alt alanları yetişkin siteleri, bilinen korsan siteler, kaçak bahis markaları ve sahte Discord/Steam adresleriyle karşılaştırılır. Bahis markalarının numaralı adresleri de yakalanır. `.xxx`, `.porn`, `.sex`, `.adult` ve `.onion` bağlantıları engellenir. Discord’da yaş kısıtlı kanallar ve bunların başlıkları hariçtir. Bağlantılar açılmaz. Kısaltılmış bağlantıların hedefleri ve listede bulunmayan siteler tespit edilemez. Görseller, videolar ve diğer dosyalar indirilmez veya taranmaz.
 
 Filtre görseli veya mesaj gövdesini veritabanına yazmaz. Vaka numarası, kullanıcı, kanal, mesaj, DM ve inceleyen kimlikleri, zaman, neden ve karar kaydı saklanır. Sicilde otomatik silme süresi yoktur. Kayıt kanallarının erişimini sınırla.
