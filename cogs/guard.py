@@ -453,9 +453,18 @@ class Guard(commands.Cog):
             ):
                 return
             cached = log_cache.restore(self.bot, guild, payload)
-            moderator = await delete_match.match(
-                self.bot, guild.id, payload.channel_id, message_author(cached)
+            author = message_author(cached)
+            entry = await delete_match.match(
+                self.bot,
+                guild.id,
+                payload.channel_id,
+                author or getattr(cached, "webhook_id", None),
             )
+            user = getattr(cached, "author", None)
+            if entry and cached is None:
+                # Mesaj önbellekte yoksa yazar yalnızca denetim kaydından öğrenilir.
+                user = entry.target
+                author = getattr(user, "id", None)
             media, extras = [], []
             if excerpts(self.bot, guild, cached):
                 media, extras = await self.previews.deleted(guild, payload, cached)
@@ -471,10 +480,8 @@ class Guard(commands.Cog):
                 title="Mesaj silindi",
                 media=media,
                 original_id=payload.message_id,
-                subject_id=message_author(cached),
-                thumbnail=getattr(
-                    getattr(getattr(cached, "author", None), "display_avatar", None), "url", None
-                ),
+                subject_id=author,
+                thumbnail=getattr(getattr(user, "display_avatar", None), "url", None),
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
                 source_id=payload.channel_id,
                 color=0xF97362,
@@ -483,9 +490,9 @@ class Guard(commands.Cog):
                     self.bot,
                     guild,
                     payload,
-                    message_author(cached),
+                    author,
                     cached=cached,
-                    moderator=moderator,
+                    moderator=entry.user_id if entry else None,
                 )
                 + tuple(extras),
             )

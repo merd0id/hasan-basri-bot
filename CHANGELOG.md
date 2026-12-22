@@ -6,6 +6,7 @@
 - **Simgeler** · `/yardım` kırmızı soru işareti, **Kapat** kırmızı çarpı kullanır. Her komutun kendine ait, konusuna uygun bir simgesi var. Koyu temada görünmeyen simgeler değişti.
 - **Açıklamalar** · 100 komutun açıklaması denetlendi. Aktif üye sayacı örneği düzeltildi, eksik kalan seçenekler eklendi.
 - `/doğumgünü` bugünü Türkiye saatine göre hesaplar.
+- **Mesaj logu** · Bir yetkili önbellekte olmayan eski bir mesajı sildiğinde iki kart yerine tek kart gelir. Yazar ve silen yetkili bu kartta görünür.
 
 ## 12.0.0
 
