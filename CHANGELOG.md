@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.0.3
+
+- **Karşılama ve veda kanalları** · `/karşılama` ve web panelindeki **Kanal izinlerini ayarla** düğmesi karşılama kanalını herkese, veda kanalını yalnızca Üye rolüne ve yetkililere açar. Yazma izinleri ve diğer rollerin erişimi korunur.
+- **Üye kartları** · Katılma, ayrılma, takma ad ve kayıt kartları mesaj kartlarıyla aynı düzene geçti. Üyenin adı ve resmi başlıkta, bilgiler simgeli üç sütunda durur. Yeni hesaplar üstte uyarıyla, yasaklamalar kırmızıyla görünür.
+
 ## 12.0.2
 
 - **Mesaj kartları** · Silinen ve düzenlenen mesaj kartlarında yazar, kanal, zaman ve kimlik bilgileri üç sütunda yan yana durur.

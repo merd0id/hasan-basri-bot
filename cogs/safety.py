@@ -13,14 +13,14 @@ from discord.ext import commands
 from cogs.filter_panel import domains, update
 from cogs.hub import enabled, module
 from core.audit import audit_event, destination, profile
-from core.audit_details import clean, details
+from core.audit_details import details
 from core.permissions import access
 from core.screens import INFO, personal
 from core.ui import reply
 from database.store import Denied
 from services import containment, delete_match
 from services.arrival_cards import post_arrival
-from services.member_log import exit_reason, member_report
+from services.member_log import exit_reason, member_report, nick_report
 
 
 def attribution(before, after):
@@ -330,11 +330,25 @@ class Safety(commands.Cog):
                         if getattr(entry.after, "timed_out_until", None)
                         else "İletişim kısıtlaması kaldırıldı"
                     )
+                if nick and not timeout and tid:
+                    await audit_event(
+                        self.bot,
+                        g,
+                        kind="member",
+                        **nick_report(
+                            g.get_member(tid) or target,
+                            getattr(entry.before, "nick", None),
+                            getattr(entry.after, "nick", None),
+                            entry.user_id,
+                            entry.reason,
+                        ),
+                    )
+                    return
                 await audit_event(
                     self.bot,
                     g,
                     "",
-                    "member" if nick and not timeout else "moderation",
+                    "moderation",
                     actor_id=entry.user_id,
                     title=title,
                     subject_id=tid,
@@ -542,14 +556,8 @@ class Safety(commands.Cog):
             await audit_event(
                 self.bot,
                 after.guild,
-                profile(after.id),
-                "member",
-                title="Takma ad değişti",
-                thumbnail=getattr(getattr(after, "display_avatar", None), "url", None),
-                fields=(
-                    ("Önce", clean(before.nick or before.name)),
-                    ("Sonra", clean(after.nick or after.name)),
-                ),
+                kind="member",
+                **nick_report(after, before.nick, after.nick),
             )
 
     def active(self, g):
@@ -715,7 +723,7 @@ class Safety(commands.Cog):
                 source,
                 "invite",
                 title="Katılım analizi",
-                thumbnail=report.get("thumbnail"),
+                thumbnail=str(member.display_avatar.url),
                 fields=(
                     ("Katılan", profile(member.id)),
                     ("Olası davet eden", profile(uid)),

@@ -11,6 +11,7 @@ from io import BytesIO
 import discord
 from PIL import Image, ImageDraw, ImageOps
 
+from core.audit import ROUTES
 from database.store import Denied
 from services.cards import font
 from services.publishing import destinations
@@ -353,6 +354,84 @@ async def publish(bot, g):
                 pass
         msg = await ch.send(**data)
         bot.store.put(g.id, key, msg.id)
+
+
+def audience(bot, g, kind, channel):
+    """Karşılamayı herkese, vedayı yalnızca üyelere göster. Diğer izinlere dokunma."""
+    store = bot.store
+    pair = store.roles(g.id)
+    mod, member = map(g.get_role, pair) if pair else (None, None)
+    if not member:
+        raise Denied("Önce /kurulum ile Üye rolünü seç.")
+    reserved = {store.get(g.id, "log"), store.get(g.id, "arrival_cards")}
+    reserved |= {store.get(g.id, "log:" + key) for key in ROUTES}
+    staff = visitor = None
+    if raw := store.get(g.id, "registration"):
+        public, review, results, rules, staff, visitor = raw.split(",")
+        reserved |= {public, review, results}
+        staff, visitor = g.get_role(int(staff)), g.get_role(int(visitor))
+        if kind == "leave":
+            reserved.add(rules)
+    if kind == "leave":
+        reserved.add(settings(store, g.id, "intro")["channel"])
+    if str(channel.id) in reserved:
+        raise Denied(
+            f"{channel.mention} kayıt, kurallar, tanıtım veya log için kullanılıyor. {LABELS[kind]} için ayrı bir kanal seç."
+        )
+    overwrites = channel.overwrites
+    everyone = kind == "join"
+    for target in (g.default_role, visitor, member, mod, staff, g.me):
+        if not target:
+            continue
+        rule = overwrites.setdefault(target, discord.PermissionOverwrite())
+        rule.view_channel = everyone or target not in (g.default_role, visitor)
+        if rule.view_channel:
+            rule.read_message_history = True
+        if target == g.me:
+            rule.update(send_messages=True, embed_links=True, attach_files=True)
+    return overwrites
+
+
+def visibility_plan(bot, g):
+    """Etkin karşılama ve veda kanallarını değişiklik yapmadan denetle."""
+    channels = {}
+    for kind in ("join", "leave"):
+        item = settings(bot.store, g.id, kind)
+        if not item["enabled"]:
+            continue
+        channel = g.get_channel(int(item["channel"] or 0))
+        if not channel:
+            raise Denied(f"{LABELS[kind]} kanalı bulunamadı. Mesaj ve kanal ekranından seç.")
+        channels[kind] = channel
+    if not channels:
+        raise Denied("Önce Karşılama veya Veda mesajını etkinleştirip kanalını seç.")
+    if len({ch.id for ch in channels.values()}) != len(channels):
+        raise Denied("Veda yalnızca üyelere görünecek. Karşılama ve veda için ayrı kanallar seç.")
+    perms = g.me.guild_permissions
+    if not perms.manage_channels or not perms.manage_roles:
+        raise Denied("Bota Rolleri Yönet ve Kanalları Yönet izinlerini ver.")
+    return {kind: (ch, audience(bot, g, kind, ch)) for kind, ch in channels.items()}
+
+
+async def set_visibility(bot, g):
+    """Kanal görünürlüğünü uygula ve sonucu kısa satırlarla döndür."""
+    async with locks.setdefault(g.id, asyncio.Lock()):
+        lines = []
+        for kind, (channel, overwrites) in visibility_plan(bot, g).items():
+            if overwrites != channel.overwrites:
+                try:
+                    await channel.edit(
+                        overwrites=overwrites, reason="Kurucu onaylı karşılama ve veda izinleri"
+                    )
+                except discord.HTTPException as exc:
+                    done = "\n".join(lines)
+                    raise Denied(
+                        f"{channel.mention} izinleri değiştirilemedi. Botun bu kanaldaki izinlerini kontrol et."
+                        + (f"\nTamamlanan:\n{done}" if done else "")
+                    ) from exc
+            scope = "herkes görebilir" if kind == "join" else "yalnızca üyeler görebilir"
+            lines.append(f"{LABELS[kind]} · {channel.mention} · {scope}")
+        return "\n".join(lines)
 
 
 async def install_counters(bot, g):

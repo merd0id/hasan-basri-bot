@@ -1016,6 +1016,7 @@ class Dashboard(commands.Cog):
             "introPublish",
             "introCreate",
             "counterInstall",
+            "arrivalAccess",
         ):
             try:
                 if action == "introCreate":
@@ -1024,6 +1025,8 @@ class Dashboard(commands.Cog):
                     await wc.publish(self.bot, g)
                 elif action == "counterInstall":
                     await wc.install_counters(self.bot, g)
+                elif action == "arrivalAccess":
+                    await wc.set_visibility(self.bot, g)
                 else:
                     kind = data.get("kind")
                     if not isinstance(kind, str) or kind not in wc.LABELS:

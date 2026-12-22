@@ -6,13 +6,19 @@ import time
 
 import discord
 
-from core.audit import profile
 from core.audit_details import clean
 from database import logbook
+
+NO_APPROVAL = ("🛡️ Kaydeden", "Onay kaydı yok")
 
 
 def when(stamp):
     return f"<t:{stamp}:f>\n<t:{stamp}:R>" if stamp else "Bilinmiyor"
+
+
+def person(user_id):
+    """Kişiyi dar sütuna sığacak biçimde iki satırda göster."""
+    return f"<@{user_id}>\n`{user_id}`" if user_id else "Belirlenemedi"
 
 
 def registration(store, guild, user, joined):
@@ -20,7 +26,7 @@ def registration(store, guild, user, joined):
     pair = store.roles(guild.id)
     roles = getattr(user, "roles", None)
     if user.bot:
-        return [("Kayıt", "Bot hesabı")]
+        return [("🤖 Hesap türü", "Bot")]
     if user.id == guild.owner_id:
         status = "Sunucu sahibi"
     elif roles is None or not pair or not guild.get_role(pair[1]):
@@ -34,17 +40,17 @@ def registration(store, guild, user, joined):
         AND created>=? ORDER BY id DESC LIMIT 1""",
         (guild.id, user.id, joined or 0),
     ).fetchone()
-    result = [("Kayıt durumu", status)]
+    result = [("🏷️ Kayıt durumu", status)]
     if approval:
         number, actor, stamp = approval
         result.extend(
             [
-                ("Kaydeden" if joined else "Son kayıt yetkilisi", profile(actor)),
-                ("Kayıt işlemi", f"#{number} · <t:{int(stamp)}:f>"),
+                ("🛡️ Kaydeden" if joined else "🛡️ Son kaydeden", person(actor)),
+                ("✅ Kayıt işlemi", f"#{number}\n<t:{int(stamp)}:f>"),
             ]
         )
     else:
-        result.append(("Kaydeden", "Onay kaydı yok"))
+        result.append(NO_APPROVAL)
     if db.execute("SELECT 1 FROM sqlite_master WHERE name='applications'").fetchone():
         row = db.execute(
             "SELECT id,state,reviewer,created FROM applications WHERE guild=? AND user=? AND created>=? ORDER BY id DESC LIMIT 1",
@@ -61,8 +67,8 @@ def registration(store, guild, user, joined):
             }.get(state, "Sonuç bekleniyor")
             result.append(
                 (
-                    "Son başvuru",
-                    f"#{n} · {label} · <t:{created}:d>"
+                    "📨 Son başvuru",
+                    f"#{n} · {label}\n<t:{created}:d>"
                     + (f"\nİnceleyen <@{reviewer}>" if reviewer else ""),
                 )
             )
@@ -123,64 +129,85 @@ def span(seconds):
 
 
 def member_report(store, g, user, joined, now, source, inviter, leaving=False, reason=None):
-    """Kartı üç sütunlu bloklara diz: zaman çizgisi, kayıt, katılım, roller."""
+    """Kartı üç sütuna diz: önce kişi ve zaman, sonra kayıt ve davet bilgisi."""
     created = int(user.created_at.timestamp())
     young = now - created < 172800
-    fields = [
-        ("Hesap açılışı", when(created) + (" · ⚠️ Yeni hesap" if young else "")),
-        ("Sunucuya giriş", when(joined)),
-    ]
-    if leaving:
-        fields.append(("Çıkış", when(now)))
     joins, seconds = logbook.member_stats(store.db, g.id, user.id, joined, now, leaving)
-    history = f"{joins} giriş · toplam {span(seconds)}"
+    history = f"{joins} giriş\nToplam {span(seconds)}"
+    count = "Bilinmiyor" if g.member_count is None else f"**{g.member_count}** · botlar dahil"
+    fields = [("👤 Bot" if user.bot else "👤 Üye", person(user.id))]
+    fields.append(("📅 Hesap açılışı", when(created)))
     if leaving:
-        fields.extend(
-            [
-                ("Üyelik süresi", span(now - joined) if joined else "Giriş kaydı yok"),
-                ("Geçmiş", history),
-            ]
-        )
-    registered = registration(store, g, user, joined)
-    status = registered.pop(0)
-    fields.append(status)
+        fields += [
+            ("📥 Sunucuya giriş", when(joined)),
+            ("⏳ Üyelik süresi", span(now - joined) if joined else "Giriş kaydı yok"),
+        ]
+    fields.append(("👥 Üye sayısı", count))
+    # Katılım anı kartın alt satırında durur. Ayrıca alan olarak tekrarlanmaz.
+    if leaving or joins > 1:
+        fields.append(("🔁 Giriş geçmişi", history))
     if leaving:
         fields.append(
-            (
-                "Çıkış nedeni",
-                reason
-                or "Discord ayrılma olayında neden bildirmiyor. Atma ve yasak işlemleri için sunucu kayıtlarına bak.",
-            )
+            ("🚪 Çıkış nedeni", reason or "Belirlenemedi · Discord ayrılma nedenini bildirmiyor")
         )
-    fields.extend(registered)
-    fields.append(("Katılım kaynağı", source))
-    if inviter:
-        fields.append(("Olası davet eden", profile(inviter)))
-    if not leaving:
-        fields.append(("Geçmiş", history))
+    fields += [
+        pair
+        for pair in registration(store, g, user, joined)
+        # Yeni gelen üyenin onayı zaten olamaz. Boş bilgiyle yer kaplama.
+        if leaving or pair != NO_APPROVAL
+    ]
+    if not user.bot:
+        fields.append(("🤝 Olası davet eden", person(inviter)))
+    fields.append(("🔗 Katılım kaynağı", source))
     if getattr(user, "premium_since", None):
-        fields.append(("Takviye başlangıcı", when(int(user.premium_since.timestamp()))))
-    if hasattr(user, "roles"):
-        roles = [r for r in reversed(user.roles) if r.id != g.id]
+        fields.append(("💎 Takviye başlangıcı", when(int(user.premium_since.timestamp()))))
+    roles = [r for r in reversed(getattr(user, "roles", ())) if r.id != g.id]
+    if roles:
         fields.append(
             (
-                f"Roller · {len(roles)}",
-                " ".join(r.mention for r in roles[:30])
-                + (f" +{len(roles) - 30}" if len(roles) > 30 else "")
-                or "Ek rol yok",
+                "🎭 Roller",
+                f"**{len(roles)}** · "
+                + " ".join(r.mention for r in roles[:30])
+                + (f" +{len(roles) - 30}" if len(roles) > 30 else ""),
             )
         )
-    names = clean(user.name)
-    if clean(user.display_name) != names:
-        names += f" · {clean(user.display_name)}"
-    text = f"**{'Bot' if user.bot else 'Üye'}** · <@{user.id}> · `{user.id}`\n{names}"
-    if g.member_count is not None:
-        text += f"\nSunucuda artık **{g.member_count}** hesap var · botlar dahil"
+    icon, verb = ("📤", "sunucudan ayrıldı") if leaving else ("📥", "sunucuya katıldı")
+    text = f"{icon} <@{user.id}> (**{clean(user.name)}**) {verb}."
+    if young:
+        text += "\n⚠️ **Yeni hesap** · Açılalı 2 günden az oldu."
     return {
         "subject_id": user.id,
+        "message_user": user,
         "title": "Sunucudan ayrıldı" if leaving else "Sunucuya katıldı",
-        "color": 0xF68A39 if leaving else 0x33D69F,
+        "color": (0xED4245 if (reason or "").startswith("Yasaklandı") else 0xF68A39)
+        if leaving
+        else 0x33D69F,
         "text": text,
         "fields": fields,
-        "thumbnail": str(user.display_avatar.url),
+    }
+
+
+def nick_report(user, before, after, actor=None, reason=None):
+    """Takma ad değişikliğini iki olay kaynağı için de aynı kartla göster."""
+    name = getattr(user, "name", None)
+    fields = [
+        ("👤 Üye", person(user.id)),
+        ("↩️ Eski ad", clean(before or name or "Takma ad yok")),
+        ("↪️ Yeni ad", clean(after or name or "Takma ad yok")),
+    ]
+    if actor:
+        fields.append(("🛡️ Değiştiren", "Kendisi" if actor == user.id else person(actor)))
+    if (reason or "").strip():
+        fields.append(("📝 Gerekçe", clean(reason)))
+    verb = "takma adını kaldırdı" if before and not after else "takma adını değiştirdi"
+    if actor != user.id:
+        verb = "için takma ad kaldırıldı" if before and not after else "için takma ad değişti"
+    return {
+        "actor_id": actor,
+        "subject_id": user.id,
+        "message_user": user,
+        "title": "Takma ad değişti",
+        "color": 0x569BFF,
+        "text": f"✏️ <@{user.id}> {verb}.",
+        "fields": fields,
     }

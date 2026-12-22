@@ -203,7 +203,7 @@ async def audit_event(
                 thumbnail = str(actor.display_avatar.url)
     if thumbnail:
         embed.set_thumbnail(url=thumbnail)
-    compact = kind == "message" and message_user is not None
+    compact = kind in ("message", "member") and message_user is not None
     if compact:
         rows.clear()
         avatar = getattr(getattr(message_user, "display_avatar", None), "url", None)
@@ -212,7 +212,7 @@ async def audit_event(
         embed.title = None
         # Profil resmi başlıkta durur. Küçük görsel üç sütunu daraltırdı.
         embed.set_thumbnail(url=None)
-        embed.set_footer(text=f"{BOT_NAME} · Mesaj kaydı")
+        embed.set_footer(text=f"{BOT_NAME} · {'Mesaj kaydı' if kind == 'message' else 'Üye kaydı'}")
     if kind == "message" and original_id and source_id and len(versions) > 1:
         embed.set_footer(
             text=f"{BOT_NAME} · Son {len(versions)} sürüm · {len(versions) - 1} gözlenen değişiklik"
@@ -295,7 +295,10 @@ async def audit_event(
                 "Değişiklikler",
                 "Oda süreleri",
                 "Devamı",
-                "Katılım kaynağı",
+                "🚪 Çıkış nedeni",
+                "🔗 Katılım kaynağı",
+                "🎭 Roller",
+                "📝 Gerekçe",
                 "Gönderim",
             },
         )
