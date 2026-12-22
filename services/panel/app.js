@@ -17,6 +17,7 @@ function item(tag, text, cls) {
 }
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
+  resetManage();
   baselines.clear();discards.clear();el("saveBar").hidden=true;
   mods=[];plugin=null;clearPresence();
   for(const slot of document.querySelectorAll(".navPlugins"))slot.replaceChildren();
@@ -115,15 +116,19 @@ const toolInfo={
 };
 // Panelde ayarı bulunan modülleri ilgili sayfaya bağla.
 const moduleLinks={
- rank:[["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
- registration:[["publish","Karşılama ve onay mesajları","Onay DM’sini ve karşılama kartını düzenle."]],
- roles:[["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["ops","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
- guard:[["systems","Yetkili koruması","Yetki alma, toplu giriş ve uyarı kademelerini ayarla."],["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],
- ticket:[["ops","Açık talepler","Bekleyen destek taleplerini yanıtla."],["systems","Talep dökümü","Kapanan taleplerin kaydını aç veya kapat."]],
- room:[["flows","Ses odaları","Odaların doluluğunu izle."]],
- counter:[["publish","İstatistik kanalları","Eksik sayaç kanallarını kur."]],
+ rank:[["setup","Seviye ve ödüller","XP muafiyetini, duyuruyu ve ödül rollerini ayarla.","xp"],["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
+ registration:[["applications","Başvurular","Bekleyen başvuruları karara bağla."],["setup","Kayıt sistemi","Kanalları, rolleri ve takma ad şablonunu seç.","registration"],["publish","Karşılama ve onay mesajları","Onay DM’sini ve karşılama kartını düzenle."]],
+ roles:[["setup","Seçilebilir roller","Rol panelini ve yeni üye rolünü ayarla.","selectable"],["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["ops","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
+ guard:[["setup","Sohbet koruması ve sınırlar","Spam, bağlantı ve yetkili sınırlarını ayarla.","guard"],["systems","Yetkili koruması","Yetki alma, toplu giriş ve uyarı kademelerini ayarla."],["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],
+ ticket:[["tickets","Talepleri yönet","Görüşmeyi oku, yanıtla ve kapat."],["setup","Destek sistemi","Konuları, süreleri ve yetkilileri belirle.","support"],["ops","Açık talepler","Bekleyen destek taleplerini yanıtla."],["systems","Talep dökümü","Kapanan taleplerin kaydını aç veya kapat."]],
+ room:[["setup","Özel odalar","Oda oluşturma kanalını seç.","rooms"],["flows","Ses odaları","Odaların doluluğunu izle."]],
+ counter:[["setup","Sayaç kanalları","Sayaç ekle veya kaldır.","counter"],["publish","İstatistik kanalları","Eksik sayaç kanallarını kur."]],
  games:[["systems","Market ve turnuva","Ürün ekle, turnuva başlat ve sonuç gir."],["ops","Casino","En yüksek bahsi ayarla ve sonuçları incele."],["community","Basri Coin","Cüzdan ve banka toplamlarını gör."]]
 };
+moduleLinks.invites=[["setup","Davet takibi","Takibi, hedefi ve ödül rolünü ayarla.","invites"]];
+moduleLinks.birthday=[["setup","Doğum günü","Kutlama kanalını ve metnini seç.","birthday"]];
+moduleLinks.tag=[["setup","Etiket rolü","Aranacak metni ve rolü seç.","tag"]];
+moduleLinks.draw=[["draws","Çekilişler","Çekiliş aç, düzenle ve sonuçlandır."]];
 let mods=[],plugin=null;
 const about=key=>moduleInfo[key]||["✦","Sunucundaki özelliği yönet."];
 function moduleSwitch(m){
@@ -200,11 +205,11 @@ function drawPlugin(){
  el("headSwitch").replaceChildren(item("span",m.on?"Açık":"Kapalı"),moduleSwitch(m));
  el("pluginOff").hidden=m.on;
  el("pluginXp").hidden=m.key!=="rank";
- el("pluginLinks").replaceChildren(...(moduleLinks[m.key]||[]).map(([page,title,text])=>{
+ el("pluginLinks").replaceChildren(...(moduleLinks[m.key]||[]).map(([page,title,text,setupTitle])=>{
   const b=item("button","","linkCard"),body=item("span","");
   body.append(item("strong",title),item("small",text));
   b.append(body,item("span","→"));
-  b.onclick=()=>show(page);
+  b.onclick=()=>setupTitle?openSetup(setupTitle):show(page);
   return b;
  }));
  el("pluginCommands").replaceChildren(...(m.commands||[]).map(([name,text])=>{
@@ -232,7 +237,7 @@ el("moduleQuery").oninput=el("moduleState").onchange=filterModules;
 
 // Form değerlerini son kayıtla karşılaştır. Fark varsa kaydetme çubuğunu göster.
 const baselines=new Map(),discards=new Map();
-const formIds=["xpform","greet","opsForm","shortForm","presenceForm","bioForm"];
+const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm"];
 let saved=null;
 function serialize(form){
  return JSON.stringify([form.dataset.touched||"",...[...form.elements].filter(f=>f.id!=="arrKind"&&f.type!=="button").map(f=>["checkbox","radio"].includes(f.type)?f.checked:f.value)]);
@@ -276,7 +281,9 @@ function paint(s) {
   el("initial").textContent=Array.from(s.name)[0]||"H";
   el("navToggle").hidden=el("toModules").hidden=!!s.readonly;
   el("metrics").replaceChildren(...[["Toplam üye",s.members],["Kayıt bekleyen",s.pending],["Açık talep",s.tickets],["Aktif çekiliş",s.draws]].map(([name,n]) => {
-    const card = item("div","","metric");
+    const page=!s.readonly&&{"Toplam üye":"roster","Kayıt bekleyen":"applications","Açık talep":"tickets","Aktif çekiliş":"draws"}[name];
+    const card = item(page?"button":"div","","metric");
+    if(page)card.onclick=()=>show(page);
     card.append(item("span",name),item("b",n == null ? "—" : number.format(n)));
     return card;
   }));
@@ -319,6 +326,7 @@ function paint(s) {
   );
   mods=s.modules;
   drawModules();
+  manageReady(s);
 }
 // Seçilen dönem ve ölçütle grafiği tekrar çiz.
 function chart(){
@@ -337,6 +345,16 @@ function chart(){
 }
 el("metric").onchange=el("period").onchange=chart;
 el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
+const send=(action,more,auth)=>fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
+// Sunucu oturumu her işlemde 15 dakika uzatır. Tarayıcı da aynı süreyi yeniden başlatır.
+function keepAlive(){
+  clearTimeout(timeout);
+  timeout=setTimeout(()=>{
+    reset();
+    if(remote)location.replace("/?login=expired");
+    else el("message").textContent="Oturum sona erdi.";
+  },900000);
+}
 // İstekleri tek noktadan gönder. Oturum bilgisini konsola yazma.
 async function request(action,more={},state="") {
   if (busy) return;
@@ -346,7 +364,7 @@ async function request(action,more={},state="") {
   const auth=state || (action==="login" ? el("code").value.trim() : session);
   el("code").value="";
   try {
-    const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
+    const result=await send(action,more,auth);
     if ([401,403].includes(result.status)) {
       reset();
       if(remote){location.replace("/?login=expired");return;}
@@ -357,6 +375,7 @@ async function request(action,more={},state="") {
     if (["arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave","systems","systemsSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
+    if(session&&action!=="logout")keepAlive();
     saved={presenceSave:"presenceForm",bioSave:"bioForm",arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
     if(session && data.presence)drawPresence(data.presence);
     if(session && data.shortcuts)drawShortcuts(data.shortcuts);
@@ -395,7 +414,7 @@ async function request(action,more={},state="") {
     if(data.authorize){location.assign(data.authorize);return;}
     if (data.session) {
       session=data.session;
-      timeout=setTimeout(()=>{reset(); el("message").textContent="Oturum sona erdi.";},900000);
+      keepAlive();
     }
     if(action==="schedule") el("announce").reset();
     if (data.state && session) {
@@ -428,7 +447,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>held()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("systems").hidden?"systems":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>held()||reloadManage()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("systems").hidden?"systems":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -441,6 +460,12 @@ if(!remote && location.search){
 let records = [], people = [];
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
 const pageHints={
+  roster:"Üyeleri bul, sicilini incele ve işlem yap",
+  applications:"Bekleyen üyelik başvurularını incele ve karara bağla",
+  tickets:"Talepleri oku, yanıtla, yetkiliye ver ve kapat",
+  draws:"Çekiliş aç, düzenle ve sonuçlandır",
+  channels:"Kanalları kilitle, temizle ve mesaj gönder",
+  setup:"Komutla yapılan tüm sunucu ayarları",
   notebook:"Kurucuya özel Markdown notları ve hatırlatmalar",
   shortcuts:"Metin kısayolları ve kanal izinleri",
   flows:"Kuralları dene, etkinleştir ve sonuçları izle",
@@ -457,6 +482,8 @@ const pageHints={
   settings:"Sunucu tercihlerini düzenle",
   system:"CPU, bellek ve disk kullanımı"
 };
+// Menü düğmesinin adını bekleyen iş sayısı olmadan al.
+const pageName=button=>[...button.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join("").trim();
 function pageHeader(){
   const inside=!el("plugin").hidden, m=inside&&mods.find(x=>x.key===plugin);
   for(const id of ["pluginBack","headIcon","headSwitch"])el(id).hidden=!m;
@@ -469,7 +496,7 @@ function pageHeader(){
   const current=document.querySelector('#tabs button[data-page][aria-pressed="true"]');
   if(!current)return;
   current.closest("details").open=true;
-  el("heading").textContent=current.textContent;
+  el("heading").textContent=pageName(current);
   el("subtitle").textContent=pageHints[current.dataset.page];
 }
 function menuOpen(open){
@@ -501,6 +528,7 @@ function show(id,key=null) {
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(key?b.dataset.plugin===key:b.dataset.page === id)));
   if(key)drawPlugin();
   pageHeader();
+  openManage(id,key);
 }
 document.querySelectorAll("#tabs button[data-page]").forEach(b => b.onclick = () => show(b.dataset.page));
 // Gezinme bağlantısını oluştur.
@@ -519,7 +547,8 @@ function row(...nodes) {
 }
 // Üye satırında kimlik, puan ve bakiyeyi gösterime hazırla.
 function person([id,name,xp,coins],index,compact=false) {
-  const profile=link(name,"https://discord.com/users/"+id);
+  const profile=item("button",name,"plainLink");
+  profile.onclick=()=>openMember(id);
   if (!compact) profile.append(item("small",id));
   const result=row(item("span",String(index+1).padStart(2,"0"),"place"), profile, item("b",number.format(xp)+" XP"));
   if (!compact) result.append(item("span",number.format(coins)+" BC","coin"));
@@ -560,6 +589,11 @@ function filterLogs() {
       const user=item("button",label+" · "+(names.get(key)||key));
       user.onclick=()=>{el("logsearch").value=key;filterLogs();};
       controls.append(user);
+    }
+    if(subject){
+      const open=item("button","Üye kartı");
+      open.onclick=()=>openMember(subject);
+      controls.append(open);
     }
     controls.append(link("Kaydı aç ↗",url),mark);
     box.append(controls);
@@ -608,7 +642,7 @@ function details(s) {
   }));
   el("peak").textContent=peak?"Zirve · "+hours.indexOf(peak)+".00 · "+number.format(peak)+" mesaj":"Henüz mesaj verisi yok.";
   el("traffic").replaceChildren(...(s.traffic||[]).map(([id,count])=>row(link("#"+(new Map(s.channels).get(id)||id),"https://discord.com/channels/"+s.guildId+"/"+id),item("b",number.format(count)+" mesaj"))));
-  el("staff").replaceChildren(...(s.staff||[]).map(([id,n])=>row(link(id,"https://discord.com/users/"+id),item("b",number.format(n)+" kayıt"))));
+  el("staff").replaceChildren(...(s.staff||[]).map(([id,n])=>row(memberLink(id),item("b",number.format(n)+" kayıt"))));
   if(!el("staff").childElementCount) el("staff").textContent="Henüz kayıt yok.";
   if(s.samples?.length){
     const first=s.samples[0], last=s.samples.at(-1);
@@ -816,7 +850,7 @@ setInterval(refreshHost,15000);
 if(remote){
   el("sign").hidden=true;
   session="cookie";
-  timeout=setTimeout(()=>{reset();location.replace("/?login=expired");},900000);
+  keepAlive();
   request("status");
   window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
 }
@@ -1361,7 +1395,7 @@ el("pageSearch").onkeydown=e=>{
 };
 window.addEventListener("keydown",e=>{
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&session&&!el("tabs").hidden&&!document.querySelector("dialog[open]")){
-    e.preventDefault();menuOpen(true);el("pageSearch").focus();
+    e.preventDefault();openFinder();
   }
 });
 

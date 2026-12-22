@@ -19,7 +19,7 @@ bash /opt/hasan-basri-bot/current/deploy/setup-site.sh
 
 ## Erişim ve bakım
 
-Caddy HTTPS'i sonlandırır. Tanıtım sayfası bot durduğunda da /srv/hasan-basri üzerinden çalışır. Panel yalnızca 127.0.0.1:8766 adresinde dinler. Yerel tünel ve tek kullanımlık kod için `/webpanel yerel:True` kullanılabilir. Web oturumları bellektedir. 15 dakika sonra veya bot yeniden başladığında sona erer. Oturum çerezi Secure, HttpOnly ve SameSite=Lax kullanır. POST istekleri tam HTTPS origin ile sınırlandırılır. Discord erişim anahtarı kalıcı olarak saklanmaz. OAuth dönüş sorgularını erişim günlüklerine ekleme.
+Caddy HTTPS'i sonlandırır. Tanıtım sayfası bot durduğunda da /srv/hasan-basri üzerinden çalışır. Panel yalnızca 127.0.0.1:8766 adresinde dinler. Yerel tünel ve tek kullanımlık kod için `/webpanel yerel:True` kullanılabilir. Web oturumları bellektedir. İşlem yapılmazsa 15 dakikada, her durumda 8 saatte veya bot yeniden başladığında sona erer. Panel profil görsellerini yalnızca cdn.discordapp.com adresinden yükler. Oturum çerezi Secure, HttpOnly ve SameSite=Lax kullanır. POST istekleri tam HTTPS origin ile sınırlandırılır. Discord erişim anahtarı kalıcı olarak saklanmaz. OAuth dönüş sorgularını erişim günlüklerine ekleme.
 
 Tanıtım sayfası değiştiğinde dosyaları güncellemek için aşağıdaki komutu çalıştır. Bu adım botu yeniden başlatmaz.
 

@@ -2,13 +2,14 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d1e27">
 <title>Hasan Basri · Yönetim</title>
 <link rel="stylesheet" href="/app.css">
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header><div class="wrap"><button id="navToggle" aria-controls="tabs" aria-expanded="false" aria-label="Menüyü aç" hidden>☰</button><svg class="brandMark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#638bff"/><path fill="#fff" d="M8 11h5v4h5v-4h4v4h5v-4h5v8l-3 3v9h-6v-5a3 3 0 0 0-6 0v5h-6v-9l-3-3z"/></svg><strong>Hasan Basri</strong><small id="version">Yönetim</small><a class="guide-link" href="https://hasanbasribot.merd0id.com/#kesfet" target="_blank" rel="noopener noreferrer">Rehber ↗</a><button id="exit" hidden>Çıkış</button></div></header>
+<header><div class="wrap"><button id="navToggle" aria-controls="tabs" aria-expanded="false" aria-label="Menüyü aç" hidden>☰</button><svg class="brandMark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#638bff"/><path fill="#fff" d="M8 11h5v4h5v-4h4v4h5v-4h5v8l-3 3v9h-6v-5a3 3 0 0 0-6 0v5h-6v-9l-3-3z"/></svg><strong>Hasan Basri</strong><small id="version">Yönetim</small><a class="guide-link" href="https://hasanbasribot.merd0id.com/#kesfet" target="_blank" rel="noopener noreferrer">Rehber ↗</a><button id="finderOpen" aria-label="Üye, ayar veya sayfa ara" hidden>🔎 <span>Ara</span></button><button id="exit" hidden>Çıkış</button></div></header>
 <main class="wrap">
 <section id="sign">
 <div class="sky"><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
@@ -31,11 +32,19 @@
 <div id="message" role="status"></div>
 <!-- Oturum doğrulanınca app.js bu bölümü açar. Yetki denetimi sunucuda yapılır. -->
 <section id="dashboard" hidden>
-<nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><input id="pageSearch" type="search" placeholder="Sayfa ara   ⌘ K" aria-label="Sayfa ara">
+<nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><input id="pageSearch" type="search" placeholder="Sayfa ara" aria-label="Sayfa ara">
+<details open><summary>Günlük yönetim</summary>
+<button data-page="roster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2"/></svg>Üyeler</button>
+<button data-page="applications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 9l2 2 4-4M9 16h6"/></svg>Başvurular<i class="count" data-count="pending" hidden></i></button>
+<button data-page="tickets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v12"/></svg>Destek talepleri<i class="count" data-count="tickets" hidden></i></button>
+<button data-page="draws"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM2 6h20v4H2zM12 6v15M12 6C9 6 7 5 7 3s4-2 5 3c1-5 5-5 5-3s-2 3-5 3"/></svg>Çekilişler<i class="count" data-count="draws" hidden></i></button>
+<button data-page="channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7 21M17 3l-2 18M4 8h17M3 16h17"/></svg>Kanallar ve mesajlar</button>
+</details>
 <details open><summary>Genel</summary>
 <button data-page="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Genel bakış</button>
+<button data-page="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Kurulum</button>
 <button data-page="features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
-<button data-page="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Üyeler ve ekonomi</button>
+<button data-page="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Sıralama ve ekonomi</button>
 <button data-page="notebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M11 8h6m-6 4h4"/></svg>Notlarım</button>
 <button data-page="presence" id="presenceTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></svg>Bot durumu</button>
 <button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 17h10m4 0h4M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
@@ -70,7 +79,8 @@
 <path fill="#4b67ac" d="M0 150L148 87l52 13 46-21 84 25 90-40v86"/>
 <path fill="#293d74" d="M0 150l126-36 70 15 96-32 40 5 88-18v66"/>
 <g fill="#142443"><path d="M0 150l160-21 20-15 31 11v-23h7V70l5-29 5 29v32h5v18h13v-14h7q2-18 21-26l3-13 3 13q19 8 21 26h7v14h15V92h6V64l5-28 5 28v28h6v26l75-16v48z"/><path stroke="#142443" stroke-width="4" d="M214 84h18m93-8h18M213 71h20m92-10h18"/></g>
-<path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="metrics"></div>
+<path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="emergencyNote" class="offNote" hidden><span>🚨 Acil durum açık. Moderatör işlemleri ve yeni başvurular durdu.</span><button id="emergencyOff">Kapat</button></div><div id="metrics"></div>
+<div id="quickBox" hidden><div id="quickActions"></div></div>
 <div class="split">
 <article><h2>Sunucu etkinliği</h2>
 <div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
@@ -88,6 +98,21 @@
 <div id="pulsePlot" aria-label="Dönem ölçümleri"></div>
 <p id="pulsePoint" aria-live="polite"></p><small id="pulseNote"></small>
 </article><article id="heatmap"><span class="eyebrow">SON 7 GÜN  /  TÜRKİYE SAATİ</span><h2>Mesaj yoğunluğu</h2><div id="hours"></div><small id="peak"></small><div id="traffic"></div></article></section>
+<section id="roster" class="page" hidden>
+<article><input id="rosterQuery" type="search" maxlength="64" placeholder="Ad, kullanıcı adı veya kimlik" aria-label="Üye bul">
+<div id="rosterFilters" class="chips" role="group" aria-label="Üye filtresi"></div><small id="rosterInfo" role="status"></small><div id="rosterRows"></div></article></section>
+<section id="applications" class="page" hidden><div id="appWaiting" class="deskGrid"></div>
+<article><h2>Son kararlar</h2><div id="appRecent"></div></article></section>
+<section id="tickets" class="page" hidden><article><h2>Açık talepler</h2><div id="ticketRows"></div></article>
+<article><h2>Kapanan talepler</h2><div id="ticketPast"></div></article></section>
+<section id="draws" class="page" hidden><div class="topActs"><button id="drawNew" class="primary">🎉 Çekiliş aç</button></div>
+<div id="drawRows" class="deskGrid"></div><article><h2>Sonuçlananlar</h2><p>Son 7 gün içinde yeniden kazanan seçebilirsin.</p><div id="drawPast"></div></article></section>
+<section id="channels" class="page" hidden><div class="topActs"><button id="chSend" class="primary">📣 Mesaj gönder</button><button id="chPoll">📊 Oylama aç</button><button id="chEvent">📅 Etkinlik duyur</button></div>
+<article><h2>Şu an seste</h2><div id="talkingRows"></div></article>
+<article><h2>Kanallar</h2><input id="channelQuery" type="search" placeholder="Kanal veya kategori" aria-label="Kanal ara"><div id="channelRows"></div></article>
+<article><h2>Yaklaşan etkinlikler</h2><div id="eventRows"></div></article></section>
+<section id="setup" class="page" hidden><div id="setupGrid"></div>
+<div id="setupGroup" hidden><button id="setupBack">← Tüm ayarlar</button><article><div id="setupHead"></div><form id="setupForm"></form></article><div id="setupExtra"></div></div></section>
 <section id="community" class="page" hidden>
 <div id="economy"></div>
 <article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>
@@ -328,12 +353,19 @@
 <div class="split">
 <article id="controls"><h2>Koruma ve gizlilik</h2><div id="security"></div></article>
 <article><h2>Panel işlem geçmişi</h2><div id="history"></div></article></div>
-</section><footer>Oturum 15 dakika sürer. {{SESSION_HINT}}</footer>
+</section><footer>İşlem yapmazsan oturum 15 dakikada, her durumda 8 saatte kapanır. {{SESSION_HINT}}</footer>
 </section>
 </main>
 <div id="saveBar" role="region" aria-label="Kaydedilmemiş değişiklikler" hidden><span>Kaydedilmemiş değişikliklerin var.</span><button id="saveReset" type="button">Vazgeç</button><button id="saveNow" type="button" class="primary">Kaydet</button></div>
 <dialog id="replyDialog"><h2 id="replyHeading"></h2><label>Hazır yanıt<select id="replyPreset"><option value="">Kendi yanıtım</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select></label>
 <label>Yanıt<textarea id="replyBody" rows="6" maxlength="1500"></textarea></label><div class="actions"><button id="replyCancel">Vazgeç</button><button id="replySend" class="primary">Önizle</button></div></dialog>
+<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span>🏠</span>Genel</button><button data-dock="roster"><span>👥</span>Üyeler</button><button data-dock="applications"><span>📝</span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span>🎫</span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span>☰</span>Menü</button></nav>
+<div id="toast" popover="manual" role="status"></div>
+<dialog id="sheet" class="drawer" aria-label="Üye ayrıntıları"><button id="sheetClose" class="closeX" aria-label="Kapat">×</button><div id="sheetBody"></div></dialog>
+<dialog id="talk" class="drawer" aria-labelledby="talkTitle"><button id="talkClose" class="closeX" aria-label="Kapat">×</button><h2 id="talkTitle"></h2><small id="talkMeta"></small><div id="talkActions"></div><div id="talkLines" tabindex="0" aria-label="Görüşme"></div>
+<form id="talkForm"><select id="talkPreset" aria-label="Hazır yanıt"><option value="">Hazır yanıt seç</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select><textarea id="talkBody" rows="3" maxlength="1500" placeholder="Yanıtını yaz" aria-label="Yanıt" required></textarea><button id="talkSend" class="primary">Gönder</button></form></dialog>
+<dialog id="finder" aria-label="Genel arama"><button id="finderClose" class="closeX" aria-label="Kapat">×</button><input id="finderQuery" type="search" maxlength="64" placeholder="Üye, ayar, işlem veya sayfa" aria-label="Ara"><div id="finderRows"></div></dialog>
+<dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><div id="askFields"></div><p id="askError" role="alert"></p><div class="actions"><button type="button" id="askCancel">Vazgeç</button><button id="askOk" class="primary">Onayla</button></div></form></dialog>
 <dialog id="confirm"><form method="dialog"><span class="eyebrow">DEĞİŞİKLİĞİ ONAYLA</span><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
 </body>
 </html>
