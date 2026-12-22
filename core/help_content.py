@@ -255,7 +255,7 @@ GUIDE = {
     ),
     "korumaayar": (
         "etiket:5 hız:6 tekrar:3 acil:False",
-        "yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
+        "Yalnızca yazdığın ayar değişir. Muaf rolü silmek için muaf_kaldır:True gönder. yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
     ),
     "acildurum": (
         "etkin:True",
@@ -268,7 +268,7 @@ GUIDE = {
     "seviye": ("üye:@Deniz", "Kendi kartını görmek için üye seçmeden çalıştır."),
     "kart": (
         "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
-        "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
+        "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
     ),
     "sıralama": (
         "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
@@ -286,7 +286,7 @@ GUIDE = {
     ),
     "xpayar": (
         "puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!",
-        "Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.",
+        "Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Boş gönderirsen güncel ayarları görürsün.",
     ),
     "seviyeödül": (
         "rol:@Deneyimli ölçüt:seviye eşik:10",
@@ -312,7 +312,10 @@ GUIDE = {
     ),
     "taglılar": ("sayfa:1", "Diğer üyeler için sayfa numarasını artır."),
     "odakur": ("kategori:Oyun Odaları", "Kurulan giriş kanalına katılarak özel odanı oluştur."),
-    "oda": ("isim:Takım odası limit:5", "Sahipliği aktarırken devret alanından yeni sahibini seç."),
+    "oda": (
+        "isim:Takım odası limit:5",
+        "Ad ve kişi sınırı sonraki odanda da kullanılır. Sahipliği aktarırken devret alanından yeni sahibini seç.",
+    ),
     "odadavet": ("üye:@Deniz", "Hedef üyenin kayıt onayını kontrol et."),
     "odapaneli": (
         "",
@@ -349,7 +352,7 @@ GUIDE = {
     ),
     "çekilişşart": (
         "kimlik:123456789012345678 tag:HB gün:7",
-        "Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.",
+        "Çekilişin açıldığı kanalda gerçek kimliği gir. Yazmadığın şartlar korunur. Sayıyı kaldırmak için 0, tag için - gir. Yeni şartlar sonraki katılımları etkiler.",
     ),
     "çekilişyönet": (
         "işlem:katılanlar kimlik:123456789012345678",

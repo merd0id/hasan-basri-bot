@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.8.5
+
+- **Yazmadığın ayar korunur** · `/xpayar`, `/korumaayar` ve `/çekilişşart` artık yalnızca yazdığın alanı değiştirir. Önceden diğer ayarlar varsayılana dönüyordu.
+- **Ayarı kaldırma** · `/xpayar kaldır:` muaf rolü veya duyuru kanalını, `/korumaayar muaf_kaldır:True` muaf rolü siler. Çekiliş şartında sayılar için 0, tag için - gir. `/xpayar` ve `/korumaayar` boş gönderilince güncel ayarları gösterir.
+- **Kart renkleri** · `/kart` ile tema değiştirince özel renklerin korunur. Tema rengine dönmek için o renge - yaz.
+- **Oda tercihleri** · `/oda` ile verdiğin ad ve kişi sınırı, `/odapaneli` gibi sonraki odanda da kullanılır.
+
 ## 12.8.4
 
 - **Kendi adını değiştir** · `/ismim` komutunda 24 saat bekleme kalktı. İsim Değiştirme rolü olan üye adını istediği zaman değiştirir veya sıfırlar.

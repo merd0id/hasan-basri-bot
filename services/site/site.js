@@ -1086,7 +1086,7 @@ const guide = [
     "Koruma ve acil durum",
     "Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.",
     "etiket:5 hız:6 tekrar:3 acil:False",
-    "yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
+    "Yalnızca yazdığın ayar değişir. Muaf rolü silmek için muaf_kaldır:True gönder. yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
     [
       [
         "🔢 etiket • İsteğe bağlı",
@@ -1116,6 +1116,11 @@ const guide = [
       [
         "🔘 yetki_al • İsteğe bağlı",
         "Limit aşılınca kişinin yetkili rollerini al ve kurucuya sor",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔘 muaf_kaldır • İsteğe bağlı",
+        "Muaf rolü ayardan çıkar",
         "Evet (True) veya hayır (False)"
       ]
     ]
@@ -1161,11 +1166,11 @@ const guide = [
     "Seviye ve kart",
     "Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.",
     "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
-    "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
+    "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
     [
       [
         "📋 tema • Zorunlu",
-        "Tema seçimi özel renkleri yeniden ayarlar",
+        "Kartın teması. Özel renklerin korunur.",
         "gece, orman, okyanus, günbatımı, kutup, lav, galaksi"
       ],
       [
@@ -1180,17 +1185,17 @@ const guide = [
       ],
       [
         "✏️ xp • İsteğe bağlı",
-        "XP rengi • #FFD580",
+        "XP rengi • #FFD580 · Tema rengine dönmek için -",
         "Metin"
       ],
       [
         "✏️ çubuk • İsteğe bağlı",
-        "XP çubuğunun dış çerçevesi • #99FFCC",
+        "XP çubuğunun dış çerçevesi • #99FFCC · Tema rengi için -",
         "Metin"
       ],
       [
         "✏️ sıra • İsteğe bağlı",
-        "Sıralama rengi • #FFFFFF",
+        "Sıralama rengi • #FFFFFF · Tema rengi için -",
         "Metin"
       ],
       [
@@ -1324,7 +1329,7 @@ const guide = [
     "Puan ve ödül ayarları",
     "Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.",
     "puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!",
-    "Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.",
+    "Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Boş gönderirsen güncel ayarları görürsün.",
     [
       [
         "🔢 puan • İsteğe bağlı",
@@ -1345,6 +1350,11 @@ const guide = [
         "✏️ mesaj • İsteğe bağlı",
         "Şablon içinde {üye} ve {seviye} kullan",
         "Metin • 1–300 karakter"
+      ],
+      [
+        "📋 kaldır • İsteğe bağlı",
+        "Muaf rolü veya duyuru kanalını ayardan çıkar",
+        "muaf, kanal"
       ]
     ]
   ],
@@ -1561,7 +1571,7 @@ const guide = [
     "Ses odaları",
     "Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.",
     "isim:Takım odası limit:5",
-    "Sahipliği aktarırken devret alanından yeni sahibini seç.",
+    "Ad ve kişi sınırı sonraki odanda da kullanılır. Sahipliği aktarırken devret alanından yeni sahibini seç.",
     [
       [
         "✏️ isim • İsteğe bağlı",
@@ -1779,7 +1789,7 @@ const guide = [
     "Çekiliş",
     "Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.",
     "kimlik:123456789012345678 tag:HB gün:7",
-    "Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.",
+    "Çekilişin açıldığı kanalda gerçek kimliği gir. Yazmadığın şartlar korunur. Sayıyı kaldırmak için 0, tag için - gir. Yeni şartlar sonraki katılımları etkiler.",
     [
       [
         "✏️ kimlik • Zorunlu",
@@ -1788,22 +1798,22 @@ const guide = [
       ],
       [
         "✏️ tag • İsteğe bağlı",
-        "Kullanıcı adında gereken metin",
+        "Kullanıcı adında gereken metin. Kaldırmak için - gir.",
         "Metin • 1–20 karakter"
       ],
       [
         "🔢 gün • İsteğe bağlı",
-        "Sunucuda geçirilen gün",
+        "Sunucuda geçirilen gün. 0 kaldırır.",
         "Tam sayı • 0–3650"
       ],
       [
         "🔢 mesaj • İsteğe bağlı",
-        "Puanlı mesaj sayısı",
+        "Puanlı mesaj sayısı. 0 kaldırır.",
         "Tam sayı • 0–1000000"
       ],
       [
         "🔢 ses • İsteğe bağlı",
-        "Puanlı ses dakikası",
+        "Puanlı ses dakikası. 0 kaldırır.",
         "Tam sayı • 0–1000000"
       ]
     ]

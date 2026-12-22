@@ -32,7 +32,7 @@ class Controls(commands.Cog):
         room = current_room(i)
         await personal(
             i,
-            f"🎧 {room.mention} • İsim, kapasite ve devir için /oda",
+            f"🎧 {room.mention} • Ad, kişi sınırı, davet ve devir aşağıda",
             view=RoomControls(room.id),
             seconds=SETTINGS,
         )
@@ -126,19 +126,19 @@ class Controls(commands.Cog):
     )
     @ac.describe(
         kimlik="Çekiliş mesaj kimliği",
-        tag="Kullanıcı adında gereken metin",
-        gün="Sunucuda geçirilen gün",
-        mesaj="Puanlı mesaj sayısı",
-        ses="Puanlı ses dakikası",
+        tag="Kullanıcı adında gereken metin. Kaldırmak için - gir.",
+        gün="Sunucuda geçirilen gün. 0 kaldırır.",
+        mesaj="Puanlı mesaj sayısı. 0 kaldırır.",
+        ses="Puanlı ses dakikası. 0 kaldırır.",
     )
     async def rules(
         self,
         i,
         kimlik: str,
         tag: ac.Range[str, 1, 20] | None = None,
-        gün: ac.Range[int, 0, 3650] = 0,
-        mesaj: ac.Range[int, 0, 1000000] = 0,
-        ses: ac.Range[int, 0, 1000000] = 0,
+        gün: ac.Range[int, 0, 3650] | None = None,
+        mesaj: ac.Range[int, 0, 1000000] | None = None,
+        ses: ac.Range[int, 0, 1000000] | None = None,
     ):
         """Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler."""
         access(i)
@@ -149,8 +149,17 @@ class Controls(commands.Cog):
         ).fetchone()
         if not row or row[1] != i.channel_id:
             raise Denied("Çekilişin açıldığı kanalda geçerli kimlik kullan.")
-        s.put(i.guild_id, f"rules:{row[0]}", json.dumps([tag, gün, mesaj, ses]))
-        await i.response.send_message(rules_text(row[0], tag, gün, mesaj, ses))
+        given = (tag, gün, mesaj, ses)
+        if all(v is None for v in given):
+            raise Denied("Değiştirmek istediğin en az bir şartı yaz.")
+        key = f"rules:{row[0]}"
+        old = json.loads(s.get(i.guild_id, key) or "[null, 0, 0, 0]")
+        # Yazılmayan şart kayıtlı değerini korur.
+        new = [before if v is None else v for v, before in zip(given, old)]
+        if new[0] == "-":
+            new[0] = None
+        s.put(i.guild_id, key, json.dumps(new) if any(new) else None)
+        await i.response.send_message(rules_text(row[0], *new))
 
     @ac.command(
         name="korumaayar",
@@ -162,29 +171,23 @@ class Controls(commands.Cog):
         tekrar="Sekiz saniyede aynı mesaj sayısı",
         acil="Yetkili limiti aşılınca botun acil durumunu aç",
         muaf="Yetkili işlem limitinden muaf rol",
+        muaf_kaldır="Muaf rolü ayardan çıkar",
         yetki_al="Limit aşılınca kişinin yetkili rollerini al ve kurucuya sor",
     )
     async def shield(
         self,
         i,
-        etiket: ac.Range[int, 1, 50] = 5,
-        hız: ac.Range[int, 2, 20] = 6,
-        tekrar: ac.Range[int, 2, 20] = 3,
-        acil: bool = False,
+        etiket: ac.Range[int, 1, 50] | None = None,
+        hız: ac.Range[int, 2, 20] | None = None,
+        tekrar: ac.Range[int, 2, 20] | None = None,
+        acil: bool | None = None,
         muaf: discord.Role | None = None,
         yetki_al: bool | None = None,
+        muaf_kaldır: bool = False,
     ):
         """Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar."""
         access(i, True)
         s = module(i, "guard")
-        if yetki_al is not None and (etiket, hız, tekrar, acil, muaf) == (5, 6, 3, False, None):
-            # Yalnızca bu seçenek yazıldıysa kayıtlı sınırları ve muaf rolü sıfırlama.
-            s.put(i.guild_id, "auto_strip", int(yetki_al))
-            return await reply(
-                i,
-                "Koruma",
-                f"Yetki alma {'açık' if yetki_al else 'kapalı'}. Diğer ayarlar korundu.",
-            )
         if acil and not await confirm(
             i,
             "Limitte moderatör komutları ve yeni odalar kurucu /acildurum ile açana kadar duracak.",
@@ -195,18 +198,28 @@ class Controls(commands.Cog):
             ("mentions", etiket),
             ("flood", hız),
             ("duplicates", tekrar),
-            ("auto_emergency", int(acil)),
+            ("auto_emergency", None if acil is None else int(acil)),
             ("audit_exempt", muaf.id if muaf else None),
+            ("auto_strip", None if yetki_al is None else int(yetki_al)),
         ]:
-            s.put(i.guild_id, key, val)
-        # Verilmediğinde korumayı kapatma. Panelden açılmış olabilir.
-        if yetki_al is not None:
-            s.put(i.guild_id, "auto_strip", int(yetki_al))
-        strip = s.get(i.guild_id, "auto_strip") == "1"
+            # Yazılmayan alan kayıtlı değerini korur. Panelden açılmış olabilir.
+            if val is not None:
+                s.put(i.guild_id, key, val)
+        if muaf_kaldır:
+            s.put(i.guild_id, "audit_exempt", None)
+
+        def saved(key, default=None):
+            return s.get(i.guild_id, key) or default
+
+        exempt = saved("audit_exempt")
         await reply(
             i,
             "Koruma",
-            f"Etiket {etiket} • Hız {hız} • Tekrar {tekrar} • Otomatik acil durum {acil} • Yetki alma {'açık' if strip else 'kapalı'}",
+            f"Etiket {saved('mentions', 5)} • Hız {saved('flood', 6)} • Tekrar {saved('duplicates', 3)}\n"
+            f"Otomatik acil durum {'açık' if saved('auto_emergency') == '1' else 'kapalı'} • "
+            f"Yetki alma {'açık' if saved('auto_strip') == '1' else 'kapalı'}\n"
+            f"Muaf rol • {f'<@&{exempt}>' if exempt and exempt != '0' else 'Yok'}\n\n"
+            "Yazmadığın ayarlar korunur.",
         )
 
     @ac.command(

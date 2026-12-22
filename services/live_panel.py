@@ -427,7 +427,7 @@ async def draw_act(bot, g, actor, op, data):
             bot.store.put(g.id, f"rules:{mid}", None)
             return "Ek şartlar kaldırıldı."
         await controls.rules.callback(
-            controls, i, str(mid), v["tag"] or None, v["days"], v["messages"], v["voice"]
+            controls, i, str(mid), v["tag"] or "-", v["days"], v["messages"], v["voice"]
         )
         return "Ek şartlar kaydedildi ve kanalda duyuruldu."
     if op not in ("finish", "cancel", "reroll"):

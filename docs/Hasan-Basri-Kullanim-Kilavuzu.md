@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.8.4"
+version: "12.8.5"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.8.4 · 100 komut · 25 konu
+v12.8.5 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -430,7 +430,9 @@ Yanıt gecikiyorsa ilk kontrolü bununla yap.
 
 `/botbilgi`
 
-Bir sorun bildirirken sürümü de belirt.
+Alanlar · `düzenle · tür · metin`
+
+Tek sunucuda kurucu, tür ve metinle durumu hemen değiştirir. Profili düzenle ile ekranları ve açıklamayı yönetir.
 
 #### /sunucubilgi
 
@@ -449,6 +451,16 @@ Bir sorun bildirirken sürümü de belirt.
 Alanlar · `üye`
 
 Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içinde tam boyutta gösterir.
+
+#### /profil
+
+**Üye** · Kendi profilini aç veya sunucudaki profil açıklamanı değiştir.
+
+`/profil açıklama:Kahve ve oyun`
+
+Alanlar · `açıklama · zemin`
+
+Kendi profilini aç. Açıklaman sunucudaki diğer üyelere görünür. Silmek için - yaz.
 
 ### Sohbet ve etkinlik
 
@@ -470,7 +482,7 @@ Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kan
 
 Alanlar · `işlem* · dakika · mesaj · numara`
 
-DM açık olmalı. Liste ile numarayı bul, iptal ile sil.
+DM açık olmalı. Liste ile numarayı bul, iptal ile sil. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.
 
 #### /afk
 
@@ -536,7 +548,7 @@ Beş dakikada bir denetlenir. YouTube için UC ile başlayan kanal kimliği gere
 
 #### /kayıt
 
-**Başvuru sahibi** · Üyeliğe başvur, başvurunu takip et veya isim rengini değiştir.
+**Başvuru sahibi** · Üyeliğe başvur veya başvuru durumunu takip et.
 
 `/kayıt`
 
@@ -572,11 +584,23 @@ Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.
 
 ### Sunucu ayarları
 
+#### /log
+
+**Sunucu sahibi** · Log merkezini aç, kalıcı önbelleği ve günlük rapor saatini ayarla.
+
+`/log rapor_saati:21`
+
+Alanlar · `önbellek · rapor_saati`
+
+Kurucu log hedeflerini, filtreleri ve bugünün istatistiklerini görür. Saat Türkiye saatidir. -1 raporu kapatır.
+
 #### /webpanel
 
-**Kurucu veya izinli moderatör** · Kurucu için Discord giriş bağlantısını veya yerel kodu gösterir.
+**Kurucu veya izinli moderatör** · Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.
 
 `/webpanel`
+
+Alanlar · `yerel`
 
 Yedek erişim için /webpanel yerel:True ile tünelden yerel paneli aç. Tek kullanımlık kod iki dakika, işlem yapılmayan oturum 15 dakika geçerlidir. Kodu paylaşma.
 
@@ -624,6 +648,8 @@ Alanlar · `kayıt_kanalı · koruma · oda_girişi · kayıt_kapat`
 
 `/panel`
 
+Alanlar · `denetim · özet · görünüm`
+
 İlgili sistemi seç ve seçeneklerini kontrol et. Ek özellik anahtarları temel komutları kapatmaz.
 
 ### Kayıt kurulumu
@@ -643,6 +669,8 @@ Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırar
 **Sunucu sahibi** · Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar.
 
 `/kayıtkur`
+
+Alanlar · `başvuru · inceleme · sonuç · kurallar · yetkili · kayıtsız · karşılama`
 
 Parametresiz aç ve listelenen kaynakları denetle. Yeni gelenlere Kayıtsız seçeneğini ayarla. **Kur / Onar** sonrasında kuralları yaz ve **Kayıt panelini yayımla** düğmesine bas.
 
@@ -684,11 +712,11 @@ Alanlar · `işlem*`
 
 #### /sustur
 
-**Moderatör veya kurucu** · Üyeye en fazla 24 saat iletişim kısıtlaması uygular.
+**Moderatör veya kurucu** · Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.
 
 `/sustur üye:@Deniz dakika:15 sebep:Sohbette taşkınlık`
 
-Alanlar · `üye* · dakika* · sebep*`
+Alanlar · `üye* · dakika* · sebep* · karantina`
 
 Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.
 
@@ -736,11 +764,27 @@ Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden su
 
 ### Moderasyon kayıtları
 
+#### /logara
+
+**Moderatör veya kurucu** · Erişebildiğin son 7 günlük kayıtları filtrele ve log kartlarını aç.
+
+`/logara tür:Mesajlar`
+
+Alanlar · `üye · yetkili · kanal · tür · işlem · metin · başlangıç · bitiş`
+
+Son 7 günü tara. Tarihi GG.AA.YYYY biçiminde yaz. Metin araması için kalıcı önbellek açık olmalı.
+
 #### /ismimkur
+
+**Sunucu sahibi** · İsim Değiştirme rolünü oluştur veya mevcut rolü kullan. Rolü üyelere elle ver.
+
+Alanlar · `sembol`
 
 Kurucu `/ismimkur sembol:★` ile izinleri boş **İsim Değiştirme** rolünü oluşturur, aynı adlı rol varsa onu kullanır ve seçtiği üyelere elle verir. Bot için Rolleri Yönet ve Takma Adları Yönet izinleri gerekir. Bot rolü üyelerin üzerinde olmalıdır. Diğer üyelerin Discord üzerinden adını değiştirememesi için @everyone ve diğer üye rollerinde Takma Adı Değiştir iznini kapatın.
 
 #### /ismim
+
+**İsim Değiştirme rolü olan üye** · Kendi takma adını değiştir veya sıfırla. İsim Değiştirme rolü gerekir.
 
 Yeni adını yaz veya profil adına dönmek için boş gönder. Bekleme süresi yoktur. Mevcut ön ek korunur. Sembol belirtilmediyse baştaki simgeler korunur. Sembol korunarak sıfırlandığında o anki profil adı takma ada kopyalanır. Değişiklikler üye logunda görünür.
 
@@ -770,9 +814,9 @@ Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kulla
 
 `/sicil üye:@Deniz`
 
-Alanlar · `üye*`
+Alanlar · `üye* · vaka · karar`
 
-Sunucuda bulunan üyeyi seç. Gerekçeleri yeni bir işlem öncesinde incele.
+İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
 
 #### /notekle
 
@@ -814,7 +858,7 @@ Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini ko
 
 #### /yavaşmod
 
-**Sunucu sahibi** · Metin kanalının mesaj aralığını ayarlar.
+**Sunucu sahibi** · Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.
 
 `/yavaşmod saniye:10`
 
@@ -826,9 +870,11 @@ Alanlar · `saniye*`
 
 Uzun silmelerde Durumu yenile ile canlı takibi uzat. /temizle ile devam eden işi veya bot yeniden başlatılana kadar son işlem özetini görebilirsin.
 
-**Sunucu sahibi** · Metin kanalında veya ses ve sahne kanallarının sohbetinde temizlik menüsünü açar. Kanal silinmez.
+**Sunucu sahibi** · Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.
 
 `/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25`
+
+Alanlar · `kapsam · adet`
 
 **Kapsam** · Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1, 3, 6 veya 12 ay ya da tüm geçmiş. Ay hesabı Türkiye saatinde aynı güne, o gün yoksa ay sonuna gider. Özel adet 1–50 olabilir. Kapsam ve adet birlikte kullanılamaz.
 
@@ -850,7 +896,7 @@ Alanlar · `eşik* · saniye · acil · sustur`
 
 #### /filtre
 
-**Sunucu sahibi** · Parametresiz /filtre durum panelini açar. Mesaj erişimini, sohbet kurallarını ve istisnaları gösterir.
+**Sunucu sahibi** · Sohbet ve yetişkin içerik filtrelerini ayarlar. NSFW denetimi bağımsızdır.
 
 `/filtre büyükharf:80 emoji:8 bağlantı:True`
 
@@ -874,9 +920,9 @@ Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını ka
 
 `/korumaayar etiket:5 hız:6 tekrar:3 acil:False`
 
-Alanlar · `etiket · hız · tekrar · acil · muaf · yetki_al`
+Alanlar · `etiket · hız · tekrar · acil · muaf · yetki_al · muaf_kaldır`
 
-yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.
+Yalnızca yazdığın ayar değişir. Muaf rolü silmek için muaf_kaldır:True gönder. yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.
 
 #### /acildurum
 
@@ -916,7 +962,7 @@ Kendi kartını görmek için üye seçmeden çalıştır.
 
 Alanlar · `tema* · hareketli · unvan · xp · çubuk · sıra · çerçeve`
 
-Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
+Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
 
 ### Sıralamalar
 
@@ -956,7 +1002,7 @@ Tarih seçmeden günlük liderlere bakabilirsin.
 
 `/istatistik üye:@Deniz dönem:Ay`
 
-Alanlar · `üye`, `dönem`
+Alanlar · `üye · dönem`
 
 Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.
 
@@ -988,9 +1034,9 @@ Puan kazanılmasını istemediğin kanallarda False seç.
 
 `/xpayar puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!`
 
-Alanlar · `puan · muaf · kanal · mesaj`
+Alanlar · `puan · muaf · kanal · mesaj · kaldır`
 
-Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.
+Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Boş gönderirsen güncel ayarları görürsün.
 
 #### /seviyeödül
 
@@ -1026,7 +1072,7 @@ Alanlar · `rol*`
 
 #### /roltanımla
 
-**Sunucu sahibi** · Seçilebilir rolleri düzenler veya rol panelini yayınlar.
+**Sunucu sahibi** · Kurucu, seçilebilir rolleri düzenler veya rol panelini yayınlar.
 
 `/roltanımla rol:@Valorant etkin:True`
 
@@ -1114,7 +1160,7 @@ Kurulan giriş kanalına katılarak özel odanı oluştur.
 
 Alanlar · `isim · limit · devret`
 
-Sahipliği aktarırken devret alanından yeni sahibini seç.
+Ad ve kişi sınırı sonraki odanda da kullanılır. Sahipliği aktarırken devret alanından yeni sahibini seç.
 
 #### /odadavet
 
@@ -1218,7 +1264,7 @@ Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.
 
 Alanlar · `kimlik* · tag · gün · mesaj · ses`
 
-Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.
+Çekilişin açıldığı kanalda gerçek kimliği gir. Yazmadığın şartlar korunur. Sayıyı kaldırmak için 0, tag için - gir. Yeni şartlar sonraki katılımları etkiler.
 
 #### /çekilişyönet
 
@@ -1260,7 +1306,7 @@ Dakika üstlenme süresidir. 0 süre sınırını kaldırır. Kanal ömrü için
 
 `/destek konu:Teknik destek`
 
-Alanlar · `konu*`
+Alanlar · `konu* · yeniden`
 
 Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.
 
@@ -1308,7 +1354,7 @@ Her gün mesaj, ses, ekip, etkinlik ve Basri Coin görevlerinden üçü gelir. �
 
 `/bakiye`
 
-Günlük ödül zamanını kartında görebilirsin. Harcama geçmişi için /envanter kullan.
+Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.
 
 #### /günlük
 
@@ -1378,12 +1424,19 @@ Tema ve sandık unvanını menüden seç. Son on hareketini incele.
 
 #### /casino
 
+**Üye** · Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.
+
+Alanlar · `oyun · bahis · tahmin`
+
 `/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
 
 - **Zar** · `/casino oyun:zar tahmin:tek bahis:20` görünen üç yüzün toplamına oynar. Doğru tahmin 2×.
 - **Yazı tura** · Sayılı yüz yazı, ay yıldız tura. Doğru tahmin 2×.
 - **Blackjack** · Kart al veya dur. As 1 veya 11 sayılır. Masa 17’de durur. Kazanç 2×, eşitlikte iade. İlk iki kartta 21 oyunu bitirir. /casino ile devam et. 15 dakika hamle yapmazsan bahis kaybolur.
 - **Rulet** · Kırmızı, siyah veya 18 sayılık aralık 2×, düzine 3×, yeşil veya belirli bir sayı 36× öder. Sıfır hiçbir aralığa girmez.
+- **Poker** · Beş kart gelir, bir kez kart değiştirebilirsin. Çift 1×, sıralı renk 50× öder. Yarım kalan ele /casino ile dön.
+- **Slot** · Üç aynı simge 10× öder, iki aynı simge bahsi geri verir.
+- **Çark** · Bir dilimde durur ve en fazla 4× öder.
 
 ## Kurucu için kaynak takibi
 

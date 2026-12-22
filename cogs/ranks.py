@@ -553,14 +553,16 @@ class Ranks(commands.Cog):
         muaf="Puan kazanmayacak rol",
         kanal="Seviye duyuru kanalı",
         mesaj="Şablon içinde {üye} ve {seviye} kullan",
+        kaldır="Muaf rolü veya duyuru kanalını ayardan çıkar",
     )
     async def xpconfig(
         self,
         i,
-        puan: ac.Range[int, 1, 100] = 10,
+        puan: ac.Range[int, 1, 100] | None = None,
         muaf: discord.Role | None = None,
         kanal: discord.TextChannel | None = None,
-        mesaj: ac.Range[str, 1, 300] = "🎉 {üye} seviye {seviye} oldu!",
+        mesaj: ac.Range[str, 1, 300] | None = None,
+        kaldır: Literal["muaf", "kanal"] | None = None,
     ):
         """Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar."""
         access(i, True)
@@ -570,8 +572,26 @@ class Ranks(commands.Cog):
             ("level_channel", kanal.id if kanal else None),
             ("level_text", mesaj),
         ]:
-            self.bot.store.put(i.guild_id, key, value)
-        await reply(i, "XP ayarları", f"Yeni mesajlar • {puan} XP. Önceki puanlar korundu.")
+            # Yazılmayan alan kayıtlı değerini korur.
+            if value is not None:
+                self.bot.store.put(i.guild_id, key, value)
+        if kaldır:
+            self.bot.store.put(
+                i.guild_id, {"muaf": "xp_exempt", "kanal": "level_channel"}[kaldır], None
+            )
+
+        def saved(key):
+            return self.bot.store.get(i.guild_id, key)
+
+        role, channel = saved("xp_exempt"), saved("level_channel")
+        await reply(
+            i,
+            "XP ayarları",
+            f"Yeni mesajlar • **{saved('message_xp') or 10} XP**\n"
+            f"Muaf rol • {f'<@&{role}>' if role else 'Yok'}\n"
+            f"Seviye duyurusu • {f'<#{channel}>' if channel else 'Kapalı'}\n\n"
+            "Yazmadığın ayarlar ve önceki puanlar korunur.",
+        )
 
     @ac.command(name="puanbilgi", description="XP kazanma ve seviye kurallarını gösterir.")
     async def rules(self, interaction):
