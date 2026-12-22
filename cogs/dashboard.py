@@ -562,6 +562,33 @@ class Dashboard(commands.Cog):
                 )
             except Denied as exc:
                 return web.json_response({"problem": str(exc)}, status=400)
+        if action in ("systems", "systemsSave"):
+            from services import systems_panel
+
+            try:
+                note = ""
+                if action == "systemsSave":
+                    async with self.lock:
+                        # Kilit beklenirken sunucu sahibi değişmiş olabilir.
+                        if g.owner_id != actor or gid not in self.bot.allowed:
+                            raise web.HTTPForbidden()
+                        note = await systems_panel.update(self.bot, g, data)
+                    self.remember(gid, actor, "systems", note)
+                    await audit_event(
+                        self.bot,
+                        g,
+                        "Web paneli • " + discord.utils.escape_markdown(note),
+                        "bot",
+                        actor_id=actor,
+                    )
+                return web.json_response({"systems": systems_panel.overview(self.bot, g)})
+            except Denied as exc:
+                return web.json_response({"problem": str(exc)}, status=400)
+            except discord.HTTPException:
+                return web.json_response(
+                    {"problem": "Discord işlemi doğrulamadı. İzinleri ve rol sırasını kontrol et."},
+                    status=400,
+                )
         if action == "reviewLog":
             mid, note = data.get("message"), data.get("note")
             if (

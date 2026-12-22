@@ -1,0 +1,240 @@
+"""Web panelindeki koruma, uyarı, market, turnuva, yayın ve yıldız panosu ayarları."""
+
+import json
+
+from core.audit import destination
+from database.store import Denied
+from services import feeds, shop, warnings
+from services import tournament as cups
+
+
+def rooms(g):
+    """Botun mesaj ve bağlantı gönderebildiği metin kanalları."""
+    result = []
+    for channel in g.text_channels:
+        perms = channel.permissions_for(g.me)
+        if perms.view_channel and perms.send_messages and perms.embed_links:
+            result.append([str(channel.id), channel.name])
+    return result
+
+
+def sellable(bot, g):
+    """Markette satılabilecek kozmetik roller."""
+    from cogs.automation import validate
+
+    result = []
+    for role in reversed(g.roles):
+        try:
+            validate(bot.store, g, role)
+        except Denied:
+            continue
+        result.append([str(role.id), role.name])
+    return result
+
+
+def overview(bot, g):
+    """Sayfadaki güncel ayarları derle. Kimlikler tarayıcı için metne çevrilir."""
+    store = bot.store
+    db, gid = store.db, g.id
+    raid = json.loads(store.get(gid, "raid", "null"))
+    star = json.loads(store.get(gid, "starboard", "null"))
+    try:
+        cup = cups.active(db, gid)
+    except Denied:
+        cup = None
+    if cup:
+        names = cups.entries(db, cup["id"])
+        cup = {
+            "title": cup["title"],
+            "state": cup["state"],
+            "count": len(names),
+            "capacity": cup["capacity"],
+            "matches": [
+                [str(a), names.get(a, "?"), str(b), names.get(b, "?")]
+                for a, b, _ in cups.waiting(cup)
+            ],
+            "players": [[str(uid), name] for uid, name in names.items()],
+        }
+    return {
+        "strip": store.get(gid, "auto_strip") == "1",
+        "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
+        "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
+        "steps": [[n, m, warnings.label(m)] for n, m in sorted(warnings.steps(store, gid).items())],
+        "warnDays": warnings.valid_days(store, gid),
+        "shop": [
+            [p.id, p.name, p.price, shop.KINDS[p.kind][0], plain(p)] for p in shop.listing(db, gid)
+        ],
+        "cup": cup,
+        "feeds": [
+            [ident, platform, name, getattr(g.get_channel(cid), "name", "Silinmiş kanal")]
+            for ident, platform, name, cid in db.execute(
+                "SELECT id,platform,name,channel FROM feeds WHERE guild=? ORDER BY id", (gid,)
+            )
+        ],
+        "star": star and [str(star[0]), star[1]],
+        "transcript": store.get(gid, "ticket_transcript") != "0",
+        "transcriptReady": bool(bot.intents.message_content and destination(bot, g, "support")[0]),
+        "channels": rooms(g),
+        "roles": sellable(bot, g),
+        "mentions": [[str(r.id), r.name] for r in reversed(g.roles) if r.mentionable],
+    }
+
+
+def plain(p):
+    """Ürün özetini Discord zaman etiketi olmadan yaz."""
+    from datetime import datetime
+
+    from services.ranking import LOCAL
+
+    ends, p.ends = p.ends, None
+    text = shop.describe(p)
+    p.ends = ends
+    if ends:
+        text += f" · {datetime.fromtimestamp(ends, LOCAL):%d.%m.%Y %H:%M} kalkar"
+    return text
+
+
+def number(data, key, low, high):
+    value = data.get(key)
+    if type(value) is not int or not low <= value <= high:
+        raise Denied(f"Alanları kontrol et: {low}–{high} arasında sayı gir.")
+    return value
+
+
+def flag(data, key):
+    if type(data.get(key)) is not bool:
+        raise Denied("Durum seç.")
+    return data[key]
+
+
+def snowflake(data, key):
+    value = data.get(key)
+    if (
+        not isinstance(value, str)
+        or not value.isascii()
+        or not value.isdecimal()
+        or len(value) > 19
+    ):
+        raise Denied("Listeden bir seçim yap.")
+    return int(value)
+
+
+def channel_of(g, data):
+    channel = g.get_channel(snowflake(data, "channel"))
+    if not channel or str(channel.id) not in dict(rooms(g)):
+        raise Denied("Botun mesaj ve bağlantı gönderebildiği bir kanal seç.")
+    return channel
+
+
+async def update(bot, g, data):
+    """Tek bir ayarı doğrula ve uygula. İşlem geçmişine yazılacak özeti döndür."""
+    from cogs.hub import enabled
+
+    store, gid, op = bot.store, g.id, data.get("op")
+    db = store.db
+    if op == "strip":
+        on = flag(data, "active")
+        if on and not (
+            g.me.guild_permissions.manage_roles and g.me.guild_permissions.view_audit_log
+        ):
+            raise Denied("Bota Rolleri Yönet ve Denetim Kaydını Gör izinlerini ver.")
+        store.put(gid, "auto_strip", int(on))
+        return f"Limitte yetki alma {'açık' if on else 'kapalı'}"
+    if op == "raid":
+        if not flag(data, "active"):
+            store.put(gid, "raid", None)
+            store.put(gid, "raid_timeout", None)
+            return "Toplu giriş varsayılana döndü"
+        if not bot.intents.members:
+            raise Denied("Önce üye olaylarını etkinleştir.")
+        rule = [
+            number(data, "count", 2, 100),
+            number(data, "seconds", 5, 300),
+            flag(data, "emergency"),
+        ]
+        minutes = number(data, "timeout", 0, 1440)
+        store.put(gid, "raid", json.dumps(rule))
+        store.put(gid, "raid_timeout", minutes or None)
+        if guard := bot.get_cog("Guard"):
+            guard.joins.pop(gid, None)
+        return f"Toplu giriş {rule[1]} saniyede {rule[0]} katılım"
+    if op == "warnStep":
+        count, penalty = number(data, "count", 2, 20), data.get("penalty")
+        warnings.configure(store, gid, count, penalty)
+        return f"{count}. uyarı → {warnings.label(penalty) if penalty else 'kaldırıldı'}"
+    if op == "warnDays":
+        days = number(data, "days", 0, 365)
+        store.put(gid, warnings.DAYS, days or None)
+        return f"Uyarı geçerliliği {f'{days} gün' if days else 'süresiz'}"
+    if op == "shopAdd":
+        return "Market ürünü eklendi • " + await shop.add(store, g, data)
+    if op == "shopRemove":
+        return "Market ürünü kaldırıldı • " + shop.remove(db, gid, number(data, "id", 1, 2**53))
+    if op == "feedAdd":
+        channel = channel_of(g, data)
+        role = g.get_role(snowflake(data, "role")) if data.get("role") else None
+        if not isinstance(data.get("target"), str) or data.get("platform") not in (
+            "twitch",
+            "youtube",
+        ):
+            raise Denied("Platform ve hesap alanlarını doldur.")
+        name = await feeds.follow(db, g, data["platform"], data["target"][:120], channel, role)
+        return f"Yayın takibi • {name}"
+    if op == "feedRemove":
+        with db:
+            row = db.execute(
+                "DELETE FROM feeds WHERE guild=? AND id=? RETURNING name",
+                (gid, number(data, "id", 1, 2**53)),
+            ).fetchone()
+        if not row:
+            raise Denied("Bu takip zaten kaldırılmış.")
+        return f"Yayın takibi kaldırıldı • {row[0]}"
+    if op == "star":
+        if not flag(data, "active"):
+            store.put(gid, "starboard", None)
+            return "Yıldız panosu kapalı"
+        channel, stars = channel_of(g, data), number(data, "stars", 1, 50)
+        store.put(gid, "starboard", json.dumps([channel.id, stars]))
+        return f"Yıldız panosu • #{channel.name} • {stars} ⭐"
+    if op == "transcript":
+        on = flag(data, "active")
+        store.put(gid, "ticket_transcript", None if on else "0")
+        return f"Talep dökümü {'açık' if on else 'kapalı'}"
+    if op not in ("cupCreate", "cupStart", "cupResult", "cupFix", "cupCancel"):
+        raise Denied("Bilinmeyen işlem.")
+    cog = bot.get_cog("Tournaments")
+    if op == "cupCreate":
+        title, prize = data.get("title"), number(data, "prize", 0, 100_000)
+        if not isinstance(title, str) or not 1 <= len(title.strip()) <= 80:
+            raise Denied("Başlık 1–80 karakter olmalı.")
+        if prize and not enabled(store, gid, "games"):
+            raise Denied("Basri Coin ödülü için oyun modülünü aç.")
+        await cog.launch(
+            channel_of(g, data),
+            title.strip(),
+            flag(data, "teams"),
+            number(data, "capacity", 2, 32),
+            prize,
+            flag(data, "third"),
+            flag(data, "rooms"),
+        )
+        return f"Turnuva oluşturuldu • {title.strip()}"
+    cup, champion = cups.active(db, gid), None
+    names = cups.entries(db, cup["id"])
+    if op == "cupStart":
+        cups.start(db, gid)
+        text = "Kura çekildi"
+    elif op == "cupCancel":
+        cups.cancel(db, gid)
+        text = "İptal edildi"
+    else:
+        uid = snowflake(data, "winner")
+        name = names.get(uid, "?")
+        if op == "cupFix":
+            cups.correct(db, gid, uid, cups.mistake(cup, uid))
+            text = f"Sonuç düzeltildi • {name}"
+        else:
+            champion = cups.result(db, gid, uid, cups.pending(cup["rounds"], uid, cup["third"]))
+            text = f"{name} {'şampiyon' if champion else 'kazandı'}"
+    await cog.sync(g, cup["id"], champion)
+    return f"Turnuva • {cup['title']} • {text}"

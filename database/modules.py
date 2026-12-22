@@ -4,7 +4,7 @@ import json
 import secrets
 import time
 
-from database import community, content_cases, rewards
+from database import community, content_cases, rewards, systems
 from database.release import migrate, record
 from database.store import Denied
 
@@ -14,6 +14,7 @@ def install(db):
     community.install(db)
     rewards.install(db)
     content_cases.install(db)
+    systems.install(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS panel_history(
       id INTEGER PRIMARY KEY,guild INTEGER,actor INTEGER,setting TEXT,value INTEGER,created INTEGER DEFAULT(unixepoch()));

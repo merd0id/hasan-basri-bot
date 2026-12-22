@@ -80,24 +80,34 @@ class Policy(commands.Cog):
 
     @ac.command(
         name="baskın",
-        description="Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla.",
+        description="Toplu giriş eşiğini, acil durumu ve yeni hesap susturmasını ayarla.",
     )
     @ac.describe(
-        eşik="Katılan hesap sayısı", saniye="İzlenen süre", acil="Eşikte botun acil durumunu aç"
+        eşik="Katılan hesap sayısı",
+        saniye="İzlenen süre",
+        acil="Eşikte botun acil durumunu aç",
+        sustur="Eşikte 7 günden yeni hesapları kaç dakika sustur? 0 kapatır.",
     )
     async def raid(
-        self, i, eşik: ac.Range[int, 2, 100], saniye: ac.Range[int, 5, 300] = 30, acil: bool = False
+        self,
+        i,
+        eşik: ac.Range[int, 2, 100],
+        saniye: ac.Range[int, 5, 300] = 30,
+        acil: bool = False,
+        sustur: ac.Range[int, 0, 1440] = 0,
     ):
-        """Toplu giriş uyarısının eşiğini ve isteğe bağlı acil durumu ayarla."""
+        """Toplu giriş eşiğini, acil durumu ve yeni hesap susturmasını ayarla."""
         g, _, _ = access(i, True)
         if not i.client.intents.members:
             raise Denied("Önce üye olaylarını etkinleştir.")
         i.client.store.put(g.id, "raid", json.dumps([eşik, saniye, acil]))
+        i.client.store.put(g.id, "raid_timeout", sustur or None)
         i.client.get_cog("Guard").joins.pop(g.id, None)
         await reply(
             i,
             "Toplu giriş",
-            f"{saniye} saniyede {eşik} katılım • {'Acil durum ve uyarı' if acil else 'Yalnızca uyarı'}",
+            f"{saniye} saniyede {eşik} katılım • {'Acil durum ve uyarı' if acil else 'Yalnızca uyarı'}"
+            + (f" • Yeni hesaplar {sustur} dk susturulur" if sustur else ""),
         )
 
     @ac.command(

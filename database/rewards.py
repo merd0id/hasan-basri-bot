@@ -126,7 +126,12 @@ def weekly(db, gid, uid, games):
     ).fetchall()
     wins = sum(reason in games and delta > 0 for reason, delta in rows)
     days = sum(reason == "Günlük" for reason, _ in rows)
-    status = "İki görevi de tamamlayıp /görev yaz."
+    # Casino oynamayan üye sandığı günlük görevlerle de açabilir.
+    wins += db.execute(
+        "SELECT count(*) FROM quest_claims WHERE guild=? AND user=? AND day>=? AND quest NOT IN ('win','bonus')",
+        (gid, uid, week),
+    ).fetchone()[0]
+    status = "İki hedefi de tamamlayıp /görev yaz."
     if wins >= 5 and days >= 3:
         # Ödeme ve haftanın işaretlenmesi aynı işlemde gerçekleşir.
         with db:
@@ -177,4 +182,4 @@ def weekly(db, gid, uid, games):
                     item = secrets.choice(available)
                     db.execute("INSERT INTO inventory VALUES(?,?,?)", (gid, uid, item))
                     status += f" Yeni koleksiyon unvanı • {item}"
-    return f"**Haftalık sandık** • {min(5, wins)}/5 galibiyet · {min(3, days)}/3 günlük ödül\n{status} Yenilenme <t:{int(monday.timestamp()) + 604800}:R>"
+    return f"**Haftalık sandık** • {min(5, wins)}/5 görev veya galibiyet · {min(3, days)}/3 günlük ödül\n{status} Yenilenme <t:{int(monday.timestamp()) + 604800}:R>"

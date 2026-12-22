@@ -1,7 +1,20 @@
 # Sürüm geçmişi
 
-## Yayımlanmadı
+## 12.0.0
 
+- **Yetkili koruması** · `/korumaayar yetki_al:True` ile kısa sürede çok sayıda silme, atma veya yasaklama yapan yetkilinin rolleri alınır. Kurucuya **Yetkileri geri ver**, **Yasakla** ve **Silinenleri geri kur** düğmeleri gelir. İlk kurulumda kapalıdır.
+- **Silinenleri geri kurma** · Silinen kanal ve rollerin ayarları 7 gün saklanır. İzinler, sıra, rol üyeleri ve bağlı bot ayarları yeni kopyaya taşınır. Mesajlar geri gelmez.
+- **Toplu giriş** · `/baskın sustur:60` eşik aşıldığında ve sonraki 10 dakikada katılan, 7 günden yeni hesapları susturur.
+- **Görevler** · Üç galibiyet görevi yerine her üyeye mesaj, ses, ekip, etkinlik ve oyundan her gün üç görev gelir. Haftalık sandıkta görevler de sayılır.
+- **Market** · Kurucu panelden süreli rol, özel renk ve unvan satar. Stok ve satış süresi belirleyebilir. Rol verilemezse ücret iade edilir.
+- **Turnuva** · Oyuncular sonucu bildirir, rakip onaylar, anlaşmazlık yetkiliye gider. Takım kadrosu, maç odaları, üçüncülük maçı, görsel eşleşme tablosu ve `işlem:düzelt` eklendi.
+- **Destek** · Kapanan talebin dökümü özel destek loguna eklenir, üyeye özel mesajla yıldızlı puanlama gider. `/destekraporu` ilk yanıt süresini gösterir. Döküm panelden kapatılabilir.
+- **Ekip arama** · Oyun rolünü etiketleme, süre uzatma, liderlik devri, kadro dolunca bildirim ve **Aynı ekiple tekrar** eklendi.
+- **Uyarılar** · Kademelere sunucudan çıkarma ve yasaklama eklendi. `/cezalar geçerlilik:30` eski uyarıları saymaz.
+- **Özel oda** · Oda adı, sınırı, erişimi ve davetli arkadaşlar sonraki odada hatırlanır.
+- **Etkinlik** · **Katılacağım** diyenler başlangıçtan 15 dakika önce etiketlenir.
+- **Web paneli** · Yeni **Sunucu sistemleri** sayfası koruma, uyarı, market, turnuva, yayın bildirimi, yıldız panosu ve talep dökümünü yönetir.
+- Ekip ilanında yedek kadro açıklamasının görünmemesi düzeltildi.
 - **Site filtresi** · `/filtre nsfw:kaldır` artık yetişkin sitelerinin yanında kaçak bahis, korsan ve sahte Discord/Steam sitelerini de kaldırır. GIF ve diğer bağlantılar serbesttir, yaş kısıtlı kanallar muaftır.
 - **Bot durumu** · Oynuyor, Dinliyor, İzliyor, Yarışıyor, Yayında ve özel durum için en fazla 10 ekran hazırla. Birini sabitle veya hepsini 1–60 dakikada bir sırayla göster. Eski durum metnin otomatik aktarılır.
 - Ekranlar `/botbilgi düzenle:True` kartından ve web panelindeki **Bot durumu** sayfasından canlı önizlemeyle düzenlenir. `/botbilgi tür:Oynuyor metin:Valorant` ekranı hemen gösterir.

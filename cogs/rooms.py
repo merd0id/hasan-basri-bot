@@ -1,5 +1,6 @@
 """Geçici ses odalarında sahiplik, erişim ve panel işlemleri."""
 
+import json
 import logging
 
 import discord
@@ -31,6 +32,40 @@ def forget(store, gid, cid):
             "DELETE FROM preferences WHERE guild=? AND key IN (?,?)",
             (gid, f"room:{cid}", f"locked_room:{cid}"),
         )
+
+
+def saved(store, gid, uid):
+    """Üyenin son oda tercihlerini getir."""
+    return json.loads(store.get(gid, f"roompref:{uid}", "{}"))
+
+
+def save(store, gid, uid, **changes):
+    """Verilen tercihleri yaz, diğerlerini koru."""
+    store.put(gid, f"roompref:{uid}", json.dumps(saved(store, gid, uid) | changes))
+
+
+def befriend(store, gid, uid, friend, keep):
+    """Davet edilen üyeyi sonraki odalar için hatırla veya listeden çıkar."""
+    friends = [f for f in saved(store, gid, uid).get("friends", []) if f != friend]
+    save(store, gid, uid, friends=(friends + [friend])[-20:] if keep else friends)
+
+
+def restored(store, guild, member):
+    """Tercihleri yeni oda ayarlarına çevir. Üyeliği biten arkadaşlar atlanır."""
+    pref = saved(store, guild.id, member.id)
+    if not pref:
+        return {}, {}
+    rid = store.roles(guild.id)[1]
+    allow = discord.PermissionOverwrite(view_channel=True, connect=True)
+    users = [guild.get_member(uid) for uid in pref.get("friends", [])]
+    rules = {u: allow for u in users if u and u.get_role(rid)}
+    role = guild.get_role(rid)
+    if pref.get("open") and role and not role.is_default():
+        rules[role] = allow
+    options = {"name": pref["name"]} if pref.get("name") else {}
+    if pref.get("limit"):
+        options["user_limit"] = pref["limit"]
+    return options, rules
 
 
 def current_room(i):
@@ -114,7 +149,14 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
             raise Denied("Odayı, adı ve 0–99 arasındaki sınırı kontrol et.")
         await i.response.defer(ephemeral=True, thinking=True)
         await room.edit(name=self.name.value.strip(), user_limit=int(self.limit.value))
-        await reply(i, "Oda güncellendi", room.mention)
+        save(
+            i.client.store,
+            i.guild_id,
+            i.user.id,
+            name=self.name.value.strip(),
+            limit=int(self.limit.value),
+        )
+        await reply(i, "Oda güncellendi", f"{room.mention} · Sonraki odanda da kullanılacak.")
 
 
 class RoomControls(View):
@@ -175,6 +217,7 @@ class RoomControls(View):
             if opened
             else None,
         )
+        save(i.client.store, i.guild_id, i.user.id, open=opened)
         await reply(
             i,
             "Oda erişimi",
@@ -251,6 +294,7 @@ class RoomControls(View):
             if deny
             else None,
         )
+        befriend(i.client.store, i.guild_id, i.user.id, user.id, False)
         if (deny or not ban) and user.voice and user.voice.channel == room:
             await user.move_to(None, reason="Özel oda erişimi")
         await reply(

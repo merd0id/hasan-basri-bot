@@ -15,7 +15,6 @@ from database.store import Denied
 from services import feeds
 
 log = logging.getLogger(__name__)
-LIMIT = 20
 
 
 class Streams(commands.Cog):
@@ -76,33 +75,10 @@ class Streams(commands.Cog):
             if not removed:
                 raise Denied("Bu hesap takip edilmiyor. Listeden kontrol et.")
             return await reply(i, "Yayın bildirimleri", "Takip kaldırıldı.")
-        target = feeds.parse_target(platform, hesap)
         if not kanal:
             raise Denied("Duyuru kanalını seç.")
-        perms = kanal.permissions_for(i.guild.me)
-        if not (perms.view_channel and perms.send_messages and perms.embed_links):
-            raise Denied("Botun bu kanalda mesaj ve bağlantı gönderme izni yok.")
-        if rol and (rol.is_default() or not (rol.mentionable or perms.mention_everyone)):
-            raise Denied("Bot bu rolü etiketleyemez. Rolü etiketlenebilir yap.")
         await i.response.defer(ephemeral=True)
-        try:
-            name, seen = await feeds.resolve(platform, target)
-        except feeds.FAILURES:
-            raise Denied(f"{platform.title()} yanıt vermedi. Biraz sonra tekrar dene.") from None
-        with self.db:
-            args = (gid, platform, target)
-            known = self.db.execute(
-                "SELECT 1 FROM feeds WHERE guild=? AND platform=? AND target=?", args
-            ).fetchone()
-            count = self.db.execute("SELECT count(*) FROM feeds WHERE guild=?", (gid,)).fetchone()
-            if not known and count[0] >= LIMIT:
-                raise Denied(f"En fazla {LIMIT} hesap takip edilebilir.")
-            self.db.execute(
-                """INSERT INTO feeds(guild,platform,target,name,channel,role,seen) VALUES(?,?,?,?,?,?,?)
-                ON CONFLICT(guild,platform,target) DO UPDATE SET name=excluded.name,
-                channel=excluded.channel,role=excluded.role""",
-                (*args, name, kanal.id, rol.id if rol else 0, seen),
-            )
+        name = await feeds.follow(self.db, i.guild, platform, hesap, kanal, rol)
         await reply(
             i, "Yayın bildirimleri", f"**{name}** takip ediliyor. Duyurular {kanal.mention}"
         )

@@ -332,17 +332,21 @@ class Community(commands.Cog):
     @ac.rename(game="oyun", size="kişi")
     @ac.describe(game="Oyun adı", size="Sen dahil toplam oyuncu sayısı")
     @ac.checks.cooldown(1, 60)
-    @ac.describe(mod="Oyun modu, lig veya tercih edilen rütbe")
+    @ac.describe(
+        mod="Oyun modu, lig veya tercih edilen rütbe",
+        rol="Haber verilecek oyun rolü. Yalnızca rol panelindeki roller seçilebilir.",
+    )
     async def party(
         self,
         interaction,
         game: ac.Range[str, 1, 60],
         size: ac.Range[int, 2, 25],
         mod: ac.Range[str, 1, 60] = "Serbest",
+        rol: discord.Role | None = None,
     ):
         """30 dakika boyunca katılım düğmeli ekip ilanı açar."""
         public(interaction)
-        await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod)
+        await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod, rol)
 
     @ac.command(name="oylama", description="İki ile altı seçenekli, süreli bir oylama başlatır.")
     @ac.rename(question="soru", first="birinci", second="ikinci")
@@ -418,6 +422,22 @@ class Community(commands.Cog):
         card = command_card(interaction, title, body)
         card.timestamp = datetime.fromtimestamp(start, UTC)
         await interaction.response.send_message(embed=card, view=Ballot(True))
+        message = await interaction.original_response()
+        db = interaction.client.store.db
+        with db:
+            db.execute(
+                "INSERT OR REPLACE INTO event_reminders VALUES(?,?,?,?,?,?,?)",
+                (
+                    interaction.guild_id,
+                    interaction.channel_id,
+                    message.id,
+                    title,
+                    start,
+                    # Yakın etkinlikte önceden uyarı yerine başlangıçta etiketle.
+                    start - 900 if minutes >= 20 else start,
+                    ses.id if ses else None,
+                ),
+            )
         note = await publish(interaction, title, start, süre, açıklama, ses, haftalık)
         await reply(interaction, "Etkinlik", note)
 

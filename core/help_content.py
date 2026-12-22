@@ -86,7 +86,7 @@ GUIDE = {
     ),
     "baskın": (
         "eşik:10 saniye:30 acil:False",
-        "Toplu katılımda önce uyarı ile dene. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
+        "Önce sustur:0 ile dene. sustur:60 eşik aşıldığında ve sonraki 10 dakikada katılan, 7 günden yeni hesapları bir saat susturur. Acil durumdan çıkmak için /acildurum etkin:False kullan.",
     ),
     "komutayar": (
         "komut:casino işlem:ayarla kanal:#oyun",
@@ -94,7 +94,7 @@ GUIDE = {
     ),
     "görev": (
         "",
-        "Günde üç galibiyet kazan. Haftalık sandık için beş galibiyet ve üç günlük ödül topla.",
+        "Her gün mesaj, ses, ekip, etkinlik ve oyun görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.",
     ),
     "grafik": (
         "gün:7 ölçüt:XP",
@@ -129,7 +129,7 @@ GUIDE = {
     "afk": ("sebep:Moladayım", "Döndüğünde /afk komutunu sebep girmeden çalıştır."),
     "oyuncuara": (
         "oyun:Valorant kişi:5",
-        "Kadro dolunca ilan sahibi takım dağıtabilir. Katıl ve Hazırım düğmelerini kullan. Herkes hazır olunca ilan sahibi ekip odası açabilir.",
+        "rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.",
     ),
     "oylama": (
         "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00 saat:24",
@@ -137,11 +137,11 @@ GUIDE = {
     ),
     "etkinlik": (
         "başlık:Oyun gecesi dakika:60",
-        "Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True her hafta tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
+        "Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
     ),
     "turnuva": (
         "işlem:oluştur başlık:Hafta sonu kupası kontenjan:16",
-        "Üyeler düğmeyle katılır. Başlat ile kura çekilir. Sonuç için kazananı, takımda kaptanı seç. Ödülü yalnızca kurucu belirler.",
+        "Üyeler düğmeyle katılır, kaptan Kadro ile takımını seçer. Başlat kurayı çeker ve maç odalarını açar. Kazanan bildirir, rakip onaylar. Anlaşmazlıkta sonuç, yanlışta düzelt işlemini kullan. Ödülü yalnızca kurucu belirler.",
     ),
     "yayınbildir": (
         "işlem:ekle platform:youtube hesap:UC… kanal:#duyurular",
@@ -225,7 +225,7 @@ GUIDE = {
     ),
     "cezalar": (
         "",
-        "Tek bir üyenin geçmişi için /sicil kullan. Kurucu uyarı:3 dakika:60 ile üçüncü uyarıda otomatik susturma tanımlar.",
+        "Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
     ),
     "kilitle": ("", "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir."),
     "kilitaç": (
@@ -252,7 +252,7 @@ GUIDE = {
     ),
     "korumaayar": (
         "etiket:5 hız:6 tekrar:3 acil:False",
-        "Otomatik acil durum seçeneğini açmadan önce /güvenlik sınırlarını gözlemle.",
+        "yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
     ),
     "acildurum": (
         "etkin:True",
@@ -313,7 +313,7 @@ GUIDE = {
     "odadavet": ("üye:@Deniz", "Hedef üyenin kayıt onayını kontrol et."),
     "odapaneli": (
         "",
-        "Davetleri kilitlemek mevcut erişimleri kaldırmaz. Gerekirse üye erişimini ayrıca düzenle.",
+        "Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.",
     ),
     "sayaç": (
         "kanal:Aktif Üye tür:aktif-toplam",
@@ -372,13 +372,16 @@ GUIDE = {
     ),
     "talep": (
         "işlem:kapat",
-        (
-            "Kapatmayı onaylarsan kanal ve mesajları silinir. Talep sahibi kapatabilir. Diğer işlemler yetkililere "
-            "ayrılmıştır."
-        ),
+        "Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
     ),
-    "destekpuan": ("puan:5", "Talep kapandıktan sonra 1 ile 5 arasında puan seç."),
-    "destekraporu": ("", "Puan ortalamasını kapanan talep sayısıyla birlikte değerlendir."),
+    "destekpuan": (
+        "puan:5",
+        "Talep kapanınca gelen özel mesajdaki yıldızları da kullanabilirsin. Her talep bir kez puanlanır.",
+    ),
+    "destekraporu": (
+        "",
+        "Ortalama ilk yanıt süresini, puanı ve kapanan talep sayısını birlikte değerlendir.",
+    ),
     "bakiye": (
         "",
         "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.",
@@ -390,10 +393,13 @@ GUIDE = {
     "çalış": ("", "Günlük ödülden ayrı olarak kullanabilirsin."),
     "transfer": ("üye:@Deniz miktar:25", "Göndermeden önce alıcıyı ve miktarı doğrula."),
     "zenginler": ("", "Kendi bakiyen için /bakiye kullan."),
-    "market": ("", "Satın almadan önce fiyatı /bakiye ile karşılaştır."),
+    "market": (
+        "",
+        "Hazır temaların yanında sunucuya özel roller, renkler ve unvanlar bulunur. Menüden seçip al. Kurucu ürünleri web panelindeki Sunucu sistemleri sayfasından ekler.",
+    ),
     "satınal": (
         "tema:kutup",
-        "Güncel indirim için /market yaz. Hediye etmek için alıcı seç. /kart ile etkinleştir.",
+        "Ürün adını yazarken önerilerden seç. Tema ve unvanı alıcı ile hediye edebilirsin. Süreli rolü tekrar alırsan süresi uzar. Temayı /envanter ile etkinleştir.",
     ),
     "envanter": ("", "Tema ve sandık unvanını menüden seç. Son on hareketini incele."),
 }

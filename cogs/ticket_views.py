@@ -6,7 +6,7 @@ import time
 import discord
 
 from cogs.hub import View, module
-from core.audit import audit_event
+from core.audit import audit_event, destination
 from core.errors import error
 from core.permissions import access
 from core.ui import confirm, reply
@@ -150,7 +150,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
             await channel.send(
                 embed=discord.Embed(
                     title=self.category + (f" · Devam #{self.previous}" if self.previous else ""),
-                    description=f"{i.user.mention}\n{self.subject.value}\n{discord.utils.escape_markdown(self.detail.value)}\n\nKapanış <t:{deadline}:R> • /talep",
+                    description=f"{i.user.mention}\n{self.subject.value}\n{discord.utils.escape_markdown(self.detail.value)}\n\nKapanış <t:{deadline}:R> • /talep\n{notice(i.client, g).strip()}",
                 ),
                 view=Close(),
             )
@@ -210,6 +210,17 @@ class Close(View):
         await close_request(i)
 
 
+def notice(bot, guild):
+    """Döküm yetkili loguna gidecekse üyeye önceden bildir."""
+    if (
+        bot.store.get(guild.id, "ticket_transcript") == "0"
+        or not bot.intents.message_content
+        or not destination(bot, guild, "support")[0]
+    ):
+        return ""
+    return " Görüşmenin dökümü yetkililerin özel destek kaydına eklenir."
+
+
 async def close_request(i):
     """Destek talebinin kapanışını işle."""
     row = i.client.store.db.execute(
@@ -219,7 +230,7 @@ async def close_request(i):
         raise Denied("Açık talep bulunamadı.")
     if row[0] != i.user.id:
         ticket_access(i)
-    if await confirm(i, "Özel kanal ve mesajları silinecek."):
+    if await confirm(i, "Özel kanal ve mesajları silinecek." + notice(i.client, i.guild)):
         # Onay beklenirken görevlinin rolü kaldırılmış olabilir.
         if row[0] != i.user.id:
             ticket_access(i)
