@@ -161,4 +161,7 @@ def test_panel_colors():
 def test_setup_script_links_site():
     script = (ROOT / "deploy/setup-site.sh").read_text(encoding="utf8")
     assert "HB_SITE_DIR=%s" in script and "ReadWritePaths=-%s" in script
-    assert "try_files /live{path}/index.html /live{path} {path}" in (ROOT / "deploy/HasanBasri.Caddyfile").read_text()
+    assert (
+        "try_files /live{path}/index.html /live{path} {path}"
+        in (ROOT / "deploy/HasanBasri.Caddyfile").read_text()
+    )
