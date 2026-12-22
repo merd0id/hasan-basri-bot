@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.8.3
+
+- **Sitede yazı tura** · Safari’de para artık sonuçta yazan yüzde durur. Önceden dönüş bitince hep yazıya dönüyordu. Rulet ve çark da doğru yerde kalır.
+
 ## 12.8.2
 
 - **Mesajı silen** · Silme kartı, aynı yetkilinin art arda sildiği mesajlarda da silen kişiyi gösterir. Discord’da yetkili kaydı yoksa kartta *Büyük olasılıkla kendisi* yazar. Hasan Basri’nin kurala göre sildiği mesajlarda bot görünür.
