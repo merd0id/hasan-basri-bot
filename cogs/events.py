@@ -44,6 +44,11 @@ def drawing(prize, deadline, winners, cap, role, xp):
     )
 
 
+def support_text(title, hours):
+    """Destek panelinin üst metni."""
+    return f"🎫 **{title}**\nTalebini moderatörler ve kategori yetkilileri görür. Yetkililer son 500 mesajı dışa aktarabilir. Kanal {hours} saat sonra silinir."
+
+
 def span(seconds):
     """Saniyeyi okunur süreye çevir."""
     if seconds is None:
@@ -317,7 +322,7 @@ class Events(commands.Cog):
         store = module(i, "ticket")
         choices = topics(kategoriler or ",".join(TOPICS))
         await i.response.send_message(
-            f"🎫 **{mesaj}**\nTalebini moderatörler ve kategori yetkilileri görür. Yetkililer son 500 mesajı dışa aktarabilir. Kanal {saat} saat sonra silinir.",
+            support_text(mesaj, saat),
             view=Open(choices),
         )
         store.put(i.guild_id, "support_panel", (await i.original_response()).id)

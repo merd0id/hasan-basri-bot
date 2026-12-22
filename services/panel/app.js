@@ -461,6 +461,8 @@ if(!remote && location.search){
 let records = [], people = [];
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
 const pageHints={
+  watch:"Seste ve çevrimiçi olanlar, 10 saniyede bir yenilenir",
+  previews:"Botun gönderdiği tüm mesajları ve kartları gör",
   roster:"Üyeleri bul, sicilini incele ve işlem yap",
   applications:"Bekleyen üyelik başvurularını incele ve karara bağla",
   tickets:"Talepleri oku, yanıtla, yetkiliye ver ve kapat",
@@ -673,7 +675,7 @@ function publishing(s){
   const channels=new Map(s.channels || []);
   el("target").replaceChildren(new Option("Kanal seç",""),...Array.from(channels,([id,name])=>new Option("#"+name,id)));
   arrivalStudio(s);
-  el("format").onchange=el("body").oninput=()=>{el("preview").textContent=announcement() || "Mesaj önizlemesi";};
+  el("format").onchange=el("body").oninput=()=>{el("preview").textContent="";};
   el("body").oninput();
   el("queue").replaceChildren(...(s.announcements||[]).map(([id,cid,due,text])=>{
     const cancel=item("button","İptal");

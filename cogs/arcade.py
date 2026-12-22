@@ -44,6 +44,33 @@ def wardrobe_items(db, gid, uid):
     }
 
 
+def market_card(db, gid, uid, special):
+    """/market kartı, hazır ürünler ve üyenin sahip oldukları."""
+    catalog, sale = prices(today())
+    owned = {
+        row[0]
+        for row in db.execute("SELECT item FROM inventory WHERE guild=? AND user=?", (gid, uid))
+    }
+    card = discord.Embed(
+        title="Kozmetik market",
+        description=f"Bugünün fırsatı  ·  **{sale.capitalize()} %20 indirimli**\nHer gece Türkiye saatiyle 00.00’da yenilenir.",
+        color=ACCENT,
+    )
+    for (name, price), icon in zip(catalog.items(), ["❄️", "🌋", "🌌", "⭐", "🦉", "🏆"]):
+        card.add_field(
+            name=icon + "  " + name.capitalize(),
+            value=f"**{price} BC**\n" + ("✓ Koleksiyonda" if name in owned else "Satın alınabilir"),
+        )
+    for product in special[:12]:
+        card.add_field(
+            name=f"{shop.KINDS[product.kind][0]}  {product.name}",
+            value=f"**{product.price} BC** · {shop.describe(product)}",
+            inline=False,
+        )
+    card.set_footer(text="Menüden al veya /satınal ile hediye et   ·   /envanter ile kullan")
+    return card, catalog, owned
+
+
 class Wardrobe(View):
     """Yalnızca menüyü açan üyenin hâlâ sahip olduğu öğeleri uygula."""
 
@@ -267,32 +294,8 @@ class Arcade(commands.Cog):
     async def shop(self, i):
         """Kart temalarını ve fiyatlarını gösterir."""
         db = module(i, "games").db
-        catalog, sale = prices(today())
-        owned = {
-            row[0]
-            for row in db.execute(
-                "SELECT item FROM inventory WHERE guild=? AND user=?", (i.guild_id, i.user.id)
-            )
-        }
-        card = discord.Embed(
-            title="Kozmetik market",
-            description=f"Bugünün fırsatı  ·  **{sale.capitalize()} %20 indirimli**\nHer gece Türkiye saatiyle 00.00’da yenilenir.",
-            color=ACCENT,
-        )
-        for (name, price), icon in zip(catalog.items(), ["❄️", "🌋", "🌌", "⭐", "🦉", "🏆"]):
-            card.add_field(
-                name=icon + "  " + name.capitalize(),
-                value=f"**{price} BC**\n"
-                + ("✓ Koleksiyonda" if name in owned else "Satın alınabilir"),
-            )
         special = shop.listing(db, i.guild_id)
-        for product in special[:12]:
-            card.add_field(
-                name=f"{shop.KINDS[product.kind][0]}  {product.name}",
-                value=f"**{product.price} BC** · {shop.describe(product)}",
-                inline=False,
-            )
-        card.set_footer(text="Menüden al veya /satınal ile hediye et   ·   /envanter ile kullan")
+        card, catalog, owned = market_card(db, i.guild_id, i.user.id, special)
         names = [n for n in catalog if n not in owned] + [
             p.name for p in special if p.name not in owned and p.stock != 0
         ]

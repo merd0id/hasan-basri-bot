@@ -90,6 +90,26 @@ def welcome(guild, cfg, text=None):
     return embed
 
 
+def correction_card(guild, text):
+    """Düzeltme isteğinde üyeye özel mesajla giden kart."""
+    return panel(
+        guild,
+        "🟠  Başvurunda düzeltme gerekiyor",
+        f"{clean(text)}\n\nSunucuda **/kayıt** veya **Durumum** ile bilgilerini güncelle.",
+        ORANGE,
+    )
+
+
+def rejection_card(guild, reason):
+    """Reddedilen üyeye özel mesajla giden kart."""
+    return panel(
+        guild,
+        "📩  Başvurun hakkında",
+        f"{clean(reason)}\n\nBeş dakika sonra tekrar başvurabilirsin.",
+        RED,
+    )
+
+
 def detail(guild, row, member_name=None):
     """Açık başvurunun form yanıtlarını yalnızca yetkili ekranı için hazırla."""
     name = clean(member_name or "Başvuru sahibi")
@@ -1327,12 +1347,7 @@ class Registration(commands.Cog):
             member = await guild.fetch_member(row.user)
             await member.send(
                 allowed_mentions=discord.AllowedMentions.none(),
-                embed=panel(
-                    guild,
-                    "🟠  Başvurunda düzeltme gerekiyor",
-                    f"{clean(text)}\n\nSunucuda **/kayıt** veya **Durumum** ile bilgilerini güncelle.",
-                    ORANGE,
-                ),
+                embed=correction_card(guild, text),
             )
         except discord.HTTPException:
             return False
@@ -1384,12 +1399,7 @@ class Registration(commands.Cog):
                 else:
                     await target.send(
                         allowed_mentions=discord.AllowedMentions.none(),
-                        embed=panel(
-                            guild,
-                            "📩  Başvurun hakkında",
-                            f"{clean(reason)}\n\nBeş dakika sonra tekrar başvurabilirsin.",
-                            RED,
-                        ),
+                        embed=rejection_card(guild, reason),
                     )
             except discord.HTTPException:
                 feedback.append("Özel mesaj iletilemedi. Sonuç /kayıt ekranında görünüyor.")

@@ -17,6 +17,14 @@ from services import feeds
 log = logging.getLogger(__name__)
 
 
+def feed_card(heading, title, url, detail, color, image=None):
+    """Yeni yayın veya video duyurusunun kartı."""
+    card = discord.Embed(
+        title=discord.utils.escape_markdown(title)[:256], url=url, description=detail, color=color
+    ).set_author(name=heading[:256])
+    return card.set_image(url=image) if image else card
+
+
 class Streams(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
@@ -163,14 +171,7 @@ class Streams(commands.Cog):
         channel = guild and guild.get_channel(row[5])
         if not channel:
             return
-        card = discord.Embed(
-            title=discord.utils.escape_markdown(title)[:256],
-            url=url,
-            description=detail,
-            color=color,
-        ).set_author(name=heading[:256])
-        if image:
-            card.set_image(url=image)
+        card = feed_card(heading, title, url, detail, color, image)
         role = guild.get_role(row[6]) if row[6] else None
         await channel.send(
             role.mention if role else None,

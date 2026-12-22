@@ -17,6 +17,19 @@ log = logging.getLogger(__name__)
 KEY = "starboard"
 
 
+def star_text(stars, source):
+    return f"⭐ **{stars}** · {source.mention}"
+
+
+def star_card(author, content, created, url):
+    """Panoya taşınan mesajın kartı."""
+    return (
+        discord.Embed(description=content[:3500] or None, timestamp=created, color=GOLD)
+        .set_author(name=author.display_name[:256], icon_url=author.display_avatar.url)
+        .add_field(name="Kaynak", value=f"[Mesaja git]({url})")
+    )
+
+
 def settings(store, gid):
     """Pano kanalı ve eşik. Kapalıyken (0, 0)."""
     return json.loads(store.get(gid, KEY, "[0,0]"))
@@ -101,7 +114,7 @@ class Starboard(commands.Cog):
         row = row.fetchone()
         if stars < need or (row and row[2] >= stars):
             return
-        text = f"⭐ **{stars}** · {source.mention}"
+        text = star_text(stars, source)
         if row:
             old = guild.get_channel(row[0])
             if old:
@@ -109,12 +122,7 @@ class Starboard(commands.Cog):
             with self.db:
                 self.db.execute("UPDATE starboard SET stars=? WHERE source=?", (stars, mid))
             return
-        card = discord.Embed(
-            description=message.content[:3500] or None, timestamp=message.created_at, color=GOLD
-        ).set_author(
-            name=message.author.display_name[:256], icon_url=message.author.display_avatar.url
-        )
-        card.add_field(name="Kaynak", value=f"[Mesaja git]({message.jump_url})")
+        card = star_card(message.author, message.content, message.created_at, message.jump_url)
         image = next(
             (
                 a

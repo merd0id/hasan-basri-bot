@@ -18,6 +18,11 @@ from database.store import Denied
 from services.registration import private_channel, registration_roles
 
 
+def rules_text(mid, tag, days, messages, voice):
+    """Çekilişe eklenen şartların kanal duyurusu."""
+    return f"Yeni katılımlar • {mid} • Tag {tag or '—'} • {days} gün • {messages} mesaj • {voice} dakika ses"
+
+
 class Controls(commands.Cog):
     @ac.command(
         name="odapaneli", description="Özel odanda davetleri yönetir ve üye erişimini düzenler."
@@ -145,9 +150,7 @@ class Controls(commands.Cog):
         if not row or row[1] != i.channel_id:
             raise Denied("Çekilişin açıldığı kanalda geçerli kimlik kullan.")
         s.put(i.guild_id, f"rules:{row[0]}", json.dumps([tag, gün, mesaj, ses]))
-        await i.response.send_message(
-            f"Yeni katılımlar • {row[0]} • Tag {tag or '—'} • {gün} gün • {mesaj} mesaj • {ses} dakika ses"
-        )
+        await i.response.send_message(rules_text(row[0], tag, gün, mesaj, ses))
 
     @ac.command(
         name="korumaayar",

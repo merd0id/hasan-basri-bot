@@ -90,6 +90,23 @@ def schedule(store, g, action, data):
                 db.execute("INSERT INTO event_starts VALUES(?,?)", (ident, when + lead * 60))
 
 
+def announcement(body, starts=None):
+    """Planlı duyurunun gönderilecek hali. starts verilirse katılım düğmeli kart olur."""
+    if not starts:
+        return {"content": body}
+    from datetime import UTC, datetime
+
+    from cogs.board import Ballot
+
+    embed = discord.Embed(
+        title="📅  Etkinlik",
+        description=body + f"\n\nBaşlangıç · <t:{starts}:F> · <t:{starts}:R>",
+        timestamp=datetime.fromtimestamp(starts, UTC),
+        color=ACCENT,
+    )
+    return {"embed": embed, "view": Ballot(True)}
+
+
 async def publish_due(bot, g):
     """Süresi gelen duyuruları hedef kanala ilet."""
     db = bot.store.db
@@ -109,20 +126,9 @@ async def publish_due(bot, g):
     if owner == g.owner_id and channel in destinations(g) and time.time() - due < 3600:
         try:
             if starts:
-                from datetime import UTC, datetime
-
-                from cogs.board import Ballot
-
                 if starts > time.time():
-                    embed = discord.Embed(
-                        title="📅  Etkinlik",
-                        description=body + f"\n\nBaşlangıç · <t:{starts}:F> · <t:{starts}:R>",
-                        timestamp=datetime.fromtimestamp(starts, UTC),
-                        color=ACCENT,
-                    )
                     await channel.send(
-                        embed=embed,
-                        view=Ballot(True),
+                        **announcement(body, starts),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
                     status = "Etkinlik gönderildi"
@@ -130,7 +136,9 @@ async def publish_due(bot, g):
                     status = "Etkinlik süresi geçti"
             else:
                 await channel.send(
-                    body, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True
+                    **announcement(body),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                    suppress_embeds=True,
                 )
                 status = "Gönderildi"
         except discord.HTTPException:

@@ -32,7 +32,7 @@ class Role:
         self.permissions = discord.Permissions(perms)
         self.colour = self.color = discord.Colour(0x5865F2 if position % 2 else 0)
         self.mention = f"<@&{rid}>"
-        self.tags = None
+        self.tags, self.mentionable = None, False
 
     def is_default(self):
         return self.position == 0
@@ -62,13 +62,14 @@ def person(uid, name, roles, top):
     member.display_avatar = MagicMock(url="https://cdn.discordapp.com/embed/avatars/1.png")
     member.display_avatar.replace.return_value = member.display_avatar
     member.guild_permissions = discord.Permissions.none()
+    member.status, member.activities = discord.Status.offline, ()
     return member
 
 
 def room(cid, name, kind=discord.TextChannel, private=False):
     channel = MagicMock(spec=kind)
     channel.id, channel.name, channel.mention = cid, name, f"<#{cid}>"
-    channel.category, channel.slowmode_delay = None, 0
+    channel.category, channel.slowmode_delay, channel.user_limit = None, 0, 0
     channel.members, channel.overwrites = [], {}
 
     def permissions(who):
@@ -105,7 +106,15 @@ def server():
     voice = [room(20, "Sohbet", discord.VoiceChannel)]
     voice[0].members = [people[2]]
     people[2].voice = Obj(
-        channel=voice[0], deaf=False, mute=False, self_deaf=False, afk=False, suppress=False
+        channel=voice[0],
+        deaf=False,
+        mute=False,
+        self_deaf=False,
+        self_mute=True,
+        self_stream=True,
+        self_video=False,
+        afk=False,
+        suppress=False,
     )
     category = MagicMock(spec=discord.CategoryChannel)
     category.id, category.name = 30, "Odalar"
@@ -127,6 +136,8 @@ def server():
         roles=roles,
         members=people,
         member_count=4,
+        chunked=True,
+        icon=None,
         channels=channels,
         text_channels=text,
         voice_channels=voice,
@@ -378,7 +389,10 @@ def test_live_pages(bot, g):
         form = {"title": "", "body": "Selam @everyone", "card": False}
         await act("channels", "send", channel="12", values=form)
         sent = g.text_channels[0].send.await_args
-        assert sent.args[0] == "Selam @everyone" and not sent.kwargs["allowed_mentions"].everyone
+        assert (
+            sent.kwargs["content"] == "Selam @everyone"
+            and not sent.kwargs["allowed_mentions"].everyone
+        )
         await act("tickets", "claim", channel="14")
         assert live_panel.desk(bot, g, "tickets")["data"]["open"][0]["handler"] == "Kurucu"
         for view, op, data in (
@@ -466,7 +480,9 @@ def test_manage_ids():
     """Yönetim ekranının kullandığı her alan sayfada bulunmalı."""
     root = Path("services/panel")
     html = (root / "index.html").read_text(encoding="utf8")
-    script = "".join((root / f).read_text(encoding="utf8") for f in ("manage.js", "stats.js"))
+    script = "".join(
+        (root / f).read_text(encoding="utf8") for f in ("manage.js", "stats.js", "live.js")
+    )
     ids = set(re.findall(r'\bid="([^"]+)"', html))
     # Sıralama alanlarını stats.js çizer.
     drawn = {"statMetric", "statSearch", "statLeaders"}

@@ -974,6 +974,7 @@ GROUPS = {
 def overview(bot, g):
     """Tüm grupların alanlarını ve kayıtlı değerlerini tarayıcı için derle."""
     from cogs.hub import enabled
+    from services.previews import SETUP
 
     c = Context(bot, g)
     groups = []
@@ -1011,7 +1012,7 @@ def overview(bot, g):
                 ],
             }
         )
-    return {"groups": groups, "lists": lists(g)}
+    return {"groups": groups, "lists": lists(g), "previews": [list(pair) for pair in SETUP]}
 
 
 async def update(bot, g, actor, data):

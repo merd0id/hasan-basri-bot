@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 12.5.0
+
+- **Canlı durum** · Web panelinde aktif, boşta, rahatsız etme ve çevrimdışı üye sayılarını gör. Ses kanallarında kimlerin olduğu, ne kadar kaldığı, mikrofonu, kamerası ve yayını 10 saniyede bir yenilenir.
+- **Önizleme** · Karşılama, kayıt paneli, destek paneli, seviye, doğum günü, rapor, market ve üye kartları dahil 19 mesajı tek sayfada, seçtiğin üyeyle gör.
+- **Yazarken önizleme** · Mesaj, oylama, etkinlik, çekiliş, uyarı, özel mesaj, başvuru yanıtı, talep yanıtı, duyuru, market ürünü ve kurulum formları göndermeden önce Discord’daki görünümünü gösterir.
+- **Üyeler** · Avatarlarda durum noktası, listede Aktif ve Çevrimdışı filtreleri var.
+- **Düzeltmeler** · Çekiliş penceresinde sıfır olan alanlar artık boş açılmaz. Aramadan başka bir ayar grubuna geçince kaydedilmemiş değişiklik uyarısı takılı kalmaz.
+
 ## 12.4.0
 
 - **Yeni tanıtım sitesi** · Rulet, blackjack, poker, slot, zar, yazı tura ve çark tarayıcıda oynanır. Kurallar ve ödeme oranları Discord’dakiyle aynıdır. 500 deneme coin’i yalnızca tarayıcıda durur, Discord bakiyesini etkilemez.

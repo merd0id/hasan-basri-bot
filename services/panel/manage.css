@@ -81,6 +81,8 @@ button.metric{display:block;text-align:left;color:inherit;width:100%}
 #talkForm{display:grid;grid-template-columns:1fr auto;gap:8px}
 #talkForm textarea{margin:0;grid-row:2}
 #talkForm select{grid-column:1/-1;margin:0}
+#talkActs{grid-row:2;display:grid;gap:8px;align-content:start}
+.count.live{background:#248046}
 #finder{width:min(620px,94vw);margin-top:9vh;padding:18px}
 #finderQuery{width:calc(100% - 50px);margin:0 0 8px}
 #finderRows{max-height:60dvh;overflow:auto}
