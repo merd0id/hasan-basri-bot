@@ -6,6 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from math import isqrt
 
 LOCAL = timezone(timedelta(hours=3))
+LEVEL_TEXT = "🎉 {üye} seviye {seviye} oldu!"
 MONTHS = [
     "Ocak",
     "Şubat",

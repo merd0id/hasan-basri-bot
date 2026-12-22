@@ -155,8 +155,8 @@ async def show_record(i: discord.Interaction, user: discord.User):
     """Son işlemleri göster. Sunucudan ayrılmış kişilerde de çalışır."""
     access(i)
     i.extras["shortcut"] = "sicil"
-    command = i.client.tree.get_command("geçmiş")
-    await command.callback(command.binding, i, str(user.id))
+    command = i.client.tree.get_command("sicil")
+    await command.callback(command.binding, i, member_id=str(user.id))
 
 
 async def warn(i: discord.Interaction, member: discord.Member):

@@ -39,7 +39,7 @@ def visible_topics(i):
         names.difference_update({"rol", "renk"})
     room = getattr(getattr(user, "voice", None), "channel", None)
     if not room or store.get(gid, f"room:{room.id}") != str(user.id):
-        names.difference_update({"oda", "odadavet", "odapaneli"})
+        names.difference_update({"odapaneli"})
     if "mod" not in groups:
         ticket = store.db.execute(
             "SELECT user FROM tickets WHERE guild=? AND channel=?", (gid, i.channel_id)

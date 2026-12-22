@@ -13,6 +13,7 @@ from core.panel_actor import PanelInteraction
 from core.permissions import configure_roles
 from database.store import Denied
 from services.panel_fields import Field, lists, read
+from services.ranking import LEVEL_TEXT
 
 LIMITS = ("kanal", "rol", "emoji", "webhook", "ban", "at", "bot")
 TICKET_SWITCHES = {
@@ -41,7 +42,6 @@ COUNTERS = (
     "aktif-toplam",
 )
 MEASURES = ("seviye", "mesaj", "dakika", "boost", "sezon")
-LEVEL_TEXT = "🎉 {üye} seviye {seviye} oldu!"
 BIRTHDAY_TEXT = "İyi ki doğdun {üye}! 🎂"
 
 
@@ -346,6 +346,10 @@ def xp_values(c):
 
 async def xp_save(c, v):
     await c.run("Ranks", "xpconfig", v["xp"], v["exempt"], v["channel"], v["text"])
+    # Komut yazılmayan alanı korur. Formda boş bırakılan alan ise ayarı kaldırır.
+    for key, name in (("xp_exempt", "exempt"), ("level_channel", "channel")):
+        if not v[name]:
+            c.put(**{key: None})
     chosen = {str(ch.id) for ch in v["off"]}
     for cid in {cid for cid, _ in c.keyed("rank_off:")} | chosen:
         c.put(**{"rank_off:" + cid: "1" if cid in chosen else None})

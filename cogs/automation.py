@@ -18,7 +18,6 @@ from discord.ext import commands, tasks
 from cogs.community import Community
 from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
-from cogs.rooms import transfer_room
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
@@ -32,7 +31,7 @@ from services.avatars import member_photo
 from services.cards import birthday_card
 from services.insights import record_health
 from services.publishing import publish_due
-from services.ranking import LOCAL, Score, level
+from services.ranking import LEVEL_TEXT, LOCAL, Score, level
 from services.social_cards import promotion_card
 
 logger = logging.getLogger(__name__)
@@ -322,38 +321,6 @@ class Automation(commands.Cog):
         await reply(i, "Rol yönetimi", f"{done} işlem tamamlandı.")
 
     @ac.command(
-        name="oda",
-        description="Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.",
-    )
-    @ac.describe(
-        isim="Yeni oda adı", limit="Üst sınır, sıfır sınırsız", devret="Odanın yeni sahibi"
-    )
-    async def room(
-        self,
-        i,
-        isim: ac.Range[str, 1, 70] | None = None,
-        limit: ac.Range[int, 0, 99] | None = None,
-        devret: discord.Member | None = None,
-    ):
-        """Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir."""
-        s = module(i, "room")
-        room = i.user.voice and i.user.voice.channel
-        if not room or s.get(i.guild_id, f"room:{room.id}") != str(i.user.id):
-            raise Denied("Kendi özel odanda olmalısın.")
-        args = {}
-        if isim:
-            args["name"] = isim
-        if limit is not None:
-            args["user_limit"] = limit
-        if devret:
-            await transfer_room(s, room, devret)
-        if args:
-            await room.edit(**args)
-        await reply(
-            i, "Özel oda", f"{room.mention} • Sahip <@{s.get(i.guild_id, f'room:{room.id}')}>"
-        )
-
-    @ac.command(
         name="tag",
         description="Kullanıcı adında belirli metin olanlara kozmetik rol verir. Boş göndererek kapat.",
     )
@@ -478,11 +445,11 @@ class Automation(commands.Cog):
     @ac.describe(
         unvan="Envanterindeki unvanı gir. Otomatiğe dönmek için - kullan.",
         hareketli="Profilde hareketli ışık efektini aç veya kapat",
-        tema="Tema seçimi özel renkleri yeniden ayarlar",
+        tema="Kartın teması. Özel renklerin korunur.",
         çerçeve="Profil kartının kenar süslemesi",
-        xp="XP rengi • #FFD580",
-        çubuk="XP çubuğunun dış çerçevesi • #99FFCC",
-        sıra="Sıralama rengi • #FFFFFF",
+        xp="XP rengi • #FFD580 · Tema rengine dönmek için -",
+        çubuk="XP çubuğunun dış çerçevesi • #99FFCC · Tema rengi için -",
+        sıra="Sıralama rengi • #FFFFFF · Tema rengi için -",
     )
     async def card(
         self,
@@ -496,9 +463,11 @@ class Automation(commands.Cog):
         çerçeve: Literal["yok", "altın", "buz", "neon"] | None = None,
     ):
         """Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer."""
-        colors = {}
+        colors = json.loads(self.bot.store.get(i.guild_id, f"palette:{i.user.id}") or "{}")
         for key, value in (("xp", xp), ("bar", çubuk), ("rank", sıra)):
-            if value is not None:
+            if value == "-":
+                colors.pop(key, None)
+            elif value is not None:
                 if not re.fullmatch("#?[a-fA-F0-9]{6}", value):
                     raise Denied("Renk için altı haneli bir kod gir. Örneğin #FFDA88.")
                 colors[key] = "#" + value.lstrip("#").upper()
@@ -855,7 +824,7 @@ class Automation(commands.Cog):
                 old = self.s.get(g.id, key)
                 current_level = level(score.xp)
                 if old and int(old) < current_level:
-                    msg = self.s.get(g.id, "level_text", "{üye} • {seviye}")
+                    msg = self.s.get(g.id, "level_text", LEVEL_TEXT)
                     extras = {}
                     if (
                         hasattr(m, "display_name")

@@ -1,6 +1,6 @@
 "use strict";
 // shortcuts:start
-const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "enler": [], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": []};
+const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": []};
 // catalog:start
 const guide = [
   [
@@ -860,29 +860,15 @@ const guide = [
     ]
   ],
   [
-    "geçmiş",
-    "Moderasyon kayıtları",
-    "Son 8 işlemi gösterir. Ayrılan üyeler için kimlik numarası girilebilir.",
-    "üye_kimliği:123456789012345678",
-    "Genel geçmiş için boş çalıştır. Ayrılmış birini ararken Discord kullanıcı kimliğini kullan.",
-    [
-      [
-        "✏️ üye_kimliği • İsteğe bağlı",
-        "Geçmişi gösterilecek kişinin Discord kullanıcı kimliği",
-        "Metin"
-      ]
-    ]
-  ],
-  [
     "sicil",
     "Moderasyon kayıtları",
-    "Üye için son sekiz işlem ve gerekçelerini gösterir.",
+    "Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.",
     "üye:@Deniz",
-    "İçerik incelemesi için vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+    "Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     [
       [
-        "👤 üye • Zorunlu",
-        "İşlemleri görüntülenecek üye",
+        "👤 üye • İsteğe bağlı",
+        "İşlemleri görüntülenecek üye. Boş bırakırsan sunucunun son işlemleri gelir.",
         "Üye"
       ],
       [
@@ -894,6 +880,11 @@ const guide = [
         "📋 karar • İsteğe bağlı",
         "Sicil kararı, ayrıca ceza uygulamaz",
         "doğrula, iptal, itirazı-reddet"
+      ],
+      [
+        "✏️ üye_kimliği • İsteğe bağlı",
+        "Sunucudan ayrılan kişinin Discord kullanıcı kimliği",
+        "Metin"
       ]
     ]
   ],
@@ -1086,7 +1077,7 @@ const guide = [
     "Koruma ve acil durum",
     "Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.",
     "etiket:5 hız:6 tekrar:3 acil:False",
-    "yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
+    "Yalnızca yazdığın ayar değişir. Muaf rolü silmek için muaf_kaldır:True gönder. yetki_al:True yaparsan 60 saniyede üç silme, atma veya yasaklama yapan yetkilinin rolleri alınır ve sana karar düğmeleri gelir. Botun rolü yetkili rollerinin üstünde olmalı. Sınırları /güvenlik ile değiştir.",
     [
       [
         "🔢 etiket • İsteğe bağlı",
@@ -1116,6 +1107,11 @@ const guide = [
       [
         "🔘 yetki_al • İsteğe bağlı",
         "Limit aşılınca kişinin yetkili rollerini al ve kurucuya sor",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔘 muaf_kaldır • İsteğe bağlı",
+        "Muaf rolü ayardan çıkar",
         "Evet (True) veya hayır (False)"
       ]
     ]
@@ -1161,11 +1157,11 @@ const guide = [
     "Seviye ve kart",
     "Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.",
     "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
-    "Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
+    "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
     [
       [
         "📋 tema • Zorunlu",
-        "Tema seçimi özel renkleri yeniden ayarlar",
+        "Kartın teması. Özel renklerin korunur.",
         "gece, orman, okyanus, günbatımı, kutup, lav, galaksi"
       ],
       [
@@ -1180,17 +1176,17 @@ const guide = [
       ],
       [
         "✏️ xp • İsteğe bağlı",
-        "XP rengi • #FFD580",
+        "XP rengi • #FFD580 · Tema rengine dönmek için -",
         "Metin"
       ],
       [
         "✏️ çubuk • İsteğe bağlı",
-        "XP çubuğunun dış çerçevesi • #99FFCC",
+        "XP çubuğunun dış çerçevesi • #99FFCC · Tema rengi için -",
         "Metin"
       ],
       [
         "✏️ sıra • İsteğe bağlı",
-        "Sıralama rengi • #FFFFFF",
+        "Sıralama rengi • #FFFFFF · Tema rengi için -",
         "Metin"
       ],
       [
@@ -1229,7 +1225,7 @@ const guide = [
     "Sıralamalar",
     "Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git.",
     "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
-    "Haftalık XP varsayılandır. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
+    "Haftalık XP varsayılandır. ölçüt:Hepsinin liderleri her türün birincisini tek kartta gösterir. Çok sayfalı listede Sıram ile yerini bul. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
     [
       [
         "📋 dönem • İsteğe bağlı",
@@ -1239,30 +1235,11 @@ const guide = [
       [
         "📋 ölçüt • İsteğe bağlı",
         "Sıralama türü",
-        "XP, Puanlı mesaj, Ses süresi, Aktif gün"
+        "XP, Puanlı mesaj, Ses süresi, Aktif gün, Hepsinin liderleri"
       ],
       [
         "✏️ tarih • İsteğe bağlı",
         "Geçmiş bir dönemi seçmek için YYYY-AA-GG",
-        "Metin"
-      ]
-    ]
-  ],
-  [
-    "enler",
-    "Sıralamalar",
-    "Dönemin XP, mesaj, ses ve aktif gün liderlerini gösterir.",
-    "dönem:Gün tarih:2026-12-18",
-    "Tarih seçmeden günlük liderlere bakabilirsin.",
-    [
-      [
-        "📋 dönem • İsteğe bağlı",
-        "Takvim dönemi",
-        "Gün, Hafta, Ay, Yıl, Tüm zamanlar"
-      ],
-      [
-        "✏️ tarih • İsteğe bağlı",
-        "Geçmiş bir dönem için YYYY-AA-GG",
         "Metin"
       ]
     ]
@@ -1301,30 +1278,11 @@ const guide = [
     ]
   ],
   [
-    "puanayar",
-    "Puan ve ödül ayarları",
-    "Kurucu bir sohbet veya ses kanalında puan kazanımını açar ya da kapatır.",
-    "kanal:#sohbet etkin:True",
-    "Puan kazanılmasını istemediğin kanallarda False seç.",
-    [
-      [
-        "#️⃣ kanal • Zorunlu",
-        "Puanlama yapılacak kanal",
-        "Kanal"
-      ],
-      [
-        "🔘 etkin • Zorunlu",
-        "Kapalıyken yeni XP verilmez.",
-        "Evet (True) veya hayır (False)"
-      ]
-    ]
-  ],
-  [
     "xpayar",
     "Puan ve ödül ayarları",
-    "Sonraki mesajların XP miktarını, muaf rolü ve seviye duyurularını ayarlar.",
+    "Mesaj XP’sini, muaf rolü, seviye duyurusunu ve puan kanallarını ayarlar.",
     "puan:10 muaf:@Muaf kanal:#seviye mesaj:Tebrikler {üye}, seviye {seviye}!",
-    "Önceki XP korunur. Ayarların tamamı yenilenir. Korumak istediğin alanları da doldur.",
+    "Yalnızca yazdığın ayar değişir, önceki XP korunur. kaldır:muaf veya kaldır:kanal o ayarı siler. Bir kanalda puanı kapatmak için puan_kanalı seçip puan_açık:False yaz. Boş gönderirsen güncel ayarları görürsün.",
     [
       [
         "🔢 puan • İsteğe bağlı",
@@ -1345,6 +1303,21 @@ const guide = [
         "✏️ mesaj • İsteğe bağlı",
         "Şablon içinde {üye} ve {seviye} kullan",
         "Metin • 1–300 karakter"
+      ],
+      [
+        "📋 kaldır • İsteğe bağlı",
+        "Muaf rolü veya duyuru kanalını ayardan çıkar",
+        "muaf, kanal"
+      ],
+      [
+        "#️⃣ puan_kanalı • İsteğe bağlı",
+        "Puan kazanımı açılacak veya kapatılacak kanal",
+        "Kanal"
+      ],
+      [
+        "🔘 puan_açık • İsteğe bağlı",
+        "Seçtiğin kanalda puan kazanılsın mı?",
+        "Evet (True) veya hayır (False)"
       ]
     ]
   ],
@@ -1557,49 +1530,11 @@ const guide = [
     ]
   ],
   [
-    "oda",
-    "Ses odaları",
-    "Sahibi olduğun ses odasının adını, kapasitesini veya sahibini değiştirir.",
-    "isim:Takım odası limit:5",
-    "Sahipliği aktarırken devret alanından yeni sahibini seç.",
-    [
-      [
-        "✏️ isim • İsteğe bağlı",
-        "Yeni oda adı",
-        "Metin • 1–70 karakter"
-      ],
-      [
-        "🔢 limit • İsteğe bağlı",
-        "Üst sınır, sıfır sınırsız",
-        "Tam sayı • 0–99"
-      ],
-      [
-        "👤 devret • İsteğe bağlı",
-        "Odanın yeni sahibi",
-        "Üye"
-      ]
-    ]
-  ],
-  [
-    "odadavet",
-    "Ses odaları",
-    "Kendi özel ses odana onaylı bir üyeyi davet eder.",
-    "üye:@Deniz",
-    "Hedef üyenin kayıt onayını kontrol et.",
-    [
-      [
-        "👤 üye • Zorunlu",
-        "Odaya girebilecek üye",
-        "Üye"
-      ]
-    ]
-  ],
-  [
     "odapaneli",
     "Ses odaları",
-    "Özel odanda davetleri yönetir ve üye erişimini düzenler.",
+    "Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir.",
     "",
-    "Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.",
+    "Adı, kişi sınırını, davetleri ve oda sahibini buradan değiştir. Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da kullanılır. Bir arkadaşı listeden çıkarmak için Çıkar ve daveti kaldır menüsünü seç. Davet kilidi mevcut erişimleri kaldırmaz.",
     []
   ],
   [
@@ -1775,45 +1710,11 @@ const guide = [
     ]
   ],
   [
-    "çekilişşart",
-    "Çekiliş",
-    "Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.",
-    "kimlik:123456789012345678 tag:HB gün:7",
-    "Çekilişin açıldığı kanalda gerçek kimliği gir. Yeni şartlar sonraki katılımları etkiler.",
-    [
-      [
-        "✏️ kimlik • Zorunlu",
-        "Çekiliş mesaj kimliği",
-        "Metin"
-      ],
-      [
-        "✏️ tag • İsteğe bağlı",
-        "Kullanıcı adında gereken metin",
-        "Metin • 1–20 karakter"
-      ],
-      [
-        "🔢 gün • İsteğe bağlı",
-        "Sunucuda geçirilen gün",
-        "Tam sayı • 0–3650"
-      ],
-      [
-        "🔢 mesaj • İsteğe bağlı",
-        "Puanlı mesaj sayısı",
-        "Tam sayı • 0–1000000"
-      ],
-      [
-        "🔢 ses • İsteğe bağlı",
-        "Puanlı ses dakikası",
-        "Tam sayı • 0–1000000"
-      ]
-    ]
-  ],
-  [
     "çekilişyönet",
     "Çekiliş",
     "Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir.",
     "işlem:katılanlar kimlik:123456789012345678",
-    "Kimliği bulmak için işlem:liste seç. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.",
+    "Kimliği bulmak için işlem:liste seç. işlem:düzenle ile tag, gün, mesaj ve ses şartı eklenir. Yazmadığın şart korunur, sayıda 0 ve tagda - kaldırır. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.",
     [
       [
         "📋 işlem • Zorunlu",
@@ -1854,6 +1755,26 @@ const guide = [
         "🔘 kaldır • İsteğe bağlı",
         "Rol şartını kaldır",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "✏️ tag • İsteğe bağlı",
+        "Kullanıcı adında gereken metin. Kaldırmak için - gir.",
+        "Metin • 1–20 karakter"
+      ],
+      [
+        "🔢 gün • İsteğe bağlı",
+        "Sunucuda geçirilmesi gereken gün. 0 kaldırır.",
+        "Tam sayı • 0–3650"
+      ],
+      [
+        "🔢 mesaj • İsteğe bağlı",
+        "Gereken puanlı mesaj sayısı. 0 kaldırır.",
+        "Tam sayı • 0–1000000"
+      ],
+      [
+        "🔢 ses • İsteğe bağlı",
+        "Gereken puanlı ses dakikası. 0 kaldırır.",
+        "Tam sayı • 0–1000000"
       ]
     ]
   ],
@@ -1918,12 +1839,12 @@ const guide = [
   [
     "destek",
     "Destek talepleri",
-    "Özel bir destek talebi açar. Süre sonunda kanal silinir.",
+    "Özel destek talebi açar veya son kapanan talebini puanlar.",
     "konu:Teknik destek",
-    "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön.",
+    "Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön. puan:5 son kapanan talebini puanlar. Her talep bir kez puanlanır.",
     [
       [
-        "✏️ konu • Zorunlu",
+        "✏️ konu • İsteğe bağlı",
         "Talebin konusu",
         "Metin • 1–40 karakter"
       ],
@@ -1931,6 +1852,11 @@ const guide = [
         "🔘 yeniden • İsteğe bağlı",
         "Bu konudaki son kapalı talebine bağlı yeni bir kanal aç",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "🔢 puan • İsteğe bağlı",
+        "Talep açmadan, son kapanan talebine 1–5 arası puan ver",
+        "Tam sayı • 1–5"
       ]
     ]
   ],
@@ -1960,20 +1886,6 @@ const guide = [
         "✏️ not_metni • İsteğe bağlı",
         "Sadece moderatörlerin göreceği kısa not",
         "Metin • 1–300 karakter"
-      ]
-    ]
-  ],
-  [
-    "destekpuan",
-    "Destek talepleri",
-    "Son 30 gündeki son kapalı talebine bir kez puan ver.",
-    "puan:5",
-    "Talep kapanınca gelen özel mesajdaki yıldızları da kullanabilirsin. Her talep bir kez puanlanır.",
-    [
-      [
-        "🔢 puan • Zorunlu",
-        "1 en düşük, 5 en yüksek",
-        "Tam sayı • 1–5"
       ]
     ]
   ],

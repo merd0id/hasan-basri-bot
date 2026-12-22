@@ -5,7 +5,7 @@
 ## Kullanım
 
 - /uyar, /sustur (1–1440 dakika, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 10080 dakika), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
-- /geçmiş son 8 işlemi gösterir. İsteğe bağlı üye_kimliği ile filtreler. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
+- /sicil son 8 işlemi gösterir. Üye seçerek veya ayrılan kişinin kimliğini üye_kimliği alanına yazarak filtrele. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
 - Atma, yasaklama ve susturma toplamı moderatör başına 10 dakikada 3, 24 saatte 6. Sunucu genelinde 10 dakikada 5, 24 saatte 10. Kurucu limitlerden muaftır ancak işlemleri toplamda sayılır. Başarısız girişimler de sayılır. Moderatör başına tüm kayıtlı işlemler için dakikada 5 sınırı vardır.
 - bot.sqlite3 yerel ayarları, kullanıcı kimliklerini ve işlem gerekçelerini tutar. Otomatik silme yoktur. Hassas bilgi yazma. Bekliyor veya belirsiz durumunda Discord denetim kaydını kontrol et.
 
@@ -18,7 +18,7 @@
 - /acildurum etkin:True botun moderatör işlemlerini ve yeni özel oda açılmasını durdurur. Kurucu işlemleri ve Discord üzerinden yapılan işlemler devam eder. Kapatmak için aynı komutta False seç.
 - /oyuncuara ekip ilanı açar. İlan 30 dakika açık kalır, lider uzatabilir. Düğmeler bot yeniden başlasa da çalışır. /oylama için Anket Oluştur gerekir. /afk durumu /kullanıcıbilgi üzerinden görünür. /doğumgünü gün ve ayı saklar. İki değer de 0 olursa kaydı siler.
 - Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /renk komutunu kullan veya /yardım → İsim rengi düğmesini seç.
-- Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odadavet ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
+- Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odapaneli ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
 
 ## Sağ tık menüsü
 
@@ -31,7 +31,7 @@ Bilgisayarda üyeye veya mesaja sağ tıkla, telefonda basılı tut ve **Uygulam
 | **Uyar** | Üye | Moderatör veya kurucu | Sebep sorar ve `/uyar` ile aynı kaydı açar. |
 | **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. |
 
-Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil`, `/geçmiş` veya `/kullanıcıbilgi` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
+Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil` veya `/kullanıcıbilgi` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
 
 **Yetkiliye bildir** için `/ayarlar` içinde özel bir moderasyon log kanalı seç. Bildirenin adı kartta görünür. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Yaş sınırlı kanalların metni, **NSFW içerik göster** kapalıysa karta eklenmez. Aynı mesaj bir kez, saatte en fazla 5 mesaj bildirilebilir.
 
@@ -79,10 +79,9 @@ Mesaj XP için ENABLE_EVENTS=1 ve yukarıdaki iki portal izni gerekir. Ses XP i�
 | Komut | Kullanım |
 | --- | --- |
 | /seviye | Kendi kartın veya üye seçerek başka birinin toplam seviyesi |
-| /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün sıralaması. Sıram düğmesiyle kendi sayfana git |
-| /enler | Seçilen dönemin liderleri. Eşit puanlar aynı sırayı paylaşır. |
+| /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün sıralaması. Sıram düğmesiyle kendi sayfana git. ölçüt:Hepsinin liderleri her türün birincisini gösterir, eşit puanlar aynı sırayı paylaşır |
 | /yılözeti | Kişiye özel dört sayfa, istenirse geçmiş yıl. Geri ve İleri düğmeleri 5 dakika kullanılabilir. |
-| /puanayar | Kurucu, kanal seçerek yeni puan kazanımını kapatabilir veya açabilir. Eski puanlar korunur. |
+| /xpayar | Kurucu, puan_kanalı ve puan_açık alanlarıyla yeni puan kazanımını kapatabilir veya açabilir. Eski puanlar korunur. |
 | /puanbilgi | Üyelere kuralları gösterir. |
 
 Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. Örneğin /sıralama dönem:Ay ölçüt:XP tarih:2026-12-01 ile aralık ayı seçilir. Yıl özeti otomatik mesaj göndermez. Önceki yıl yerel veritabanından görüntülenebilir.
@@ -90,7 +89,7 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 - Puan kazandıran mesaj 10 XP verir. Sunucu ve kullanıcı başına 45 saniye bekleme uygulanır. En az üç harf veya rakam gerekir. Bağlantılar, eğik çizgi veya ünlemle başlayan komutlar, bot ve webhook iletileri sayılmaz. Son altı ödüllü metnin tekrarı beş dakika boyunca bellekte kontrol edilir. Bu kontrol yeniden başlatıldığında sıfırlanır, 45 saniyelik sınır korunur.
 - Aynı normal ses kanalında en az iki uygun kişi gerekir. Botlar, AFK odası, sağırlaştırılmış veya dinlemesi kapalı kişiler sayılmaz. Mikrofonu kapalı dinleyiciler sayılır. Ses içeriği kaydedilmez. Her 30 saniye 1 XP. Aktif oturumlar 20 saniyede bir ve ses durumu değişimlerinde kaydedilir. Bağlantı kesintileri, uyku ve kapalı süreler puanlanmaz. Ani kapanışta son aralık kaybolabilir.
 - Başlangıç seviye 1. Seviye N için toplam 100 × (N−1)² XP gerekir. Dönemler bağımsız hesaplanır. Her dönem içinde 30 saniyeden kısa kalan ses artığı o dönem için aşağı yuvarlanır. Toplam seviye sıfırlanmaz.
-- Varsayılan olarak botun erişebildiği kanallar açıktır. İstenmeyen kanalları /puanayar ile kapat. /istatistik bütün mesajları ve ses süresini sayar, XP kurallarına göre filtrelenmez.
+- Varsayılan olarak botun erişebildiği kanallar açıktır. İstenmeyen kanalları /xpayar puan_kanalı:#kanal puan_açık:False ile kapat. /istatistik bütün mesajları ve ses süresini sayar, XP kurallarına göre filtrelenmez.
 - rank_daily tablosunda sunucu ve üye kimliği, gün, puanlı mesaj adedi ve uygun ses saniyeleri saklanır. rank_last son puanlı mesajın kimliğini ve zamanını tutar. Metin ve ses içeriği saklanmaz. Yıllık karşılaştırma için kayıtlar otomatik silinmez. Eski ham sayımlar XP olarak aktarılmaz. bot.sqlite3 dosyasını bot kapalıyken düzenli olarak yedekle.
 
 ## Discord panelleri ve olay kayıtları

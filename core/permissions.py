@@ -128,7 +128,7 @@ def policy_allows(i, name):
 # Sağ tık menüleri, karşılık gelen slash komutlarının /komutayar sınırlarını da uygular.
 MENUS = {
     "Profili gör": ("kullanıcıbilgi",),
-    "Sicili aç": ("sicil", "geçmiş"),
+    "Sicili aç": ("sicil",),
     "Uyar": ("uyar",),
     "Yetkiliye bildir": (),
 }

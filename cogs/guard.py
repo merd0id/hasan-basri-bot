@@ -9,7 +9,6 @@ import unicodedata
 from collections import defaultdict, deque
 
 import discord
-from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.content_guard import Appeal, ContentGuard
@@ -742,9 +741,6 @@ class Guard(commands.Cog):
                 store.put(guild.id, f"room:{room.id}", None)
             raise
 
-    @ac.command(name="odadavet", description="Kendi özel ses odana onaylı bir üyeyi davet eder.")
-    @ac.rename(member="üye")
-    @ac.describe(member="Odaya girebilecek üye")
     async def invite(self, interaction, member: discord.Member):
         """Kendi özel ses odana onaylı bir üyeyi davet eder."""
         guild = interaction.guild

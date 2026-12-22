@@ -97,7 +97,12 @@ class Tests(unittest.TestCase):
             },
             "at": {"member": "üye", "reason": "sebep"},
             "yasakla": {"member": "üye", "reason": "sebep"},
-            "geçmiş": {"member_id": "üye_kimliği"},
+            "sicil": {
+                "member": "üye",
+                "vaka": "vaka",
+                "karar": "karar",
+                "member_id": "üye_kimliği",
+            },
         }
         bot = create_bot(self.db, {1})
         asyncio.run(bot.load_modules())

@@ -23,16 +23,28 @@ def rules_text(mid, tag, days, messages, voice):
     return f"Yeni katılımlar • {mid} • Tag {tag or '—'} • {days} gün • {messages} mesaj • {voice} dakika ses"
 
 
+def merge_rules(store, gid, mid, given):
+    """Yazılan ek şartları kaydet, yazılmayanları koru. Sayıda 0, tagda - şartı kaldırır."""
+    key = f"rules:{mid}"
+    old = json.loads(store.get(gid, key) or "[null, 0, 0, 0]")
+    new = [before if v is None else v for v, before in zip(given, old)]
+    if new[0] == "-":
+        new[0] = None
+    store.put(gid, key, json.dumps(new) if any(new) else None)
+    return new
+
+
 class Controls(commands.Cog):
     @ac.command(
-        name="odapaneli", description="Özel odanda davetleri yönetir ve üye erişimini düzenler."
+        name="odapaneli",
+        description="Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir.",
     )
     async def room(self, i):
-        """Özel odanda davetleri yönetir ve üye erişimini düzenler."""
+        """Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir."""
         room = current_room(i)
         await personal(
             i,
-            f"🎧 {room.mention} • İsim, kapasite ve devir için /oda",
+            f"🎧 {room.mention} • Ad, kişi sınırı, davet ve devir aşağıda",
             view=RoomControls(room.id),
             seconds=SETTINGS,
         )
@@ -121,38 +133,6 @@ class Controls(commands.Cog):
         )
 
     @ac.command(
-        name="çekilişşart",
-        description="Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler.",
-    )
-    @ac.describe(
-        kimlik="Çekiliş mesaj kimliği",
-        tag="Kullanıcı adında gereken metin",
-        gün="Sunucuda geçirilen gün",
-        mesaj="Puanlı mesaj sayısı",
-        ses="Puanlı ses dakikası",
-    )
-    async def rules(
-        self,
-        i,
-        kimlik: str,
-        tag: ac.Range[str, 1, 20] | None = None,
-        gün: ac.Range[int, 0, 3650] = 0,
-        mesaj: ac.Range[int, 0, 1000000] = 0,
-        ses: ac.Range[int, 0, 1000000] = 0,
-    ):
-        """Aktif çekilişe tag, üyelik yaşı, mesaj ve ses koşulları ekler."""
-        access(i)
-        s = module(i, "draw")
-        row = s.db.execute(
-            "SELECT message,channel FROM giveaways WHERE guild=? AND message=? AND deadline>unixepoch() AND result IS NULL",
-            (i.guild_id, kimlik),
-        ).fetchone()
-        if not row or row[1] != i.channel_id:
-            raise Denied("Çekilişin açıldığı kanalda geçerli kimlik kullan.")
-        s.put(i.guild_id, f"rules:{row[0]}", json.dumps([tag, gün, mesaj, ses]))
-        await i.response.send_message(rules_text(row[0], tag, gün, mesaj, ses))
-
-    @ac.command(
         name="korumaayar",
         description="Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.",
     )
@@ -162,29 +142,23 @@ class Controls(commands.Cog):
         tekrar="Sekiz saniyede aynı mesaj sayısı",
         acil="Yetkili limiti aşılınca botun acil durumunu aç",
         muaf="Yetkili işlem limitinden muaf rol",
+        muaf_kaldır="Muaf rolü ayardan çıkar",
         yetki_al="Limit aşılınca kişinin yetkili rollerini al ve kurucuya sor",
     )
     async def shield(
         self,
         i,
-        etiket: ac.Range[int, 1, 50] = 5,
-        hız: ac.Range[int, 2, 20] = 6,
-        tekrar: ac.Range[int, 2, 20] = 3,
-        acil: bool = False,
+        etiket: ac.Range[int, 1, 50] | None = None,
+        hız: ac.Range[int, 2, 20] | None = None,
+        tekrar: ac.Range[int, 2, 20] | None = None,
+        acil: bool | None = None,
         muaf: discord.Role | None = None,
         yetki_al: bool | None = None,
+        muaf_kaldır: bool = False,
     ):
         """Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar."""
         access(i, True)
         s = module(i, "guard")
-        if yetki_al is not None and (etiket, hız, tekrar, acil, muaf) == (5, 6, 3, False, None):
-            # Yalnızca bu seçenek yazıldıysa kayıtlı sınırları ve muaf rolü sıfırlama.
-            s.put(i.guild_id, "auto_strip", int(yetki_al))
-            return await reply(
-                i,
-                "Koruma",
-                f"Yetki alma {'açık' if yetki_al else 'kapalı'}. Diğer ayarlar korundu.",
-            )
         if acil and not await confirm(
             i,
             "Limitte moderatör komutları ve yeni odalar kurucu /acildurum ile açana kadar duracak.",
@@ -195,18 +169,28 @@ class Controls(commands.Cog):
             ("mentions", etiket),
             ("flood", hız),
             ("duplicates", tekrar),
-            ("auto_emergency", int(acil)),
+            ("auto_emergency", None if acil is None else int(acil)),
             ("audit_exempt", muaf.id if muaf else None),
+            ("auto_strip", None if yetki_al is None else int(yetki_al)),
         ]:
-            s.put(i.guild_id, key, val)
-        # Verilmediğinde korumayı kapatma. Panelden açılmış olabilir.
-        if yetki_al is not None:
-            s.put(i.guild_id, "auto_strip", int(yetki_al))
-        strip = s.get(i.guild_id, "auto_strip") == "1"
+            # Yazılmayan alan kayıtlı değerini korur. Panelden açılmış olabilir.
+            if val is not None:
+                s.put(i.guild_id, key, val)
+        if muaf_kaldır:
+            s.put(i.guild_id, "audit_exempt", None)
+
+        def saved(key, default=None):
+            return s.get(i.guild_id, key) or default
+
+        exempt = saved("audit_exempt")
         await reply(
             i,
             "Koruma",
-            f"Etiket {etiket} • Hız {hız} • Tekrar {tekrar} • Otomatik acil durum {acil} • Yetki alma {'açık' if strip else 'kapalı'}",
+            f"Etiket {saved('mentions', 5)} • Hız {saved('flood', 6)} • Tekrar {saved('duplicates', 3)}\n"
+            f"Otomatik acil durum {'açık' if saved('auto_emergency') == '1' else 'kapalı'} • "
+            f"Yetki alma {'açık' if saved('auto_strip') == '1' else 'kapalı'}\n"
+            f"Muaf rol • {f'<@&{exempt}>' if exempt and exempt != '0' else 'Yok'}\n\n"
+            "Yazmadığın ayarlar korunur.",
         )
 
     @ac.command(

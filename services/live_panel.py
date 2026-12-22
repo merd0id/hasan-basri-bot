@@ -422,12 +422,18 @@ async def draw_act(bot, g, actor, op, data):
         return "Çekiliş güncellendi."
     if op == "rules":
         v = read(g, RULES, data.get("values"))
-        controls = bot.get_cog("Controls")
         if not any(v.values()):
             bot.store.put(g.id, f"rules:{mid}", None)
             return "Ek şartlar kaldırıldı."
-        await controls.rules.callback(
-            controls, i, str(mid), v["tag"] or None, v["days"], v["messages"], v["voice"]
+        await cog.manage.callback(
+            cog,
+            i,
+            "düzenle",
+            str(mid),
+            tag=v["tag"] or "-",
+            gün=v["days"],
+            mesaj=v["messages"],
+            ses=v["voice"],
         )
         return "Ek şartlar kaydedildi ve kanalda duyuruldu."
     if op not in ("finish", "cancel", "reroll"):

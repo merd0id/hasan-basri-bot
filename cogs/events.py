@@ -10,7 +10,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands, tasks
 
-from cogs.controls import conditions
+from cogs.controls import conditions, merge_rules, rules_text
 from cogs.hub import View, module
 from cogs.ticket_views import (
     TOPICS,
@@ -184,6 +184,10 @@ class Events(commands.Cog):
         xp="Yeni XP şartı. Önceki katılımlar korunur.",
         şart="Sonraki katılımlar için yeni rol şartı",
         kaldır="Rol şartını kaldır",
+        tag="Kullanıcı adında gereken metin. Kaldırmak için - gir.",
+        gün="Sunucuda geçirilmesi gereken gün. 0 kaldırır.",
+        mesaj="Gereken puanlı mesaj sayısı. 0 kaldırır.",
+        ses="Gereken puanlı ses dakikası. 0 kaldırır.",
     )
     async def manage(
         self,
@@ -196,10 +200,18 @@ class Events(commands.Cog):
         xp: ac.Range[int, 0, 10000000] | None = None,
         şart: discord.Role | None = None,
         kaldır: bool = False,
+        tag: ac.Range[str, 1, 20] | None = None,
+        gün: ac.Range[int, 0, 3650] | None = None,
+        mesaj: ac.Range[int, 0, 1000000] | None = None,
+        ses: ac.Range[int, 0, 1000000] | None = None,
     ):
         """Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir."""
         access(i)
         gid = i.guild_id
+        given = (tag, gün, mesaj, ses)
+        ruled = any(v is not None for v in given)
+        if ruled and işlem != "düzenle":
+            raise Denied("Tag, gün, mesaj ve ses şartları için işlem:düzenle seç.")
         if işlem == "yeniden":
             module(i, "draw")
             row = self.db.execute(
@@ -256,11 +268,16 @@ class Events(commands.Cog):
                     "UPDATE giveaways SET prize=?,deadline=?,role=?,minimum=? WHERE message=?",
                     (ödül or prize, deadline, role, xp, mid),
                 )
-            await (
-                i.guild.get_channel_or_thread(cid)
-                .get_partial_message(mid)
-                .edit(embed=drawing(ödül or prize, deadline, n, cap, role, xp))
+            channel = i.guild.get_channel_or_thread(cid)
+            if ruled:
+                rules = merge_rules(self.bot.store, gid, mid, given)
+            await channel.get_partial_message(mid).edit(
+                embed=drawing(ödül or prize, deadline, n, cap, role, xp)
             )
+            if ruled:
+                await channel.send(
+                    rules_text(mid, *rules), allowed_mentions=discord.AllowedMentions.none()
+                )
         else:
             await i.response.defer(ephemeral=True)
             await self.finish(i.guild, mid, işlem == "iptal")
@@ -357,19 +374,26 @@ class Events(commands.Cog):
         return True
 
     @ac.command(
-        name="destek", description="Özel bir destek talebi açar. Süre sonunda kanal silinir."
+        name="destek", description="Özel destek talebi açar veya son kapanan talebini puanlar."
     )
     @ac.describe(
-        konu="Talebin konusu", yeniden="Bu konudaki son kapalı talebine bağlı yeni bir kanal aç"
+        konu="Talebin konusu",
+        yeniden="Bu konudaki son kapalı talebine bağlı yeni bir kanal aç",
+        puan="Talep açmadan, son kapanan talebine 1–5 arası puan ver",
     )
     async def support(
         self,
         i,
-        konu: ac.Range[str, 1, 40],
+        konu: ac.Range[str, 1, 40] | None = None,
         yeniden: bool = False,
+        puan: ac.Range[int, 1, 5] | None = None,
     ):
-        """Özel bir destek talebi açar. Süre sonunda kanal silinir."""
+        """Özel bir destek talebi açar veya son kapanan talebi puanlar."""
         store = module(i, "ticket")
+        if puan:
+            if konu or yeniden:
+                raise Denied("Puan verirken konu veya yeniden alanını doldurma.")
+            return await self.rate(i, puan)
         if not store.get(i.guild_id, "support_panel"):
             raise Denied("Önce kurucu /destekkur ile bir panel oluşturmalı.")
         names = topics(store.get(i.guild_id, "topics", ",".join(TOPICS)))
@@ -655,7 +679,7 @@ class Events(commands.Cog):
                 view=view,
             )
         except discord.HTTPException:
-            # Özel mesajı kapalı üye /destekpuan kullanabilir.
+            # Özel mesajı kapalı üye /destek puan: ile puan verebilir.
             log.info("Puanlama mesajı iletilemedi • %s", cid)
 
     async def end_ticket(self, g, cid, actor):
@@ -715,13 +739,8 @@ class Events(commands.Cog):
         )
         await self.ask_rating(g, cid, row[0])
 
-    @ac.command(
-        name="destekpuan", description="Son 30 gündeki son kapalı talebine bir kez puan ver."
-    )
-    @ac.describe(puan="1 en düşük, 5 en yüksek")
-    async def rate(self, i, puan: ac.Range[int, 1, 5]):
-        """Son 30 gündeki son kapalı talebine bir kez puan ver."""
-        module(i, "ticket")
+    async def rate(self, i, puan):
+        """Üyenin son 30 gündeki son kapalı talebine bir kez puan ver."""
         with self.db:
             if not self.db.execute(
                 """UPDATE support_history SET rating=? WHERE rating IS NULL AND channel=(

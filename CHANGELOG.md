@@ -1,5 +1,24 @@
 # Sürüm geçmişi
 
+## 12.9.0
+
+Aynı işi yapan 7 komut kaldırıldı, işlevleri başka komutlara taşındı. Slash komutu sayısı 100’den 93’e indi.
+
+- **`/geçmiş` → `/sicil`** · Boş çalıştırınca sunucunun son işlemleri gelir. Ayrılmış biri için `üye_kimliği` yaz.
+- **`/oda` ve `/odadavet` → `/odapaneli`** · Ad, kişi sınırı, devir ve davet aynı panelde.
+- **`/enler` → `/sıralama`** · `ölçüt:Hepsinin liderleri` seç.
+- **`/çekilişşart` → `/çekilişyönet`** · `işlem:düzenle` ile tag, gün, mesaj ve ses şartı ekle. Şartlar çekilişin kanalında duyurulur.
+- **`/puanayar` → `/xpayar`** · `puan_kanalı` ve `puan_açık` alanlarını birlikte doldur. Puansız kanallar ayar kartında listelenir.
+- **`/destekpuan` → `/destek`** · `puan:5` son kapanan talebini puanlar.
+- **Komut sınırları** · `/komutayar` ile kaldırılan komutlara koyduğun rol ve kanal sınırları yeni komuta taşınır. Yeni komutun kendi rolü veya kanalı varsa o korunur. Güncellemeden sonra `/komutayar` listesini kontrol et.
+
+## 12.8.5
+
+- **Yazmadığın ayar korunur** · `/xpayar`, `/korumaayar` ve `/çekilişşart` artık yalnızca yazdığın alanı değiştirir. Önceden diğer ayarlar varsayılana dönüyordu.
+- **Ayarı kaldırma** · `/xpayar kaldır:` muaf rolü veya duyuru kanalını, `/korumaayar muaf_kaldır:True` muaf rolü siler. Çekiliş şartında sayılar için 0, tag için - gir. `/xpayar` ve `/korumaayar` boş gönderilince güncel ayarları gösterir.
+- **Kart renkleri** · `/kart` ile tema değiştirince özel renklerin korunur. Tema rengine dönmek için o renge - yaz.
+- **Oda tercihleri** · `/oda` ile verdiğin ad ve kişi sınırı, `/odapaneli` gibi sonraki odanda da kullanılır.
+
 ## 12.8.4
 
 - **Kendi adını değiştir** · `/ismim` komutunda 24 saat bekleme kalktı. İsim Değiştirme rolü olan üye adını istediği zaman değiştirir veya sıfırlar.

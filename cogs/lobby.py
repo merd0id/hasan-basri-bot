@@ -127,7 +127,7 @@ async def room_for(i, s):
     if not i.user.voice or not i.user.voice.channel:
         raise Denied("Önce bir ses kanalına bağlan.")
     if owned(store, g.id, i.user.id):
-        raise Denied("Zaten bir odan var. /odadavet kullan.")
+        raise Denied("Zaten bir odan var. /odapaneli ile davet et.")
     users = [g.get_member(uid) for uid in s["players"][: s["size"]]]
     if any(not u or u.bot or not u.get_role(roles[1]) for u in users):
         raise Denied("Tüm oyuncular onaylı üye olmalı.")

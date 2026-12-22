@@ -78,7 +78,7 @@ def test_registered(bot):
 
 def test_menu_follows_command_policy(bot):
     """Slash komutuna konan sınır sağ tık menüsüyle aşılamaz."""
-    bot.store.put(1, "policy:geçmiş", json.dumps([77, 0]))
+    bot.store.put(1, "policy:sicil", json.dumps([77, 0]))
 
     async def allowed(name, user):
         i = interaction(bot, user)
