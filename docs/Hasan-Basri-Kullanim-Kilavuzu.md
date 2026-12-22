@@ -18,7 +18,7 @@ v11.0.0 · 100 komut · 25 konu
 
 - Discord komutları global kaydolur. Yalnızca izinli sunucularda çalışır. Sunucuya özel Discord komut izinlerini geçişten sonra kontrol et.
 - Kurucu, web panelindeki AutoMod bölümünden spam, davet, kelime ve etiket filtrelerini yönetir. Bot için Sunucuyu Yönet gerekir. Tek sunuculu canlı kurulumda ilk bağlantıda yer varsa kapalı davet kuralı oluşturulur. Etkinleştirilene kadar mesaj engellemez.
-- `/botbilgi` → Profili düzenle ile etkinlik türünü seç. Birden fazla satır yazarsan her beş dakikada bir değişir. `{üye}`, `{ses}`, `{sunucu}` ve `{sürüm}` kullanılabilir.
+- `/botbilgi` → Profili düzenle ile en fazla 10 etkinlik ekranı hazırla. Birini sabitle veya Dönüşüm ile sırayla göster. Web panelinde Bot durumu sayfasını kullan. `{üye}`, `{ses}`, `{sunucu}` ve `{sürüm}` kullanılabilir.
 - `/hatırlat işlem:notlarım` kurucuya not kanalı açar. Yöneticiler kanalı görebildiği için notları düğmeyle gir. Notlarım sayfasından düzenle, tarihe göre süz veya tamamla. Tarihler İstanbul saatindedir. DM sadece not numarasını bildirir.
 - Not metinleri şifrelidir. Veritabanının yanındaki `bot.notes.key` dosyasını ayrı ve güvenli yedekle. Anahtar kaybolursa notlar okunamaz. Markdown dışa aktarımları düz metindir. Destekleyen tarayıcılarda Obsidian klasörüne tek yönlü aktarım, açık oturumda not listesini güncelledikçe yenilenir. Dosya elle değişirse aktarım durur.
 

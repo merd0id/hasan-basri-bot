@@ -18,7 +18,7 @@ function item(tag, text, cls) {
 // Oturum sona erince ekranı ve yerel durumu temizle.
 function reset() {
   baselines.clear();discards.clear();el("saveBar").hidden=true;
-  mods=[];plugin=null;
+  mods=[];plugin=null;clearPresence();
   for(const slot of document.querySelectorAll(".navPlugins"))slot.replaceChildren();
   for(const id of ["quickList","quickCount","pluginLinks","pluginCommands","headSwitch"])el(id).replaceChildren();
   el("replyDialog").close();
@@ -229,7 +229,7 @@ el("moduleQuery").oninput=el("moduleState").onchange=filterModules;
 
 // Form değerlerini son kayıtla karşılaştır. Fark varsa kaydetme çubuğunu göster.
 const baselines=new Map(),discards=new Map();
-const formIds=["xpform","greet","opsForm","shortForm"];
+const formIds=["xpform","greet","opsForm","shortForm","presenceForm","bioForm"];
 let saved=null;
 function serialize(form){
  return JSON.stringify([form.dataset.touched||"",...[...form.elements].filter(f=>f.id!=="arrKind"&&f.type!=="button").map(f=>["checkbox","radio"].includes(f.type)?f.checked:f.value)]);
@@ -265,6 +265,7 @@ window.addEventListener("beforeunload",e=>{if(session&&dirtyForm())e.preventDefa
 // API yanıtından ana ekranı yenile.
 function paint(s) {
   el("hostTab").hidden=!s.canMonitor;
+  el("presenceTab").hidden=!s.canProfile;
   el("sign").hidden = true;
   el("dashboard").hidden = el("exit").hidden = false;
   el("version").textContent = "v" + s.version;
@@ -297,9 +298,9 @@ function paint(s) {
     fill();
   }
   const labels=Object.fromEntries(s.modules.map(m=>[m.key,m.title]));
-  Object.assign(labels,{log_preview_nsfw:"NSFW içerik göster",log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum"});
+  Object.assign(labels,{log_preview_nsfw:"NSFW içerik göster",log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum",presence:"Bot durumu",bio:"Profil açıklaması"});
   el("history").replaceChildren(...s.history.map(([ts,actor,key,value])=>{
-    const status=key in labels && key!=="message_xp" ? (Number(value)?"Açık":"Kapalı") : value;
+    const status=key in labels && !["message_xp","presence","bio"].includes(key) ? (Number(value)?"Açık":"Kapalı") : value;
     const line=item("p",(labels[key]||key)+" · "+status);
     line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+actor));
     return line;
@@ -350,10 +351,11 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette"].includes(action) && result.status===400) throw Error((await result.json()).problem);
+    if (["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
     if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
     const data=await result.json();
-    saved={arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
+    saved={presenceSave:"presenceForm",bioSave:"bioForm",arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
+    if(session && data.presence)drawPresence(data.presence);
     if(session && data.shortcuts)drawShortcuts(data.shortcuts);
     if(session && data.flows){
       if(action!=="flowTest")drawFlows(data.flows);
@@ -403,7 +405,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
+    el("message").textContent=["presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
     if (el("message").textContent) {
       clearTimeout(successTimer);
       successTimer=setTimeout(()=>{
@@ -421,7 +423,7 @@ async function request(action,more={},state="") {
 }
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
-el("refresh").onclick=()=>held()||request(!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>held()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -445,6 +447,7 @@ const pageHints={
   records:"Kayıtları tür ve metne göre süz",
   inspect:"İzinleri incele ve renk paletini yönet",
   publish:"Yayınları hazırla ve kontrol et",
+  presence:"Oynuyor, dinliyor, izliyor ekranlarını ve profil açıklamasını düzenle",
   settings:"Sunucu tercihlerini düzenle",
   system:"CPU, bellek ve disk kullanımı"
 };
@@ -479,6 +482,7 @@ function show(id,key=null) {
   menuOpen(false);
   window.scrollTo(0,0);
   if(id==="notebook" && session)request("notes");
+  if(id==="presence" && session)request("presence");
   if(id==="shortcuts" && session)request("shortcuts");
   if(id==="flows" && session)request("flows");
   if(id==="autoMod" && session) request("autoRules");
@@ -1402,3 +1406,169 @@ function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
     request("shortcutsSave",{config:{aliases,disabled,enabled:el("shortEnabled").checked,fold:el("shortFold").checked,delete:el("shortDelete").checked,prefix:prefix.value,alt:alt.value,wait:el("shortWait").valueAsNumber,ttl:el("shortTtl").valueAsNumber,channels:Array.from(el("shortRooms").querySelectorAll("input:checked"),x=>x.value)}});
   };
 }
+
+// Bot durumu. Ekranlar kaydedilene kadar bu taslakta tutulur.
+let pres=null,screens=[],pinnedScreen=null,shown=null,lastField=null;
+function clearPresence(){
+  pres=pinnedScreen=shown=lastField=null;screens=[];
+  el("presBody").hidden=true;el("presLoading").hidden=false;
+  for(const id of ["presStates","presEvery","presScreens","presTokens","presPresets","presCount","presName","presBubble","presText","presDetail","presKind","presIcon","presBio","presPage","bioCount"])el(id).replaceChildren();
+  el("bioText").value="";
+  el("presAvatar").getContext("2d").clearRect(0,0,128,128);
+}
+const sameScreen=(a,b)=>["kind","text","detail","url"].every(k=>a[k]===b[k]);
+function presButton(text,title,action){
+  const b=item("button",text);b.type="button";
+  if(title){b.title=title;b.setAttribute("aria-label",title);}
+  b.onclick=action;
+  return b;
+}
+function drawPresence(data){
+  pres=data;
+  el("presLoading").hidden=true;el("presBody").hidden=false;
+  el("presName").textContent=data.name;
+  drawAvatar(data.avatar);
+  el("presTokens").replaceChildren(...Object.entries(data.values).map(([key,value])=>presButton("{"+key+"}","Şu anki değer: "+value,()=>insertToken("{"+key+"}"))));
+  el("presPresets").replaceChildren(...data.presets.map(p=>presButton(data.kinds[p.kind][0]+" "+p.text,"",()=>addScreen({...p}))));
+  if(canFill("presenceForm")){
+    const fill=()=>{
+      const c=data.config;
+      screens=c.items.map(x=>({...x}));
+      pinnedScreen=shown=screens[c.pick]||null;
+      if(c.rotate)shown=screens[0]||null;
+      el("presEvery").replaceChildren(...data.every.map(n=>new Option(n+" dakikada bir",n)));
+      el("presEvery").value=c.every;el("presMode").value=c.rotate?"1":"0";
+      el("presStates").replaceChildren(...Object.entries(data.states).map(([key,name])=>{
+        const label=item("label",""),box=item("input","");
+        box.type="radio";box.name="presState";box.value=key;box.checked=key===c.status;box.onchange=previewPresence;
+        label.append(box,item("span",name));return label;
+      }));
+      drawScreens();
+      settle("presenceForm",fill);
+    };
+    fill();
+  }
+  if(canFill("bioForm")){
+    const fill=()=>{
+      el("bioText").value=data.bio||"";
+      el("bioText").disabled=data.bio===null;
+      el("bioNote").textContent=data.bio===null?"Discord’dan okunamadı. Biraz sonra yenile.":"Bot profilindeki “Hakkımda” bölümünde görünür.";
+      previewPresence();
+      settle("bioForm",fill);
+    };
+    fill();
+  }
+}
+function drawScreens(){
+  const rotate=el("presMode").value==="1";
+  if(!screens.includes(pinnedScreen))pinnedScreen=screens[0]||null;
+  if(!screens.includes(shown))shown=pinnedScreen;
+  lastField=null;
+  el("presEveryBox").hidden=!rotate;
+  el("presScreens").replaceChildren(...screens.map((s,n)=>{
+    const card=item("div","","screenRow"),head=item("div","","screenHead"),nth=n+1+". ekran";
+    const pick=item("label","","screenPick"),radio=item("input","");
+    radio.type="radio";radio.name="presPick";radio.checked=s===pinnedScreen;
+    radio.onchange=()=>{pinnedScreen=shown=s;previewPresence();};
+    radio.setAttribute("aria-label",nth+" gösterilsin");
+    pick.append(radio,item("span","Göster"));pick.hidden=rotate;
+    const kind=item("select","");
+    kind.setAttribute("aria-label",nth+" türü");
+    kind.append(...Object.entries(pres.kinds).map(([key,[icon,name]])=>new Option(icon+" "+name,key)));
+    kind.value=s.kind;
+    const move=step=>{
+      screens.splice(n,1);screens.splice(n+step,0,s);
+      drawScreens();
+      const row=el("presScreens").children[n+step];
+      (row.querySelector(step<0?".up:enabled":".down:enabled")||row.querySelector("select")).focus();
+    };
+    const up=presButton("↑",nth+" yukarı taşı",()=>move(-1)),down=presButton("↓",nth+" aşağı taşı",()=>move(1));
+    up.className="up";down.className="down";
+    up.disabled=!n;down.disabled=n===screens.length-1;
+    head.append(rotate?item("span",String(n+1),"place"):pick,kind,up,down,presButton("🗑",nth+" sil",()=>{screens.splice(n,1);drawScreens();el("presAdd").focus();}));
+    const field=(key,label,max,required)=>{
+      const f=item("input","");
+      f.value=s[key];f.placeholder=label;f.maxLength=max;f.required=required;
+      f.setAttribute("aria-label",nth+" · "+label);
+      f.oninput=()=>{s[key]=f.value;shown=s;previewPresence();};
+      f.onfocus=()=>{lastField=key==="url"?null:f;shown=s;previewPresence();};
+      return f;
+    };
+    const text=field("text","Metin",128,true),detail=field("detail","Alt satır · isteğe bağlı",128,false),url=field("url","https://twitch.tv/kanal",200,false);
+    url.type="url";
+    // Türe uymayan alanlar gizlenir, yanlış seçimden dönünce yazılan kaybolmaz.
+    const fit=()=>{
+      detail.hidden=s.kind==="custom";
+      url.hidden=url.disabled=s.kind!=="streaming";url.required=!url.hidden;
+    };
+    kind.onchange=()=>{s.kind=kind.value;shown=s;fit();previewPresence();};
+    fit();
+    card.append(head,text,detail,url);
+    return card;
+  }));
+  el("presEmpty").hidden=screens.length>0;
+  const full=screens.length>=pres.limit;
+  el("presCount").textContent=screens.length+" / "+pres.limit;
+  for(const b of [el("presAdd"),...el("presPresets").children])b.disabled=full;
+  previewPresence();
+}
+function addScreen(screen){
+  // Aynı hazır ekran zaten varsa onu seç.
+  const found=screen.text&&screens.find(x=>sameScreen(x,screen));
+  if(!found){if(screens.length>=pres.limit)return;screens.push(screen);}
+  shown=found||screen;
+  drawScreens();
+  el("presScreens").children[screens.indexOf(shown)].querySelector("input:not([type=radio])").focus();
+}
+function insertToken(token){
+  const f=lastField;
+  if(!f){el("message").textContent="Önce bir ekran metnine dokun.";clearTimeout(successTimer);successTimer=setTimeout(()=>{el("message").textContent="";},3500);return;}
+  if(f.value.length-(f.selectionEnd-f.selectionStart)+token.length>f.maxLength)return;
+  f.setRangeText(token,f.selectionStart,f.selectionEnd,"end");
+  f.oninput();f.focus();
+}
+function previewPresence(){
+  if(!pres)return;
+  const fill=text=>text.replace(/\{([^{}]+)\}/g,(all,key)=>Object.hasOwn(pres.values,key)?pres.values[key]:all);
+  const state=el("presStates").querySelector("input:checked")?.value||"online",s=shown;
+  el("presDot").dataset.state=state;
+  // Görünmezken Discord etkinliği de göstermez.
+  const visible=s&&s.text.trim()&&state!=="invisible",custom=visible&&s.kind==="custom";
+  el("presBubble").hidden=!custom;el("presActivity").hidden=!visible||custom;
+  el("presBubble").textContent=custom?fill(s.text):"";
+  if(visible&&!custom){
+    const [icon,name]=pres.kinds[s.kind];
+    el("presKind").textContent=name;el("presIcon").textContent=icon;
+    el("presText").textContent=fill(s.text);el("presDetail").textContent=fill(s.detail);
+  }
+  const at=screens.indexOf(s);
+  el("presPage").textContent=state==="invisible"?"Görünmez modda etkinlik gizlenir":screens.length?"Ekran "+(at+1)+" / "+screens.length:"Etkinlik yok";
+  el("presPrev").disabled=el("presNext").disabled=screens.length<2;
+  el("presBio").textContent=el("bioText").value;
+  el("bioCount").textContent=el("bioText").value.length+" / 400";
+}
+async function drawAvatar(data){
+  const c=el("presAvatar").getContext("2d");
+  if(!data){
+    c.fillStyle="#5265f0";c.fillRect(0,0,128,128);
+    c.fillStyle="#fff";c.font="700 60px sans-serif";c.textAlign="center";c.textBaseline="middle";
+    c.fillText(Array.from(pres.name)[0]||"H",64,68);
+    return;
+  }
+  try{
+    const img=await createImageBitmap(new Blob([Uint8Array.from(atob(data),x=>x.charCodeAt(0))]));
+    if(session)c.drawImage(img,0,0,128,128);
+    img.close();
+  }catch{drawAvatar(null);}
+}
+const turn=step=>{shown=screens[(screens.indexOf(shown)+step+screens.length)%screens.length];previewPresence();};
+el("presPrev").onclick=()=>turn(-1);
+el("presNext").onclick=()=>turn(1);
+el("presMode").onchange=drawScreens;
+el("presAdd").onclick=()=>addScreen({kind:"playing",text:"",detail:"",url:""});
+el("bioText").oninput=previewPresence;
+el("presenceForm").onsubmit=e=>{
+  e.preventDefault();
+  request("presenceSave",{config:{items:screens,status:el("presStates").querySelector("input:checked").value,rotate:el("presMode").value==="1",every:Number(el("presEvery").value),pick:Math.max(0,screens.indexOf(pinnedScreen))}});
+};
+el("bioForm").onsubmit=e=>{e.preventDefault();request("bioSave",{bio:el("bioText").value});};

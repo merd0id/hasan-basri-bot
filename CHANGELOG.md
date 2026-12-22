@@ -2,6 +2,8 @@
 
 ## Yayımlanmadı
 
+- **Bot durumu** · Oynuyor, Dinliyor, İzliyor, Yarışıyor, Yayında ve özel durum için en fazla 10 ekran hazırla. Birini sabitle veya hepsini 1–60 dakikada bir sırayla göster. Eski durum metnin otomatik aktarılır.
+- Ekranlar `/botbilgi düzenle:True` kartından ve web panelindeki **Bot durumu** sayfasından canlı önizlemeyle düzenlenir. `/botbilgi tür:Oynuyor metin:Valorant` ekranı hemen gösterir.
 - **Turnuva** · `/turnuva` ile düğmeli kayıt, otomatik kura, eşleşme tablosu ve isteğe bağlı Basri Coin ödülü.
 - **Yayın bildirimi** · `/yayınbildir` yeni YouTube videolarını ve Twitch yayınlarını seçilen kanala duyurur.
 - **Uyarı kademesi** · Kurucu `/cezalar uyarı:3 dakika:60` ile belirli sayıda uyarıda otomatik susturma tanımlar. İlk kurulumda kapalıdır.

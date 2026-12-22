@@ -2,10 +2,8 @@ import asyncio
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
-import discord
 import pytest
 
-from cogs.bot_profile import activity, line
 from database.store import Denied, Store
 from services import automod, notebook
 
@@ -51,8 +49,6 @@ def test_rules():
     for k, options in [("mentions", {"limit": 51}), ("words", {"words": "*"})]:
         with pytest.raises(Denied):
             automod.trigger(k, options)
-    assert activity("test", "watching").type == discord.ActivityType.watching
-    assert line("a\nb", index=1) == "b"
 
 
 def test_notebook(tmp_path):

@@ -37,6 +37,7 @@
 <button data-page="features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
 <button data-page="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Üyeler ve ekonomi</button>
 <button data-page="notebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M11 8h6m-6 4h4"/></svg>Notlarım</button>
+<button data-page="presence" id="presenceTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></svg>Bot durumu</button>
 <button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 17h10m4 0h4M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
 <button data-page="system" id="hostTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1"/></svg>Sunucu sağlığı</button>
 </details>
@@ -256,6 +257,33 @@
 <div id="pluginLinks"></div>
 <article><h2>Komutlar</h2><p>Diğer ayarları Discord’da bu komutlarla yap. Komutu sunucunda / yazarak aç.</p><div id="pluginCommands"></div></article>
 </section>
+<section id="presence" class="page" hidden>
+<p id="presLoading">Bot durumu yükleniyor…</p>
+<div class="split" id="presBody" hidden>
+<div>
+<form id="presenceForm">
+<article><h2>Çevrimiçi durumu</h2><div id="presStates" class="choices" role="radiogroup" aria-label="Çevrimiçi durumu"></div></article>
+<article><div class="headline"><h2>Ekranlar</h2><small id="presCount"></small></div>
+<p>Botun ne oynadığını, dinlediğini veya izlediğini seç. Kaydedince tüm sunucularda görünür.</p>
+<div class="flowPair"><label>Gösterim<select id="presMode"><option value="0">Seçili ekran sabit kalsın</option><option value="1">Tüm ekranlar sırayla dönsün</option></select></label><label id="presEveryBox">Değişme sıklığı<select id="presEvery"></select></label></div>
+<div id="presScreens"></div>
+<p id="presEmpty" hidden>Henüz ekran yok. Bu haliyle yalnızca çevrimiçi durumu görünür.</p>
+<button type="button" id="presAdd">+ Yeni ekran</button>
+<h3>Değişken ekle</h3><div id="presTokens" class="tokens"></div>
+<h3>Hazır ekranlar</h3><div id="presPresets" class="tokens"></div></article>
+</form>
+<form id="bioForm"><article><h2>Profil açıklaması</h2><p id="bioNote">Bot profilindeki “Hakkımda” bölümünde görünür.</p>
+<textarea id="bioText" aria-label="Profil açıklaması" rows="5" maxlength="400"></textarea><small id="bioCount"></small></article></form>
+</div>
+<aside><span class="eyebrow">CANLI ÖNİZLEME</span>
+<div class="botCard"><div class="botBanner"></div>
+<div class="botTop"><div class="botFace"><canvas id="presAvatar" width="128" height="128"></canvas><i id="presDot"></i></div><p id="presBubble" hidden></p></div>
+<div class="botName"><strong id="presName"></strong> <small>UYG</small></div>
+<div id="presActivity" hidden><b id="presKind"></b><div><span id="presIcon" aria-hidden="true"></span><div><strong id="presText"></strong><small id="presDetail"></small></div></div></div>
+<p id="presBio"></p></div>
+<div class="presPager"><button type="button" id="presPrev" aria-label="Önceki ekran">‹</button><span id="presPage" aria-live="polite"></span><button type="button" id="presNext" aria-label="Sonraki ekran">›</button></div>
+<small>Yaklaşık görünüm. Discord, botların etkinliğinde özel görsel göstermez.</small></aside>
+</div></section>
 <section id="settings" class="page" hidden>
 <div class="split">
 <article id="controls"><h2>Koruma ve gizlilik</h2><div id="security"></div></article>

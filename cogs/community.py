@@ -12,7 +12,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
-from cogs.bot_profile import open_editor, permitted
+from cogs.bot_profile import open_editor, permitted, quick_set
 from cogs.profile import ProfileView, pages
 from core.config import BOT_NAME, VERSION
 from core.help_panel import HelpView
@@ -24,6 +24,7 @@ from database.rewards import badges, series
 from database.store import Denied
 from services.avatars import profile_photo
 from services.cards import profile_card
+from services.presence import KINDS
 from services.ranking import Score, duration, level, level_progress, placement
 
 
@@ -63,12 +64,31 @@ class Community(commands.Cog):
         await personal(interaction, embed=view.card(interaction), view=view, seconds=MENU)
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
-    @ac.rename(edit="düzenle")
-    @ac.describe(edit="Sunucu sahibi için bot profili düzenleyicisini açar.")
-    async def info(self, interaction, edit: bool = False):
+    @ac.rename(edit="düzenle", kind="tür", text="metin")
+    @ac.describe(
+        edit="Sunucu sahibi için bot profili düzenleyicisini açar.",
+        kind="Botun etkinlik türü. Metinle birlikte kullan.",
+        text="Botun durumunda hemen gösterilecek metin.",
+    )
+    @ac.choices(
+        kind=[
+            ac.Choice(name=name, value=key)
+            for key, (_, name) in KINDS.items()
+            if key != "streaming"
+        ]
+    )
+    async def info(
+        self,
+        interaction,
+        edit: bool = False,
+        kind: str | None = None,
+        text: ac.Range[str, 1, 128] | None = None,
+    ):
         """Sürümü ve çalışma süresini gösterir."""
         public(interaction)
-        if edit:
+        if text:
+            return await quick_set(interaction, kind or "custom", text)
+        if edit or kind:
             return await open_editor(interaction)
         bot = interaction.client
         elapsed = max(0, int(monotonic() - bot.started))

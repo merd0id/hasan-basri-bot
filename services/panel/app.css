@@ -434,3 +434,49 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 #sample{white-space:pre-wrap;color:#eee}
 #arrCanvas{width:100%;height:auto;border-radius:9px}
 @media(max-width:900px){#arrivalStudio .split{display:block}}
+
+/* Bot durumu */
+#presBody{align-items:start;gap:24px}
+#presBody article{margin:0 0 18px}
+#presBody .headline{margin:0 0 6px}
+#presBody h3{font-size:14px;margin:22px 0 10px}
+#presBody .tokens{margin:0}
+#presBody .flowPair label{display:grid;gap:7px;color:var(--hint);font-size:14px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.choices label{display:flex;align-items:center;gap:9px;padding:11px 13px;border:1px solid var(--line);border-radius:10px;cursor:pointer;font-size:14px}
+.choices label:has(:checked){border-color:var(--accent);background:var(--rise)}
+#presBody input[type=radio]{width:17px;height:17px;min-height:0;margin:0;padding:0;flex:none;accent-color:#729bff}
+#presScreens{display:grid;gap:12px;margin:18px 0 14px}
+.screenRow{display:grid;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--rise);min-width:0}
+.screenRow:has([type=radio]:checked){border-color:var(--accent)}
+.screenRow>input{width:100%;box-sizing:border-box;margin:0}
+.screenHead{display:flex;align-items:center;gap:8px}
+.screenHead select{flex:1;min-width:0}
+.screenHead button{padding:9px 12px;flex:none}
+.screenHead button:disabled{cursor:default}
+.screenPick{display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer}
+#bioText{margin-bottom:6px}
+#presBody aside{position:sticky;top:calc(var(--top) + 20px)}
+.botCard{margin:12px 0;border:1px solid #3b3c44;border-radius:14px;background:#242429;overflow:hidden;padding-bottom:18px;overflow-wrap:anywhere}
+.botBanner{height:92px;background:linear-gradient(120deg,#33215c,#7a3fc0)}
+.botTop{display:flex;gap:12px;padding:0 18px;min-height:52px}
+.botFace{position:relative;flex:none;width:88px;height:88px;margin-top:-40px}
+.botFace canvas{width:88px;height:88px;border-radius:50%;border:6px solid #242429;box-sizing:border-box;background:#242429}
+#presDot{position:absolute;right:5px;bottom:5px;width:24px;height:24px;border-radius:50%;border:4px solid #242429;background:#43a25a}
+#presDot[data-state=idle]{background:#ca9654}
+#presDot[data-state=dnd]{background:#d83a42}
+#presDot[data-state=invisible]{background:#84858d}
+#presBubble{align-self:start;min-width:0;margin:10px 0 0;padding:9px 14px;border-radius:16px;background:#38393f;color:#eee}
+.botName{padding:10px 18px 0;font-size:20px}
+.botName small{vertical-align:middle;color:#fff;background:#5865f2;padding:2px 6px;border-radius:4px;font-size:11px;font-weight:700}
+#presActivity{margin:14px 18px 0;padding:12px 14px;border-radius:10px;background:#303138}
+#presActivity>b{font-size:12px;color:#c5c6cd}
+#presActivity>div{display:flex;align-items:center;gap:12px;margin-top:8px}
+#presActivity>div>div{min-width:0}
+#presActivity small{display:block}
+#presIcon{display:grid;place-items:center;flex:none;width:48px;height:48px;border-radius:10px;background:#40424b;font-size:24px}
+#presBio{margin:14px 18px 0;white-space:pre-wrap;color:#dcdde1}
+#presBio:empty{display:none}
+.presPager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;font-size:14px;color:var(--hint);text-align:center}
+@media(max-width:1100px){#presBody aside{position:static;order:-1}}
+@media(max-width:520px){.screenHead{gap:5px}.screenHead button{padding:8px}.screenHead select{padding-inline:8px}.screenPick span{display:none}}
