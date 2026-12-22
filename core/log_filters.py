@@ -3,6 +3,7 @@
 import discord
 
 from core.screens import ERROR, SETTINGS, SUCCESS, personal
+from core.theme import ACCENT
 from core.ui import confirm
 
 LABELS = {
@@ -110,7 +111,7 @@ class Filters(discord.ui.View):
             description="Otomatik aktif üye güncellemeleri · **"
             + ("Gösteriliyor" if visible else "Sessiz")
             + "**\nSayaç ölçümleri devam eder. Kanal silme ve izin kayıtları bu filtrelerden etkilenmez.",
-            color=0x8875ED,
+            color=ACCENT,
         )
         self.card.set_footer(
             text=f"{len(rows)} kanal filtresi · Sayfa {page + 1}/{pages} · Genel log hedefleri /ayarlar içinde"

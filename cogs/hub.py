@@ -11,6 +11,7 @@ from core.audit import SettingsView, audit_event, dashboard
 from core.errors import error
 from core.permissions import access
 from core.screens import SETTINGS, SUCCESS, personal
+from core.theme import GREEN
 from core.ui import confirm, reply
 from database.store import Denied
 
@@ -406,7 +407,7 @@ class Hub(commands.Cog):
                 card = discord.Embed(
                     title=f"📊 {görünüm} sunucu raporu",
                     description=f"Bugün mesaj yazan **{daily[-1][1]}** kişi · Dönemde **{sum(d[2] for d in daily)}** mesaj",
-                    color=0x18BA95,
+                    color=GREEN,
                 )
                 card.add_field(
                     name="Üye hareketi",

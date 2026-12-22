@@ -25,6 +25,7 @@ from cogs.ticket_views import (
 from core.audit import audit_event, destination, profile
 from core.loops import resilient
 from core.permissions import access
+from core.theme import GOLD, GREEN
 from core.ui import confirm, reply
 from database.modules import draw, enter
 from database.release import archive, reroll
@@ -39,7 +40,7 @@ def drawing(prize, deadline, winners, cap, role, xp):
         title="🎉 " + prize,
         description=f"Bitiş <t:{deadline}:R> • {winners} kazanan\nKapasite • {cap or 'Sınırsız'}\nXP • {xp}  /  Rol • "
         + (f"<@&{role}>" if role else "Herkes"),
-        color=0xF2B84B,
+        color=GOLD,
     )
 
 
@@ -87,9 +88,7 @@ class Rating(
             if saved
             else "Bu talep zaten puanlandı veya süresi doldu."
         )
-        await i.response.edit_message(
-            embed=discord.Embed(description=text, color=0x28C59B), view=None
-        )
+        await i.response.edit_message(embed=discord.Embed(description=text, color=GREEN), view=None)
 
 
 class Join(View):
@@ -646,7 +645,7 @@ class Events(commands.Cog):
                 embed=discord.Embed(
                     title="Destek talebin kapandı",
                     description=f"**{discord.utils.escape_markdown(g.name)}**\nAldığın desteği nasıl buldun? Puanını 30 gün içinde bir kez verebilirsin.",
-                    color=0x28C59B,
+                    color=GREEN,
                 ),
                 view=view,
             )

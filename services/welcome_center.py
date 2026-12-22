@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from core.audit import ROUTES
 from database.store import Denied
-from services.cards import font
+from services.canvas import font
 from services.publishing import destinations
 
 THEMES = {

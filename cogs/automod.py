@@ -11,6 +11,7 @@ from discord.ext import commands, tasks
 from core.audit import destination, usable
 from core.log_cache import masked, permitted
 from core.loops import resilient
+from core.theme import ORANGE, RED
 from database.store import Denied
 from services import automod
 
@@ -209,7 +210,7 @@ class AutoModerator(commands.Cog):
             card = discord.Embed(
                 title="🛡️ " + automod.RULES[kind][0],
                 description=f"<@{uid}> • <#{cid}>",
-                colour=0xF7AB42 if number == 1 else 0xED6468,
+                colour=ORANGE if number == 1 else RED,
                 timestamp=discord.utils.utcnow(),
             )
             if text and permitted(bot, g, cid):

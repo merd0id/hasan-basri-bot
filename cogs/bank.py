@@ -5,6 +5,7 @@ import discord
 from cogs.hub import View, module
 from core.errors import error
 from core.screens import INFO, personal, screen_modal
+from core.theme import ACCENT, GREEN
 from database.community import bank
 from database.store import Denied
 
@@ -31,7 +32,7 @@ class Amount(discord.ui.Modal, title="Basri Coin"):
         card = discord.Embed(
             title="✓  " + self.title,
             description=f"**{self.amount.value} Basri Coin** aktarıldı.",
-            color=0x55DBAD,
+            color=GREEN,
         )
         for name, n in (("Cüzdan", cash), ("Banka", saved), ("Toplam", cash + saved)):
             card.add_field(name=name, value=f"{n:,}".replace(",", "."))
@@ -100,7 +101,7 @@ class BankView(View):
         )
         card = discord.Embed(
             title="🧾  Cüzdan  ·  Son 10 işlem",
-            color=0x7289FF,
+            color=ACCENT,
             description="\n".join(
                 f"<t:{ts}:d>  ·  {name}  **{diff:+}**  →  {total}" for ts, name, diff, total in rows
             )

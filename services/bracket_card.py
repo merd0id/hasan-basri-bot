@@ -1,9 +1,8 @@
 """Turnuva eşleşmelerini tek görselde gösteren tablo."""
 
-from services.social_cards import ACCENT, MUTED, OUTER, PANEL, SCALE, TRACK, WHITE, Canvas
+from services.canvas import ACCENT, GOLD, MUTED, OUTER, SCALE, TILE, TRACK, WHITE, Canvas
 
 WIDTH, GAP, ROW, SPACE, TOP = 206, 34, 28, 16, 92
-GOLD = "#FFCB2B"
 
 
 def heading(size):
@@ -21,7 +20,7 @@ def bracket_card(title, rounds, names, third=None):
     height = TOP + max(first * block, 3 * block if third else 0) + 34
     width = max(520, 40 + len(sizes) * WIDTH + (len(sizes) - 1) * GAP)
     card = Canvas(width, height, OUTER)
-    card.box(10, 10, width - 20, height - 20, 12, PANEL)
+    card.panel(10)
     card.text(24, 46, card.name(title), 24, limit=width - 48)
 
     def slot(x, y, uid, winner, empty):
@@ -33,7 +32,7 @@ def bracket_card(title, rounds, names, third=None):
 
     def match(x, y, data):
         a, b, winner = data or (None, None, None)
-        card.box(x, y, WIDTH, 2 * ROW, 7, OUTER, ACCENT if data and b and not winner else TRACK, 1)
+        card.box(x, y, WIDTH, 2 * ROW, 8, TILE, ACCENT if data and b and not winner else TRACK, 1)
         card.box(x + 8, y + ROW, WIDTH - 16, 1, 0, TRACK)
         slot(x, y, a, winner, "—")
         slot(x, y + ROW, b, winner, "Tur atladı" if data else "—")

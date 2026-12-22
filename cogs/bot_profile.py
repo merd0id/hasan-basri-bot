@@ -3,6 +3,7 @@
 import discord
 
 from core.screens import ERROR, SETTINGS, personal, screen_modal
+from core.theme import ACCENT
 from database.store import Denied
 from services import presence as ps
 
@@ -89,7 +90,7 @@ class Editor(discord.ui.View):
         card = discord.Embed(
             title="Bot profili",
             description="Değişiklikler tüm sunucularda görünür. Görünmez modda komutlar çalışmaya devam eder.",
-            color=0x8176EF,
+            color=ACCENT,
         )
         if self.bot.user:
             card.set_thumbnail(url=self.bot.user.display_avatar.url)

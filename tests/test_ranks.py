@@ -125,11 +125,3 @@ def test_palette_and_activity_graph():
         dates = [date(2026, 12, 1) + timedelta(days=k) for k in range(length)]
         with Image.open(activity_chart(dates, [0] * length, "XP")) as img:
             assert img.size == (1000, 490)
-
-
-def test_xp_gradient():
-    from services.cards import xp_color
-
-    assert xp_color(0) == (246, 48, 61)
-    assert xp_color(0.5) == (255, 206, 37)
-    assert xp_color(1) == (24, 220, 108)

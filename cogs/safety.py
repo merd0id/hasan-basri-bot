@@ -16,6 +16,7 @@ from core.audit import audit_event, destination, profile
 from core.audit_details import details
 from core.permissions import access
 from core.screens import INFO, personal
+from core.theme import GREEN, ORANGE, RED
 from core.ui import reply
 from database.store import Denied
 from services import containment, delete_match
@@ -291,7 +292,7 @@ class Safety(commands.Cog):
                 "message",
                 source_id=getattr(channel, "id", None),
                 title="Toplu silme kaydı" if bulk else "Yetkili silme kaydı",
-                color=0xF59E0B,
+                color=ORANGE,
                 actor_id=entry.user_id,
                 fields=fields,
             )
@@ -427,9 +428,9 @@ class Safety(commands.Cog):
             "",
             "role" if action == "role_assignment" else "server",
             color=(
-                0xFACC15
+                ORANGE
                 if action == "role_assignment" and not getattr(entry.after, "roles", None)
-                else 0xB42342
+                else RED
                 if action in ("ban", "kick")
                 else None
             ),
@@ -543,7 +544,7 @@ class Safety(commands.Cog):
                     f"⚠️ {uid} • 60 saniyede {limit} {kind} işlemi",
                     "moderation",
                     title="Güvenlik uyarısı",
-                    color=0x951E41,
+                    color=RED,
                     actor_id=uid,
                 )
 
@@ -811,7 +812,7 @@ class Safety(commands.Cog):
         card = discord.Embed(
             title="🔗 Tahmini davetler",
             description=profile(uid),
-            color=0x35C998,
+            color=GREEN,
             timestamp=discord.utils.utcnow(),
         )
         card.set_author(

@@ -10,6 +10,7 @@ import discord
 
 from core.audit import audit_event
 from core.screens import ERROR, SETTINGS, personal, screen_modal
+from core.theme import GREEN, ORANGE, RED
 from services.health_history import GIB, meter, status
 from services.webhooks import ROUTES
 
@@ -139,7 +140,7 @@ async def display(i: discord.Interaction, action: str = "status", **kwargs) -> N
         )
     card = discord.Embed(
         title="📡 Sunucu sağlığı",
-        color=(0x26BD96, 0xFFB347, 0xED4245)[
+        color=(GREEN, ORANGE, RED)[
             max(
                 (
                     sum(data["metrics"].get(k, 0) >= v for v in pair)

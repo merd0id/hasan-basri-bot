@@ -8,6 +8,7 @@ from core.audit import ROUTES, destination
 from core.log_cache import permitted
 from core.permissions import access, policy_allows
 from core.screens import ERROR, MENU, personal
+from core.theme import ACCENT
 from database import logbook as book
 from database.store import Denied
 
@@ -40,7 +41,7 @@ def report(bot, guild, start):
     embed = discord.Embed(
         title=f"📊 Günlük log özeti · {start:%d.%m.%Y}",
         description=f"**{sum(counts.values())}** kayıt · {len(counts)} etkin kategori",
-        color=0x22BEA3,
+        color=ACCENT,
         timestamp=discord.utils.utcnow(),
     )
     for heading, pairs in [
@@ -165,7 +166,7 @@ class Results(discord.ui.View):
             description=f"Son 7 gün · Sayfa {self.page + 1}"
             if rows
             else "Bu filtrelerle erişilebilir kayıt bulunamadı.",
-            color=0x638CFB,
+            color=ACCENT,
         )
         for stamp, kind, cid, mid, title, uid, source, original, actor in rows[:5]:
             icon, label, *_ = ROUTES[kind]

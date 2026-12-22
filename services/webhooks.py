@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 import aiohttp
 
 from core.security import redact
+from core.theme import ACCENT, GREEN
 
 LOG = logging.getLogger(__name__)
 ROUTES = {
@@ -48,7 +49,7 @@ class Target:
 class Event:
     title: str
     body: str
-    color: int = 0x7284EA
+    color: int = ACCENT
     link: str = ""
 
     def payload(self, target: Target) -> dict:
@@ -138,5 +139,5 @@ class WebhookManager:
 
     async def test(self, key: str) -> str:
         return await self.send(
-            key, Event("🔔 Bağlantı testi", "Hasan Basri • Bildirim kanalı doğrulandı.", 0x26BD96)
+            key, Event("🔔 Bağlantı testi", "Hasan Basri • Bildirim kanalı doğrulandı.", GREEN)
         )

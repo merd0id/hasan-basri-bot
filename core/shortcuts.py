@@ -12,6 +12,7 @@ import discord
 from core.errors import error
 from core.permissions import policy_allows
 from core.presentation import ICONS, heading
+from core.theme import ACCENT
 from database.store import Denied
 
 KEY = "text_commands"
@@ -304,7 +305,7 @@ async def handle(bot, m):
     else:
         view = Launch(m.author.id, name, member[1] if member and name != "yardım" else arg, ttl)
         text = f"{m.author.mention} · Yalnızca sen açabilirsin. Sonuç sana özel."
-    card = discord.Embed(title=f"{ICONS[name]}  /{name}", description=text, color=0x4895FF)
+    card = discord.Embed(title=f"{ICONS[name]}  /{name}", description=text, color=ACCENT)
     card.set_author(name=heading("Kısayollar", m.guild.name))
     card.set_footer(text=f"Bu kart {ttl} saniye sonra silinir.")
     try:

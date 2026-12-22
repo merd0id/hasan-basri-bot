@@ -18,10 +18,12 @@ from core.loops import resilient
 from core.permissions import access
 from core.presentation import command_card
 from core.screens import INFO, personal
+from core.theme import ACCENT
 from core.ui import reply
 from database.community import close_month
 from database.store import Denied
 from services.avatars import member_photo
+from services.canvas import grouped
 from services.cards import activity_chart, monthly_scores, render
 from services.ranking import (
     METRICS,
@@ -250,12 +252,10 @@ def summary_pages(member, score, rank, year, days):
         ),
     ]
     return [
-        discord.Embed(title=f"🎆  {year}  /  {title}", description=body, color=color).set_footer(
+        discord.Embed(title=f"🎆  {year}  /  {title}", description=body, color=ACCENT).set_footer(
             text=f"{BOT_NAME}   •   {index + 1}/4   •   Kayıtlı etkinlikler"
         )
-        for index, ((title, body), color) in enumerate(
-            zip(pages, [0x9465FF, 0xFF946C, 0x90CE37, 0x638BFF])
-        )
+        for index, (title, body) in enumerate(pages)
     ]
 
 
@@ -435,6 +435,7 @@ class Ranks(commands.Cog):
                             interaction.guild_id, f"palette:{member.id}", "{}"
                         )
                     ),
+                    await member_photo(member, 256),
                 )
                 kwargs["file"] = discord.File(buffer, filename=f"hasan-basri-bot-{year}.png")
             except (OSError, ValueError):
@@ -611,8 +612,8 @@ class Ranks(commands.Cog):
                 ölçüt
             ]
         series = [values.get(day.isoformat(), 0) for day in days]
-        label = {"XP": "Günlük XP", "mesaj": "Puanlı mesaj", "ses": "Ses • saniye"}[ölçüt]
-        total = duration(sum(series)) if ölçüt == "ses" else str(sum(series))
+        label = {"XP": "Günlük XP", "mesaj": "Puanlı mesaj", "ses": "Seste geçen süre"}[ölçüt]
+        total = duration(sum(series)) if ölçüt == "ses" else grouped(sum(series))
         best = days[series.index(max(series))].strftime("%d.%m") if any(series) else "—"
         card = command_card(
             i,
@@ -622,7 +623,9 @@ class Ranks(commands.Cog):
         if not i.app_permissions.attach_files:
             return await personal(i, embed=card, seconds=INFO)
         await i.response.defer(ephemeral=True, thinking=True)
-        buf = await asyncio.to_thread(activity_chart, days, series, label)
+        buf = await asyncio.to_thread(
+            activity_chart, days, series, label, duration if ölçüt == "ses" else grouped
+        )
         card.set_image(url="attachment://aktivite.png")
         await personal(
             i,

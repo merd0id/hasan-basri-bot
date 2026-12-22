@@ -7,6 +7,7 @@ import time
 import discord
 
 from core.audit import profile
+from core.theme import ACCENT
 
 PREFIX = "voice_session:"
 
@@ -201,4 +202,4 @@ def summary(uid, state, end):
         text += "\nGiriş gözlemlenemedi. Yalnızca izlenen süre gösteriliyor."
     if state.get("gap"):
         text += f"\nOda değişimi sırasında izlenemeyen {clock(state['gap'])} toplamın dışında."
-    return {"title": "Ses oturumu sona erdi", "text": text, "fields": fields, "color": 0x38C9BC}
+    return {"title": "Ses oturumu sona erdi", "text": text, "fields": fields, "color": ACCENT}

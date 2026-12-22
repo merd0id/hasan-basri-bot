@@ -18,6 +18,7 @@ from cogs.rooms import RoomControls, befriend, forget, owned, reconcile, restore
 from cogs.safety import extra_filter
 from core import log_cache
 from core.audit import audit_event, profile
+from core.theme import ACCENT, ORANGE, PURPLE, RED
 from core.ui import reply
 from database.store import Denied
 from services import delete_match, message_media, voice_log
@@ -294,7 +295,7 @@ class Guard(commands.Cog):
                 guild,
                 f"Toplu giriş • {window} saniyede {limit} katılım • {state} • /acildurum",
                 title="Güvenlik uyarısı",
-                color=0x951E41,
+                color=RED,
             )
         welcome = self.bot.get_cog("Welcome")
         if welcome:
@@ -381,7 +382,7 @@ class Guard(commands.Cog):
                 bulk_text="\n\n".join(lines),
                 title="Toplu silme",
                 source_id=payload.channel_id,
-                color=0xF97362,
+                color=RED,
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
                     ("Silinen mesaj", len(payload.message_ids)),
@@ -419,7 +420,7 @@ class Guard(commands.Cog):
                 "role",
                 title="Üyenin rolleri değişti",
                 subject_id=after.id,
-                color=0xAD85F5 if set(after.roles) - set(before.roles) else 0xFACC15,
+                color=PURPLE if set(after.roles) - set(before.roles) else ORANGE,
                 thumbnail=str(after.display_avatar.url),
                 fields=(
                     (
@@ -483,7 +484,7 @@ class Guard(commands.Cog):
                 subject_id=author,
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
                 source_id=payload.channel_id,
-                color=0xF97362,
+                color=RED,
                 message_user=user,
                 fields=message_details(
                     self.bot,
@@ -561,7 +562,7 @@ class Guard(commands.Cog):
                 original_id=payload.message_id,
                 subject_id=message_author(payload.message) or message_author(cached),
                 source_id=payload.channel_id,
-                color=0x60A5FA,
+                color=ACCENT,
                 url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}/{payload.message_id}",
                 actor_id=message_author(payload.message) or message_author(cached),
                 message_user=getattr(cached, "author", None)

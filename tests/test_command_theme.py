@@ -72,3 +72,20 @@ def test_command_card_footer_follows_tone():
     assert not command_card(interaction, "Gecikme", "20 ms").footer.text
     tone = "Samimi"
     assert "/yardım" in command_card(interaction, "Gecikme", "20 ms").footer.text
+
+
+def test_card_colors_come_from_the_shared_palette():
+    """Yeni kartlar kendi rengini yazmasın. Yayın platformlarının marka renkleri ayrıdır."""
+    import re
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    skip = {"core/theme.py", "services/member_colors.py", "cogs/streams.py"}
+    found = [
+        f"{path.relative_to(root)}: {match}"
+        for folder in ("cogs", "core", "services")
+        for path in (root / folder).rglob("*.py")
+        if path.relative_to(root).as_posix() not in skip
+        for match in re.findall(r"colou?r\w*\s*=\s*\(?0x[0-9A-Fa-f]{6}\b", path.read_text("utf8"))
+    ]
+    assert not found

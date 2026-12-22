@@ -7,6 +7,7 @@ import time
 import discord
 
 from core.audit_details import clean
+from core.theme import ACCENT, GREEN, ORANGE, RED
 from database import logbook
 
 NO_APPROVAL = ("🛡️ Kaydeden", "Onay kaydı yok")
@@ -179,9 +180,7 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False, r
         "subject_id": user.id,
         "message_user": user,
         "title": "Sunucudan ayrıldı" if leaving else "Sunucuya katıldı",
-        "color": (0xED4245 if (reason or "").startswith("Yasaklandı") else 0xF68A39)
-        if leaving
-        else 0x33D69F,
+        "color": (RED if (reason or "").startswith("Yasaklandı") else ORANGE) if leaving else GREEN,
         "text": text,
         "fields": fields,
     }
@@ -207,7 +206,7 @@ def nick_report(user, before, after, actor=None, reason=None):
         "subject_id": user.id,
         "message_user": user,
         "title": "Takma ad değişti",
-        "color": 0x569BFF,
+        "color": ACCENT,
         "text": f"✏️ <@{user.id}> {verb}.",
         "fields": fields,
     }

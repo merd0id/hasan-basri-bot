@@ -11,6 +11,7 @@ import discord
 from core.audit import audit_event
 from core.audit_details import clean
 from core.permissions import check_target, safe_role
+from core.theme import GREEN, RED
 from database.registration import Applications
 from database.store import Denied
 from services.member_log import person
@@ -280,7 +281,7 @@ class Registry:
             actor_id=actor.id,
             subject_id=target.id,
             message_user=target,
-            color=0x33D69F if approve else 0xED4245,
+            color=GREEN if approve else RED,
             title="Kayıt onaylandı" if approve else "Kayıt reddedildi",
             fields=fields,
         )

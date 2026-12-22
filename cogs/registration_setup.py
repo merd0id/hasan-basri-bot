@@ -10,6 +10,7 @@ from cogs.registration import DEFAULT_DM, Form, publish_panel
 from core.audit import audit_event, destination, usable
 from core.permissions import access, safe_role
 from core.presentation import heading
+from core.theme import ACCENT, GREEN, RED
 from database.store import Denied
 from services.registration import (
     DEFAULT_NICK,
@@ -267,7 +268,7 @@ class SetupWizard(View):
         self.gid = g.id
         if bot.store.get(g.id, "arrival_cards"):
             self.cards.label = "Giriş-çıkış logunu kapat"
-        self.card = discord.Embed(title="📝 Kayıt merkezi · Kurulum denetimi", color=0x7866ED)
+        self.card = discord.Embed(title="📝 Kayıt merkezi · Kurulum denetimi", color=ACCENT)
         template = nick_template(bot.store, g.id)
         preview = registration_nick(template, "Mert", 24)
         self.card.add_field(
@@ -333,7 +334,7 @@ class SetupWizard(View):
             self.snapshot = inspect(bot, g, roles, channels), getattr(category, "id", None)
         except Denied as exc:
             self.run.disabled = True
-            self.card.color = 0xED6565
+            self.card.color = RED
             self.card.add_field(name="⚠️ Önce düzelt", value=str(exc), inline=False)
         self.card.set_author(name=heading("Kayıt", "/kayıtkur"))
         self.card.set_footer(text="Yalnız sunucu sahibi · Paneli yayımlamak ayrı bir adımdır.")
@@ -449,7 +450,7 @@ class SetupWizard(View):
                 embed=discord.Embed(
                     title="✅ Kayıt ayarları doğrulandı",
                     description=f"Başvuru {channels[0].mention} · Kurallar {channels[3].mention}\nKuralları ekledikten sonra paneli yayımla.",
-                    color=0x32BF93,
+                    color=GREEN,
                 ),
                 view=PublishView(),
             )

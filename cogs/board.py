@@ -11,6 +11,7 @@ from cogs.community import public
 from cogs.hub import View
 from cogs.starboard import configure
 from core.permissions import access
+from core.theme import GREEN
 from core.ui import reply
 from database.store import Denied
 from services import quests
@@ -117,7 +118,7 @@ class Board(commands.Cog):
                 title="Topluluk önerisi",
                 description=discord.utils.escape_markdown(metin),
                 timestamp=discord.utils.utcnow() + timedelta(days=7),
-                color=0x28C59B,
+                color=GREEN,
             )
             card.set_footer(text=f"{i.user.display_name} • Oylama bitişi")
             return await i.response.send_message(

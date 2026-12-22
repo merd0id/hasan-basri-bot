@@ -11,6 +11,7 @@ from cogs.hub import View, module
 from cogs.rooms import forget, owned, send_panel
 from core.loops import resilient
 from core.permissions import policy_allows
+from core.theme import ACCENT, GRAY, GREEN
 from database.store import Denied
 from services import quests
 
@@ -57,7 +58,7 @@ def card(s, closed=False):
     e = discord.Embed(
         title="🎮  " + discord.utils.escape_markdown(s["game"], ignore_links=False),
         description=discord.utils.escape_markdown(s["mode"], ignore_links=False),
-        color=0x737789 if closed else 0x45DBAB if full else 0x9274FF,
+        color=GRAY if closed else GREEN if full else ACCENT,
     )
     e.set_author(name=status)
     e.add_field(

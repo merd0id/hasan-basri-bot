@@ -4,21 +4,21 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-from services.cards import font
+from services.canvas import OUTER, PANEL, TILE, TRACK, WHITE, font
 from services.games import color
 
 
 def board():
-    image = Image.new("RGB", (1376, 536), "#084933")
+    image = Image.new("RGB", (1376, 536), OUTER)
     d = ImageDraw.Draw(image)
-    d.rounded_rectangle((9, 9, 1366, 526), radius=30, outline="#bbac70", width=3)
-    paints = {"kırmızı": "#b42235", "siyah": "#17171f", "yeşil": "#177b45"}
+    d.rounded_rectangle((9, 9, 1366, 526), radius=24, fill=PANEL)
+    paints = {"kırmızı": "#b42235", "siyah": "#2B2F33", "yeşil": "#23894F"}
 
-    def cell(x, y, w, h, label, fill="#10583f", size=32):
+    def cell(x, y, w, h, label, fill=TILE, size=32):
         d.rounded_rectangle(
-            (x + 3, y + 3, x + w - 3, y + h - 3), radius=13, fill=fill, outline="#60977a", width=2
+            (x + 3, y + 3, x + w - 3, y + h - 3), radius=13, fill=fill, outline=TRACK, width=2
         )
-        d.text((x + w / 2, y + h / 2), str(label), font=font(size), anchor="mm", fill="#fffbec")
+        d.text((x + w / 2, y + h / 2), str(label), font=font(size), anchor="mm", fill=WHITE)
 
     cell(32, 28, 96, 288, 0, paints[color(0)], 40)
     for n in range(1, 37):
@@ -33,7 +33,7 @@ def board():
             184,
             96,
             label,
-            paints.get(label.replace("İ", "i").lower(), "#10583f"),
+            {"KIRMIZI": paints["kırmızı"], "SİYAH": paints["siyah"]}.get(label, TILE),
             28,
         )
     return image.resize((1032, 402), Image.Resampling.LANCZOS)

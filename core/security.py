@@ -6,6 +6,8 @@ import re
 
 import discord
 
+from core.theme import GREEN, ORANGE
+
 WEBHOOK = re.compile(r"(?i)(?:https?://[^\s/]+)?/api/(?:v\d+/)?webhooks/[^\s]+")
 AUTH = re.compile(
     r"(?i)\b(authorization|discord_token|discord_oauth_secret|access_token|refresh_token)\b['\"]?\s*[:=]\s*['\"]?(?:(?:bearer|bot)\s+)?[^\s'\",&}]+"
@@ -49,7 +51,7 @@ def permissions_card(client: discord.Client, guild: discord.Guild) -> discord.Em
     card = discord.Embed(
         title="🛡️ Kurulum ve yetki denetimi",
         description="\n".join(warnings) or "Aşağıdaki izinleri açık özelliklere göre kontrol et.",
-        color=0xE7B149 if warnings else 0x26BD96,
+        color=ORANGE if warnings else GREEN,
     )
     card.add_field(
         name="Sunucu sınırı",

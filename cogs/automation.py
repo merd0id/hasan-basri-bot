@@ -22,6 +22,7 @@ from cogs.rooms import transfer_room
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
+from core.theme import RED
 from core.ui import confirm, reply
 from database.release import activity_reward, prune
 from database.rewards import award_tags
@@ -443,7 +444,7 @@ class Automation(commands.Cog):
         tema="Tema seçimi özel renkleri yeniden ayarlar",
         çerçeve="Profil kartının kenar süslemesi",
         xp="XP rengi • #FFD580",
-        çubuk="Cam çubuğun dış çerçevesi • #99FFCC",
+        çubuk="XP çubuğunun dış çerçevesi • #99FFCC",
         sıra="Sıralama rengi • #FFFFFF",
     )
     async def card(
@@ -610,7 +611,7 @@ class Automation(commands.Cog):
                             f"<#{channel.id}> · Discord hata kodu {exc.code} · Kanalı Yönet iznini kontrol et.",
                             "server",
                             title="Aktif üye sayacı güncellenemedi",
-                            color=0xED626C,
+                            color=RED,
                         )
                         if sent:
                             self.s.put(g.id, error_key, 1)
@@ -817,7 +818,9 @@ class Automation(commands.Cog):
                 channel = g.get_channel(cid)
                 extras = {}
                 if hasattr(m, "display_name") and channel.permissions_for(g.me).attach_files:
-                    picture = await asyncio.to_thread(birthday_card, m.display_name)
+                    picture = await asyncio.to_thread(
+                        birthday_card, m.display_name, await member_photo(m, 256)
+                    )
                     extras["file"] = discord.File(picture, filename="kutlama.png")
                 await channel.send(
                     text.replace("{üye}", m.mention),
