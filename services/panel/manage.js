@@ -1,6 +1,6 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["roster","applications","tickets","draws","channels","setup"];
+const managePages=["roster","applications","tickets","draws","channels","setup","stats"];
 const rosterFilters=[["all","Tümü"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
@@ -249,6 +249,7 @@ function manageReady(s){
   if(page!=="overview"&&document.querySelector('#tabs button[data-page="'+CSS.escape(page)+'"]:not([hidden])'))show(page);
 }
 function resetManage(){
+  resetStats();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";
@@ -293,6 +294,7 @@ function currentPage(){
 function loadPage(id,quiet=false){
   if(id==="roster")return guard(loadRoster());
   if(id==="setup")return guard(loadSetup());
+  if(id==="stats")return guard(loadStats());
   return guard(loadDesk(id,quiet));
 }
 function reloadManage(){
@@ -434,7 +436,7 @@ function drawMember(m){
     return line;
   }):[empty("Sicili temiz.")]));
   const profile=link("Discord profilini aç ↗","https://discord.com/users/"+m.id);
-  parts.push(profile);
+  parts.push(group("deskActs",!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id))),profile);
   el("sheetBody").replaceChildren(...parts);
 }
 async function moveMember(m){

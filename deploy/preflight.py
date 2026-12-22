@@ -48,6 +48,12 @@ async def check(source):
                     "arena",
                     "votes",
                     "panel_history",
+                    "stat_text",
+                    "stat_voice",
+                    "stat_pair",
+                    "stat_session",
+                    "stat_count",
+                    "stat_server",
                 ):
                     if trial.execute(
                         "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)

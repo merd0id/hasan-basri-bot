@@ -147,6 +147,31 @@ n kanalın ilgili gün ve saatteki etkinlik sayısıdır.
 **health** · `guild, stamp, ping, size, members`<br>
 stamp ölçüm anı, ping milisaniye cinsinden gecikme, size bayt cinsinden veritabanı boyutu, members üye sayısıdır.
 
+## Kalıcı istatistikler
+
+Yıl özetinin kaynağıdır ve süreyle silinmez. Mesaj metni tutulmaz. `day` ve `hour` Türkiye saatidir. Kurucu kaydı `stats` tercihiyle durdurabilir.
+
+**stat_text** · `guild, user, day, hour, channel, messages, words, chars, replies, files, links, stickers`<br>
+Üyenin bir saatte bir kanala yazdıklarının sayılarıdır. Konular ana kanala eklenir.
+
+**stat_voice** · `guild, user, day, hour, channel, seconds, alone, muted, deaf, stream, video, afk`<br>
+Saniye cinsinden süredir. seconds AFK odasını içermez, diğer sütunlar o sürenin hangi durumda geçtiğini gösterir.
+
+**stat_session** · `guild, user, started, ended, seconds`<br>
+Ses oturumudur. 5 dakikadan kısa kopmalar aynı oturumda kalır.
+
+**stat_pair** · `guild, day, a, b, seconds`<br>
+İki üyenin aynı odada geçirdiği süredir. a küçük kimliktir.
+
+**stat_count** · `guild, day, user, kind, item, n`<br>
+kind sayaç türüdür: emoji, react, loved, reply, mention, command, game, win, coin_in, coin_out. item emoji, komut, oyun veya karşıdaki üyedir.
+
+**stat_channel** · `guild, channel, name, kind`<br>
+Kanal silinse de adı kalır. kind değeri room olan geçici odalar raporda birleşir.
+
+**stat_server** · `guild, day, members, joins, leaves, voice, online`<br>
+voice ve online o günün eş zamanlı rekorudur.
+
 ## Geçici ses oturumları ve kesinti takibi
 
 `preferences` içinde `voice_session:<üye kimliği>` anahtarı yalnızca devam eden oturum için oda adlarını, kimliklerini, sürelerini ve oturumun karşılaştırma özetini tutar. Ses içeriği kaydedilmez. Oturum sonlanınca bu satır kaldırılır. Açılışta artık bağlı olmayan üyelerin eski oturumları temizlenir. `bot_availability` her sunucunun son bağlantı veya kesinti zamanını tutar.

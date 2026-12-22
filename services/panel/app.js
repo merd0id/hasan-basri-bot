@@ -116,7 +116,7 @@ const toolInfo={
 };
 // Panelde ayarı bulunan modülleri ilgili sayfaya bağla.
 const moduleLinks={
- rank:[["setup","Seviye ve ödüller","XP muafiyetini, duyuruyu ve ödül rollerini ayarla.","xp"],["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
+ rank:[["stats","İstatistikler","Ses, mesaj ve kanal liderlerini incele."],["setup","Seviye ve ödüller","XP muafiyetini, duyuruyu ve ödül rollerini ayarla.","xp"],["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
  registration:[["applications","Başvurular","Bekleyen başvuruları karara bağla."],["setup","Kayıt sistemi","Kanalları, rolleri ve takma ad şablonunu seç.","registration"],["publish","Karşılama ve onay mesajları","Onay DM’sini ve karşılama kartını düzenle."]],
  roles:[["setup","Seçilebilir roller","Rol panelini ve yeni üye rolünü ayarla.","selectable"],["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["ops","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
  guard:[["setup","Sohbet koruması ve sınırlar","Spam, bağlantı ve yetkili sınırlarını ayarla.","guard"],["systems","Yetkili koruması","Yetki alma, toplu giriş ve uyarı kademelerini ayarla."],["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],
@@ -308,7 +308,7 @@ function paint(s) {
     fill();
   }
   const labels=Object.fromEntries(s.modules.map(m=>[m.key,m.title]));
-  Object.assign(labels,{log_preview_nsfw:"NSFW içerik göster",log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",protect:"Koruma",emergency:"Acil durum",presence:"Bot durumu",bio:"Profil açıklaması"});
+  Object.assign(labels,{log_preview_nsfw:"NSFW içerik göster",log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",stats:"Ayrıntılı istatistik",protect:"Koruma",emergency:"Acil durum",presence:"Bot durumu",bio:"Profil açıklaması"});
   el("history").replaceChildren(...s.history.map(([ts,actor,key,value])=>{
     const status=key in labels && !["message_xp","presence","bio"].includes(key) ? (Number(value)?"Açık":"Kapalı") : value;
     const line=item("p",(labels[key]||key)+" · "+status);
@@ -321,6 +321,7 @@ function paint(s) {
     setting("log_preview_nsfw","NSFW içerik göster",s.log_preview_nsfw,"Log metni açıkken yaş sınırlı kanalların metinlerini de gösterir. Medya kopyalanmaz."),
     setting("reader","Moderatör özeti",s.reader,"OAuth2 ile yalnızca genel istatistikleri açar."),
     setting("weekly_report","Haftalık rapor",s.weekly_report,"Pazartesi 09.00’dan sonra bot log kanalına gönderilir."),
+    setting("stats","Ayrıntılı istatistik",s.stats,"Yıl özeti için kanal, saat ve birlikte geçirilen ses süresini saklar. Mesaj metni kaydedilmez. Kapatınca eski veriler silinmez."),
     setting("protect","Sohbet koruması",s.protect,"Kurallara aykırı mesajları siler."),
     setting("emergency","Acil durum",s.emergency,"Moderatör işlemlerini ve yeni başvuruları durdurur.")
   );
@@ -473,6 +474,7 @@ const pageHints={
   autoMod:"Discord filtrelerini yönet",
   features:"Sunucunda kullanacağın özellikleri seç ve ayarla",
   overview:"Etkinlik, yoğun saatler ve sıralama",
+  stats:"Ses, mesaj, kanal ve üye liderleri",
   community:"Üye arama ve Basri Coin hareketleri",
   ops:"Casino, destek, moderasyon ve sunucu tercihleri",
   records:"Kayıtları tür ve metne göre süz",

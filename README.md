@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.2.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.3.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -123,6 +123,8 @@ Profil kartı seçilen temayı, avatarı, Basri Coin bakiyesini ve seviye ilerle
 [Tanıtım sitesinde](https://hasanbasribot.merd0id.com/) herkes komutları inceleyebilir. **Discord ile giriş** üzerinden web panelini yalnızca bağlı Discord sunucusunun mevcut sahibi açabilir. Kurucu veya yönetici adlı bir rol tek başına erişim sağlamaz. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır.
 
 **Üyeler**, **Başvurular**, **Destek talepleri**, **Çekilişler** ve **Kanallar** sayfaları günlük işleri toplar. **Kurulum** sayfasında komutla yapılan sunucu ayarlarını düzenleyebilirsin. **Ara** düğmesi üye, ayar ve sayfa bulur.
+
+**İstatistikler** sayfasında kimin hangi kanalda ne kadar kaldığını, mesaj ve ses liderlerini, yoğun saatleri ve geçmiş dönemleri incele. Kayıtlar yıl özeti için saklanır, mesaj metni tutulmaz.
 
 **Modüller** sayfasında özellikleri kategoriye göre açıp kapatabilir, her modülün ayarlarını ve komutlarını kendi sayfasında görebilirsin. **Sunucu sistemleri** sayfası koruma, uyarı, market, turnuva ve duyuru ayarlarını toplar. Panelden sunucu etkinliğini ve disk kullanımını takip edebilir, üye arayabilir, logları filtreleyebilir ve duyuruları planlayabilirsin. Aşağıdaki masaüstü ve telefon görüntülerinde örnek veriler kullanıldı.
 

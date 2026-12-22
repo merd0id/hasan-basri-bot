@@ -273,8 +273,8 @@ GUIDE = {
     ),
     "enler": ("dönem:Gün tarih:2026-12-18", "Tarih seçmeden günlük liderlere bakabilirsin."),
     "istatistik": (
-        "",
-        "Son yedi UTC takvim günündeki ham sayılar, puanlı mesaj sıralamasından farklı olabilir.",
+        "üye:@Deniz dönem:Ay",
+        "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
     ),
     "yılözeti": ("yıl:2026", "Başka bir yıl için dört basamaklı yıl gir."),
     "puanayar": (

@@ -51,6 +51,7 @@ MANAGE = {
     "deskAct",
     "conversation",
     "entrants",
+    "stats",
 }
 # Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
 BODY_LIMITS = {"arrivalSave": 200000, "presenceSave": 32768, "setupSave": 32768, "deskAct": 16384}
@@ -253,8 +254,9 @@ class Dashboard(commands.Cog):
             content = (STATIC / filename).read_text(encoding="utf8")
             # Yönetim ekranları ayrı dosyada durur. Vekil sunucu yalnızca bilinen yolları iletir.
             if filename in ("app.js", "app.css"):
-                extra = filename.replace("app", "manage")
-                content += "\n" + (STATIC / extra).read_text(encoding="utf8")
+                for part in ("manage", "stats"):
+                    extra = filename.replace("app", part)
+                    content += "\n" + (STATIC / extra).read_text(encoding="utf8")
             if filename == "index.html":
                 hint = (
                     "Süre dolduğunda Discord ile yeniden giriş yap."
@@ -451,6 +453,7 @@ class Dashboard(commands.Cog):
             "reader": store.get(g.id, "reader") == "1",
             "weekly_report": store.get(g.id, "weekly_report") == "1",
             "protect": store.get(g.id, "protect") == "1",
+            "stats": store.get(g.id, "stats", "1") == "1",
             "modules": [
                 {
                     "key": k,
@@ -465,7 +468,7 @@ class Dashboard(commands.Cog):
 
     async def manage(self, g, actor, action, data):
         """Üye, kurulum ve canlı yönetim sayfalarının isteklerini ilgili modüle ilet."""
-        from services import live_panel, member_panel, setup_panel
+        from services import live_panel, member_panel, setup_panel, stats_report
 
         bot = self.bot
         try:
@@ -476,6 +479,8 @@ class Dashboard(commands.Cog):
             if action == "member":
                 uid = snowflake(data.get("id"))
                 return web.json_response({"member": await member_panel.card(bot, g, uid)})
+            if action == "stats":
+                return web.json_response({"stats": await stats_report.panel(bot, g, data)})
             if action == "setup":
                 return web.json_response({"setup": setup_panel.overview(bot, g)})
             if action == "desk":
@@ -1088,6 +1093,7 @@ class Dashboard(commands.Cog):
                     "reader",
                     "log_preview",
                     "log_preview_nsfw",
+                    "stats",
                 }
             ):
                 raise web.HTTPBadRequest()

@@ -35,6 +35,7 @@ from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
 from cogs.starboard import Starboard
+from cogs.stats import Stats
 from cogs.streams import Streams
 from cogs.tournament import Tournaments
 from cogs.welcome import Welcome
@@ -94,6 +95,7 @@ class Bot(commands.Bot):
             Nicknames(),
             ContextMenus(self),
             Starboard(self),
+            Stats(self),
             Streams(self),
             Tournaments(self),
             Dashboard(self),

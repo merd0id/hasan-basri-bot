@@ -44,6 +44,7 @@
 <button data-page="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Genel bakış</button>
 <button data-page="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Kurulum</button>
 <button data-page="features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
+<button data-page="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>İstatistikler</button>
 <button data-page="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Sıralama ve ekonomi</button>
 <button data-page="notebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M11 8h6m-6 4h4"/></svg>Notlarım</button>
 <button data-page="presence" id="presenceTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></svg>Bot durumu</button>
@@ -113,6 +114,11 @@
 <article><h2>Yaklaşan etkinlikler</h2><div id="eventRows"></div></article></section>
 <section id="setup" class="page" hidden><div id="setupGrid"></div>
 <div id="setupGroup" hidden><button id="setupBack">← Tüm ayarlar</button><article><div id="setupHead"></div><form id="setupForm"></form></article><div id="setupExtra"></div></div></section>
+<section id="stats" class="page" hidden>
+<div class="statBar"><div id="statPeriods" class="chips" role="group" aria-label="Dönem"></div><div class="statStep"><button id="statPrev" aria-label="Önceki dönem">‹</button><strong id="statLabel" aria-live="polite"></strong><button id="statNext" aria-label="Sonraki dönem">›</button></div><button id="statCsv">CSV indir</button></div>
+<p id="statSince"></p>
+<div id="statOff" class="offNote" hidden>Ayrıntılı kayıt kapalı. Yeni veri eklenmiyor. Ayarlar sayfasından açabilirsin.</div>
+<div id="statBody"></div><div id="statTip" role="tooltip" hidden></div></section>
 <section id="community" class="page" hidden>
 <div id="economy"></div>
 <article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>

@@ -3,7 +3,7 @@
 import sqlite3
 import time
 
-from database import logbook
+from database import logbook, stats
 
 
 class Denied(Exception):
@@ -31,6 +31,9 @@ class Store:
             CREATE INDEX IF NOT EXISTS content_history ON cases(guild,target,action,status);
             CREATE INDEX IF NOT EXISTS recent ON cases(guild, created);
         """)
+
+        # Biriktiriciler preferences, ledger ve hb_rounds tablolarını okur. En son kurulur.
+        stats.install(self.db)
 
         # Sınırları uygulamadan önce eski vakaları güncel işlem adlarına dönüştür.
         if self.db.execute("PRAGMA user_version").fetchone()[0] == 0:
