@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from io import BytesIO
 from pathlib import Path
 
+import numpy as np
 from PIL import Image
 
 from services import cards, social_cards
@@ -34,6 +35,17 @@ def save(name, source, width=None):
         image.save(OUT / f"{name}.webp", quality=84, method=6)
 
 
+def cutout(source, width=1000):
+    """Maskotun düz mor zeminini saydamlaştır, kenarlara karışan moru geri çıkar."""
+    ground = np.array([74, 42, 92], float)
+    with Image.open(source) as image:
+        pixels = np.asarray(image.convert("RGB"), float)
+    alpha = np.clip((np.linalg.norm(pixels - ground, axis=2, keepdims=True) - 16) / 34, 0, 1)
+    pixels = np.where(alpha > 0, (pixels - (1 - alpha) * ground) / np.maximum(alpha, 0.05), 0)
+    data = np.concatenate([np.clip(pixels, 0, 255), alpha * 255], axis=2).astype(np.uint8)
+    return Image.fromarray(data, "RGBA").resize((width, width), Image.Resampling.LANCZOS)
+
+
 def raw(buffer):
     """Kart üreticileri bayt veya bellek dosyası döndürebilir."""
     return buffer if isinstance(buffer, bytes) else buffer.getvalue()
@@ -42,11 +54,13 @@ def raw(buffer):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     photo = MASCOT.read_bytes()
-    save("mascot", photo, 1000)
-    with Image.open(MASCOT) as image:
-        image.convert("RGB").resize((96, 96), Image.Resampling.LANCZOS).save(
-            OUT / "icon.png", optimize=True
-        )
+    mascot = cutout(MASCOT)
+    mascot.save(OUT / "mascot.webp", quality=88, method=6)
+    icon = Image.new("RGBA", mascot.size, "#0b1020")
+    icon.alpha_composite(mascot)
+    icon.convert("RGB").resize((96, 96), Image.Resampling.LANCZOS).save(
+        OUT / "icon.png", optimize=True
+    )
     for kind in ("yazi", "tura"):
         face = make_face(kind).resize((400, 400), Image.Resampling.LANCZOS)
         face.save(OUT / f"coin-{kind}.webp", quality=88, method=6)

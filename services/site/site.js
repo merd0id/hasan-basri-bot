@@ -2285,6 +2285,15 @@ if(!embedded&&viewer.showModal){
   pick("#viewerClose").addEventListener("click",()=>viewer.close());
 }
 
+// Panellerin içindeki ışık imleci izler. Dokunmatik ekranda çalışmaz.
+if(matchMedia("(hover:hover)").matches)document.addEventListener("pointermove",e=>{
+  const panel=e.target.closest?.(".lit");
+  if(!panel)return;
+  const box=panel.getBoundingClientRect();
+  panel.style.setProperty("--x",e.clientX-box.left+"px");
+  panel.style.setProperty("--y",e.clientY-box.top+"px");
+});
+
 const login=query.get("login");
 if(login){
   const notice=pick("#notice");

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Hasan Basri Tanıtım
  * Description: [hasan_basri] ile tanıtım sayfasını, [hasan_basri_oyun] ile yalnızca oyun salonunu ekleyin.
- * Version: 2.0.0
+ * Version: 2.1.0
  * Requires at least: 5.8
  * Requires PHP: 7.4
  * Author: merd0id
@@ -10,7 +10,7 @@
  */
 defined('ABSPATH') || exit;
 
-const HB_BOT_VERSION = '2.0.0';
+const HB_BOT_VERSION = '2.1.0';
 
 function hb_bot_frame($title, $args) {
     wp_enqueue_script('hb-bot-frame', plugins_url('frame.js', __FILE__), array(), HB_BOT_VERSION, true);

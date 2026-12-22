@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 12.6.0
+
+- **Karanlık site teması** · Tanıtım sitesi siyah zemin ve LED çizgilerle yenilendi. Düğmelerin üzerine gelince çevrelerinde ışık döner. Rulet, zar, kartlar ve slot aynı temaya geçti.
+- **Tek yazı tura** · Ana sayfanın üstündeki ikinci yazı tura kaldırıldı. Oyun yalnızca oyun salonunda durur.
+- **WordPress eklentisi 2.1.0** · Yeni temayı içerir. Kısa kodlar değişmedi.
+
 ## 12.5.0
 
 - **Canlı durum** · Web panelinde aktif, boşta, rahatsız etme ve çevrimdışı üye sayılarını gör. Ses kanallarında kimlerin olduğu, ne kadar kaldığı, mikrofonu, kamerası ve yayını 10 saniyede bir yenilenir.

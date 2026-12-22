@@ -134,7 +134,6 @@ if (typeof document !== "undefined") (() => {
     animation.finish(); animation.commitStyles?.(); animation.cancel();
   }
 
-  // ---- Madeni para, hem girişte hem masada kullanılır.
   function makeCoin() {
     const coin = h("div", {class: "coin"});
     for (let i = 0; i < 7; i++) coin.append(h("i", {class: "coin-edge e" + i}));
@@ -155,24 +154,6 @@ if (typeof document !== "undefined") (() => {
         tone(1250, .25);
       },
     };
-  }
-
-  const heroSpot = $("#heroCoin");
-  if (heroSpot) {
-    const coin = makeCoin(), say = $("#heroResult"), buttons = document.querySelectorAll("[data-flip]");
-    heroSpot.append(coin.node);
-    let streak = 0;
-    for (const button of buttons) button.addEventListener("click", async () => {
-      const side = pickOne(["yazı", "tura"]);
-      buttons.forEach(b => { b.disabled = true; });
-      say.textContent = "Para havada…";
-      await coin.flip(side === "yazı" ? "yazi" : "tura");
-      const hit = side === button.dataset.flip;
-      streak = hit ? streak + 1 : 0;
-      say.textContent = `${side === "yazı" ? "Yazı" : "Tura"} geldi. ` + (!hit ? "Bu sefer Basri bildi." : streak > 1 ? `Üst üste ${streak} doğru!` : "Bildin!");
-      buttons.forEach(b => { b.disabled = false; });
-      button.focus({preventScroll: true});
-    });
   }
 
   const salon = $("#salon");
@@ -309,14 +290,14 @@ if (typeof document !== "undefined") (() => {
       name: "rulet", title: "Rulet",
       info: "Bir sayı, renk veya grup seç. Tek sayı 36, sıralar ve düzineler 3, diğerleri 2 kat öder.",
       open() {
-        const step = 360 / 37, fill = {"kırmızı": "#c22f3d", "siyah": "#20151f", "yeşil": "#138a55"};
+        const step = 360 / 37, fill = {"kırmızı": "#d61f4e", "siyah": "#141a29", "yeşil": "#00a86b"};
         const disc = h("svg:g", {class: "disc"}, ...rules.WHEEL.flatMap((n, i) => {
           const mid = i * step;
           return [h("svg:path", {d: slice(94, mid - step / 2, mid + step / 2), fill: fill[rules.color(n)]}),
             h("svg:text", {transform: `rotate(${mid}) translate(0 -82)`}, String(n))];
         }), h("svg:circle", {r: 62, class: "bowl"}), h("svg:path", {class: "spokes", d: "M-40 0H40M0-40V40"}), h("svg:circle", {r: 12, class: "hub"}));
         const ball = h("svg:g", {class: "disc"}, h("svg:circle", {cy: -69, r: 4.5, class: "ball"}));
-        const svg = h("svg:svg", {viewBox: "-104 -104 208 208", class: "wheel", role: "img", "aria-label": "Rulet çarkı"}, h("svg:circle", {r: 101, class: "rim"}), disc, ball);
+        const svg = h("svg:svg", {viewBox: "-104 -104 208 208", class: "wheel", role: "img", "aria-label": "Rulet çarkı"}, h("svg:circle", {r: 100, class: "rim"}), h("svg:circle", {r: 100, class: "bulbs", pathLength: 80}), disc, ball);
         const board = h("div", {class: "board", role: "group", "aria-label": "Rulet masası"});
         const buttons = [];
         const cell = (value, label, cls) => {
@@ -434,11 +415,11 @@ if (typeof document !== "undefined") (() => {
       name: "çark", title: "Çark",
       info: "Sekiz dilim var: bir tane 4×, bir tane 2×, iki tane 1×, dört tane 0×. İbrenin durduğu dilim bahsini çarpar.",
       open() {
-        const fill = ["#2c1a37", "#2b7f98", "#b5475a", "", "#b8860b"];
+        const fill = ["#141a29", "#0b6f8f", "#c21f72", "", "#b07a00"];
         const disc = h("svg:g", {class: "disc"}, ...rules.PRIZES.flatMap((prize, i) => [
           h("svg:path", {d: slice(94, i * 45 - 22.5, i * 45 + 22.5), fill: fill[prize], class: "wedge"}),
           h("svg:text", {class: "prize", transform: `rotate(${i * 45}) translate(0 -64)`}, prize + "×")]), h("svg:circle", {r: 16, class: "hub"}));
-        stage.replaceChildren(h("svg:svg", {viewBox: "-104 -104 208 208", class: "wheel", role: "img", "aria-label": "Çarpan çarkı"}, h("svg:circle", {r: 101, class: "rim"}), disc, h("svg:path", {class: "pin", d: "M-9-104H9L0-80Z"})));
+        stage.replaceChildren(h("svg:svg", {viewBox: "-104 -104 208 208", class: "wheel", role: "img", "aria-label": "Çarpan çarkı"}, h("svg:circle", {r: 100, class: "rim"}), h("svg:circle", {r: 100, class: "bulbs", pathLength: 80}), disc, h("svg:path", {class: "pin", d: "M-9-104H9L0-80Z"})));
         let a = 0;
         single("Çarkı çevir", () => round(() => {
           const index = below(8), mult = rules.PRIZES[index];

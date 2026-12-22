@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#4a2a5c">
+<meta name="theme-color" content="#07090f">
 <meta name="description" content="Hasan Basri, Ottoman Herdaim’in Türkçe Discord botu. Yedi casino oyununu tarayıcıda dene, 100 komutu ara, web panelini ve kartları gör.">
 <meta property="og:title" content="Hasan Basri, Discord topluluk botu">
 <meta property="og:description" content="Yedi oyunu tarayıcıda dene, 100 komutu ara, web panelini gör.">
@@ -14,10 +14,10 @@
 <meta name="twitter:card" content="summary_large_image">
 <title>Hasan Basri, Discord topluluk botu</title>
 <link rel="icon" href="gallery/icon.png">
-<link rel="preload" href="gallery/lilita-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site.css?v=12.5.0">
-<script src="gallery/games.js?v=12.5.0" defer></script>
-<script src="/site.js?v=12.5.0" defer></script>
+<link rel="preload" href="gallery/oxanium-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css?v=12.6.0">
+<script src="gallery/games.js?v=12.6.0" defer></script>
+<script src="/site.js?v=12.6.0" defer></script>
 </head>
 <body>
 <svg hidden aria-hidden="true">
@@ -46,9 +46,9 @@
 <p class="lead">Hasan Basri, Ottoman Herdaim’in Türkçe Discord botu. Ekibini toplar, ses odanı açar, seviyeni sayar ve masayı kurar. Yedi oyununu burada, kayıt olmadan dene.</p>
 <div class="actions"><a class="button" href="#oyunlar">Oyun salonuna geç</a><a class="button ghost" href="#kesfet">100 komutu gör</a></div>
 </div>
-<div class="window"><img src="gallery/mascot.webp" width="1000" height="1000" alt="Gülümseyen Hasan Basri maskotu" fetchpriority="high"></div>
+<div class="halo"><img src="gallery/mascot.webp" width="1000" height="1000" alt="Gülümseyen Hasan Basri maskotu" fetchpriority="high"></div>
 </div>
-<div class="table"><div class="toss"><div id="heroCoin"></div><div><p id="heroResult" role="status">Basri soruyor: yazı mı, tura mı?</p><div class="row"><button type="button" class="button small" data-flip="yazı">Yazı</button><button type="button" class="button small" data-flip="tura">Tura</button></div></div></div></div>
+<div class="tape" aria-hidden="true"></div>
 </section>
 <section id="oyunlar"><div class="wrap">
 <div class="intro"><h2>Oyun salonu</h2><p>Yedi masa, Discord’daki oranlarla aynı kurallar. Coin sahte, para yok.</p></div>
@@ -63,13 +63,13 @@
 <button type="button" data-table="çark" aria-pressed="false"><svg viewBox="0 0 32 32" aria-hidden="true"><use href="#t-cark"/></svg>Çark</button>
 </div>
 <div class="floor">
-<div class="play-area">
+<div class="play-area lit">
 <div class="play-head"><h3 id="gameTitle">Rulet</h3><p id="gameInfo"></p></div>
 <div id="stage"></div>
 <p id="result" class="result" role="status"></p>
 <div id="choices"></div>
 </div>
-<aside class="wallet" aria-label="Deneme cüzdanı">
+<aside class="wallet lit" aria-label="Deneme cüzdanı">
 <p class="coins"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#s-D"/></svg><b id="coins">500</b> coin</p>
 <dl><div><dt>Oyun</dt><dd id="played">0</dd></div><div><dt>Kazanma</dt><dd id="rate">–</dd></div></dl>
 <label for="stake">Bahis</label>
@@ -93,7 +93,7 @@
 <div>
 <h2>Adına renk seç</h2>
 <p class="sub">Paletteki 24 renk Discord’da <code>/renk</code> ile gelir.</p>
-<div class="paint"><label for="paintName">Adın</label><input id="paintName" maxlength="20" value="Deniz" autocomplete="off">
+<div class="paint lit"><label for="paintName">Adın</label><input id="paintName" maxlength="20" value="Deniz" autocomplete="off">
 <div class="msg"><img src="gallery/icon.png" width="44" height="44" alt=""><p><b id="paintShow">Deniz</b><small>bugün 21.40</small><br>Bugün hangi oyuna giriyoruz?</p></div>
 <div id="swatches" role="group" aria-label="Renkler"></div><p id="paintInfo" role="status"></p></div>
 </div>
@@ -142,6 +142,6 @@
 </ul></div>
 </div></section>
 </main>
-<footer><div class="wrap"><span>Hasan Basri v12.5.0</span><a href="https://github.com/merd0id/hasan-basri-bot">GitHub’da kaynak kodu</a><a href="https://github.com/merd0id">merd0id</a></div></footer>
+<footer><div class="wrap"><span>Hasan Basri v12.6.0</span><a href="https://github.com/merd0id/hasan-basri-bot">GitHub’da kaynak kodu</a><a href="https://github.com/merd0id">merd0id</a></div></footer>
 <dialog id="viewer" aria-label="Ekran görüntüsü"><button type="button" class="button small" id="viewerClose">Kapat</button><img id="viewerImage" alt=""></dialog>
 </body></html>
