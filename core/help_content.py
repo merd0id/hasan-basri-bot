@@ -94,7 +94,7 @@ GUIDE = {
     ),
     "görev": (
         "",
-        "Her gün mesaj, ses, ekip, etkinlik ve oyun görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.",
+        "Her gün mesaj, ses, ekip, etkinlik ve Basri Coin görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.",
     ),
     "grafik": (
         "gün:7 ölçüt:XP",
@@ -120,7 +120,7 @@ GUIDE = {
     ),
     "sunucubilgi": (
         "",
-        "Aktif üye sayacındaki toplam, botları da içerir.",
+        "Üye sayısı botları da içerir.",
     ),
     "kullanıcıbilgi": (
         "üye:@Deniz",
@@ -185,7 +185,7 @@ GUIDE = {
     ),
     "uyar": (
         "üye:@Deniz sebep:Tekrarlanan reklam",
-        "Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et.",
+        "Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
     ),
     "uyarısil": (
         "işlem:42",
@@ -248,7 +248,7 @@ GUIDE = {
     ),
     "güvenlik": (
         "tür:kanal limit:3",
-        "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır.",
+        "Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır. /korumaayar yetki_al açıksa kanal, rol, atma ve yasaklama için sınır yine 3 olur.",
     ),
     "korumaayar": (
         "etiket:5 hız:6 tekrar:3 acil:False",
@@ -318,7 +318,7 @@ GUIDE = {
     "sayaç": (
         "kanal:Aktif Üye tür:aktif-toplam",
         (
-            "Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri "
+            "Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 görünür. Sayı çevrimiçi, boşta ve meşgul kişileri "
             "kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 "
             "dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç."
         ),
@@ -388,11 +388,14 @@ GUIDE = {
     ),
     "günlük": (
         "",
-        "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz.",
+        "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi saat, dakika ve saniye olarak görmek için /günlük yaz.",
     ),
-    "çalış": ("", "Günlük ödülden ayrı olarak kullanabilirsin."),
+    "çalış": ("", "Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz."),
     "transfer": ("üye:@Deniz miktar:25", "Göndermeden önce alıcıyı ve miktarı doğrula."),
-    "zenginler": ("", "Kendi bakiyen için /bakiye kullan."),
+    "zenginler": (
+        "",
+        "Toplam varlık bankayı da içerir. dönem ile son 7 veya 30 günün brüt kazancını gör. Kendi bakiyen için /bakiye kullan.",
+    ),
     "market": (
         "",
         "Hazır temaların yanında sunucuya özel roller, renkler ve unvanlar bulunur. Menüden seçip al. Kurucu ürünleri web panelindeki Sunucu sistemleri sayfasından ekler.",

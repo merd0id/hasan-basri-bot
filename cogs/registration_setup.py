@@ -281,7 +281,7 @@ class SetupWizard(View):
         self.card.add_field(
             name="🏷️ Rol sırası · üstten alta",
             value="\n".join(
-                (f"✅ {r.mention}" if r else f"➕ {name} · oluştur")
+                (f"✅ {r.mention}" if r else f"🆕 {name} · oluştur")
                 for name, r in zip(ROLES, roles)
             ),
             inline=False,
@@ -299,7 +299,7 @@ class SetupWizard(View):
                 except Denied:
                     status = "ek erişimi denetle"
             flag = {"hazır": "✅", "izinleri onar": "🛠️", "ek erişimi denetle": "⚠️"}.get(
-                status, "➕"
+                status, "🆕"
             )
             lines.append(f"{flag} {ch.mention if ch else name} · {status}")
         if (

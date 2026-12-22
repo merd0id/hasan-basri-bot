@@ -25,7 +25,7 @@ from database.store import Denied
 from services.avatars import profile_photo
 from services.cards import profile_card
 from services.presence import KINDS
-from services.ranking import Score, duration, level, level_progress, placement
+from services.ranking import Score, duration, level, level_progress, placement, today
 
 
 def public(interaction):
@@ -118,9 +118,12 @@ class Community(commands.Cog):
         )
         await personal(interaction, embed=card, view=view, seconds=INFO)
 
-    @ac.command(name="sunucubilgi", description="Üye ve kanal sayısını gösterir.")
+    @ac.command(
+        name="sunucubilgi",
+        description="Üye, kanal ve rol sayısını, sunucunun kuruluş tarihini gösterir.",
+    )
     async def server(self, interaction):
-        """Üye ve kanal sayısını gösterir."""
+        """Üye, kanal ve rol sayısını, sunucunun kuruluş tarihini gösterir."""
         public(interaction)
         guild = interaction.guild
         card = command_card(interaction, guild.name, None)
@@ -463,7 +466,7 @@ class Community(commands.Cog):
             return await reply(interaction, "Doğum günü", "Gün ve ay kaydedildi.")
         rows = store.db.execute(
             "SELECT key FROM preferences WHERE guild=? AND key LIKE 'birthday:%' AND value=?",
-            (interaction.guild_id, date.today().strftime("%m-%d")),
+            (interaction.guild_id, today().strftime("%m-%d")),
         )
         await reply(
             interaction,

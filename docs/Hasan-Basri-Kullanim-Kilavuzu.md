@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.0.0"
+version: "12.0.1"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.0.0 · 100 komut · 25 konu
+v12.0.1 · 100 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -410,11 +410,11 @@ Bir sorun bildirirken sürümü de belirt.
 
 #### /sunucubilgi
 
-**Üye** · Üye ve kanal sayısını gösterir.
+**Üye** · Üye, kanal ve rol sayısını, sunucunun kuruluş tarihini gösterir.
 
 `/sunucubilgi`
 
-Aktif üye sayacındaki toplam, botları da içerir.
+Üye sayısı botları da içerir.
 
 #### /kullanıcıbilgi
 
@@ -646,7 +646,7 @@ Alanlar · `yayımla`
 
 Alanlar · `üye* · sebep*`
 
-Özel mesaj kapalı olabilir. Kaydı /sicil ile kontrol et.
+Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.
 
 #### /uyarısil
 
@@ -762,7 +762,7 @@ Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri 
 
 #### /cezalar
 
-**Moderatör veya kurucu** · Bot kayıtlarına göre devam eden son 20 cezayı gösterir.
+**Moderatör veya kurucu** · Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar.
 
 `/cezalar`
 
@@ -842,11 +842,11 @@ Yalnız yetişkin ve yasadışı siteler için özel moderasyon kanalını bağl
 
 Alanlar · `tür* · limit*`
 
-Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır.
+Botun denetim kaydını okuyabilmesi gerekir. 0 seçilen türün uyarısını kapatır. /korumaayar yetki_al açıksa kanal, rol, atma ve yasaklama için sınır yine 3 olur.
 
 #### /korumaayar
 
-**Sunucu sahibi** · Sohbet sınırlarını ve yetkili limitinde botun acil duruma geçmesini ayarlar.
+**Sunucu sahibi** · Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.
 
 `/korumaayar etiket:5 hız:6 tekrar:3 acil:False`
 
@@ -886,13 +886,13 @@ Kendi kartını görmek için üye seçmeden çalıştır.
 
 #### /kart
 
-**Üye** · Seviye kartının renk temasını seçer.
+**Üye** · Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.
 
 `/kart tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC`
 
 Alanlar · `tema* · hareketli · unvan · xp · çubuk · sıra · çerçeve`
 
-Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör. Çubuk ayarı çerçeve rengini belirler. Dolgu ilerledikçe kırmızıdan sarıya ve yeşile döner.
+Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
 
 ### Sıralamalar
 
@@ -968,13 +968,13 @@ Alanlar · `puan · muaf · kanal · mesaj`
 
 #### /seviyeödül
 
-**Sunucu sahibi** · Seviye, mesaj, ses dakikası veya boost için kozmetik rol tanımlar. Sıfırla kaldır.
+**Sunucu sahibi** · Seviye, mesaj, ses, boost veya sezon için kozmetik rol tanımlar. 0 kaldırır.
 
 `/seviyeödül rol:@Deneyimli ölçüt:seviye eşik:10`
 
 Alanlar · `rol* · ölçüt* · eşik*`
 
-Boost için 1 kullan. Kuralı kaldırmak için aynı rol ve ölçütle 0 gir.
+Sezon için geçen ayın sırasını (1–3), boost için 1 seç. Kaldırmak için 0 gir.
 
 ### Rol seçimi
 
@@ -1118,7 +1118,7 @@ Oda adı, kişi sınırı, erişim ve davetli arkadaşların sonraki odanda da k
 
 Alanlar · `kanal* · tür* · rol`
 
-Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 / 63 görünür. İlk sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.
+Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 görünür. Sayı çevrimiçi, boşta ve meşgul kişileri kapsar. Tüm botlar üyelerle aynı kurallara göre sayılır. Güncelleme yaklaşık 5 dakikada bir yapılır. Diğer türlerde yaklaşık 10 dakika bekle. Rol sayacı için rolü de seç. Otomatik adlandırmayı durdurmak için aynı kanalda kaldır seç.
 
 ### Davetler
 
@@ -1270,11 +1270,11 @@ Ortalama ilk yanıt süresini, puanı ve kapanan talep sayısını birlikte değ
 
 #### /görev
 
-**Üye** · Günün üç görevini, sandığını ve ödüllerini gösterir.
+**Üye** · Günün üç görevini, haftalık sandığı ve rozetlerini gösterir.
 
 `/görev`
 
-Her gün mesaj, ses, ekip, etkinlik ve oyun görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.
+Her gün mesaj, ses, ekip, etkinlik ve Basri Coin görevlerinden üçü gelir. Ödülünü almak için aynı gün /görev yaz. Üçünü de bitirince ek ödül var. Haftalık sandık için beş görev veya galibiyet ve üç günlük ödül topla.
 
 #### /bakiye
 
@@ -1290,7 +1290,7 @@ Günlük ödül zamanını kartında görebilirsin. Harcama geçmişi için /env
 
 `/günlük`
 
-Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /günlük yaz.
+Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi saat, dakika ve saniye olarak görmek için /günlük yaz.
 
 #### /çalış
 
@@ -1298,7 +1298,7 @@ Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi görmek için /
 
 `/çalış`
 
-Günlük ödülden ayrı olarak kullanabilirsin.
+Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.
 
 #### /transfer
 
@@ -1312,17 +1312,19 @@ Göndermeden önce alıcıyı ve miktarı doğrula.
 
 #### /zenginler
 
-**Üye** · Sunucunun en yüksek on bakiyesini gösterir.
+**Üye** · En zengin on üyeyi veya haftanın ve ayın en çok kazananlarını gösterir.
 
 `/zenginler`
 
-Kendi bakiyen için /bakiye kullan.
+Alanlar · `dönem`
+
+Toplam varlık bankayı da içerir. dönem ile son 7 veya 30 günün brüt kazancını gör. Kendi bakiyen için /bakiye kullan.
 
 ### Tema mağazası
 
 #### /market
 
-**Üye** · Kart temalarını, unvanları ve günün indirimini gösterir.
+**Üye** · Kart temalarını, unvanları, sunucuya özel ürünleri ve günün indirimini gösterir.
 
 `/market`
 
@@ -1340,11 +1342,11 @@ Alanlar · `tema* · alıcı`
 
 #### /envanter
 
-**Üye** · Sahip olduğun temaları ve son on bakiye işlemini görüntüler.
+**Üye** · Temalarını ve unvanlarını, son on bakiye işlemini görüntüler.
 
 `/envanter`
 
-Satın aldığın temayı ve bakiye hareketini buradan doğrula.
+Tema ve sandık unvanını menüden seç. Son on hareketini incele.
 
 ### Casino
 

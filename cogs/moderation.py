@@ -219,7 +219,8 @@ class Moderation(commands.Cog):
         await self.history.callback(self, interaction, str(member.id))
 
     @ac.command(
-        name="cezalar", description="Bot kayıtlarına göre devam eden son 20 cezayı gösterir."
+        name="cezalar",
+        description="Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar.",
     )
     @ac.describe(
         uyarı="Kurucu: kaçıncı uyarıda otomatik ceza verilsin?",
@@ -235,7 +236,7 @@ class Moderation(commands.Cog):
         ceza: Literal["çıkar", "yasakla"] | None = None,
         geçerlilik: ac.Range[int, 0, 365] | None = None,
     ):
-        """Bot kayıtlarına göre devam eden son 20 cezayı gösterir."""
+        """Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar."""
         setting = any(value is not None for value in (uyarı, dakika, ceza, geçerlilik))
         guild, _, _ = access(interaction, setting)
         if setting:

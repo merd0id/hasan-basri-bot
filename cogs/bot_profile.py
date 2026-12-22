@@ -221,7 +221,7 @@ class Editor(discord.ui.View):
 
         await self.save(i, change)
 
-    @discord.ui.button(emoji="➕", label="Yeni", row=3)
+    @discord.ui.button(emoji="🆕", label="Yeni", row=3)
     async def add(self, i, button):
         await i.response.send_modal(screen_modal(self, EditScreen(self)))
 

@@ -1,4 +1,5 @@
 import asyncio
+import re
 import sqlite3
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
@@ -260,7 +261,7 @@ def test_daily_countdown(store, monkeypatch):
     asyncio.run(Arcade.daily.callback(None, i))
     sent = i.response.send_message.await_args.kwargs
     assert sent["ephemeral"]
-    assert f"<t:{due}:R>" in sent["embed"].description
+    assert re.search(r"2[23] saat \d\d dakika \d\d saniye", sent["embed"].description)
     assert f"<t:{due}:f>" in sent["embed"].description
     assert balance(db, 1, 2)[0] == 50
     assert (
@@ -268,3 +269,44 @@ def test_daily_countdown(store, monkeypatch):
     )
     db.execute("UPDATE wallet SET daily=unixepoch()-86400 WHERE guild=1 AND user=2")
     assert balance(db, 1, 2, True)[0] == 100
+
+
+def test_countdown_ticks(monkeypatch):
+    """Sayaç saniyede bir yenilenir, süre dolunca veya ekran kapanınca durur."""
+    from core import ui
+
+    assert ui.remaining(86399) == "23 saat 59 dakika 59 saniye"
+    assert ui.remaining(3661, False) == "1 saat 01 dakika"
+    assert ui.remaining(-5) == "0 saat 00 dakika 00 saniye"
+    assert ui.remaining(20, False) == "1 dakikadan az"
+    clock = [1000.0]
+    real_sleep = asyncio.sleep
+
+    async def sleep(seconds):
+        clock[0] += seconds
+        await real_sleep(0)
+
+    monkeypatch.setattr(ui.time, "time", lambda: clock[0])
+    monkeypatch.setattr(ui.asyncio, "sleep", sleep)
+
+    def interaction():
+        return Obj(
+            user=Obj(id=2),
+            response=Obj(is_done=lambda: False, send_message=AsyncMock()),
+            edit_original_response=AsyncMock(),
+        )
+
+    async def run():
+        i = interaction()
+        await ui.countdown(i, "Bekle", "Ödül", 1003, "günlük")
+        await asyncio.gather(*ui.COUNTDOWNS)
+        texts = [c.kwargs["embed"].description for c in i.edit_original_response.await_args_list]
+        assert ["02 saniye" in texts[0], "01 saniye" in texts[1], "Hazır" in texts[2]] == [True] * 3
+        assert len(texts) == 3
+        closed = interaction()
+        await ui.countdown(closed, "Bekle", "Ödül", 9000, "günlük")
+        closed.response.send_message.await_args.kwargs["view"].stop()
+        await asyncio.gather(*ui.COUNTDOWNS)
+        closed.edit_original_response.assert_not_awaited()
+
+    asyncio.run(run())

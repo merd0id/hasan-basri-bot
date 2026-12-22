@@ -41,7 +41,7 @@ Administrator verme. Kullanılacak özelliklerin izinlerini ayrı tanımla.
 
 `/sayaç` komutunda ses kanalını ve `aktif-toplam` türünü seç. Tüm botlar üyelerle aynı kurallara göre sayılır.
 Çevrimiçi, meşgul ve boşta üyeler aktif kabul edilir. Çevrimdışı veya görünmez
-üyeler yalnızca toplama katılır. Ad örneği `Aktif Üye: 12 / 63`.
+üyeler sayılmaz. Ad örneği `🟢 Aktif Üye: 12`.
 Tam üye listesi hazır olduğunda kontrol başlar ve beş dakikada bir yinelenir.
 Ad değişmemişse Discord'a yazılmaz. Botun Kanalları Yönet izni olmalı.
 Presence Intent ile üye olaylarını etkinleştir. İlk kurulumda

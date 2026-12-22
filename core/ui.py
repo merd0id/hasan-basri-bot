@@ -1,5 +1,10 @@
 """Etkileşim yanıtları ve onay düğmeleri."""
 
+import asyncio
+import logging
+import time
+
+import aiohttp
 import discord
 
 from core.presentation import command_card
@@ -19,6 +24,55 @@ async def reply(interaction, title, body, *, seconds=None):
         embed=command_card(interaction, title, body),
         seconds=seconds,
     )
+
+
+# Çalışan geri sayımların referansını tut, yoksa Python görevi erken silebilir.
+COUNTDOWNS = set()
+
+
+def remaining(seconds, precise=True):
+    """Kalan süreyi saat, dakika ve istenirse saniye olarak yaz."""
+    minutes, sec = divmod(max(0, int(seconds)), 60)
+    hours, minutes = divmod(minutes, 60)
+    if not precise:
+        return f"{hours} saat {minutes:02} dakika" if hours or minutes else "1 dakikadan az"
+    return f"{hours} saat {minutes:02} dakika {sec:02} saniye"
+
+
+async def countdown(interaction, title, body, until, command):
+    """Açık kaldığı bir dakika boyunca kalan süreyi canlı göster."""
+
+    def card():
+        left = until - time.time()
+        text = f"⏳ **{remaining(left)}**" if left > 0 else "✅ **Hazır!**"
+        return command_card(
+            interaction,
+            title,
+            f"{body}\n{text}\n\n<t:{until}:f> itibarıyla **/{command}** yazabilirsin.",
+        )
+
+    view = discord.ui.View(timeout=ERROR)
+    await personal(interaction, embed=card(), view=view, seconds=ERROR)
+
+    async def tick():
+        while not view.is_finished():
+            await asyncio.sleep(1)
+            if view.is_finished():
+                return
+            try:
+                await interaction.edit_original_response(embed=card())
+            except discord.NotFound:
+                return
+            except (discord.HTTPException, aiohttp.ClientError, OSError):
+                # Kesin tarih kartta yazılı. Sayaç dursa da bilgi eksilmez.
+                logging.getLogger(__name__).warning("Geri sayım yenilenemedi.", exc_info=True)
+                return
+            if time.time() >= until:
+                return
+
+    task = asyncio.create_task(tick())
+    COUNTDOWNS.add(task)
+    task.add_done_callback(COUNTDOWNS.discard)
 
 
 class Confirmation(discord.ui.View):

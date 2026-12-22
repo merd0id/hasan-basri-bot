@@ -58,7 +58,7 @@ Varsayılan olarak yalnızca tek sunucu kabul edilir. Çoklu kurulumlarda önce 
 | Üye olayları, mesaj XP ve filtreler | Server Members Intent ve Message Content Intent | `ENABLE_EVENTS=1` |
 | Çevrimiçi üye sayacı | Yukarıdakilere ek olarak Presence Intent | `ENABLE_EVENTS=1` ve `ENABLE_PRESENCES=1` |
 
-Değişikliklerden sonra botu yeniden başlat. Sunucu sahibi olarak `/sayaç` komutunda mevcut ses kanalını ve `aktif-toplam` türünü seç. Kanal adı örneğin **Aktif Üye: 12 / 63** şeklinde güncellenir. Tüm botlar üyelerle aynı kurallara göre sayılır.
+Değişikliklerden sonra botu yeniden başlat. Sunucu sahibi olarak `/sayaç` komutunda mevcut ses kanalını ve `aktif-toplam` türünü seç. Kanal adı örneğin **🟢 Aktif Üye: 12** şeklinde güncellenir. Tüm botlar üyelerle aynı kurallara göre sayılır.
 
 </details>
 

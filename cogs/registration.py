@@ -55,7 +55,7 @@ def approval_message(store, guild, target):
     body = store.get(guild.id, "approval_dm") or DEFAULT_DM
     return (
         body.replace("{sunucu}", clean(guild.name)).replace("{üye}", clean(target.display_name))
-        + "\n\n🧭 Komutları keşfetmek için **/yardım**, isim rengin için **/renk** kullan."
+        + "\n\n❓ Komutları keşfetmek için **/yardım**, isim rengin için **/renk** kullan."
     )
 
 
@@ -371,7 +371,7 @@ class ColorPicker(View):
         await i.response.defer()
         await self.render(i)
 
-    @discord.ui.button(emoji="▶️", label="Sonraki →", row=1)
+    @discord.ui.button(emoji="▶️", label="Sonraki", row=1)
     async def switch(self, i, button):
         if not policy_allows(i, "renk"):
             raise Denied("Renk seçimi iznin değişti.")
@@ -973,13 +973,13 @@ class Decision(View):
         )
 
     @discord.ui.button(
-        label="Gerekçeyle reddet", emoji="↩️", style=discord.ButtonStyle.danger, row=2
+        label="Gerekçeyle reddet", emoji="❌", style=discord.ButtonStyle.danger, row=2
     )
     async def reject(self, interaction, button):
         staff_access(interaction.client, interaction.guild, interaction.user)
         await interaction.response.send_modal(ReasonForm(self.snapshot.id, self.snapshot))
 
-    @discord.ui.button(label="Düzeltme iste", emoji="🟠", row=2)
+    @discord.ui.button(label="Düzeltme iste", emoji="✏️", row=2)
     async def correction(self, i, button):
         self.check(i)
         await i.response.send_modal(
@@ -1234,7 +1234,7 @@ class Registration(commands.Cog):
             embed = panel(
                 guild,
                 "✅  Üyeliğin aktif",
-                f"{member.mention} rolün hazır.\n\n🎨 **/renk** ile isim rengini seç veya sıfırla.\n🎮 **/oyuncuara** ile ekip kur.\n🧭 **/yardım** ile komutları keşfet.",
+                f"{member.mention} rolün hazır.\n\n🎨 **/renk** ile isim rengini seç veya sıfırla.\n🎮 **/oyuncuara** ile ekip kur.\n❓ **/yardım** ile komutları keşfet.",
                 GREEN,
             )
             return await interaction.response.send_message(embed=embed, ephemeral=True)

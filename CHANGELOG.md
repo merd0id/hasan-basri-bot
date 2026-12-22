@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.0.1
+
+- **Geri sayım** · `/günlük` ve `/çalış` kalan süreyi saat, dakika ve saniye olarak canlı gösterir. Ödülü alınca da sonraki zaman yazar. `/bakiye` kalan süreyi saat ve dakika olarak gösterir.
+- **Simgeler** · `/yardım` kırmızı soru işareti, **Kapat** kırmızı çarpı kullanır. Her komutun kendine ait, konusuna uygun bir simgesi var. Koyu temada görünmeyen simgeler değişti.
+- **Açıklamalar** · 100 komutun açıklaması denetlendi. Aktif üye sayacı örneği düzeltildi, eksik kalan seçenekler eklendi.
+- `/doğumgünü` bugünü Türkiye saatine göre hesaplar.
+
 ## 12.0.0
 
 - **Yetkili koruması** · `/korumaayar yetki_al:True` ile kısa sürede çok sayıda silme, atma veya yasaklama yapan yetkilinin rolleri alınır. Kurucuya **Yetkileri geri ver**, **Yasakla** ve **Silinenleri geri kur** düğmeleri gelir. İlk kurulumda kapalıdır.

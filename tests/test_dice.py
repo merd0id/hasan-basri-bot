@@ -56,7 +56,7 @@ def test_wallet_daily_status(monkeypatch, images):
         balance(db, 1, 2, True)
         claimed = db.execute("SELECT daily FROM wallet WHERE guild=1").fetchone()[0]
         message = status()
-        assert f"<t:{claimed + 86400}:R>" in message
+        assert "23 saat 59 dakika kaldı" in message or "24 saat 00 dakika kaldı" in message
         assert f"<t:{claimed + 86400}:f>" in message
         db.execute("UPDATE wallet SET daily=unixepoch()-86400 WHERE guild=1")
         assert "hazır" in status()

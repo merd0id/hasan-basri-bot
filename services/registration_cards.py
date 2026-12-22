@@ -134,7 +134,7 @@ def result_card(guild, request, archive, events, known=()):
             f"🏷️ **Kayıt sonrası takma ad:** {nickname or 'Uygulanmadı'}",
             f"🎨 **Seçilen isim rengi:** {color_text(archive)}",
             f"🎭 **Verilen roller:** {roles_text(archive.roles_added, 'Üye rolü zaten vardı')}",
-            f"➖ **Kaldırılan roller:** {roles_text(archive.roles_removed, 'Yok')}",
+            f"🗑️ **Kaldırılan roller:** {roles_text(archive.roles_removed, 'Yok')}",
         ]
     embed = panel(guild, f"{icon}  Başvuru #{request.id} — {label}", "\n".join(lines), color)
 

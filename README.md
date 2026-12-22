@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.0.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.0.1</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -88,7 +88,7 @@ Botun durumunda görünen `/botbilgi` komutu sürümü, başlangıç zamanını 
 
 Tek sunucu yapılandırmasında sunucu sahibi `/botbilgi düzenle:True` ile veya **Profili düzenle** düğmesinden botun çevrimiçi durumunu, etkinlik ekranlarını ve Discord uygulama açıklamasını değiştirebilir. `/botbilgi tür:Dinliyor metin:Lo-fi` ekranı hemen gösterir. Aynı ayarlar web panelindeki **Bot durumu** sayfasında da vardır. Değişiklikler tüm sunucularda görünür.
 
-Kişisel ekranı **✖ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar kullandığında önceki ekranın silinir. Her etkileşim süreyi yeniler. Yardım ve casino sonuçları 5 dakika, kullanıcı bilgisi, bakiye ve seviye 2 dakika, ayarlar 10 dakika sonra silinir. Başarı bildirimleri 30 saniye, hatalar 1 dakika kalır. Devam eden oyun ve işlemler, log kayıtları, kayıt ve destek panelleri bu temizliğin dışındadır.
+Kişisel ekranı **❌ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar kullandığında önceki ekranın silinir. Her etkileşim süreyi yeniler. Yardım ve casino sonuçları 5 dakika, kullanıcı bilgisi, bakiye ve seviye 2 dakika, ayarlar 10 dakika sonra silinir. Başarı bildirimleri 30 saniye, hatalar 1 dakika kalır. Devam eden oyun ve işlemler, log kayıtları, kayıt ve destek panelleri bu temizliğin dışındadır.
 
 `/yardım` üyeye yetkisi dahilindeki komutları ve örnekleri gösterir. Örneğin `/oyuncuara oyun:Valorant kişi:5` ile ilan açıldığında oyuncular düğmelerle takıma katılır. Ekip hazır olduğunda ilan sahibi takım odasını açabilir. [Oda yönetimi](docs/v2.md)
 
