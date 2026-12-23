@@ -79,6 +79,8 @@ Log kartları olayı üstte tek cümleyle özetler, kısa bilgileri üç sütund
 
 **Birleşen silmeler** · Aynı kişinin aynı kanaldaki mesajları bir dakikadan kısa aralarla silinirse kayıtlar tek kartta toplanır. Bir kart en fazla 10 mesaj tutar. Eki veya eski sürümü olan mesajlar ayrı kart alır. Birleşen mesajlar `/logara` ile metninden bulunur.
 
+**Toplu silmeler** · `/temizle` ve toplu silme kartı silinen metni kartın içinde gösterir. Metin sığmazsa kartta baş kısmı kalır, tamamı `mesaj.txt` olarak eklenir. Önbellekte metni bulunmayan mesajların sayısı ayrıca yazılır.
+
 **Kaldırılan ceza** · Susturma, yasak veya uyarı kaldırılınca ilk kartı griye döner, başına kaldıran kişi ve zaman yazılır. Botun log kanalında **Mesaj Geçmişini Oku** izni olmalıdır. 90 günden eski ve 12.18.0 öncesindeki kartlar güncellenmez.
 
 Silme bildirimleri için `ENABLE_EVENTS=1` gerekmez. Hedef kanal yalnızca yetkililere açık olmalı. Botun kanalı görme, mesaj gönderme ve bağlantı yerleştirme izinleri gerekir.

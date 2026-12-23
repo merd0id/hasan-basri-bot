@@ -2,8 +2,11 @@
 
 import re
 
+import discord
+
 from core.config import BOT_NAME
 from core.security import redact
+from database.logbook import TR
 
 # "<@1> · `1`" ve iki satırlı biçimi. Kimlik alt satıra taşınınca yalnızca etiket kalır.
 PERSON = re.compile(r"<@!?(\d+)>(?: · |\n)`\1`")
@@ -85,3 +88,24 @@ def footer(label, *, number=None, subject=None, actor=None, message=None, note=N
     if note:
         parts.append(note)
     return " · ".join(parts or [BOT_NAME, label])
+
+
+# Topluca silinen mesajları kartta okunacak metne ve sığmazsa eklenecek dosyaya çevirir. Tek
+# mesajda yalnızca metin görünür. Yazarlar farklıysa satıra ad eklenir, kod bloğunda etiket
+# çalışmaz.
+# Çağıran: cogs.cleanup.Cleanup.run, cogs.guard.Guard.on_raw_bulk_message_delete.
+def deleted_texts(guild, items):
+    """(mesaj, yazar, metin) listesinden kart metnini ve kimlikli tam dökümü üret."""
+    items = sorted(items)
+    find = getattr(guild, "get_member", lambda _: None)
+    several = len({uid for _, uid, _ in items}) > 1
+    lines = []
+    for mid, uid, body in items:
+        body = body or "Metin yok"
+        if len(items) > 1:
+            name = getattr(find(uid), "display_name", None) or f"Üye {uid or '—'}"
+            sent = discord.utils.snowflake_time(mid).astimezone(TR)
+            body = f"[{sent:%H:%M:%S}] {f'{name}: ' if several else ''}{body}"
+        lines.append(body)
+    full = "\n\n".join(f"{mid} • {uid or '—'}\n{body or 'Metin yok'}" for mid, uid, body in items)
+    return "\n".join(lines), full

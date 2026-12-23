@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.21.0
+
+- **Canlı geri sayım** · `/günlük` ve `/çalış` sayacı kart açıkken 14 dakikaya kadar saniye saniye ilerler. Önceden kart bir dakikada kapanıyordu. Kısa bağlantı hataları sayacı durdurmaz.
+- **Temizlik logu** · `/temizle` ve toplu silme kartı silinen metni kartın içinde gösterir. `mesaj.txt` yalnızca metin karta sığmazsa eklenir.
+
 ## 12.20.0
 
 - **Başganlı cevaplar** · Küfür, sataşma ve tehdide laf sokan yeni hazır cevaplar eklendi. Pompa pompa başgan.

@@ -1,7 +1,7 @@
 import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, MagicMock, Mock
 
 import discord
 import pytest
@@ -325,3 +325,57 @@ def test_chat_controls(context, monkeypatch):
         i.channel.edit.assert_awaited_once_with(slowmode_delay=8)
 
     asyncio.run(run())
+
+
+# Temizlenen mesajın metninin dosya yerine log kartında göründüğünü, sığmayan dökümün dosyaya
+# geçtiğini sınar.
+# Kullandığı: history, cogs.cleanup.Cleanup, core.audit.audit_event.
+@pytest.mark.parametrize("size,attached", [(1, False), (2, False), (30, True)])
+def test_cleanup_log_shows_text(context, monkeypatch, size, attached):
+    from core.audit import audit_event
+
+    _, i = context
+    messages = history(i, [1] * size)
+    text = "ahaha" if size < 30 else "x" * 400
+    log = Mock(spec=discord.TextChannel, id=77)
+    log.permissions_for.return_value = discord.Permissions.all()
+    log.send = AsyncMock()
+    i.client.intents = Obj(message_content=True)
+    i.client.store = Mock()
+    i.client.store.db = MagicMock()
+    i.client.store.get.return_value = None
+    i.guild.get_member = lambda uid: Obj(
+        id=uid, display_name=f"Ad{uid}", display_avatar=Obj(url="https://cdn.test/a.png")
+    )
+    monkeypatch.setattr("core.audit.destination", lambda *a: (log, "Bağlı"))
+    monkeypatch.setattr("core.log_filters.muted", lambda *a: False)
+    monkeypatch.setattr("core.log_cache.permitted", lambda *a: True)
+    monkeypatch.setattr(
+        "core.log_cache.history",
+        lambda bot, guild, cid, mid: [(5 + (mid == messages[-1].id), text, 0, 0)],
+    )
+    monkeypatch.setattr("cogs.cleanup.audit_event", audit_event)
+
+    # Onaylanan temizliği çalıştırıp giden log kartını okur.
+    # Çağıran: test_cleanup_log_shows_text.
+    async def check():
+        job = Cleanup(i, "all")
+        job.ask = AsyncMock(return_value=True)
+        await job.run()
+        sent = log.send.await_args.kwargs
+        card = sent["embed"]
+        assert card.fields[0].name == "💬 Silinen metin"
+        assert ("file" in sent) is attached
+        if size == 1:
+            assert card.fields[0].value == "```\nahaha\n```"
+            assert "Yazar <@6>" in card.description
+        elif size == 2:
+            assert (
+                "] Ad5: ahaha\n[" in card.fields[0].value and "Ad6: ahaha" in card.fields[0].value
+            )
+            assert "Yazar" not in card.description
+        else:
+            dump = sent["file"].fp.read().decode()
+            assert all(str(m.id) in dump for m in messages)
+
+    asyncio.run(check())

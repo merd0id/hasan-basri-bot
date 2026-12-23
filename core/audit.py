@@ -197,6 +197,7 @@ async def audit_event(
     """Olayı ilgili log kanalına gönder.
 
     title aramada ve günlük özette kullanılır. Kartta başka bir başlık gerekiyorsa headline ver.
+    bulk_text, toplu silmede metin karta sığmazsa eklenecek kimlikli dökümdür.
     replace, yeni kart göndermek yerine güncellenecek karttır.
     """
     if guild.id not in bot.allowed:
@@ -266,12 +267,6 @@ async def audit_event(
     ):
         rows.append(("İşlemi yapan", f"<@{actor_id}>"))
     transcript = None
-    if bulk_text and kind == "message":
-        if channel.permissions_for(guild.me).attach_files:
-            transcript = bulk_text.encode()
-            rows.append(("Döküm", "mesaj.txt · Erişilebilen mesajlar"))
-        else:
-            rows.append(("Döküm", "Dosya ekleme izni gerekli."))
     if kind == "message":
         # Kart sınırını aşan düzenlemelerde iki sürümü de koru.
         bodies = [(k, v) for k, v in fields if k in ("Silinen metin", "Önce", "Sonra")]
@@ -279,7 +274,8 @@ async def audit_event(
         oversized = sum(map(len, escaped.values())) > 4500
         if oversized:
             if channel.permissions_for(guild.me).attach_files:
-                transcript = "\n\n".join(f"{k}\n{redact(v)}" for k, v in bodies).encode()
+                full = bulk_text or "\n\n".join(f"{k}\n{v}" for k, v in bodies)
+                transcript = redact(full).encode()
                 rows.append(("Tam metin", "mesaj.txt ekinde"))
             else:
                 rows.append(
