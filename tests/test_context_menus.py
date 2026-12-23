@@ -71,7 +71,11 @@ def test_registered(bot):
     asyncio.run(bot.load_modules())
     names = {c.name for t in (USER, MESSAGE) for c in bot.tree.get_commands(type=t)}
     assert names == set(MENUS)
-    assert [c.name for c in bot.tree.get_commands(type=MESSAGE)] == ["Yetkiliye bildir"]
+    assert [c.name for c in bot.tree.get_commands(type=MESSAGE)] == [
+        "Yetkiliye bildir",
+        "Yıldız ver / geri al",
+        "Etkinlik yanıtları",
+    ]
     for name in (n for group in MENUS.values() for n in group):
         assert bot.tree.get_command(name)
 

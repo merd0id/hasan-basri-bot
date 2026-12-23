@@ -38,6 +38,7 @@ PORT = 8765
 ORIGIN = f"http://{HOST}:{PORT}"
 PUBLIC_REQUEST = web.RequestKey("hb_public", bool)
 RENEWED = web.RequestKey("hb_renewed", str)
+SESSION_KEY = web.RequestKey("hb_session", str)
 # İşlem yapıldıkça oturum 15 dakika uzar. Giriş ne kadar etkin olursa olsun 8 saatte yenilenir.
 IDLE = 900
 LONGEST = 8 * 3600
@@ -234,12 +235,18 @@ class Dashboard(commands.Cog):
                 or request.content_type != "application/json"
             ):
                 raise web.HTTPForbidden()
+
+            def left():
+                """Tarayıcı süreyi tahmin etmesin. 8 saat sınırını yalnızca sunucu bilir."""
+                entry = self.sessions.get(request.get(SESSION_KEY, ""))
+                return {"X-Session-Left": str(max(0, int(entry[3] - monotonic())))} if entry else {}
+
             try:
                 response = await handler(request)
             except web.HTTPException as exc:
-                exc.headers.update(HEADERS)
+                exc.headers.update(HEADERS | left())
                 raise
-            response.headers.update(HEADERS)
+            response.headers.update(HEADERS | left())
             if token := request.get(RENEWED):
                 left = int(self.sessions.get("public:" + token, (0, 0, 0, 0))[3] - monotonic())
                 if left > 0:
@@ -639,13 +646,17 @@ class Dashboard(commands.Cog):
             if public:
                 response.del_cookie(COOKIE, path="/", secure=True, httponly=True, samesite="Lax")
             return response
-        if readonly and action not in ("login", "oauth", "status"):
+        if key in self.sessions:
+            request[SESSION_KEY] = key
+        if readonly and action not in ("login", "oauth", "status", "renew"):
             raise web.HTTPForbidden()
         # Arka planda yenilenen istekler oturumu uzatmaz. Açık unutulan sekme yine kapanır.
         if key in self.sessions and action != "live" and data.get("quiet") is not True:
             self.renew(key)
             if public:
                 request[RENEWED] = key.removeprefix("public:")
+        if action == "renew":
+            return web.json_response({})
         redirect = ORIGIN + "/"
         if action == "login" and self.secret:
             state = secrets.token_urlsafe(32)

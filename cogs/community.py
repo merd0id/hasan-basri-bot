@@ -15,10 +15,10 @@ from discord.ext import commands
 from cogs.bot_profile import open_editor, permitted, quick_set
 from cogs.profile import ProfileView, pages
 from core.config import BOT_NAME, VERSION
-from core.help_panel import HelpView
 from core.permissions import access, safe_role
 from core.presentation import command_card, website_button
 from core.screens import INFO, MENU, personal
+from core.start_panel import StartView
 from core.ui import reply
 from database.rewards import badges, series
 from database.store import Denied
@@ -72,8 +72,8 @@ class Community(commands.Cog):
     async def help_menu(self, interaction):
         """Yetkine uygun komutları ve kullanım örneklerini gösterir."""
         public(interaction)
-        view = HelpView(interaction)
-        await personal(interaction, embed=view.card(interaction), view=view, seconds=MENU)
+        view = StartView(interaction)
+        await personal(interaction, embed=view.card(), view=view, seconds=MENU)
 
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
     @ac.rename(edit="düzenle", kind="tür", text="metin")

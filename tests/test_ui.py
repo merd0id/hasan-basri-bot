@@ -12,6 +12,7 @@ from core.bot import create_bot
 from core.help_content import GUIDE, TOPICS
 from core.help_panel import HelpView, option_lines, summary, visible_topics
 from core.presentation import CATEGORY, ICONS
+from core.start_panel import StartView
 from database.store import Store
 
 
@@ -85,7 +86,8 @@ def test_help(context):
         context.response.reset_mock()
         await view.show(context, None, query="renk al")
         assert list(view.topics.values()) == [["renk"]]
-        await view.home.callback(context)
+        view = HelpView(context)
+        view.card(context)
         first = view.topic
         await view.forward.callback(context)
         assert view.topic != first
@@ -195,10 +197,12 @@ def test_help_search_and_navigation(context):
         context.delete_original_response = AsyncMock()
         command = context.client.tree.get_command("yardım")
         await command.callback(command.binding, context)
-        view = context.response.send_message.call_args.kwargs["view"]
+        start = context.response.send_message.call_args.kwargs["view"]
+        assert isinstance(start, StartView) and start.timeout == 300
+        await start.everything.callback(context)
+        view = context.response.edit_message.call_args.kwargs["view"]
         assert view.timeout == 300
-        view.card(context)
-        assert view.home.disabled and view.back.disabled
+        assert not view.home.disabled and view.back.disabled
         await view.find.callback(context)
         modal = context.response.send_modal.call_args.args[0]
         assert modal.title == "Komut ara"
@@ -207,11 +211,12 @@ def test_help_search_and_navigation(context):
         assert not view.back.disabled
         await view.back.callback(context)
         assert view.back.disabled and view.query
-        await view.home.callback(context)
-        assert not view.query and view.home.disabled
         await view.show(context, None, query="ses")
         assert len(view.topics) > 1
-        await view.on_timeout()
+        await view.home.callback(context)
+        start = context.response.edit_message.call_args.kwargs["view"]
+        assert isinstance(start, StartView)
+        await start.on_timeout()
         context.delete_original_response.assert_awaited_once()
         context.response.reset_mock()
         context.user.id = 11

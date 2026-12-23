@@ -85,6 +85,7 @@
 <path fill="#293d74" d="M0 150l126-36 70 15 96-32 40 5 88-18v66"/>
 <g fill="#142443"><path d="M0 150l160-21 20-15 31 11v-23h7V70l5-29 5 29v32h5v18h13v-14h7q2-18 21-26l3-13 3 13q19 8 21 26h7v14h15V92h6V64l5-28 5 28v28h6v26l75-16v48z"/><path stroke="#142443" stroke-width="4" d="M214 84h18m93-8h18M213 71h20m92-10h18"/></g>
 <path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="emergencyNote" class="offNote" hidden><span>🚨 Acil durum açık. Moderatör işlemleri ve yeni başvurular durdu.</span><button id="emergencyOff">Kapat</button></div><div id="metrics"></div>
+<article id="setupGuide" hidden><div class="headline"><h2 id="guideTitle"></h2><button id="guideHide" type="button">Gizle</button></div><progress id="guideMeter" aria-labelledby="guideTitle"></progress><div id="guideRows"></div></article>
 <div id="liveStrip" hidden></div>
 <div id="quickBox" hidden><div id="quickActions"></div></div>
 <div class="split">
@@ -394,6 +395,7 @@
 <form id="talkForm"><select id="talkPreset" aria-label="Hazır yanıt"><option value="">Hazır yanıt seç</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select><textarea id="talkBody" rows="3" maxlength="1500" placeholder="Yanıtını yaz" aria-label="Yanıt" required></textarea><div id="talkActs"><button id="talkSend" class="primary">Gönder</button></div></form></dialog>
 <dialog id="finder" aria-label="Genel arama"><button id="finderClose" class="closeX" aria-label="Kapat">×</button><input id="finderQuery" type="search" maxlength="64" placeholder="Üye, ayar, işlem veya sayfa" aria-label="Ara"><div id="finderRows"></div></dialog>
 <dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><div class="askGrid"><div id="askFields"></div><div id="askShow" hidden><span class="eyebrow">CANLI ÖNİZLEME</span><div id="askMock" class="mock"></div></div></div><p id="askError" role="alert"></p><div class="actions"><button type="button" id="askCancel">Vazgeç</button><button id="askOk" class="primary">Onayla</button></div></form></dialog>
+<dialog id="expiry" aria-labelledby="expiryTitle" aria-describedby="expiryText"><span class="eyebrow">OTURUM</span><h2 id="expiryTitle">Oturumun kapanmak üzere</h2><p id="expiryText">Süre dolunca panel kapanır. Çalışmayı sürdürmek için <strong>Devam et</strong> düğmesine bas.</p><p id="expiryLeft" role="timer"></p><p id="expiryNote" role="status"></p><div class="actions"><button id="expiryBack" type="button">Panele dön</button><button id="expiryRenew" type="button" class="primary">Devam et</button></div></dialog>
 <dialog id="confirm"><form method="dialog"><span class="eyebrow">DEĞİŞİKLİĞİ ONAYLA</span><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
 </body>
 </html>

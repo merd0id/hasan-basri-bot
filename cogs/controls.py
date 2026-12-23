@@ -10,6 +10,7 @@ from discord.ext import commands
 
 from cogs.hub import enabled, module
 from cogs.rooms import RoomControls, current_room
+from core import suggest
 from core.audit import audit_event
 from core.permissions import access
 from core.screens import SETTINGS, personal
@@ -243,6 +244,8 @@ class Controls(commands.Cog):
             + (f"\n{işlem} • {'Açık' if etkin else 'Kapalı'}" if işlem else "")
             + (f"\n{kategori} • {rol.mention if rol else 'Ek yetkili yok'}" if kategori else ""),
         )
+
+    support_config.autocomplete("kategori")(suggest.staff_topics)
 
 
 def conditions(s, i):

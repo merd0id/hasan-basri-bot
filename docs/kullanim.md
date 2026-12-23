@@ -17,7 +17,7 @@
 - /kilitle ve /kilitaç sadece @everyone mesaj iznini değiştirir. Ayrı izin verilen roller yazmaya devam edebilir. /yavaşmod için Kanalları Yönet gerekir. /temizle için Mesaj Geçmişini Oku ve Mesajları Yönet gerekir. Silme kalıcıdır, sabitlenmiş mesajlar atlanır. `/temizle` ile önizleme menüsünü aç. Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1/3/6/12 ay veya tüm geçmiş seçeneklerinden birini seç. İki onay gerekir. Devam eden işlemi aynı komutla görüntüleyip durdurabilirsin.
 - /acildurum etkin:True botun moderatör işlemlerini ve yeni özel oda açılmasını durdurur. Kurucu işlemleri ve Discord üzerinden yapılan işlemler devam eder. Kapatmak için aynı komutta False seç.
 - /oyuncuara ekip ilanı açar. İlan 30 dakika açık kalır, lider uzatabilir. Düğmeler bot yeniden başlasa da çalışır. /oylama için Anket Oluştur gerekir. /afk durumu /kullanıcıbilgi üzerinden görünür. /doğumgünü gün ve ayı saklar. İki değer de 0 olursa kaydı siler.
-- Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /renk komutunu kullan veya /yardım → İsim rengi düğmesini seç.
+- Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /renk komutunu kullan veya /yardım → Tüm komutlar → İsim rengi düğmesini seç.
 - Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odapaneli ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
 
 ## Sağ tık menüsü
@@ -30,8 +30,10 @@ Bilgisayarda üyeye veya mesaja sağ tıkla, telefonda basılı tut ve **Uygulam
 | **Sicili aç** | Üye | Moderatör veya kurucu | Son sekiz işlemi gösterir. Sunucudan ayrılmış kişilerde de çalışır. |
 | **Uyar** | Üye | Moderatör veya kurucu | Sebep sorar ve `/uyar` ile aynı kaydı açar. |
 | **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. |
+| **Yıldız ver / geri al** | Mesaj | Herkes | Başkasının mesajına yıldız verir, yeniden seçince geri alır. |
+| **Etkinlik yanıtları** | Etkinlik duyurusu | Moderatör veya kurucu | Yanıt sayısını ve ilk 80 kişiyi gösterir. |
 
-Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil` veya `/kullanıcıbilgi` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
+Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil`, `/kullanıcıbilgi` veya `/topluluk` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
 
 **Yetkiliye bildir** için `/ayarlar` içinde özel bir moderasyon log kanalı seç. Bildirenin adı kartta görünür. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Yaş sınırlı kanalların metni, **NSFW içerik göster** kapalıysa karta eklenmez. Aynı mesaj bir kez, saatte en fazla 5 mesaj bildirilebilir.
 
@@ -94,7 +96,7 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 
 ## Discord panelleri ve olay kayıtları
 
-- /yardım yalnızca sana görünür. İlk menüden konuyu, ikinci menüden komutu seç. **Ara** ile komut adı, konu veya açıklama içinde arama yapabilirsin. Örneğin `cekilis` yazarsan yetkin varsa `/çekiliş` kartı açılır. **Liste** seçili konuyu gösterir. **Başlangıç** aramayı temizler. Kartta örnek kullanımı, zorunlu ve isteğe bağlı alanları ve ipuçlarını görürsün. Panel her seçimde rolünü ve özel oda ya da talep erişimini yeniden kontrol eder. Beş dakika işlem yapmazsan /yardım ile yeniden aç. Sunucuda kapalı özellikler listede görünebilir. Komutlar çalıştırıldığında kendi izin kontrollerini de yapar.
+- /yardım yalnızca sana görünür. İlk ekranda yapmak istediğin işi seç, kalan adımları bot gösterir. Komut listesi için **Tüm komutlar** düğmesini aç. Orada ilk menüden konuyu, ikinci menüden komutu seç. **Ara** ile komut adı, konu veya açıklama içinde arama yapabilirsin. Örneğin `cekilis` yazarsan yetkin varsa `/çekiliş` kartı açılır. **Liste** seçili konuyu gösterir. **Başlangıç** ilk ekrana döner. Kartta örnek kullanımı, zorunlu ve isteğe bağlı alanları ve ipuçlarını görürsün. Panel her seçimde rolünü ve özel oda ya da talep erişimini yeniden kontrol eder. Beş dakika işlem yapmazsan /yardım ile yeniden aç. Sunucuda kapalı özellikler listede görünebilir. Komutlar çalıştırıldığında kendi izin kontrollerini de yapar.
 - /ayarlar komutunu parametresiz kullan. Kayıt türü seçip kanal seçiciden bir metin kanalı belirle. Değişiklik anında kaydedilir. Test gönder yalnızca seçili kanala bir deneme kartı yollar. Bu kaydı kapat o türün ortak kanala düşmesini de önler.
 - Üye, moderasyon, mesaj, rol, ses, davet ve bot kayıtlarının hedefleri sunucuya özel olarak SQLite içinde saklanır. Davet olayları bağlantı oluşturma ve silmedir. Mesaj kayıtları içerik yerine kanal ve ileti kimliğini gösterir.
 - /ayarlar kayıt_kanalı özel hedef tanımlanmayan türlerin ortak kanalıdır. kayıt_kapat seçeneği tüm hedefleri kaldırır. Kanal silinir veya izinleri uygunsuz hale gelirse ilgili kayıt başka kanala gönderilmez.
@@ -104,6 +106,8 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 
 - Discord’un Sunucu Rehberi metinlerini bu akışa göre [Sunucu Rehberi metinleri](sunucu-rehberi.md) ile güncelle.
 - /kayıt kişiye özel giriş veya durum kartı açar. Başvur düğmesiyle kurallar kabul edilir. Kullanıcı adı, yaş ve cinsiyet zorunludur. Oyunlar listeden seçilir. Oyun ve doğum tarihi isteğe bağlıdır. Birinci sayfadan sonra özet ekranındaki Devam et düğmesi ikinci sayfayı açar. Discord, bir form gönderildiğinde ikinci formu kendiliğinden açmaya izin vermez. İkinci sayfada isim rengi isteğe bağlı seçilir ve Gönder kayıt yetkilisi rolünü etiketler. Bildirim için rol etiketlenebilir olmalı veya botun bu kanalda rol etiketleme izni olmalıdır. Üye bekleyen talebini geri çekebilir. Geri çekme ve ret sonrasında beş dakika beklenir.
+- Formda hata varsa Düzelt düğmesi yazılanları koruyarak formu yeniden açar. Bekleyen üye /kayıt ile sırasını ve olağan yanıt süresini görür. Onaylı üye aynı komutla renk, oyun rolü ve ekip düğmelerini açar.
+- Kurucu /kayıtkur → Hatırlatma ile 1–168 saat seçer, 0 kapatır. Süresi dolan her başvuru için kayıt yetkilisi rolü inceleme kanalında bir kez etiketlenir. Düzeltme beklenen başvurular ve acil durum bunun dışındadır.
 - /kayıtlar sunucu sahibi, Moderatör ve Kayıt Yetkilisi için sayfalı inceleme ekranıdır. Kayıt Yetkilisi rolü tek başına başka moderasyon komutlarını açmaz. Bekleyen talep varken /onayla yerine inceleme ekranı kullanılır. Doğrudan /onayla sadece moderatör ve kurucuya açıktır.
 - /kayıtpaneli kurucu önizlemesidir. yayımla seçeneği mevcut kartı günceller, silinmişse yenisini oluşturur. Sunucuya özel panel ve kanal kimlikleri bot.sqlite3 içinde saklanır. Panel düğmeleri bot yeniden başlatıldığında çalışmaya devam eder. Kişisel ekranlar zaman aşımına uğrarsa komutu yeniden kullan.
 - Kurucu /kayıtkur → Onay DM’si ile {üye} ve {sunucu} içeren metni düzenler. /yardım otomatik eklenir. Giriş-çıkış logunu aç düğmesi yetkililere özel giriş-çıkış-log kanalını oluşturur veya mevcut güvenli kanalı kullanır. Üye denetim kayıtları devam eder.

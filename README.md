@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.9.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.10.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -197,7 +197,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 
 | Komut örneği | Kim kullanabilir? | Sonuç |
 | --- | --- | --- |
-| `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
+| `/yardım` | Herkes | Yapmak istediğin işi sorar, yetkine uygun komutları listeler. |
 | `/casino oyun:zar tahmin:tek bahis:20` | Casino açıkken üyeler | Üç yüzün toplamını tahmin et. |
 | `/kullanıcıbilgi` | Herkes | Kendi profilini aç. Başka bir üye için üye alanını doldur. **Avatarı aç** ile görseli Discord içinde tam boyutta gör. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
@@ -206,7 +206,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | `/rol rol:@Mavi` | Onaylı üye | İzin verilen renk rolünü alır veya bırakır. |
 | `/kayıtlar` | Kayıt yetkilisi, moderatör veya kurucu | Bekleyen başvuruları açar. |
 | `/sicil üye:@Deniz` | Moderatör veya kurucu | Son sekiz işlemi gerekçeleriyle gösterir. |
-| Üyeye sağ tık → **Uygulamalar** | Menüye göre değişir | Profili veya sicili açar, uyarı verir. Mesajda **Yetkiliye bildir** çıkar. [Ayrıntılar](docs/kullanim.md#sağ-tık-menüsü) |
+| Üyeye sağ tık → **Uygulamalar** | Menüye göre değişir | Profili veya sicili açar, uyarı verir. Mesajda **Yetkiliye bildir**, **Yıldız ver / geri al** ve **Etkinlik yanıtları** çıkar. [Ayrıntılar](docs/kullanim.md#sağ-tık-menüsü) |
 | `/etkinlik başlık:Oyun gecesi dakika:60` | Moderatör veya kurucu | Bir saat sonra başlayacak etkinliği duyurur. |
 | `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
 
@@ -263,7 +263,7 @@ Kişisel ekranı **❌ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar ku
 
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` günün üç görevini gösterir. `/oyuncuara` ilanında kadro dolunca lider takımları dağıtabilir.
 
-**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
+**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → Tüm komutlar → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
 
 Sunucu sahibi `/renk → Renk ekle` üzerinden ad ve HEX kodu girer. **Web renk seçici** ile tonu görerek de ekleyebilir. Palet 24 renk ile başlar, toplam 48 renk destekler. Renk rolleri kayıt yetkilisi veya moderatör sınırının altında kalır. Daha üstteki bir rol rengi engellerse kartta rolün adı görünür. Bu rolün rengini Varsayılan yapmak rolü taşıyan herkesi etkiler.
 

@@ -233,17 +233,11 @@ class Launch(discord.ui.View):
                     raise Denied("Üye bulunamadı.")
                 kwargs["member"] = member
             if self.arg and self.name == "yardım":
-                from core.help_panel import HelpView, search
+                from core.help_panel import HelpView
                 from core.screens import MENU, personal
 
                 view = HelpView(i)
-                view.topics = search(view.topics, bot.tree, self.arg)
-                if not view.topics:
-                    raise Denied("Eşleşme bulunamadı. /yardım ile ara.")
-                view.topic = next(iter(view.topics))
-                view.query = self.arg
-                entries = view.topics[view.topic]
-                selected = entries[0] if sum(map(len, view.topics.values())) == 1 else None
+                selected = view.filter(i, self.arg)
                 await personal(i, embed=view.card(i, selected), view=view, seconds=MENU)
             else:
                 await cmd.callback(cmd.binding, i, **kwargs)

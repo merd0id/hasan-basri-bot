@@ -7,6 +7,7 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.content_guard import review
+from core import suggest
 from core.audit import audit_event
 from core.permissions import access, configure_roles
 from core.ui import reply
@@ -157,6 +158,8 @@ class Moderation(commands.Cog):
         )
         await reply(interaction, "Yasak kaldırıldı", f"#{case} • {member_id}")
 
+    unban.autocomplete("member_id")(suggest.bans)
+
     @ac.command(
         name="uyarısil", description="Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder."
     )
@@ -173,6 +176,8 @@ class Moderation(commands.Cog):
             actor_id=interaction.user.id,
         )
         await reply(interaction, "Uyarı iptal edildi", f"#{case}")
+
+    revoke.autocomplete("case")(suggest.warnings)
 
     @ac.command(
         name="sicil",

@@ -10,10 +10,12 @@ from discord.ext import commands, tasks
 
 from cogs.automation import validate
 from cogs.community import public
+from core import suggest
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
 from core.ui import reply
+from core.when import parse_when
 from database.store import Denied
 from services import notebook
 from services import welcome_center as wc
@@ -138,7 +140,7 @@ class Welcome(commands.Cog):
     @ac.command(name="hatırlat", description="Özel mesajla hatırlatıcı kur, listele veya iptal et.")
     @ac.describe(
         işlem="Yapılacak işlem",
-        dakika="1 dakika ile 30 gün arası",
+        zaman="Örneğin 30 dakika, 2 saat, yarın 20:00 veya cuma 19:30",
         mesaj="Özel mesajla gönderilecek metin",
         numara="Listeden hatırlatıcı numarası",
     )
@@ -146,7 +148,7 @@ class Welcome(commands.Cog):
         self,
         i,
         işlem: Literal["kur", "liste", "iptal", "notlarım"],
-        dakika: ac.Range[int, 1, 43200] | None = None,
+        zaman: ac.Range[str, 1, 40] | None = None,
         mesaj: ac.Range[str, 1, 240] | None = None,
         numara: ac.Range[int, 1, 9007199254740991] | None = None,
     ):
@@ -174,14 +176,21 @@ class Welcome(commands.Cog):
                     raise Denied("Kendi listenden geçerli bir numara seç.")
                 text = f"#{numara} iptal edildi."
             else:
-                if not dakika or not mesaj or not mesaj.strip() or len(rows) >= 10:
-                    raise Denied("Dakika ve mesaj gir. En fazla 10 bekleyen hatırlatıcın olabilir.")
-                due = int(time.time()) + 60 * dakika
+                if not zaman or not mesaj or not mesaj.strip():
+                    raise Denied("Zaman ve mesaj alanlarını doldur.")
+                if len(rows) >= 10:
+                    raise Denied(
+                        "En fazla 10 bekleyen hatırlatıcın olabilir. Önce birini iptal et."
+                    )
+                due = parse_when(zaman, time.time())
                 key = self.db.execute(
                     "INSERT INTO reminders(guild,user,due,body) VALUES(?,?,?,?)", (*ids, due, mesaj)
                 ).lastrowid
                 text = f"#{key} • <t:{due}:F> özel mesaj göndereceğim. DM erişimini açık tut."
         await reply(i, "Hatırlatıcılar", text)
+
+    remind.autocomplete("zaman")(suggest.times)
+    remind.autocomplete("numara")(suggest.reminders)
 
     @tasks.loop(seconds=20)
     @resilient

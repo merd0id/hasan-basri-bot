@@ -95,24 +95,19 @@ const guide = [
   [
     "topluluk",
     "Sohbet ve etkinlik",
-    "Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.",
+    "Öneri sun, kanalın yıldızlı mesajlarını gör veya panoyu ayarla.",
     "işlem:öneri metin:Oyun gecesi yapalım",
-    "Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.",
+    "Yıldız vermek için mesaja sağ tıkla, telefonda basılı tut, ardından Uygulamalar menüsünü aç. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.",
     [
       [
         "📋 işlem • Zorunlu",
         "Topluluk işlemi",
-        "öneri, yıldız, kaldır, pano, pano-ayar, katılım"
+        "öneri, pano, pano-ayar"
       ],
       [
         "✏️ metin • İsteğe bağlı",
         "Önerinin içeriği",
         "Metin • 3–900 karakter"
-      ],
-      [
-        "✏️ mesaj • İsteğe bağlı",
-        "Bu kanaldaki mesaj kimliği",
-        "Metin"
       ],
       [
         "#️⃣ kanal • İsteğe bağlı",
@@ -130,8 +125,8 @@ const guide = [
     "hatırlat",
     "Sohbet ve etkinlik",
     "Özel mesajla hatırlatıcı kur, listele veya iptal et.",
-    "işlem:kur dakika:30 mesaj:Etkinlik",
-    "DM açık olmalı. Liste ile numarayı bul, iptal ile sil. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
+    "işlem:kur zaman:yarın 20:00 mesaj:Etkinlik",
+    "Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
     [
       [
         "📋 işlem • Zorunlu",
@@ -139,9 +134,9 @@ const guide = [
         "kur, liste, iptal, notlarım"
       ],
       [
-        "🔢 dakika • İsteğe bağlı",
-        "1 dakika ile 30 gün arası",
-        "Tam sayı • 1–43200"
+        "✏️ zaman • İsteğe bağlı",
+        "Örneğin 30 dakika, 2 saat, yarın 20:00 veya cuma 19:30",
+        "Metin • 1–40 karakter"
       ],
       [
         "✏️ mesaj • İsteğe bağlı",
@@ -257,7 +252,7 @@ const guide = [
     "Sohbet ve etkinlik",
     "Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
     "başlık:Oyun gecesi dakika:60",
-    "Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.",
+    "Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.",
     [
       [
         "✏️ başlık • Zorunlu",

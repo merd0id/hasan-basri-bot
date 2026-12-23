@@ -263,7 +263,7 @@ def graphic(item, title, subtitle, avatar, background):
 async def payload(store, g, user, kind, item, inviter=None):
     body = expand(store, g, user, item["body"], kind, inviter_id=inviter)
     if kind == "approval":
-        body += "\n\n❓ Komutlar için **/yardım**, isim rengin için **/renk** kullan."
+        body += "\n\n🚀 Sunucuda **/kayıt** yaz. Rengini seç, oyun rolünü al, ekip kur.\n❓ Bütün komutlar için **/yardım** kullan."
     title = expand(store, g, user, item["title"], kind, True, inviter)
     if kind == "approval":
         title = "✅ Başvurun onaylandı"

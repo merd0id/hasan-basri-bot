@@ -10,6 +10,7 @@ from datetime import timedelta
 import discord
 
 from core.audit import audit_event, destination, profile
+from core.screens import personal
 from core.theme import ORANGE, RED
 from core.ui import confirm
 from database.store import Denied
@@ -216,7 +217,7 @@ class Verdict(
             text = f"<@{uid}> yasaklandı."
         else:
             text = await restore(i.client, guild, self.case)
-        await i.followup.send(text, ephemeral=True)
+        await personal(i, text, mode="followup", seconds=0)
         await audit_event(
             i.client,
             guild,

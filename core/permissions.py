@@ -131,6 +131,8 @@ MENUS = {
     "Sicili aç": ("sicil",),
     "Uyar": ("uyar",),
     "Yetkiliye bildir": (),
+    "Yıldız ver / geri al": ("topluluk",),
+    "Etkinlik yanıtları": ("topluluk",),
 }
 
 

@@ -18,6 +18,7 @@ from discord.ext import commands, tasks
 from cogs.community import Community
 from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
+from core import suggest
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
@@ -32,6 +33,7 @@ from services.cards import birthday_card
 from services.insights import record_health
 from services.publishing import publish_due
 from services.ranking import LEVEL_TEXT, LOCAL, Score, level
+from services.registration import remind
 from services.social_cards import promotion_card
 
 logger = logging.getLogger(__name__)
@@ -507,6 +509,8 @@ class Automation(commands.Cog):
             f"{tema} • /kullanıcıbilgi ile profilini, /seviye ile seviye kartını gör.",
         )
 
+    card.autocomplete("unvan")(suggest.honors)
+
     @ac.command(
         name="seviyeödül",
         description="Seviye, mesaj, ses, boost veya sezon için kozmetik rol tanımlar. 0 kaldırır.",
@@ -875,6 +879,9 @@ class Automation(commands.Cog):
     async def pending_tickets(self, g):
         await workflows.waiting(self.bot, g)
 
+    async def pending_applications(self, g):
+        await remind(self.bot, g)
+
     @tasks.loop(minutes=1)
     @resilient
     async def tick(self):
@@ -889,7 +896,7 @@ class Automation(commands.Cog):
         for g in self.bot.guilds:
             if g.unavailable or g.id not in self.bot.allowed:
                 continue
-            jobs = [self.expire, self.announce, self.pending_tickets]
+            jobs = [self.expire, self.announce, self.pending_tickets, self.pending_applications]
             if self.tick.current_loop % 10 == 0:
                 jobs.append(self.sample)
             if self.tick.current_loop % 5 == 0:

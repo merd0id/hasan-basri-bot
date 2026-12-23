@@ -251,7 +251,6 @@ class HelpView(discord.ui.View):
         self.previous.disabled = index == 0
         self.forward.disabled = index == len(pages) - 1
         self.back.disabled = not name
-        self.home.disabled = not self.query and not name and self.topic == next(iter(self.topics))
         count = sum(map(len, self.topics.values()))
         trail = (
             f"{count} komut  ›  {self.topic}"
@@ -307,8 +306,22 @@ class HelpView(discord.ui.View):
 
     @discord.ui.button(label="Başlangıç", emoji="🏠", row=2)
     async def home(self, i, button):
-        """Aramayı sıfırlayıp ana sayfayı aç."""
-        await self.show(i, None, query="")
+        """Yapmak istediğini soran açılış ekranına dön."""
+        from core.start_panel import open_start
+
+        await open_start(i)
+
+    def filter(self, i, query):
+        """Listeyi aramaya göre daralt. Tek sonuç varsa komutun adını döndür."""
+        self.topics = search(self.topics, i.client.tree, query)
+        if not self.topics:
+            raise Denied(
+                "Eşleşme bulunamadı. Daha kısa bir sözcükle ara. Örneğin “ses” veya “rol”."
+            )
+        self.topic = next(iter(self.topics))
+        self.query = query.strip()
+        entries = self.topics[self.topic]
+        return entries[0] if sum(map(len, self.topics.values())) == 1 else None
 
     async def on_error(self, i, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""

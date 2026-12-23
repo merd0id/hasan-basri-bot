@@ -8,7 +8,7 @@ import aiohttp
 import discord
 
 from core.presentation import command_card
-from core.screens import ERROR, SUCCESS, personal
+from core.screens import CONFIRMED, ERROR, SUCCESS, personal
 from core.theme import ORANGE
 
 
@@ -95,7 +95,7 @@ class Confirmation(discord.ui.View):
             mode="edit",
             embed=None,
             seconds=SUCCESS,
-            content="Onay alındı. Sonuç ayrı bir yanıtta gösterilecek.",
+            content="✅ Onayın alındı.",
         )
         self.accepted = True
         self.stop()
@@ -128,4 +128,6 @@ async def confirm(interaction, text):
         await personal(
             interaction, mode="original", embed=None, content="Onay süresi doldu.", seconds=ERROR
         )
+    elif view.accepted and hasattr(interaction, "extras"):
+        interaction.extras[CONFIRMED] = True
     return view.accepted

@@ -24,6 +24,7 @@ EVENTS = {
     "note": "💬 Yetkili notu yazıldı",
     "correction": "🟠 Düzeltme istendi",
     "corrected": "✏️ Üye bilgilerini düzeltti",
+    "reminded": "⏰ Kayıt ekibine hatırlatıldı",
     "role_error": "⚠️ Rol işlemi tamamlanamadı",
     "approved": "🟢 Onaylandı",
     "rejected": "🔴 Reddedildi",
@@ -80,6 +81,40 @@ def stage(request, archive):
     if archive.correction:
         return "correction"
     return "claimed" if archive.claimed_by else "pending"
+
+
+def progress(position, typical, claimed):
+    """Bekleyen üyeye sırasını, incelemeyi ve olağan süreyi göster. Yetkilinin adı yazılmaz."""
+    lines = [
+        "🔍 Bir yetkili başvurunu inceliyor."
+        if claimed
+        else "📋 Başvurunu henüz kimse üstlenmedi.",
+        f"👥 Sıran · **{position}**",
+    ]
+    if typical is not None:
+        lines.append(f"⏱️ Son başvuruların olağan yanıt süresi · **{duration(typical)}**")
+    return "\n".join(lines)
+
+
+def reminder_card(guild, channel, rows, hours):
+    """Süresi dolan başvuruları kayıt ekibine tek kartta listele."""
+    lines = [
+        (
+            f"**[#{row.id}](https://discord.com/channels/{guild.id}/{channel}/{row.message})**"
+            if row.message
+            else f"**#{row.id}**"
+        )
+        + f"   <@{row.user}>   ·   <t:{row.created}:R>"
+        for row in rows[:10]
+    ]
+    if len(rows) > 10:
+        lines.append(f"ve {len(rows) - 10} başvuru daha")
+    return panel(
+        guild,
+        f"⏰  {len(rows)} başvuru {hours} saattir yanıt bekliyor",
+        "\n".join(lines) + "\n\nTümünü **/kayıtlar** ile aç.",
+        ORANGE,
+    )
 
 
 def queue_card(guild, request, archive):

@@ -4,6 +4,7 @@ import discord
 
 from core.errors import error
 from core.permissions import access
+from core.screens import personal
 from core.ui import confirm
 from database.store import Denied
 from services import welcome_center as wc
@@ -182,7 +183,7 @@ class Center(discord.ui.View):
         if not await confirm(i, text + "\n\nYazma izinleri ve diğer rollerin erişimi korunur."):
             return
         g = access(i, True)[0]
-        await i.followup.send(await wc.set_visibility(i.client, g), ephemeral=True)
+        await personal(i, await wc.set_visibility(i.client, g), mode="followup", seconds=0)
 
     @discord.ui.button(label="Tanıtım kanalı kur", row=3)
     async def create_intro(self, i, b):

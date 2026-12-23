@@ -44,6 +44,7 @@ from services.registration_cards import (
     details_card,
     history_card,
     panel,
+    progress,
     queue_card,
     result_card,
 )
@@ -477,21 +478,85 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
         component=discord.ui.TextInput(required=False, max_length=10, placeholder="GG.AA.YYYY"),
     )
 
+    def __init__(self, *, answers=None, source=None, color=None, timeout=600):
+        """Yanıtlarla doldurulmuş form, geldiği ekranı (source) yeniler, yeni mesaj açmaz."""
+        super().__init__(timeout=timeout)
+        self.source, self.color = source, color
+        if answers:
+            self.fill(answers)
+
+    def fill(self, answers):
+        """Önceki yanıtları forma yaz."""
+        self.alias.component.default = answers["alias"]
+        self.age.component.default = str(answers["age"] or "")
+        self.birthday.component.default = answers["birthday"] or ""
+        for opt in self.games.component.options:
+            opt.default = opt.value in answers["games"].split(", ")
+        for opt in self.gender.component.options:
+            opt.default = opt.value == answers["gender"]
+
+    def answers(self):
+        """Gönderilen yanıtları doğrulamadan oku."""
+        return {
+            "alias": self.alias.component.value,
+            "age": self.age.component.value.strip(),
+            "gender": self.gender.component.values[0],
+            "games": ", ".join(self.games.component.values),
+            "birthday": self.birthday.component.value.strip(),
+        }
+
     async def on_submit(self, interaction):
-        alias, age = validate_profile(
-            self.alias.component.value,
-            self.age.component.value.strip(),
-            self.birthday.component.value.strip(),
-        )
-        view = ApplicationPreview(
-            interaction,
-            alias,
-            age,
-            self.gender.component.values[0],
-            ", ".join(self.games.component.values),
-            self.birthday.component.value.strip(),
-        )
-        await interaction.response.send_message(embed=view.card(), view=view, ephemeral=True)
+        answers = self.answers()
+        try:
+            answers["alias"], answers["age"] = validate_profile(
+                answers["alias"], answers["age"], answers["birthday"]
+            )
+        except Denied as exc:
+            view = RetryForm(
+                interaction,
+                lambda i, source: ApplicationForm(answers=answers, source=source, color=self.color),
+            )
+            card = retry_card(interaction.guild, exc)
+        else:
+            view = ApplicationPreview(interaction, **answers)
+            view.color = self.color
+            card = view.card()
+        if self.source:
+            await interaction.response.edit_message(embed=card, view=view)
+            # Eski ekranın süresi dolunca yeni ekranın üzerine yazmasın.
+            self.source.stop()
+        else:
+            await interaction.response.send_message(embed=card, view=view, ephemeral=True)
+
+
+def retry_card(guild, problem):
+    return panel(
+        guild,
+        "✏️  Bir bilgiyi düzeltmen gerekiyor",
+        f"{problem}\n\nYazdıkların duruyor. **Düzelt** ile formu dolu olarak aç.",
+        ORANGE,
+    )
+
+
+class RetryForm(View):
+    """Hatalı formu üyenin yazdıklarıyla yeniden açar."""
+
+    def __init__(self, i, build):
+        super().__init__(timeout=840)
+        self.origin, self.build = i, build
+
+    async def interaction_check(self, i):
+        return i.user.id == self.origin.user.id
+
+    async def on_timeout(self):
+        with suppress(discord.HTTPException):
+            await self.origin.edit_original_response(
+                content="Formun süresi doldu. **/kayıt** ile yeniden aç.", embed=None, view=None
+            )
+
+    @discord.ui.button(label="Düzelt", emoji="✏️", style=discord.ButtonStyle.primary)
+    async def fix(self, i, button):
+        await i.response.send_modal(self.build(i, self))
 
 
 class ApplicationPreview(View):
@@ -556,6 +621,12 @@ class ApplicationPreview(View):
     )
     async def next_step(self, i, button):
         await i.response.send_modal(ColorForm(self))
+
+    @discord.ui.button(label="Bilgileri düzelt", emoji="✏️")
+    async def edit(self, i, button):
+        await i.response.send_modal(
+            ApplicationForm(answers=self.data, source=self, color=self.color)
+        )
 
     @discord.ui.button(label="Vazgeç")
     async def cancel(self, i, button):
@@ -625,7 +696,7 @@ class Entry(View):
         """Yeni başvuru formunu aç."""
         cog = module(interaction)
         cog.check_new(interaction, interaction.user)
-        await interaction.response.send_modal(ApplicationForm(timeout=600))
+        await interaction.response.send_modal(ApplicationForm())
 
     @discord.ui.button(label="Durumum", emoji="📬", custom_id="registration:status")
     async def status(self, interaction, button):
@@ -676,14 +747,18 @@ class Correction(Withdraw):
     @discord.ui.button(label="Bilgilerimi düzelt", emoji="✏️", style=discord.ButtonStyle.primary)
     async def correct(self, i, button):
         """Mevcut yanıtlarla doldurulmuş formu aç."""
+        await i.response.send_modal(self.form(i))
+
+    def form(self, i, answers=None, source=None):
+        """Güncel başvuruyu doğrula, formu kayıtlı veya son yazılan yanıtlarla doldur."""
         row = self.cog.requests.open(i.guild_id, self.number)
         if row.user != i.user.id:
             raise Denied("Bu başvuru sana ait değil.")
         self.snapshot = row
-        form = EditApplication(self)
+        form = EditApplication(self, answers=answers, source=source)
         form.title = "Başvurunu düzelt"
         form.games.text = "Oynadığın oyunlar"
-        await i.response.send_modal(form)
+        return form
 
     async def save(self, i, previous, **changes):
         if i.guild_id != previous.guild or i.user.id != previous.user:
@@ -803,33 +878,120 @@ class StaffText(Form):
 
 
 class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
-    def __init__(self, view):
-        super().__init__(timeout=300)
+    def __init__(self, view, *, answers=None, source=None):
         self.review = view
         self.snapshot = row = view.snapshot
-        self.alias.component.default = row.alias
-        self.age.component.default = str(row.age or "")
-        self.birthday.component.default = row.birthday or ""
+        super().__init__(
+            answers=answers
+            or {key: getattr(row, key) for key in ("alias", "age", "gender", "games", "birthday")},
+            source=source,
+        )
         self.games.text = "Üyenin oynadığı oyunlar"
-        for opt in self.games.component.options:
-            opt.default = opt.value in row.games.split(", ")
-        for opt in self.gender.component.options:
-            opt.default = opt.value == row.gender
 
     async def on_submit(self, i):
-        birthday = self.birthday.component.value.strip()
-        alias, age = validate_profile(
-            self.alias.component.value, self.age.component.value.strip(), birthday
+        answers = self.answers()
+        try:
+            answers["alias"], answers["age"] = validate_profile(
+                answers["alias"], answers["age"], answers["birthday"]
+            )
+        except Denied as exc:
+            if not isinstance(self.review, Correction):
+                raise
+            view = RetryForm(i, lambda i, source: self.review.form(i, answers, source))
+            await i.response.edit_message(embed=retry_card(i.guild, exc), view=view)
+        else:
+            await self.review.save(i, self.snapshot, **answers)
+        if self.source:
+            self.source.stop()
+
+
+class PartyForm(Form, title="Ekip bul"):
+    game = discord.ui.Label(
+        text="Oyun", component=discord.ui.TextInput(max_length=60, placeholder="Örn. Valorant")
+    )
+    size = discord.ui.Label(
+        text="Kaç kişi? · Sen dahil",
+        component=discord.ui.TextInput(max_length=2, default="5"),
+    )
+    mode = discord.ui.Label(
+        text="Mod veya rütbe", component=discord.ui.TextInput(max_length=60, default="Serbest")
+    )
+
+    async def on_submit(self, i):
+        if not policy_allows(i, "oyuncuara"):
+            raise Denied("Bu kanalda ekip ilanı açamazsın.")
+        size = self.size.component.value.strip()
+        if not size.isdecimal() or not 2 <= int(size) <= 25:
+            raise Denied("Kişi sayısını 2 ile 25 arasında yaz.")
+        await i.client.get_cog("Lobbies").publish(
+            i, self.game.component.value.strip(), int(size), self.mode.component.value.strip()
         )
-        await self.review.save(
-            i,
-            self.snapshot,
-            alias=alias,
-            age=age,
-            birthday=birthday,
-            gender=self.gender.component.values[0],
-            games=", ".join(self.games.component.values),
-        )
+
+
+def game_roles(i):
+    """Üyenin panelden alabileceği oyun ve topluluk rolleri."""
+    store = i.client.store
+    if store.get(i.guild_id, "module:roles", "1") != "1" or not policy_allows(i, "rol"):
+        return []
+    rows = store.db.execute(
+        "SELECT key FROM preferences WHERE guild=? AND key LIKE 'role:%' AND value='1'",
+        (i.guild_id,),
+    )
+    roles = [i.guild.get_role(int(key.split(":")[1])) for (key,) in rows]
+    return sorted(filter(None, roles), key=lambda role: role.name.casefold())
+
+
+class RolePicker(View):
+    def __init__(self, member, roles):
+        super().__init__(timeout=MENU)
+        self.pick.options = [
+            discord.SelectOption(
+                label=role.name[:100],
+                value=str(role.id),
+                emoji="✅" if member.get_role(role.id) else "🎮",
+                description="Sende var. Seçersen bırakırsın." if member.get_role(role.id) else None,
+            )
+            for role in roles[:25]
+        ]
+
+    @discord.ui.select(placeholder="Oyun veya topluluk rolü seç")
+    async def pick(self, i, select):
+        role = next((r for r in game_roles(i) if str(r.id) == select.values[0]), None)
+        if not role:
+            raise Denied("Bu rol artık seçilemiyor. /kayıt ile yenile.")
+        cog = i.client.get_cog("Community")
+        await cog.toggle.callback(cog, i, role)
+
+
+class QuickStart(View):
+    """Onaylı üyenin ilk adımları. Kullanamayacağı düğmeler gösterilmez."""
+
+    def __init__(self, i):
+        super().__init__(timeout=MENU)
+        if not policy_allows(i, "renk"):
+            self.remove_item(self.color)
+        if not game_roles(i):
+            self.remove_item(self.roles)
+        if not policy_allows(i, "oyuncuara"):
+            self.remove_item(self.party)
+
+    @discord.ui.button(label="Renk seç", emoji="🎨", style=discord.ButtonStyle.primary)
+    async def color(self, i, button):
+        await show_palette(i)
+
+    @discord.ui.button(label="Oyun rolü al", emoji="🎭")
+    async def roles(self, i, button):
+        roles = game_roles(i)
+        if not roles:
+            raise Denied("Şu anda seçilebilecek oyun rolü yok.")
+        text = "🎭 Almak veya bırakmak istediğin rolü seç."
+        if len(roles) > 25:
+            text += " Listede olmayanlar için **/rol** kullan."
+        await personal(i, text, view=RolePicker(i.user, roles), seconds=MENU)
+
+    @discord.ui.button(label="Ekip bul", emoji="🎮")
+    async def party(self, i, button):
+        await i.response.send_modal(screen_modal(self, PartyForm()))
 
 
 class Decision(View):
@@ -1221,10 +1383,18 @@ class Registration(commands.Cog):
             embed=panel(
                 guild,
                 f"📬  Başvurun alındı   /   #{row.id}",
-                "Kayıt ekibi başvurunu inceleyecek. **Durumum** ile sonucu takip edebilirsin.",
+                f"{self.progress(row)}\n\n**Durumum** ile sonucu takip edebilirsin.",
                 GREEN,
             ),
             view=None,
+        )
+
+    def progress(self, row):
+        """Bekleyen başvurunun üyeye gösterilecek durumu."""
+        return progress(
+            self.requests.position(row),
+            self.requests.typical(row.guild),
+            self.requests.archive(row).claimed_by,
         )
 
     async def status(self, interaction):
@@ -1237,7 +1407,7 @@ class Registration(commands.Cog):
             embed = panel(
                 guild,
                 f"🕓  İncelemede   /   #{row.id}",
-                f"Gönderildi  ·  <t:{row.created}:R>\nBaşvurun sırada. Yeniden doldurman gerekmiyor.",
+                f"Gönderildi  ·  <t:{row.created}:R>\n{self.progress(row)}\n\nYeniden doldurman gerekmiyor.",
                 ORANGE,
             )
             view = Withdraw(row.id)
@@ -1254,10 +1424,12 @@ class Registration(commands.Cog):
             embed = panel(
                 guild,
                 "✅  Üyeliğin aktif",
-                f"{member.mention} rolün hazır.\n\n🎨 **/renk** ile isim rengini seç veya sıfırla.\n🎮 **/oyuncuara** ile ekip kur.\n❓ **/yardım** ile komutları keşfet.",
+                f"{member.mention} rolün hazır. Aşağıdaki düğmelerle başla.\n\n❓ **/yardım** ile komutları keşfet.",
                 GREEN,
             )
-            return await interaction.response.send_message(embed=embed, ephemeral=True)
+            return await personal(
+                interaction, embed=embed, view=QuickStart(interaction), seconds=MENU
+            )
         elif row and row.state == "rejected":
             embed = panel(
                 guild,
