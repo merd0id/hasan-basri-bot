@@ -11,6 +11,7 @@ import discord
 
 from core.audit import audit_event
 from core.errors import error
+from core.log_layout import deleted_texts
 from core.permissions import owner_channel, policy_allows
 from core.presentation import heading
 from core.screens import ERROR, SUCCESS, personal
@@ -560,7 +561,7 @@ class Cleanup:
                 await self.show(title, buttons=False)
                 from core.log_cache import history, permitted
 
-                lines = []
+                items = []
                 media = []
                 remaining = 8 * 1024 * 1024
                 bot, guild, cid = self.origin.client, self.origin.guild, self.origin.channel.id
@@ -573,7 +574,7 @@ class Cleanup:
                         rows = history(bot, guild, cid, mid)
                         if rows:
                             uid, body, *_ = rows[0]
-                            lines.append(f"{mid} • {uid}\n{body}")
+                            items.append((mid, uid, body))
                             db = bot.store.db
                             if len(media) < 9:
                                 for aid, ext, raw in db.execute(
@@ -588,14 +589,23 @@ class Cleanup:
                             "DELETE FROM log_media WHERE guild=? AND source=? AND original=?",
                             ((guild.id, cid, mid) for mid in self.deleted_ids),
                         )
+                body, full = deleted_texts(guild, items)
+                authors = {uid for _, uid, _ in items}
+                missing = self.deleted - len(items)
+                fields = [("Silinen metin", body)] if items else []
+                if missing:
+                    fields.append(("Metni alınamayan", f"{missing} mesaj"))
+                # Eksik metin varken tek yazar varsaymak yanlış kişiyi gösterebilir.
+                writer = f" · Yazar <@{authors.pop()}>" if len(authors) == 1 and not missing else ""
                 await audit_event(
                     self.origin.client,
                     self.origin.guild,
-                    f"{self.origin.channel.mention} · {self.label} · {self.deleted} mesaj silindi.",
+                    f"{self.origin.channel.mention} · {self.label} · {self.deleted} mesaj silindi{writer}",
                     "message",
                     actor_id=self.origin.user.id,
                     source_id=cid,
-                    bulk_text="\n\n".join(lines),
+                    bulk_text=full,
+                    fields=fields,
                     media=media,
                     title=title,
                 )

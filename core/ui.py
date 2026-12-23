@@ -8,7 +8,7 @@ import aiohttp
 import discord
 
 from core.presentation import command_card
-from core.screens import CONFIRMED, ERROR, SUCCESS, personal
+from core.screens import CONFIRMED, COUNTDOWN, ERROR, SUCCESS, personal
 from core.theme import ORANGE
 
 
@@ -49,12 +49,12 @@ def remaining(seconds, precise=True):
     return f"{hours} saat {minutes:02} dakika {sec:02} saniye"
 
 
-# Bekleme kartını gönderir ve bir dakika boyunca her saniye yenileyen görevi başlatır. COUNTDOWNS,
+# Bekleme kartını gönderir ve 14 dakika boyunca her saniye yenileyen görevi başlatır. COUNTDOWNS,
 # görev sürerken bellekten silinmesini önler.
 # Çağıran: cogs.arcade.Arcade.daily, cogs.arcade.Arcade.work.
 # Kullandığı: core.screens.personal.
 async def countdown(interaction, title, body, until, command):
-    """Açık kaldığı bir dakika boyunca kalan süreyi canlı göster."""
+    """Kart açık kaldığı sürece kalan süreyi canlı göster."""
 
     # Kalan süreyi o anki saate göre yeniden hesaplayıp kartı üretir.
     # Çağıran: countdown, countdown.tick.
@@ -68,22 +68,29 @@ async def countdown(interaction, title, body, until, command):
             f"{body}\n{text}\n\n<t:{until}:f> itibarıyla **/{command}** yazabilirsin.",
         )
 
-    view = discord.ui.View(timeout=ERROR)
-    await personal(interaction, embed=card(), view=view, seconds=ERROR)
+    view = discord.ui.View(timeout=COUNTDOWN)
+    await personal(interaction, embed=card(), view=view, seconds=COUNTDOWN)
 
-    # Ekran kapanana veya süre dolana kadar kartı düzenler. Mesaj silinmişse sessizce biter.
+    # Ekran kapanana veya süre dolana kadar kartı düzenler. Mesaj silinmişse sessizce biter, geçici
+    # hatada sonraki saniye yeniden dener.
     # Çağıran: countdown.
     # Kullandığı: countdown.card.
     async def tick():
+        failures = 0
         while not view.is_finished():
-            await asyncio.sleep(1)
+            # Tam saniyeye hizala. Sabit bir saniye beklemek isteğin süresi kadar geri kalır.
+            await asyncio.sleep((until - time.time()) % 1 or 1)
             if view.is_finished():
                 return
             try:
                 await interaction.edit_original_response(embed=card())
+                failures = 0
             except discord.NotFound:
                 return
-            except (discord.HTTPException, aiohttp.ClientError, OSError):
+            except (discord.HTTPException, aiohttp.ClientError, OSError) as exc:
+                failures += 1
+                if failures < 5 and getattr(exc, "status", 500) >= 500:
+                    continue
                 # Kesin tarih kartta yazılı. Sayaç dursa da bilgi eksilmez.
                 logging.getLogger(__name__).warning("Geri sayım yenilenemedi.", exc_info=True)
                 return

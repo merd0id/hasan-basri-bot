@@ -18,6 +18,7 @@ from cogs.rooms import RoomControls, befriend, forget, owned, reconcile, restore
 from cogs.safety import extra_filter
 from core import log_cache
 from core.audit import audit_event
+from core.log_layout import deleted_texts
 from core.permissions import staff_level
 from core.theme import ACCENT, GRAY, ORANGE, PURPLE, RED
 from core.ui import reply
@@ -432,7 +433,7 @@ class Guard(commands.Cog):
             ):
                 return
             known = {m.id: m for m in getattr(payload, "cached_messages", ())}
-            lines = []
+            items = []
             from types import SimpleNamespace
 
             for mid in sorted(payload.message_ids):
@@ -440,17 +441,19 @@ class Guard(commands.Cog):
                     self.bot, guild, SimpleNamespace(channel_id=payload.channel_id, message_id=mid)
                 )
                 if m and (rows := excerpts(self.bot, guild, m)):
-                    lines.append(f"{mid} • {message_author(m) or '—'}\n{rows[0][1]}")
+                    items.append((mid, message_author(m) or 0, rows[0][1]))
+            body, full = deleted_texts(guild, items)
             await audit_event(
                 self.bot,
                 guild,
                 "",
                 "message",
-                bulk_text="\n\n".join(lines),
+                bulk_text=full,
                 title="Toplu silme",
                 source_id=payload.channel_id,
                 color=ORANGE,
                 fields=(
+                    *((("Silinen metin", body),) if body else ()),
                     ("Kanal", f"<#{payload.channel_id}>"),
                     ("Silinen mesaj", len(payload.message_ids)),
                     (

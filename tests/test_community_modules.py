@@ -361,5 +361,11 @@ def test_countdown_ticks(monkeypatch):
         closed.response.send_message.await_args.kwargs["view"].stop()
         await asyncio.gather(*ui.COUNTDOWNS)
         closed.edit_original_response.assert_not_awaited()
+        # Geçici bağlantı hatası sayacı durdurmamalı.
+        flaky = interaction()
+        flaky.edit_original_response.side_effect = [OSError(), None, None]
+        await ui.countdown(flaky, "Bekle", "Ödül", int(clock[0]) + 3, "günlük")
+        await asyncio.gather(*ui.COUNTDOWNS)
+        assert flaky.edit_original_response.await_count == 3
 
     asyncio.run(run())

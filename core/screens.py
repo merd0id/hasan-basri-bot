@@ -11,6 +11,8 @@ from database.store import Denied
 SUCCESS = 30
 ERROR = 60
 INFO = 120
+# Etkileşim belirteci 15 dakika geçerlidir. Sayaç dolmadan kartı silebilmek için pay bırak.
+COUNTDOWN = 840
 MENU = 300
 SETTINGS = 600
 
