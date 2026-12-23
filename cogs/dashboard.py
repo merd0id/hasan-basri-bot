@@ -1126,6 +1126,9 @@ class Dashboard(commands.Cog):
                             "service",
                             "backup",
                             "success",
+                            "network",
+                            "failed",
+                            "reboot",
                         )
                     }
                 except (OSError, TimeoutError, ValueError):

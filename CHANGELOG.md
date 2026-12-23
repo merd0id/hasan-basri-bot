@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 12.11.0
+
+VPS izleyicisi artık ağı da takip ediyor. **Yeni ölçümler için VPS’te `install-monitor.sh` dosyasını bir kez yeniden çalıştır.**
+
+- **Bağlantı kontrolleri** · İzleyici DNS’i ve Discord API’yi 60 saniyede bir dener. `HB_PROBE_URLS` ile sitenin ve panelin adresini de ekleyebilirsin. Üç ardışık hatada bildirim, düzelince kesinti süresi gelir. DNS çalışmıyorsa tek uyarı gönderilir.
+- **Sertifika uyarısı** · Eklediğin sitelerin sertifikasına 10 ve 3 günden az kalınca haber verir.
+- **Ağ geçmişi** · Panelin Sunucu sayfasında son 24 saatin Discord API süresi, gelen ve giden trafiği görünür. TCP yeniden gönderim oranı %10 ve %25 eşiklerinde uyarır.
+- **Sistem olayları** · Başarısız olan diğer systemd servisleri ve belleğin yetmediği için kapatılan süreçler bildirilir. Panel, VPS çalışma süresini ve yeniden başlatma gerekip gerekmediğini gösterir.
+- **Dıştan site kontrolü** · GitHub’daki erişim işi, `HB_UPTIME_URL` tanımlıysa SSH portundan sonra siteyi de dener. Bildirim hangisinin çalışmadığını yazar.
+- **Doğru trafik** · Docker ve köprü arayüzleri artık trafiğe ikinci kez eklenmez.
+
 ## 12.10.0
 
 Kayıt akışı kolaylaştı, `/yardım` yapmak istediğin işi soruyor, panel oturumu habersiz kapanmaz, hata mesajları sadeleşti, komutlarda elle numara yazma azaldı.

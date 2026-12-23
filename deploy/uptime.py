@@ -8,16 +8,25 @@ import aiohttp
 from services.webhooks import Event, Target, WebhookManager
 
 
-async def main():
-    ok = os.environ["STATE"] == "success"
-    target = Target(os.environ["HB_DEVELOPMENT_WEBHOOK"], "Hasan Basri • İzleme", enabled=True)
-    event = Event(
-        "VPS yeniden erişilebilir" if ok else "VPS bağlantısı kurulamadı",
-        "GitHub üzerinden SSH portuna bağlantı sağlandı."
-        if ok
-        else "Üç bağlantı denemesi başarısız. VPS ve ağ erişimini kontrol et.",
-        0x26BD96 if ok else 0xDF5757,
+def message(state: str, reason: str) -> Event:
+    if state == "success":
+        return Event("VPS yeniden erişilebilir", "GitHub üzerinden kontroller başarılı.", 0x26BD96)
+    if reason == "site":
+        return Event(
+            "Site yanıt vermiyor",
+            "VPS’e bağlanılıyor ama site üç denemede açılmadı. Caddy, DNS ve sertifikayı kontrol et.",
+            0xDF5757,
+        )
+    return Event(
+        "VPS bağlantısı kurulamadı",
+        "Üç bağlantı denemesi başarısız. VPS ve ağ erişimini kontrol et.",
+        0xDF5757,
     )
+
+
+async def main():
+    target = Target(os.environ["HB_DEVELOPMENT_WEBHOOK"], "Hasan Basri • İzleme", enabled=True)
+    event = message(os.environ["STATE"], os.getenv("REASON", ""))
     async with aiohttp.ClientSession() as session:
         if (
             await WebhookManager(session, {"development": target}).send("development", event)

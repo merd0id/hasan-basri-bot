@@ -13,27 +13,35 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: TCP erişimi
+      - name: TCP ve site erişimi
         id: probe
         env:
           HOST: ${{ secrets.HB_UPTIME_HOST }}
+          SITE: ${{ vars.HB_UPTIME_URL }}
         run: |
           python3 - <<'PY'
-          import os, socket, time
-          for attempt in range(3):
-              try:
-                  with socket.create_connection((os.environ["HOST"],22),timeout=6):
-                      state="success"
-                      break
-              except OSError:
-                  state="failure"
-                  if attempt<2: time.sleep(10)
+          import os, socket, time, urllib.request
+          def ssh():
+              socket.create_connection((os.environ["HOST"],22),timeout=6).close()
+          def site():
+              urllib.request.urlopen(os.environ["SITE"],timeout=10).close()
+          def reachable(check):
+              for attempt in range(3):
+                  try:
+                      check()
+                      return True
+                  except (OSError, ValueError):
+                      if attempt<2: time.sleep(10)
+              return False
+          # Site adresi isteğe bağlıdır. SSH kapalıysa siteyi ayrıca deneme.
+          reason="ssh" if not reachable(ssh) else "site" if os.environ["SITE"] and not reachable(site) else ""
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
-              print("state="+state,file=f)
+              print("state="+("failure" if reason else "success"),file=f)
+              print("reason="+reason,file=f)
           PY
       - name: VPS ulaşılamıyor
         if: steps.probe.outputs.state == 'failure'
-        run: echo "TCP bağlantısı kurulamadı"
+        run: echo "SSH portuna veya siteye ulaşılamadı"
       - id: change
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,6 +69,7 @@ jobs:
         env:
           HB_DEVELOPMENT_WEBHOOK: ${{ secrets.HB_DEVELOPMENT_WEBHOOK }}
           STATE: ${{ steps.probe.outputs.state }}
+          REASON: ${{ steps.probe.outputs.reason }}
         run: uv run --locked --no-dev python -m deploy.uptime
       - if: steps.probe.outputs.state == 'failure'
         run: exit 1

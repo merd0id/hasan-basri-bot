@@ -89,6 +89,8 @@ Her sunucu için `preferences` tablosundaki `bot_availability` kaydı 30 saniyed
 
 Kurucu olarak /webpanel ile giriş yapıp Sunucu sekmesini aç. Ölçümler sekme görünürken 15 saniyede bir yenilenir. Disk yüzdesi ayrılmış alanı dışarıda bırakır. Yedekler ayrı bir diskteyse boyutları veri diskinin kullanımına dahil olmayabilir. Boş alan 6 GiB altına düşerse yeni yayın durur. Yedek için ayrıca veritabanı boyutuna ek olarak 5 GiB boşluk bırak.
 
+Bağlantı kontrolleri, ağ geçmişi ve servis bilgisi [VPS izleyicisinden](entegrasyonlar.md#ağ-kontrolleri) gelir. İzleyici kurulu değilse veya eski sürümdeyse bu alanlar boş kalır.
+
 Temizliği önizle ile eski yayın paketlerinin tahmini boyutunu gör. Onay 60 saniye geçerli. SSH üzerinden sudo kullanmadan önce hb-temizle, ardından hb-temizle --uygula çalıştır. Yalnızca hb-stage altındaki doğrulanmış paketler temizlenir. Çalışan sürüm, en yeni üç paket ve son bir saatte değişenler korunur. Veritabanı, yedekler ve canlı kurulum bu işlemin dışındadır.
 
 Gateway gecikmesi bağlantıyı gösterir. Komut medyanı ve P95 bot açıldıktan sonra tamamlanan son 100 başarılı komutu kapsar. P95, ölçümlerin en az yüzde 95’inin tamamlandığı süreyi gösterir. Veri yoksa çizgi görünür.
