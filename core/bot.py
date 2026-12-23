@@ -163,7 +163,12 @@ class Bot(commands.Bot):
         if os.getenv("RUNTIME_DIRECTORY") == "/run/hb-ready":
             try:
                 values = sorted(self.timings)
-                perf = {"time": int(time.time()), "n": len(values)}
+                perf = {
+                    "time": int(time.time()),
+                    "n": len(values),
+                    # is_ready kopmada değişmez. Bağlantı kaydı Gateway durumunu izler.
+                    "online": bool(self.availability.connected),
+                }
                 if values:
                     perf.update(
                         median=round(statistics.median(values)),

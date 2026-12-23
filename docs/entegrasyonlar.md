@@ -36,7 +36,49 @@ sudo systemctl restart hb-monitor
 
 Örnekler 30 saniyede bir alınır. CPU ve RAM uyarıları %80 ve %95, disk uyarıları %80 ve %90 seviyesinde başlar. Üç ardışık ölçüm, beş puanlık geri dönüş farkı ve yinelenen uyarılar için 15 dakika bekleme uygulanır. Kritik seviyeye geçiş bekleme süresinden muaftır. CPU kısa ölçüm aralığındaki ortalamadır. Disk örnekleri /var/lib ve ayrı bir dosya sistemindeyse /var/backups içindir. Botun 6 GiB uyarısı korunur.
 
-İzleyici bot çalışmasa bile systemd durumunu, yeniden başlamaları, VPS açılışını ve yerel yedek sonucunu takip eder. İki ölçüm arasında tamamlanmış çok kısa kesintiler kaçabilir. Sonuçlar 200 olay ve 24 saat ile sınırlıdır. 26 saat başarılı yedek gözlenmezse uyarı üretilir. Ağ kesintisinde kesin tek teslim garantisi yoktur. Makine tamamen durursa bildirim için başka bir makineden erişilebilirlik kontrolü gerekir. Harici izleme hizmeti bu kurulumun parçası değildir.
+İzleyici bot çalışmasa bile systemd durumunu, yeniden başlamaları, VPS açılışını ve yerel yedek sonucunu takip eder. İki ölçüm arasında tamamlanmış çok kısa kesintiler kaçabilir. Sonuçlar 200 olay ve 24 saat ile sınırlıdır. 26 saat başarılı yedek gözlenmezse uyarı üretilir. Ağ kesintisinde kesin tek teslim garantisi yoktur. Makine tamamen durursa bildirim için başka bir makineden erişilebilirlik kontrolü gerekir. Bunun için aşağıdaki Telegram bildirimlerini açabilirsin.
+
+### Telegram bildirimleri
+
+İzleyici [healthchecks.io](https://healthchecks.io/) hizmetine 30 saniyede bir sinyal gönderebilir. Sinyal kesilince uyarıyı healthchecks.io Telegram'a iletir. VPS tamamen kapansa veya Discord çalışmasa da haber gelir.
+
+1. healthchecks.io üzerinde aşağıdaki kontrolleri **Simple** zamanlamayla oluştur. İstemediğin kontrolü atla.
+
+| Ayar | Sinyal ne zaman gider? | Period | Grace |
+| --- | --- | --- | --- |
+| `HB_PING_VPS` | İzleyici çalışıyor ve internete çıkabiliyorsa | 1 dakika | 1 dakika |
+| `HB_PING_BOT` | Bot servisi çalışıyor ve Discord'a bağlıysa | 1 dakika | 1 dakika |
+| `HB_PING_BACKUP` | Yerel yedek bittiğinde. Başarısız sonuç hemen bildirilir | 1 gün | 2 saat |
+| `HB_PING_SITE` | `HB_PROBE_URLS` içindeki **ilk** adres yanıt veriyorsa | 1 dakika | 1 dakika |
+
+2. **Integrations** sayfasında Telegram'ı ekle. Açılan yönergeyle `@HealthchecksBot` hesabını kendi sohbetine veya grubuna bağla. Entegrasyonun dört kontrolde de açık olduğunu kontrol et.
+3. VPS'te `sudoedit /etc/hasan-basri-bot/monitor.env` ile kontrollerin `https://hc-ping.com/` ile başlayan UUID adreslerini ekle. Mevcut satırları koru. `HB_PROBE_URLS` zaten varsa ikinci kez yazma, yalnızca sitenin ilk sırada olduğunu kontrol et.
+
+```ini
+HB_PROBE_URLS="https://hasanbasribot.merd0id.com/ https://hasanbasribot.merd0id.com/panel"
+HB_PING_VPS=https://hc-ping.com/UUID
+HB_PING_BOT=https://hc-ping.com/UUID
+HB_PING_BACKUP=https://hc-ping.com/UUID
+HB_PING_SITE=https://hc-ping.com/UUID
+```
+
+4. Bot bu sürüme geçtikten sonra izleyiciyi de taşı. Kurucu servisi yeniden başlatır.
+
+```bash
+sudo bash /opt/hasan-basri-bot/current/deploy/install-monitor.sh
+sudo journalctl -u hb-monitor -n 20 --no-pager
+```
+
+Günlükte `Healthchecks açık • vps, bot, backup, site` satırını ara. Bir iki dakika içinde VPS, bot ve site kontrolleri yeşile döner. Yedek kontrolü ilk yedekten sonra başlar. Beklememek için `sudo systemctl start hasan-basri-backup.service` çalıştır.
+
+Uyarıyı denemek için `sudo systemctl stop hb-monitor` ile izleyiciyi durdur. Yaklaşık iki dakika sonra Telegram'a VPS, bot ve site uyarıları gelmelidir. Ardından `sudo systemctl start hb-monitor` ile yeniden başlat.
+
+- Period ve Grace en az 1 dakika olabilir. Bu yüzden VPS uyarısı yaklaşık 2 dakikada gelir. Bot ve sitede kesintinin fark edilmesi süreyi 2–4 dakikaya çıkarabilir.
+- Yeni sürüm yayınlanırken veya VPS yeniden başlarken kesinti iki dakikayı aşarsa uyarı gelir. Rahatsız ederse ilgili kontrolün Grace değerini 3–5 dakikaya çıkar.
+- VPS kapanırsa bot ve site sinyalleri de kesilir. Üç uyarının birlikte gelmesi beklenen davranıştır.
+- Site VPS üzerinden denenir. DNS, Caddy, sertifika ve HTTP hataları yakalanır. Yalnızca dışarıdan gelen bağlantıları etkileyen bir engel için aşağıdaki dış erişim işini de açık tut.
+- Sinyal adresini bilen herkes sahte sinyal gönderebilir. Adresleri Git'e veya sohbete kopyalama. İzleyici yalnızca sinyal gönderir, sunucu veya üye verisi eklemez.
+- CPU, RAM, disk uyarıları ve günlük özet Discord'da kalır.
 
 ## 2. Özel kanallar ve sırlar
 

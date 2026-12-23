@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 12.15.0
+
+- **Telegram'dan kesinti uyarısı** · VPS izleyicisi healthchecks.io'ya sinyal gönderebilir. Sinyal kesilince uyarı Discord'dan bağımsız olarak Telegram'a gelir. Varsayılan olarak kapalıdır.
+- **Dört ayrı kontrol** · VPS, bot, yedek ve site. Bot kontrolü servisin çalışmasının yanında Discord bağlantısını da arar. Site kontrolü `HB_PROBE_URLS` içindeki ilk adresi izler. Başarısız yedek beklemeden bildirilir.
+- **Kurulum** · Adımlar [entegrasyon rehberinde](docs/entegrasyonlar.md#telegram-bildirimleri). İzleyiciyi yeni sürüme taşımak için `install-monitor.sh` yeniden çalıştırılmalıdır.
+
 ## 12.14.0
 
 - **Şimdi ilgilen** · Genel bakışın başında bekleyen başvurular, yanıtsız talepler, gönderilemeyen loglar ve eksik ayarlar listelenir. Satıra basınca ilgili sayfa açılır.
