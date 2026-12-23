@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.20.0
+
+- **Başganlı cevaplar** · Küfür, sataşma ve tehdide laf sokan yeni hazır cevaplar eklendi. Pompa pompa başgan.
+- **Kaçan küfürler** · Bot daha önce tanımadığı ağır küfürleri de anlar. Adı cümlenin ortasında geçse de cevap verir.
+
 ## 12.19.0
 
 - **Durum süreleri** · Ses kartı mikrofonun ve kulaklığın ne kadar kapalı, yayının ve kameranın ne kadar açık kaldığını yazar. Sunucu susturması ve sağırlaştırması da dahildir.

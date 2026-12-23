@@ -47,6 +47,9 @@ REPLIES = {
         "Ben botum, bahanem var. Seninki ne {isim}?",
         "Güzel denemeydi. On üzerinden dört, o da emeğe saygıdan.",
         "Lafı bırak {isim}, gel casinoda görüşelim.",
+        "Pompa pompa başgan, laf şişti ama uçmadı.",
+        "Bu muydu başgan? Ben de önemli bir şey diyeceksin sandım.",
+        "Güzel salladın başgan, rüzgârı buraya kadar geldi.",
     ],
     "küfür": [
         "Ağzını topla {isim}, burası mahalle.",
@@ -56,6 +59,17 @@ REPLIES = {
         "Bunu duymamış olayım. Bir daha dene, bu sefer kibar.",
         "Sakin ol şampiyon, klavyenin suçu ne?",
         "Güzel konuşana kapım açık. Sen biraz dolaş gel.",
+        "Pompa pompa başgan, hava bitince haber ver.",
+        "Bas bas başgan, pompa pompa başgan. Lastik hâlâ inik.",
+        "Anam yok başgan, beni Python doğurdu. Boşa pompa yaptın.",
+        "Yavaş başgan, klavye terledi. Laf yine yerinde sayıyor.",
+        "Botla kavga edip kaybeden ilk sen değilsin başgan, ama en gürültülüsü sensin.",
+        "Bu kadar pompa pompa başgan, çıkan ses yine fısss.",
+        "{isim} başgan, sinir sende, fiş prizde. Ben gayet rahatım.",
+        "Küfür tamam başgan, laf nerede? Onu evde mi unuttun?",
+        "Yazım hatasıyla küfür yemek de varmış başgan. Önce imla, sonra atar.",
+        "Pompala başgan pompala, belki bir gün laf da çıkar.",
+        "Bir bota bu kadar sinirlendin ya başgan, günün galibi belli oldu.",
     ],
     "tehdit": [
         "Kafam yok ki {isim}, profil fotoğrafım var. Onu mu patlatacaksın?",
@@ -66,6 +80,8 @@ REPLIES = {
         "Sıraya gir {isim}, senden önce üç kişi daha var.",
         "Ellerine yazık. Klavyeye bu kadar sert vurma.",
         "Tamam tamam, kaskımı takıp geliyorum.",
+        "Gel başgan gel, pompa pompa gel. Kapı açık, cesaret sende kalmış.",
+        "Klavyede ağır sıklet, sokakta yaya geçidi başgan.",
     ],
     "sus": [
         "Susarım da {isim}, sonra kiminle konuşacaksın?",
@@ -296,8 +312,14 @@ GRAVE = re.compile(
     r"\b(?:intihar\w*|kendimi (?:oldur|as|kes)\w*|olmek isti\w*|yasamak istemi\w*|canima kiy\w*"
     r"|vefat\w*|cenaze\w*|bas(?:iniz|in) sag ?ol\w*|allah rahmet)\b"
 )
+# Hedefi belli ağır küfürler. "sıktı" ve "sıkıyor" da aynı harflere indiği için o çekimler yoktur.
+CURSE = words(
+    r"sikem sikiyim sikeyim sikerim sikerler sikecem sikicem sikecegim "
+    r"got(?:un\w*|ten) "
+    r"anan\w*\s(?:\w+\s){0,2}(?:sik(?:t|e|i[my])|koy(?:im|ayim|dum|arim|cam))\w*"
+)
 SWEAR = words(
-    r"a+mk aq amq amina aminako\w* oc orospu\w* siktir\w* sikeyim sikerim sikik yarrak\w* gavat\w* "
+    r"a+mk aq amq amina aminako\w* oc orospu\w* siktir\w* sikik yarrak\w* gavat\w* "
     r"pezevenk\w* ibne\w* picsin pickurusu kahpe\w* kaltak\w* serefsiz\w* got\s?veren"
 )
 BAD = (
@@ -419,6 +441,7 @@ def classify(text):
     if not re.search(r"\w|\?", text):
         return "seslenme"
     for pattern, kind in (
+        (CURSE, "küfür"),
         (SWEAR, "küfür"),
         (THREAT, "tehdit"),
         (HUSH, "sus"),
@@ -632,7 +655,8 @@ class Banter:
             # Başka bir üye etiketlenmişse söz büyük olasılıkla ona söyleniyor.
             if message.raw_mentions or not NAME.search(text):
                 return None
-            direct = bool(CALL.search(text))
+            # Adının geçtiği ağır küfür cümlenin neresinde olursa olsun bota söylenmiş sayılır.
+            direct = bool(CALL.search(text) or CURSE.search(text))
         kind = classify(text)
         if not kind:
             return None
