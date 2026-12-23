@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
 
@@ -7,9 +8,10 @@ import discord
 import pytest
 
 from core.bot import create_bot
+from core.help_content import GUIDE
 from database.store import Denied, Store
 from services import banter as b
-from services import systems_panel
+from services import howto, systems_panel
 
 
 # Sohbet testlerinde rastgeleliği sabitler, beklenen cevap her çalıştırmada aynı kalır.
@@ -374,3 +376,86 @@ def test_builtin_replies():
         assert len(set(lines)) == len(lines) >= 3, kind
         assert all(len(line) <= b.MAX_CHARS and "@" not in line for line in lines)
         assert all("{" not in line.replace("{isim}", "") for line in lines)
+
+
+# "Nasıl yapılır" sorularının doğru komuta gittiğini, benzeyen sözlerin gitmediğini sınar.
+# Kullandığı: services.howto.find, services.banter.clean.
+@pytest.mark.parametrize(
+    ("text", "name"),
+    [
+        ("hasan basri birine ban nasıl atarım", "yasakla"),
+        ("birini nasıl banlarım", "yasakla"),
+        ("ban nasıl açılır", "yasakkaldır"),
+        ("mute nasıl atılır", "sustur"),
+        ("birinin susturmasını nasıl kaldırırım", "susturmakaldır"),
+        ("birini nasıl uyarırım", "uyar"),
+        ("uyarılarımı nereden görürüm", "uyarılarım"),
+        ("uyarı nasıl silinir", "uyarısil"),
+        ("birini sunucudan nasıl atarım", "at"),
+        ("birini sesten nasıl atarım", "sesyönet"),
+        ("mesajları toplu nasıl silerim", "temizle"),
+        ("özel oda nasıl açılır", "odapaneli"),
+        ("kanalı nasıl kilitlerim", "kilitle"),
+        ("ismimin rengini nasıl değiştiririm", "renk"),
+        ("ismimi nasıl değiştiririm", "ismim"),
+        ("nasıl kayıt olurum", "kayıt"),
+        ("birini nasıl kayıt ederim", "kayıtlar"),
+        ("mesajı nasıl şikayet ederim", ""),
+        ("ticket nasıl açılır", "destek"),
+        ("hasan basri coin nasıl kazanılır", "günlük"),
+        ("birine coin nasıl gönderirim", "transfer"),
+        ("rulet nasıl oynanır", "casino"),
+        ("nasıl level atlarım", "puanbilgi"),
+        ("rol nasıl alırım", "rol"),
+        ("birine nasıl rol veririm", "rolyönet"),
+        ("çekilişe nasıl katılırım", ""),
+        ("çekiliş nasıl yapılır", "çekiliş"),
+        ("grafik komutu nasıl kullanılır", "grafik"),
+        ("ban komutu ne", "yasakla"),
+        ("bana nasıl davranıyorsun", None),
+        ("nasıl bir oda bu", None),
+        ("makarna nasıl yapılır", None),
+        ("ban yedim", None),
+        ("sen nasılsın", None),
+    ],
+)
+def test_howto_topics(text, name):
+    found = howto.find(b.clean(text))
+    assert (found and found[0]) == name
+
+
+# Yönlendirilen her komutun gerçekten var olduğunu ve cevapların kısa kaldığını denetler.
+def test_howto_commands_exist():
+    for name, _, line in howto.ROWS:
+        assert not name or name in GUIDE
+        assert set(re.findall(r"`/(\w+)", line)) <= GUIDE.keys()
+        assert len(line) <= b.MAX_CHARS and "{" not in line.replace("{isim}", "")
+
+
+# Aynı soruya yetkilinin tarif, yetkisiz üyenin gidebileceği yolu aldığını sınar.
+def test_howto_follows_permission(setup):
+    # Zar en kötü değerdeyken bile tarif sorusu cevapsız kalmaz.
+    setup.talk.rng.value = 0.99
+    ask = "hasan basri birine ban nasıl atarım"
+    text = setup.say(ask).reply.await_args.args[0]
+    assert "yalnızca yetkililer" in text and "Yetkiliye bildir" in text
+    owner = setup.say(ask, user=setup.guild.owner_id)
+    assert owner.reply.await_args.args[0].startswith("`/yasakla` yaz De\\*niz")
+    assert "yalnızca kurucu" in setup.say("<@99> kanal nasıl kilitlenir").reply.await_args.args[0]
+    assert setup.say("hasan basri coin nasıl kazanılır").reply.await_count == 1
+    assert setup.say(ask + " <@42>", raw_mentions=[42]).reply.await_count == 1
+    # Bota sorulmayan soruya karışmaz.
+    assert setup.say("birine ban nasıl atarım", user=8).reply.await_count == 0
+
+
+# Kurucunun komuta koyduğu kanal sınırının cevaba yansıdığını doğrular.
+def test_howto_respects_policy(setup):
+    setup.bot.store.put(1, "policy:casino", json.dumps([None, 77]))
+    text = setup.say("<@99> casino nasıl oynanır").reply.await_args.args[0]
+    assert "bu kanalda" in text
+
+
+# Botla konuşan üyenin ardından sorduğu tarif sorusunun da cevaplandığını sınar.
+def test_howto_in_follow_up(setup):
+    setup.say("<@99> selam")
+    assert setup.say("ticket nasıl açılır", wait=10).reply.await_count == 1
