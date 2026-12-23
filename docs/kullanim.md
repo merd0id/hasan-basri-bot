@@ -142,8 +142,9 @@ Hasan Basri, etiketlendiğinde veya adı geçtiğinde hazır listelerden cevap v
 - `@Hasan Basri` etiketi ve botun sohbet cevabına 10 dakika içinde yazılan yanıt her zaman seslenme sayılır. Log veya çekiliş kartına yanıt yazmak sayılmaz.
 - “Hasan Basri nabıyon” gibi adıyla başlayan veya biten mesajlar da seslenme sayılır.
 - Etiketsiz anışta adın tamamı aranır. “Basri Coin” ve yalnızca “Basri” botu çağırmaz. Mesajda başka bir üye etiketliyse bot karışmaz.
-- Aynı üyeye 5, aynı kanala 2 saniyede bir cevap verilir. Etiketsiz lafa karışma kanal başına 45 saniyede birdir.
-- Bir üyenin 10 dakikadaki üçüncü sataşmasında konu kapanır. Sonraki 10 dakika sataşmalarına cevap verilmez.
+- Bot cevap verdikten sonra aynı üyenin sonraki sözlerini 90 saniye izler ve yalnızca konuşmanın devamına benzeyenlere karşılık verir. Araya başka biri girince konuşma biter.
+- Aynı üyeye 5, aynı kanala 2 saniyede bir cevap verilir. Botun cevabını yanıtlayan üyede yalnızca kanal süresi geçerlidir. Etiketsiz lafa karışma kanal başına 45 saniyede birdir.
+- Bir üyenin 5 dakikadaki altıncı sataşmasında konu kapanır. Sonraki 5 dakika sataşmalarına cevap verilmez. Özür dilerse bu süre sıfırlanır.
 - Listeler panelden düzenlenir. Grup başına en fazla 40 cevap, cevap başına 200 karakter yazılabilir. Boş bırakılan grup hazır listeye döner.
 - Mesaj metni kaydedilmez. Bekleme süreleri bot yeniden başlayınca sıfırlanır.
 

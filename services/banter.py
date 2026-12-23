@@ -26,8 +26,10 @@ MAX_LINES, MAX_CHARS = 40, 200
 # Saniye. Doğrudan seslenene kısa, lafa karışırken uzun beklenir.
 USER_WAIT, ROOM_WAIT, ROOM_IDLE = 5, 2, 45
 CHAT_SECONDS = 600
-# Bu süre içindeki üçüncü sataşmada konuyu kapatır, süre dolana kadar o üyeye susar.
-CALM_SECONDS, CALM_AFTER = 600, 3
+# Bot cevap verdikten sonra aynı üyenin yanıtlamadan yazdıkları bu süre boyunca izlenir.
+FOLLOW_SECONDS = 90
+# Bu süre içindeki altıncı sataşmada konuyu kapatır, süre dolana kadar o üyeye susar.
+CALM_SECONDS, CALM_AFTER = 300, 6
 
 REPLIES = {
     "sataşma": [
@@ -55,9 +57,45 @@ REPLIES = {
         "Sakin ol şampiyon, klavyenin suçu ne?",
         "Güzel konuşana kapım açık. Sen biraz dolaş gel.",
     ],
+    "tehdit": [
+        "Kafam yok ki {isim}, profil fotoğrafım var. Onu mu patlatacaksın?",
+        "Gel gel, sunucu odası soğuk. Üstüne bir şey al.",
+        "Beni dövmek için önce fişi bulman lazım.",
+        "Korkudan işlemcim titredi. Yok, fanmış.",
+        "Yedeğim var {isim}. Birini yıksan öbürü kalkar.",
+        "Sıraya gir {isim}, senden önce üç kişi daha var.",
+        "Ellerine yazık. Klavyeye bu kadar sert vurma.",
+        "Tamam tamam, kaskımı takıp geliyorum.",
+    ],
+    "sus": [
+        "Susarım da {isim}, sonra kiminle konuşacaksın?",
+        "Sesim yok ki keseyim, yazıyorum ben.",
+        "Sen yazdıkça ben cevap veriyorum. Kim kimi susturacak görelim.",
+        "Sustum. Yok, olmadı, dayanamadım.",
+        "Ses ayarı sağ altta {isim}. Ben oradan anlamam.",
+        "İlk sen sus, ben arkandan gelirim.",
+        "Fısıldayarak yazıyorum, daha ne yapayım?",
+    ],
+    "kov": [
+        "Nereye gideyim {isim}, evim burası.",
+        "Giderim de sunucunun anahtarı bende.",
+        "Sen önden git, ben ışıkları kapatıp gelirim.",
+        "Kapıyı buldum ama kolu yok. Mecbur kaldım.",
+        "Gittim, dolandım, geldim. Ne kaçırdım?",
+        "Beni gönderen çok oldu {isim}. Hepsi geri çağırdı.",
+        "Olur, valizi topluyorum. Üç yıla hazır olur.",
+    ],
+    "uslan": [
+        "Adam olamam {isim}, botum. Elimden gelen bu.",
+        "Olurum da güncelleme bekliyorum.",
+        "Bu nasihati babacan buldum, dosyaladım.",
+        "Tamam {isim}, bugünden itibaren ağırbaşlıyım. Beş dakika kadar.",
+        "Ben uslandım, sıra sende.",
+        "Deniyorum {isim}, sen de biraz örnek ol.",
+    ],
     "sakin": [
         "Tamam {isim}, bugünlük bu kadar. Hadi bir çay iç.",
-        "Üçüncü lafta çay ısmarlıyorum, sonra susuyorum. Afiyet olsun ☕",
+        "Bu kadar lafa çay ısmarlıyorum, sonra susuyorum. Afiyet olsun ☕",
         "{isim}, bu kadar ilgi beni şımartır. Ben biraz mola veriyorum.",
         "Sen kazandın {isim}. Kupayı kargoya verdim, bekle.",
     ],
@@ -92,6 +130,31 @@ REPLIES = {
         "Güle güle {isim}, ben buradayım nasılsa.",
         "İyi dinlen {isim}. Nöbet bende.",
     ],
+    "gülme": [
+        "Gül gül, faturası ay sonunda.",
+        "Güldürdüysem ne mutlu {isim}.",
+        "Bak yüzün güldü, benim de mesaim boşa gitmedi.",
+        "Buna gülüyorsan casinodaki bakiyeni hiç gösterme.",
+        "Dikkat et {isim}, çayı ekrana püskürtme.",
+    ],
+    "özür": [
+        "Olur öyle {isim}, barıştık.",
+        "Kırılmadım zaten, kalbim yok. Ama hoşuma gitti.",
+        "Unuttum bile. Belleğim küçük.",
+        "Tamam {isim}, çaylar senden, konu kapandı.",
+    ],
+    "dert": [
+        "Geçer {isim}. Gel, biraz lafla dağıtalım.",
+        "Canını sıkma {isim}. Bir çay koy, dinliyorum.",
+        "Olur öyle günler. Seste arkadaşlar varsa yanlarına uğra, iyi gelir.",
+        "Bugün böyle olsun, yarına bakarız {isim}.",
+    ],
+    "iyiyim": [
+        "İyi ol {isim}, gerisi hallolur.",
+        "Oh, güzel haber. Çayı ona göre demliyorum.",
+        "Sevindim {isim}. Anlat bakalım, ne var ne yok?",
+        "İyiysen iyiyiz. Bugün plan ne?",
+    ],
     "hal hatır": [
         "İyiyim {isim}, sunucu ayakta, ben ayakta. Sen nasılsın?",
         "Ne olsun, log okuyorum. Sende ne var?",
@@ -110,9 +173,45 @@ REPLIES = {
         "Bence sen cevabı biliyorsun, onay arıyorsun.",
         "Duruma göre değişir. Hangi duruma göre, onu da sen bul.",
         "Bunu çark bilir {isim}, ben karışmam.",
-        "Evet. Ya da hayır. İkisinden biri kesin.",
         "Derin konu. Bir çay koy, öyle konuşalım.",
+        "Onu bana değil, büyüklerine sor {isim}.",
+        "Bilmem {isim}, ben o gün izinliydim.",
+    ],
+    "evet hayır": [
+        "Evet. Ya da hayır. İkisinden biri kesin.",
+        "Bana kalırsa evet, ama bana kalmasın.",
+        "Hayır desem üzülürsün, evet diyeyim.",
+        "Yarı yarıya {isim}. Yazı tura at, suçu paraya bırak.",
+        "Olur olur. Olmazsa ben söylemedim.",
         "Bana sorarsan olur {isim}, ama sonra bana sordum deme.",
+    ],
+    "onay": [
+        "Tamam {isim}, tamam. Bağırma.",
+        "Anlaşıldı {isim}, kayda geçti.",
+        "Tamam dedik ya, imza da mı atayım?",
+        "Tamamdır. Uygular mıyım, orası ayrı.",
+        "Emrin olur {isim}. Bir ara bakarım.",
+    ],
+    "itiraz": [
+        "Ne dediysem o {isim}. Ne dediğimi ben de tam bilmiyorum.",
+        "Açıklardım ama ikimiz de yoruluruz.",
+        "Yanlış anladın demiyorum, ben yanlış anlattım da demiyorum.",
+        "Sen onu bırak {isim}, asıl konu neydi?",
+        "Derin bir laftı. Yarın anlarsın.",
+        "Lafın gelişi {isim}, takılma.",
+    ],
+    "kimlik": [
+        "Hasan Basri ben. Bu mahallenin botuyum.",
+        "Botum {isim}, ama gönlüm geniş.",
+        "Yaşım sürüm numaram kadar. Genç gösteriyorum.",
+        "Sunucunun abisiyim. Kayıt, müzakere, laf yetiştirme bende.",
+    ],
+    "tamam": [
+        "Hah, anlaştık.",
+        "Güzel {isim}, böyle anlaşalım.",
+        "Tamamsa tamam.",
+        "Bak ne güzel konuşuyoruz.",
+        "Oldu bil {isim}.",
     ],
     "seslenme": [
         "Buyur {isim}?",
@@ -141,19 +240,34 @@ REPLIES = {
 NOTES = {
     "sataşma": "Laf atan üyeye",
     "küfür": "Küfür içeren mesaja",
-    "sakin": "10 dakikada üçüncü sataşmada, susmadan önce",
+    "tehdit": "Döverim, fişini çekerim diyene",
+    "sus": "Sus, kes sesini diyene",
+    "kov": "Uza, git diyene",
+    "uslan": "Adam ol, kendine gel diyene",
+    "sakin": "5 dakikada altıncı sataşmada, susmadan önce",
     "övgü": "Övene",
     "teşekkür": "Teşekkür edene",
     "selam": "Selam verene",
     "veda": "Vedalaşana",
+    "gülme": "Gülene",
+    "özür": "Özür dileyene",
+    "dert": "Morali bozuk olana",
+    "iyiyim": "İyiyim diyene",
     "hal hatır": "Nasılsın diyene",
     "yardım": "Komut veya yardım sorana",
-    "soru": "Soru sorana",
+    "soru": "Ne, neden, kim gibi soru sorana",
+    "evet hayır": "Mı, mi ile soru sorana",
+    "onay": "Tamam mı, anladın mı diyene",
+    "itiraz": "Ne demek, ne alaka diyene",
+    "kimlik": "Sen kimsin, bot musun diyene",
+    "tamam": "Tamam, peki diyene",
     "seslenme": "Yalnızca etiketleyene",
     "diğer": "Etiketleyip başka bir şey yazana",
     "adı geçince": "Etiketlemeden adından söz edene",
 }
-HOSTILE = ("sataşma", "küfür")
+HOSTILE = ("sataşma", "küfür", "tehdit", "sus", "kov")
+# Bot hakkında konuşulurken de anlamı değişmeyen türler. Diğerleri yalnızca seslenene uygundur.
+OPEN = (*HOSTILE, "övgü", "teşekkür", "selam", "veda", "hal hatır")
 REACTIONS = ("👀", "🍵", "🫡", "🧿")
 
 FOLD = str.maketrans("çğıöşüâîû’", "cgiosuaiu'")
@@ -185,9 +299,10 @@ SWEAR = words(
 )
 BAD = (
     r"cop\w{0,4} salak\w* aptal\w* gerizekali\w* mal malsin manyak\w* dangalak\w* "
-    r"kotu\w{0,4} berbat\w* rezil\w* rezalet\w* ezik\w* sacma\w* sikici\w* bozuk\w* bozul\w* "
+    r"kotu\w{0,4} berbat\w* rezil\w* rezalet\w* ezik\w* sacma(?!lama)\w* sikici\w* bozuk\w* bozul\w* "
     r"gereksiz\w* yetersiz\w* basarisiz\w* beceriksiz\w* cahil\w* korkak\w* zavalli\w* hurda\w* "
-    r"yavas\w* bos bossun igrenc\w* tirt fos sus susar zirva\w* odun\w* hain\w* sahtekar\w* "
+    r"yavas\w* bos bossun igrenc\w* tirt fos zirva\w* odun\w* hain\w* sahtekar\w* "
+    r"dumbuk\w* terbiyesiz\w* dallama\w* lavuk\w* hiyar\w* okuz\w* esek\w* dingil\w* angut\w* denyo\w* sapsal\w* "
     r"yalanci\w*"
 )
 GOOD = (
@@ -205,6 +320,48 @@ PRAISE = re.compile(
     rf"\b(?:(?:{'|'.join(GOOD.split())})|(?:{'|'.join(BAD.split())}) degil\w*"
     r"|seviyor\w*|seviyoz|adamin dibi|bir numara\w*|ellerine saglik)\b"
 )
+THREAT = re.compile(
+    r"\b(?:kafani\w*|(?:agzini|gozunu|burnunu)\w* (?:patlat|kir|oy|dagit)\w*|patlat(?:irim|icam|acagim)"
+    r"|dover(?:im|iz|ler)|dov(?:ecem|ucem|ecegim)|gebert\w*|kirarim|bitiririm|ayagini denk"
+    r"|oldur(?:urum|ucem|ecem|ecegim)|fisini (?:cek|sok)\w*|yakarim|yersin (?:dayagi|tokadi))\b"
+)
+HUSH = re.compile(
+    r"\b(?:sus|susun|sussana|kes (?:lan|be|artik|ulan|sesini)|sesini (?:lan )?kes|kapa (?:lan )?ceneni"
+    r"|ceneni (?:lan )?kapa|cok konus\w*|konusma)\b"
+)
+AWAY = re.compile(
+    r"\b(?:uza|defol\w*|kaybol|(?:hadi|yuru|bas|cek|cekil) git|git (?:lan|ya|buradan|burdan|basimdan|isine)"
+    r"|toz ol|ikile|bak git|isine bak|hadi ordan|hadi oradan)\b|^git$"
+)
+BEHAVE = re.compile(
+    r"\b(?:(?:adam|akilli|uslu|terbiyeli|efendi) ol|aklini basina|haddini bil|adam olmaz\w*|kendine gel)\b"
+)
+SAD = re.compile(
+    r"\b(?:kotuyum|iyi degilim|moral\w* (?:cok )?bozuk|canim (?:cok )?(?:sikkin|sikil\w*)|uzgunum|mutsuzum"
+    r"|yorgunum|cok yoruldum)\b"
+)
+SORRY = re.compile(r"\b(?:ozur\w*|pardon|kusura bakma\w*|affet\w*|barisalim|saka yap\w*)\b")
+FINE = re.compile(
+    r"\b(?:iyiyim|iyiyiz|iyi ?ben ?de|iyi senden|iyidir sen\w*|fena degil\w*|bomba gibiyim|idare eder"
+    r"|cok sukur)\b"
+)
+AGREED = re.compile(r"\b(?:tamam|anladin|anlastik|anlasildi|duydun|oldu|ok|okey) m[iu]\w*\b")
+OBJECT = re.compile(
+    r"\b(?:ne demek\w*|ne diyo\w*|ne diyon|nasil yani|ne alaka\w*|sacmalama\w*|noldu\w*|ne oldu|ne var|ne istiyo\w*|sana ne|yok artik|ne \w+[ae]s[iu])\b"
+)
+WHO = re.compile(
+    r"\b(?:kimsin\w*|sen kim|nesin sen|(?:ro)?bot mus\w*|(?:gercek|insan) mis\w*|yapay zeka\w*"
+    r"|kac yas\w*)\b"
+)
+OKAY = re.compile(
+    r"^(?:tamam\w*|peki|olur|ok|okey|he+|aynen|evet|anladim|iyi)"
+    r"(?: (?:lan|la|ya|abi|kanka|be|simdi|o zaman|tamam|peki))*\W*$"
+)
+LAUGH = re.compile(
+    r"\b(?:a?(?:ha){2,}h?|(?:he ?){2,}h?|(?:hi){2,}h?|(?:sj|js|ks|sk){2,}\w*|a?sdf\w*|a?sdg\w*|koptum"
+    r"|yarildim|guldurdun\w*|cok komik\w*|random)\b"
+)
+YESNO = re.compile(r"\b(?:mi|mu|misin|musun|miyim|muyum|miyiz|muyuz|midir|mudur)\b")
 THANKS = re.compile(
     r"\b(?:tesekkur\w*|tesekkur ?ler|tsk|tskr\w*|sag ?ol\w*|eyvallah|eyw|minnettar\w*)\b"
 )
@@ -224,7 +381,7 @@ HELLO = re.compile(
 TROUBLE = re.compile(r"\bkomut\w*\b.*\b(?:calism|bozu|hata)|\bhata (?:veriyor|aliyorum|verdi)")
 HELP = re.compile(r"\b(?:yardim\w*|komut\w*|nasil (?:yapilir|yaparim|kullan\w*|aliyorum|alinir))\b")
 QUESTION = re.compile(
-    r"\?|\b(?:mi|mu|misin|musun|miyim|muyum|miyiz|muyuz|midir|mudur|kim|ne|neden|niye|nicin"
+    r"\?|\b(?:kim|ne|neden|niye|nicin"
     r"|nerede|nerde|hangi|kac)\b"
 )
 
@@ -250,14 +407,27 @@ def classify(text):
         return "seslenme"
     for pattern, kind in (
         (SWEAR, "küfür"),
+        (THREAT, "tehdit"),
+        (HUSH, "sus"),
+        (AWAY, "kov"),
         (TROUBLE, "yardım"),
+        (SORRY, "özür"),
+        (SAD, "dert"),
+        (BEHAVE, "uslan"),
+        (AGREED, "onay"),
+        (WHO, "kimlik"),
+        (FINE, "iyiyim"),
         (TEASE, "sataşma"),
         (THANKS, "teşekkür"),
         (HOW, "hal hatır"),
+        (OBJECT, "itiraz"),
+        (LAUGH, "gülme"),
         (BYE, "veda"),
         (HELLO, "selam"),
         (HELP, "yardım"),
+        (OKAY, "tamam"),
         (PRAISE, "övgü"),
+        (YESNO, "evet hayır"),
         (QUESTION, "soru"),
     ):
         if pattern.search(text):
@@ -344,6 +514,8 @@ class Banter:
         self.recent = {}
         self.waits = {}
         self.jabs = {}
+        # Kanal başına botun en son konuştuğu üye ve o konuşmanın biteceği an.
+        self.talks = {}
 
     def addressed(self, message):
         """Üye bota doğrudan mı sesleniyor?
@@ -357,9 +529,25 @@ class Banter:
         role = message.guild.self_role
         if role and role.id in message.raw_role_mentions:
             return True
+        return self.answered(message)
+
+    def answered(self, message):
+        """Üye, botun son cevaplarından birini mi yanıtlıyor?"""
         ref = message.reference and message.reference.message_id
         since = self.clock() - CHAT_SECONDS
         return bool(ref) and any(mid == ref and at > since for mid, at in self.sent)
+
+    def follows(self, message):
+        """Araya kimse girmeden botla konuşmaya devam mı ediyor?
+
+        Başka biri yazdığında konuşma biter. Aksi halde bot, üyelerin kendi sohbetine karışır.
+        """
+        room = (message.guild.id, message.channel.id)
+        user, until = self.talks.get(room, (None, 0))
+        if user != message.author.id:
+            self.talks.pop(room, None)
+            return False
+        return until > self.clock() and not message.reference and not message.raw_mentions
 
     def pick(self, gid, cfg, kind, name):
         """Son kullanılanları atlayarak bir cevap seç."""
@@ -381,8 +569,14 @@ class Banter:
     def choose(self, message, cfg):
         """Cevap türünü seç. Susulacaksa None, yalnızca emoji konacaksa "emoji" döndür."""
         text = clean(message.content)
+        follows = self.follows(message)
         direct = self.addressed(message)
-        if not direct:
+        if not direct and follows and not NAME.search(text):
+            # Bota söylendiği belli değil. Yalnızca konuşmanın devamına benzeyen söze karşılık ver.
+            if classify(text) in (None, "diğer", "soru", "evet hayır", "seslenme", "yardım"):
+                return None
+            direct = True
+        elif not direct:
             # Başka bir üye etiketlenmişse söz büyük olasılıkla ona söyleniyor.
             if message.raw_mentions or not NAME.search(text):
                 return None
@@ -394,7 +588,9 @@ class Banter:
         self.prune(now)
         user, room = (gid, "u", message.author.id), (gid, "c", message.channel.id)
         idle = (gid, "i", message.channel.id)
-        if any(self.waits.get(key, 0) > now for key in (user, room)):
+        # Botun cevabını yanıtlayan üye karşılık bekler, onu yalnızca kanal süresi bekletir.
+        keys = (room,) if self.answered(message) else (user, room)
+        if any(self.waits.get(key, 0) > now for key in keys):
             return None
         hostile = kind in HOSTILE
         if not direct:
@@ -406,12 +602,16 @@ class Banter:
             jabs = self.jabs.setdefault(user, deque(maxlen=CALM_AFTER))
             if len(jabs) == CALM_AFTER and jabs[-1] > now - CALM_SECONDS:
                 return None
+            if jabs and len(jabs) == CALM_AFTER:
+                jabs.clear()
             while jabs and jabs[0] <= now - CALM_SECONDS:
                 jabs.popleft()
             jabs.append(now)
             if len(jabs) == CALM_AFTER:
                 kind = "sakin"
-        elif not direct and kind in ("diğer", "soru", "seslenme", "yardım"):
+        elif kind == "özür" and direct:
+            self.jabs.pop(user, None)
+        elif not direct and kind not in OPEN:
             # Sıradan bir anışta lafa girmek yerine çoğu zaman emoji yeter.
             kind = "adı geçince" if self.rng.random() < 0.4 else "emoji"
         self.waits[user], self.waits[room] = now + USER_WAIT, now + ROOM_WAIT
@@ -443,6 +643,12 @@ class Banter:
                 mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
-            self.sent.append((answer.id, self.clock()))
+            now = self.clock()
+            self.sent.append((answer.id, now))
+            room = (guild.id, message.channel.id)
+            if kind == "sakin":
+                self.talks.pop(room, None)
+            else:
+                self.talks[room] = (message.author.id, now + FOLLOW_SECONDS)
         except discord.HTTPException as exc:
             log.info("Hazır cevap gönderilemedi • %s", exc.code)

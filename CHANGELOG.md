@@ -1,6 +1,6 @@
 # Sürüm geçmişi
 
-## 12.13.0
+## 12.14.0
 
 - **Şimdi ilgilen** · Genel bakışın başında bekleyen başvurular, yanıtsız talepler, gönderilemeyen loglar ve eksik ayarlar listelenir. Satıra basınca ilgili sayfa açılır.
 - **Düzenlenebilir genel bakış** · Sayı kartlarında geçen haftayla karşılaştırma ve 14 günlük küçük grafik var. **Kartları düzenle** ile sırayı değiştirebilir, kullanmadıklarını gizleyebilirsin.
@@ -11,6 +11,15 @@
 - **Önizleme seçenekleri** · Bütün mesaj önizlemelerini telefon veya masaüstü genişliğinde, koyu veya açık Discord temasıyla görebilirsin.
 - **Mesaj tasarımcısı** · Başlığı, metni, alanları, rengi, görseli ve bağlantı düğmelerini doğrudan önizleme üzerinde düzenle. Mesajı kanala gönder veya şablon olarak sakla. En fazla 25 şablon tutulur.
 - **Oturum süresi** · Panelin üst çubuğunda kalan süre sürekli görünür. Üstüne basınca 15 dakikalık süre, 8 saatlik sınır ve en geç kapanış saati açılır. **Süreyi uzat** bu süreyi yeniden 15 dakikaya tamamlar. Sayaç kendi başına oturumu uzatmaz. Son iki dakikada rengi değişir, önceki uyarı penceresi de açılır.
+
+## 12.13.0
+
+Hazır cevaplar gerçek sohbet akışına uyduruldu.
+
+- **Sohbeti sürdürür** · Bot cevap verdikten sonra 90 saniye boyunca “iyi bende” veya “kes sesini” gibi sözlere, yanıtla ya da etiketle yazılmasa da karşılık verir. Araya başka biri girince veya konu değişince karışmaz.
+- **13 yeni grup** · Tehdit, sus, kov, uslan, gülme, özür, dert, iyiyim, evet hayır, onay, itiraz, kimlik ve tamam. Hepsi panelden düzenlenir.
+- **Daha uzun atışma** · Konuyu 10 dakikada üçüncü yerine 5 dakikada altıncı sataşmada kapatır ve 5 dakika susar. Özür dileyenle hemen barışır.
+- **Seri yanıt** · Botun cevabını yanıtlayan üye 5 saniye beklemez.
 
 ## 12.12.1
 
