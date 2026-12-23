@@ -90,6 +90,8 @@ const glyphs={
 };
 const emojiGlyphs={"🏆":"trophy","📝":"form","🎫":"ticket","🎭":"mask","🎧":"headphones","🔗":"link","🛡":"shield","📊":"chart","🎂":"cake","🎲":"dice","🏷":"tag","🎉":"gift","👋":"wave","🚫":"block","⚡":"bolt","🎨":"design","🧩":"blocks","⌨":"terminal","✦":"spark","📜":"scroll","🔐":"lock","👑":"crown","✏":"pencil","✅":"check","⬆":"up","⭐":"star","🎖":"medal","💌":"mail","📌":"pin","🔢":"numbers","🔴":"live","🚪":"door","🛒":"cart","🪙":"coin","🪪":"card","🔎":"search","🔍":"search","📣":"megaphone","📅":"calendar","🔒":"lock","🔓":"unlock","🚨":"siren","⚠":"alert","🔇":"mute","🔊":"sound","🔨":"gavel","🕊":"dove","📴":"phoneOff","🟢":"dot","⚫":"dot","🌙":"moon","⛔":"block","🎙":"mic","👁":"eye","👥":"users","📷":"camera","📺":"screen","🙉":"mute","💬":"chat","🤝":"handshake","☀":"sun","📱":"phone","🖥":"screen","✉":"mail","🎮":"gamepad","🎰":"casino","🏠":"home","📈":"trend","📋":"clipboard","🕘":"history","🗄":"archive","🛠":"tools","🗑":"trash","↩":"undo","⚑":"flag","📎":"clip","❓":"question","🤖":"robot"};
 const leadingEmoji=/^(\p{Extended_Pictographic}|✦)\uFE0F?\s*/u;
+// Adı verilen çizgi ikonu SVG olarak kurar. Bilinmeyen ad için yıldız ikonu kullanır.
+// Çağıran: mark, dress, sayfa açılışı, home.js drawPins ve 4 yer daha.
 function glyph(name){
   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),path=document.createElementNS(svg.namespaceURI,"path");
   svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");svg.classList.add("glyph");
@@ -98,6 +100,10 @@ function glyph(name){
   return svg;
 }
 // Emoji veya ikon adını çizgi ikona çevir. Karşılığı olmayan emoji olduğu gibi yazılır.
+// Panelde ve sunucudan gelen veride kullanılan emojiyi ortak ikon görünümüne çevirir.
+// Çağıran: app.js moduleCard, app.js drawModules, app.js pageHeader, manage.js paintGuide ve 8 yer
+// daha.
+// Kullandığı: glyph.
 function mark(icon,cls=""){
   const box=item("span","",cls),name=glyphs[icon]?icon:emojiGlyphs[icon.replace("\uFE0F","")];
   if(name){box.append(glyph(name));box.dataset.glyph=name;}
@@ -106,6 +112,9 @@ function mark(icon,cls=""){
   return box;
 }
 // Yazının başındaki emojiyi ikona çevir. Üye ve rol adı taşıyan öğelerde kullanma.
+// Düğme ve başlıkların başındaki emojiyi, yazıyı bozmadan ikonla değiştirir.
+// Çağıran: app.js paintOps, manage.js press, manage.js tag, manage.js drawTickets ve 11 yer daha.
+// Kullandığı: glyph.
 function dress(node){
   const first=node.firstChild;
   if(first?.nodeType!==3)return node;

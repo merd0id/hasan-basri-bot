@@ -72,6 +72,8 @@ runuser -u discordbot -- "$release/.venv/bin/python" -B -c "import sys;sys.path.
         runuser -u discordbot -- "$release/.venv/bin/python" -B -m deploy.preflight
     fi
 )
+# Verilen sürümü etkinleştirip botu yeniden başlatır. Bağlantı tek adımda değiştiği için arada
+# eksik sürüm kalmaz. Yeni yayın ve rollback aynı yolu kullanır.
 activate() {
     ln -s "$1" "$app/.next-$$"
     mv -Tf "$app/.next-$$" "$app/current"
@@ -83,6 +85,8 @@ activate() {
     systemctl reset-failed "$unit" 2>/dev/null || true
     systemctl restart "$unit"
 }
+# Botun bu başlatmada Discord'a bağlandığını günlükten doğrular ve üç saniye sonra hâlâ
+# çalıştığına bakar. 45 denemede sonuç alamazsa yayın başarısız sayılır.
 ready() {
     local id marker=' çevrimiçi'
     if [[ -f "$app/current/deploy/preflight.py" ]]; then
@@ -104,6 +108,8 @@ ready() {
     done
     return 1
 }
+# Yayın hata verince trap tarafından çağrılır. Veritabanına dokunmadan önceki sürüme döner,
+# önceki sürüm yoksa botu durdurur.
 rollback() {
     trap - ERR
     echo "Yayın başarısız. Veritabanı korunuyor."

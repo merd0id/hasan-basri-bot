@@ -5,6 +5,8 @@ set +x
 base=$(cd "$(dirname "$0")/.." && pwd -P)
 domain=hasanbasribot.merd0id.com
 [[ -f "$base/services/site/index.html" && -f "$base/docs/assets/hasan-basri.png" ]] || exit 1
+# Tanıtım sitesinin dosyalarını Caddy'nin sunduğu klasöre kopyalar. Dosyalar root hesabına ait
+# olduğu için bot bunları değiştiremez. Bütün kurulum seçenekleri bunu kullanır.
 publish_static() {
     sudo install -d -m755 /srv/hasan-basri/gallery
     sudo install -o root -g root -m644 "$base"/services/site/gallery/* /srv/hasan-basri/gallery/
@@ -14,6 +16,7 @@ publish_static() {
 }
 site=/etc/caddy/HasanBasri.Caddyfile
 # Yalnızca eski stok yapılandırmayı otomatik güncelle. Elle değiştirilmiş dosyaya dokunma.
+# Caddy ayarını denetleyip yeniler. --static ve --tema seçenekleri çağırır.
 update_caddy() {
     local new="$base/deploy/HasanBasri.Caddyfile"
     sudo test -f "$site" || return 0
@@ -28,6 +31,8 @@ update_caddy() {
     sudo systemctl reload caddy
 }
 # Panelden seçilen renk ve yazıları bot bu klasöre yazar. Bot başka bir web dosyasını değiştiremez.
+# Botun yazabileceği ayrı site klasörünü kurar ve servise yalnızca o klasör için izin verir.
+# --tema seçeneği çağırır.
 enable_theme() {
     local live=/srv/hasan-basri/live
     sudo install -d -o discordbot -g discordbot -m755 "$live" "$live/gallery"

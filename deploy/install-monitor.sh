@@ -3,6 +3,8 @@
 set -euo pipefail
 app=/opt/hasan-basri-bot
 delivery=/var/lib/hb-delivery
+# Kurulumu açıklayıcı mesajla durdurur. Bu dosyadaki ön denetimler, eksik koşulda yarım kurulum
+# yapmamak için bunu kullanır.
 fail() {
     echo "İzleyici güncellenmedi. $1" >&2
     exit 1

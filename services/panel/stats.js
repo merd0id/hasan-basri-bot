@@ -3,11 +3,16 @@ const statPeriods=[["day","Gün"],["week","Hafta"],["month","Ay"],["year","Yıl"
 const weekdays=["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"];
 let statAsk={period:"month",date:null,member:null},statData=null,statRun=0,statAll=false;
 
+// Sayıyı veya süreyi okunur Türkçe metne çevirir.
+// Çağıran: statRows, statRooms, statPlot, statHeat ve 2 yer daha.
 function statValue(n,unit){
   if(unit!=="time")return number.format(n);
   const h=Math.floor(n/3600),m=Math.floor(n/60)%60;
   return h?number.format(h)+" sa "+m+" dk":m||!n?m+" dk":n+" sn";
 }
+// Seçilen dönem ve üyenin istatistiğini yükler. Hızlı geçişlerde geç kalan eski yanıtı kullanmaz.
+// Çağıran: manage.js loadPage, statGo.
+// Kullandığı: manage.js call, manage.js empty, drawStats.
 async function loadStats(){
   const run=++statRun;
   el("statBody").setAttribute("aria-busy","true");
@@ -21,6 +26,9 @@ async function loadStats(){
     throw err;
   }finally{if(run===statRun)el("statBody").removeAttribute("aria-busy");}
 }
+// Dönem, tarih veya üye seçimini değiştirip istatistiği yeniler.
+// Çağıran: statPerson, drawStats, #statPrev.onclick, #statNext.onclick ve 1 yer daha.
+// Kullandığı: manage.js guard, loadStats, hideTip.
 function statGo(change){
   hideTip();
   statAsk={...statAsk,...change};
@@ -28,17 +36,29 @@ function statGo(change){
   guard(loadStats());
 }
 // Üye penceresinden veya sıralamadan ayrıntı sayfasını aç.
+// Üye kartından o üyenin istatistik sayfasını açar.
+// Çağıran: manage.js drawMember.
+// Kullandığı: app.js held, app.js show.
 function openStats(id){
   if(held())return;
   statAsk={...statAsk,member:id};
   if(el("sheet").open)el("sheet").close();
   show("stats");
 }
+// Üyenin adını, bilinmiyorsa kimliğini verir.
+// Çağıran: statPerson, statRooms, statServer, drawLeaders ve 2 yer daha.
 const statName=id=>statData.names[id]||id;
+// Üyenin adını kendi istatistiğini açan düğmeye çevirir.
+// Çağıran: statServer, drawLeaders, people.
+// Kullandığı: manage.js press, statGo, statName.
 const statPerson=id=>press(statName(id),()=>statGo({member:id}),"plainLink");
 
 // Ortak bilgi balonu. Fare, dokunma ve klavye odağında açılır.
+// Grafik parçasına bilgi balonu ve erişilebilir ad ekler.
+// Çağıran: statPlot, statHeat.
 function tipFor(node,text){node.dataset.tip=text;node.setAttribute("aria-label",text);return node;}
+// Bilgi balonunu ekranın dışına taşmayacak biçimde konumlandırır.
+// Çağıran: sayfa açılışı.
 function showTip(target){
   const tip=el("statTip"),box=target.getBoundingClientRect();
   tip.textContent=target.dataset.tip;
@@ -47,11 +67,16 @@ function showTip(target){
   tip.style.left=Math.min(Math.max(box.left+box.width/2,half+8),document.documentElement.clientWidth-half-8)+"px";
   tip.style.top=(above>70?above:box.bottom+8)+"px";
 }
+// Bilgi balonunu gizler.
+// Çağıran: statGo, sayfa açılışı, resetStats.
 function hideTip(){el("statTip").hidden=true;}
 for(const type of ["pointerover","focusin"])el("statBody").addEventListener(type,e=>{const t=e.target.closest("[data-tip]");if(t)showTip(t);else hideTip();});
 for(const type of ["pointerleave","focusout"])el("statBody").addEventListener(type,hideTip);
 window.addEventListener("scroll",hideTip,{passive:true});
 
+// İstatistik bölümünün ortak kart yapısını kurar.
+// Çağıran: statCommon, statServer, statMember.
+// Kullandığı: icons.js dress.
 function statCard(title,note,...nodes){
   const card=item("article","","statCard");
   card.append(dress(item("h2",title)));
@@ -60,6 +85,9 @@ function statCard(title,note,...nodes){
   return card;
 }
 // Değere göre uzayan çubuklu satırlar. name düğme veya metin olabilir.
+// Değerleri sıra numarası ve orantılı çubukla listeler.
+// Çağıran: paintRows, drawLeaders.
+// Kullandığı: manage.js group, manage.js empty, statValue.
 function statRows(rows,unit,note="Bu dönemde kayıt yok."){
   if(!rows.length)return empty(note);
   const peak=Math.max(...rows.map(r=>r.value)),list=item("ol","","statRows");
@@ -73,8 +101,14 @@ function statRows(rows,unit,note="Bu dönemde kayıt yok."){
   }));
   return list;
 }
+// Uzun sıralamanın ilk satırlarını gösterir ve tamamını açma düğmesi ekler.
+// Çağıran: statRooms, statCommon, statServer, statMember.
+// Kullandığı: manage.js press, statRows.
 function statFold(rows,unit,first=10){
   const box=item("div","");
+  // Kısa veya tam listeyi çizer.
+  // Çağıran: statFold.
+  // Kullandığı: manage.js press, statRows.
   const paintRows=all=>{
     box.replaceChildren(statRows(all?rows:rows.slice(0,first),unit));
     if(rows.length>first)box.append(press(all?"Kısalt":"Tümünü göster ("+rows.length+")",()=>paintRows(!all),"small"));
@@ -82,20 +116,29 @@ function statFold(rows,unit,first=10){
   paintRows(false);
   return box;
 }
+// Kanal kullanımını toplam içindeki payı ve en etkin üyesiyle listeler.
+// Çağıran: statCommon.
+// Kullandığı: statValue, statName, statFold.
 function statRooms(rows,unit){
   const solo=Boolean(statAsk.member),sum=rows.reduce((a,r)=>a+r.value,0);
   return statFold(rows.map(r=>({name:(r.id==="0"?"":unit==="time"?"":"# ")+r.name,value:r.value,small:"%"+Math.round(100*r.value/sum)+(solo?"":" · "+r.people+" üye · En çok "+statName(r.top[0])+" ("+statValue(r.top[1],unit)+")")})),unit);
 }
+// Normal emojiyi yazıyla, Discord'a yüklenen emojiyi küçük resimle gösterir.
+// Çağıran: statCommon.
 function statEmoji(text){
   const own=/^<(a?):(\w+):(\d+)>$/.exec(text);
   if(!own)return item("span",text,"statEmoji");
   const box=item("span","","statEmoji"),image=document.createElement("img");
   image.src="https://cdn.discordapp.com/emojis/"+own[3]+(own[1]?".gif":".png")+"?size=48";
   image.alt=":"+own[2]+":";image.title=image.alt;image.loading="lazy";image.referrerPolicy="no-referrer";
+  // Emoji resmi yüklenemezse adını yazar.
   image.onerror=()=>image.replaceWith(image.alt);
   box.append(image);
   return box;
 }
+// Dönemin mesaj veya ses akışını çubuklarla çizer.
+// Çağıran: statCommon.
+// Kullandığı: manage.js group, manage.js empty, statValue, tipFor.
 function statPlot(rows,index,unit){
   const values=rows.map(r=>r[index]),peak=Math.max(...values,0);
   if(!peak)return empty("Bu dönemde kayıt yok.");
@@ -110,6 +153,9 @@ function statPlot(rows,index,unit){
   }));
   return group("",item("small","En yüksek · "+rows[best][0]+" · "+statValue(peak,unit)),plot);
 }
+// Haftanın günlerini ve saatlerini yoğunluğa göre renklendirir.
+// Çağıran: statCommon.
+// Kullandığı: manage.js group, manage.js empty, statValue, tipFor.
 function statHeat(grid,unit){
   const peak=Math.max(...grid.flat());
   if(!peak)return empty("Bu dönemde kayıt yok.");
@@ -126,20 +172,29 @@ function statHeat(grid,unit){
   const scroll=item("div","","statScroll");scroll.append(box);
   return group("",scroll,item("small","Açık renk daha yoğun. En yoğun saat · "+statValue(peak,unit)));
 }
+// Tek sayı ve açıklamasından oluşan kutu kurar.
+// Çağıran: statServer, statMember.
 function statTile(label,value,note){
   const card=item("div","","metric");
   card.append(item("span",label),item("b",value));
   if(note)card.append(item("small",note));
   return card;
 }
+// Değerin önceki döneme göre değişimini yazıya çevirir.
+// Çağıran: statServer.
 function statChange(now,before){
   if(before==null)return "";
   if(!before)return now?"Önceki dönemde yoktu":"";
   const n=Math.round(100*(now-before)/before);
   return (n>0?"▲ %"+n:n<0?"▼ %"+-n:"Aynı")+" · önceki döneme göre";
 }
+// Ölçütün adını ve birimini gelen veriden bulur.
+// Çağıran: drawLeaders, statMember.
 const statUnit=key=>statData.metrics.find(m=>m[0]===key);
 
+// İstatistik sayfasının dönem düğmelerini, tarih geçişini ve gövdesini çizer.
+// Çağıran: loadStats.
+// Kullandığı: manage.js press, statGo, statServer, statMember, statExport.
 function drawStats(){
   const s=statData,solo=Boolean(statAsk.member);
   el("statPeriods").replaceChildren(...statPeriods.map(([key,name])=>{
@@ -149,7 +204,11 @@ function drawStats(){
   }));
   el("statLabel").textContent=s.label;
   el("statPrev").disabled=!s.before;el("statNext").disabled=!s.after;
+  // Önceki döneme geçer.
+  // Kullandığı: statGo.
   el("statPrev").onclick=()=>statGo({date:s.before});
+  // Sonraki döneme geçer.
+  // Kullandığı: statGo.
   el("statNext").onclick=()=>statGo({date:s.after});
   el("statCsv").hidden=solo;
   el("statCsv").onclick=statExport;
@@ -157,7 +216,12 @@ function drawStats(){
   el("statSince").textContent=s.since?"Ayrıntılı kayıt "+s.since.split("-").reverse().join(".")+" tarihinde başladı. XP daha eskiyi de kapsar.":"Ayrıntılı kayıt bu sürümle başlar. İlk mesaj ve ses hareketinden sonra veriler burada görünür.";
   el("statBody").replaceChildren(...(solo?statMember(s):statServer(s)));
 }
+// Sunucu ve üye sayfasında ortak olan kanal, akış, saat ve kullanım kartlarını hazırlar.
+// Çağıran: statServer, statMember.
+// Kullandığı: manage.js group, statCard, statFold, statRooms, statEmoji, statPlot ve 1 yer daha.
 function statCommon(s,solo){
+  // Ad ve değer çiftlerini ortak sıralama satırlarına çevirir.
+  // Çağıran: statCommon.
   const words=(rows,make)=>rows.map(([name,value])=>({name:make(name),value}));
   const pair=group("statGrid",
     statCard("🔊 Ses kanalları",solo?"Hangi kanalda ne kadar kaldı.":"Toplam süre ve kanalda en çok kalan üye.",statRooms(s.voiceRooms,"time")),
@@ -171,6 +235,10 @@ function statCommon(s,solo){
     statCard("Casino oyunları","",statFold(words(s.games,x=>x[0].toLocaleUpperCase("tr-TR")+x.slice(1)),"n",5)));
   return {pair,flow,hours,small};
 }
+// Sunucunun toplamlarını, birincilerini, sıralamasını ve ortak ses sürelerini çizer.
+// Çağıran: drawStats.
+// Kullandığı: icons.js dress, manage.js press, manage.js group, manage.js empty, statValue,
+// statName ve 7 yer daha.
 function statServer(s){
   const t=s.totals,p=s.previous||{},{pair,flow,hours,small}=statCommon(s,false);
   const tiles=group("statTiles three",
@@ -193,6 +261,8 @@ function statServer(s){
   metric.append(...s.metrics.map(([key,label])=>new Option(label,key)));
   search.id="statSearch";search.type="search";search.placeholder="Üye ara";search.setAttribute("aria-label","Sıralamada üye ara");
   list.id="statLeaders";
+  // Sıralama ölçütünü değiştirir ve listeyi kısa hâline döndürür.
+  // Kullandığı: drawLeaders.
   metric.onchange=()=>{statAll=false;drawLeaders();};
   search.oninput=drawLeaders;
   const board=statCard("🏆 Sıralama","Ölçüt seç. Ayrıntıları görmek için üyenin adına bas.",group("filters",metric,search),list);
@@ -201,6 +271,10 @@ function statServer(s){
   queueMicrotask(drawLeaders);
   return [tiles,group("statGrid",board,statCard("👑 Dönemin enleri","Her ölçütün birincisi. Listeyi açmak için karta bas.",champions.childElementCount?champions:empty("Bu dönemde kayıt yok."))),pair,flow,hours,friends,small];
 }
+// Üyeleri seçilen ölçüte göre sıralar. Eşit değerlere aynı sıra verir ve arama yapılınca gerçek
+// sırayı korur.
+// Çağıran: statServer.
+// Kullandığı: app.js lower, manage.js press, statName, statPerson, statRows, statUnit.
 function drawLeaders(){
   if(!statData?.people||!el("statMetric"))return;
   const key=el("statMetric").value,at=statData.metrics.findIndex(m=>m[0]===key)+1,unit=statUnit(key)[2];
@@ -215,8 +289,14 @@ function drawLeaders(){
   el("statLeaders").replaceChildren(list);
   if(rows.length>10)el("statLeaders").append(press(statAll?"Kısalt":"Tümünü göster ("+rows.length+")",()=>{statAll=!statAll;drawLeaders();},"small"));
 }
+// Seçilen üyenin toplamlarını, sıralarını ve en çok iletişim kurduğu kişileri çizer.
+// Çağıran: drawStats.
+// Kullandığı: manage.js when, manage.js press, manage.js group, manage.js empty, manage.js
+// openMember, statValue ve 8 yer daha.
 function statMember(s){
   const {pair,flow,hours,small}=statCommon(s,true),v=s.values;
+  // Tarihi gün, ay ve yıl sırasına çevirir.
+  // Çağıran: statMember.
   const day=text=>text.split("-").reverse().join(".");
   const head=group("topActs",press("← Sunucu istatistikleri",()=>statGo({member:null})),press("Üye kartı",()=>openMember(s.id)));
   const tiles=group("statTiles",
@@ -227,18 +307,29 @@ function statMember(s){
     statTile("En hareketli saat",s.peak===null?"—":String(s.peak).padStart(2,"0")+".00",""));
   const facts=item("div","","statFacts");
   facts.append(...s.metrics.filter(([key])=>v[key]).map(([key,label,unit])=>group("",item("small",label),item("strong",statValue(v[key],unit)),item("small","#"+s.ranks[key]))));
+  // Üye kimliklerini isimli sıralama satırlarına çevirir.
+  // Çağıran: statMember.
+  // Kullandığı: statPerson.
   const people=(rows)=>rows.map(([id,value])=>({name:statPerson(id),value}));
   return [head,item("h2",statName(s.id),"statWho"),tiles,pair,
     group("statGrid",statCard("🤝 Seste en çok kiminle","Aynı odada geçirilen süre.",statFold(people(s.friends),"time")),statCard("↩️ En çok kime yazdı","Yanıt ve etiket sayısı.",statFold(people(s.talks),"n"))),
     flow,hours,statCard("Bütün ölçütler","# işaretli sayı sunucudaki sırasıdır.",facts.childElementCount?facts:empty("Bu dönemde kayıt yok.")),small];
 }
 // Süreler hesaplamaya uygun kalsın diye dosyada saniye olarak yazılır.
+// Sıralamayı CSV olarak indirir. Süreler sonradan hesaplanabilsin diye saniye olarak yazılır.
+// Çağıran: drawStats.
+// Kullandığı: app.js downloadFile, statName.
 function statExport(){
+  // CSV hücresini tırnaklar ve tablo programında formül olarak çalışmasını önler.
+  // Çağıran: statExport.
   const cell=v=>'"'+String(v).replace(/^[=+@\-\t\r]/,"'$&").replaceAll('"','""')+'"';
   const head=["Kimlik","Üye",...statData.metrics.map(([,label,unit])=>label+(unit==="time"?" (saniye)":""))];
   const rows=statData.people.map(([id,...values])=>['="'+id+'"',cell(statName(id)),...values]);
   downloadFile("istatistik-"+statData.period+"-"+statData.start+".csv","\ufeff"+head.map(cell).join(";")+"\r\n"+rows.map(r=>r.join(";")).join("\r\n"),"text/csv");
 }
+// Sayfanın verisini temizler ve bekleyen istekleri geçersiz sayar.
+// Çağıran: manage.js resetManage.
+// Kullandığı: hideTip.
 function resetStats(){
   statRun++;statData=null;statAsk={period:"month",date:null,member:null};
   hideTip();

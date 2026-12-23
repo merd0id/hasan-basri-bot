@@ -6,6 +6,8 @@ const rules = (() => {
   const PRIZES = [0,1,0,2,0,1,0,4];
   const SLOT = {1:10, 2:1, 3:0};
   const RED = new Set(WHEEL.filter((n, i) => i % 2));
+  // Sayının verilen aralıkta olup olmadığını bakan denetim üretir. Rulet grupları bunu kullanır.
+  // Çağıran: sayfa açılışı.
   const between = (a, b) => n => n >= a && n <= b;
   // Tahmin → [kapsadığı sayı adedi, sayı kazanıyor mu?]
   const GROUPS = {
@@ -14,14 +16,22 @@ const rules = (() => {
     "Tek": [18, n => n % 2 === 1], "Çift": [18, n => n > 0 && n % 2 === 0],
     "Üst sıra": [12, n => n > 0 && n % 3 === 0], "Orta sıra": [12, n => n % 3 === 2], "Alt sıra": [12, n => n % 3 === 1],
   };
+  // Rulet sayısının rengini bulur.
+  // Çağıran: roulette, sayfa açılışı.
   const color = n => n === 0 ? "yeşil" : RED.has(n) ? "kırmızı" : "siyah";
 
+  // Rulet tahmininin kaç kat ödeyeceğini hesaplar. Kural, bottaki Python karşılığıyla testte
+  // karşılaştırılır.
+  // Çağıran: sayfa açılışı.
+  // Kullandığı: color.
   function roulette(pick, n) {
     if (["kırmızı", "siyah", "yeşil"].includes(pick)) return pick === color(n) ? (n === 0 ? 36 : 2) : 0;
     if (Object.hasOwn(GROUPS, pick)) return GROUPS[pick][1](n) ? 36 / GROUPS[pick][0] : 0;
     return Number(pick) === n ? 36 : 0;
   }
 
+  // Beş kartlık elin adını ve ödeme katını bulur. A, 2, 3, 4, 5 dizisi de kent sayılır.
+  // Çağıran: sayfa açılışı.
   function poker(cards) {
     const ranks = cards.map(c => "23456789TJQKA".indexOf(c[0]));
     const unique = [...new Set(ranks)];
@@ -40,6 +50,8 @@ const rules = (() => {
     return ["Yüksek kart", 0];
   }
 
+  // Blackjack elinin puanını hesaplar. Toplam 21'i aşarsa asları 11 yerine 1 sayar.
+  // Çağıran: hand, sayfa açılışı.
   function score(cards) {
     let total = 0, aces = 0;
     for (const card of cards) {
@@ -52,6 +64,10 @@ const rules = (() => {
   }
 
   // Blackjack elini ilerlet. payout null iken el sürüyor.
+  // Blackjack elini seçilen hamleyle ilerletir. El sürüyorsa null, bittiyse ödenecek coin miktarını
+  // verir.
+  // Çağıran: sayfa açılışı.
+  // Kullandığı: score.
   function hand(state, action) {
     const {player, dealer, deck, stake} = state;
     if (action === "kart") player.push(deck.pop());
@@ -66,6 +82,8 @@ const rules = (() => {
     return p > 21 ? 0 : d > 21 || p > d ? 2 * stake : p === d ? stake : 0;
   }
 
+  // Üç semboldeki farklı sembol sayısından slot ödeme katını bulur.
+  // Çağıran: sayfa açılışı.
   const slot = result => SLOT[new Set(result).size];
   return {CORNERS, WHEEL, PRIZES, color, roulette, poker, score, hand, slot};
 })();
@@ -73,11 +91,18 @@ if (typeof module !== "undefined") module.exports = rules;
 
 if (typeof document !== "undefined") (() => {
   const KEY = "hasan-basri-salon", START = 500, CHIPS = [5, 10, 25, 50, 100];
+  // Sayfadaki ilk uygun öğeyi seçen kısa yoldur.
+  // Çağıran: sayfa açılışı, wallet, round, playing ve 3 yer daha.
   const $ = s => document.querySelector(s);
   const still = matchMedia("(prefers-reduced-motion:reduce)");
+  // Animasyonlar arasında bekler. Hareketi azaltmayı seçen ziyaretçiyi bekletmez.
   const wait = ms => new Promise(done => setTimeout(done, still.matches ? 0 : ms));
+  // Coin miktarını Türkçe binlik ayracıyla yazar.
+  // Çağıran: wallet, take, announce, round.
   const money = n => n.toLocaleString("tr-TR");
 
+  // HTML veya SVG öğesini özellikleri, olayları ve çocuklarıyla kurar.
+  // Çağıran: makeCoin, wallet, guess, single ve 7 yer daha.
   function h(tag, props = {}, ...children) {
     const node = tag.startsWith("svg:") ? document.createElementNS("http://www.w3.org/2000/svg", tag.slice(4)) : document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
@@ -89,12 +114,20 @@ if (typeof document !== "undefined") (() => {
   }
 
   // ---- Rastgelelik. Artık sayılar atıldığı için her sonuç eşit olasılıklı.
+  // Sıfırdan başlayan eşit olasılıklı rastgele sayı üretir. Dengesizlik yaratacak sayıları eler.
+  // Çağıran: pickOne, deck, onclick, show ve 1 yer daha.
   function below(n) {
     const box = new Uint32Array(1), limit = 2 ** 32 - 2 ** 32 % n;
     do crypto.getRandomValues(box); while (box[0] >= limit);
     return box[0] % n;
   }
+  // Listeden rastgele bir öğe seçer.
+  // Çağıran: announce, open, show.
+  // Kullandığı: below.
   const pickOne = list => list[below(list.length)];
+  // Verilen kart değerlerinden dört renkli deste kurar ve karıştırır.
+  // Çağıran: idle.
+  // Kullandığı: below.
   function deck(ranks) {
     const cards = ranks.flatMap(r => [..."♠♥♦♣"].map(s => r + s));
     for (let i = cards.length - 1; i > 0; i--) {
@@ -105,6 +138,9 @@ if (typeof document !== "undefined") (() => {
   }
 
   // ---- Deneme cüzdanı yalnızca bu tarayıcıda durur.
+  // Yeni deneme cüzdanının başlangıç hâlini verir. Buradaki coinler Discord hesabıyla bağlantılı
+  // değildir.
+  // Çağıran: sayfa açılışı.
   const fresh = () => ({coin: START, played: 0, won: 0, stake: 10, sound: false, log: [], hands: {}});
   let state = fresh();
   try {
@@ -112,9 +148,13 @@ if (typeof document !== "undefined") (() => {
     if (saved && Number.isSafeInteger(saved.coin) && saved.coin >= 0 && Array.isArray(saved.log)) state = {...state, ...saved};
   } catch { /* Depolama kapalıysa cüzdan sayfa açık kaldıkça yaşar. */ }
   if (!Number.isSafeInteger(state.stake) || state.stake < 1) state.stake = 10;
+  // Deneme cüzdanını tarayıcıda saklar. Depolama kapalıysa oyun yine çalışır.
+  // Çağıran: settle, act, idle, setStake ve 1 yer daha.
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* Aynı neden. */ } };
 
   let audio;
+  // Ses açıksa kısa nota çalar. Ses aygıtını ilk kullanımda açar.
+  // Çağıran: ticks, cheer, thud, flip ve 4 yer daha.
   function tone(freq, length = .08, delay = 0, type = "triangle") {
     if (!state.sound) return;
     audio ??= new AudioContext();
@@ -123,10 +163,22 @@ if (typeof document !== "undefined") (() => {
     gain.gain.setValueAtTime(.12, at); gain.gain.exponentialRampToValueAtTime(.001, at + length);
     osc.connect(gain).connect(audio.destination); osc.start(at); osc.stop(at + length);
   }
+  // Dönüş boyunca giderek yavaşlayan tıkırtıları sıralar.
+  // Çağıran: flip, show.
+  // Kullandığı: tone.
   const ticks = (count, span) => { for (let i = 0; i < count; i++) tone(900 - i * 12, .03, span * (1 - (1 - i / count) ** .5) / 1000, "square"); };
+  // Kazanınca üç notalı ses çalar.
+  // Çağıran: announce.
+  // Kullandığı: tone.
   const cheer = () => [523, 659, 784].forEach((f, i) => tone(f, .18, i * .09));
+  // Kaybedince kısa ve kalın ses çalar.
+  // Çağıran: announce.
+  // Kullandığı: tone.
   const thud = () => tone(150, .2);
 
+  // Öğeyi hareket ettirir ve son konumunda bırakır. Arka plandaki sekme animasyonu durdursa bile
+  // oyunu bekletmez.
+  // Çağıran: flip, show.
   async function move(node, frames, options) {
     const animation = node.animate(frames, {fill: "forwards", easing: "cubic-bezier(.15,.7,.2,1)", ...options, duration: still.matches ? 1 : options.duration});
     // Arka plandaki sekmede animasyon durabilir. Tur yine de sonuçlanmalı.
@@ -136,6 +188,9 @@ if (typeof document !== "undefined") (() => {
     animation.cancel();
   }
 
+  // Kalınlığı ve iki yüzü olan madeni parayı kurar, onu döndüren işlevle birlikte verir.
+  // Çağıran: open.
+  // Kullandığı: tone, ticks, move.
   function makeCoin() {
     const coin = h("div", {class: "coin"});
     for (let i = 0; i < 7; i++) coin.append(h("i", {class: "coin-edge e" + i}));
@@ -144,6 +199,8 @@ if (typeof document !== "undefined") (() => {
     let turn = 0;
     return {
       node: h("div", {class: "coin-box"}, coin),
+      // Parayı havaya atıp istenen yüzde durdurur.
+      // Kullandığı: tone, ticks, move.
       async flip(side) {
         const from = turn;
         turn = Math.ceil(turn / 360) * 360 + 1800 + (side === "tura" ? 180 : 0);
@@ -165,6 +222,9 @@ if (typeof document !== "undefined") (() => {
   const SAD = ["Olsun, coin sahte zaten.", "Bir el daha mı?", "Masa bugün nazlı."];
   let current, busy = false, pick = null;
 
+  // Bakiyeyi, kazanma oranını, bahsi ve son elleri ekrana yazar.
+  // Çağıran: announce, act, idle, open ve 1 yer daha.
+  // Kullandığı: money.
   function wallet() {
     $("#coins").textContent = money(state.coin);
     $("#played").textContent = money(state.played);
@@ -175,14 +235,21 @@ if (typeof document !== "undefined") (() => {
       h("li", {}, h("span", {}, `${name} · ${label}`), h("b", {class: net > 0 ? "up" : net < 0 ? "down" : ""}, (net > 0 ? "+" : "") + money(net)))) : [h("li", {}, "Henüz oyun yok.")]));
   }
 
+  // Tur dönerken düğmeleri kapatır. Aynı anda ikinci bahis yapılmasını önler.
+  // Çağıran: round.
   function lock(on) {
     busy = on;
     salon.classList.toggle("busy", on);
     for (const node of salon.querySelectorAll("#tables button,#choices button,#choices input,#stage button,.wallet button,.wallet input")) node.disabled = on;
   }
 
+  // Sonuç mesajını ve görünümünü değiştirir.
+  // Çağıran: take, announce, round, idle ve 3 yer daha.
   function tell(text, kind = "") { result.textContent = text; result.className = "result " + kind; }
 
+  // Yeterli coin varsa bahsi düşer, yoksa eksik miktarı anlatır.
+  // Çağıran: round, idle.
+  // Kullandığı: money, tell.
   function take() {
     if (state.coin < state.stake) {
       tell(`Bu bahis için ${money(state.stake - state.coin)} coin eksik. Bahsi düşür veya cüzdanı sıfırla.`, "warn");
@@ -193,6 +260,9 @@ if (typeof document !== "undefined") (() => {
   }
 
   // Sonucu animasyondan önce kaydet. Sayfa kapanırsa bakiye doğru kalır.
+  // Turun ödemesini ve geçmişini animasyondan önce kaydeder. Sayfa kapanırsa sonuç kaybolmaz.
+  // Çağıran: round, finish.
+  // Kullandığı: save.
   function settle(stake, payout, label) {
     state.coin += payout; state.played++;
     if (payout > stake) state.won++;
@@ -200,6 +270,9 @@ if (typeof document !== "undefined") (() => {
     save();
   }
 
+  // Tur bittikten sonra net sonucu yazar ve uygun sesi çalar.
+  // Çağıran: round, finish.
+  // Kullandığı: money, pickOne, cheer, thud, wallet, tell.
   function announce(stake, payout, label) {
     const net = payout - stake;
     wallet();
@@ -209,6 +282,10 @@ if (typeof document !== "undefined") (() => {
   }
 
   // Tek hamlede biten masaların ortak akışı.
+  // Zar, para, rulet, slot ve çarkın ortak turunu yürütür. Bahis, kayıt, gösteri ve sonucu sıraya
+  // koyar.
+  // Çağıran: open, onclick.
+  // Kullandığı: money, lock, tell, take, settle, announce.
   async function round(draw) {
     if (busy || !take()) return;
     const focus = document.activeElement?.id;
@@ -223,13 +300,22 @@ if (typeof document !== "undefined") (() => {
     if (focus) document.getElementById(focus)?.focus({preventScroll: true});
   }
 
+  // Tahmin düğmelerini kurar.
+  // Çağıran: open.
+  // Kullandığı: asCommand.
   function guess(options, label, play) {
     pick = null;
+    // Seçilen tahmini saklar ve oyunu başlatır.
+    // Kullandığı: asCommand.
     const buttons = options.map(value => h("button", {type: "button", class: "play", id: "pick-" + value, onclick: () => { pick = value; asCommand(); play(value); }}, value[0].toLocaleUpperCase("tr") + value.slice(1)));
     choices.replaceChildren(h("p", {}, label), h("div", {class: "row"}, ...buttons));
   }
+  // Tek düğmeyle oynanan masanın başlatma düğmesini kurar.
+  // Çağıran: idle, open, playing.
   const single = (text, play) => choices.replaceChildren(h("div", {class: "row"}, h("button", {type: "button", class: "play", id: "go", onclick: play}, text)));
 
+  // Seçili oyun ve bahsin Discord komutunu yazar.
+  // Çağıran: onclick, open, setStake.
   function asCommand() {
     const game = games[current], parts = ["/casino oyun:" + game.name, "bahis:" + state.stake];
     // Discord'da tahmin alanı yalnızca zar ve yazı turada kullanılabilir.
@@ -237,6 +323,8 @@ if (typeof document !== "undefined") (() => {
     command.textContent = parts.join(" ");
   }
 
+  // Oyun kartını açık veya kapalı hâliyle ve ekran okuyucu adıyla çizer.
+  // Çağıran: draw, open.
   function card(value, index = 0, hidden = false) {
     const red = /[♥♦]/.test(value), suit = value.slice(-1), rank = value.slice(0, -1).replace("T", "10");
     const node = hidden ? h("div", {class: "card back", role: "img", "aria-label": "Kapalı kart"})
@@ -245,27 +333,40 @@ if (typeof document !== "undefined") (() => {
     return node;
   }
 
+  // Açıdan daire üzerindeki noktanın yerini hesaplar.
+  // Çağıran: slice.
   const point = (r, deg) => [r * Math.sin(deg * Math.PI / 180), -r * Math.cos(deg * Math.PI / 180)].map(v => v.toFixed(2)).join(" ");
+  // Çark dilimi için SVG yolunu üretir.
+  // Çağıran: open.
+  // Kullandığı: point.
   const slice = (r, a, b) => `M0 0L${point(r, a)}A${r} ${r} 0 0 1 ${point(r, b)}Z`;
 
   const games = {
     zar: {
       name: "zar", title: "Zar",
       info: "Zarın görünen üç yüzünü topla. Tek mi, çift mi? Doğru tahmin bahsi ikiye katlar.",
+      // Zar masasını, küpü ve tahmin düğmelerini kurar.
+      // Kullandığı: pickOne, ticks, move, round, guess.
       open() {
         const cube = h("div", {class: "cube"});
         const dots = {1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 4, 7, 3, 6, 9]};
         for (const face of [1, 2, 3, 4, 5, 6]) cube.append(h("div", {class: "face f" + face}, ...dots[face].map(p => h("i", {class: "p" + p}))));
         stage.replaceChildren(h("div", {class: "cube-box"}, cube));
         // Köşeyi izleyiciye çevir: 1 üstte, 6 altta. 4 önde, 3 arkada. 5 sağda, 2 solda.
+        // Görünecek üç yüze göre küpün son açısını bulur.
+        // Çağıran: open, show.
         const angle = ([a, b, c]) => [a === 1 ? -32 : 32, b === 4 ? (c === 5 ? -42 : 42) : (c === 5 ? -138 : 138)];
         let last = angle(rules.CORNERS[0]);
+        // Açıyı CSS dönüşüne çevirir.
+        // Çağıran: open, show.
         const turn = ([x, y]) => `rotateX(${x}deg) rotateY(${y}deg)`;
         cube.style.transform = turn(last);
         guess(["tek", "çift"], "Üç yüzün toplamı", value => round(() => {
           const faces = pickOne(rules.CORNERS), total = faces[0] + faces[1] + faces[2], kind = total % 2 ? "tek" : "çift";
           return {
             mult: kind === value ? 2 : 0, label: `${faces.join(" + ")} = ${total}, ${kind}`,
+            // Zarı birkaç tam dönüşten sonra seçilen köşede durdurur.
+            // Kullandığı: ticks, move, angle, turn.
             async show() {
               const next = angle(faces);
               ticks(10, 1300);
@@ -279,11 +380,14 @@ if (typeof document !== "undefined") (() => {
     para: {
       name: "yazı-tura", title: "Yazı tura",
       info: "1 LİRA yazan yüz yazı, ay yıldızlı yüz tura. Doğru tahmin bahsi ikiye katlar.",
+      // Yazı tura masasını ve seçimlerini kurar.
+      // Kullandığı: pickOne, makeCoin, round, guess.
       open() {
         const coin = makeCoin();
         stage.replaceChildren(coin.node);
         guess(["yazı", "tura"], "Hangi yüz gelecek?", value => round(() => {
           const side = pickOne(["yazı", "tura"]);
+          // Parayı turun sonucuna göre döndürür.
           return {mult: side === value ? 2 : 0, label: side === "yazı" ? "Yazı geldi" : "Tura geldi", show: () => coin.flip(side === "yazı" ? "yazi" : "tura")};
         }));
       },
@@ -291,6 +395,8 @@ if (typeof document !== "undefined") (() => {
     rulet: {
       name: "rulet", title: "Rulet",
       info: "Bir sayı, renk veya grup seç. Tek sayı 36, sıralar ve düzineler 3, diğerleri 2 kat öder.",
+      // Rulet çarkını, topunu ve bahis alanını kurar.
+      // Kullandığı: below, ticks, move, round, asCommand, slice.
       open() {
         const step = 360 / 37, fill = {"kırmızı": "#d61f4e", "siyah": "#141a29", "yeşil": "#00a86b"};
         const disc = h("svg:g", {class: "disc"}, ...rules.WHEEL.flatMap((n, i) => {
@@ -302,7 +408,12 @@ if (typeof document !== "undefined") (() => {
         const svg = h("svg:svg", {viewBox: "-104 -104 208 208", class: "wheel", role: "img", "aria-label": "Rulet çarkı"}, h("svg:circle", {r: 100, class: "rim"}), h("svg:circle", {r: 100, class: "bulbs", pathLength: 80}), disc, ball);
         const board = h("div", {class: "board", role: "group", "aria-label": "Rulet masası"});
         const buttons = [];
+        // Bahis alanındaki tek seçeneği kurar.
+        // Çağıran: open.
+        // Kullandığı: asCommand.
         const cell = (value, label, cls) => {
+          // Seçilen bahsi işaretler ve çevirme düğmesine yazar.
+          // Kullandığı: asCommand.
           const node = h("button", {type: "button", class: cls, "aria-pressed": "false", onclick: () => {
             pick = value; buttons.forEach(b => b.setAttribute("aria-pressed", String(b === node)));
             go.textContent = `Çevir · ${label}`; asCommand();
@@ -319,10 +430,14 @@ if (typeof document !== "undefined") (() => {
         for (const [name, label] of [["1–18"], ["Çift"], ["kırmızı", "Kırmızı"], ["siyah", "Siyah"], ["Tek"], ["19–36"]]) board.append(cell(name, label || name, "half " + name));
         stage.replaceChildren(svg);
         let a = 0, b = 0;
+        // Rastgele sayıyı seçip rulet turunu başlatır.
+        // Kullandığı: below, ticks, move, round.
         const go = h("button", {type: "button", class: "play", id: "go", onclick: () => round(() => {
           const n = below(37), index = rules.WHEEL.indexOf(n), value = pick;
           return {
             mult: rules.roulette(value, n), label: `${n} ${rules.color(n)}`,
+            // Çarkı ve topu, seçilen sayıda buluşacak biçimde döndürür.
+            // Kullandığı: below, ticks, move.
             async show() {
               const rest = below(360), from = [a, b];
               a = Math.floor(a / 360) * 360 - 1080 - rest;
@@ -342,7 +457,12 @@ if (typeof document !== "undefined") (() => {
     blackjack: {
       name: "blackjack", title: "Blackjack",
       info: "21’e yaklaş ama geçme. Masa 17’ye kadar kart çeker. Kazanırsan bahis ikiye katlanır, eşitlikte geri gelir.",
+      // Blackjack masasını kurar ve yarım kalan eli geri getirir.
+      // Kullandığı: deck, save, tone, wallet, tell, take ve 4 yer daha.
       open() {
+        // İki eli çizer. El bitene kadar masanın ikinci kartını kapalı tutar.
+        // Çağıran: finish, act, open.
+        // Kullandığı: card.
         const draw = (hand, done) => {
           const shown = done ? hand.dealer : hand.dealer.slice(0, 1);
           stage.replaceChildren(h("div", {class: "hands"},
@@ -351,24 +471,40 @@ if (typeof document !== "undefined") (() => {
             h("p", {}, "Sen ", h("b", {}, String(rules.score(hand.player)))),
             h("div", {class: "hand"}, ...hand.player.map((c, i) => card(c, i)))));
         };
+        // Biten eli kaydeder, kartları açar ve sonucu yazar.
+        // Çağıran: act.
+        // Kullandığı: settle, announce, draw, idle.
         const finish = (hand, payout) => {
           const p = rules.score(hand.player), d = rules.score(hand.dealer);
           const label = p > 21 ? `${p} ile battın` : d > 21 ? `Masa ${d} ile battı` : `Sen ${p}, masa ${d}`;
           delete state.hands.blackjack;
           settle(hand.stake, payout, label); draw(hand, true); idle(); announce(hand.stake, payout, label);
         };
+        // Oyuncunun hamlesini uygular, el bittiyse sonuca geçer.
+        // Çağıran: onclick, idle.
+        // Kullandığı: save, tone, wallet, draw, finish, playing.
         const act = action => {
           const hand = state.hands.blackjack, payout = rules.hand(hand, action);
           tone(420, .05);
           if (payout !== null) return finish(hand, payout);
           save(); wallet(); draw(hand, false); playing();
         };
+        // Süren el için kart çekme ve durma düğmelerini gösterir.
+        // Çağıran: act, open.
+        // Kullandığı: act.
         const playing = () => {
           choices.replaceChildren(h("div", {class: "row"},
+            // Oyuncuya bir kart daha verir.
+            // Kullandığı: act.
             h("button", {type: "button", class: "play", id: "hit", onclick: () => act("kart")}, "Kart çek"),
+            // Oyuncunun kart çekmesini bitirir ve sırayı masaya verir.
+            // Kullandığı: act.
             h("button", {type: "button", class: "play alt", onclick: () => act("dur")}, "Dur")));
           $("#hit").focus({preventScroll: true});
         };
+        // Yeni el düğmesini kurar ve ilk kartları dağıtır.
+        // Çağıran: finish, open.
+        // Kullandığı: deck, tell, take, single, act.
         const idle = () => {
           single("Kartları dağıt", () => {
             if (busy || !take()) return;
@@ -385,8 +521,12 @@ if (typeof document !== "undefined") (() => {
     slot: {
       name: "slot", title: "Slot",
       info: "Üç aynı sembol 10 kat öder. İki aynı sembol bahsini geri verir.",
+      // Slot makarasını kurar ve üç sembolü birbirinden bağımsız seçer.
+      // Kullandığı: pickOne, tone, ticks, move, round, single.
       open() {
         const names = {A: "çay", B: "simit", C: "nazar", D: "coin", E: "zar"};
+        // Verilen harfin slot sembolünü çizer.
+        // Çağıran: open, show.
         const symbol = key => h("svg:svg", {viewBox: "0 0 64 64", "aria-hidden": "true"}, h("svg:use", {href: "#s-" + key}));
         const reels = [..."ACD"].map(key => h("div", {class: "reel"}, h("div", {class: "strip"}, symbol(key))));
         let last = [..."ACD"];
@@ -396,6 +536,8 @@ if (typeof document !== "undefined") (() => {
           const keys = [0, 1, 2].map(() => pickOne([..."ABCDE"])), mult = rules.slot(keys);
           return {
             mult, label: keys.map(k => names[k]).join(", "),
+            // Makaraları sırayla durdurur ve seçilen sembolleri gösterir.
+            // Kullandığı: pickOne, tone, ticks, move, symbol.
             async show() {
               ticks(16, 1700);
               await Promise.all(reels.map(async (reel, i) => {
@@ -416,6 +558,8 @@ if (typeof document !== "undefined") (() => {
     çark: {
       name: "çark", title: "Çark",
       info: "Sekiz dilim var: bir tane 4×, bir tane 2×, iki tane 1×, dört tane 0×. İbrenin durduğu dilim bahsini çarpar.",
+      // Sekiz dilimli çarkı ve çevirme düğmesini kurar.
+      // Kullandığı: below, ticks, move, round, single, slice.
       open() {
         const fill = ["#141a29", "#0b6f8f", "#c21f72", "", "#b07a00"];
         const disc = h("svg:g", {class: "disc"}, ...rules.PRIZES.flatMap((prize, i) => [
@@ -427,6 +571,9 @@ if (typeof document !== "undefined") (() => {
           const index = below(8), mult = rules.PRIZES[index];
           return {
             mult, label: `${mult}× dilimi`,
+            // Çarkı seçilen dilimin içinde durdurur. Küçük sapma her durağın aynı görünmesini
+            // önler.
+            // Kullandığı: below, ticks, move.
             async show() {
               const from = a;
               a = Math.ceil(a / 360) * 360 + 1800 - index * 45 + below(31) - 15;
@@ -440,18 +587,30 @@ if (typeof document !== "undefined") (() => {
     poker: {
       name: "poker", title: "Poker",
       info: "Beş kart al, istediklerini bir kez değiştir. Ödemeyi elin belirler.",
+      // Poker masasını kurar ve yarım kalan eli geri getirir.
+      // Kullandığı: deck, save, tone, wallet, tell, take ve 4 yer daha.
       open() {
         const TABLE = [["Sıralı renk", 50], ["Kare", 25], ["Ful", 12], ["Renk", 8], ["Kent", 6], ["Üçlü", 4], ["İki çift", 3], ["Çift", 1]];
         const swap = new Set();
+        // Kartları ve ödeme tablosunu çizer.
+        // Çağıran: finish, playing, open.
+        // Kullandığı: card, label.
         const draw = (cards, open, best) => stage.replaceChildren(h("div", {class: "hands"},
           h("div", {class: "hand five"}, ...cards.map((c, i) => open
+            // Kartı değiştirileceklere ekler veya çıkarır.
+            // Kullandığı: label.
             ? h("button", {type: "button", class: "swap", "aria-pressed": "false", onclick: e => {
                 const on = !swap.has(i);
                 on ? swap.add(i) : swap.delete(i);
                 e.currentTarget.setAttribute("aria-pressed", String(on)); label();
               }}, card(c, i)) : card(c, i))),
           h("ul", {class: "pays"}, ...TABLE.map(([name, mult]) => h("li", {class: name === best ? "on" : ""}, name, h("b", {}, mult + "×"))))));
+        // Düğmede kaç kartın değiştirileceğini yazar.
+        // Çağıran: onclick, playing.
         const label = () => { $("#go").textContent = swap.size ? `${swap.size} kartı değiştir` : "Eli koru"; };
+        // Seçilen kartları değiştirir, elin değerini hesaplar ve turu bitirir.
+        // Çağıran: playing.
+        // Kullandığı: settle, announce, draw, idle.
         const finish = () => {
           const hand = state.hands.poker;
           for (const i of swap) hand.player[i] = hand.deck.pop();
@@ -459,10 +618,16 @@ if (typeof document !== "undefined") (() => {
           delete state.hands.poker;
           settle(hand.stake, hand.stake * mult, name); draw(hand.player, false, name); idle(); announce(hand.stake, hand.stake * mult, name);
         };
+        // Kart değiştirme aşamasını başlatır.
+        // Çağıran: idle, open.
+        // Kullandığı: tell, single, draw, label, finish.
         const playing = () => {
           swap.clear(); draw(state.hands.poker.player, true, rules.poker(state.hands.poker.player)[0]);
           single("", finish); label(); tell("Değiştirmek istediğin kartlara dokun.");
         };
+        // Yeni poker elini dağıtma düğmesini kurar.
+        // Çağıran: finish, open.
+        // Kullandığı: deck, save, tone, wallet, take, single ve 1 yer daha.
         const idle = () => single("Kartları dağıt", () => {
           if (busy || !take()) return;
           const cards = deck([..."23456789TJQKA"]);
@@ -475,6 +640,9 @@ if (typeof document !== "undefined") (() => {
     },
   };
 
+  // Seçilen oyun masasını açar. Süren tur bitmeden masa değiştirilemez.
+  // Çağıran: sayfa açılışı.
+  // Kullandığı: wallet, tell, asCommand.
   function open(key) {
     if (busy || !Object.hasOwn(games, key)) return;
     current = key; pick = null; tell("");
@@ -488,11 +656,16 @@ if (typeof document !== "undefined") (() => {
     games[key].open(); asCommand(); wallet();
   }
 
+  // Bahsi 1 ile 100000 arasında tutup saklar.
+  // Çağıran: onclick, sayfa açılışı.
+  // Kullandığı: save, wallet, asCommand.
   function setStake(value) {
     state.stake = Math.min(100000, Math.max(1, Math.trunc(value) || 1));
     save(); wallet(); asCommand();
   }
 
+  // Hazır bahis miktarını seçer.
+  // Kullandığı: setStake.
   $("#chips").append(...CHIPS.map(n => h("button", {type: "button", "data-chip": n, "aria-pressed": "false", "aria-label": n + " coin bahis", onclick: () => setStake(n)}, String(n))));
   $("#stake").addEventListener("change", e => setStake(Number(e.target.value)));
   $("#reset").addEventListener("click", () => { state = {...fresh(), sound: state.sound, stake: state.stake}; save(); open(current); tell(`Cüzdan ${START} coin ile yenilendi.`); });
