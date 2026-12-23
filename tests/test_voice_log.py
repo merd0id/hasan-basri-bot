@@ -2,11 +2,13 @@
 
 import asyncio
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, create_autospec
 
+import discord
 import pytest
 
 from cogs.guard import Guard
+from core.audit import audit_event
 from database.store import Store
 from services import voice_log
 
@@ -21,10 +23,16 @@ def context(monkeypatch):
     monkeypatch.setattr(voice_log, "time", Obj(time=lambda: clock.now))
     a = Obj(id=11, name="Ana salon", voice_states={})
     b = Obj(id=12, name="Takım", voice_states={})
-    member = Obj(id=101, bot=False)
+    member = Obj(
+        id=101,
+        bot=False,
+        display_name="Tester",
+        display_avatar=Obj(url="https://example.org/a.png"),
+    )
     guild = Obj(id=1, voice_channels=[a, b], stage_channels=[], get_member=lambda uid: member)
     member.guild = guild
-    send = AsyncMock()
+    # Gerçek imzayı denetle. Kaldırılan bir parametre testte de hata versin.
+    send = create_autospec(audit_event)
     monkeypatch.setattr("cogs.guard.audit_event", send)
     guard = Guard(Obj(store=db, allowed={1}))
     guard.update_rooms = AsyncMock()
@@ -72,6 +80,32 @@ def test_summary_on_exit_only(context):
     assert "<@101>" in fields["Üye"]
     assert guard.update_rooms.await_count == 4
     assert guard.bot.store.get(1, "voice_session:101") is None
+
+
+# Çıkış kartının gerçek kart üreticisinden geçip üyenin adı ve resmiyle gönderildiğini sınar.
+# Kullandığı: voice, core.audit.audit_event.
+def test_exit_card_is_sent(context, monkeypatch):
+    guard, member, clock, a, _, _ = context
+    send = AsyncMock(return_value=Obj(id=500))
+    channel = Obj(id=70, send=send, permissions_for=lambda _: discord.Permissions.all())
+    monkeypatch.setattr("core.audit.destination", lambda *_: (channel, "ok"))
+    monkeypatch.setattr("cogs.guard.audit_event", audit_event)
+
+    # Üyeyi bir odaya sokup çıkarır.
+    # Çağıran: test_exit_card_is_sent.
+    # Kullandığı: voice.
+    async def run():
+        await guard.on_voice_state_update(member, voice(None), voice(a))
+        clock.now = 160
+        await guard.on_voice_state_update(member, voice(a), voice(None))
+
+    asyncio.run(run())
+    send.assert_awaited_once()
+    card = send.await_args.kwargs["embed"]
+    assert card.author.name == "Tester · Ses oturumu sona erdi" and card.author.icon_url
+    assert "00:01:00" in card.description
+    row = guard.bot.store.db.execute("SELECT title,subject FROM log_detail").fetchone()
+    assert row == ("Ses oturumu sona erdi", 101)
 
 
 # Yeniden başlatmada aynı ses oturumunun sürdüğünü, yenisinin baştan sayıldığını sınar.

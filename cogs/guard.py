@@ -773,14 +773,13 @@ class Guard(commands.Cog):
                 await self.update_rooms(member, before, after)
         finally:
             if report:
-                if getattr(member, "display_avatar", None):
-                    report["thumbnail"] = str(member.display_avatar.url)
                 await audit_event(
                     self.bot,
                     guild,
                     kind="voice",
                     subject_id=member.id,
                     source_id=before.channel.id,
+                    message_user=member,
                     **report,
                 )
 
