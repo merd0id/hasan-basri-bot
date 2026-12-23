@@ -254,6 +254,15 @@ class Stats(commands.Cog):
             label, unit = report.METRICS[key]
             place = f" · #{ranks[key]}" if values[key] else ""
             card.add_field(name=label, value=f"**{report.show(values[key], unit)}**{place}")
+        # Bir dakikadan kısa süreler "0 dk" görünür, onları yazma.
+        modes = [
+            f"{icon} {report.METRICS[key][0]} · **{report.show(values[key], 'time')}**"
+            + (f" · %{values[key] * 100 / values['voice']:.0f}" if values["voice"] else "")
+            for key, icon in (("muted", "🔇"), ("deaf", "🙉"), ("stream", "📺"), ("video", "📷"))
+            if values[key] >= 60
+        ]
+        if modes:
+            card.add_field(name="🎚️ Ses durumu", value="\n".join(modes), inline=False)
         for key, title, unit in (
             ("voiceRooms", "🎧 Hangi ses kanalında ne kadar", "time"),
             ("textRooms", "📝 Hangi kanalda kaç mesaj", "n"),

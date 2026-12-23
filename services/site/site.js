@@ -1252,7 +1252,7 @@ const guide = [
     "Sıralamalar",
     "Ses ve mesaj liderlerini, kanal sürelerini veya bir üyenin ayrıntılarını gösterir.",
     "üye:@Deniz dönem:Ay",
-    "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
+    "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını, mikrofon, kulaklık, yayın ve kamera sürelerini görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
     [
       [
         "👤 üye • İsteğe bağlı",

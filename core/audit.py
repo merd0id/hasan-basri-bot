@@ -341,6 +341,8 @@ async def audit_event(
                 "Değişiklikler",
                 "Oda süreleri",
                 "Devamı",
+                "🎚️ Durum süreleri",
+                "Son hareketler",
                 "🚪 Çıkış nedeni",
                 "🔗 Katılım kaynağı",
                 "🎭 Roller",

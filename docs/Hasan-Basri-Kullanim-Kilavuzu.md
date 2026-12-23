@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.18.1"
+version: "12.19.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.18.1 · 94 komut · 25 konu
+v12.19.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -309,7 +309,7 @@ Gateway gecikmesi bağlantıyı gösterir. Komut medyanı ve P95 bot açıldıkt
 
 ## Log kanallarını doğrulama
 
-**Ses oturumu** · Üye sesten tamamen ayrıldığında tek kart gönderilir. Kartta üye profili, giriş ve çıkış zamanı, toplam süre ve oda süreleri bulunur. Aynı odaya dönüşler birleştirilir. Mikrofon değişiklikleri oturumu bölmez. Bot açıldığında zaten seste olanların giriş zamanı bilinmiyorsa yalnızca gözlenen süre gösterilir. Bu süre XP hesabından bağımsızdır.
+**Ses oturumu** · Üye sesten tamamen ayrıldığında tek kart gönderilir. Kartta üye profili, giriş ve çıkış zamanı, toplam süre ve oda süreleri bulunur. **Durum süreleri** mikrofonun ve kulaklığın ne kadar kapalı, yayının ve kameranın ne kadar açık kaldığını yazar. **Son hareketler** her değişikliğin süresini gösterir. Aynı odaya dönüşler birleştirilir. Mikrofon değişiklikleri oturumu bölmez. Bot açıldığında zaten seste olanların giriş zamanı bilinmiyorsa yalnızca gözlenen süre gösterilir. Bu süre XP hesabından bağımsızdır.
 
 **Bot bağlantısı** · İlk açılışta önceki kayıt yoksa süre alanında takibin başladığı belirtilir. Bot logu açıkken bağlantı kesildiğinde kırmızı, yeniden bağlandığında yeşil kart gönderilir. Dönüş kartında gün, saat, dakika ve saniye yer alır. Ağ veya VPS erişilemiyorsa anlık bildirim ulaşmayabilir. Kesinti başlangıcı kaydedilemediyse son bağlantı örneğine göre tahmini süre gösterilir.
 
@@ -1025,7 +1025,7 @@ Haftalık XP varsayılandır. ölçüt:Hepsinin liderleri her türün birincisin
 
 Alanlar · `üye · dönem`
 
-Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.
+Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını, mikrofon, kulaklık, yayın ve kamera sürelerini görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.
 
 #### /yılözeti
 

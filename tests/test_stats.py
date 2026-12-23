@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from datetime import date, datetime
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -272,6 +273,9 @@ def test_command_hides_private_channels(data):
         store = data.store
         data.message(message(cid=11))
         data.message(message(cid=12, channel=Obj(id=12, name="gizli")))
+        now = int(time.time())
+        data.voice(1, {5: seat(11, muted=True)}, now - 60)
+        data.voice(1, {}, now)
         cog = Stats(Obj(store=store, allowed={1}, is_ready=lambda: True))
 
         # Yalnızca tek kanalı herkese görünür yapan sahte kanal üretir.
@@ -291,6 +295,7 @@ def test_command_hides_private_channels(data):
                 await cog.stats.callback(cog, i, target, "week")
             card = json.dumps(sent.call_args.kwargs["embed"].to_dict(), ensure_ascii=False)
             assert "<#11>" in card and "<#12>" not in card and "gizli" not in card
+            assert ("Mikrofonu kapalı süre · **1 dk** · %100" in card) is bool(target)
         with pytest.raises(Denied):
             await cog.stats.callback(cog, i, Obj(bot=True), "week")
 
