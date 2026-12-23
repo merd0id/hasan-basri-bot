@@ -43,7 +43,7 @@ button.metric{display:block;text-align:left;color:inherit;width:100%}
 .talkRoom{padding:10px 0}
 .talkRoom .pill{cursor:pointer}
 .offNote{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;margin:14px 0;padding:14px 16px;border:1px solid #66502a;border-radius:12px;background:light-dark(#f5eee1,#372c19);color:light-dark(#3d2a00,#ffe3b3)}
-#quickActions{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:16px 0}
+#quickActions{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px;margin:16px 0}
 .quick,.act{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px;border-radius:14px;background:var(--surface);font-size:13px;text-align:center}
 .quick span,.act span{font-size:22px;line-height:1.2}
 .actGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px;margin:14px 0}

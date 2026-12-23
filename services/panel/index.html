@@ -10,7 +10,7 @@
 <script src="/app.js" defer></script>
 </head>
 <body>
-<header><div class="wrap"><button id="navToggle" aria-controls="tabs" aria-expanded="false" aria-label="Menüyü aç" hidden>☰</button><svg class="brandMark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#638bff"/><path fill="#fff" d="M8 11h5v4h5v-4h4v4h5v-4h5v8l-3 3v9h-6v-5a3 3 0 0 0-6 0v5h-6v-9l-3-3z"/></svg><strong>Hasan Basri</strong><small id="version">Yönetim</small><a class="guide-link" href="https://hasanbasribot.merd0id.com/#kesfet" target="_blank" rel="noopener noreferrer">Rehber ↗</a><button id="finderOpen" aria-label="Üye, ayar veya sayfa ara" hidden>🔎 <span>Ara</span></button><button id="sessionChip" type="button" popovertarget="sessionBox" aria-label="Oturum süresi" title="Oturum süresi" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span id="sessionLeft"></span></button><button id="exit" hidden>Çıkış</button></div></header>
+<header><div class="wrap"><button id="navToggle" aria-controls="tabs" aria-expanded="false" aria-label="Menüyü aç" hidden data-icon="menu"></button><svg class="brandMark" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#638bff"/><path fill="#fff" d="M8 11h5v4h5v-4h4v4h5v-4h5v8l-3 3v9h-6v-5a3 3 0 0 0-6 0v5h-6v-9l-3-3z"/></svg><strong>Hasan Basri</strong><small id="version">Yönetim</small><a class="guide-link" href="https://hasanbasribot.merd0id.com/#kesfet" target="_blank" rel="noopener noreferrer">Rehber ↗</a><button id="finderOpen" aria-label="Üye, ayar veya sayfa ara" data-icon="search" hidden><span>Ara</span></button><button id="bell" type="button" popovertarget="bellBox" aria-label="Bildirimler" title="Bildirimler" data-icon="bell" hidden><i class="count" id="bellCount" hidden></i></button><button id="sessionChip" type="button" popovertarget="sessionBox" aria-label="Oturum süresi" title="Oturum süresi" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg><span id="sessionLeft"></span></button><button id="exit" hidden>Çıkış</button></div></header>
 <main class="wrap">
 <section id="sign">
 <div class="sky"><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
@@ -34,48 +34,46 @@
 <!-- Oturum doğrulanınca app.js bu bölümü açar. Yetki denetimi sunucuda yapılır. -->
 <section id="dashboard" hidden>
 <nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><input id="pageSearch" type="search" placeholder="Sayfa ara" aria-label="Sayfa ara">
-<details open><summary>Günlük yönetim</summary>
-<button data-page="watch"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7.5 7.5a6.4 6.4 0 0 0 0 9m9-9a6.4 6.4 0 0 1 0 9M4.5 4.5a10.6 10.6 0 0 0 0 15m15-15a10.6 10.6 0 0 1 0 15"/></svg>Canlı durum<i class="count live" data-count="voice" hidden></i></button>
-<button data-page="roster"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2"/></svg>Üyeler</button>
-<button data-page="applications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 9l2 2 4-4M9 16h6"/></svg>Başvurular<i class="count" data-count="pending" hidden></i></button>
-<button data-page="tickets"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM14 6v12"/></svg>Destek talepleri<i class="count" data-count="tickets" hidden></i></button>
-<button data-page="draws"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10h16v11H4zM2 6h20v4H2zM12 6v15M12 6C9 6 7 5 7 3s4-2 5 3c1-5 5-5 5-3s-2 3-5 3"/></svg>Çekilişler<i class="count" data-count="draws" hidden></i></button>
-<button data-page="channels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7 21M17 3l-2 18M4 8h17M3 16h17"/></svg>Kanallar ve mesajlar</button>
+<button data-page="overview" data-icon="home" aria-pressed="true">Genel bakış</button>
+<div id="pinBox" hidden><p class="navTitle">Sabitlenenler</p><div id="pinRows"></div></div>
+<details name="menu"><summary data-icon="users">Topluluk<i class="count" data-sum hidden></i></summary>
+<button data-page="watch" data-icon="live">Canlı durum<i class="count live" data-count="voice" hidden></i></button>
+<button data-page="roster" data-icon="user">Üyeler</button>
+<button data-page="applications" data-icon="form">Başvurular<i class="count" data-count="pending" hidden></i></button>
+<button data-page="tickets" data-icon="ticket">Destek talepleri<i class="count" data-count="tickets" hidden></i></button>
+<button data-page="draws" data-icon="gift">Çekilişler<i class="count" data-count="draws" hidden></i></button>
+<button data-page="stats" data-icon="chart">İstatistikler</button>
+<button data-page="community" data-icon="trophy">Sıralama ve ekonomi</button>
 </details>
-<details open><summary>Genel</summary>
-<button data-page="overview" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Genel bakış</button>
-<button data-page="previews"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12q10-14 20 0-10 14-20 0M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>Önizleme</button>
-<button data-page="look"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18V3M12 3a9 9 0 0 1 0 18M12 8h6M12 12h9M12 16h6"/></svg>Site görünümü</button>
-<button data-page="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>Kurulum</button>
-<button data-page="features"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5a3 3 0 1 1 6 0h5v5a3 3 0 1 0 0 6v5h-5a3 3 0 1 0-6 0H4v-5a3 3 0 1 1 0-6z"/></svg>Modüller</button>
-<button data-page="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>İstatistikler</button>
-<button data-page="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21v-2a6 5 0 0 1 6-5h4a6 5 0 0 1 6 5v2M18 5q5 3 0 6M20 14q3 2 2 6"/></svg>Sıralama ve ekonomi</button>
-<button data-page="notebook"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h15v18H5zM8 3v18M11 8h6m-6 4h4"/></svg>Notlarım</button>
-<button data-page="presence" id="presenceTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4zM8 9h8M8 12h5"/></svg>Bot durumu</button>
-<button data-page="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6m4 0h8M3 17h10m4 0h4M13 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>Ayarlar</button>
-<button data-page="system" id="hostTab" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v6H3zM3 14h18v6H3zM7 7h1M7 17h1"/></svg>Sunucu sağlığı</button>
+<details name="menu"><summary data-icon="design">İçerik<i class="count" data-sum hidden></i></summary>
+<button data-page="channels" data-icon="hash">Kanallar ve mesajlar</button>
+<button data-page="designer" data-icon="design">Mesaj tasarımcısı</button>
+<button data-page="publish" data-icon="megaphone">Karşılama ve duyurular</button>
+<button data-page="previews" data-icon="eye">Önizleme</button>
+<button data-page="presence" data-icon="chat" id="presenceTab" hidden>Bot durumu</button>
+<button data-page="look" data-icon="globe">Site görünümü</button>
 </details>
-<details open><summary>Üyelik</summary>
-<button data-page="publish"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h5l12-5v15L8 14H3zM6 14l2 7h4l-2-6M9 9v5"/></svg>Yayın ve karşılama</button>
-<div class="navPlugins" data-nav="member"></div>
+<details name="menu"><summary data-icon="sliders">Ayarlar<i class="count" data-sum hidden></i></summary>
+<button data-page="setup" data-icon="gear">Kurulum</button>
+<button data-page="features" data-icon="puzzle">Modüller</button>
+<button data-page="systems" data-icon="blocks">Sunucu sistemleri</button>
+<button data-page="autoMod" data-icon="block">AutoMod</button>
+<button data-page="flows" data-icon="bolt">Otomasyonlar</button>
+<button data-page="shortcuts" data-icon="terminal">Komut yönetimi</button>
+<button data-page="inspect" data-icon="palette">Denetim ve renkler</button>
+<button data-page="settings" data-icon="sliders">Ayarlar</button>
 </details>
-<details open><summary>Yönetim ve güvenlik</summary>
-<button data-page="autoMod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6zM8 12h8M12 8v8"/></svg>AutoMod</button>
-<button data-page="flows"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 2-11 12h7l-1 8 12-13h-8z"/></svg>Otomasyonlar</button>
-<button data-page="systems"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 4h5v6h-5zM6 14h5v6H6z"/></svg>Sunucu sistemleri</button>
-<button data-page="shortcuts"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Komut yönetimi</button>
-<button data-page="ops"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v5q0 7-9 11Q3 18 3 11V6zM8 12l3 3 5-6"/></svg>İşlem merkezi</button>
-<button data-page="records"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM9 8h6M9 12h6M9 16h3"/></svg>Log kayıtları</button>
-<button data-page="inspect"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 0 0 0 18c5 0-2-6 4-6s6-12-4-12ZM7 12h.5M10 8h.5M15 8h.5M17 11h.5"/></svg>Denetim ve renkler</button>
-<div class="navPlugins" data-nav="safety"></div>
-</details>
-<details open><summary>Topluluk ve eğlence</summary>
-<div class="navPlugins" data-nav="social"></div>
+<details name="menu"><summary data-icon="archive">Kayıtlar<i class="count" data-sum hidden></i></summary>
+<button data-page="ops" data-icon="shield">İşlem merkezi</button>
+<button data-page="changelog" data-icon="history">İşlem geçmişi</button>
+<button data-page="records" data-icon="clipboard">Log kayıtları</button>
+<button data-page="system" data-icon="server" id="hostTab" hidden>Sunucu sağlığı</button>
+<button data-page="notebook" data-icon="book">Notlarım</button>
 </details>
 </nav>
 <button id="shade" aria-label="Menüyü kapat" hidden></button>
 <button id="pluginBack" hidden>← Modüller</button>
-<div class="pageHead"><span id="headIcon" class="moduleIcon" aria-hidden="true" hidden></span><div class="headText"><h1 id="heading">Genel bakış</h1><p id="subtitle"></p></div><div id="headSwitch" hidden></div><button id="refresh">↻ Yenile</button></div>
+<div class="pageHead"><span id="headIcon" class="moduleIcon" aria-hidden="true" hidden></span><div class="headText"><h1 id="heading">Genel bakış</h1><p id="subtitle"></p></div><div id="headSwitch" hidden></div><button id="pinPage" type="button" aria-pressed="false" hidden></button><button id="refresh" aria-label="Yenile">↻<span> Yenile</span></button></div>
 <section id="overview" class="page">
 <div class="sky" id="banner"><div><small>HASAN BASRİ  /  SUNUCU</small><h2 id="serverName"></h2><button id="toModules">Modülleri yönet →</button></div><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
 <circle cx="298" cy="76" r="70" fill="#6689ff" opacity=".14"/><circle cx="298" cy="76" r="56" fill="#89acff" opacity=".13"/>
@@ -84,33 +82,44 @@
 <path fill="#4b67ac" d="M0 150L148 87l52 13 46-21 84 25 90-40v86"/>
 <path fill="#293d74" d="M0 150l126-36 70 15 96-32 40 5 88-18v66"/>
 <g fill="#142443"><path d="M0 150l160-21 20-15 31 11v-23h7V70l5-29 5 29v32h5v18h13v-14h7q2-18 21-26l3-13 3 13q19 8 21 26h7v14h15V92h6V64l5-28 5 28v28h6v26l75-16v48z"/><path stroke="#142443" stroke-width="4" d="M214 84h18m93-8h18M213 71h20m92-10h18"/></g>
-<path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="emergencyNote" class="offNote" hidden><span>🚨 Acil durum açık. Moderatör işlemleri ve yeni başvurular durdu.</span><button id="emergencyOff">Kapat</button></div><div id="metrics"></div>
+<path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="emergencyNote" class="offNote" hidden><span data-icon="siren">Acil durum açık. Moderatör işlemleri ve yeni başvurular durdu.</span><button id="emergencyOff">Kapat</button></div><article id="nowBox" hidden aria-labelledby="nowTitle"><div class="headline"><h2 id="nowTitle">Şimdi ilgilen</h2><small id="nowInfo"></small></div><div id="nowRows"></div></article>
+<div class="homeBar"><button id="layoutOpen" type="button" data-icon="sliders" hidden>Kartları düzenle</button></div>
+<div id="metrics"></div>
 <article id="setupGuide" hidden><div class="headline"><h2 id="guideTitle"></h2><button id="guideHide" type="button">Gizle</button></div><progress id="guideMeter" aria-labelledby="guideTitle"></progress><div id="guideRows"></div></article>
-<div id="liveStrip" hidden></div>
-<div id="quickBox" hidden><div id="quickActions"></div></div>
-<div class="split">
-<article><h2>Sunucu etkinliği</h2>
+<div id="homeCards">
+<div id="liveStrip" data-card="live" hidden></div>
+<div id="quickBox" data-card="quick" hidden><div id="quickActions"></div></div>
+<article data-card="chart"><h2>Sunucu etkinliği</h2>
 <div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
 <select aria-label="Dönem" id="period"><option>7</option><option>30</option></select> gün</div>
 <p id="summary"></p><div id="chart"></div><small>Türkiye saati · Günlük değerler</small></article>
-<article id="quickMods"><div class="headline"><h2>Modüller</h2><strong id="quickCount"></strong></div><progress id="quickMeter" aria-label="Açık modül oranı"></progress><div id="quickList"></div></article>
-</div>
-<div class="split" id="privateStats">
-<article><span class="eyebrow">AYLIK SEZON</span><h2>XP liderleri</h2><div id="leaders"></div></article>
-<article><span class="eyebrow">SİSTEM</span><h2>Sunucu sağlığı</h2><div id="health"></div></article>
-</div><article id="pulse">
+<article id="quickMods" data-card="modules"><div class="headline"><h2>Modüller</h2><strong id="quickCount"></strong></div><progress id="quickMeter" aria-label="Açık modül oranı"></progress><div id="quickList"></div></article>
+<article class="privateCard" data-card="leaders"><span class="eyebrow">AYLIK SEZON</span><h2>XP liderleri</h2><div id="leaders"></div></article>
+<article class="privateCard" data-card="health"><span class="eyebrow">SİSTEM</span><h2>Sunucu sağlığı</h2><div id="health"></div></article>
+<article id="pulse" data-card="pulse">
 <div class="eyebrow">AKTİF ÜYE TAKİBİ · TÜRKİYE SAATİ</div>
 <div class="pulseHead"><h2>Çevrimiçi hareketi</h2><select id="pulseRange" aria-label="Aktivite dönemi"><option value="1">Son 1 saat</option><option selected value="24">Son 24 saat</option><option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></div>
 <div id="pulseStats"></div>
 <div id="pulsePlot" aria-label="Dönem ölçümleri"></div>
 <p id="pulsePoint" aria-live="polite"></p><small id="pulseNote"></small>
-</article><article id="heatmap"><span class="eyebrow">SON 7 GÜN  /  TÜRKİYE SAATİ</span><h2>Mesaj yoğunluğu</h2><div id="hours"></div><small id="peak"></small><div id="traffic"></div></article></section>
+</article><article id="heatmap" data-card="heatmap"><span class="eyebrow">SON 7 GÜN  /  TÜRKİYE SAATİ</span><h2>Mesaj yoğunluğu</h2><div id="hours"></div><small id="peak"></small><div id="traffic"></div></article></div></section>
 <section id="watch" class="page" hidden>
 <div class="watchHead"><span id="watchTime"></span></div>
 <div id="watchTiles"></div>
 <div id="watchNote" class="offNote" hidden></div>
 <div class="watchGrid"><article><div class="headline"><h2>Ses kanalları</h2><small id="watchVoice"></small></div><div id="watchRooms"></div><small id="watchEmpty"></small></article>
 <article id="watchPeople" hidden><h2 id="watchTitle"></h2><div id="watchRows"></div><small id="watchMore"></small></article></div></section>
+<section id="changelog" class="page" hidden>
+<article><div class="filters"><input id="historyQuery" type="search" maxlength="64" placeholder="Ayar, değer veya kişi" aria-label="Geçmişte ara"><label class="check"><input id="historyUndo" type="checkbox"> Yalnızca geri alınabilenler</label></div>
+<div id="historyScopes" class="chips" role="group" aria-label="Bölüm"></div><small id="historyInfo" role="status"></small><div id="historyRows"></div></article></section>
+<section id="designer" class="page" hidden>
+<form id="designForm" hidden></form>
+<div class="designGrid"><article id="designStage"><div class="headline"><h2 id="designName">Yeni mesaj</h2><small id="designSize" role="status"></small></div>
+<div class="mockTools"></div><div id="designFormat" class="chips" role="toolbar" aria-label="Metin biçimi"></div>
+<div id="designMock" class="mock"></div><p class="mockNote">Düzenlemek istediğin yazıya dokun. Boş bıraktığın bölümler gönderilmez.</p></article>
+<div id="designSide"><article><h2>Gönder</h2><label class="field"><span>Kanal</span><select id="designTarget"></select></label><small>Etiketler bildirim göndermez.</small><div class="deskActs"><button id="designSend" type="button" class="primary" data-icon="megaphone">Kanala gönder</button><button id="designSave" type="button">Şablonu kaydet</button><button id="designCopy" type="button">Farklı kaydet</button></div></article>
+<article><h2>Kart</h2><div id="designCard"></div></article>
+<article><div class="headline"><h2>Şablonlar</h2><button id="designNew" type="button" data-icon="plus">Yeni</button></div><div id="designRows"></div></article></div></div></section>
 <section id="previews" class="page" hidden><div class="split"><article id="galleryRows"></article><article id="galleryShow" aria-live="polite"></article></div></section>
 <section id="look" class="page" hidden>
 <div id="lookLink" class="offNote" hidden></div>
@@ -121,7 +130,7 @@
 <div id="lookStage"><iframe id="lookFrame" title="Tanıtım sitesi önizlemesi"></iframe></div>
 <p id="lookNote" class="mockNote" role="status"></p>
 </article></div>
-<button id="lookOpen" type="button" class="primary">👁 Önizle</button></section>
+<button id="lookOpen" type="button" class="primary" data-icon="eye">Önizle</button></section>
 <section id="roster" class="page" hidden>
 <article><input id="rosterQuery" type="search" maxlength="64" placeholder="Ad, kullanıcı adı veya kimlik" aria-label="Üye bul">
 <div id="rosterFilters" class="chips" role="group" aria-label="Üye filtresi"></div><small id="rosterInfo" role="status"></small><div id="rosterRows"></div></article></section>
@@ -129,14 +138,14 @@
 <article><h2>Son kararlar</h2><div id="appRecent"></div></article></section>
 <section id="tickets" class="page" hidden><article><h2>Açık talepler</h2><div id="ticketRows"></div></article>
 <article><h2>Kapanan talepler</h2><div id="ticketPast"></div></article></section>
-<section id="draws" class="page" hidden><div class="topActs"><button id="drawNew" class="primary">🎉 Çekiliş aç</button></div>
+<section id="draws" class="page" hidden><div class="topActs"><button id="drawNew" class="primary" data-icon="gift">Çekiliş aç</button></div>
 <div id="drawRows" class="deskGrid"></div><article><h2>Sonuçlananlar</h2><p>Son 7 gün içinde yeniden kazanan seçebilirsin.</p><div id="drawPast"></div></article></section>
-<section id="channels" class="page" hidden><div class="topActs"><button id="chSend" class="primary">📣 Mesaj gönder</button><button id="chPoll">📊 Oylama aç</button><button id="chEvent">📅 Etkinlik duyur</button></div>
+<section id="channels" class="page" hidden><div class="topActs"><button id="chSend" class="primary" data-icon="megaphone">Mesaj gönder</button><button id="chPoll" data-icon="chart">Oylama aç</button><button id="chEvent" data-icon="calendar">Etkinlik duyur</button></div>
 <article><h2>Şu an seste</h2><div id="talkingRows"></div></article>
 <article><h2>Kanallar</h2><input id="channelQuery" type="search" placeholder="Kanal veya kategori" aria-label="Kanal ara"><div id="channelRows"></div></article>
 <article><h2>Yaklaşan etkinlikler</h2><div id="eventRows"></div></article></section>
 <section id="setup" class="page" hidden><div id="setupGrid"></div>
-<div id="setupGroup" hidden><button id="setupBack">← Tüm ayarlar</button><div id="setupMain"><article><div id="setupHead"></div><form id="setupForm"></form></article><article id="setupShow" hidden><span class="eyebrow">CANLI ÖNİZLEME</span><div id="setupMock" class="mock"></div></article></div><div id="setupExtra"></div></div></section>
+<div id="setupGroup" hidden><button id="setupBack">← Tüm ayarlar</button><div id="setupMain"><article><div id="setupHead"></div><form id="setupForm"></form></article><article id="setupShow" hidden><span class="eyebrow">CANLI ÖNİZLEME</span><div class="mockTools"></div><div id="setupMock" class="mock"></div></article></div><div id="setupExtra"></div></div></section>
 <section id="stats" class="page" hidden>
 <div class="statBar"><div id="statPeriods" class="chips" role="group" aria-label="Dönem"></div><div class="statStep"><button id="statPrev" aria-label="Önceki dönem">‹</button><strong id="statLabel" aria-live="polite"></strong><button id="statNext" aria-label="Sonraki dönem">›</button></div><button id="statCsv">CSV indir</button></div>
 <p id="statSince"></p>
@@ -232,24 +241,24 @@
 <div class="headline"><div><span class="eyebrow">KURUCU · SON 30 GÜN</span><h2>İşlem merkezi</h2></div><button id="opsRefresh">↻ Yenile</button></div>
 <div id="opsMetrics"></div>
 <section class="pulseBox">
-<div class="headline"><h3>📈 Sunucu hareketi</h3><select id="activityDays"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
+<div class="headline"><h3 data-icon="trend">Sunucu hareketi</h3><select id="activityDays"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
 <select id="pulseKind"><option value="1">Mesaj yazan üyeler</option><option value="2">Mesajlar</option><option value="3">Girişler</option><option value="4">Çıkışlar</option><option value="5">Dolaşımdaki BC · banka dahil</option></select>
 <div id="pulseBars"></div><p id="pulseInfo"></p><div id="pulseRank"></div>
 </section>
-<details><summary>📋 Log yönlendirme ve kayıt</summary>
+<details><summary data-icon="clipboard">Log yönlendirme ve kayıt</summary>
 <p>Bir log türünü özel kanalın üzerine sürükle veya listelerden seç. Değişikliği onaylamadan önce hedefi kontrol et.</p>
 <form id="logRouteForm"><select id="routeType" aria-label="Log türü"></select><select id="routeTarget" aria-label="Özel kanal"></select><button>Yönlendir</button></form>
 <div class="routeBoard"><div id="routeCards"></div><div id="routeDrops"></div></div><button id="guestAuto" type="button"></button></details>
-<details><summary>🏷️ Üye rolü yönetimi</summary>
+<details><summary data-icon="tag">Üye rolü yönetimi</summary>
 <p>Üye rolünün altındaki ek izinsiz roller için Discord kimliklerini gir.</p>
 <form id="memberRole"><input id="roleMember" inputmode="numeric" placeholder="Üye kimliği" required pattern="[0-9]{1,19}"><input id="roleValue" inputmode="numeric" placeholder="Rol kimliği" required pattern="[0-9]{1,19}"><select id="roleMode"><option value="add">Rol ver</option><option value="remove">Rolü kaldır</option></select><button>İncele</button></form></details>
-<details><summary>🕘 Son 30 panel işlemi</summary><div id="opsHistory"></div></details>
+<details><summary data-icon="history">Son 30 panel işlemi</summary><div id="opsHistory"></div></details>
 <div class="split">
-<article><h2>🎰 Casino</h2><small>Oyun · el sayısı · toplam bahis · oyuncu neti</small><div id="gameRows"></div></article>
-<article><h2>🗄️ Mesaj önbelleği</h2><progress id="bodyMeter" max="100000"></progress><p id="cacheInfo"></p><small>Son 7 gündeki log gönderim hataları</small><div id="failedRows"></div></article>
+<article><h2 data-icon="casino">Casino</h2><small>Oyun · el sayısı · toplam bahis · oyuncu neti</small><div id="gameRows"></div></article>
+<article><h2 data-icon="archive">Mesaj önbelleği</h2><progress id="bodyMeter" max="100000"></progress><p id="cacheInfo"></p><small>Son 7 gündeki log gönderim hataları</small><div id="failedRows"></div></article>
 </div>
-<article><div class="headline"><h2>🎫 Açık destek talepleri</h2><small id="replyStats"></small></div><div id="openRows"></div></article>
-<article><div class="headline"><h2>🛡️ Son 50 işlem</h2><input id="caseFilter" type="search" placeholder="Üye, işlem, yetkili" aria-label="İşlem ara"></div><div id="caseRows"></div></article>
+<article><div class="headline"><h2 data-icon="ticket">Açık destek talepleri</h2><small id="replyStats"></small></div><div id="openRows"></div></article>
+<article><div class="headline"><h2 data-icon="shield">Son 50 işlem</h2><input id="caseFilter" type="search" placeholder="Üye, işlem, yetkili" aria-label="İşlem ara"></div><div id="caseRows"></div></article>
 <article><div class="headline"><h2>Kanal ve rol ayarlarını geri yükle</h2><button id="snapshotNames">Geri dönüş noktası oluştur</button></div><small>Kanal ve rol adlarını, mevcut kanal izinlerini tek tek incele. İzin değişiklikleri erişimi etkileyebilir.</small><div id="changes"></div></article>
 <article><h2>Sunucu tercihleri</h2>
 <form id="opsForm"><div class="opsFields">
@@ -286,7 +295,7 @@
 <form id="greet">
 <div class="split">
 <div>
-<label for="arrKind">Mesaj türü</label><select id="arrKind"><option value="join">👋 Karşılama</option><option value="leave">🌙 Veda</option><option value="dm">✉️ Katılım DM’si</option><option value="approval">✅ Onay DM’si</option><option value="intro">📌 Sunucu tanıtımı</option></select>
+<label for="arrKind">Mesaj türü</label><select id="arrKind"><option value="join">Karşılama</option><option value="leave">Veda</option><option value="dm">Katılım DM’si</option><option value="approval">Onay DM’si</option><option value="intro">Sunucu tanıtımı</option></select>
 <div class="arrFlags"><label><input type="checkbox" id="arrEnabled">Etkin</label><label><input type="checkbox" id="arrSkip">Botları atla</label><label><input type="checkbox" id="arrEmbed">Embed mesajı</label></div>
 <label id="arrTarget">Gönderim kanalı<select id="arrChannel"></select></label>
 <label for="template">Mesaj metni</label><textarea id="template" required rows="4" maxlength="1000"></textarea>
@@ -299,11 +308,11 @@
 <button type="button" id="arrClear">Tema fonuna dön</button>
 </div>
 <div>
-<span class="eyebrow">CANLI ÖNİZLEME · ÖRNEK ÜYE</span>
+<span class="eyebrow">CANLI ÖNİZLEME · ÖRNEK ÜYE</span><div class="mockTools"></div>
 <div class="arrMock"><strong>Hasan Basri</strong> <small>UYG</small>
 <div id="arrBubble"><h3 id="arrHeading"></h3><p id="sample"></p><canvas id="arrCanvas" width="900" height="400"></canvas></div></div>
 <p id="arrNote"></p>
-<div class="tokens"><button type="button" id="arrShow">👁 Kayıtlı halini gör</button><button type="button" id="arrTest">Kayıtlı örneği DM ile dene</button><button type="button" id="arrAccess">Kanal izinlerini ayarla</button><button type="button" id="arrCreate">Tanıtım kanalı kur</button><button id="arrPost" type="button">Kayıtlı tanıtımı yayımla</button></div>
+<div class="tokens"><button type="button" id="arrShow" data-icon="eye">Kayıtlı halini gör</button><button type="button" id="arrTest">Kayıtlı örneği DM ile dene</button><button type="button" id="arrAccess">Kanal izinlerini ayarla</button><button type="button" id="arrCreate">Tanıtım kanalı kur</button><button id="arrPost" type="button">Kayıtlı tanıtımı yayımla</button></div>
 <hr><h3>İstatistik kanalları</h3><p>Üye, ses, takviye ve bot sayılarını göster. Uygunsa aktif ve kayıtsız üyeler de eklenir. Otomatik yenileme 10 dakikada bir yapılır.</p>
 <button id="arrStats" type="button">Eksik sayaçları kur</button>
 </div></div></form></article>
@@ -392,24 +401,28 @@
 <section id="settings" class="page" hidden>
 <div class="split">
 <article id="controls"><h2>Koruma ve gizlilik</h2><div id="security"></div></article>
-<article><h2>Panel işlem geçmişi</h2><div id="history"></div></article></div>
+<article><h2>Son panel işlemleri</h2><div id="history"></div><button id="historyOpen" type="button">Tüm geçmişi aç →</button></article></div>
 </section><footer>İşlem yapmazsan oturum 15 dakikada, her durumda 8 saatte kapanır. {{SESSION_HINT}}</footer>
 </section>
 </main>
-<div id="saveBar" role="region" aria-label="Kaydedilmemiş değişiklikler" hidden><span>Kaydedilmemiş değişikliklerin var.</span><button id="saveReset" type="button">Vazgeç</button><button id="saveNow" type="button" class="primary">Kaydet</button></div>
+<div id="saveBar" role="region" aria-label="Kaydedilmemiş değişiklikler" hidden><span id="saveText">Kaydedilmemiş değişikliklerin var.</span><button id="saveDiff" type="button">Farkları gör</button><button id="saveReset" type="button">Vazgeç</button><button id="saveNow" type="button" class="primary">Kaydet</button></div>
 <dialog id="replyDialog"><h2 id="replyHeading"></h2><label>Hazır yanıt<select id="replyPreset"><option value="">Kendi yanıtım</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select></label>
 <label>Yanıt<textarea id="replyBody" rows="6" maxlength="1500"></textarea></label><div class="actions"><button id="replyCancel">Vazgeç</button><button id="replySend" class="primary">Önizle</button></div></dialog>
-<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span>🏠</span>Genel</button><button data-dock="roster"><span>👥</span>Üyeler</button><button data-dock="applications"><span>📝</span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span>🎫</span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span>☰</span>Menü</button></nav>
+<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span data-icon="home"></span>Genel</button><button data-dock="roster"><span data-icon="users"></span>Üyeler</button><button data-dock="applications"><span data-icon="form"></span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span data-icon="ticket"></span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span data-icon="menu"></span>Menü</button></nav>
 <div id="sessionBox" popover role="dialog" aria-labelledby="sessionTitle"><h2 id="sessionTitle">Oturum süresi</h2>
 <div class="sessionLine"><span id="idleName">İşlem yapmazsan kapanır</span><strong id="idleLeft"></strong></div><progress id="idleMeter" max="900" aria-labelledby="idleName"></progress>
 <div class="sessionLine"><span id="limitName">8 saatlik sınır</span><strong id="limitLeft"></strong></div><progress id="limitMeter" max="28800" aria-labelledby="limitName"></progress>
 <p id="sessionNote"></p><button id="sessionRenew" type="button" class="primary">Süreyi uzat</button></div>
+<div id="bellBox" popover role="dialog" aria-labelledby="bellTitle"><div class="headline"><h2 id="bellTitle">Bildirimler</h2><small id="bellState"></small></div><div id="bellRows"></div>
+<label class="check"><input id="bellDesk" type="checkbox"> Bu cihazda masaüstü bildirimi göster</label><small id="bellNote"></small></div>
+<dialog id="diff" aria-labelledby="diffTitle"><h2 id="diffTitle">Kaydetmeden önce incele</h2><div id="diffRows"></div><div class="actions"><button id="diffBack" type="button">Düzenlemeye dön</button><button id="diffSave" type="button" class="primary">Kaydet</button></div></dialog>
+<dialog id="layout" aria-labelledby="layoutTitle"><h2 id="layoutTitle">Genel bakışı düzenle</h2><p>Gizlediğin kartlar burada kalır, istediğin zaman yeniden açabilirsin.</p><div id="layoutRows"></div><div class="actions"><button id="layoutReset" type="button">İlk düzene dön</button><button id="layoutDone" type="button" class="primary">Bitti</button></div></dialog>
 <div id="toast" popover="manual" role="status"></div>
 <dialog id="sheet" class="drawer" aria-label="Üye ayrıntıları"><button id="sheetClose" class="closeX" aria-label="Kapat">×</button><div id="sheetBody"></div></dialog>
 <dialog id="talk" class="drawer" aria-labelledby="talkTitle"><button id="talkClose" class="closeX" aria-label="Kapat">×</button><h2 id="talkTitle"></h2><small id="talkMeta"></small><div id="talkActions"></div><div id="talkLines" tabindex="0" aria-label="Görüşme"></div>
 <form id="talkForm"><select id="talkPreset" aria-label="Hazır yanıt"><option value="">Hazır yanıt seç</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select><textarea id="talkBody" rows="3" maxlength="1500" placeholder="Yanıtını yaz" aria-label="Yanıt" required></textarea><div id="talkActs"><button id="talkSend" class="primary">Gönder</button></div></form></dialog>
 <dialog id="finder" aria-label="Genel arama"><button id="finderClose" class="closeX" aria-label="Kapat">×</button><input id="finderQuery" type="search" maxlength="64" placeholder="Üye, ayar, işlem veya sayfa" aria-label="Ara"><div id="finderRows"></div></dialog>
-<dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><div class="askGrid"><div id="askFields"></div><div id="askShow" hidden><span class="eyebrow">CANLI ÖNİZLEME</span><div id="askMock" class="mock"></div></div></div><p id="askError" role="alert"></p><div class="actions"><button type="button" id="askCancel">Vazgeç</button><button id="askOk" class="primary">Onayla</button></div></form></dialog>
+<dialog id="ask" aria-labelledby="askTitle"><form id="askForm"><h2 id="askTitle"></h2><p id="askText"></p><div class="askGrid"><div id="askFields"></div><div id="askShow" hidden><span class="eyebrow">CANLI ÖNİZLEME</span><div class="mockTools"></div><div id="askMock" class="mock"></div></div></div><p id="askError" role="alert"></p><div class="actions"><button type="button" id="askCancel">Vazgeç</button><button id="askOk" class="primary">Onayla</button></div></form></dialog>
 <dialog id="expiry" aria-labelledby="expiryTitle" aria-describedby="expiryText"><span class="eyebrow">OTURUM</span><h2 id="expiryTitle">Oturumun kapanmak üzere</h2><p id="expiryText">Süre dolunca panel kapanır. Çalışmayı sürdürmek için <strong>Devam et</strong> düğmesine bas.</p><p id="expiryLeft" role="timer"></p><p id="expiryNote" role="status"></p><div class="actions"><button id="expiryBack" type="button">Panele dön</button><button id="expiryRenew" type="button" class="primary">Devam et</button></div></dialog>
 <dialog id="confirm"><form method="dialog"><span class="eyebrow">DEĞİŞİKLİĞİ ONAYLA</span><h2 id="question"></h2><p id="detail"></p><div class="actions"><button value="cancel" autofocus>Vazgeç</button><button class="primary" value="ok">Onayla</button></div></form></dialog>
 </body>

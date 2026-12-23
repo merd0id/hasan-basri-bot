@@ -1,0 +1,47 @@
+/* Mesaj tasarımcısı. Sunucu bu dosyayı app.css sonuna ekler. */
+.designGrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:18px;align-items:start}
+.designGrid article{margin:0 0 18px}
+#designStage{position:sticky;top:calc(var(--top) + 16px)}
+.designGrid h2{margin-top:0}
+.designGrid .headline{margin:0 0 14px}.designGrid .headline h2{margin:0}
+#designSize.over{color:light-dark(#a3303d,#ff9aa8);font-weight:700}
+#designFormat{margin:0 0 10px;gap:6px}
+#designFormat button{padding:6px 11px;border-radius:8px;min-height:0}
+#designFormat button:first-child{font-weight:800}
+#designFormat button:disabled{opacity:.45;cursor:default}
+#designMock .dcBody{justify-items:stretch}
+#designMock .dcEmbed{width:min(100%,520px)}
+.dcEdit{min-width:0;padding:2px 5px;margin:-2px -5px;border-radius:5px;outline:1px dashed transparent;cursor:text}
+.dcEdit:hover{outline-color:var(--dcHint)}
+.dcEdit:focus-visible{outline:3px solid var(--accent)}
+.dcEdit.blank{color:var(--dcHint);font-weight:400;outline-color:color-mix(in srgb,var(--dcHint) 45%,transparent)}
+.dcEdit textarea{display:block;width:100%;min-height:0;margin:0;padding:0;border:0;border-radius:0;outline:0;background:none;color:inherit;font:inherit;line-height:inherit;resize:none;overflow:hidden}
+.dcEdit:has(textarea){outline:2px solid var(--accent)}
+.dcEdit{position:relative}
+.dcCount{position:absolute;z-index:2;right:4px;top:100%;margin-top:3px;padding:0 6px;border-radius:5px;background:var(--dcWell);color:var(--dcHint);font-size:11px;font-weight:400;line-height:18px;pointer-events:none}
+.dcStrong{font-weight:700;color:var(--dcStrong)}
+.dcTools{display:flex;align-items:center;gap:6px;margin-top:6px}
+.dcTools .small{padding:3px 8px;min-height:0;font-size:12px;background:var(--dcPill);border-color:transparent;color:inherit}
+.dcRemove{display:grid;place-items:center;width:26px;height:26px;min-height:0;padding:0;border:0;border-radius:7px;background:var(--dcPill);color:var(--dcText);font-size:17px;line-height:1}
+.dcPicture{position:relative}
+.dcPicture:empty{display:none}
+.dcPicture canvas{width:auto;max-width:100%;max-height:360px}
+.dcPicture>.dcRemove{position:absolute;top:8px;right:8px;background:#111c;color:#fff}
+#designMock .dcButton{display:flex;align-items:center;gap:8px;padding:4px 5px 4px 14px;color:#fff}
+#designMock .dcButton .plainLink{color:inherit;font-size:14px}
+#designMock .dcButton .dcRemove{background:#0004;color:#fff}
+#designCard .check{display:flex;align-items:center;gap:10px}
+#designCard .check input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--blue)}
+.designColors{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.designColors button{width:32px;height:32px;min-height:0;padding:0;border-radius:9px;border:2px solid transparent}
+.designColors button[aria-pressed=true]{border-color:var(--text);box-shadow:0 0 0 2px var(--surface) inset}
+.designColors input{width:44px;height:32px;min-height:0;padding:2px;margin:0}
+.designColors :disabled{opacity:.4}
+.filePick{display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:1px solid var(--edge);border-radius:9px;background:var(--press);cursor:pointer;font-weight:600}
+.filePick:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+.designRow{display:flex;align-items:center;gap:8px}
+.designRow [aria-current=true]{background:var(--rise)}
+.designRow .small{flex:none}
+.designDot{flex:none;width:12px;height:34px;border-radius:4px}
+#designSide .deskActs{margin-top:14px}
+@media(max-width:1000px){.designGrid{grid-template-columns:minmax(0,1fr)}#designStage{position:static}}

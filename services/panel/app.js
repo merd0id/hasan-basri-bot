@@ -20,7 +20,6 @@ function reset() {
   resetManage();
   baselines.clear();discards.clear();el("saveBar").hidden=true;
   mods=[];plugin=null;clearPresence();
-  for(const slot of document.querySelectorAll(".navPlugins"))slot.replaceChildren();
   for(const id of ["quickList","quickCount","pluginLinks","pluginCommands","headSwitch"])el(id).replaceChildren();
   el("replyDialog").close();
   el("replyBody").value=el("replyPreset").value=el("replyHeading").textContent="";
@@ -102,7 +101,7 @@ const moduleInfo={
  tag:["🏷️","Sunucu etiketini kullanan üyeleri takip et.","/tag"],
  draw:["🎉","Katılım koşullarıyla çekilişler düzenle.","/çekiliş"]
 };
-// Yan menü ve modül kataloğu aynı kategorileri kullanır.
+// Modül kataloğunun kategorileri
 const moduleGroups=[
  ["member","Üyelik",["publish"],["registration","roles","invites","tag","birthday"]],
  ["safety","Yönetim ve güvenlik",["autoMod","flows","systems","shortcuts"],["guard","ticket"]],
@@ -150,7 +149,7 @@ function moduleCard(icon,title,text,note,open){
  const card=item("div","","moduleCard"),name=item("button",title,"cardLink");
  name.onclick=open;
  const heading=item("h3","");heading.append(name);
- card.append(item("span",icon,"moduleIcon"),heading,item("p",text),item("small",note));
+ card.append(mark(icon,"moduleIcon"),heading,item("p",text),item("small",note));
  return card;
 }
 function drawModules(){
@@ -161,15 +160,6 @@ function drawModules(){
  const extra=mods.filter(m=>!known.has(m.key)).map(m=>m.key);
  el("modules").replaceChildren(...moduleGroups.map(([id,title,tools,keys])=>{
   const list=(id==="social"?[...keys,...extra]:keys).map(k=>byKey.get(k)).filter(Boolean);
-  document.querySelector('[data-nav="'+id+'"]').replaceChildren(...list.map(m=>{
-   const b=item("button","","navPlugin"+(m.on?" on":""));
-   const icon=item("span",about(m.key)[0],"navIcon");icon.setAttribute("aria-hidden","true");
-   b.dataset.plugin=m.key;
-   b.setAttribute("aria-pressed",String(!el("plugin").hidden&&plugin===m.key));
-   b.append(icon,item("span",m.title),item("i",m.on?"Açık":"Kapalı"));
-   b.onclick=()=>show("plugin",m.key);
-   return b;
-  }));
   const grid=item("div","","moduleGrid");
   grid.append(...tools.map(page=>{
    const [icon,name,text]=toolInfo[page];
@@ -190,7 +180,7 @@ function drawModules(){
  el("quickMeter").max=mods.length||1;el("quickMeter").value=active;
  el("quickList").replaceChildren(...mods.map(m=>{
   const b=item("button","",m.on?"on":"");
-  b.append(item("span",about(m.key)[0]),item("span",m.title),item("i",m.on?"Açık":"Kapalı"));
+  b.append(mark(about(m.key)[0]),item("span",m.title),item("i",m.on?"Açık":"Kapalı"));
   b.onclick=()=>show("plugin",m.key);
   return b;
  }));
@@ -238,7 +228,7 @@ el("moduleQuery").oninput=el("moduleState").onchange=filterModules;
 
 // Form değerlerini son kayıtla karşılaştır. Fark varsa kaydetme çubuğunu göster.
 const baselines=new Map(),discards=new Map();
-const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm","lookForm"];
+const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm","lookForm","designForm"];
 let saved=null;
 function serialize(form){
  return JSON.stringify([form.dataset.touched||"",...[...form.elements].filter(f=>f.id!=="arrKind"&&f.type!=="button").map(f=>["checkbox","radio"].includes(f.type)?f.checked:f.value)]);
@@ -250,11 +240,14 @@ function settle(id,discard){
  delete el(id).dataset.touched;
  baselines.set(id,serialize(el(id)));
  discards.set(id,discard);
+ snapshots.set(id,formFields(el(id)));
  syncBar();
 }
 const dirtyForm=()=>formIds.find(isDirty);
 function syncBar(){
- el("saveBar").hidden=!session||!dirtyForm();
+ const id=session&&dirtyForm();
+ el("saveBar").hidden=!id;
+ if(id)el("saveText").textContent=formDiff(id).length+" değişiklik kaydedilmedi.";
 }
 // Kayıt bekleyen form varken sayfadan ayrılmayı durdur.
 function held(){
@@ -281,14 +274,10 @@ function paint(s) {
   el("guild").textContent = el("serverName").textContent = s.name;
   el("initial").textContent=Array.from(s.name)[0]||"H";
   el("navToggle").hidden=el("toModules").hidden=!!s.readonly;
-  el("metrics").replaceChildren(...[["Toplam üye",s.members],["Kayıt bekleyen",s.pending],["Açık talep",s.tickets],["Aktif çekiliş",s.draws]].map(([name,n]) => {
-    const page=!s.readonly&&{"Toplam üye":"roster","Kayıt bekleyen":"applications","Açık talep":"tickets","Aktif çekiliş":"draws"}[name];
-    const card = item(page?"button":"div","","metric");
-    if(page)card.onclick=()=>show(page);
-    card.append(item("span",name),item("b",n == null ? "—" : number.format(n)));
-    return card;
-  }));
-  for(const id of ["quickMods","privateStats","pulse","heatmap","tabs"]) el(id).hidden=!!s.readonly;
+  if(s.ui&&!uiWait)ui=s.ui;
+  drawTiles(s);
+  drawLayout(!!s.readonly);
+  el("tabs").hidden=!!s.readonly;
   el("overview").classList.toggle("reader",!!s.readonly);
   pageHeader();
   if(s.readonly){
@@ -310,7 +299,7 @@ function paint(s) {
   }
   const labels=Object.fromEntries(s.modules.map(m=>[m.key,m.title]));
   Object.assign(labels,{log_preview_nsfw:"NSFW içerik göster",log_preview:"Log metni",reader:"Moderatör özeti",weekly_report:"Haftalık rapor",message_xp:"Mesaj XP",stats:"Ayrıntılı istatistik",protect:"Koruma",emergency:"Acil durum",presence:"Bot durumu",bio:"Profil açıklaması"});
-  el("history").replaceChildren(...s.history.map(([ts,actor,key,value])=>{
+  el("history").replaceChildren(...s.history.slice(0,8).map(([ts,actor,key,value])=>{
     const status=key in labels && !["message_xp","presence","bio"].includes(key) ? (Number(value)?"Açık":"Kapalı") : value;
     const line=item("p",(labels[key]||key)+" · "+status);
     line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+actor));
@@ -545,6 +534,8 @@ const pageHints={
   applications:"Bekleyen üyelik başvurularını incele ve karara bağla",
   tickets:"Talepleri oku, yanıtla, yetkiliye ver ve kapat",
   draws:"Çekiliş aç, düzenle ve sonuçlandır",
+  designer:"Mesajı önizleme üzerinde düzenle, şablon olarak sakla ve gönder",
+  changelog:"Panelde yapılan işlemleri süz, ayar değişikliklerini geri al",
   channels:"Kanalları kilitle, temizle ve mesaj gönder",
   setup:"Komutla yapılan tüm sunucu ayarları",
   notebook:"Kurucuya özel Markdown notları ve hatırlatmalar",
@@ -569,15 +560,16 @@ const pageName=button=>[...button.childNodes].filter(n=>n.nodeType===3).map(n=>n
 function pageHeader(){
   const inside=!el("plugin").hidden, m=inside&&mods.find(x=>x.key===plugin);
   for(const id of ["pluginBack","headIcon","headSwitch"])el(id).hidden=!m;
+  drawPins();
+  const current=document.querySelector('#tabs button[data-page][aria-pressed="true"]'),fold=current?.closest("details");
+  if(fold)fold.open=true;
   if(m){
-    el("headIcon").textContent=about(m.key)[0];
+    el("headIcon").replaceChildren(mark(about(m.key)[0]));
     el("heading").textContent=m.title;
     el("subtitle").textContent=about(m.key)[1];
     return;
   }
-  const current=document.querySelector('#tabs button[data-page][aria-pressed="true"]');
   if(!current)return;
-  current.closest("details").open=true;
   el("heading").textContent=pageName(current);
   el("subtitle").textContent=pageHints[current.dataset.page];
 }
@@ -607,7 +599,7 @@ function show(id,key=null) {
   if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
   plugin=key;
-  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-pressed", String(key?b.dataset.plugin===key:b.dataset.page === id)));
+  document.querySelectorAll("#tabs button[data-page]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page===(key?"features":id))));
   if(key)drawPlugin();
   pageHeader();
   openManage(id,key);
@@ -659,7 +651,7 @@ function filterLogs() {
   el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Üye;Kart\r\n"+rows.map(([ts,kind,id,url,title,subject])=>[new Date(ts*1000).toISOString(),kind,id||"",subject||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
   el("logs").replaceChildren(...rows.map(([ts,kind,id,url,title,subject,mid,note])=>{
     const box=item("div","","eventLine");
-    const mark=item("button",note?"✓ İncelendi":"İncele");
+    const mark=item("button",note?"İncelendi":"İncele");
     mark.onclick=()=>{
       const value=prompt("Kurucu notu · En fazla 200 karakter. İncelemeyi kaldırmak için boş bırak.",note||"");
       if(value!==null && (value.trim()||note))review("İncelemeyi kaydet",value.trim()||"İnceleme kaldırılacak.","reviewLog",{message:mid,note:value});
@@ -1163,7 +1155,7 @@ function paintOps(s){
      };
      el("replyDialog").showModal();
    };
-   return [link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid),user,staff,clock(end),b];
+   return [dress(link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid)),user,staff,clock(end),b];
  }));
  el("guestAuto").textContent="Yeni üyelere Kayıtsız · "+(s.guest?"Açık · Kapat":"Kapalı · Aç");
  el("guestAuto").onclick=()=>review("Kayıt ayarı",s.guest?"Otomatik Kayıtsız rolünü kapat":"Yeni üyelere Kayıtsız rolünü ver","guestAuto",{active:!s.guest});
@@ -1438,8 +1430,8 @@ function drawFlows(data){
   };
   const passed=data.checks.filter(r=>r[1]).length;
   el("flowScore").textContent=passed+" / "+data.checks.length;
-  el("criticalState").textContent=data.emergency?"⚠ Acil durum açık":"Acil durum kapalı";
-  showLines("flowChecks",data.checks.map(([title,ok])=>[title,ok?"✓ Hazır":"Eksik"]));
+  el("criticalState").textContent=data.emergency?"Acil durum açık":"Acil durum kapalı";
+  showLines("flowChecks",data.checks.map(([title,ok])=>[title,ok?"Hazır":"Eksik"]));
   showLines("flowRooms",data.rooms.map(([name,n,cap])=>[name,n+(cap?" / "+cap:" kişi")]),"Şu an ses odalarında kimse yok.");
   showLines("flowCoins",[["Güncel cüzdan toplamı",number.format(data.amount[1])+" BC"],["Oynanan tur",number.format(data.rounds[0])],["Toplam bahis",number.format(data.rounds[1])+" BC"],["Oyuncuların net sonucu",number.format(data.rounds[2])+" BC"]]);
   showLines("flowRuns",data.runs.map(([ts,title,uid,result])=>[new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+uid,result]),"Henüz tetiklenen kural yok.");
@@ -1481,9 +1473,18 @@ function drawFlows(data){
 
 function filterPages(){
   const query=lower(el("pageSearch").value.trim());
+  // Menü normalde tek bölüm açar. Aramada eşleşen bütün bölümler açılabilmeli.
+  for(const fold of document.querySelectorAll("#tabs details")){
+    if(query)fold.removeAttribute("name");
+    else if(!fold.name){
+      fold.open=Boolean(fold.querySelector('[aria-pressed="true"]'));
+      fold.name="menu";
+    }
+  }
   for(const b of document.querySelectorAll("#tabs button")){
     b.classList.toggle("filtered",!lower(b.textContent).includes(query));
-    if(query&&!b.classList.contains("filtered"))b.closest("details").open=true;
+    const fold=b.closest("details");
+    if(query&&fold&&!b.classList.contains("filtered"))fold.open=true;
   }
 }
 el("pageSearch").oninput=filterPages;

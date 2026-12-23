@@ -179,15 +179,21 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **Canlı durum** sayfası seste kimlerin olduğunu, hangi kanalda ne kadar kaldıklarını ve üyelerin aktif, boşta veya çevrimdışı olduğunu gösterir. Sayfa açıkken 10 saniyede bir yenilenir. Çevrimiçi bilgisi için Developer Portal’da Presence Intent, bot ortamında ENABLE_PRESENCES=1 açık olmalı. Ses süresi için Ayarlar’daki Ayrıntılı istatistik açık olmalı.
 
-**Önizleme** sayfasında bir mesaj veya kart seç, istersen örnek üyeyi değiştir. Kimseye mesaj gitmez. Mesaj, çekiliş, uyarı ve kurulum formlarında önizleme yazdıkça yenilenir. Duyuru, talep yanıtı ve sunucu sistemlerinde Önizle düğmesine bas.
+**Önizleme** sayfasında bir mesaj veya kart seç, istersen örnek üyeyi değiştir. Kimseye mesaj gitmez. Mesaj, çekiliş, uyarı ve kurulum formlarında önizleme yazdıkça yenilenir. Duyuru, talep yanıtı ve sunucu sistemlerinde Önizle düğmesine bas. Üstteki düğmelerle telefon veya masaüstü genişliğini, koyu veya açık Discord temasını seç.
 
 **Site görünümü** sayfasında tanıtım sitesi için bir palet seç veya renkleri kendin ayarla. RGB paletinde renkler sürekli döner. Yazıları, soruları ve görünen bölümleri aynı sayfadan değiştir. Önizleme sen yazdıkça yenilenir, Kaydet’e basınca siteye geçer. Eski görünümler bölümünden önceki kayda dönebilirsin. Cihaza uy seçiliyken site ve panel, bilgisayarın veya telefonun açık ya da koyu temasını izler.
 
 **Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
 
-**Başvurular**, **Destek talepleri** ve **Çekilişler** bekleyen işleri gösterir. Menüdeki kırmızı sayılar 30 saniyede bir yenilenir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
+**Başvurular**, **Destek talepleri** ve **Çekilişler** bekleyen işleri gösterir. Yeni başvuru veya talep gelince panel kendiliğinden haber verir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
 
 **Kanallar ve mesajlar** sayfasında kanal kilitle, yavaş mod ayarla, son mesajları temizle veya mesaj, oylama ve etkinlik gönder. Temizlik sabitlenen ve 14 günden eski mesajları silmez.
+
+**Mesaj tasarımcısı** sayfasında düzenlemek istediğin yazıya önizleme üzerinde dokun. Renk, görsel, en fazla 10 alan ve https adresine giden en fazla 5 düğme ekleyebilirsin. Kanalı seçip gönder veya **Şablonu kaydet**’e bas. En fazla 25 şablon saklanır. Etiketler bildirim göndermez.
+
+**İşlem geçmişi** sayfasında kayıtları bölüme, kişiye veya değere göre süz. Geri alınabilen ayarlarda **Geri al** düğmesi görünür ve önceki değer onayından sonra kaydedilir. Aynı ayar sonradan değiştiyse önce en yeni değişikliği geri al. Üye işlemleri, gönderilmiş mesajlar ve profil açıklaması geri alınamaz.
+
+**Zil** düğmesi bekleyen başvuruları ve yanıtsız talepleri listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
 
 **Kurulum** sayfasında bir ayar grubu seç, alanları değiştir ve **Kaydet**’e bas. Bot, komutlardaki rol ve kanal denetimlerini burada da uygular.
 
@@ -197,20 +203,20 @@ Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K k�
 
 ### Örnek sunucu
 
-Yenile ile güncel değerleri al. Üst kartlar toplam üye sayısını, bekleyen başvuruları, açık destek taleplerini ve devam eden çekilişleri gösterir. Aşağıdaki görünüm örnek verilerle hazırlanmıştır.
+**Şimdi ilgilen** bölümü bekleyen işleri listeler. Altındaki kartlar üye, başvuru, talep, çekiliş ve haftalık etkinlik sayılarını geçen haftayla karşılaştırır. **Kartları düzenle** ile sırayı değiştir veya kart gizle. Aşağıdaki görünüm örnek verilerle hazırlanmıştır.
 
 ![Örnek sunucuyla web yönetim paneli](https://raw.githubusercontent.com/merd0id/hasan-basri-bot/main/docs/assets/dashboard-1366.png)
 
 ### Panel bölümleri
 
-- **Modüller** özellikleri Üyelik, Yönetim ve güvenlik, Topluluk ve eğlence başlıklarında toplar. Anahtar modülü açar. Kapatırken onay istenir. Karta dokununca modülün ayarları, ilgili sayfaları ve komutları açılır. Yan menüdeki yeşil nokta modülün açık olduğunu gösterir.
-- Bir formu değiştirdiğinde altta kaydetme çubuğu çıkar. Başka sayfaya geçmeden önce **Kaydet** veya **Vazgeç** seç.
+- **Modüller** özellikleri Üyelik, Yönetim ve güvenlik, Topluluk ve eğlence başlıklarında toplar. Anahtar modülü açar. Kapatırken onay istenir. Karta dokununca modülün ayarları, ilgili sayfaları ve komutları açılır. Sayfaların üstündeki **Sabitle** düğmesi, sık kullandığın en fazla 8 sayfayı menünün başına ekler.
+- Bir formu değiştirdiğinde altta kaydetme çubuğu çıkar. **Farkları gör** eski ve yeni değerleri yan yana gösterir. Başka sayfaya geçmeden önce **Kaydet** veya **Vazgeç** seç.
 - **Genel bakış** altında aktivite, XP liderleri, saatlik mesaj yoğunluğu ve sunucu sağlığı yer alır. Saat hücresine dokunarak son yedi gündeki toplamı gör. Sistem ölçümleri saatte bir kaydedilir ve 30 gün tutulur. Haftalık rapor isteğe bağlıdır. Pazartesi 09.00 sonrasında bot loguna gider.
 - **Üyeler ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
 - **Loglar** son yedi gündeki en yeni 200 kaydı filtreler. İşlemi yapan kişi biliniyorsa adı veya ID ile ara. Ayrıntılar Discord’da açılır. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
 - **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve Veda Merkezi’nde kanalı seç, kartını tasarla ve kaydet.
 - **Sunucu sistemleri** altında yetkili koruması, uyarı kademeleri, market, turnuva, yayın bildirimi, yıldız panosu, talep dökümü ve [hazır cevapları](kullanim.md#hazır-cevaplar) yönet.
-- **Ayarlar** altında koruma, gizlilik ve rapor seçeneklerini yönet, işlem geçmişini incele.
+- **Ayarlar** altında koruma, gizlilik ve rapor seçeneklerini yönet.
 
 **Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Ayarlar bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
 
@@ -242,7 +248,7 @@ Sunucu etkinliği bölümünden Puanlı mesajlar, Ses dakikası veya Aktif üyel
 
 ### Mesaj XP değerini değiştir
 
-**Modüller → Seviye** sayfasında 1 ile 100 arasında bir tam sayı girip Kaydet’e bas. Bu değer sonraki uygun mesajlara uygulanır. Muaf rol ve duyuru kanalını Discord’dan /xpayar ile yönet. Panel işlem geçmişi son 20 değişikliği gösterir. Sunucu başına son 100 panel değişikliği tutulur.
+**Modüller → Seviye** sayfasında 1 ile 100 arasında bir tam sayı girip Kaydet’e bas. Bu değer sonraki uygun mesajlara uygulanır. Muaf rol ve duyuru kanalını Discord’dan /xpayar ile yönet. Sunucu başına son 300 panel işlemi tutulur.
 
 ### İsteğe bağlı ikinci doğrulama
 

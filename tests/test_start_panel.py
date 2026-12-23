@@ -159,7 +159,9 @@ def test_setup_steps(i):
     assert not done()["roles"] and not done()["registration"] and "support" not in done()
 
 
-def test_live_counts_carry_setup(i):
+def test_live_counts_carry_setup(i, monkeypatch):
+    # Rol ve log denetimi tam bir sunucu ister. Burada yalnızca kurulum adımları sınanır.
+    monkeypatch.setattr("services.panel_home.attention", lambda bot, g: [])
     i.guild.members = []
     rows = live_panel.counts(i.client, i.guild)["setup"]
     assert rows[0] == ["👑", "Temel roller", rows[0][2], "roles", True]

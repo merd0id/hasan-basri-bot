@@ -20,7 +20,7 @@ from core.config import VERSION
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
-from services import site_look
+from services import panel_history, panel_home, site_look
 from services import welcome_center as wc
 from services.insights import insights
 from services.live_panel import owner_reply
@@ -45,6 +45,12 @@ LONGEST = 8 * 3600
 # services/ altındaki yönetim modüllerine giden istekler
 MANAGE = {
     "live",
+    "wait",
+    "history",
+    "uiSave",
+    "designs",
+    "design",
+    "designAct",
     "watch",
     "mock",
     "members",
@@ -63,6 +69,7 @@ MANAGE = {
 }
 # Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
 BODY_LIMITS = {
+    "designAct": 198000,
     "arrivalSave": 200000,
     "presenceSave": 32768,
     "setupSave": 32768,
@@ -71,6 +78,8 @@ BODY_LIMITS = {
     "siteMock": 65536,
     "siteSave": 65536,
 }
+# Yeni olay bekleyen istek bu süre açık kalır. Sayı sınırı açık unutulan sekmeleri durdurur.
+WAIT, WAITERS = 25, 8
 DOMAIN = "hasanbasribot.merd0id.com"
 PUBLIC = "https://" + DOMAIN
 CALLBACK = PUBLIC + "/auth/callback"
@@ -96,6 +105,10 @@ class Dashboard(commands.Cog):
         self.births = {}
         self.runner = None
         self.lock = asyncio.Lock()
+        # Geri alınabilen kayıtlar sırayla işlenir. Önceki değer yanlış işleme bağlanmaz.
+        self.saving = asyncio.Lock()
+        self.closing = asyncio.Event()
+        self.waiters = 0
         self.avatar = (None, None)
         self.public_runner = None
         self.logins = {}
@@ -288,7 +301,7 @@ class Dashboard(commands.Cog):
             content = (STATIC / filename).read_text(encoding="utf8")
             # Yönetim ekranları ayrı dosyada durur. Vekil sunucu yalnızca bilinen yolları iletir.
             if filename in ("app.js", "app.css"):
-                for part in ("manage", "stats", "live", "look"):
+                for part in ("icons", "manage", "stats", "home", "live", "look", "design"):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")
             if filename == "app.css":
@@ -350,6 +363,7 @@ class Dashboard(commands.Cog):
 
     async def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
+        self.closing.set()
         if self.runner:
             await self.runner.cleanup()
             self.runner = None
@@ -445,17 +459,41 @@ class Dashboard(commands.Cog):
         return data
 
     def remember(self, gid, actor, name, value):
-        """Panel değişikliğini işlem geçmişine ekle, son 100 kaydı tut."""
-        db = self.bot.store.db
-        with db:
-            db.execute(
-                "INSERT INTO panel_history(guild,actor,setting,value) VALUES(?,?,?,?)",
-                (gid, actor, name, value),
-            )
-            db.execute(
-                "DELETE FROM panel_history WHERE guild=? AND id NOT IN (SELECT id FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 100)",
-                (gid, gid),
-            )
+        """Panel değişikliğini işlem geçmişine ekle."""
+        panel_history.add(self.bot.store.db, gid, actor, name, value)
+
+    async def wait(self, g, key, seen):
+        """Yeni olay olunca veya süre dolunca canlı sayıları döndür.
+
+        Oturumu uzatmaz. Oturum bu sırada kapanırsa sonuç gönderilmez.
+        """
+        from services import live_panel
+
+        if self.waiters >= WAITERS:
+            raise web.HTTPTooManyRequests()
+        db, end, changes = self.bot.store.db, monotonic() + WAIT, None
+        self.waiters += 1
+        try:
+            while True:
+                self.cleanup()
+                if key not in self.sessions or g.owner_id != self.sessions[key][2]:
+                    raise web.HTTPUnauthorized()
+                # Veritabanına yazılmadıysa sorguları yineleme.
+                if changes != db.total_changes:
+                    changes = db.total_changes
+                    live = live_panel.counts(self.bot, g)
+                    if live["mark"] != seen:
+                        break
+                if monotonic() >= end or self.closing.is_set():
+                    live = live_panel.counts(self.bot, g)
+                    break
+                try:
+                    await asyncio.wait_for(self.closing.wait(), 1)
+                except TimeoutError:
+                    pass
+        finally:
+            self.waiters -= 1
+        return web.json_response({"live": live})
 
     def snapshot(self, g):
         """Panelde gösterilecek verileri derle."""
@@ -491,6 +529,8 @@ class Dashboard(commands.Cog):
                 [d.strftime("%d.%m"), *activity.get(d.isoformat(), [0, 0, 0])] for d in period
             ],
             "xp": int(store.get(g.id, "message_xp", 10)),
+            "trends": panel_home.trends(db, g.id),
+            "ui": panel_home.layout(store, g.id),
             "history": [
                 [ts, str(actor), key, value]
                 for ts, actor, key, value in db.execute(
@@ -524,9 +564,10 @@ class Dashboard(commands.Cog):
             ],
         }
 
-    async def manage(self, g, actor, action, data):
+    async def manage(self, g, actor, action, data, key=""):
         """Üye, kurulum ve canlı yönetim sayfalarının isteklerini ilgili modüle ilet."""
         from services import (
+            designer,
             live_panel,
             live_status,
             member_panel,
@@ -539,6 +580,26 @@ class Dashboard(commands.Cog):
         try:
             if action == "live":
                 return web.json_response({"live": live_panel.counts(bot, g)})
+            if action == "wait":
+                return await self.wait(g, key, data.get("mark"))
+            if action == "history":
+                return web.json_response({"history": panel_history.overview(bot, g)})
+            if action == "uiSave":
+                return web.json_response({"ui": panel_home.save(bot.store, g.id, data)})
+            if action == "designs":
+                return web.json_response({"designs": designer.overview(bot, g)})
+            if action == "design":
+                image = designer.template(bot.store.db, g.id, data.get("id"))[1]
+                return web.json_response({"image": image})
+            if action == "designAct":
+                async with self.lock:
+                    if g.owner_id != actor or g.id not in bot.allowed:
+                        raise web.HTTPForbidden()
+                    note, ident = await designer.act(bot, g, actor, data)
+                self.remember(g.id, actor, "designs", note)
+                return web.json_response(
+                    {"note": note + ".", "id": ident, "designs": designer.overview(bot, g)}
+                )
             if action == "watch":
                 return web.json_response({"watch": live_status.overview(bot, g)})
             if action == "site":
@@ -658,7 +719,11 @@ class Dashboard(commands.Cog):
         if readonly and action not in ("login", "oauth", "status", "renew"):
             raise web.HTTPForbidden()
         # Arka planda yenilenen istekler oturumu uzatmaz. Açık unutulan sekme yine kapanır.
-        if key in self.sessions and action != "live" and data.get("quiet") is not True:
+        if (
+            key in self.sessions
+            and action not in ("live", "wait")
+            and data.get("quiet") is not True
+        ):
             self.renew(key)
             if public:
                 request[RENEWED] = key.removeprefix("public:")
@@ -703,6 +768,48 @@ class Dashboard(commands.Cog):
             self.births[token] = monotonic()
             request[SESSION_KEY] = token
             return web.json_response({"session": token, "state": self.state(g, readonly)})
+        if action != "undo" and action not in panel_history.AREAS:
+            return await self.perform(request, g, actor, readonly, key, data)
+        async with self.saving:
+            # Sıra beklenirken sunucu sahibi değişmiş olabilir.
+            if g.owner_id != actor or gid not in self.bot.allowed:
+                raise web.HTTPForbidden()
+            return await self.tracked(request, g, actor, readonly, key, data)
+
+    async def tracked(self, request, g, actor, readonly, key, data):
+        """Ayarı kaydet ve önceki değeri geçmişe bağla. undo eski değeri aynı yoldan kaydeder."""
+        origin = data.get("id") if data.get("action") == "undo" else None
+        undoing = data.get("action") == "undo"
+        db = self.bot.store.db
+        try:
+            if undoing:
+                data = panel_history.prepare(self.bot, g, origin)
+            before = panel_history.read(self.bot, g, data)
+            since = panel_history.last(db, g.id)
+            response = await self.perform(request, g, actor, readonly, key, data)
+        except Denied as exc:
+            return web.json_response({"problem": str(exc)}, status=400)
+        except (web.HTTPBadRequest, web.HTTPConflict):
+            if not undoing:
+                raise
+            return web.json_response(
+                {"problem": "Eski değer artık uygulanamıyor. Ayarı kendi sayfasından değiştir."},
+                status=400,
+            )
+        if response.status == 200:
+            panel_history.track(self.bot, g, actor, data, before, since, origin)
+            if undoing:
+                return web.json_response(
+                    {
+                        "note": "Önceki değer geri geldi.",
+                        "history": panel_history.overview(self.bot, g),
+                    }
+                )
+        return response
+
+    async def perform(self, request, g, actor, readonly, key, data):
+        """Doğrulanmış isteği ilgili bölüme uygulat."""
+        action, gid, owner = data.get("action"), g.id, g.owner_id
         if action in ("presence", "presenceSave", "bioSave"):
             from services import presence
 
@@ -786,7 +893,7 @@ class Dashboard(commands.Cog):
                     status=400,
                 )
         if action in MANAGE:
-            return await self.manage(g, actor, action, data)
+            return await self.manage(g, actor, action, data, key)
         if action == "reviewLog":
             mid, note = data.get("message"), data.get("note")
             if (
@@ -1201,14 +1308,7 @@ class Dashboard(commands.Cog):
                         "INSERT OR REPLACE INTO preferences VALUES(?,?,?)",
                         (gid, setting, str(int(value))),
                     )
-                db.execute(
-                    "INSERT INTO panel_history(guild,actor,setting,value) VALUES(?,?,?,?)",
-                    (gid, owner, name, int(value)),
-                )
-                db.execute(
-                    "DELETE FROM panel_history WHERE guild=? AND id NOT IN (SELECT id FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 100)",
-                    (gid, gid),
-                )
+            self.remember(gid, owner, name, int(value))
             await audit_event(
                 self.bot, g, f"Web paneli • {name} • {int(value)}", "bot", actor_id=owner
             )

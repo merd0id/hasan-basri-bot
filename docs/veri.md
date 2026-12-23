@@ -39,8 +39,11 @@ Başvurunun işlem geçmişidir. details değişen alanların adını, seçilen 
 **application_archive** · `application_id, guild, claimed_by, claimed_at, nickname, color, color_applied, roles_added, roles_removed, staff_note, correction, card, updated_at`<br>
 Sonuç kartının işlem bilgileridir. NULL, bu tablo eklenmeden önce sonuçlanan başvurularda bilginin tutulmadığını gösterir. nickname uygulanan addır ve şablona göre yaş içerebilir. correction açık düzeltme isteğidir, üye yanıt verince veya karar çıkınca temizlenir. card, kartın yeni düzende yayımlandığını belirtir. Süreyle silinmez.
 
-**panel_history** · `id, guild, actor, setting, value, created`<br>
-Değişen setting, yeni value ve işlem zamanını tutar.
+**panel_history** · `id, guild, actor, setting, value, created, undo, changes, origin, undone`<br>
+Değişen setting, yeni value ve işlem zamanını tutar. changes eski ve yeni değerlerin okunur halidir. undo, eski değeri geri getirecek panel isteğidir ve yalnızca son 30 geri alınabilir ayarda bulunur. origin geri alınan kaydı, undone bu kaydın geri alındığını gösterir. En yeni 300 satır saklanır.
+
+**panel_designs** · `id, guild, name, body, image, updated`<br>
+Mesaj tasarımcısının şablonlarıdır. body kart, alan ve düğmeleri JSON olarak, image yeniden kaydedilmiş JPEG görseli base64 olarak tutar. En fazla 25 şablon saklanır.
 
 **audit_index** · `guild, created, kind, actor, channel, message`<br>
 kind olay türüdür. Kanal ve mesaj kaydı Discord loguna götürür. Mesaj metni burada tutulmaz.

@@ -313,9 +313,8 @@ button:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-v
 .linkCard small{display:block;margin-top:2px;font-weight:400;font-size:13px}
 .commandLine{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr);gap:14px;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
 .commandLine code{color:var(--accent);font-size:14px;overflow-wrap:anywhere}
-.navPlugin i,#quickList i{margin-left:auto;flex:none;width:8px;height:8px;border-radius:50%;background:#5b6072;font-size:0}
-.navPlugin.on i,#quickList .on i{background:var(--mint)}
-.navIcon{width:20px;text-align:center;flex:none}
+#quickList i{margin-left:auto;flex:none;width:8px;height:8px;border-radius:50%;background:#5b6072;font-size:0}
+#quickList .on i{background:var(--mint)}
 #quickMods .headline{margin:0 0 12px}
 #quickCount{color:var(--mint);font-size:14px;white-space:nowrap}
 #quickList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin-top:16px}
@@ -430,11 +429,12 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 #arrivalStudio input[type=color]{width:48px;height:38px;padding:3px}
 #arrivalStudio .tokens{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 #arrivalStudio .tokens button{font-size:13px;padding:8px 12px}
-.arrMock{background:#303238;border-radius:16px;padding:20px;margin:16px 0;overflow-wrap:anywhere}
-.arrMock strong{color:#6dd4ff}.arrMock small{color:white;background:#5865f2;padding:2px 5px;border-radius:4px}
+.arrMock{background:var(--dc);border:1px solid var(--line);border-radius:16px;padding:20px;margin:16px 0;overflow-wrap:anywhere}
+.arrMock strong{color:var(--dcStrong)}.arrMock small{color:white;background:#5865f2;padding:2px 5px;border-radius:4px}
 #arrBubble{margin-top:12px;padding:14px;border-radius:7px}
-.arrEmbedded{background:#22252a;border-left:4px solid #60dda3}
-#sample{white-space:pre-wrap;color:light-dark(#2e2e2e,#eee)}
+.arrEmbedded{background:var(--dcCard);border-left:4px solid #60dda3}
+#sample{white-space:pre-wrap;color:var(--dcText);border:0;background:none;padding:0}
+.arrMock h3{color:var(--dcStrong)}
 #arrCanvas{width:100%;height:auto;border-radius:9px}
 @media(max-width:900px){#arrivalStudio .split{display:block}}
 
