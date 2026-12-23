@@ -134,6 +134,18 @@ Silme kartındaki **Silen** alanı Discord denetim kaydından okunur. Botun **De
 - *Büyük olasılıkla kendisi* · Yetkili kaydı yok. Discord, kendi mesajını silenleri kaydetmez. Başka bir botun sildiği mesaj da böyle görünebilir.
 - *Belirlenemedi* · İzin eksik, mesajın yazarı bilinmiyor veya aynı anda birden fazla silme var.
 
+## Hazır cevaplar
+
+Hasan Basri, etiketlendiğinde veya adı geçtiğinde hazır listelerden cevap verir. İlk kurulumda kapalıdır ve mesaj içeriği erişimi ister.
+
+- Kurucu, web panelinde **Sunucu sistemleri** → **Hazır cevaplar** kartından kanalları seçer, **Etkin** kutusunu işaretler ve kaydeder.
+- `@Hasan Basri` etiketi ve botun sohbet cevabına 10 dakika içinde yazılan yanıt her zaman seslenme sayılır. Log veya çekiliş kartına yanıt yazmak sayılmaz.
+- Etiketsiz anışta adın tamamı aranır. “Basri Coin” ve yalnızca “Basri” botu çağırmaz. Mesajda başka bir üye etiketliyse bot karışmaz.
+- Aynı üyeye 5, aynı kanala 2 saniyede bir cevap verilir. Etiketsiz lafa karışma kanal başına 45 saniyede birdir.
+- Bir üyenin 10 dakikadaki üçüncü sataşmasında konu kapanır. Sonraki 10 dakika sataşmalarına cevap verilmez.
+- Listeler panelden düzenlenir. Grup başına en fazla 40 cevap, cevap başına 200 karakter yazılabilir. Boş bırakılan grup hazır listeye döner.
+- Mesaj metni kaydedilmez. Bekleme süreleri bot yeniden başlayınca sıfırlanır.
+
 ## Medya kanalı ve silinen ekler
 
 - Kurucu `/kayıtkur` ekranında **🤪 editli-videolar · Medya kuralını kur** düğmesine basar. Bot yalnızca bu adı taşıyan tek metin kanalında mevcut Üye rolünü düzenler. Kanalı zaten görebilen üyeler açıklamasız resim, ses ve video yükleyebilir, mesaj geçmişini okuyabilir ve tepki verebilir. Bot normal kullanıcılardan gelen diğer iletileri gönderildikten sonra siler. Eski mesajları taramaz. Botun mesaj içeriğine erişimi, mesaj ve rol yönetimi izinleri olmalıdır.

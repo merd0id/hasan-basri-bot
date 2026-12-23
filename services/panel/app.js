@@ -28,7 +28,7 @@ function reset() {
   for(const id of ["pageSearch","logFrom","logTo","logReview"])el(id).value="";
   for(const id of ["flowStats","flowChecks","flowRooms","flowCoins","flowRuns","flowActive","flowResult","logCount","flowState","flowScore","criticalState"])el(id).replaceChildren();
   for(const id of ["flowEvent","flowTest","flowSave","flowOff"])el(id).onclick=el(id).onchange=null;
-  for(const id of ["sysError","sysSteps","sysShop","sysCup","sysFeeds"])el(id).replaceChildren();
+  for(const id of ["sysError","sysSteps","sysShop","sysCup","sysFeeds","banterNote","banterRooms","banterReplies"])el(id).replaceChildren();
   for(const form of document.querySelectorAll("#systems form")){form.reset();for(const box of form.querySelectorAll('select[name="channel"],select[name="role"]'))box.replaceChildren();}
   for(const b of document.querySelectorAll("#tabs button"))b.classList.remove("filtered");
   for(const id of ["autoCards","autoEvents","autoSummary"])el(id).replaceChildren();
@@ -112,7 +112,7 @@ const toolInfo={
  publish:["👋","Karşılama ve yayınlar","Karşılama, veda ve tanıtım mesajlarını tasarla, duyuru planla."],
  autoMod:["🚫","AutoMod","Davet, kelime, spam ve etiket filtrelerini yönet."],
  flows:["⚡","Otomasyonlar","Olaylara bağlı kurallar oluştur ve örnek değerlerle dene."],
- systems:["🧩","Sunucu sistemleri","Koruma, uyarı, market, turnuva, yayın ve yıldız panosunu ayarla."],
+ systems:["🧩","Sunucu sistemleri","Koruma, uyarı, market, turnuva, yayın, yıldız panosu ve hazır cevapları ayarla."],
  shortcuts:["⌨️","Komut yönetimi","Metin komutlarını, ön ekleri ve izinli kanalları seç."]
 };
 // Panelde ayarı bulunan modülleri ilgili sayfaya bağla.
@@ -1725,8 +1725,30 @@ function drawSystems(s,op){
   badge("sysStarState",s.star);
   if(s.star){el("sysStar").elements.channel.value=s.star[0];el("sysStar").elements.stars.value=s.star[1];}
   el("sysStarOff").hidden=!s.star;
+  // Başka bir kart kaydedilince yarım kalan cevap metinlerini silme.
+  if(!op||op==="banter")drawBanter(s.banter);
+  badge("sysBanterState",s.banter.enabled&&s.banter.intent);
   drawCup(s.cup);
   sysKind();
+}
+function drawBanter(b){
+  const form=el("sysBanter").elements;
+  el("banterNote").textContent=b.intent?"Hasan Basri etiketlendiğinde veya adı geçtiğinde bu listeden cevap verir. Destek, kayıt, log ve not kanallarında konuşmaz.":"Botun mesaj içeriği erişimi kapalı. Açmadan bu özellik çalışmaz.";
+  form.active.checked=b.enabled;
+  form.level.replaceChildren(...b.levels.map(([key,name])=>new Option(name,key)));
+  form.level.value=b.level;
+  el("banterRooms").replaceChildren(...(b.rooms.length?b.rooms.map(([id,name,on])=>{
+    const label=item("label","","check"),box=item("input","");
+    box.type="checkbox";box.value=id;box.checked=on;
+    label.append(box,document.createTextNode(" # "+name));
+    return label;
+  }):[item("p","Botun yazabildiği uygun kanal yok.")]));
+  el("banterReplies").replaceChildren(...b.replies.map(([kind,note,lines,custom])=>{
+    const box=item("details",""),text=item("textarea","");
+    text.value=lines.join("\n");text.rows=6;text.dataset.kind=kind;text.setAttribute("aria-label",kind+" cevapları");
+    box.append(item("summary",kind[0].toLocaleUpperCase("tr-TR")+kind.slice(1)+" · "+lines.length+(custom?" · Düzenlendi":"")),item("p",note),text);
+    return box;
+  }));
 }
 function drawCup(cup){
   el("sysCupNew").hidden=Boolean(cup);
@@ -1782,3 +1804,4 @@ sysForm("sysCupNew",(f,x)=>sysReview("Turnuva kayıtları açılsın mı?","#"+x
 sysForm("sysFeed",(f,x)=>sysSave("feedAdd",{platform:x.platform.value,target:x.target.value,channel:x.channel.value,role:x.role.value}));
 sysForm("sysStar",(f,x)=>sysSave("star",{active:true,channel:x.channel.value,stars:sysNumber(f,"stars")}));
 el("sysStarOff").onclick=()=>sysSave("star",{active:false});
+sysForm("sysBanter",(f,x)=>sysSave("banter",{active:x.active.checked,level:x.level.value,channels:Array.from(el("banterRooms").querySelectorAll("input:checked"),b=>b.value),replies:Object.fromEntries(Array.from(el("banterReplies").querySelectorAll("textarea"),t=>[t.dataset.kind,t.value.split("\n")]))}));

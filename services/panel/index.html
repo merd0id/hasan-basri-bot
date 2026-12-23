@@ -219,6 +219,13 @@
 <article><div class="headline"><h2>Yıldız panosu</h2><span id="sysStarState" class="badge"></span></div>
 <form id="sysStar"><div class="flowPair"><label>Pano kanalı<select name="channel"></select></label><label>Gereken ⭐<input name="stars" type="number" min="1" max="50" value="3" required></label></div>
 <div class="actions"><button class="primary">Kaydet</button><button type="button" id="sysStarOff">Kapat</button></div></form></article>
+<article><div class="headline"><h2>Hazır cevaplar</h2><span id="sysBanterState" class="badge"></span></div>
+<p id="banterNote"></p>
+<form id="sysBanter"><label class="check"><input type="checkbox" name="active"> Etkin</label>
+<label>Konuşkanlık<select name="level"></select></label><p>Etiketlenince her seviyede cevap verir. Bu ayar, yalnızca adı geçtiğinde lafa ne sıklıkla karışacağını belirler.</p>
+<h3>Kanallar</h3><div id="banterRooms"></div>
+<h3>Cevaplar</h3><p>Her satır bir cevaptır. {isim} yerine üyenin adı yazılır. Hazır listeye dönmek için kutuyu boşalt.</p><div id="banterReplies"></div>
+<div class="actions"><button class="primary">Kaydet</button></div></form></article>
 </div></div>
 </section>
 <section id="ops" class="page" hidden>

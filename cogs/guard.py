@@ -20,7 +20,7 @@ from core.audit import audit_event, profile
 from core.theme import ACCENT, ORANGE, PURPLE, RED
 from core.ui import reply
 from database.store import Denied
-from services import delete_actor, message_media, voice_log
+from services import banter, delete_actor, message_media, voice_log
 
 
 def excerpts(bot, guild, cached, new=None, channel_id=None):
@@ -187,6 +187,7 @@ class Guard(commands.Cog):
         self.bot = bot
         self.previews = message_media.Previews(bot)
         self.content_guard = ContentGuard(bot)
+        self.banter = banter.Banter(bot)
         self.messages = defaultdict(lambda: deque(maxlen=20))
         self.last_cleanup = time.monotonic()
         self.joins = defaultdict(lambda: deque(maxlen=100))
@@ -278,6 +279,8 @@ class Guard(commands.Cog):
         if stats:
             stats.data.message(message)
         register(store, guild.id, message.author.id, "message", 1, message.channel.id)
+        # En sonda çalışır. Filtrelerin sildiği mesaj ve metin komutları buraya ulaşmaz.
+        await self.banter.handle(message)
 
     @commands.Cog.listener()
     async def on_member_join(self, member):

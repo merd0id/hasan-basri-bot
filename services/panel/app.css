@@ -414,6 +414,7 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 @media(max-width:520px){.flowPair{grid-template-columns:minmax(0,1fr)}.flowPair label{margin:0!important}.flowLine{flex-wrap:wrap}}
 #shortForm label:has(input[type=checkbox]){display:flex;align-items:center;gap:9px;overflow-wrap:anywhere;cursor:pointer}
 #shortForm input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:#729bff}
+#banterRooms{max-height:32vh;overflow:auto;padding:0 8px 12px 0}
 #shortRooms,#shortNames{max-height:62vh;overflow:auto;padding:0 8px 12px 0}
 #shortNames .flowPair{align-items:center;border-bottom:1px solid #ffffff12;padding:7px 0}
 #shortNames label{margin:0;color:inherit}
