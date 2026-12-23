@@ -9,6 +9,8 @@ import aiohttp
 HOST = "https://hc-ping.com/"
 KEYS = ("vps", "bot", "backup", "site")
 FRESH = 150
+# Bir dakikalık period ve grace ile tek kayıp sinyal alarm üretmesin. Üst sınır dakikada 5.
+INTERVAL = 30
 log = logging.getLogger(__name__)
 
 

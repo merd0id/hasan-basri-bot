@@ -40,16 +40,16 @@ sudo systemctl restart hb-monitor
 
 ### Telegram bildirimleri
 
-İzleyici [healthchecks.io](https://healthchecks.io/) hizmetine dakikada bir sinyal gönderebilir. Sinyal kesilince uyarıyı healthchecks.io Telegram'a iletir. VPS tamamen kapansa veya Discord çalışmasa da haber gelir.
+İzleyici [healthchecks.io](https://healthchecks.io/) hizmetine 30 saniyede bir sinyal gönderebilir. Sinyal kesilince uyarıyı healthchecks.io Telegram'a iletir. VPS tamamen kapansa veya Discord çalışmasa da haber gelir.
 
 1. healthchecks.io üzerinde aşağıdaki kontrolleri **Simple** zamanlamayla oluştur. İstemediğin kontrolü atla.
 
 | Ayar | Sinyal ne zaman gider? | Period | Grace |
 | --- | --- | --- | --- |
-| `HB_PING_VPS` | İzleyici çalışıyor ve internete çıkabiliyorsa | 1 dakika | 5 dakika |
-| `HB_PING_BOT` | Bot servisi çalışıyor ve Discord'a bağlıysa | 1 dakika | 5 dakika |
+| `HB_PING_VPS` | İzleyici çalışıyor ve internete çıkabiliyorsa | 1 dakika | 1 dakika |
+| `HB_PING_BOT` | Bot servisi çalışıyor ve Discord'a bağlıysa | 1 dakika | 1 dakika |
 | `HB_PING_BACKUP` | Yerel yedek bittiğinde. Başarısız sonuç hemen bildirilir | 1 gün | 2 saat |
-| `HB_PING_SITE` | `HB_PROBE_URLS` içindeki **ilk** adres yanıt veriyorsa | 1 dakika | 5 dakika |
+| `HB_PING_SITE` | `HB_PROBE_URLS` içindeki **ilk** adres yanıt veriyorsa | 1 dakika | 1 dakika |
 
 2. **Integrations** sayfasında Telegram'ı ekle. Açılan yönergeyle `@HealthchecksBot` hesabını kendi sohbetine veya grubuna bağla. Entegrasyonun dört kontrolde de açık olduğunu kontrol et.
 3. VPS'te `sudoedit /etc/hasan-basri-bot/monitor.env` ile kontrollerin `https://hc-ping.com/` ile başlayan UUID adreslerini ekle. Mevcut satırları koru. `HB_PROBE_URLS` zaten varsa ikinci kez yazma, yalnızca sitenin ilk sırada olduğunu kontrol et.
@@ -71,8 +71,10 @@ sudo journalctl -u hb-monitor -n 20 --no-pager
 
 Günlükte `Healthchecks açık • vps, bot, backup, site` satırını ara. Bir iki dakika içinde VPS, bot ve site kontrolleri yeşile döner. Yedek kontrolü ilk yedekten sonra başlar. Beklememek için `sudo systemctl start hasan-basri-backup.service` çalıştır.
 
-Uyarıyı denemek için `sudo systemctl stop hb-monitor` ile izleyiciyi durdur. Yaklaşık altı dakika sonra Telegram'a VPS, bot ve site uyarıları gelmelidir. Ardından `sudo systemctl start hb-monitor` ile yeniden başlat.
+Uyarıyı denemek için `sudo systemctl stop hb-monitor` ile izleyiciyi durdur. Yaklaşık iki dakika sonra Telegram'a VPS, bot ve site uyarıları gelmelidir. Ardından `sudo systemctl start hb-monitor` ile yeniden başlat.
 
+- Period ve Grace en az 1 dakika olabilir. Bu yüzden VPS uyarısı yaklaşık 2 dakikada gelir. Bot ve sitede kesintinin fark edilmesi süreyi 2–4 dakikaya çıkarabilir.
+- Yeni sürüm yayınlanırken veya VPS yeniden başlarken kesinti iki dakikayı aşarsa uyarı gelir. Rahatsız ederse ilgili kontrolün Grace değerini 3–5 dakikaya çıkar.
 - VPS kapanırsa bot ve site sinyalleri de kesilir. Üç uyarının birlikte gelmesi beklenen davranıştır.
 - Site VPS üzerinden denenir. DNS, Caddy, sertifika ve HTTP hataları yakalanır. Yalnızca dışarıdan gelen bağlantıları etkileyen bir engel için aşağıdaki dış erişim işini de açık tut.
 - Sinyal adresini bilen herkes sahte sinyal gönderebilir. Adresleri Git'e veya sohbete kopyalama. İzleyici yalnızca sinyal gönderir, sunucu veya üye verisi eklemez.

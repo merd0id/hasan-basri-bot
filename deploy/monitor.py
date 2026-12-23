@@ -11,7 +11,7 @@ import aiohttp
 
 from services.health_history import chart, daily, forecast, status
 from services.health_history import record as record_sample
-from services.healthchecks import Pinger, addresses
+from services.healthchecks import INTERVAL, Pinger, addresses
 from services.network_health import API, DNS, LOSS, counters, flow, judge, probe, summary, targets
 from services.network_health import record as record_network
 from services.system_health import lines, sample
@@ -416,7 +416,7 @@ class Monitor:
                 logging.getLogger(__name__).warning(
                     "Sinyal durumu yazılamadı • %s", type(exc).__name__
                 )
-            await asyncio.sleep(60)
+            await asyncio.sleep(INTERVAL)
 
     async def run(self) -> None:
         SOCKET.unlink(missing_ok=True)
