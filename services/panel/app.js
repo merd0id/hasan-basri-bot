@@ -44,7 +44,7 @@ function reset() {
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
   el("space").removeAttribute("value");
   session = "";
-  deadline=0;warned=false;el("expiry").close();
+  deadline=limitAt=0;warned=false;el("expiry").close();el("sessionBox").hidePopover();
   records = people = [];
   el("studio").reset();
   loadHex("#FCBA03");
@@ -59,7 +59,7 @@ function reset() {
   show("overview");
   activity=[]; el("xp").value="";
   el("code").value = "";
-  el("dashboard").hidden = el("exit").hidden = el("navToggle").hidden = true;
+  el("dashboard").hidden = el("exit").hidden = el("sessionChip").hidden = el("navToggle").hidden = true;
   el("moduleQuery").value="";el("moduleState").value="all";
   el("serverName").textContent=el("initial").textContent="";
   el("sign").hidden = remote;
@@ -276,7 +276,7 @@ function paint(s) {
   el("hostTab").hidden=!s.canMonitor;
   el("presenceTab").hidden=!s.canProfile;
   el("sign").hidden = true;
-  el("dashboard").hidden = el("exit").hidden = false;
+  el("dashboard").hidden = el("exit").hidden = el("sessionChip").hidden = false;
   el("version").textContent = "v" + s.version;
   el("guild").textContent = el("serverName").textContent = s.name;
   el("initial").textContent=Array.from(s.name)[0]||"H";
@@ -349,18 +349,23 @@ el("metric").onchange=el("period").onchange=chart;
 el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
 const send=async(action,more,auth)=>{
   const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
-  const left=result.headers.get("X-Session-Left");
-  if(session&&left!==null&&action!=="logout")keepAlive(Number(left));
+  if(session&&action!=="logout")syncSession(result);
   return result;
 };
+function syncSession(result){
+  const left=result.headers.get("X-Session-Left"),limit=result.headers.get("X-Session-Limit");
+  if(limit!==null)limitAt=Date.now()+Number(limit)*1000;
+  if(left!==null)keepAlive(Number(left));
+}
 // Kalan süreyi sunucu bildirir. Son iki dakikada uyar, süre dolunca ekranı temizle.
 const WARN=120;
-let deadline=0,warned=false;
+let deadline=0,limitAt=0,warned=false;
 function keepAlive(left=900){
   clearTimeout(timeout);
   deadline=Date.now()+left*1000;
   if(left>WARN){warned=false;el("expiry").close();}
   watchExpiry();
+  drawSession();
 }
 function watchExpiry(){
   clearTimeout(timeout);
@@ -380,11 +385,38 @@ function watchExpiry(){
     el("expiry").showModal();
     el("expiryRenew").focus();
   }
-  el("expiryLeft").textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  el("expiryLeft").textContent=clock(left);
   timeout=setTimeout(watchExpiry,1000);
 }
 // Uyuyan sekmenin sayacı geri kalır. Görünür olunca süreyi yeniden hesapla.
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&deadline)watchExpiry();});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&deadline){watchExpiry();drawSession();}});
+// Üst çubuktaki sayaç. Kendi başına istek göndermez, sunucunun son bildirdiği süreyi sayar.
+const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const remaining=at=>Math.max(0,Math.ceil((at-Date.now())/1000));
+function drawSession(){
+  if(!session||!deadline||document.hidden)return;
+  const left=remaining(deadline),limit=remaining(limitAt);
+  el("sessionLeft").textContent=clock(left);
+  el("sessionChip").classList.toggle("low",left<=WARN);
+  if(!el("sessionBox").matches(":popover-open"))return;
+  el("idleLeft").textContent=clock(left);
+  el("idleMeter").value=left;
+  const minutes=Math.floor(limit/60);
+  el("limitLeft").textContent=!limitAt?"—":minutes>=60?Math.floor(minutes/60)+" sa "+minutes%60+" dk":clock(limit);
+  el("limitMeter").value=limit;
+  // Süre 8 saat sınırına dayandıysa uzatma bir şey değiştirmez.
+  const capped=limitAt>0&&limit-left<=1;
+  el("sessionRenew").hidden=capped;
+  el("sessionNote").textContent=capped?"8 saatlik sınıra yaklaştın, süre uzatılamaz. Değişikliklerini kaydedip yeniden giriş yap.":"Panelde yaptığın her işlem süreyi 15 dakikaya tamamlar."+(limitAt?" Oturum en geç "+new Date(limitAt).toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"})+" saatinde kapanır.":"");
+}
+setInterval(drawSession,1000);
+el("sessionBox").addEventListener("toggle",drawSession);
+el("sessionRenew").onclick=async()=>{
+  el("sessionRenew").disabled=true;
+  try{await call("renew");say("Oturum süresi yenilendi.");}
+  catch(err){failed(err);}
+  finally{el("sessionRenew").disabled=false;}
+};
 el("expiryBack").onclick=()=>el("expiry").close();
 el("expiryRenew").onclick=async()=>{
   el("expiryRenew").disabled=true;
@@ -460,6 +492,7 @@ async function request(action,more={},state="") {
     if (data.session) {
       session=data.session;
       keepAlive();
+      syncSession(result);
     }
     if(action==="schedule") el("announce").reset();
     if (data.state && session) {

@@ -90,6 +90,20 @@ button.metric{display:block;text-align:left;color:inherit;width:100%}
 #finderOpen{margin-left:auto}
 .guide-link:has(~#finderOpen:not([hidden])){order:1}
 #exit{order:2}
+#sessionChip{order:2;display:flex;align-items:center;gap:7px;flex:none;padding:9px 12px;font-variant-numeric:tabular-nums}
+#sessionChip svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#sessionLeft{min-width:4ch;text-align:right}
+#sessionChip.low{color:light-dark(#8a4b00,#ffca82);border-color:currentColor}
+#sessionBox{position:fixed;inset:calc(var(--top) + 8px) 26px auto auto;width:min(330px,calc(100vw - 24px));margin:0;padding:20px;border:1px solid var(--edge);border-radius:15px;background:var(--surface);color:var(--text);box-shadow:0 12px 36px #0006}
+#sessionBox h2{margin-bottom:12px}
+#sessionBox progress{accent-color:var(--accent)}
+#sessionBox p{margin:12px 0 14px;font-size:13px}
+#sessionRenew{width:100%}
+.sessionLine{display:flex;justify-content:space-between;gap:12px;margin-top:10px;font-size:14px}
+.sessionLine span{color:var(--hint)}
+.sessionLine strong{font-variant-numeric:tabular-nums;white-space:nowrap}
+@media(max-width:650px){#sessionChip{padding:6px 8px;font-size:12px}#sessionChip svg{display:none}#sessionBox{right:12px}}
+@media(max-width:374px){header strong:has(~#sessionChip:not([hidden])){display:none}}
 #dock{display:none}
 @media(max-width:1100px){#quickActions{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:900px){

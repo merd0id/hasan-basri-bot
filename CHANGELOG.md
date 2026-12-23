@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.13.0
+
+- **Oturum süresi** · Panelin üst çubuğunda kalan süre sürekli görünür. Üstüne basınca 15 dakikalık süre, 8 saatlik sınır ve en geç kapanış saati açılır. **Süreyi uzat** bu süreyi yeniden 15 dakikaya tamamlar. Sayaç kendi başına oturumu uzatmaz. Son iki dakikada rengi değişir, önceki uyarı penceresi de açılır.
+
 ## 12.12.0
 
 Hasan Basri artık kendisine laf atanlara cevap veriyor. **Varsayılan olarak kapalıdır.** Web panelinde **Sunucu sistemleri** → **Hazır cevaplar** kartından kanalları seçip aç.

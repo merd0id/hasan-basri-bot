@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.12.0"
+version: "12.13.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.12.0 · 93 komut · 25 konu
+v12.13.0 · 93 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -169,7 +169,7 @@ Mac’te aşağıdaki adresi aç. Giriş alanına yalnızca Discord’un üretti
 http://127.0.0.1:8765/
 ~~~
 
-Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır. Son iki dakikada çıkan uyarıda Devam et ile süreyi uzatabilirsin. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
+Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır. Kalan süre üst çubukta görünür. Üstüne basıp Süreyi uzat’ı seçebilir veya son iki dakikada çıkan uyarıda Devam et’i kullanabilirsin. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
 
 ### Güvenlik
 

@@ -238,8 +238,15 @@ class Dashboard(commands.Cog):
 
             def left():
                 """Tarayıcı süreyi tahmin etmesin. 8 saat sınırını yalnızca sunucu bilir."""
-                entry = self.sessions.get(request.get(SESSION_KEY, ""))
-                return {"X-Session-Left": str(max(0, int(entry[3] - monotonic())))} if entry else {}
+                key = request.get(SESSION_KEY, "")
+                if not (entry := self.sessions.get(key)):
+                    return {}
+                now = monotonic()
+                limit = self.births.get(key, now) + LONGEST
+                return {
+                    "X-Session-Left": str(max(0, int(entry[3] - now))),
+                    "X-Session-Limit": str(max(0, int(limit - now))),
+                }
 
             try:
                 response = await handler(request)
@@ -694,6 +701,7 @@ class Dashboard(commands.Cog):
             token = secrets.token_urlsafe(32)
             self.sessions[token] = (gid, owner, actor, monotonic() + IDLE)
             self.births[token] = monotonic()
+            request[SESSION_KEY] = token
             return web.json_response({"session": token, "state": self.state(g, readonly)})
         if action in ("presence", "presenceSave", "bioSave"):
             from services import presence
