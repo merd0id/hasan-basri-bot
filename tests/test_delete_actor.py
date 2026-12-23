@@ -4,7 +4,7 @@ from types import SimpleNamespace as Obj
 import discord
 import pytest
 
-from cogs.guard import message_details
+from cogs.guard import message_lead
 from services import delete_actor
 from services.delete_actor import baseline, identify, mark_own
 
@@ -122,13 +122,11 @@ def test_own_deletion_and_missing_permission(server):
 
 
 def test_card_text():
-    bot = Obj(store=None, intents=Obj(message_content=False))
-    payload = Obj(message_id=1584992252151861272, channel_id=30, cached_message=None)
-
     def shown(result):
-        return dict(message_details(bot, Obj(id=1), payload, 42, deleter=result))
+        return message_lead(1584992252151861272, 30, 42, deleter=result)
 
     own = delete_actor.Result(42, note="Büyük olasılıkla kendisi")
-    assert shown(own)["🗑️ Silen"] == "<@42>\nBüyük olasılıkla kendisi"
-    assert shown(None)["🗑️ Silen"] == "Belirlenemedi"
-    assert shown(delete_actor.Result(note="neden"))["🗑️ Silen"] == "Belirlenemedi\nneden"
+    assert "<#30> · Yazar <@42> · Büyük olasılıkla kendisi sildi\n" in shown(own)
+    assert "Silen belirlenemedi\n" in shown(None)
+    assert "Silen belirlenemedi (neden)" in shown(delete_actor.Result(note="neden"))
+    assert "Silen yetkili <@5>" in shown(delete_actor.Result(5, label="🗑️ Silen yetkili"))

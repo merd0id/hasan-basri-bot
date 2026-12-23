@@ -441,7 +441,7 @@ def test_log_setup_and_deletions(context, monkeypatch):
         await guard.on_raw_bulk_message_delete(payload)
         single, bulk = [x.kwargs["embed"] for x in channel.send.await_args_list]
         assert single.title.endswith("Mesaj silindi")
-        assert all(text in str(single.to_dict()) for text in ("Belirlenemedi", "<#30>", "`81`"))
+        assert all(text in str(single.to_dict()) for text in ("belirlenemedi", "<#30>", "Mesaj 81"))
         assert bulk.title.endswith("Toplu silme")
         assert bulk.fields[1].value == "2"
         payload.guild_id = 2
@@ -520,8 +520,8 @@ def test_delete_audit_separates_moderator_and_author(monkeypatch, bulk):
     asyncio.run(Safety.on_audit_log_entry_create(Obj(bot=bot), entry))
     sent = channel.send.await_args.kwargs
     fields = {f.name: f.value for f in sent["embed"].fields}
-    assert fields["İşlemi yapan"] == "<@42> · `42`"
-    assert fields["Kanal"] == "<#30>"
+    assert fields["🛡️ İşlemi yapan"] == "<@42>" and "42" in sent["embed"].footer.text
+    assert fields["📍 Kanal"] == "<#30>"
     assert ("Mesaj yazarı" in fields) is not bulk
     if not bulk:
         assert fields["Mesaj yazarı"].startswith("<@93>")
@@ -551,8 +551,8 @@ def test_message_edit_card(monkeypatch):
     asyncio.run(Guard.on_raw_message_edit(guard, payload))
     card = channel.send.await_args.kwargs["embed"]
     assert card.url == "https://discord.com/channels/1/2/3"
-    assert card.fields[0].value.startswith("<@4>")
-    assert "sonra" not in str(card.to_dict())
+    assert "<#2> · Yazar <@4>" in card.description
+    assert "sonra" not in str([f.value for f in card.fields])
     payload.data["content"] = "önce"
     asyncio.run(Guard.on_raw_message_edit(guard, payload))
     channel.send.assert_awaited_once()

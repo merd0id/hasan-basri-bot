@@ -70,9 +70,7 @@ class MuteButton(
         self.kind, self.cid = kind, cid
         super().__init__(
             discord.ui.Button(
-                label="Sayaç loglarını sustur"
-                if kind == "counter"
-                else "Bu kanaldan bu logu kapat",
+                label="Sayaç loglarını sustur" if kind == "counter" else "Logu sustur",
                 emoji="🔕",
                 custom_id=f"hb:mute:{kind}:{cid}",
             )

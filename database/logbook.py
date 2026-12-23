@@ -42,6 +42,13 @@ def install(db):
     CREATE TABLE IF NOT EXISTS log_detail(
         message INTEGER PRIMARY KEY, guild INTEGER, subject INTEGER, source INTEGER,
         original INTEGER, title TEXT, created INTEGER DEFAULT(unixepoch()));
+    CREATE TABLE IF NOT EXISTS log_cards(
+        case_id INTEGER PRIMARY KEY, guild INTEGER, channel INTEGER, message INTEGER,
+        created INTEGER DEFAULT(unixepoch()));
+    CREATE TABLE IF NOT EXISTS log_merged(
+        message INTEGER, guild INTEGER, original INTEGER, created INTEGER DEFAULT(unixepoch()),
+        PRIMARY KEY(message,original));
+    CREATE INDEX IF NOT EXISTS log_merged_day ON log_merged(guild,created);
     CREATE INDEX IF NOT EXISTS log_detail_age ON log_detail(created);
     CREATE TABLE IF NOT EXISTS log_body(
         seq INTEGER PRIMARY KEY, guild INTEGER, source INTEGER, original INTEGER,
@@ -124,8 +131,9 @@ def cleanup(db):
         db.execute(
             """DELETE FROM log_body WHERE created<=unixepoch()-86400*coalesce((SELECT CAST(value AS INTEGER) FROM preferences WHERE guild=log_body.guild AND key='log_days'),7)"""
         )
-        for table in ("log_detail", "audit_index"):
+        for table in ("log_detail", "log_merged", "audit_index"):
             db.execute(f"DELETE FROM {table} WHERE created <= unixepoch()-604800")
+        db.execute("DELETE FROM log_cards WHERE created<=unixepoch()-7776000")
         db.execute("DELETE FROM log_volume WHERE day < date('now','+3 hours','-1 day')")
         db.execute("DELETE FROM log_voice WHERE day < date('now','+3 hours')")
 
@@ -156,6 +164,15 @@ def save(db, gid, cid, mid, author, body, nsfw):
                 "DELETE FROM log_body WHERE seq=(SELECT min(seq) FROM log_body WHERE guild=?)",
                 (gid,),
             )
+
+
+def merge(db, gid, card, originals):
+    """Karta sonradan eklenen mesajları kaydet. Arama ve günlük sayım bunları da kapsar."""
+    with db:
+        db.executemany(
+            "INSERT OR IGNORE INTO log_merged(message,guild,original) VALUES(?,?,?)",
+            [(card, gid, mid) for mid in originals],
+        )
 
 
 def member_stats(db, gid, uid, joined, now, leaving):
@@ -209,8 +226,10 @@ def search(
             args.append(val)
     if query:
         clauses.append("""a.kind='message' AND EXISTS(SELECT 1 FROM log_body b WHERE b.guild=a.guild
-        AND b.source=d.source AND b.original=d.original AND b.created>unixepoch()-604800
-        AND b.created<=a.created AND instr(hb_fold(b.body),hb_fold(?))>0)""")
+        AND b.source=d.source AND b.created>unixepoch()-604800
+        AND ((b.original=d.original AND b.created<=a.created) OR EXISTS(SELECT 1 FROM log_merged m
+        WHERE m.message=a.message AND m.guild=a.guild AND m.original=b.original AND b.created<=m.created))
+        AND instr(hb_fold(b.body),hb_fold(?))>0)""")
         args.append(query)
     return db.execute(
         """SELECT a.created,a.kind,a.channel,a.message,d.title,d.subject,d.source,d.original,a.actor

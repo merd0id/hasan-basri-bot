@@ -6,18 +6,19 @@ import logging
 
 import discord
 
-from core.config import BOT_NAME, VERSION
+from core.config import BOT_NAME
+from core.log_layout import FIELD_LABELS, footer, set_header, split_title, without_ids
 from core.presentation import GROUPS, heading, progress
 from core.screens import ERROR, SETTINGS, SUCCESS, personal
 from core.security import permissions_card, redact
-from core.theme import ACCENT, GOLD, GREEN, ORANGE, PURPLE, RED
+from core.theme import ACCENT, GOLD, GREEN, ORANGE, PURPLE
 from core.ui import confirm
 
 ROUTES = {
     "support": ("🎫", "Destek", GREEN, "Talep açma, yönetme ve kapatma"),
     "server": ("🔧", "Sunucu", ORANGE, "Kanal, emoji, webhook ve yetkili işlemleri"),
     "member": ("👥", "Üyeler", GREEN, "Katılım, ayrılma, yeni hesap ve üye onayı"),
-    "moderation": ("🛡️", "Moderasyon", RED, "Ceza, koruma ve kanal yönetimi"),
+    "moderation": ("🛡️", "Moderasyon", ACCENT, "Ceza, koruma ve kanal yönetimi"),
     "message": ("💬", "Mesajlar", ACCENT, "Silme, düzenleme ve toplu temizlik"),
     "color": ("🎨", "Renkler", PURPLE, "İsim renkleri, kayıt tercihleri ve palet işlemleri"),
     "role": ("🏷️", "Roller", PURPLE, "Üyelerin aldığı ve bıraktığı roller"),
@@ -113,16 +114,25 @@ def profile(user_id):
     return f"<@{user_id}> · `{user_id}`"
 
 
-# Alan adları veri kaynağında kısa kalır. Kartta daha açıklayıcı başlık gösterilir.
-FIELD_LABELS = {
-    "Açan": "Talebi açan",
-    "Silinen metin": "Silinen mesajın içeriği",
-}
-
-
 def short(value):
     """Yan yana dizilecek kadar kısa mı: üç sütunlu düzende okunaklı kalsın."""
     return len(value) <= 90 and value.count("\n") <= 2
+
+
+async def deliver(channel, replace, embed, options):
+    """Kartı güncelle. Kart silinmişse veya hedef kanal değişmişse yenisini gönder."""
+    quiet = discord.AllowedMentions.none()
+    if replace and replace.channel.id == channel.id:
+        changes = dict(options)
+        files = changes.pop("files", None) or [changes.pop("file", None)]
+        if files[0]:
+            changes["attachments"] = files
+        try:
+            return await replace.edit(embed=embed, allowed_mentions=quiet, **changes)
+        except discord.NotFound:
+            for file in filter(None, files):
+                file.reset(seek=True)
+    return await channel.send(embed=embed, allowed_mentions=quiet, **options)
 
 
 async def audit_event(
@@ -136,7 +146,6 @@ async def audit_event(
     title=None,
     color=None,
     url=None,
-    thumbnail=None,
     source_id=None,
     counter_id=None,
     message_user=None,
@@ -147,21 +156,24 @@ async def audit_event(
     media=(),
     event_time=None,
     buttons=(),
+    headline=None,
+    number=None,
+    replace=None,
 ):
-    """Olayı ilgili log kanalına gönder."""
+    """Olayı ilgili log kanalına gönder.
+
+    title aramada ve günlük özette kullanılır. Kartta başka bir başlık gerekiyorsa headline ver.
+    replace, yeni kart göndermek yerine güncellenecek karttır.
+    """
     if guild.id not in bot.allowed:
         return
     from core.log_filters import MuteButton, muted
 
-    options = {}
+    mute = None
     if (source_id and kind in ("message", "invite", "server")) or counter_id:
         if source_id and muted(bot.store, guild.id, kind, source_id):
             return
-        view = discord.ui.View(timeout=None)
-        view.add_item(
-            MuteButton("counter", counter_id) if counter_id else MuteButton(kind, source_id)
-        )
-        options["view"] = view
+        mute = MuteButton("counter", counter_id) if counter_id else MuteButton(kind, source_id)
     channel, _ = destination(bot, guild, kind)
     if not channel:
         return
@@ -170,59 +182,55 @@ async def audit_event(
         from core.log_cache import history
 
         versions = history(bot, guild, source_id, original_id)
-    if subject_id and kind in ("moderation", "message", "member", "role", "voice"):
-        from core.log_buttons import add_actions
+    from core.log_buttons import add_actions
 
-        if "view" not in options:
-            options["view"] = discord.ui.View(timeout=600)
-        add_actions(
-            options["view"], subject_id, case_id, original_id, source_id, url, bool(versions)
-        )
+    # En çok gereken düğme başta, kaydı susturan düğme en sonda durur.
+    view = discord.ui.View(timeout=None if mute else 600)
     for item in buttons:
-        options.setdefault("view", discord.ui.View(timeout=600)).add_item(item)
+        view.add_item(item)
+    add_actions(
+        view,
+        subject_id if kind in ("moderation", "message", "member", "role", "voice") else None,
+        case_id,
+        original_id,
+        source_id,
+        url,
+        bool(versions),
+    )
+    if mute:
+        view.add_item(mute)
+    options = {"view": view} if view.children else {}
     icon, label, color_default, _ = ROUTES[kind]
-    now = event_time or discord.utils.utcnow()
+    if not title:
+        title, text = split_title(text)
+    text = redact(without_ids(text, {subject_id, actor_id}))
     embed = discord.Embed(
-        title=redact(f"{icon}  {title or label}")[:256],
-        description=redact(text)[:3000] or None,
+        description=text[:3000] or None,
         color=color or color_default,
         url=url,
-        timestamp=now,
+        timestamp=event_time or discord.utils.utcnow(),
     )
-    name = getattr(guild, "name", None) or "Sunucu"
-    embed.set_author(
-        name=f"{name}  /  {label}"[:256],
-        icon_url=str(guild.icon.url) if getattr(guild, "icon", None) else None,
-    )
-    embed.set_footer(text=f"{BOT_NAME} v{VERSION}  ·  {label}")
-    rows = []
-    if actor_id:
-        rows.append(("İşlemi yapan", profile(actor_id)))
-        actor = guild.get_member(actor_id) if hasattr(guild, "get_member") else None
-        if actor:
-            embed.set_author(
-                name=f"{actor.display_name}  ·  {label}"[:256],
-                icon_url=str(actor.display_avatar.url),
-                url=f"https://discord.com/users/{actor_id}",
-            )
-            if not thumbnail:
-                thumbnail = str(actor.display_avatar.url)
-    if thumbnail:
-        embed.set_thumbnail(url=thumbnail)
-    compact = kind in ("message", "member") and message_user is not None
-    if compact:
-        rows.clear()
-        avatar = getattr(getattr(message_user, "display_avatar", None), "url", None)
-        username = getattr(message_user, "display_name", None) or "Kullanıcı"
-        embed.set_author(name=redact(f"{username} · {title}")[:256], icon_url=avatar)
-        embed.title = None
-        # Profil resmi başlıkta durur. Küçük görsel üç sütunu daraltırdı.
-        embed.set_thumbnail(url=None)
-        embed.set_footer(text=f"{BOT_NAME} · {'Mesaj kaydı' if kind == 'message' else 'Üye kaydı'}")
-    if kind == "message" and original_id and source_id and len(versions) > 1:
-        embed.set_footer(
-            text=f"{BOT_NAME} · Son {len(versions)} sürüm · {len(versions) - 1} gözlenen değişiklik"
+    find = getattr(guild, "get_member", lambda _: None)
+    person = message_user or (subject_id and find(subject_id)) or (actor_id and find(actor_id))
+    set_header(embed, person, icon, redact(headline or title or label))
+    embed.set_footer(
+        text=footer(
+            label,
+            number=number,
+            subject=subject_id,
+            actor=actor_id,
+            message=original_id if kind == "message" else None,
+            note=f"Son {len(versions)} sürüm" if len(versions) > 1 else None,
         )
+    )
+    rows = []
+    fields = [(key, without_ids(value, {subject_id, actor_id})) for key, value in fields]
+    if (
+        actor_id
+        and not (kind == "message" and actor_id == subject_id)
+        and f"<@{actor_id}>" not in text + "".join(value for _, value in fields)
+    ):
+        rows.append(("İşlemi yapan", f"<@{actor_id}>"))
     transcript = None
     if bulk_text and kind == "message":
         if channel.permissions_for(guild.me).attach_files:
@@ -265,8 +273,6 @@ async def audit_event(
     for index, (key, value) in enumerate(rows):
         key = redact(str(key))[:100] or "Detay"
         heading = FIELD_LABELS.get(key, key)
-        if kind == "message":
-            heading = {"Önce": "↩️ Eski mesaj", "Sonra": "↪️ Yeni mesaj"}.get(key, heading)
         value = redact(str(value)) or "—"
         room = min(
             1024,
@@ -352,9 +358,7 @@ async def audit_event(
                     )
             elif transcript:
                 options["file"] = discord.File(io.BytesIO(transcript), filename="mesaj.txt")
-            sent = await channel.send(
-                embed=embed, allowed_mentions=discord.AllowedMentions.none(), **options
-            )
+            sent = await deliver(channel, replace, embed, options)
             break
         except (discord.HTTPException, OSError) as exc:
             status = getattr(exc, "status", None)
@@ -362,7 +366,9 @@ async def audit_event(
                 options.pop("files", None)
                 media = ()
                 embed.set_image(url=None)
-                embed.set_footer(text="Medya Discord tarafından kabul edilmedi.")
+                embed.set_footer(
+                    text=f"{embed.footer.text} · Medya Discord tarafından kabul edilmedi."
+                )
                 continue
             if status == 429 and not attempt:
                 try:
@@ -388,6 +394,10 @@ async def audit_event(
             )
             return
     if isinstance(sent.id, int):
+        if case_id:
+            from core.log_cards import remember
+
+            remember(bot.store.db, guild.id, case_id, channel.id, sent.id)
         with bot.store.db:
             bot.store.db.execute(
                 "INSERT OR IGNORE INTO audit_index(guild,kind,actor,channel,message) VALUES(?,?,?,?,?)",
@@ -579,10 +589,10 @@ class SettingsView(discord.ui.View):
 
     @discord.ui.button(label="İstatistikler", emoji="📊", row=4)
     async def stats(self, i, button):
-        from core.log_center import report
+        from core.log_center import digest
         from database.logbook import day_start
 
-        await personal(i, embed=report(i.client, i.guild, day_start()), seconds=SETTINGS)
+        await personal(i, **await digest(i.client, i.guild, day_start()), seconds=SETTINGS)
 
     @discord.ui.button(label="Log filtreleri", emoji="🔎", row=3)
     async def filters(self, i, button):

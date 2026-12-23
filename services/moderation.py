@@ -4,12 +4,13 @@ from datetime import timedelta
 
 import discord
 
-from core.audit import audit_event, profile
+from core import log_cards
+from core.audit import audit_event
 from core.audit_details import clean
 from core.permissions import access, admin_role, check_target, safe_role, staff_level
 from core.presentation import action_card, timeout_card, warning_card
 from core.screens import personal
-from core.theme import GREEN, RED
+from core.theme import GRAY, GREEN, ORANGE, RED
 from core.ui import confirm, target_label
 from database.store import Denied
 from services.warnings import escalate
@@ -27,6 +28,19 @@ ACTION_LABELS = {
     "kick": "Sunucudan çıkarma",
     "ban": "Yasaklama",
 }
+# Log kartının başlığı, özet cümlesi ve rengi. {0} yetkili, {1} üye, {2} süredir.
+LOG_CARDS = {
+    "warn": ("Uyarıldı", "⚠️ {0}, {1} üyesini uyardı.", ORANGE),
+    "timeout": ("Susturuldu", "🔇 {0}, {1} üyesini **{2}** susturdu.", ORANGE),
+    "kick": ("Atıldı", "🚪 {0}, {1} üyesini sunucudan attı.", RED),
+    "ban": ("Yasaklandı", "🔨 {0}, {1} üyesini yasakladı.", RED),
+    "note": ("Not eklendi", "📝 {0}, {1} üyesi için not yazdı.", GRAY),
+    "approve": ("Onaylandı", "✅ {0}, {1} üyesini onayladı.", GREEN),
+    "untimeout": ("Susturma kaldırıldı", "🔊 {0}, {1} üyesinin susturmasını kaldırdı.", GREEN),
+    "unban": ("Yasak kaldırıldı", "🔓 {0}, {1} üyesinin yasağını kaldırdı.", GREEN),
+    "revoke": ("Uyarı iptal edildi", "↩️ {0}, {1} üyesinin uyarısını iptal etti.", GREEN),
+}
+COUNTED = {"warn": "uyarı", "timeout": "susturma", "kick": "atma", "ban": "yasak"}
 STATUS_LABELS = {
     "revoked": "İptal edildi",
     "pending": "Bekliyor",
@@ -34,6 +48,33 @@ STATUS_LABELS = {
     "rejected": "Reddedildi",
     "unknown": "Sonuç belirsiz",
 }
+
+
+def length(minutes):
+    """Dakikayı en büyük birimlerle yaz: 90 → 1 saat 30 dakika."""
+    parts = [(minutes // 1440, "gün"), (minutes // 60 % 24, "saat"), (minutes % 60, "dakika")]
+    return " ".join(f"{n} {unit}" for n, unit in parts if n)
+
+
+async def log_action(bot, guild, actor, target, action, case, reason, *, minutes=None, **card):
+    """Ceza ve kaldırma işlemlerini aynı düzende logla."""
+    heading, sentence, color = LOG_CARDS[action]
+    summary = sentence.format(f"<@{actor}>", f"<@{target.id}>", length(minutes or 0))
+    return await audit_event(
+        bot,
+        guild,
+        f"{summary}\n> {reason}",
+        "member" if action == "approve" else "moderation",
+        actor_id=actor,
+        subject_id=target.id,
+        message_user=target if getattr(target, "display_name", None) else None,
+        case_id=case if action in ("warn", "timeout", "ban") else None,
+        number=case,
+        title=ACTION_LABELS[action],
+        headline=heading,
+        color=color,
+        **card,
+    )
 
 
 async def perform(interaction, member, action, reason, minutes=None, *, quarantine=None):
@@ -158,55 +199,43 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
             notes.append("Üye susturuldu, özel mesaj iletilemedi.")
     if marker:
         notes.append(marker.strip(" ·"))
-    details = [("Karantina", marker.strip(" ·"))] if marker else []
+    details = []
+    if ends:
+        stamp = int(ends.timestamp())
+        details.append(("⏱️ Bitiş", f"<t:{stamp}:f>\n<t:{stamp}:R>"))
+    if channel := getattr(interaction, "channel_id", None):
+        details.append(("Kanal", f"<#{channel}>"))
+    if action in COUNTED:
+        received = interaction.client.store.db.execute(
+            "SELECT count(*) FROM cases WHERE guild=? AND target=? AND action=? AND status='completed'",
+            (guild.id, target.id, action),
+        ).fetchone()[0]
+        details.append(("📋 Sicil", f"{received}. {COUNTED[action]}"))
+    if marker:
+        details.append(("Karantina", marker.strip(" ·")))
     if action == "warn" and step:
         details.append(("Uyarı kademesi", step))
-    if action in {"ban", "kick", "timeout", "warn"}:
-        issued, received = interaction.client.store.db.execute(
-            """SELECT count(*) FILTER (WHERE actor=?), count(*) FILTER (WHERE target=?)
-               FROM cases WHERE guild=? AND action=? AND status='completed'""",
-            (interaction.user.id, target.id, guild.id, action),
-        ).fetchone()
-        details.extend(
-            [("Yetkilinin bu işlemi", f"{issued} kez"), ("Üyeye uygulanan", f"{received} kez")]
-        )
-    for key, label in [("created_at", "Hesap açılışı"), ("joined_at", "Sunucuya katılım")]:
-        if date := getattr(target, key, None):
-            details.append((label, f"<t:{int(date.timestamp())}:D>"))
-    if channel := getattr(interaction, "channel_id", None):
-        details.append(("İşlem kanalı", f"<#{channel}>"))
-    await audit_event(
+    dates = [
+        f"{label} <t:{int(date.timestamp())}:D>"
+        for key, label in (("created_at", "Hesap"), ("joined_at", "Katılım"))
+        if (date := getattr(target, key, None))
+    ]
+    if dates:
+        details.append(("📅 Üyelik", " · ".join(dates)))
+    lifted = action == "untimeout" and log_cards.active(store.db, guild.id, target.id, "timeout")
+    await log_action(
         interaction.client,
         guild,
-        f"<@{interaction.user.id}> → <@{target.id}>  ·  **Dosya #{case}**",
-        "member" if action == "approve" else "moderation",
-        actor_id=interaction.user.id,
-        subject_id=target.id,
-        case_id=case if action in ("warn", "timeout", "ban") else None,
-        color=RED
-        if action in ("ban", "kick")
-        else GREEN
-        if action in ("approve", "untimeout")
-        else None,
-        title=ACTION_LABELS[action],
-        thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
-        fields=[
-            ("Hedef", profile(target.id)),
-            ("Gerekçe", clean(reason) if action != "note" else "Özel not içeriği gizli"),
-        ]
-        + details
-        + (
-            [
-                ("Süre", f"{minutes} dakika"),
-                (
-                    "Bitiş",
-                    f"<t:{int(ends.timestamp())}:F> · <t:{int(ends.timestamp())}:R>",
-                ),
-            ]
-            if action == "timeout" and minutes
-            else []
-        ),
+        interaction.user.id,
+        target,
+        action,
+        case,
+        clean(plain_reason) if action != "note" else "Özel not içeriği gizli",
+        minutes=minutes,
+        fields=details,
     )
+    if lifted:
+        await log_cards.settle(interaction.client, guild, lifted, interaction.user.id)
     await personal(
         interaction,
         embed=action_card(

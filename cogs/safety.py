@@ -12,6 +12,7 @@ from discord.ext import commands
 
 from cogs.filter_panel import domains, update
 from cogs.hub import enabled, module
+from core import log_cards
 from core.audit import audit_event, destination, profile
 from core.audit_details import details
 from core.permissions import access
@@ -22,6 +23,11 @@ from database.store import Denied
 from services import containment, delete_match
 from services.arrival_cards import post_arrival
 from services.member_log import exit_reason, member_report, nick_report
+
+
+def known_user(target):
+    """Denetim kaydındaki hedef yalnızca kimlikten ibaretse adı ve resmi yoktur."""
+    return target if getattr(target, "display_name", None) else None
 
 
 def attribution(before, after):
@@ -353,9 +359,17 @@ class Safety(commands.Cog):
                     actor_id=entry.user_id,
                     title=title,
                     subject_id=tid,
+                    message_user=known_user(target),
+                    color=ORANGE
+                    if timeout and getattr(entry.after, "timed_out_until", None)
+                    else GREEN,
                     fields=details(entry, action),
-                    thumbnail=getattr(getattr(target, "display_avatar", None), "url", None),
                 )
+                if action == "unban" or not getattr(entry.after, "timed_out_until", None):
+                    # Ceza Discord üzerinden kaldırıldıysa botun kartı da güncellensin.
+                    kind = "ban" if action == "unban" else "timeout"
+                    if case := log_cards.active(self.s.db, g.id, tid, kind):
+                        await log_cards.settle(self.bot, g, case, entry.user_id)
                 return
         kind = {
             "channel": "kanal",
@@ -396,7 +410,13 @@ class Safety(commands.Cog):
                     + ", ".join(elevated)
                 )
                 await audit_event(
-                    self.bot, g, notice, "server", actor_id=uid, title="Kritik izin değişikliği"
+                    self.bot,
+                    g,
+                    notice,
+                    "server",
+                    actor_id=uid,
+                    title="Kritik izin değişikliği",
+                    color=RED,
                 )
                 if self.s.get(g.id, "security_dm") == "1" and g.owner and uid != g.owner_id:
                     try:
@@ -435,6 +455,9 @@ class Safety(commands.Cog):
                 else None
             ),
             actor_id=uid,
+            message_user=known_user(entry.target)
+            if action in ("role_assignment", "ban", "kick")
+            else None,
             subject_id=getattr(entry.target, "id", None)
             if action in ("role_assignment", "ban", "kick")
             else None,
@@ -537,7 +560,13 @@ class Safety(commands.Cog):
                         pass
                 if self.s.get(g.id, "auto_emergency") == "1":
                     self.s.put(g.id, "emergency", 1)
-                    await audit_event(self.bot, g, "Limit nedeniyle acil durum açıldı • /acildurum")
+                    await audit_event(
+                        self.bot,
+                        g,
+                        "Limit aşıldı. Kapatmak için /acildurum kullan.",
+                        title="Acil durum açıldı",
+                        color=RED,
+                    )
                 await audit_event(
                     self.bot,
                     g,
@@ -724,7 +753,7 @@ class Safety(commands.Cog):
                 source,
                 "invite",
                 title="Katılım analizi",
-                thumbnail=str(member.display_avatar.url),
+                message_user=member,
                 fields=(
                     ("Katılan", profile(member.id)),
                     ("Olası davet eden", profile(uid)),

@@ -7,6 +7,7 @@ import discord
 from core.audit import audit_event, destination
 from core.permissions import access, staff_level
 from core.screens import ERROR, personal
+from core.theme import ORANGE
 from core.ui import confirm, reply
 from database import content_cases as cases
 from database.store import Denied
@@ -42,8 +43,10 @@ class Appeal(discord.ui.View):
             await audit_event(
                 i.client,
                 guild,
-                f"İtiraz • #{number} • <@{i.user.id}> • /sicil ile incele.",
+                f"<@{i.user.id}> #{number} numaralı incelemeye itiraz etti. /sicil ile incele.",
                 "moderation",
+                title="İçerik itirazı",
+                color=ORANGE,
             )
 
 
@@ -95,8 +98,10 @@ class ContentGuard:
         sent = await audit_event(
             self.bot,
             guild,
-            f"İçerik incelemesi #{number} • {status}\n{why} • {ref}\nÖnceki doğrulanmış ihlal • {total}\n/sicil ile incele. Tespit tek başına ceza gerekçesi değildir.",
+            f"#{number} · {status}\n{why} • {ref}\nÖnceki doğrulanmış ihlal • {total}\n/sicil ile incele. Tespit tek başına ceza gerekçesi değildir.",
             "moderation",
+            title="İçerik incelemesi",
+            color=ORANGE,
         )
         if not sent:
             log.warning("Özel moderasyon bildirimi iletilemedi • #%s", number)

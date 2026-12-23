@@ -73,7 +73,13 @@ Aynı mesajı birden fazla kişi bildirdiyse hepsi birlikte kapanır. Bildirenle
 
 Ayrılma kartındaki **Çıkış nedeni** botun kendi atma ve yasak işlemlerinden veya Discord denetim kaydından okunur. Son bir dakikada atma ya da yasak kaydı yoksa *Kendi ayrıldı* yazar. Yetkili ve varsa sebep de gösterilir. Bunun için botun **Denetim Kaydını Görüntüle** izni olmalıdır. İzin yoksa neden *Belirlenemedi* olarak görünür.
 
-Log kartları kısa bilgileri üç sütunda, uzun metinleri tam genişlikte gösterir. Kişiler tek satırda etiket ve kimlik numarasıyla yazılır; profil kartın altındaki **Profil** düğmesiyle açılır. Kaydın zamanı kartın alt satırında Discord'un kendi saatiyle görünür. Üye kartının başlığında üyenin adı ve resmi, altında kişi, zaman, kayıt, davet ve rol bilgileri bulunur. Boş bilgiler katılma kartında gösterilmez.
+Log kartları olayı üstte tek cümleyle özetler, kısa bilgileri üç sütunda, uzun metinleri tam genişlikte gösterir. Üye, yetkili, mesaj ve dosya numaraları kartın alt satırında durur, oradan kopyalanabilir. Profil **Profil** düğmesiyle açılır. Kaydın zamanı alt satırda Discord'un kendi saatiyle görünür. Üye kartının başlığında üyenin adı ve resmi, altında kişi, zaman, kayıt, davet ve rol bilgileri bulunur. Boş bilgiler katılma kartında gösterilmez.
+
+**Renkler** · Kırmızı yasaklama, atma ve güvenlik uyarısı, turuncu uyarı ve susturma, yeşil onay ve ceza kaldırma, gri silinen mesaj ve kapanmış ceza anlamına gelir.
+
+**Birleşen silmeler** · Aynı kişinin aynı kanaldaki mesajları bir dakikadan kısa aralarla silinirse kayıtlar tek kartta toplanır. Bir kart en fazla 10 mesaj tutar. Eki veya eski sürümü olan mesajlar ayrı kart alır. Birleşen mesajlar `/logara` ile metninden bulunur.
+
+**Kaldırılan ceza** · Susturma, yasak veya uyarı kaldırılınca ilk kartı griye döner, başına kaldıran kişi ve zaman yazılır. Botun log kanalında **Mesaj Geçmişini Oku** izni olmalıdır. 90 günden eski ve 12.18.0 öncesindeki kartlar güncellenmez.
 
 Silme bildirimleri için `ENABLE_EVENTS=1` gerekmez. Hedef kanal yalnızca yetkililere açık olmalı. Botun kanalı görme, mesaj gönderme ve bağlantı yerleştirme izinleri gerekir.
 

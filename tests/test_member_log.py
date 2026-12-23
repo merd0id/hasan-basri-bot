@@ -166,7 +166,8 @@ def test_member_card_layout(monkeypatch, leaving):
     title = "Sunucudan ayrıldı" if leaving else "Sunucuya katıldı"
     assert card.author.name == f"Tester · {title}" and card.author.icon_url
     assert card.title is None and not card.thumbnail.url
-    assert card.footer.text.endswith("Üye kaydı")
+    # Kimlik alanda tekrarlanmaz, kopyalanmak üzere alt satırda durur.
+    assert card.footer.text == f"Üye {user.id}" and card.fields[0].value == f"<@{user.id}>"
     # Günlük özet bu başlıkları sayar.
     assert row == (title, user.id)
     fields = {f.name: f for f in card.fields}

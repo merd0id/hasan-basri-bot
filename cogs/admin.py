@@ -194,7 +194,8 @@ class Admin(commands.Cog):
         await audit_event(
             interaction.client,
             interaction.guild,
-            f"{interaction.channel.mention} • Kanal kilitlendi",
+            interaction.channel.mention,
+            title="Kanal kilitlendi",
             actor_id=interaction.user.id,
         )
         await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
@@ -208,7 +209,8 @@ class Admin(commands.Cog):
         await audit_event(
             interaction.client,
             interaction.guild,
-            f"{interaction.channel.mention} • Kilit açıldı",
+            interaction.channel.mention,
+            title="Kanal kilidi açıldı",
             actor_id=interaction.user.id,
         )
         await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
@@ -225,7 +227,8 @@ class Admin(commands.Cog):
         await audit_event(
             interaction.client,
             interaction.guild,
-            f"{interaction.channel.mention} • Yavaş mod",
+            interaction.channel.mention + f" · {seconds} saniye",
+            title="Yavaş mod",
             actor_id=interaction.user.id,
         )
         await reply(interaction, "Yavaş mod", f"{seconds} saniye")
