@@ -161,6 +161,12 @@ CODE = re.compile(r"```.*?```|`[^`]*`", re.DOTALL)
 QUOTE = re.compile(r"^>.*$", re.MULTILINE)
 NAME = re.compile(r"\bhasan[\s_-]*basri(?:'?[a-z]{1,6})?\b(?!\s*coin)")
 
+# Adın yalın hâliyle başta veya sonda geçmesi seslenmedir. "Hasan Basri'yi gördüm" değildir.
+CALL = re.compile(
+    r"^(?:(?:lan|ulan|la|ya|hey|selam|sa|slm|merhaba|abi|kanka)\W+)*hasan[\s_-]*basri(?![\w'])(?!\s*coin)"
+    r"|\bhasan[\s_-]*basri(?:\s+(?:abi|abim|bey|reis|kanka|lan|ya))?\W*$"
+)
+
 
 def words(pattern):
     """Boşlukla ayrılmış kalıplardan yalnızca tam sözcükle eşleşen bir ifade kur."""
@@ -203,7 +209,8 @@ THANKS = re.compile(
     r"\b(?:tesekkur\w*|tesekkur ?ler|tsk|tskr\w*|sag ?ol\w*|eyvallah|eyw|minnettar\w*)\b"
 )
 HOW = re.compile(
-    r"\b(?:naber|nbr|ne haber|nasilsin\w*|nasil gidiyor|ne yapiyorsun|napiyorsun|napiyon|napion"
+    r"\b(?:n[ae]ber|nbr|ne haber|nasilsin\w*|nasil gidiyor|n[ae][pb]iy\w*"
+    r"|ne yapi?yo\w*|naptin\w*|ne yaptin\w*"
     r"|iyi misin|keyifler nasil|ne var ne yok)\b"
 )
 BYE = re.compile(
@@ -375,9 +382,11 @@ class Banter:
         """Cevap türünü seç. Susulacaksa None, yalnızca emoji konacaksa "emoji" döndür."""
         text = clean(message.content)
         direct = self.addressed(message)
-        # Başka bir üye etiketlenmişse söz büyük olasılıkla ona söyleniyor.
-        if not direct and (not NAME.search(text) or message.raw_mentions):
-            return None
+        if not direct:
+            # Başka bir üye etiketlenmişse söz büyük olasılıkla ona söyleniyor.
+            if message.raw_mentions or not NAME.search(text):
+                return None
+            direct = bool(CALL.search(text))
         kind = classify(text)
         if not kind:
             return None
