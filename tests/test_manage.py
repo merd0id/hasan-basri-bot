@@ -472,7 +472,8 @@ def test_api(bot, g, monkeypatch):
             assert (await call(code, "renew")).headers["X-Session-Left"] == "900"
             assert (await call(code, "bilinmeyen")).headers["X-Session-Left"] == "900"
             panel.births[code] = now[0] - 8 * 3600 + 60
-            assert (await call(code, "renew")).headers["X-Session-Left"] == "60"
+            capped = await call(code, "renew")
+            assert capped.headers["X-Session-Left"] == capped.headers["X-Session-Limit"] == "60"
             assert "X-Session-Left" not in (await call(code, "logout")).headers
             assert (await call(code, "renew")).status == 401
 

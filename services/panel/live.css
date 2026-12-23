@@ -39,38 +39,40 @@ form>.mock{margin-top:14px;grid-column:1/-1}
 .mockTo{color:var(--hint);font-weight:600}
 .mockProblem{margin:0;padding:10px 12px;border-radius:10px;background:light-dark(#f3e8d7,#45351a);color:light-dark(#493204,#ffd591);font-size:14px}
 .mockNote{margin:0;color:var(--hint);font-size:14px}
-.dcMessage{display:flex;gap:14px;padding:14px;border-radius:10px;background:#313338;color:#dbdee1;font-size:15px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
+.dcMessage,.arrMock{--dc:#313338;--dcText:#dbdee1;--dcStrong:#fff;--dcHint:#a3a6aa;--dcCard:#2b2d31;--dcWell:#1e1f22;--dcPill:#404249;--dcMark:#3c4270;--dcMarkText:#c9cdfb;--dcUrl:#00a8fc}
+body[data-mock-tone=light] :is(.dcMessage,.arrMock){--dc:#fff;--dcText:#313338;--dcStrong:#060607;--dcHint:#5c5e66;--dcCard:#f2f3f5;--dcWell:#e3e5e8;--dcPill:#e3e5e8;--dcMark:#e6e8fd;--dcMarkText:#4752c4;--dcUrl:#006ce7;color-scheme:light}
+.dcMessage{display:flex;gap:14px;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--dc);color:var(--dcText)!important;font-size:15px;line-height:1.4;min-width:0;overflow-wrap:anywhere}
 .dcBody{flex:1;min-width:0;display:grid;gap:6px;justify-items:start}
 .dcName{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.dcName strong{color:#fff}.dcName small,.dcFoot,.dcSub,.dcPoll small{color:#a3a6aa;font-size:12px}
+.dcName strong{color:var(--dcStrong)}.dcName small,.dcFoot,.dcSub,.dcPoll small{color:var(--dcHint);font-size:12px}
 .dcApp{padding:1px 5px;border-radius:4px;background:#5865f2;color:#fff;font-size:10px;font-weight:700}
 .dcText{min-width:0;max-width:100%}
 .dcLine:empty{min-height:.7em}
 .dcH1{font-size:22px;font-weight:700}.dcH2{font-size:19px;font-weight:700}.dcH3{font-size:16px;font-weight:700}
 .dcQuote{padding-left:10px;border-left:4px solid #4e5058}
 .dcItem{padding-left:18px;position:relative}.dcItem::before{content:"•";position:absolute;left:5px}
-.dcText code,.dcText pre{background:#1e1f22;border-radius:4px;padding:1px 4px;font-size:13px}
+.dcText code,.dcText pre{background:var(--dcWell);border-radius:4px;padding:1px 4px;font-size:13px}
 .dcText pre{padding:8px;margin:4px 0;white-space:pre-wrap}
-.dcMention{padding:0 3px;border-radius:3px;background:#3c4270;color:#c9cdfb;font-weight:500}
-.dcTime{padding:0 3px;border-radius:3px;background:#404249}
-.dcLink{color:#00a8fc}
-.dcSpoiler{padding:0 3px;border-radius:3px;background:#1e1f22}
-.dcEmbed{display:grid;gap:8px;width:fit-content;max-width:min(100%,520px);padding:12px 16px;border-left:4px solid #1e1f22;border-radius:4px;background:#2b2d31;font-size:14px}
+.dcMention{padding:0 3px;border-radius:3px;background:var(--dcMark);color:var(--dcMarkText);font-weight:500}
+.dcTime{padding:0 3px;border-radius:3px;background:var(--dcPill)}
+.dcLink{color:var(--dcUrl)}
+.dcSpoiler{padding:0 3px;border-radius:3px;background:var(--dcWell)}
+.dcEmbed{display:grid;gap:8px;width:fit-content;max-width:min(100%,520px);padding:12px 16px;border-left:4px solid var(--dcWell);border-radius:4px;background:var(--dcCard);font-size:14px}
 .dcAuthor{display:flex;align-items:center;gap:8px;font-size:14px}
-.dcTitle{color:#fff;font-size:16px;font-weight:700}.dcTitle.dcLink{color:#00a8fc}
+.dcTitle{color:var(--dcStrong);font-size:16px;font-weight:700}.dcTitle.dcLink{color:var(--dcUrl)}
 .dcFields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
 .dcFields .wide{grid-column:1/-1}
-.dcFields strong{color:#fff}
+.dcFields strong{color:var(--dcStrong)}
 .dcImage{display:block;width:100%;max-width:520px;height:auto;border-radius:6px}
 .dcRow{display:flex;flex-wrap:wrap;gap:8px;width:100%}
 .dcButton{padding:7px 14px;border-radius:6px;background:#4e5058;color:#fff;font-size:14px;font-weight:600}
 .dcButton.s1{background:#5865f2}.dcButton.s3{background:#248046}.dcButton.s4{background:#da373c}
-.dcSelect{width:min(100%,400px);padding:9px 12px;border:1px solid #1e1f22;border-radius:6px;background:#1e1f22;font-size:14px}
-.dcSelect summary{color:#a3a6aa;cursor:pointer}
+.dcSelect{width:min(100%,400px);padding:9px 12px;border:1px solid var(--dcWell);border-radius:6px;background:var(--dcWell);font-size:14px}
+.dcSelect summary{color:var(--dcHint);cursor:pointer}
 .dcSelect>div{padding:6px 0 0}
-.dcPoll{display:grid;gap:8px;width:min(100%,440px);padding:14px;border-radius:8px;background:#2b2d31}
-.dcPoll strong{color:#fff;font-size:16px}
-.dcAnswer{padding:11px 14px;border-radius:8px;background:#404249;font-weight:600}
+.dcPoll{display:grid;gap:8px;width:min(100%,440px);padding:14px;border-radius:8px;background:var(--dcCard)}
+.dcPoll strong{color:var(--dcStrong);font-size:16px}
+.dcAnswer{padding:11px 14px;border-radius:8px;background:var(--dcPill);font-weight:600}
 .dcPerson{display:flex;align-items:center;gap:12px}
 /* Önizlemeli pencere ve sayfalar */
 #preview:empty{display:none}
@@ -109,3 +111,10 @@ form>.mock{margin-top:14px;grid-column:1/-1}
  #liveStrip>button{width:100%;margin:0}
  #liveStrip .pills:empty{display:none}
 }
+/* Telefon önizlemesi */
+.mock,.arrMock{transition:max-width .15s}
+body[data-mock-size=phone] :is(.mock,.arrMock){width:100%;max-width:375px;justify-self:center;margin-inline:auto}
+body[data-mock-size=phone] .mock :is(.dcFields){grid-template-columns:minmax(0,1fr)}
+body[data-mock-size=phone] .dcMessage{gap:10px;padding:12px 10px}
+.liveNums .offline,.liveTile[data-state=offline] .glyph,.liveTile[data-state=offline] span{color:#84858d}
+.liveTile small span{margin-right:6px}

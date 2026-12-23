@@ -10,7 +10,7 @@ import discord
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from database.store import Denied
-from services import live_status, setup_guide
+from services import live_status, panel_home, setup_guide
 from services.member_panel import avatar, name_of
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
 
@@ -83,7 +83,7 @@ def counts(bot, g):
     def one(query):
         return db.execute(query, (g.id,)).fetchone()[0]
 
-    return {
+    data = {
         "pending": one("SELECT count(*) FROM applications WHERE guild=? AND state='pending'"),
         "tickets": one("SELECT count(*) FROM tickets WHERE guild=?"),
         "waiting": one(
@@ -106,7 +106,10 @@ def counts(bot, g):
             [step.icon, step.title, step.hint, step.target, step.done]
             for step in setup_guide.steps(bot, g)
         ],
+        "attention": panel_home.attention(bot, g),
+        "notices": panel_home.notices(bot, g),
     }
+    return {**data, "mark": panel_home.mark(data)}
 
 
 def revision(row):

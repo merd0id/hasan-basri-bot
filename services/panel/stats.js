@@ -54,7 +54,7 @@ window.addEventListener("scroll",hideTip,{passive:true});
 
 function statCard(title,note,...nodes){
   const card=item("article","","statCard");
-  card.append(item("h2",title));
+  card.append(dress(item("h2",title)));
   if(note)card.append(item("p",note));
   card.append(...nodes.filter(Boolean));
   return card;
@@ -84,7 +84,7 @@ function statFold(rows,unit,first=10){
 }
 function statRooms(rows,unit){
   const solo=Boolean(statAsk.member),sum=rows.reduce((a,r)=>a+r.value,0);
-  return statFold(rows.map(r=>({name:(r.id==="0"?"":unit==="time"?"🔊 ":"# ")+r.name,value:r.value,small:"%"+Math.round(100*r.value/sum)+(solo?"":" · "+r.people+" üye · En çok "+statName(r.top[0])+" ("+statValue(r.top[1],unit)+")")})),unit);
+  return statFold(rows.map(r=>({name:(r.id==="0"?"":unit==="time"?"":"# ")+r.name,value:r.value,small:"%"+Math.round(100*r.value/sum)+(solo?"":" · "+r.people+" üye · En çok "+statName(r.top[0])+" ("+statValue(r.top[1],unit)+")")})),unit);
 }
 function statEmoji(text){
   const own=/^<(a?):(\w+):(\d+)>$/.exec(text);
@@ -185,7 +185,7 @@ function statServer(s){
     const best=s.people.reduce((a,r)=>r[i+1]>(a?.[i+1]||0)?r:a,null);
     if(!best)return null;
     const card=press("",()=>{el("statMetric").value=key;drawLeaders();el("statMetric").scrollIntoView({block:"center"});},"statChampion");
-    card.append(item("small",label),item("strong","👑 "+statName(best[0])),item("b",statValue(best[i+1],unit)));
+    card.append(item("small",label),dress(item("strong","👑 "+statName(best[0]))),item("b",statValue(best[i+1],unit)));
     return card;
   }).filter(Boolean));
   const metric=document.createElement("select"),search=document.createElement("input"),list=item("div","");

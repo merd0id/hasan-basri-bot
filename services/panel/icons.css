@@ -1,0 +1,14 @@
+/* Çizgi ikonlar. Sunucu bu dosyayı app.css sonuna ekler. */
+.glyph{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.2em}
+.dressed>.glyph{margin-right:.45em}
+.moduleIcon .glyph{width:24px;height:24px}
+.moduleIcon{color:light-dark(#3a4a9a,#b9c4ff)}
+.face .glyph{width:20px;height:20px}
+#galleryRows .face:has(.glyph){color:var(--accent)}
+.quick .glyph,.act .glyph,#dock .glyph{width:22px;height:22px;vertical-align:middle}
+.quick span,.act span{color:var(--accent)}
+.act.danger span,.quick:last-child span{color:light-dark(#b3303f,#ff9aa8)}
+[data-glyph=dot]{color:#43a25a}
+[data-tone=off] [data-glyph=dot],[data-glyph=dot].off{color:#84858d}
+.liveNums span,.liveTile .glyph{color:var(--hint)}
+.pill .glyph{margin-right:0}

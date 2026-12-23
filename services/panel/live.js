@@ -26,7 +26,7 @@ function paintStrip(next){
   const box=el("liveStrip");
   box.hidden=false;
   box.replaceChildren(group("liveNums",...cells.map(([icon,n,name])=>{
-    const cell=group("",item("span",icon),item("b",number.format(n)),item("small",name));
+    const cell=group("",mark(icon,name==="çevrimdışı"?"offline":""),item("b",number.format(n)),item("small",name));
     return cell;
   })),group("pills",...(next.rooms||[]).map(([name,n])=>tag("🔊 "+name+" · "+n,"good"))),press("Canlı durumu aç →",()=>show("watch"),"small"));
 }
@@ -52,21 +52,24 @@ function drawWatch(){
       watchKind=key;drawWatch();el("watchPeople").scrollIntoView({behavior:"smooth",block:"nearest"});
     },"liveTile");
     if(s&&key!=="voice")tile.setAttribute("aria-pressed",String(watchKind===key));
-    tile.append(item("small",icon+" "+name),item("b",number.format(n)));
+    const title=item("small",name);
+    title.prepend(mark(icon));
+    tile.dataset.state=key;
+    tile.append(title,item("b",number.format(n)));
     return tile;
   }));
   const full=d.rooms.filter(r=>r.people.length),quiet=d.rooms.filter(r=>!r.people.length);
   el("watchVoice").textContent=talking?talking+" kişi · "+full.length+" kanal":"";
   el("watchRooms").replaceChildren(...full.map(r=>{
     const box=item("div","","voiceRoom");
-    box.append(group("headline",item("strong",(r.stage?"🎙️ ":"🔊 ")+r.name),tag(r.people.length+(r.limit?" / "+r.limit:"")+" kişi",r.limit&&r.people.length>=r.limit?"warn":"good")));
+    box.append(group("headline",dress(item("strong",(r.stage?"🎙️ ":"🔊 ")+r.name)),tag(r.people.length+(r.limit?" / "+r.limit:"")+" kişi",r.limit&&r.people.length>=r.limit?"warn":"good")));
     const hint=[r.category,r.afk&&"AFK kanalı"].filter(Boolean).join(" · ");
     if(hint)box.append(item("small",hint));
     box.append(...r.people.map(p=>{
       const row=press("",()=>openMember(p.id),"memberRow"),flags=[p.stream&&["📺","Yayında"],p.video&&["📷","Kamerası açık"],p.deaf?["🙉","Kulaklığı kapalı"]:p.mute&&["🔇","Mikrofonu kapalı"]].filter(Boolean);
       const info=group("grow",item("strong",p.name));
       if(p.bot||p.doing)info.append(item("small",p.bot?"Bot":p.doing));
-      row.append(face(p),info,...flags.map(([icon,name])=>{const f=item("span",icon,"flag");f.title=name;f.append(item("span",name,"srOnly"));return f;}));
+      row.append(face(p),info,...flags.map(([icon,name])=>{const f=group("flag",mark(icon),item("span",name,"srOnly"));f.title=name;return f;}));
       if(p.since){const time=item("small",lasted(p.since),"when");time.dataset.since=p.since;row.append(time);}
       return row;
     }));
@@ -206,7 +209,7 @@ function mockPoll(p,names){
 // Sunucunun ürettiği mesajları Discord’daki görünümüyle çiz.
 function drawMock({bot,messages,names,problem,note}){
   const nodes=[];
-  if(problem)nodes.push(item("p","⚠️ "+problem,"mockProblem"));
+  if(problem)nodes.push(dress(item("p","⚠️ "+problem,"mockProblem")));
   for(const m of messages){
     const box=item("div","","dcMessage");
     if(m.room||m.person){
@@ -235,7 +238,7 @@ function liveMock(box,kind,read,wait=350){
     try{
       const {mock}=await call("mock",{kind,...read()});
       if(turn===run&&alive)box.replaceChildren(...drawMock(mock));
-    }catch(err){if(turn===run&&alive)box.replaceChildren(item("p","⚠️ "+err.message,"mockProblem"));}
+    }catch(err){if(turn===run&&alive)box.replaceChildren(dress(item("p","⚠️ "+err.message,"mockProblem")));}
     finally{if(turn===run)box.classList.remove("loading");}
   };
   refresh();
@@ -275,18 +278,18 @@ el("setupForm").addEventListener("change",()=>setupMock?.update());
 // Diğer sayfalardaki formlar. Önizleme düğmesi kutuyu açar, yazdıkça güncellenir.
 const formMocks=new Map();
 function attachMock(id,kind,read,place){
-  const form=el(id),box=item("div","","mock"),button=press("👁 Önizle",()=>{
+  const form=el(id),box=item("div","","mock"),tools=mockTools(),button=press("👁 Önizle",()=>{
     const open=formMocks.get(id);
     if(open){open.stop();formMocks.delete(id);}
     else formMocks.set(id,liveMock(box,kind,()=>read(form,form.elements)));
-    box.hidden=Boolean(open);
+    box.hidden=tools.hidden=Boolean(open);
     button.setAttribute("aria-expanded",String(!open));
-    button.textContent=open?"👁 Önizle":"Önizlemeyi kapat";
+    button.textContent=open?"👁 Önizle":"Önizlemeyi kapat";dress(button);
   });
   button.setAttribute("aria-expanded","false");
-  box.hidden=true;
+  box.hidden=tools.hidden=true;
   (place||form.querySelector(".actions")).append(button);
-  form.append(box);
+  form.append(tools,box);
   const update=()=>formMocks.get(id)?.update();
   form.addEventListener("input",update);
   form.addEventListener("change",update);
@@ -309,7 +312,7 @@ async function loadGallery(){
   el("galleryRows").replaceChildren(...galleryRows.flatMap(([section,rows])=>[item("h3",section),group("galleryGrid",...rows.map(([key,icon,title,text])=>{
     const card=press("",()=>openMock(key),"memberRow");
     card.dataset.mock=key;
-    card.append(item("span",icon,"face"),group("grow",item("strong",title),item("small",text)));
+    card.append(mark(icon,"face"),group("grow",item("strong",title),item("small",text)));
     return card;
   }))]));
   // Dar ekranda önizleme ayrı pencerede açılır.
@@ -329,7 +332,7 @@ function openMock(key){
     try{
       const {mock}=await call("mock",{kind:key,...(galleryMember[0]?{member:galleryMember[0]}:{})});
       if(turn===showRun)box.replaceChildren(...drawMock(mock));
-    }catch(err){if(turn===showRun)box.replaceChildren(item("p","⚠️ "+err.message,"mockProblem"));}
+    }catch(err){if(turn===showRun)box.replaceChildren(dress(item("p","⚠️ "+err.message,"mockProblem")));}
     box.classList.remove("loading");
   };
   // Seçim, sonuç listesindeki düğmeye basınca veya alan boşaltılınca tamamlanır.
@@ -337,7 +340,7 @@ function openMock(key){
   who.node.addEventListener("click",()=>setTimeout(settleMember));
   field.addEventListener("input",()=>setTimeout(settleMember));
   const edit=page&&press("Ayarını düzenle →",()=>{el("sheet").close();if(page.startsWith("setup:"))openSetup(page.slice(6));else show(page);},"primary");
-  const parts=[item("h2",icon+" "+title),item("p",text),who.node,box,group("deskActs",press("↻ Yenile",refresh),edit)];
+  const parts=[dress(item("h2",icon+" "+title)),item("p",text),who.node,mockTools(),box,group("deskActs",press("Yenile",refresh),edit)];
   if(small){memberId=null;el("sheetBody").replaceChildren(...parts);if(!el("sheet").open)el("sheet").showModal();}
   else el("galleryShow").replaceChildren(...parts);
   refresh();

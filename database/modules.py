@@ -44,6 +44,10 @@ def install(db):
     INSERT OR IGNORE INTO module_versions VALUES('community',1);
     """)
     migrate(db)
+    from services import designer, panel_history
+
+    panel_history.install(db)
+    designer.install(db)
 
 
 def enter(db, guild, message, user, roles, xp):

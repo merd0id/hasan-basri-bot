@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 12.14.0
+
+- **Şimdi ilgilen** · Genel bakışın başında bekleyen başvurular, yanıtsız talepler, gönderilemeyen loglar ve eksik ayarlar listelenir. Satıra basınca ilgili sayfa açılır.
+- **Düzenlenebilir genel bakış** · Sayı kartlarında geçen haftayla karşılaştırma ve 14 günlük küçük grafik var. **Kartları düzenle** ile sırayı değiştirebilir, kullanmadıklarını gizleyebilirsin.
+- **Sade menü** · Sayfalar Topluluk, İçerik, Ayarlar ve Kayıtlar altında toplandı. Sık kullandığın en fazla 8 sayfayı **Sabitle** ile menünün üstüne al. Emoji simgelerin yerini tek bir çizgi ikon seti aldı.
+- **Anlık bildirimler** · Yeni başvuru veya talep gelince sayfayı yenilemeden haber verir. Zil düğmesi bekleyen olayları gösterir. Panel başka bir sekmenin arkasındayken masaüstü bildirimi de açabilirsin.
+- **Kaydetmeden önce farkı gör** · Alttaki çubuk kaç ayarı değiştirdiğini yazar. **Farkları gör** eski ve yeni değeri yan yana gösterir.
+- **Geri al** · Yeni **İşlem geçmişi** sayfasında işlemleri bölüme, kişiye veya değere göre süz. Son 30 geri alınabilir ayar değişikliğinde tek dokunuşla önceki değere dön. Ayar sonradan yeniden değiştiyse geri alma reddedilir. Üye işlemleri, gönderilmiş mesajlar ve profil açıklaması geri alınamaz.
+- **Önizleme seçenekleri** · Bütün mesaj önizlemelerini telefon veya masaüstü genişliğinde, koyu veya açık Discord temasıyla görebilirsin.
+- **Mesaj tasarımcısı** · Başlığı, metni, alanları, rengi, görseli ve bağlantı düğmelerini doğrudan önizleme üzerinde düzenle. Mesajı kanala gönder veya şablon olarak sakla. En fazla 25 şablon tutulur.
+- **Oturum süresi** · Panelin üst çubuğunda kalan süre sürekli görünür. Üstüne basınca 15 dakikalık süre, 8 saatlik sınır ve en geç kapanış saati açılır. **Süreyi uzat** bu süreyi yeniden 15 dakikaya tamamlar. Sayaç kendi başına oturumu uzatmaz. Son iki dakikada rengi değişir, önceki uyarı penceresi de açılır.
+
 ## 12.13.0
 
 Hazır cevaplar gerçek sohbet akışına uyduruldu.
