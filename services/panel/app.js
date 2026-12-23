@@ -534,6 +534,7 @@ const pageHints={
   applications:"Bekleyen üyelik başvurularını incele ve karara bağla",
   tickets:"Talepleri oku, yanıtla, yetkiliye ver ve kapat",
   draws:"Çekiliş aç, düzenle ve sonuçlandır",
+  reports:"Üyelerin bildirdiği mesajları incele ve sonuçlandır",
   designer:"Mesajı önizleme üzerinde düzenle, şablon olarak sakla ve gönder",
   changelog:"Panelde yapılan işlemleri süz, ayar değişikliklerini geri al",
   channels:"Kanalları kilitle, temizle ve mesaj gönder",

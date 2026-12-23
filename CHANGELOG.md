@@ -1,5 +1,18 @@
 # Sürüm geçmişi
 
+## 12.16.0
+
+Bildirim, ceza ve destek akışları baştan sona tamamlandı.
+
+- **Bildirimden sonuca** · **Yetkiliye bildir** kartına **Uyar**, **Sustur**, **Mesajı sil** ve **Bildirimi kapat** düğmeleri geldi. Sonuç karta yazılır, bildiren üyeye özel mesajla haber gider. Verilen ceza bildirene yazılmaz.
+- **Mesaj bildirimleri sayfası** · Kurucu bekleyen bildirimleri web panelinden de sonuçlandırır. Yeni bildirim zilde ve **Şimdi ilgilen** listesinde görünür.
+- **`/uyarılarım`** · Üye geçerli uyarılarını ve sebeplerini görür. Menüden seçtiği uyarı için **Ceza itirazı** talebi açar.
+- **Susturma mesajı** · Susturulan üyeye sebep ve bitiş zamanı özel mesajla gider.
+- **`/sustur` süresi** · `dakika` alanının yerini `süre` aldı. `30 dakika`, `2 saat` veya `1 gün` yaz. Yalnızca sayı yazarsan dakika sayılır.
+- **Sağ tıkla sustur** · Üye menüsüne **Sustur** eklendi.
+- **Sicilden işlem** · `/sicil` geçerli uyarı ve ceza sayılarını üstte gösterir. Altındaki düğmelerle üyeyi uyar, sustur veya not ekle.
+- **Destek düğmeleri** · Yeni taleplerin ilk mesajında **Üstlen**, **Öncelik** ve **1 gün uzat** da var. `/talep` yanıtları kimlik numarası yerine ne yapıldığını yazar.
+
 ## 12.15.1
 
 - **İzleyici güncellemesi** · `install-monitor.sh`, GitHub üzerinden onaylı yayınla gelen sürümlerde hiçbir şey yazmadan duruyordu. Artık sürümün root sahipli bir kopyasını kurar. Sonraki yayınlar bu kopyayı silmez.

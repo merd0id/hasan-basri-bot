@@ -10,6 +10,7 @@ from core.presentation import heading, progress, website_button
 from core.screens import ERROR, MENU, personal, screen_modal
 from core.theme import ACCENT
 from database.store import Denied
+from services import warnings
 
 # Düğmeyle seçeneksiz çalışan komutlar.
 BUTTONS = {
@@ -23,6 +24,7 @@ BUTTONS = {
     "görev": ("Görevlerim", "🎯"),
     "seviye": ("Seviyem", "🏆"),
     "sıralama": ("Sıralama", "📊"),
+    "uyarılarım": ("Uyarılarım", "📃"),
     "kayıtlar": ("Başvuruları aç", "📥"),
     "kayıtkur": ("Kayıt kurulumu", "📝"),
     "karşılama": ("Karşılama", "👋"),
@@ -127,6 +129,14 @@ def goals(i):
             "Konuyu seç ve sorununu yaz. Talebini yalnızca sen ve ilgili yetkililer görür.",
             extra="support",
         )
+    if "uyarılarım" in names and warnings.count(store, gid, i.user.id):
+        found["warnings"] = Goal(
+            "📃",
+            "Uyarılarımı gör",
+            "Sebepleri oku veya itiraz et",
+            "Geçerli uyarılarını ve sebeplerini gör. Haksız bulduğun uyarı için itiraz talebi açabilirsin.",
+            ("uyarılarım",),
+        )
     if active("registration") and store.get(gid, "registration") and "kayıtlar" in names:
         found["queue"] = Goal(
             "📥",
@@ -140,7 +150,7 @@ def goals(i):
             "🛡️",
             "Bir üyeye işlem yap",
             "Uyarı, susturma ve sicil",
-            "Önce **/sicil** ile geçmişine bak. **/uyar** kayda geçer, **/sustur** süreli kısıtlar.\nÜyeye sağ tıklayıp **Uygulamalar** menüsünü de kullanabilirsin.",
+            "**/sicil** üyenin geçmişini açar, altındaki düğmelerle uyarır veya susturursun.\nÜyeye sağ tıklayıp **Uygulamalar** menüsünü de kullanabilirsin.",
             extra="moderation",
         )
     if i.user.id == guild.owner_id:

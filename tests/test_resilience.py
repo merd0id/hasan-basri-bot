@@ -53,6 +53,7 @@ def store():
 
 def timeout(store, target, role, minutes):
     guild = Obj(
+        name="Sunucu",
         id=1,
         owner_id=10,
         get_role=lambda rid: role if rid == role.id else None,
@@ -91,6 +92,7 @@ def test_repeat_timeout_extends_quarantine(store):
         mention="<@12>",
         get_role=lambda rid: rid in roles or None,
         timeout=AsyncMock(),
+        send=AsyncMock(),
         add_roles=AsyncMock(side_effect=add_roles),
     )
     timeout(store, target, role, 10)
@@ -115,6 +117,7 @@ def test_manual_quarantine_role_is_left_alone(store):
         mention="<@12>",
         get_role=lambda rid: True,
         timeout=AsyncMock(),
+        send=AsyncMock(),
         add_roles=AsyncMock(),
     )
     timeout(store, target, role, 10)

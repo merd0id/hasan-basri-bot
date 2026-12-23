@@ -10,6 +10,7 @@ TOPICS = {
         "kullanıcıbilgi",
         "profil",
         "ismim",
+        "uyarılarım",
     ],
     "Sohbet ve etkinlik": [
         "topluluk",
@@ -190,13 +191,17 @@ GUIDE = {
         "üye:@Deniz sebep:Tekrarlanan reklam",
         "Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
     ),
+    "uyarılarım": (
+        "",
+        "Listeyi yalnızca sen görürsün. Haksız bulduğun uyarıyı menüden seçersen itiraz talebi açılır. Menü, destek paneli kurulu ve Ceza itirazı konusu açıksa görünür.",
+    ),
     "uyarısil": (
         "işlem:42",
         "Örnekteki sayıyı ilgili uyarının işlem numarasıyla değiştir. Üye kimliği kullanma.",
     ),
     "sustur": (
-        "üye:@Deniz dakika:15 sebep:Sohbette taşkınlık",
-        "Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.",
+        "üye:@Deniz süre:2 saat sebep:Sohbette taşkınlık",
+        "En fazla 1 gün. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.",
     ),
     "susturmakaldır": (
         "üye:@Deniz sebep:İtiraz kabul edildi",
@@ -216,7 +221,7 @@ GUIDE = {
     ),
     "sicil": (
         "üye:@Deniz",
-        "Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+        "Kartın altındaki düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     ),
     "notekle": (
         "üye:@Deniz not:İtiraz incelendi",
@@ -361,7 +366,7 @@ GUIDE = {
     ),
     "talep": (
         "işlem:kapat",
-        "Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
+        "Üstlen, Öncelik ve 1 gün uzat düğmeleri talebin ilk mesajında da bulunur. Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
     ),
     "destekraporu": (
         "",

@@ -1,22 +1,96 @@
 """Moderasyon komutlarını yetki ve vaka hizmetlerine bağlar."""
 
+import time
 from typing import Literal
 
 import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.community import public
 from cogs.content_guard import review
+from cogs.hub import enabled
+from cogs.mod_forms import RecordView
 from core import suggest
 from core.audit import audit_event
-from core.permissions import access, configure_roles
+from core.errors import error
+from core.permissions import access, configure_roles, policy_allows
+from core.presentation import command_card
+from core.screens import MENU, personal, screen_modal
 from core.ui import reply
+from core.when import minutes_of
 from database.content_cases import count
 from database.store import Denied
 from services import warnings
 from services.moderation import ACTION_LABELS, STATUS_LABELS, perform
 
 Reason = ac.Range[str, 1, 180]
+
+
+def record_summary(store, gid, uid, member):
+    """Sicilin başındaki özet. Son sekiz kaydın dışında kalanları da sayar."""
+    counts = dict(
+        store.db.execute(
+            """SELECT action,count(*) FROM cases WHERE guild=? AND target=?
+            AND status='completed' GROUP BY action""",
+            (gid, uid),
+        )
+    )
+    parts = [f"Geçerli uyarı **{warnings.count(store, gid, uid)}**"]
+    for action, name in (
+        ("timeout", "Susturma"),
+        ("kick", "Atma"),
+        ("ban", "Yasak"),
+        ("note", "Not"),
+    ):
+        if counts.get(action):
+            parts.append(f"{name} **{counts[action]}**")
+    lines = [f"<@{uid}>", " · ".join(parts)]
+    until = getattr(member, "timed_out_until", None)
+    if until and until > discord.utils.utcnow():
+        lines.append(f"🔇 Susturma <t:{int(until.timestamp())}:R> bitiyor.")
+    return "\n".join(lines)
+
+
+class Appeal(discord.ui.View):
+    """Seçilen uyarının numarasıyla ceza itirazı talebi açar."""
+
+    TOPIC = "Ceza itirazı"
+
+    @classmethod
+    def offer(cls, i, rows):
+        """Üyenin gerçekten talep açabildiği durumda menüyü döndür."""
+        from cogs.ticket_views import TOPICS, topics
+
+        store, gid = i.client.store, i.guild_id
+        if (
+            not rows
+            or not enabled(store, gid, "ticket")
+            or not store.get(gid, "support_panel")
+            or not policy_allows(i, "destek")
+            or cls.TOPIC not in topics(store.get(gid, "topics", ",".join(TOPICS)))
+        ):
+            return None
+        view = cls(timeout=MENU)
+        view.choose.options = [
+            discord.SelectOption(
+                label=f"#{case} numaralı uyarı", value=str(case), description=why[:100]
+            )
+            for case, why, _ in rows
+        ]
+        return view
+
+    async def on_error(self, i, exc, item):
+        await error(i, exc)
+
+    @discord.ui.select(placeholder="İtiraz etmek istediğin uyarıyı seç")
+    async def choose(self, i, select):
+        from cogs.ticket_views import Request
+
+        if not policy_allows(i, "destek"):
+            raise Denied("Destek talebi mevcut rolünle veya bu kanalda açılamıyor.")
+        form = Request(self.TOPIC, detail=f"#{select.values[0]}")
+        await i.response.send_modal(screen_modal(self, form))
 
 
 class Moderation(commands.Cog):
@@ -60,29 +134,30 @@ class Moderation(commands.Cog):
         name="sustur",
         description="Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.",
     )
-    @ac.rename(member="üye", minutes="dakika", reason="sebep")
+    @ac.rename(member="üye", duration="süre", reason="sebep")
     @ac.describe(
         member="İletişimi kısıtlanacak üye",
         karantina="Kurucu, izinleri boş Karantina rolünü kısıtlama boyunca ekler.",
-        minutes="1–1440 dakika veya tekrarlı içerik ihlalinde 10080",
+        duration="30 dakika, 2 saat veya 1 gün gibi yaz. Yalnızca sayı dakika sayılır.",
         reason="İşlemin gerekçesi (en fazla 180 karakter)",
     )
     async def timeout(
         self,
         interaction: discord.Interaction,
         member: discord.Member,
-        minutes: ac.Range[int, 1, 10080],
+        duration: ac.Range[str, 1, 40],
         reason: Reason,
         karantina: bool = False,
     ):
         """Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir."""
         access(interaction)
+        minutes = minutes_of(duration)
         if minutes > 1440 and (
             minutes != 10080
             or count(interaction.client.store.db, interaction.guild_id, member.id) < 2
         ):
             raise Denied(
-                "24 saat sınırı var. Yalnız tekrarlı doğrulanmış içerik ihlalinde 10080 dakika seçilebilir."
+                "En fazla 1 gün susturabilirsin. 1 hafta yalnızca tekrarlı, doğrulanmış içerik ihlalinde seçilebilir."
             )
         if karantina:
             from cogs.automation import validate
@@ -98,6 +173,8 @@ class Moderation(commands.Cog):
             await perform(interaction, member, "timeout", reason, minutes, quarantine=role)
             return
         await perform(interaction, member, "timeout", reason, minutes)
+
+    timeout.autocomplete("duration")(suggest.lengths)
 
     @ac.command(name="at", description="Üyeyi sunucudan çıkarır.")
     @ac.rename(member="üye", reason="sebep")
@@ -224,7 +301,51 @@ class Moderation(commands.Cog):
         ).fetchall()
         if appeals:
             lines.insert(0, "Bekleyen itirazlar • " + ", ".join(f"#{n}" for (n,) in appeals))
-        await reply(interaction, "İşlem geçmişi", "\n\n".join(lines) or "Kayıt yok.")
+        body = "\n\n".join(lines) or "Kayıt yok."
+        if not member_id:
+            return await reply(interaction, "İşlem geçmişi", body)
+        member = member or guild.get_member(int(member_id))
+        body = f"{record_summary(interaction.client.store, guild.id, int(member_id), member)}\n\n{body}"
+        if not member or member.bot or member.id in (guild.owner_id, interaction.user.id):
+            return await reply(interaction, "İşlem geçmişi", body)
+        await personal(
+            interaction,
+            embed=command_card(interaction, "İşlem geçmişi", body),
+            view=RecordView(member),
+            seconds=MENU,
+        )
+
+    @ac.command(
+        name="uyarılarım", description="Aldığın uyarıları gösterir, itiraz etmeni kolaylaştırır."
+    )
+    async def own(self, interaction):
+        """Aldığın uyarıları gösterir, itiraz etmeni kolaylaştırır."""
+        store, gid, uid = public(interaction), interaction.guild_id, interaction.user.id
+        rows = store.db.execute(
+            """SELECT id,reason,created FROM cases WHERE guild=? AND target=? AND action='warn'
+            AND status='completed' ORDER BY id DESC LIMIT 10""",
+            (gid, uid),
+        ).fetchall()
+        if not rows:
+            return await reply(interaction, "Uyarıların", "Uyarın yok. Böyle devam!")
+        days = warnings.valid_days(store, gid)
+        since = time.time() - days * 86400 if days else 0
+        # Uyarıyı veren yetkilinin adı ve yetkili notları üyeye gösterilmez.
+        lines = [
+            f"**#{case}** · <t:{int(created)}:D>{'' if created > since else ' · Süresi doldu'}\n"
+            + discord.utils.escape_markdown(reason)
+            for case, reason, created in rows
+        ]
+        head = f"Geçerli uyarı • **{warnings.count(store, gid, uid)}**"
+        if days:
+            head += f"\nUyarılar {days} gün sonra sayılmaz."
+        view = Appeal.offer(interaction, [r for r in rows if r[2] > since])
+        await personal(
+            interaction,
+            embed=command_card(interaction, "Uyarıların", "\n\n".join([head, *lines])),
+            seconds=MENU,
+            **({"view": view} if view else {}),
+        )
 
     @ac.command(
         name="cezalar",

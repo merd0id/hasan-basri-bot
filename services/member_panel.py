@@ -275,7 +275,7 @@ async def act(bot, g, actor, data):
         minutes = whole(data, "minutes", 1, 10080)
         reason = parse(g, REASON, data.get("reason"))
         quarantine = data.get("quarantine") is True
-        await mod.timeout.callback(mod, i, member, minutes, reason, quarantine)
+        await mod.timeout.callback(mod, i, member, str(minutes), reason, quarantine)
         return f"{ACTION_LABELS[op]} · {i.note}"
     if op == "approve":
         await mod.approve.callback(mod, i, member)

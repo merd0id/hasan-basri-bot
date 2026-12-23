@@ -77,7 +77,7 @@ def test_record_without_member(bot, g):  # noqa: F811
     assert "sebep50" in everyone and "sebep99" in everyone
     left = record(member_id="99")
     assert "sebep99" in left and "sebep50" not in left
-    assert "sebep50" in record(Obj(id=50))
+    assert "sebep50" in record(Obj(id=50, bot=True))
     for args, kwargs in (
         ((), {"member_id": "abc"}),
         ((Obj(id=50),), {"member_id": "99"}),

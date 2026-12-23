@@ -5,6 +5,7 @@ import json
 import re
 from datetime import timedelta
 
+from database import report_store
 from database.store import Denied
 from services.ranking import today
 
@@ -128,6 +129,11 @@ def attention(bot, g):
                 oldest,
             ]
         )
+    count, oldest = report_store.pending(db, g.id)
+    if count:
+        rows.append(
+            ["warn", "alert", f"{count} mesaj bildirimi bekliyor", "En eskisi", "reports", oldest]
+        )
     failed = db.execute(
         """SELECT kind,count(*),max(stamp) FROM hb_failures
         WHERE guild=? AND stamp>unixepoch()-86400 GROUP BY kind ORDER BY 2 DESC""",
@@ -177,6 +183,13 @@ def notices(bot, g):
     ):
         text = f"{topic} · {name_of(g, uid)}"
         rows.append([f"ticket:{channel}", at, "ticket", "Yeni destek talebi", text, "tickets"])
+    for ident, author, at in db.execute(
+        """SELECT max(id),author,max(created) FROM reports WHERE guild=? AND state='open'
+        GROUP BY message ORDER BY 1 DESC LIMIT 10""",
+        (g.id,),
+    ):
+        text = f"{name_of(g, author)} adlı üyenin mesajı"
+        rows.append([f"report:{ident}", at, "alert", "Yeni mesaj bildirimi", text, "reports"])
     return sorted(rows, key=lambda row: -(row[1] or 0))[:12]
 
 

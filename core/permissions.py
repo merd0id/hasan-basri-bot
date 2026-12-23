@@ -130,6 +130,7 @@ MENUS = {
     "Profili gör": ("kullanıcıbilgi",),
     "Sicili aç": ("sicil",),
     "Uyar": ("uyar",),
+    "Sustur": ("sustur",),
     "Yetkiliye bildir": (),
     "Yıldız ver / geri al": ("topluluk",),
     "Etkinlik yanıtları": ("topluluk",),

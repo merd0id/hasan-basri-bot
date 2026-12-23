@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.15.1</h1>
+<h1 align="center">Hasan Basri Bot · v12.16.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 93 slash komutu · 23 metin komutu · 7 oyun · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 94 slash komutu · 23 metin komutu · 7 oyun · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
   <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.pdf">PDF kılavuz</a> ·
-  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">93 komut ve web paneli</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">94 komut ve web paneli</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -210,7 +210,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | `/etkinlik başlık:Oyun gecesi dakika:60` | Moderatör veya kurucu | Bir saat sonra başlayacak etkinliği duyurur. |
 | `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
 
-[93 komutun tamamı](docs/Hasan-Basri-Kullanim-Kilavuzu.md#komut-dizini)
+[94 komutun tamamı](docs/Hasan-Basri-Kullanim-Kilavuzu.md#komut-dizini)
 
 ### Metin komutları
 
@@ -301,7 +301,7 @@ ZIP’i açmadan WordPress’e yükle, etkinleştir ve tam genişlikte bir sayfa
 
 | Belge | İçerik |
 | --- | --- |
-| [Kullanım kılavuzu](docs/Hasan-Basri-Kullanim-Kilavuzu.md) · [PDF](docs/Hasan-Basri-Kullanim-Kilavuzu.pdf) | 93 komut ve web paneli |
+| [Kullanım kılavuzu](docs/Hasan-Basri-Kullanim-Kilavuzu.md) · [PDF](docs/Hasan-Basri-Kullanim-Kilavuzu.pdf) | 94 komut ve web paneli |
 | [Kurulum](docs/kurulum.md) · [Güvenli kurulum](docs/guvenli-kurulum.md) | Discord uygulaması, izinler ve yedek provası |
 | [Kullanım rehberi](docs/kullanim.md) | Günlük kullanım, loglar, kayıt ve karşılama merkezi |
 | [İçerik denetimi](docs/icerik-denetimi.md) · [Sunucu kuralları](docs/kurallar.md) | Filtreler, inceleme ve itiraz |

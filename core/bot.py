@@ -114,8 +114,9 @@ class Bot(commands.Bot):
         self.add_view(Panel())
         from cogs.events import Rating
         from services.containment import Verdict
+        from services.reports import ReportAction
 
-        self.add_dynamic_items(MuteButton, Action, Verdict, Rating)
+        self.add_dynamic_items(MuteButton, Action, Verdict, Rating, ReportAction)
         await self.load_modules()
         # Global eşitleme doğrulanmadan eski sunucu kopyalarını kaldırma.
         for command in self.tree.get_commands():

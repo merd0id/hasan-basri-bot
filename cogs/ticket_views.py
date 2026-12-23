@@ -8,7 +8,7 @@ import discord
 from cogs.hub import View, module
 from core.audit import audit_event, destination
 from core.errors import error
-from core.permissions import access
+from core.permissions import access, policy_allows
 from core.ui import confirm, reply
 from database.store import Denied
 
@@ -69,7 +69,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
         max_length=1000,
     )
 
-    def __init__(self, category, previous=None):
+    def __init__(self, category, previous=None, detail=None):
         """Destek formunu seçilen konuyla ilişkilendir."""
         super().__init__()
         self.category = category
@@ -81,7 +81,9 @@ class Request(discord.ui.Modal, title="Destek talebi"):
             "Ceza itirazı": "Vaka numarası",
             "Öneri": "Hangi özellik değişsin?",
         }.get(category, "Ek bilgi")
-        self.detail = discord.ui.TextInput(label=label, required=False, max_length=250)
+        self.detail = discord.ui.TextInput(
+            label=label, required=False, max_length=250, default=detail
+        )
         self.add_item(self.detail)
 
     async def on_error(self, i, exc):
@@ -199,8 +201,30 @@ class Open(View):
 
 class Close(View):
     def __init__(self):
-        """Destek kanalına kalıcı kapatma düğmesi ekle."""
+        """Destek kanalına kalıcı yönetim düğmeleri ekle."""
         super().__init__(timeout=None)
+
+    async def run(self, i, operation):
+        """/talep komutunun yetki ve kayıt denetimlerini kullan."""
+        if not policy_allows(i, "talep"):
+            raise Denied("Bu işlem mevcut rolünle veya bu kanalda kullanılamıyor.")
+        cog = i.client.get_cog("Events")
+        i.extras["shortcut"] = "talep"
+        await cog.ticket.callback(cog, i, operation)
+
+    @discord.ui.button(
+        emoji="🙋", label="Üstlen", custom_id="hb:claim", style=discord.ButtonStyle.primary
+    )
+    async def claim(self, i, button):
+        await self.run(i, "üstlen")
+
+    @discord.ui.button(emoji="🚩", label="Öncelik", custom_id="hb:priority")
+    async def priority(self, i, button):
+        await self.run(i, "öncelik")
+
+    @discord.ui.button(emoji="⏳", label="1 gün uzat", custom_id="hb:extend")
+    async def extend(self, i, button):
+        await self.run(i, "uzat")
 
     @discord.ui.button(
         emoji="🔒", label="Talebi kapat", custom_id="hb:close", style=discord.ButtonStyle.danger

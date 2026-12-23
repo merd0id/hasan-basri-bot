@@ -144,6 +144,7 @@ async def audit_event(
     bulk_text=None,
     media=(),
     event_time=None,
+    buttons=(),
 ):
     """Olayı ilgili log kanalına gönder."""
     if guild.id not in bot.allowed:
@@ -175,6 +176,8 @@ async def audit_event(
         add_actions(
             options["view"], subject_id, case_id, original_id, source_id, url, bool(versions)
         )
+    for item in buttons:
+        options.setdefault("view", discord.ui.View(timeout=600)).add_item(item)
     icon, label, color_default, _ = ROUTES[kind]
     now = event_time or discord.utils.utcnow()
     embed = discord.Embed(

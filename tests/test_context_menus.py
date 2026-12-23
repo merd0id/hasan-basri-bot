@@ -36,6 +36,7 @@ def member(uid, *roles):
 
 def interaction(bot, user):
     guild = Obj(id=1, owner_id=10, name="Sunucu", me=Obj(top_role=9), get_role=lambda r: r)
+    guild.get_member = lambda uid: None
     response = AsyncMock()
     response.is_done = lambda: False
     return Obj(
@@ -187,7 +188,7 @@ def test_report_sent_once(bot):
                 await submit(menus.ReportForm(m), i, "Hakaret")
             assert not reports(bot)
 
-            audit.return_value = Obj(id=1)
+            audit.return_value = Obj(id=1, channel=Obj(id=50))
             await submit(menus.ReportForm(m), i, "Hakaret")
             sent = audit.await_args.kwargs
             assert sent["url"] == m.jump_url and sent["subject_id"] == 13
@@ -234,7 +235,7 @@ def test_report_card_reaches_log(bot):
     async def run():
         i, m = interaction(bot, member(12)), message(member(13))
         i.guild.get_member = lambda uid: None
-        channel = Obj(id=50, send=AsyncMock(return_value=Obj(id=900)))
+        channel = Obj(id=50, send=AsyncMock(return_value=Obj(id=900, channel=Obj(id=50))))
         with (
             patch.object(menus, "destination", return_value=(channel, "")),
             patch("core.audit.destination", return_value=(channel, "")),
@@ -243,6 +244,6 @@ def test_report_card_reaches_log(bot):
         sent = channel.send.await_args.kwargs
         assert {"Gerekçe", "İçerik", "Mesajın yazarı"} <= {f.name for f in sent["embed"].fields}
         labels = {getattr(c, "label", None) or c.item.label for c in sent["view"].children}
-        assert {"Konuma git", "Sicil"} <= labels
+        assert {"Konuma git", "Sicil", "Uyar", "Sustur", "Mesajı sil", "Bildirimi kapat"} <= labels
 
     asyncio.run(run())

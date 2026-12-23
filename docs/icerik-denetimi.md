@@ -24,7 +24,7 @@ Discord’un **Sunucu Ayarları → AutoMod** bölümünde `http*` gibi tüm ba�
 - `/sicil üye:@Deniz` son sekiz kaydı ve açık itiraz numaralarını gösterir. Bekleyen inceleme tek başına ihlal sayılmaz. DM kapalıysa üye `/destek` üzerinden başvurabilir. Ceza itirazı kategorisini `/destekkur` ile tanımla.
 - Hatalı veya yetersiz kanıtlı tespitte `/sicil üye:@Deniz vaka:42 karar:iptal` seç. Kayıt iptal olarak korunur ve tekrar sayısından çıkar. Silinmiş mesaj geri getirilemez. Daha önce uygulanan kısıtlamayı gerekiyorsa `/susturmakaldır` ile ayrıca kaldır.
 - Bir ihlali bağımsız olarak doğruladıysan `/sicil üye:@Deniz vaka:42 karar:doğrula` kullan. Üyenin itirazı incelenip doğrulanmış karar korunacaksa `karar:itirazı-reddet` seç. Kararlar üye ve moderasyon kanalına bildirilir.
-- İlk doğrulanmış ihlalde önerilen süre 24 saattir. Örnek olarak `/sustur üye:@Deniz dakika:1440 sebep:İçerik ihlali vaka 42` kullan. Aynı sunucuda en az iki doğrulanmış içerik vakası varsa 7 gün için `dakika:10080` seçilebilir. Diğer süreler 1–1440 dakika aralığındadır. Bot kendiliğinden susturma veya yasak uygulamaz.
+- İlk doğrulanmış ihlalde önerilen süre 24 saattir. Örnek olarak `/sustur üye:@Deniz süre:1 gün sebep:İçerik ihlali vaka 42` kullan. Aynı sunucuda en az iki doğrulanmış içerik vakası varsa 7 gün için `süre:1 hafta` seçilebilir. Diğer süreler 1–1440 dakika aralığındadır. Bot kendiliğinden susturma veya yasak uygulamaz.
 - Kasıtlı toplu dağıtım, rıza dışı mahrem içerik veya çocuk istismarı şüphesinde paylaşımı durdur, Discord’a bildir ve gerektiğinde `/yasakla` kullan. İçeriği indirme, yeniden yayımlama veya üyeden tekrar isteme. Olay bağlantısını kullan. Özel mesaj şikâyetlerini ayrıca incele. Bot üyelerin kendi aralarındaki DM’leri göremez.
 
 ## Kapsam ve sınırlar

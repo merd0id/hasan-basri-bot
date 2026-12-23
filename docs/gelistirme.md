@@ -19,7 +19,7 @@ Canlı bağlantı testi için ayrı Discord uygulaması, test sunucusu ve ayrı 
 
 ## 2. Komut oluştur ve yardım menüsüne bağla
 
-Bu sürümde 100 üst düzey komut var. `deploy/preflight.py` 100 üzerini reddeder. Aşağıdaki alıştırmada yalnızca deneme dalında `cogs/community.py` dosyasındaki Community sınıfının ping metodunu dekoratörüyle birlikte değiştir. Yeni işlevi sınıf içinde aynı girintiyle kullan.
+Bu sürümde 94 üst düzey komut var. `deploy/preflight.py` 100 üzerini reddeder. Aşağıdaki alıştırmada yalnızca deneme dalında `cogs/community.py` dosyasındaki Community sınıfının ping metodunu dekoratörüyle birlikte değiştir. Yeni işlevi sınıf içinde aynı girintiyle kullan.
 
 ```python
 @ac.command(name="selam", description="Sunucuda seni karşılar.")

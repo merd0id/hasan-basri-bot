@@ -38,7 +38,7 @@ def test_sync_payload(store):
         assert [name for name, _ in listed] == names and all(text for _, text in listed)
     assert all(c.guild_only for c in bot.tree.get_commands())
     commands = bot.tree.get_commands(type=discord.AppCommandType.chat_input)
-    assert len(commands) == 93
+    assert len(commands) == 94
     for command in commands:
         payload = command.to_dict(bot.tree)
         assert 0 < len(payload["description"]) <= 100

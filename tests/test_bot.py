@@ -91,7 +91,7 @@ class Tests(unittest.TestCase):
             "uyar": {"member": "üye", "reason": "sebep"},
             "sustur": {
                 "member": "üye",
-                "minutes": "dakika",
+                "duration": "süre",
                 "reason": "sebep",
                 "karantina": "karantina",
             },

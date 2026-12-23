@@ -185,7 +185,7 @@ function paintNotices(rows){
     row.append(mark(icon,"face"),group("grow",item("strong",title),item("small",text+" · "+ago(at))));
     return row;
   }));
-  if(!rows.length)box.replaceChildren(empty("Bekleyen başvuru veya yanıtsız talep yok."));
+  if(!rows.length)box.replaceChildren(empty("Bekleyen başvuru, talep veya mesaj bildirimi yok."));
   if(!fresh.length)return;
   const [,,,title,text,page]=fresh[0],line=title+" · "+text+(fresh.length>1?" ve "+(fresh.length-1)+" olay daha":"");
   say(line,8);

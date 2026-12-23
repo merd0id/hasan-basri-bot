@@ -44,6 +44,16 @@ def span(text):
     )
 
 
+def minutes_of(text):
+    """“2 saat” gibi bir süreyi dakikaya çevir. Yalnızca sayı dakika sayılır."""
+    seconds = span(fold(str(text)))
+    if seconds is None:
+        raise Denied("Süreyi anlayamadım. Örnek • 30 dakika, 2 saat veya 1 gün")
+    if seconds < 60:
+        raise Denied("Süre en az 1 dakika olmalı.")
+    return seconds // 60
+
+
 def moment(text, now):
     """Gün veya saat belirten metni tarihe çevir. Tanınmıyorsa None döndür."""
     # “20:00’de” gibi ekleri at.

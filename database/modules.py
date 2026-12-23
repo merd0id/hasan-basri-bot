@@ -4,7 +4,7 @@ import json
 import secrets
 import time
 
-from database import community, content_cases, rewards, systems
+from database import community, content_cases, report_store, rewards, systems
 from database.release import migrate, record
 from database.store import Denied
 
@@ -48,6 +48,7 @@ def install(db):
 
     panel_history.install(db)
     designer.install(db)
+    report_store.install(db)
 
 
 def enter(db, guild, message, user, roles, xp):

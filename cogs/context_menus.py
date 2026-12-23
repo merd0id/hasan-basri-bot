@@ -6,13 +6,13 @@ from discord.ext import commands
 
 from cogs.board import answers, star
 from cogs.community import public
-from cogs.policy import target
+from cogs.mod_forms import Form, TimeoutForm, WarnForm, open_form, reason_field
 from core.audit import audit_event, destination
-from core.errors import error
-from core.permissions import MENUS, access, policy_allows
+from core.permissions import MENUS, access
 from core.ui import reply
+from database import report_store
 from database.store import Denied
-from services.moderation import perform
+from services import reports
 
 REPORTS_PER_HOUR = 5
 
@@ -22,12 +22,6 @@ def present(member):
     if not isinstance(member, discord.Member):
         raise Denied("Bu kişi artık sunucuda değil.")
     return member
-
-
-def recheck(i, menu):
-    """Form gönderimi komut ağacından geçmez. Komut sınırını yeniden uygula."""
-    if not all(policy_allows(i, name) for name in MENUS[menu]):
-        raise Denied("Bu işlem mevcut rolünle veya bu kanalda kullanılamıyor.")
 
 
 def reportable(i, message):
@@ -66,35 +60,13 @@ def excerpt(i, message):
     return "\n".join(parts) or "Metin yok."
 
 
-class Form(discord.ui.Modal):
-    reason = discord.ui.TextInput(
-        label="Sebep", style=discord.TextStyle.paragraph, min_length=1, max_length=180
-    )
-
-    async def on_error(self, i, exc):
-        """Form hatasını komutlarla aynı biçimde göster."""
-        await error(i, exc)
-
-
-class WarnForm(Form):
-    def __init__(self, member):
-        super().__init__(title=f"Uyar · {member.display_name}"[:45])
-        self.member = member
-
-    async def on_submit(self, i):
-        """Yetki ve hedef, form açıkken değişmiş olabilir. perform ikisini de yeniler."""
-        i.extras["shortcut"] = "uyar"
-        recheck(i, "Uyar")
-        access(i)
-        await i.response.defer(ephemeral=True, thinking=True)
-        await perform(i, self.member, "warn", self.reason.value)
-
-
 class ReportForm(Form):
     def __init__(self, message):
         super().__init__(title="Yetkiliye bildir")
         self.message = message
+        self.reason = reason_field()
         self.reason.placeholder = "Adın, sebebin ve mesajın içeriği yetkililere iletilir."
+        self.add_item(self.reason)
 
     async def on_submit(self, i):
         """Mesajı moderasyon loguna gönder. Gönderilemezse tekrar denenebilsin."""
@@ -111,6 +83,7 @@ class ReportForm(Form):
                 key,
             )
         sent = None
+        number = report_store.add(db, message, i.guild_id, i.user.id, reason)
         try:
             await i.response.defer(ephemeral=True, thinking=True)
             sent = await audit_event(
@@ -124,6 +97,7 @@ class ReportForm(Form):
                 source_id=message.channel.id,
                 original_id=message.id,
                 url=message.jump_url,
+                buttons=reports.controls(number),
                 fields=[
                     ("Mesajın yazarı", f"{message.author.mention} · `{message.author.id}`"),
                     ("Kanal", f"<#{message.channel.id}>"),
@@ -133,6 +107,7 @@ class ReportForm(Form):
             )
         finally:
             if not sent:
+                report_store.discard(db, number)
                 with db:
                     db.execute(
                         "DELETE FROM votes WHERE guild=? AND channel=? AND message=? AND user=? AND kind='report'",
@@ -140,7 +115,12 @@ class ReportForm(Form):
                     )
         if not sent:
             raise Denied("Bildirim iletilemedi. Biraz sonra tekrar dene.")
-        await reply(i, "Bildirim iletildi", "Yetkililer mesajı inceleyecek.")
+        report_store.attach(db, number, sent)
+        await reply(
+            i,
+            "Bildirim iletildi",
+            "Yetkililer mesajı inceleyecek. Sonuçlanınca özel mesajla haber veririm.",
+        )
 
 
 async def show_profile(i: discord.Interaction, member: discord.Member):
@@ -161,10 +141,15 @@ async def show_record(i: discord.Interaction, user: discord.User):
 
 
 async def warn(i: discord.Interaction, member: discord.Member):
-    """Yetkisiz kullanıcıya veya uygun olmayan hedefe form açma."""
+    """Uyarı formunu aç."""
     access(i)
-    target(i, present(member))
-    await i.response.send_modal(WarnForm(member))
+    await open_form(i, WarnForm(present(member)))
+
+
+async def mute(i: discord.Interaction, member: discord.Member):
+    """Süre ve sebep soran susturma formunu aç."""
+    access(i)
+    await open_form(i, TimeoutForm(present(member)))
 
 
 async def report(i: discord.Interaction, message: discord.Message):
@@ -199,7 +184,7 @@ class ContextMenus(commands.Cog):
             ac.ContextMenu(name=name, callback=callback)
             for name, callback in zip(
                 MENUS,
-                (show_profile, show_record, warn, report, give_star, show_answers),
+                (show_profile, show_record, warn, mute, report, give_star, show_answers),
                 strict=True,
             )
         ]

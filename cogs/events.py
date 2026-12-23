@@ -609,9 +609,20 @@ class Events(commands.Cog):
             "SELECT category,handler,deadline,priority FROM tickets WHERE channel=?", (cid,)
         ).fetchone()
         send = i.followup.send if i.response.is_done() else i.response.send_message
-        await send(
-            f"{category} • {işlem} • Yetkili {handler or '—'} • Öncelik {priority} • <t:{deadline}:R>"
+        done = {
+            "üstlen": f"🙋 Talebinle <@{handler}> ilgileniyor.",
+            "devret": f"🙋 Talebinle artık <@{handler}> ilgileniyor.",
+            "aktar": f"📂 Talep **{category}** konusuna taşındı. Yeni bir yetkili ilgilenecek.",
+            "uzat": "⏳ Kapanış zamanı 1 gün uzatıldı.",
+            "öncelik": "🚩 Talep öncelikli oldu." if priority else "🏳️ Talebin önceliği kaldırıldı.",
+            "kilitle": "🔒 Talep sahibinin yazması kapatıldı.",
+            "aç": "🔓 Talep sahibi yeniden yazabilir.",
+        }.get(işlem) or (
+            f"➕ {üye.mention} talebe eklendi."
+            if işlem == "ekle"
+            else f"➖ {üye.mention} çıkarıldı."
         )
+        await send(f"{done}\n-# {category} · Kapanış <t:{deadline}:R>")
         await audit_event(
             self.bot,
             i.guild,

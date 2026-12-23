@@ -16,6 +16,9 @@ key ayar adını, value metin değerini saklar. Aynı anahtar farklı sunuculard
 **cases** · `id, guild, actor, target, action, reason, created, status`<br>
 action ve reason işlemi anlatır. created açılış anı, status sonuçtur.
 
+**reports** · `id, guild, channel, message, author, reporter, reason, created, state, handler, closed, deleted, room, card`<br>
+Yetkiliye bildirilen mesajlardır. state open, acted veya dismissed olur. room ve card log kartını gösterir. Mesaj metni tutulmaz. 90 gün saklanır.
+
 **containments** · `id, guild, user, roles, reason, state, created`<br>
 Korumanın aldığı rolleri ve kurucunun kararını tutar. 90 gün saklanır.
 

@@ -4,7 +4,7 @@
 
 ## Kullanım
 
-- /uyar, /sustur (1–1440 dakika, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 10080 dakika), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
+- /uyar, /sustur (en fazla 1 gün, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 1 hafta), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
 - /sicil son 8 işlemi gösterir. Üye seçerek veya ayrılan kişinin kimliğini üye_kimliği alanına yazarak filtrele. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
 - Atma, yasaklama ve susturma toplamı moderatör başına 10 dakikada 3, 24 saatte 6. Sunucu genelinde 10 dakikada 5, 24 saatte 10. Kurucu limitlerden muaftır ancak işlemleri toplamda sayılır. Başarısız girişimler de sayılır. Moderatör başına tüm kayıtlı işlemler için dakikada 5 sınırı vardır.
 - bot.sqlite3 yerel ayarları, kullanıcı kimliklerini ve işlem gerekçelerini tutar. Otomatik silme yoktur. Hassas bilgi yazma. Bekliyor veya belirsiz durumunda Discord denetim kaydını kontrol et.
@@ -29,13 +29,24 @@ Bilgisayarda üyeye veya mesaja sağ tıkla, telefonda basılı tut ve **Uygulam
 | **Profili gör** | Üye | Herkes | `/kullanıcıbilgi` kartını açar. |
 | **Sicili aç** | Üye | Moderatör veya kurucu | Son sekiz işlemi gösterir. Sunucudan ayrılmış kişilerde de çalışır. |
 | **Uyar** | Üye | Moderatör veya kurucu | Sebep sorar ve `/uyar` ile aynı kaydı açar. |
-| **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. |
+| **Sustur** | Üye | Moderatör veya kurucu | Süre ve sebep sorar, `/sustur` ile aynı kaydı açar. |
+| **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. Sonuç bildirene özel mesajla gider. |
 | **Yıldız ver / geri al** | Mesaj | Herkes | Başkasının mesajına yıldız verir, yeniden seçince geri alır. |
 | **Etkinlik yanıtları** | Etkinlik duyurusu | Moderatör veya kurucu | Yanıt sayısını ve ilk 80 kişiyi gösterir. |
 
-Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil`, `/kullanıcıbilgi` veya `/topluluk` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
+Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sustur`, `/sicil`, `/kullanıcıbilgi` veya `/topluluk` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
 
 **Yetkiliye bildir** için `/ayarlar` içinde özel bir moderasyon log kanalı seç. Bildirenin adı kartta görünür. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Yaş sınırlı kanalların metni, **NSFW içerik göster** kapalıysa karta eklenmez. Aynı mesaj bir kez, saatte en fazla 5 mesaj bildirilebilir.
+
+### Bildirimi sonuçlandırma
+
+Bildirim kartındaki düğmeleri moderatörler ve kurucu kullanır. Kurucu aynı işlemleri web panelindeki **Mesaj bildirimleri** sayfasından da yapabilir.
+
+- **Uyar** ve **Sustur** formu açar, işlemden sonra bildirimi kapatır. Komutların yetki, hedef ve ceza sınırları geçerlidir.
+- **Mesajı sil** bildirimi kapatmaz, ardından ceza verebilirsin. Botun o kanalda Mesajları Yönet izni gerekir. Moderatör, yetkililerin mesajını silemez.
+- **Bildirimi kapat** ceza vermeden sonuçlandırır. Mesaj silindiyse sonuç *İşlem yapıldı*, silinmediyse *İhlal bulunmadı* olur.
+
+Aynı mesajı birden fazla kişi bildirdiyse hepsi birlikte kapanır. Bildirenler sonucu özel mesajla öğrenir, verilen ceza yazılmaz. Moderatör kendi mesajıyla ilgili bildirimi sonuçlandıramaz. 12.16.0 öncesindeki kartlarda bu düğmeler yoktur.
 
 ## Turnuva, yayın bildirimi ve otomatik kurallar
 

@@ -23,7 +23,7 @@ GROUPS = {
         "❓",
         "Bilgi",
         ACCENT,
-        "yardım kayıt ping botbilgi sunucubilgi profil kullanıcıbilgi",
+        "yardım kayıt ping botbilgi sunucubilgi profil kullanıcıbilgi uyarılarım",
     ),
     "mod": (
         "🛡️",
@@ -114,6 +114,7 @@ ICONS = {
     "kullanıcıbilgi": "👤",
     "onayla": "✅",
     "uyar": "⚠️",
+    "uyarılarım": "📃",
     "sustur": "🔇",
     "susturmakaldır": "🗣️",
     "at": "🚪",
@@ -228,6 +229,19 @@ def warning_card(guild, case, reason):
     icon = getattr(getattr(guild, "icon", None), "url", None)
     card.set_author(name=guild.name, icon_url=icon)
     card.add_field(name="Sebep", value=discord.utils.escape_markdown(reason)[:1024], inline=False)
+    card.add_field(name="Dosya", value=f"#{case}")
+    return card.set_footer(
+        text="Uyarılarını görmek veya itiraz etmek için sunucuda /uyarılarım yaz."
+    )
+
+
+def timeout_card(guild, case, reason, ends):
+    """Susturulan üyeye özel mesajla giden kart. Üye bu sürede komut kullanamaz."""
+    card = discord.Embed(title="🔇  Susturuldun", color=ORANGE)
+    icon = getattr(getattr(guild, "icon", None), "url", None)
+    card.set_author(name=guild.name, icon_url=icon)
+    card.add_field(name="Sebep", value=discord.utils.escape_markdown(reason)[:1024], inline=False)
+    card.add_field(name="Bitiş", value=discord.utils.format_dt(ends, "R"))
     return card.add_field(name="Dosya", value=f"#{case}")
 
 

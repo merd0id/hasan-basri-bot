@@ -41,6 +41,7 @@
 <button data-page="roster" data-icon="user">Üyeler</button>
 <button data-page="applications" data-icon="form">Başvurular<i class="count" data-count="pending" hidden></i></button>
 <button data-page="tickets" data-icon="ticket">Destek talepleri<i class="count" data-count="tickets" hidden></i></button>
+<button data-page="reports" data-icon="alert">Mesaj bildirimleri<i class="count" data-count="reports" hidden></i></button>
 <button data-page="draws" data-icon="gift">Çekilişler<i class="count" data-count="draws" hidden></i></button>
 <button data-page="stats" data-icon="chart">İstatistikler</button>
 <button data-page="community" data-icon="trophy">Sıralama ve ekonomi</button>
@@ -138,6 +139,8 @@
 <article><h2>Son kararlar</h2><div id="appRecent"></div></article></section>
 <section id="tickets" class="page" hidden><article><h2>Açık talepler</h2><div id="ticketRows"></div></article>
 <article><h2>Kapanan talepler</h2><div id="ticketPast"></div></article></section>
+<section id="reports" class="page" hidden><div id="reportRows" class="deskGrid"></div>
+<article><h2>Son sonuçlar</h2><div id="reportPast"></div></article></section>
 <section id="draws" class="page" hidden><div class="topActs"><button id="drawNew" class="primary" data-icon="gift">Çekiliş aç</button></div>
 <div id="drawRows" class="deskGrid"></div><article><h2>Sonuçlananlar</h2><p>Son 7 gün içinde yeniden kazanan seçebilirsin.</p><div id="drawPast"></div></article></section>
 <section id="channels" class="page" hidden><div class="topActs"><button id="chSend" class="primary" data-icon="megaphone">Mesaj gönder</button><button id="chPoll" data-icon="chart">Oylama aç</button><button id="chEvent" data-icon="calendar">Etkinlik duyur</button></div>

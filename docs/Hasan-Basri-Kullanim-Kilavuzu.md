@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.15.1"
+version: "12.16.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.15.1 · 93 komut · 25 konu
+v12.16.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -185,7 +185,7 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
 
-**Başvurular**, **Destek talepleri** ve **Çekilişler** bekleyen işleri gösterir. Yeni başvuru veya talep gelince panel kendiliğinden haber verir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
+**Başvurular**, **Destek talepleri**, **Mesaj bildirimleri** ve **Çekilişler** bekleyen işleri gösterir. Yeni başvuru veya talep gelince panel kendiliğinden haber verir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
 
 **Kanallar ve mesajlar** sayfasında kanal kilitle, yavaş mod ayarla, son mesajları temizle veya mesaj, oylama ve etkinlik gönder. Temizlik sabitlenen ve 14 günden eski mesajları silmez.
 
@@ -193,7 +193,7 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **İşlem geçmişi** sayfasında kayıtları bölüme, kişiye veya değere göre süz. Geri alınabilen ayarlarda **Geri al** düğmesi görünür ve önceki değer onayından sonra kaydedilir. Aynı ayar sonradan değiştiyse önce en yeni değişikliği geri al. Üye işlemleri, gönderilmiş mesajlar ve profil açıklaması geri alınamaz.
 
-**Zil** düğmesi bekleyen başvuruları ve yanıtsız talepleri listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
+**Zil** düğmesi bekleyen başvuruları, yanıtsız talepleri ve mesaj bildirimlerini listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
 
 **Kurulum** sayfasında bir ayar grubu seç, alanları değiştir ve **Kaydet**’e bas. Bot, komutlardaki rol ve kanal denetimlerini burada da uygular.
 
@@ -722,11 +722,11 @@ Alanlar · `işlem*`
 
 **Moderatör veya kurucu** · Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.
 
-`/sustur üye:@Deniz dakika:15 sebep:Sohbette taşkınlık`
+`/sustur üye:@Deniz süre:2 saat sebep:Sohbette taşkınlık`
 
-Alanlar · `üye* · dakika* · sebep* · karantina`
+Alanlar · `üye* · süre* · sebep* · karantina`
 
-Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.
+En fazla 1 gün. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.
 
 #### /susturmakaldır
 
@@ -814,7 +814,7 @@ Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izn
 
 Alanlar · `üye · vaka · karar · üye_kimliği`
 
-Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
+Kartın altındaki düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
 
 #### /notekle
 
@@ -835,6 +835,14 @@ Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri 
 Alanlar · `uyarı · dakika · ceza · geçerlilik`
 
 Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.
+
+#### /uyarılarım
+
+**Üye** · Aldığın uyarıları gösterir, itiraz etmeni kolaylaştırır.
+
+`/uyarılarım`
+
+Listeyi yalnızca sen görürsün. Haksız bulduğun uyarıyı menüden seçersen itiraz talebi açılır. Menü, destek paneli kurulu ve Ceza itirazı konusu açıksa görünür.
 
 ### Kanal yönetimi
 
@@ -1266,7 +1274,7 @@ Paneldeki kategori adını kullan. Açık talebin varsa önce o kanala dön. pua
 
 Alanlar · `işlem* · üye · kategori · not_metni`
 
-Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.
+Üstlen, Öncelik ve 1 gün uzat düğmeleri talebin ilk mesajında da bulunur. Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.
 
 #### /destekraporu
 
