@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 12.13.0
+
+Hazır cevaplar gerçek sohbet akışına uyduruldu.
+
+- **Sohbeti sürdürür** · Bot cevap verdikten sonra 90 saniye boyunca “iyi bende” veya “kes sesini” gibi sözlere, yanıtla ya da etiketle yazılmasa da karşılık verir. Araya başka biri girince veya konu değişince karışmaz.
+- **13 yeni grup** · Tehdit, sus, kov, uslan, gülme, özür, dert, iyiyim, evet hayır, onay, itiraz, kimlik ve tamam. Hepsi panelden düzenlenir.
+- **Daha uzun atışma** · Konuyu 10 dakikada üçüncü yerine 5 dakikada altıncı sataşmada kapatır ve 5 dakika susar. Özür dileyenle hemen barışır.
+- **Seri yanıt** · Botun cevabını yanıtlayan üye 5 saniye beklemez.
+
 ## 12.12.1
 
 - **Adıyla seslenince cevap** · “Hasan Basri nabıyon” gibi adıyla başlayan veya biten mesajlar artık etiket gibi sayılır ve şansa bırakılmaz. Adın cümle içinde geçmesi yine **Konuşkanlık** ayarına bağlıdır.
