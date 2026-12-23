@@ -494,7 +494,8 @@ def test_manage_ids():
     root = Path("services/panel")
     html = (root / "index.html").read_text(encoding="utf8")
     script = "".join(
-        (root / f).read_text(encoding="utf8") for f in ("manage.js", "stats.js", "live.js")
+        (root / f).read_text(encoding="utf8")
+        for f in ("manage.js", "stats.js", "live.js", "staff.js")
     )
     ids = set(re.findall(r'\bid="([^"]+)"', html))
     # Sıralama alanlarını stats.js çizer.

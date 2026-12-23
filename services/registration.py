@@ -11,7 +11,7 @@ import discord
 
 from core.audit import audit_event
 from core.audit_details import clean
-from core.permissions import check_target, safe_role
+from core.permissions import admin_role, check_target, safe_role, staff_level
 from core.theme import GREEN, RED
 from database.registration import Applications
 from database.store import Denied
@@ -72,7 +72,9 @@ def staff_access(bot, guild, actor):
         return roles
     if bot.store.get(guild.id, "emergency"):
         raise Denied("Acil durumda yalnızca sunucu sahibi karar verebilir.")
-    if not any(guild.get_role(key) and actor.get_role(key) for key in (roles[0], cfg.staff)):
+    if not staff_level(bot.store, guild, actor) and not (
+        guild.get_role(cfg.staff) and actor.get_role(cfg.staff)
+    ):
         raise Denied("Bu işlem için kayıt yetkisi gerekiyor.")
     return roles
 
@@ -85,6 +87,8 @@ def private_channel(bot, guild, key):
     if not channel or not roles:
         raise Denied("Kayıt kanalı bulunamadı.")
     allowed = {cfg.staff, roles[0]}
+    if admin := admin_role(bot.store, guild):
+        allowed.add(admin.id)
     for role in guild.roles:
         if role.id in allowed or (role.tags and role.tags.bot_id == guild.me.id):
             continue
@@ -176,7 +180,7 @@ class Registry:
                 raise Denied("Üye sunucudan ayrılmış.") from None
             actor = await guild.fetch_member(interaction.user.id)
             roles = staff_access(bot, guild, actor)
-            if manual and actor.id != guild.owner_id and not actor.get_role(roles[0]):
+            if manual and not staff_level(bot.store, guild, actor):
                 raise Denied("Elle onay için moderatör olmalısın.")
             member, visitor, staff = registration_roles(bot, guild)
             check_target(guild, actor, target, actor.id == guild.owner_id, roles[0])

@@ -1,4 +1,4 @@
-"""Kurucu yönetimi ve isteğe bağlı salt okunur moderatör özeti."""
+"""Kurucu paneli, yönetici ve moderatör ekranları, isteğe bağlı salt okunur özet."""
 
 import asyncio
 import base64
@@ -20,7 +20,7 @@ from core.config import VERSION
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
-from services import panel_history, panel_home, site_look
+from services import member_panel, panel_history, panel_home, site_look, staff_panel
 from services import welcome_center as wc
 from services.insights import insights
 from services.live_panel import owner_reply
@@ -66,6 +66,9 @@ MANAGE = {
     "site",
     "siteMock",
     "siteSave",
+    "access",
+    "accessSave",
+    "accessClose",
 }
 # Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
 BODY_LIMITS = {
@@ -103,6 +106,8 @@ class Dashboard(commands.Cog):
         self.pending = {}
         self.sessions = {}
         self.births = {}
+        # Oturum açılırken geçerli olan yetki. Değişirse oturum kapanır.
+        self.levels = {}
         self.runner = None
         self.lock = asyncio.Lock()
         # Geri alınabilen kayıtlar sırayla işlenir. Önceki değer yanlış işleme bağlanmaz.
@@ -124,6 +129,55 @@ class Dashboard(commands.Cog):
                 if expires <= monotonic():
                     del mapping[key]
         self.births = {k: v for k, v in self.births.items() if k in self.sessions}
+        self.levels = {k: v for k, v in self.levels.items() if k in self.sessions}
+
+    def level(self, g, uid):
+        """Panele giriş düzeyi: owner, admin, mod, reader veya None."""
+        if uid == g.owner_id:
+            return "owner"
+        if not self.secret:
+            return None
+        return staff_panel.level_of(self.bot.store, g, uid) or (
+            "reader" if self.reader(g, uid) else None
+        )
+
+    def open_session(self, key, g, uid):
+        """Oturumu başlat. Yetkilinin girişi kurucunun işlem geçmişine yazılır."""
+        self.sessions[key] = (g.id, g.owner_id, uid, monotonic() + IDLE)
+        self.births[key] = monotonic()
+        self.levels[key] = level = self.level(g, uid)
+        if level in staff_panel.LEVELS:
+            self.remember(g.id, uid, "Panel girişi", staff_panel.LEVELS[level])
+
+    def access_view(self, g):
+        """Panel erişimi sayfası. Oturum anahtarı tarayıcıya gönderilmez."""
+        self.cleanup()
+        now, seen = monotonic(), {}
+        for key, (gid, _, actor, _) in self.sessions.items():
+            if gid == g.id and self.levels.get(key) in staff_panel.LEVELS:
+                minutes = int((now - self.births.get(key, now)) / 60)
+                seen[actor] = (self.levels[key], max(minutes, seen.get(actor, ("", 0))[1]))
+        rows = [
+            [
+                str(uid),
+                member_panel.name_of(g, uid),
+                member_panel.avatar(g.get_member(uid)),
+                staff_panel.LEVELS[level],
+                minutes,
+            ]
+            for uid, (level, minutes) in seen.items()
+        ]
+        url = PUBLIC + "/panel" if self.public_runner and len(self.bot.allowed) == 1 else ""
+        return staff_panel.access_view(self.bot, g, bool(self.secret), url, rows)
+
+    def close_sessions(self, g, uid=None):
+        """Seçilen yetkilinin, seçilmediyse yetkisi değişen herkesin oturumunu kapat."""
+        for key, (gid, _, actor, _) in list(self.sessions.items()):
+            if gid != g.id or actor == g.owner_id:
+                continue
+            if actor == uid if uid else self.level(g, actor) != self.levels.get(key):
+                del self.sessions[key]
+        self.cleanup()
 
     def renew(self, key):
         """Etkin oturumu uzat. Kalan süreyi saniye olarak döndür."""
@@ -148,8 +202,8 @@ class Dashboard(commands.Cog):
     def issue(self, g, uid=None):
         """Kısa ömürlü giriş kodunu hesaba ve sunucuya bağla."""
         uid = uid or g.owner_id
-        if uid != g.owner_id and not self.reader(g, uid):
-            raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
+        if not self.level(g, uid):
+            raise Denied("Panel erişimin kapalı. Kurucu Panel erişimi sayfasından açabilir.")
         self.cleanup()
         for mapping in (self.codes, self.sessions, self.pending):
             for key, (gid, _, actor, _) in list(mapping.items()):
@@ -221,13 +275,13 @@ class Dashboard(commands.Cog):
         except (ClientError, TimeoutError, ValueError, KeyError, TypeError):
             raise web.HTTPFound("/?login=expired") from None
         g = self.public_guild()
-        if (g.id, g.owner_id) != pending[:2] or uid != g.owner_id:
+        level = self.level(g, uid)
+        if (g.id, g.owner_id) != pending[:2] or level not in ("owner", *staff_panel.LEVELS):
             raise web.HTTPFound("/?login=denied")
         self.cleanup()
         token = secrets.token_urlsafe(32)
-        self.sessions["public:" + token] = (g.id, uid, uid, monotonic() + IDLE)
-        self.births["public:" + token] = monotonic()
-        response = web.HTTPFound("/panel?renk=1" if pending[3] else "/panel")
+        self.open_session("public:" + token, g, uid)
+        response = web.HTTPFound("/panel?renk=1" if pending[3] and level == "owner" else "/panel")
         response.del_cookie(BIND, path="/", secure=True, httponly=True, samesite="Lax")
         response.set_cookie(
             COOKIE, token, secure=True, httponly=True, samesite="Lax", max_age=IDLE, path="/"
@@ -301,7 +355,16 @@ class Dashboard(commands.Cog):
             content = (STATIC / filename).read_text(encoding="utf8")
             # Yönetim ekranları ayrı dosyada durur. Vekil sunucu yalnızca bilinen yolları iletir.
             if filename in ("app.js", "app.css"):
-                for part in ("icons", "manage", "stats", "home", "live", "look", "design"):
+                for part in (
+                    "icons",
+                    "manage",
+                    "stats",
+                    "home",
+                    "live",
+                    "look",
+                    "design",
+                    "staff",
+                ):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")
             if filename == "app.css":
@@ -383,14 +446,10 @@ class Dashboard(commands.Cog):
     async def open_panel(self, i, yerel: bool = False):
         """Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir."""
         g, _, _ = access(i)
-        if i.user.id != g.owner_id and not self.reader(g, i.user.id):
-            raise Denied("Moderatör özeti için kurucu izni ve Discord OAuth2 gerekir.")
-        if (
-            not yerel
-            and self.public_runner
-            and len(self.bot.allowed) == 1
-            and i.user.id == g.owner_id
-        ):
+        level = self.level(g, i.user.id)
+        if not level:
+            raise Denied("Panel erişimin kapalı. Kurucu Panel erişimi sayfasından açabilir.")
+        if not yerel and self.public_runner and len(self.bot.allowed) == 1 and level != "reader":
             return await reply(i, "Yönetim paneli", f"Discord ile giriş yap · <{PUBLIC}/panel>")
         await self.start()
         code = self.issue(g, i.user.id)
@@ -570,7 +629,6 @@ class Dashboard(commands.Cog):
             designer,
             live_panel,
             live_status,
-            member_panel,
             previews,
             setup_panel,
             stats_report,
@@ -600,6 +658,21 @@ class Dashboard(commands.Cog):
                 return web.json_response(
                     {"note": note + ".", "id": ident, "designs": designer.overview(bot, g)}
                 )
+            if action == "access":
+                return web.json_response({"access": self.access_view(g)})
+            if action in ("accessSave", "accessClose"):
+                async with self.lock:
+                    if g.owner_id != actor or g.id not in bot.allowed:
+                        raise web.HTTPForbidden()
+                    if action == "accessSave":
+                        note = await staff_panel.access_save(bot, g, actor, data)
+                        self.close_sessions(g)
+                    else:
+                        uid = snowflake(data.get("user"))
+                        self.close_sessions(g, uid)
+                        note = f"{member_panel.name_of(g, uid)} · Oturumu kapatıldı"
+                self.remember(g.id, actor, "Panel erişimi", note[:200])
+                return web.json_response({"note": note + ".", "access": self.access_view(g)})
             if action == "watch":
                 return web.json_response({"watch": live_status.overview(bot, g)})
             if action == "site":
@@ -661,6 +734,35 @@ class Dashboard(commands.Cog):
                 status=400,
             )
 
+    async def staff(self, g, actor, level, data):
+        """Yönetici ve moderatör istekleri. Kurucunun işlemlerine giden yol buradan geçmez."""
+        bot, action = self.bot, data["action"]
+        try:
+            if action == "status":
+                return web.json_response({"state": staff_panel.state(bot, g, actor, level)})
+            if action not in staff_panel.WRITES:
+                return web.json_response(await staff_panel.read(bot, g, actor, level, data))
+            async with self.lock:
+                # Kilit beklenirken rol alınmış veya giriş kapatılmış olabilir.
+                if self.level(g, actor) != level or g.id not in bot.allowed:
+                    raise web.HTTPForbidden()
+                note = await staff_panel.act(bot, g, actor, level, data)
+            subject = str(data.get("member") or "") if action == "memberAct" else ""
+            if subject.isdecimal():
+                subject = member_panel.name_of(g, int(subject))
+            self.remember(
+                g.id, actor, staff_panel.LEVELS[level], f"{subject} · {note}".strip(" ·")[:200]
+            )
+            live = staff_panel.live(bot, g, actor, level)
+            return web.json_response({"note": note, "live": live})
+        except Denied as exc:
+            return web.json_response({"problem": str(exc)}, status=400)
+        except (discord.HTTPException, OSError) as exc:
+            log.warning("Yetkili işlemi tamamlanamadı • %s • %s", action, type(exc).__name__)
+            return web.json_response(
+                {"problem": "Discord işlemi doğrulamadı. Kurucuya haber ver."}, status=400
+            )
+
     async def api(self, request):
         """Oturum ve yetkiye göre API isteğini işle."""
         self.cleanup()
@@ -698,13 +800,15 @@ class Dashboard(commands.Cog):
         gid, owner, actor, _ = entry
         readonly = owner != actor
         g = self.bot.get_guild(gid)
+        level = self.level(g, actor) if g else None
         if (
             not self.bot.is_ready()
             or not g
             or g.unavailable
             or gid not in self.bot.allowed
             or g.owner_id != owner
-            or (readonly and not self.reader(g, actor))
+            or not level
+            or self.levels.get(key, level) != level
         ):
             self.sessions.pop(key, None)
             raise web.HTTPForbidden()
@@ -716,7 +820,13 @@ class Dashboard(commands.Cog):
             return response
         if key in self.sessions:
             request[SESSION_KEY] = key
-        if readonly and action not in ("login", "oauth", "status", "renew"):
+        staff = level in staff_panel.LEVELS
+        # İzin listesinde olmayan her istek reddedilir.
+        if (
+            readonly
+            and action not in ("login", "oauth", "status", "renew")
+            and not (staff and action in staff_panel.ACTIONS)
+        ):
             raise web.HTTPForbidden()
         # Arka planda yenilenen istekler oturumu uzatmaz. Açık unutulan sekme yine kapanır.
         if (
@@ -758,16 +868,20 @@ class Dashboard(commands.Cog):
                 or self.bot.get_guild(gid) != g
                 or g.unavailable
                 or g.owner_id != owner
-                or (readonly and not self.reader(g, actor))
+                or self.level(g, actor) != level
                 or gid not in self.bot.allowed
             ):
                 raise web.HTTPForbidden()
         if action in ("login", "oauth"):
             token = secrets.token_urlsafe(32)
-            self.sessions[token] = (gid, owner, actor, monotonic() + IDLE)
-            self.births[token] = monotonic()
+            self.open_session(token, g, actor)
             request[SESSION_KEY] = token
-            return web.json_response({"session": token, "state": self.state(g, readonly)})
+            state = (
+                staff_panel.state(self.bot, g, actor, level) if staff else self.state(g, readonly)
+            )
+            return web.json_response({"session": token, "state": state})
+        if staff:
+            return await self.staff(g, actor, level, data)
         if action != "undo" and action not in panel_history.AREAS:
             return await self.perform(request, g, actor, readonly, key, data)
         async with self.saving:

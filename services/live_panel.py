@@ -9,6 +9,7 @@ import discord
 
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
+from core.permissions import admin_role
 from database import report_store
 from database.store import Denied
 from services import live_status, panel_home, reports, setup_guide
@@ -243,11 +244,12 @@ def tickets(bot, g):
             }
         )
     roles = store.roles(g.id)
-    staff = g.get_role(roles[0]) if roles else None
+    teams = [g.get_role(roles[0]) if roles else None, admin_role(store, g)]
+    staff = {m.id: m for role in teams for m in getattr(role, "members", [])}
     return {
         "open": rows,
         "topics": [[t, t] for t in topics(store.get(g.id, "topics", ",".join(TOPICS)))],
-        "staff": [[str(m.id), m.display_name] for m in getattr(staff, "members", [])[:100]],
+        "staff": [[str(m.id), m.display_name] for m in list(staff.values())[:100]],
         "closed": [
             [str(cid), name_of(g, uid), name_of(g, who) if who else "—", category, when, stars]
             for cid, uid, who, category, when, stars in db.execute(

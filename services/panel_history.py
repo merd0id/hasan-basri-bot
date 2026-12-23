@@ -47,6 +47,7 @@ SCOPES = {
     "member": ("Üyeler", {"Üye"}),
     "desk": ("Günlük yönetim", {"Yönetim", "designs"}),
     "setup": ("Kurulum", {"Kurulum"}),
+    "staff": ("Yetkililer", {"Yönetici", "Moderatör", "Panel girişi", "Panel erişimi"}),
     "content": ("İçerik ve görünüm", {"arrival", "presence", "bio", "Site"}),
 }
 WORDS = {

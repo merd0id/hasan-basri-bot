@@ -19,22 +19,44 @@ def owner_channel(interaction):
     return interaction.channel
 
 
-def access(interaction, owner_only=False):
+def admin_role(store, guild):
+    """Kurucunun seçtiği yönetici rolü. Moderatör rolünün altına inerse geçersiz sayılır."""
+    roles = store.roles(guild.id)
+    chosen = store.get(guild.id, "admin_role")
+    role = guild.get_role(int(chosen)) if chosen and roles else None
+    moderator = guild.get_role(roles[0]) if role else None
+    return role if moderator and role > moderator else None
+
+
+def staff_level(store, guild, member):
+    """Üyenin yetki düzeyi: "owner", "admin", "mod" veya None. Acil durumu çağıran denetler."""
+    if member.id == guild.owner_id:
+        return "owner"
+    if (role := admin_role(store, guild)) and member.get_role(role.id):
+        return "admin"
+    roles = store.roles(guild.id)
+    if roles and guild.get_role(roles[0]) and member.get_role(roles[0]):
+        return "mod"
+    return None
+
+
+def access(interaction, owner_only=False, *, admin=False):
     """Sunucu, kurucu ve rol bilgilerini yetki denetiminden sonra döndür.
 
-    owner_only=True yalnızca kurucuya izin verir. Başarıda (sunucu, kurucu_mu, roller) döner. Ret durumunda Denied yükselir.
+    owner_only=True yalnızca kurucuya izin verir. admin=True yöneticiyi de kabul eder. Başarıda (sunucu, kurucu_mu, roller) döner. Ret durumunda Denied yükselir.
     """
     guild = interaction.guild
     if not guild or guild.id not in interaction.client.allowed:
         raise Denied("Bu sunucu etkin değil.")
     owner = interaction.user.id == guild.owner_id
-    if owner_only and not owner:
+    if owner_only and not owner and not admin:
         raise Denied("Yalnızca sunucu sahibi kullanabilir.")
-    roles = interaction.client.store.roles(guild.id)
-    if not owner and (
-        not roles or not guild.get_role(roles[0]) or not interaction.user.get_role(roles[0])
-    ):
+    level = staff_level(interaction.client.store, guild, interaction.user)
+    if owner_only and level not in ("owner", "admin"):
+        raise Denied("Yalnızca sunucu sahibi veya yönetici kullanabilir.")
+    if not level:
         raise Denied("Moderatör yetkin yok.")
+    roles = interaction.client.store.roles(guild.id)
     if not owner and interaction.client.store.get(guild.id, "emergency"):
         raise Denied("Acil durum açık. Sadece sunucu sahibi işlem yapabilir.")
     return guild, owner, roles

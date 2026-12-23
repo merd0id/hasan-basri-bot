@@ -8,7 +8,7 @@ import discord
 from cogs.hub import View, module
 from core.audit import audit_event, destination
 from core.errors import error
-from core.permissions import access, policy_allows
+from core.permissions import access, admin_role, policy_allows
 from core.ui import confirm, reply
 from database.store import Denied
 
@@ -123,6 +123,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
                 view_channel=True, send_messages=True, read_message_history=True
             )
             extra = staff_role(g, store, self.category)
+            admin = admin_role(store, g)
             channel = await g.create_text_channel(
                 f"destek-{i.user.id}",
                 overwrites={
@@ -136,6 +137,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
                     i.user: allow,
                     staff: allow,
                     **({extra: allow} if extra else {}),
+                    **({admin: allow} if admin else {}),
                 },
             )
             deadline = int(time.time()) + 3600 * int(store.get(g.id, "support_hours", "48"))

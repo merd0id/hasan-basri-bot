@@ -71,7 +71,9 @@ def usable(channel, guild, store, *, member=None):
         return False
     if channel.permissions_for(guild.default_role).view_channel:
         return False
-    roles = store.roles(guild.id)
+    from core.permissions import admin_role
+
+    trusted = {(store.roles(guild.id) or (None,))[0], getattr(admin_role(store, guild), "id", None)}
     for subject, overwrite in channel.overwrites.items():
         if (
             not isinstance(subject, discord.Role)
@@ -80,7 +82,7 @@ def usable(channel, guild, store, *, member=None):
         ):
             return False
     for role in guild.roles:
-        if (role.tags and role.tags.bot_id == member.id) or (roles and role.id == roles[0]):
+        if (role.tags and role.tags.bot_id == member.id) or role.id in trusted:
             continue
         if channel.permissions_for(role).view_channel and not (
             role.permissions.administrator or role.permissions.view_audit_log

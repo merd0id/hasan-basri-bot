@@ -251,6 +251,8 @@ function liveMock(box,kind,read,wait=350){
 // Pencere formlarının önizlemesi
 let askMock=null;
 function askPreview(preview,read){
+  // Önizleme isteği kurucunun paneline aittir.
+  if(staff)preview=null;
   askMock?.stop();askMock=null;
   el("ask").classList.toggle("withMock",Boolean(preview));
   el("askShow").hidden=!preview;

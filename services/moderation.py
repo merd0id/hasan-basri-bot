@@ -6,7 +6,7 @@ import discord
 
 from core.audit import audit_event, profile
 from core.audit_details import clean
-from core.permissions import access, check_target, safe_role
+from core.permissions import access, admin_role, check_target, safe_role, staff_level
 from core.presentation import action_card, timeout_card, warning_card
 from core.screens import personal
 from core.theme import GREEN, RED
@@ -43,6 +43,10 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
         raise Denied("Önce /kurulum çalıştır.")
     if not reason.strip():
         raise Denied("Sebep boş olamaz.")
+    level = staff_level(interaction.client.store, guild, interaction.user)
+    # Yönetici rolü seçilmemiş sunucularda moderatörün önceki yetkisi değişmez.
+    if action in ("ban", "kick") and level == "mod" and admin_role(interaction.client.store, guild):
+        raise Denied("Atma ve yasaklama yalnızca yöneticilere açık.")
     if action in ("ban", "kick") and not await confirm(
         interaction, f"{target_label(member)} • {ACTION_LABELS[action]}\n{reason}"
     ):
@@ -52,8 +56,9 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
     # Onay beklenirken roller değişebilir. İşlemden önce üyeyi Discord’dan tekrar al.
     if not owner:
         actor = await guild.fetch_member(interaction.user.id)
-        if not actor.get_role(roles[0]) or interaction.client.store.roles(guild.id) != roles:
-            raise Denied("Moderatör yetkisi değişti.")
+        store = interaction.client.store
+        if staff_level(store, guild, actor) != level or store.roles(guild.id) != roles:
+            raise Denied("Yetkin değişti. İşlem uygulanmadı.")
     target = await guild.fetch_member(member.id)
     if access(interaction)[1:] != (owner, roles):
         raise Denied("Yetki ayarları değişti. Tekrar dene.")

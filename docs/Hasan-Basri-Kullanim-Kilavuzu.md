@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.16.0"
+version: "12.17.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.16.0 · 94 komut · 25 konu
+v12.17.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -217,6 +217,31 @@ Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K k�
 - **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve Veda Merkezi’nde kanalı seç, kartını tasarla ve kaydet.
 - **Sunucu sistemleri** altında yetkili koruması, uyarı kademeleri, market, turnuva, yayın bildirimi, yıldız panosu, talep dökümü ve [hazır cevapları](kullanim.md#hazır-cevaplar) yönet.
 - **Ayarlar** altında koruma, gizlilik ve rapor seçeneklerini yönet.
+
+### Yönetici ve moderatör girişi
+
+Yetkililer panele kendi Discord hesaplarıyla girer. İki rolün ekranı ayrıdır ve ikisi de sunucu ayarlarına, kanallara, rollere, ekonomiye, içeriğe ve siteye dokunamaz. Girişler ilk kurulumda kapalıdır.
+
+1. **Ayarlar → Panel erişimi** sayfasını aç.
+2. **Yönetici rolünü** seç. Rol, moderatör rolünün üstünde olmalı.
+3. **Yönetici girişi** veya **Moderatör girişi** kutusunu işaretleyip Kaydet’e bas.
+4. Yetkiliye panel adresini ver veya Discord’da /webpanel yazmasını söyle.
+
+| İşlem | Moderatör | Yönetici |
+|---|---|---|
+| Üye arama, sicil, uyarı, not, takma ad | Var | Var |
+| Susturma | En fazla 1 gün | En fazla 7 gün |
+| Sesten çıkarma ve taşıma | Var | Var |
+| Mesaj bildirimleri | Var | Var |
+| Talep üstlenme, yanıtlama, kapatma | Var | Var |
+| Talebi devretme, konusunu değiştirme, üye ekleme | Yok | Var |
+| Üyelik başvurusuna karar verme | Yok | Var |
+| Atma, yasaklama, yasak kaldırma, uyarı silme | Yok | Var |
+| İşlem kayıtları | Yalnızca kendisininkiler | Bütün ekip |
+
+Yetkililer kurucuya, birbirlerine ve üst rollere işlem yapamaz. Ceza sınırları ve /komutayar ile konan rol şartları panelde de geçerlidir. Rol alınınca, giriş kapatılınca veya acil durum açılınca açık oturum kapanır. Aynı sayfada panelde kimin olduğunu görür ve oturumunu kapatabilirsin. Yapılan işlemler **İşlem geçmişi → Yetkililer** altında kişinin adıyla görünür.
+
+Bir role Discord’un kendi Yönetici veya Sunucuyu Yönet iznini verdiysen, kişi ayarları Discord içinde yine değiştirebilir. Sayfa bu izinleri bulunca uyarı gösterir.
 
 **Moderatör özeti** varsayılan olarak kapalıdır. Kurucu Ayarlar bölümünden açabilir. OAuth2, tanımlı moderatör rolü ve panele ağ erişimi gerekir. Moderatör sadece toplam sayıları ve aktivite özetini görür. Acil durumda erişimi durur. SSH parolanı veya anahtarını paylaşma.
 
@@ -604,7 +629,7 @@ Kurucu log hedeflerini, filtreleri ve bugünün istatistiklerini görür. Saat T
 
 #### /webpanel
 
-**Kurucu veya izinli moderatör** · Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.
+**Kurucu veya giriş izni verilen yetkili** · Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.
 
 `/webpanel`
 
@@ -710,7 +735,7 @@ Alanlar · `üye* · sebep*`
 
 #### /uyarısil
 
-**Sunucu sahibi** · Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder.
+**Kurucu veya yönetici** · Kurucu veya yönetici bir uyarıyı geçmişi koruyarak iptal eder.
 
 `/uyarısil işlem:42`
 
@@ -726,7 +751,7 @@ Alanlar · `işlem*`
 
 Alanlar · `üye* · süre* · sebep* · karantina`
 
-En fazla 1 gün. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.
+Moderatör en fazla 1 gün, yönetici ve kurucu 7 gün verebilir. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.
 
 #### /susturmakaldır
 
@@ -762,7 +787,7 @@ Alanlar · `üye* · sebep*`
 
 #### /yasakkaldır
 
-**Sunucu sahibi** · Sunucu sahibi bir kullanıcının yasağını kaldırır.
+**Kurucu veya yönetici** · Kurucu veya yönetici bir kullanıcının yasağını kaldırır.
 
 `/yasakkaldır üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi`
 

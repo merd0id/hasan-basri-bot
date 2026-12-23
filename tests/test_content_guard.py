@@ -189,6 +189,8 @@ def test_extended_timeout_requires_two_verified_cases(setup, monkeypatch):
     i = Obj(guild_id=3, guild=m.guild, user=m.guild.me, client=bot)
     apply = AsyncMock()
     monkeypatch.setattr("cogs.moderation.perform", apply)
+    # Kurucu ve yönetici 7 güne kadar serbesttir. Kural moderatör için geçerlidir.
+    monkeypatch.setattr("cogs.moderation.staff_level", lambda *_: "mod")
     for mid in [7, 8]:
         n = cases.flag(bot.store.db, 3, 4, 20, 12, mid, "test")
         with pytest.raises(Denied):

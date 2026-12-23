@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 12.17.0
+
+Yönetici ve moderatörler panele kendi Discord hesaplarıyla girebilir. İki rolün ekranı ayrıdır ve ikisi de sunucu ayarlarını değiştiremez.
+
+- **Panel erişimi** · Kurucu **Ayarlar → Panel erişimi** sayfasından yönetici rolünü seçer, iki girişi ayrı ayrı açar. Panelde kimin olduğunu görür ve oturumunu kapatabilir. Girişler kapalı başlar.
+- **Yönetici ekranı** · Ekip durumu, başvurular, bildirimler, talepler, üyeler, yasaklılar ve ekip işlemleri. Atma, yasaklama, yasak kaldırma, uyarı silme ve 7 güne kadar susturma buradadır.
+- **Moderatör ekranı** · Kendi işleri, üyeler, bildirimler, talepler ve kendi işlemleri. Uyarı, not, takma ad ve en fazla 1 gün susturma verebilir.
+- **Yetki sınırı** · Rol her istekte yeniden denetlenir. Rolü alınan, girişi kapatılan veya acil durumda kalan kişinin oturumu kapanır. Yetkililer kurucuya ve birbirlerine işlem yapamaz.
+- **Atma ve yasaklama** · Yönetici rolü seçilince `/at` ve `/yasakla` moderatöre kapanır. Rol seçilmeyen sunucuda bir şey değişmez.
+- **Yönetici komutları** · Yönetici, moderatör komutlarının yanında `/yasakkaldır` ve `/uyarısil` kullanabilir.
+- **7 güne kadar susturma** · Kurucu ve yönetici `/sustur` ile 7 güne kadar süre verebilir. Moderatörde sınır değişmedi.
+
 ## 12.16.0
 
 Bildirim, ceza ve destek akışları baştan sona tamamlandı.

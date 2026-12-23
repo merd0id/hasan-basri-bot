@@ -201,7 +201,7 @@ GUIDE = {
     ),
     "sustur": (
         "üye:@Deniz süre:2 saat sebep:Sohbette taşkınlık",
-        "En fazla 1 gün. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.",
+        "Moderatör en fazla 1 gün, yönetici ve kurucu 7 gün verebilir. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.",
     ),
     "susturmakaldır": (
         "üye:@Deniz sebep:İtiraz kabul edildi",

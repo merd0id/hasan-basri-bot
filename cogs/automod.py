@@ -11,6 +11,7 @@ from discord.ext import commands, tasks
 from core.audit import destination, usable
 from core.log_cache import masked, permitted
 from core.loops import resilient
+from core.permissions import staff_level
 from core.theme import ORANGE, RED
 from database.store import Denied
 from services import automod
@@ -53,15 +54,13 @@ async def respond(store, g, uid, number, kind):
         member = await g.fetch_member(uid)
     except discord.HTTPException:
         return "Üyeye erişilemedi"
-    roles = store.roles(g.id)
     p = member.guild_permissions
     if (
         member.bot
-        or member.id == g.owner_id
         or p.manage_guild
         or p.administrator
         or p.moderate_members
-        or (roles and member.get_role(roles[0]))
+        or staff_level(store, g, member)
     ):
         return "Yetkili veya bot · ceza yok"
     minutes = int(store.get(g.id, "automod:minutes", "5"))

@@ -6,6 +6,7 @@ import discord
 
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
+from core.permissions import staff_level
 from database.release import credit, record
 from database.store import Denied
 from services import warnings
@@ -97,7 +98,7 @@ async def search(bot, g, data):
         "voice": lambda m: m.voice and m.voice.channel,
         "new": lambda m: m.joined_at and m.joined_at.timestamp() > now - WEEK,
         "guest": lambda m: roles and not m.bot and not m.get_role(roles[1]),
-        "staff": lambda m: roles and m.get_role(roles[0]) or m.id == g.owner_id,
+        "staff": lambda m: staff_level(bot.store, g, m),
     }
     found = [
         m
@@ -225,7 +226,7 @@ async def card(bot, g, uid):
             "owner": uid == g.owner_id,
             "nick": member.nick or "",
             "registered": bool(roles and member.get_role(roles[1])),
-            "staff": bool(roles and member.get_role(roles[0])),
+            "staff": staff_level(store, g, member) in ("mod", "admin"),
             # Botun üstündeki rollere ve kurucuya Discord işlem yapılmasına izin vermez.
             "manageable": bool(
                 roles and not member.bot and uid != g.owner_id and member.top_role < g.me.top_role

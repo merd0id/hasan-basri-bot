@@ -14,7 +14,7 @@ from cogs.mod_forms import RecordView
 from core import suggest
 from core.audit import audit_event
 from core.errors import error
-from core.permissions import access, configure_roles, policy_allows
+from core.permissions import access, configure_roles, policy_allows, staff_level
 from core.presentation import command_card
 from core.screens import MENU, personal, screen_modal
 from core.ui import reply
@@ -150,11 +150,18 @@ class Moderation(commands.Cog):
         karantina: bool = False,
     ):
         """Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir."""
-        access(interaction)
+        guild, _, _ = access(interaction)
         minutes = minutes_of(duration)
-        if minutes > 1440 and (
-            minutes != 10080
-            or count(interaction.client.store.db, interaction.guild_id, member.id) < 2
+        senior = staff_level(interaction.client.store, guild, interaction.user) != "mod"
+        if senior and minutes > 10080:
+            raise Denied("En fazla 7 gün susturabilirsin.")
+        if (
+            minutes > 1440
+            and not senior
+            and (
+                minutes != 10080
+                or count(interaction.client.store.db, interaction.guild_id, member.id) < 2
+            )
         ):
             raise Denied(
                 "En fazla 1 gün susturabilirsin. 1 hafta yalnızca tekrarlı, doğrulanmış içerik ihlalinde seçilebilir."
@@ -209,12 +216,14 @@ class Moderation(commands.Cog):
         """Üyenin siciline sadece yetkililerin görebileceği bir not ekler."""
         await perform(interaction, member, "note", reason)
 
-    @ac.command(name="yasakkaldır", description="Sunucu sahibi bir kullanıcının yasağını kaldırır.")
+    @ac.command(
+        name="yasakkaldır", description="Kurucu veya yönetici bir kullanıcının yasağını kaldırır."
+    )
     @ac.rename(member_id="üye_kimliği", reason="sebep")
     @ac.describe(member_id="Yasaklanan kişinin sayısal kimliği", reason="İşlemin gerekçesi")
     async def unban(self, interaction, member_id: ac.Range[str, 16, 19], reason: Reason):
-        """Sunucu sahibi bir kullanıcının yasağını kaldırır."""
-        guild, _, _ = access(interaction, True)
+        """Kurucu veya yönetici bir kullanıcının yasağını kaldırır."""
+        guild, _, _ = access(interaction, True, admin=True)
         if not member_id.isdecimal() or not 0 < int(member_id) < 2**63:
             raise Denied("Geçerli bir kimlik gir.")
         store = interaction.client.store
@@ -238,13 +247,21 @@ class Moderation(commands.Cog):
     unban.autocomplete("member_id")(suggest.bans)
 
     @ac.command(
-        name="uyarısil", description="Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder."
+        name="uyarısil",
+        description="Kurucu veya yönetici bir uyarıyı geçmişi koruyarak iptal eder.",
     )
     @ac.rename(case="işlem")
     @ac.describe(case="Uyarının işlem numarası")
     async def revoke(self, interaction, case: ac.Range[int, 1]):
-        """Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder."""
-        guild, _, _ = access(interaction, True)
+        """Kurucu veya yönetici bir uyarıyı geçmişi koruyarak iptal eder."""
+        guild, owner, _ = access(interaction, True, admin=True)
+        store = interaction.client.store
+        target = store.db.execute(
+            "SELECT target FROM cases WHERE guild=? AND id=?", (guild.id, case)
+        ).fetchone()
+        member = guild.get_member(target[0]) if target else None
+        if member and not owner and staff_level(store, guild, member):
+            raise Denied("Yetkililerin uyarılarını yalnızca sunucu sahibi silebilir.")
         interaction.client.store.revoke(guild.id, interaction.user.id, case)
         await audit_event(
             interaction.client,

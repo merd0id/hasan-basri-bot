@@ -673,7 +673,7 @@ const guide = [
   [
     "uyarısil",
     "Uyarı ve kısıtlama",
-    "Sunucu sahibi bir uyarıyı geçmişi koruyarak iptal eder.",
+    "Kurucu veya yönetici bir uyarıyı geçmişi koruyarak iptal eder.",
     "işlem:42",
     "Örnekteki sayıyı ilgili uyarının işlem numarasıyla değiştir. Üye kimliği kullanma.",
     [
@@ -689,7 +689,7 @@ const guide = [
     "Uyarı ve kısıtlama",
     "Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.",
     "üye:@Deniz süre:2 saat sebep:Sohbette taşkınlık",
-    "En fazla 1 gün. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.",
+    "Moderatör en fazla 1 gün, yönetici ve kurucu 7 gün verebilir. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.",
     [
       [
         "👤 üye • Zorunlu",
@@ -773,7 +773,7 @@ const guide = [
   [
     "yasakkaldır",
     "Üyelik yaptırımları",
-    "Sunucu sahibi bir kullanıcının yasağını kaldırır.",
+    "Kurucu veya yönetici bir kullanıcının yasağını kaldırır.",
     "üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi",
     "Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez.",
     [
@@ -2212,6 +2212,6 @@ if(matchMedia("(hover:hover)").matches)document.addEventListener("pointermove",e
 const login=query.get("login");
 if(login){
   const notice=pick("#notice");
-  notice.textContent=login==="denied"?"Bu panel yalnızca Discord sunucusunun sahibine açık.":"Oturum sona erdi veya giriş tamamlanamadı. Discord ile tekrar giriş yapabilirsin.";
+  notice.textContent=login==="denied"?"Bu hesabın panel erişimi yok. Girişi sunucu sahibi açar.":"Oturum sona erdi veya giriş tamamlanamadı. Discord ile tekrar giriş yapabilirsin.";
   notice.hidden=false;history.replaceState(null,"","/");
 }

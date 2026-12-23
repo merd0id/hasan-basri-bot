@@ -1,6 +1,6 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look"];
+const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","staffLog","banned"];
 const rosterFilters=[["all","Tümü"],["online","🟢 Aktif"],["offline","⚫ Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
@@ -225,6 +225,7 @@ function paintLive(next){
     badge.textContent=sum>99?"99+":String(sum);
     badge.hidden=!sum;
   }
+  if(staff)return paintStaffLive(next,before);
   paintStrip(next);
   paintGuide(next.setup);
   paintNow(next.attention);
@@ -298,6 +299,7 @@ function resetManage(){
   resetLook();
   resetHome();
   resetDesign();
+  resetStaff();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";
@@ -349,6 +351,10 @@ function loadPage(id,quiet=false){
   if(id==="look")return guard(loadLook());
   if(id==="designer")return guard(loadDesigner());
   if(id==="changelog")return guard(loadHistory());
+  if(id==="access")return guard(loadAccess());
+  if(id==="staffHome")return guard(loadStaffHome());
+  if(id==="staffLog")return guard(loadStaffLog());
+  if(id==="banned")return guard(loadBanned());
   return guard(loadDesk(id,quiet));
 }
 function reloadManage(){
@@ -396,7 +402,7 @@ el("emergencyOff").onclick=toggleEmergency;
 // Üyeler
 async function loadRoster(){
   const run=++rosterRun;
-  el("rosterFilters").replaceChildren(...rosterFilters.map(([key,title])=>{
+  el("rosterFilters").replaceChildren(...rosterFilters.filter(([key])=>!staff||key!=="banned").map(([key,title])=>{
     const button=press(title,()=>{rosterKind=key;guard(loadRoster());});
     button.setAttribute("aria-pressed",String(rosterKind===key));
     return button;
@@ -437,6 +443,7 @@ async function memberAct(op,extra={}){
   const {note}=await call("memberAct",{op,member:memberId,...extra});
   if(memberId)await loadMember();
   if(!el("roster").hidden)guard(loadRoster());
+  if(!el("banned").hidden)guard(loadBanned());
   return note;
 }
 const reasonField={key:"reason",label:"Sebep",kind:"text",low:1,high:180,required:true};
@@ -444,33 +451,35 @@ const amountField=(label,hint,low=-10000000)=>({key:"amount",label,kind:"int",lo
 function drawMember(m){
   const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonField],ok,danger,preview:op==="warn"&&{kind:"warn"}},v=>memberAct(op,v));
   const acts=[];
+  const add=(op,...entry)=>{if(can("member",op))acts.push(entry);};
   if(m.present&&m.manageable){
-    if(!m.registered)acts.push(["✅","Onayla",()=>ask({title:m.name+" onaylansın mı?",text:"Üye rolü verilir. Kayıt sistemi açıksa Kayıtsız rolü kaldırılır.",ok:"Onayla"},()=>memberAct("approve"))]);
-    acts.push(["⚠️","Uyar",simple("uyarılsın mı?","Uyar","warn",false,"Uyarı siciline işlenir ve özel mesajla bildirilir. Uyarı kademeleri uygulanır.")]);
-    acts.push(m.timeout?["🔊","Kısıtlamayı kaldır",simple("yeniden konuşabilsin mi?","Kaldır","untimeout",false)]:["🔇","Sustur",()=>ask({title:m.name+" susturulsun mu?",fields:[{key:"minutes",label:"Süre",kind:"choice",options:[["5","5 dakika"],["15","15 dakika"],["60","1 saat"],["360","6 saat"],["1440","1 gün"],["10080","7 gün · yalnızca tekrarlı içerik ihlali"]]},reasonField,{key:"quarantine",label:"Karantina rolünü ekle",kind:"bool",hint:"Sunucuda izinleri boş bir Karantina rolü olmalı."}],values:{minutes:"60"},ok:"Sustur",danger:true},v=>memberAct("timeout",{...v,minutes:Number(v.minutes)}))]);
-    acts.push(["🚪","At",simple("sunucudan çıkarılsın mı?","Çıkar","kick",true,"Yeni bir davetle geri dönebilir.")]);
-    acts.push(["🔨","Yasakla",simple("yasaklansın mı?","Yasakla","ban",true,"Mesajları silinmez. Yasağı buradan kaldırabilirsin.")]);
-    acts.push(["📝","Not ekle",simple("için not ekle","Kaydet","note",false,"Notu yalnızca yetkililer görür.")]);
-    acts.push(["✏️","Takma ad",()=>ask({title:"Takma adı değiştir",fields:[{key:"name",label:"Takma ad",kind:"text",low:1,high:32,hint:"Boş bırakırsan takma ad kaldırılır."}],values:{name:m.nick},ok:"Kaydet"},v=>memberAct("nick",v))]);
-    if(m.voice)acts.push(["🎧","Odaya taşı",()=>guard(moveMember(m))],["📴","Sesten çıkar",()=>ask({title:m.name+" ses kanalından çıkarılsın mı?",ok:"Çıkar"},()=>memberAct("disconnect"))]);
+    if(!m.registered)add("approve","✅","Onayla",()=>ask({title:m.name+" onaylansın mı?",text:"Üye rolü verilir. Kayıt sistemi açıksa Kayıtsız rolü kaldırılır.",ok:"Onayla"},()=>memberAct("approve")));
+    add("warn","⚠️","Uyar",simple("uyarılsın mı?","Uyar","warn",false,"Uyarı siciline işlenir ve özel mesajla bildirilir. Uyarı kademeleri uygulanır."));
+    if(can("member",m.timeout?"untimeout":"timeout"))acts.push(m.timeout?["🔊","Kısıtlamayı kaldır",simple("yeniden konuşabilsin mi?","Kaldır","untimeout",false)]:["🔇","Sustur",()=>ask({title:m.name+" susturulsun mu?",fields:[{key:"minutes",label:"Süre",kind:"choice",options:[["5","5 dakika"],["15","15 dakika"],["60","1 saat"],["360","6 saat"],["1440","1 gün"],["4320","3 gün"],["10080","7 gün"]].filter(([n])=>!staff||Number(n)<=staff.maxMinutes)},reasonField,...(staff?[]:[{key:"quarantine",label:"Karantina rolünü ekle",kind:"bool",hint:"Sunucuda izinleri boş bir Karantina rolü olmalı."}])],values:{minutes:"60"},ok:"Sustur",danger:true},v=>memberAct("timeout",{...v,minutes:Number(v.minutes)}))]);
+    add("kick","🚪","At",simple("sunucudan çıkarılsın mı?","Çıkar","kick",true,"Yeni bir davetle geri dönebilir."));
+    add("ban","🔨","Yasakla",simple("yasaklansın mı?","Yasakla","ban",true,"Mesajları silinmez. Yasağı buradan kaldırabilirsin."));
+    add("note","📝","Not ekle",simple("için not ekle","Kaydet","note",false,"Notu yalnızca yetkililer görür."));
+    add("nick","✏️","Takma ad",()=>ask({title:"Takma adı değiştir",fields:[{key:"name",label:"Takma ad",kind:"text",low:1,high:32,hint:"Boş bırakırsan takma ad kaldırılır."}],values:{name:m.nick},ok:"Kaydet"},v=>memberAct("nick",v)));
+    if(m.voice&&can("member","move"))acts.push(["🎧","Odaya taşı",()=>guard(moveMember(m))],["📴","Sesten çıkar",()=>ask({title:m.name+" ses kanalından çıkarılsın mı?",ok:"Çıkar"},()=>memberAct("disconnect"))]);
   }
-  if(m.present&&!m.bot){
+  // XP, coin, davet ve özel mesaj yalnızca kurucuda.
+  if(m.present&&!m.bot&&!staff){
     if(!m.owner)acts.push(["💌","Özel mesaj",()=>ask({title:m.name+" adlı üyeye yaz",text:"Mesaj bot hesabından gider.",fields:[{key:"body",label:"Mesaj",kind:"area",low:1,high:1500,required:true}],ok:"Gönder",preview:{kind:"dm"}},v=>memberAct("dm",v))]);
     acts.push(["🪙","Basri Coin",()=>ask({title:"Cüzdanı düzenle",text:"Cüzdanda "+number.format(m.wallet)+" BC var.",fields:[amountField("Tutar","Eklemek için 500, düşmek için -500 yaz."),{...reasonField,high:100}],ok:"Uygula"},v=>memberAct("coins",v))]);
     acts.push(["⭐","XP",()=>ask({title:"XP düzenle",text:"Toplam "+number.format(m.xp)+" XP · Seviye "+m.level,fields:[amountField("Miktar","Eklemek için 100, düşmek için -100 yaz.")],ok:"Uygula"},v=>memberAct("xp",v))]);
     acts.push(["🔗","Davet bonusu",()=>ask({title:"Davet bonusu",text:"Gerçek davetlere eklenir.",fields:[{...amountField("Ek davet sayısı","0 bonusu kaldırır.",0),high:10000}],values:{amount:m.invites[2]},ok:"Kaydet"},v=>memberAct("invites",v))]);
   }
-  if(m.banned)acts.push(["🕊️","Yasağı kaldır",simple("için yasak kalksın mı?","Kaldır","unban",false,m.banned)]);
+  if(m.banned)add("unban","🕊️","Yasağı kaldır",simple("için yasak kalksın mı?","Kaldır","unban",false,m.banned));
   const head=group("sheetHead",face(m,"big"),group("grow",item("h2",m.name),item("small","@"+m.username+" · "+m.id)));
   const pills=group("pills",m.owner&&tag("👑 Kurucu"),m.staff&&tag("Yetkili"),m.bot&&tag("Bot"),m.present&&!m.bot&&tag(m.registered?"Onaylı üye":"Kayıtsız",m.registered?"good":"warn"),!m.present&&tag("Sunucuda değil"),m.banned&&tag("Yasaklı","bad"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.warnings>0&&tag(m.warnings+" geçerli uyarı","warn"));
   const grid=group("actGrid",...acts.map(([icon,title,act])=>{const b=press("",act,"act");b.append(mark(icon),item("strong",title));return b;}));
-  const facts=group("facts",...[["Seviye",m.level+" · "+number.format(m.xp)+" XP"],["Basri Coin",number.format(m.wallet)+" + "+number.format(m.bank)+" banka"],["Puanlı mesaj",number.format(m.messages)],["Ses",m.voiceHours.toLocaleString("tr-TR")+" saat"],["Katılım",m.joined?when(m.joined):"—"],["Hesap açılışı",when(m.created)],["Davetleri",m.invites[1]+" etkin / "+m.invites[0]+(m.invites[2]?" + "+m.invites[2]+" bonus":"")],["Davet eden",m.inviter]].map(([name,value])=>{
+  const facts=group("facts",...[["Seviye",staff?String(m.level):m.level+" · "+number.format(m.xp)+" XP"],...(staff?[]:[["Basri Coin",number.format(m.wallet)+" + "+number.format(m.bank)+" banka"]]),["Puanlı mesaj",number.format(m.messages)],["Ses",m.voiceHours.toLocaleString("tr-TR")+" saat"],["Katılım",m.joined?when(m.joined):"—"],["Hesap açılışı",when(m.created)],...(staff?[]:[["Davetleri",m.invites[1]+" etkin / "+m.invites[0]+(m.invites[2]?" + "+m.invites[2]+" bonus":"")],["Davet eden",m.inviter]])].map(([name,value])=>{
     const cell=group("",item("small",name));
     cell.append(Array.isArray(value)?memberLink(...value):item("strong",value||"Bilinmiyor"));
     return cell;
   }));
   const parts=[head,pills];
-  if(m.present&&!m.manageable&&!m.owner&&!m.bot)parts.push(empty("Bu üyenin rolü botun rolüne eşit veya üstünde, ya da temel roller seçilmemiş. Ceza işlemleri kapalı."));
+  if(m.present&&!m.manageable&&!m.owner&&!m.bot)parts.push(empty(staff?"Bu hesaba işlem yapamazsın. Yetkililer, üst roller ve kendi hesabın kapalıdır.":"Bu üyenin rolü botun rolüne eşit veya üstünde, ya da temel roller seçilmemiş. Ceza işlemleri kapalı."));
   parts.push(grid,facts);
   if(m.roles){
     const chips=group("pills",...m.roles.map(r=>{
@@ -483,7 +492,7 @@ function drawMember(m){
       }
       return chip;
     }));
-    if(m.manageable&&m.assign.length)chips.append(press("+ Rol ver",()=>ask({title:"Rol ver",text:"Üye rolünün altındaki ek izinsiz roller listelenir.",fields:[{key:"role",label:"Rol",kind:"choice",options:m.assign},{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:43200,hint:"Boş bırakırsan rol süresiz kalır."}],ok:"Ver"},v=>memberAct("roleAdd",v)),"small"));
+    if(!staff&&m.manageable&&m.assign.length)chips.append(press("+ Rol ver",()=>ask({title:"Rol ver",text:"Üye rolünün altındaki ek izinsiz roller listelenir.",fields:[{key:"role",label:"Rol",kind:"choice",options:m.assign},{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:43200,hint:"Boş bırakırsan rol süresiz kalır."}],ok:"Ver"},v=>memberAct("roleAdd",v)),"small"));
     parts.push(item("h3","Roller"),chips);
   }
   parts.push(item("h3","Sicil"));
@@ -493,12 +502,13 @@ function drawMember(m){
     return line;
   }):[empty("Sicili temiz.")]));
   const profile=link("Discord profilini aç ↗","https://discord.com/users/"+m.id);
-  parts.push(group("deskActs",!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id))),profile);
+  parts.push(group("deskActs",!staff&&!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id))),profile);
   el("sheetBody").replaceChildren(...parts);
 }
 async function moveMember(m){
-  const {desk}=await call("desk",{view:"channels"});
-  ask({title:m.name+" taşınsın mı?",fields:[{key:"channel",label:"Hedef ses kanalı",kind:"voice",required:true}],lists:desk.lists,ok:"Taşı"},v=>memberAct("move",v));
+  // Yetkiliye yalnızca kendisinin de girebildiği odalar gelir.
+  const lists=staff?{voice:m.rooms}:(await call("desk",{view:"channels"})).desk.lists;
+  ask({title:m.name+" taşınsın mı?",fields:[{key:"channel",label:"Hedef ses kanalı",kind:"voice",required:true}],lists,ok:"Taşı"},v=>memberAct("move",v));
 }
 
 // Başvuru, talep, çekiliş ve kanal sayfaları aynı istekten beslenir.
@@ -548,8 +558,8 @@ function drawReports({waiting,recent}){
     card.append(group("",...r.by.map(([name,why,at])=>group("caseLine",group("grow",item("strong",why),item("small",name+" · "+when(at)))))));
     if(!r.deleted)card.append(link("Mesajı Discord’da aç ↗",r.url));
     card.append(group("deskActs",
-      r.present&&press("Uyar",()=>ask({title:r.name+" uyarılsın mı?",text:"Sebep üyeye özel mesajla gider. Bildirim kapanır.",fields:[reason],ok:"Uyar"},v=>act("warn",v)),"primary"),
-      r.present&&press("Sustur",()=>ask({title:r.name+" susturulsun mu?",text:"Sebep ve bitiş zamanı üyeye özel mesajla gider. Bildirim kapanır.",fields:[{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:1440,required:true},reason],values:{minutes:60},ok:"Sustur",danger:true},v=>act("timeout",v)),"danger"),
+      can("reports","warn")&&r.present&&press("Uyar",()=>ask({title:r.name+" uyarılsın mı?",text:"Sebep üyeye özel mesajla gider. Bildirim kapanır.",fields:[reason],ok:"Uyar"},v=>act("warn",v)),"primary"),
+      can("reports","timeout")&&r.present&&press("Sustur",()=>ask({title:r.name+" susturulsun mu?",text:"Sebep ve bitiş zamanı üyeye özel mesajla gider. Bildirim kapanır.",fields:[{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:1440,required:true},reason],values:{minutes:60},ok:"Sustur",danger:true},v=>act("timeout",v)),"danger"),
       !r.deleted&&press("Mesajı sil",()=>ask({title:"Mesaj silinsin mi?",text:"Mesaj Discord’dan kalıcı olarak silinir. Bildirim açık kalır.",ok:"Mesajı sil",danger:true},()=>act("delete"))),
       press("Bildirimi kapat",()=>ask({title:"Bildirim kapatılsın mı?",text:r.deleted?"Bildirenlere gereken işlemin yapıldığı yazılır.":"Bildirenlere kural ihlali bulunmadığı yazılır.",ok:"Kapat"},()=>act("close")))));
     return card;
@@ -605,17 +615,23 @@ function drawTalkHead(){
   const person=(title,op,ok)=>()=>ask({title,fields:[{key:"member",label:"Üye",kind:"member",required:true}],ok},v=>act(op,v));
   el("talkTitle").textContent=t.category+" · "+t.name;
   el("talkMeta").textContent=(t.handler?"Yetkili "+t.handler:"Yetkili atanmadı")+" · "+when(t.deadline)+" kapanır"+(t.priority?" · Öncelikli":"");
-  el("talkActions").replaceChildren(
-    press("Kapat",()=>ask({title:"Talep kapatılsın mı?",text:"Özel kanal ve mesajları silinir. Döküm açıksa destek loguna eklenir.",ok:"Talebi kapat",danger:true},()=>act("close")),"danger"),
-    ...(t.handler?[]:[press("Üstlen",direct("claim"))]),
-    press("Yetkiliye ver",()=>ask({title:"Talebi devret",fields:[{key:"member",label:"Yetkili",kind:"choice",options:data.staff}],ok:"Devret"},v=>act("assign",v))),
-    press("Konuyu değiştir",()=>ask({title:"Konuyu değiştir",text:"Kanalın geçmişi yeni konunun yetkililerine açılır.",fields:[{key:"topic",label:"Konu",kind:"choice",options:data.topics}],values:{topic:t.category},ok:"Aktar"},v=>act("transfer",v))),
-    press("+24 saat",direct("extend")),
-    press(t.priority?"Önceliği kaldır":"Öncelik ver",direct("priority")),
-    press("Üyeyi sustur",direct("lock")),press("Yazmayı aç",direct("unlock")),
-    press("Not ekle",()=>ask({title:"Yetkili notu",text:"Üye bu notu görmez.",fields:[{key:"text",label:"Not",kind:"area",low:1,high:300,required:true}],ok:"Kaydet"},async v=>{const note=await act("note",v);await loadTalk();return note;})),
-    press("Üye ekle",person("Talebe üye ekle","add","Ekle")),press("Üye çıkar",person("Talepten üye çıkar","remove","Çıkar")),
-    press("Ses odası aç",direct("voice")),
+  el("talkForm").hidden=!can("tickets","reply");
+  // Yetkinin kullanamadığı düğmeler çizilmez.
+  const buttons=[
+    ["close",()=>press("Kapat",()=>ask({title:"Talep kapatılsın mı?",text:"Özel kanal ve mesajları silinir. Döküm açıksa destek loguna eklenir.",ok:"Talebi kapat",danger:true},()=>act("close")),"danger")],
+    ...(t.handler?[]:[["claim",()=>press("Üstlen",direct("claim"))]]),
+    ["assign",()=>press("Yetkiliye ver",()=>ask({title:"Talebi devret",fields:[{key:"member",label:"Yetkili",kind:"choice",options:data.staff}],ok:"Devret"},v=>act("assign",v)))],
+    ["transfer",()=>press("Konuyu değiştir",()=>ask({title:"Konuyu değiştir",text:"Kanalın geçmişi yeni konunun yetkililerine açılır.",fields:[{key:"topic",label:"Konu",kind:"choice",options:data.topics}],values:{topic:t.category},ok:"Aktar"},v=>act("transfer",v)))],
+    ["extend",()=>press("+24 saat",direct("extend"))],
+    ["priority",()=>press(t.priority?"Önceliği kaldır":"Öncelik ver",direct("priority"))],
+    ["lock",()=>press("Üyeyi sustur",direct("lock"))],
+    ["unlock",()=>press("Yazmayı aç",direct("unlock"))],
+    ["note",()=>press("Not ekle",()=>ask({title:"Yetkili notu",text:"Üye bu notu görmez.",fields:[{key:"text",label:"Not",kind:"area",low:1,high:300,required:true}],ok:"Kaydet"},async v=>{const note=await act("note",v);await loadTalk();return note;}))],
+    ["add",()=>press("Üye ekle",person("Talebe üye ekle","add","Ekle"))],
+    ["remove",()=>press("Üye çıkar",person("Talepten üye çıkar","remove","Çıkar"))],
+    ["voice",()=>press("Ses odası aç",direct("voice"))]
+  ].filter(([op])=>can("tickets",op)).map(([,make])=>make());
+  el("talkActions").replaceChildren(...buttons,
     press("Üye kartı",()=>openMember(t.user)),
     link("Discord’da aç ↗","https://discord.com/channels/"+guildId+"/"+t.id));
   el("talkForm").onsubmit=async e=>{
@@ -778,7 +794,7 @@ el("setupBack").onclick=()=>show("setup");
 
 // Genel arama: sayfalar, ayarlar, hızlı işlemler ve üyeler
 function openFinder(){
-  if(!session)return;
+  if(!session||staff)return;
   el("finderQuery").value="";
   drawFinder([]);
   el("finder").showModal();
