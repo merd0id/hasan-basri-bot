@@ -7,7 +7,7 @@ import discord
 from core.audit import audit_event, profile
 from core.audit_details import clean
 from core.permissions import access, check_target, safe_role
-from core.presentation import action_card, warning_card
+from core.presentation import action_card, timeout_card, warning_card
 from core.screens import personal
 from core.theme import GREEN, RED
 from core.ui import confirm, target_label
@@ -146,6 +146,11 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
             notes.append("Uyarı kaydedildi, özel mesaj iletilemedi.")
         if step := await escalate(interaction.client, guild, target):
             notes.append(step)
+    if action == "timeout":
+        try:
+            await target.send(embed=timeout_card(guild, case, plain_reason, ends))
+        except discord.HTTPException:
+            notes.append("Üye susturuldu, özel mesaj iletilemedi.")
     if marker:
         notes.append(marker.strip(" ·"))
     details = [("Karantina", marker.strip(" ·"))] if marker else []

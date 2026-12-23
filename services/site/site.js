@@ -93,6 +93,14 @@ const guide = [
     []
   ],
   [
+    "uyarılarım",
+    "İlk adımlar",
+    "Aldığın uyarıları gösterir, itiraz etmeni kolaylaştırır.",
+    "",
+    "Listeyi yalnızca sen görürsün. Haksız bulduğun uyarıyı menüden seçersen itiraz talebi açılır. Menü, destek paneli kurulu ve Ceza itirazı konusu açıksa görünür.",
+    []
+  ],
+  [
     "topluluk",
     "Sohbet ve etkinlik",
     "Öneri sun, kanalın yıldızlı mesajlarını gör veya panoyu ayarla.",
@@ -680,8 +688,8 @@ const guide = [
     "sustur",
     "Uyarı ve kısıtlama",
     "Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.",
-    "üye:@Deniz dakika:15 sebep:Sohbette taşkınlık",
-    "Süre dakika cinsindendir. Devam eden işlemleri /cezalar ile kontrol et.",
+    "üye:@Deniz süre:2 saat sebep:Sohbette taşkınlık",
+    "En fazla 1 gün. 30 dakika veya 2 saat gibi yaz, yalnızca sayı dakika sayılır. Üyeye bitiş zamanı özel mesajla gider. Devam eden işlemleri /cezalar ile kontrol et.",
     [
       [
         "👤 üye • Zorunlu",
@@ -689,9 +697,9 @@ const guide = [
         "Üye"
       ],
       [
-        "🔢 dakika • Zorunlu",
-        "1–1440 dakika veya tekrarlı içerik ihlalinde 10080",
-        "Tam sayı • 1–10080"
+        "✏️ süre • Zorunlu",
+        "30 dakika, 2 saat veya 1 gün gibi yaz. Yalnızca sayı dakika sayılır.",
+        "Metin • 1–40 karakter"
       ],
       [
         "✏️ sebep • Zorunlu",
@@ -859,7 +867,7 @@ const guide = [
     "Moderasyon kayıtları",
     "Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.",
     "üye:@Deniz",
-    "Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+    "Kartın altındaki düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     [
       [
         "👤 üye • İsteğe bağlı",
@@ -1860,7 +1868,7 @@ const guide = [
     "Destek talepleri",
     "Bu destek kanalını yönetir. Kapatma kanalı siler.",
     "işlem:kapat",
-    "Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
+    "Üstlen, Öncelik ve 1 gün uzat düğmeleri talebin ilk mesajında da bulunur. Kapatmayı onaylarsan kanal ve mesajları silinir. Destek logu ayarlıysa dökümü yetkili loguna eklenir ve üyeye özel mesajla puan düğmeleri gider. Talep sahibi kapatabilir. Diğer işlemler yetkililere ayrılmıştır.",
     [
       [
         "📋 işlem • Zorunlu",

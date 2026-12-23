@@ -9,8 +9,9 @@ import discord
 
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
+from database import report_store
 from database.store import Denied
-from services import live_status, panel_home, setup_guide
+from services import live_status, panel_home, reports, setup_guide
 from services.member_panel import avatar, name_of
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
 
@@ -91,6 +92,7 @@ def counts(bot, g):
             WHERE t.guild=? AND s.first_reply IS NULL AND t.handler IS NULL"""
         ),
         "draws": one("SELECT count(*) FROM giveaways WHERE guild=? AND result IS NULL"),
+        "reports": report_store.pending(db, g.id)[0],
         "members": getattr(g, "member_count", None),
         "voice": sum(
             not m.bot for c in getattr(g, "voice_channels", []) for m in getattr(c, "members", [])
@@ -290,7 +292,48 @@ def channels(bot, g):
     return {"rows": rows, "talking": talking, "events": events}
 
 
-VIEWS = {"applications": applications, "draws": draws, "tickets": tickets, "channels": channels}
+def report_rows(bot, g):
+    """Aynı mesajın bildirimlerini tek satırda topla. Mesaj metni saklanmaz, Discord’da açılır."""
+    waiting = {}
+    for row in report_store.rows(bot.store.db, g.id, True):
+        entry = waiting.setdefault(
+            row.message,
+            {
+                "id": row.id,
+                "user": str(row.author),
+                "name": name_of(g, row.author),
+                "avatar": avatar(g.get_member(row.author)),
+                "present": bool(g.get_member(row.author)),
+                "room": getattr(g.get_channel_or_thread(row.channel), "name", "Silinmiş kanal"),
+                "url": f"https://discord.com/channels/{g.id}/{row.channel}/{row.message}",
+                "deleted": bool(row.deleted),
+                "created": row.created,
+                "by": [],
+            },
+        )
+        entry["by"].append([name_of(g, row.reporter), row.reason, row.created])
+    recent = [
+        [
+            row.id,
+            str(row.author),
+            name_of(g, row.author),
+            report_store.OUTCOMES[row.state],
+            name_of(g, row.handler),
+            row.reason,
+            row.closed,
+        ]
+        for row in report_store.rows(bot.store.db, g.id, False)
+    ]
+    return {"waiting": list(waiting.values()), "recent": recent}
+
+
+VIEWS = {
+    "applications": applications,
+    "draws": draws,
+    "tickets": tickets,
+    "channels": channels,
+    "reports": report_rows,
+}
 
 
 def desk(bot, g, view):
@@ -493,6 +536,27 @@ async def ticket_act(bot, g, actor, op, data):
     return "Talep güncellendi."
 
 
+async def report_act(bot, g, actor, op, data):
+    """Bildirimi log kartındaki düğmelerle aynı kurallara göre sonuçlandır."""
+    number = parse(g, Field("id", "Bildirim", "int", 1, 2**53, required=True), data.get("id"))
+    i = PanelInteraction(bot, g, actor)
+    if op in ("warn", "timeout"):
+        reason = parse(
+            g, Field("reason", "Sebep", "text", 1, 180, required=True), data.get("reason")
+        )
+        minutes = None
+        if op == "timeout":
+            field = Field("minutes", "Süre · dakika", "int", 1, 1440, required=True)
+            minutes = str(parse(g, field, data.get("minutes")))
+        await reports.punish(i, number, op, reason, minutes)
+        return ("Üye uyarıldı" if op == "warn" else "Üye susturuldu") + " ve bildirim kapandı."
+    if op == "delete":
+        return await reports.remove(i, number) + "."
+    if op == "close":
+        return f"Bildirim kapandı · {await reports.finish(i, number)}."
+    raise Denied("Geçersiz işlem.")
+
+
 def message(v):
     """Formdaki mesajı veya kartı gönderilecek hale getir."""
     if not v["card"]:
@@ -608,6 +672,7 @@ ACTS = {
     "draws": draw_act,
     "tickets": ticket_act,
     "channels": channel_act,
+    "reports": report_act,
 }
 
 

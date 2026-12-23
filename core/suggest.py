@@ -6,10 +6,12 @@ from functools import wraps
 from discord import app_commands as ac
 
 from core.permissions import access, policy_allows
-from core.when import fold, label, parse_when
+from core.when import fold, label, minutes_of, parse_when
 from database.store import Denied
 
 QUICK = ("30 dakika", "1 saat", "2 saat", "bugün 21:00", "yarın 09:00", "yarın 20:00", "1 hafta")
+
+LENGTHS = ("5 dakika", "10 dakika", "30 dakika", "1 saat", "3 saat", "6 saat", "12 saat", "1 gün")
 
 
 def suggestions(level="member"):
@@ -69,6 +71,25 @@ def times(i, current):
         except Denied:
             continue
     return matching(rows, current)
+
+
+@suggestions("mod")
+def lengths(i, current):
+    """Susturma süresini bitiş saatiyle göster."""
+    now = time.time()
+
+    def row(text):
+        return f"{text} → {label(now + 60 * minutes_of(text))}", text
+
+    text = current.strip()
+    if text:
+        try:
+            if minutes_of(text) <= 10080:
+                shown = f"{text} dakika" if text.isdecimal() else text
+                return [ac.Choice(name=row(shown)[0][:100], value=text[:100])]
+        except Denied:
+            pass
+    return matching([row(text) for text in LENGTHS], current)
 
 
 @suggestions()

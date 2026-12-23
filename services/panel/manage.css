@@ -35,6 +35,8 @@ button.metric{display:block;text-align:left;color:inherit;width:100%}
 .deskCard .headline{margin:0 0 10px}
 .deskCard p{white-space:pre-wrap;overflow-wrap:anywhere;margin:0 0 12px}
 #roster article,#applications>article,#tickets>article,#draws>article,#channels>article,#setupGroup article{margin:0 0 18px}
+#reportRows .deskCard>a{color:inherit;font-size:14px}
+#reportRows .deskActs{margin-top:14px}
 .caseLine,.channelLine{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .caseLine:last-child,.channelLine:last-child{border-bottom:0}
 .caseLine p{margin:2px 0;color:inherit}
@@ -122,7 +124,7 @@ button.metric{display:block;text-align:left;color:inherit;width:100%}
  .drawer{height:94dvh;margin:auto 0 0;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
  .channelLine{flex-direction:column;align-items:stretch}
  .channelLine .deskActs button{flex:1}
- #applications .deskActs button,#draws .deskActs button{flex:1 1 40%}
+ #applications .deskActs button,#draws .deskActs button,#reports .deskActs button{flex:1 1 40%}
  .memberRow{padding-inline:4px;flex-wrap:wrap}
  .memberRow .grow{flex-basis:60%}
  .topActs button{flex:1}

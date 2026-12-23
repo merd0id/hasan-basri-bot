@@ -49,6 +49,7 @@ async def check(source):
                     "votes",
                     "panel_history",
                     "panel_designs",
+                    "reports",
                     "stat_text",
                     "stat_voice",
                     "stat_pair",

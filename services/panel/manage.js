@@ -1,6 +1,6 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["watch","previews","designer","changelog","roster","applications","tickets","draws","channels","setup","stats","look"];
+const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look"];
 const rosterFilters=[["all","Tümü"],["online","🟢 Aktif"],["offline","⚫ Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
@@ -221,7 +221,7 @@ function paintLive(next){
     node.hidden=!n;
   }
   for(const fold of document.querySelectorAll("#tabs details")){
-    const sum=[...fold.querySelectorAll("[data-count=pending],[data-count=tickets]")].reduce((n,node)=>n+(next[node.dataset.count]||0),0),badge=fold.querySelector("[data-sum]");
+    const sum=[...fold.querySelectorAll("[data-count=pending],[data-count=tickets],[data-count=reports]")].reduce((n,node)=>n+(next[node.dataset.count]||0),0),badge=fold.querySelector("[data-sum]");
     badge.textContent=sum>99?"99+":String(sum);
     badge.hidden=!sum;
   }
@@ -229,7 +229,7 @@ function paintLive(next){
   paintGuide(next.setup);
   paintNow(next.attention);
   paintNotices(next.notices);
-  const waiting=next.pending+next.waiting;
+  const waiting=next.pending+next.waiting+next.reports;
   document.title=(waiting?"("+waiting+") ":"")+"Hasan Basri · Yönetim";
   el("emergencyNote").hidden=!next.emergency;
   for(const key of ["members","pending","tickets","draws"]){
@@ -237,7 +237,7 @@ function paintLive(next){
     if(node&&next[key]!=null)node.textContent=number.format(next[key]);
   }
   if(!before)return;
-  const changed={applications:"pending",tickets:"tickets",draws:"draws"};
+  const changed={applications:"pending",tickets:"tickets",reports:"reports",draws:"draws"};
   for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&next[key]!==before[key])guard(loadDesk(page,true));
 }
 // Kurulum listesi. Bütün adımlar bitince veya kurucu gizleyince görünmez.
@@ -505,7 +505,7 @@ async function moveMember(m){
 async function loadDesk(view,quiet=false){
   const {desk}=await call("desk",{view,quiet});
   deskCache=desk;
-  ({applications:drawApplications,tickets:drawTickets,draws:drawDraws,channels:drawChannels})[view](desk.data);
+  ({applications:drawApplications,tickets:drawTickets,reports:drawReports,draws:drawDraws,channels:drawChannels})[view](desk.data);
 }
 async function deskAct(view,op,data={}){
   const {note}=await call("deskAct",{view,op,...data});
@@ -536,6 +536,27 @@ function drawApplications({waiting,recent}){
   if(!waiting.length)el("appWaiting").replaceChildren(empty("Bekleyen başvuru yok."));
   el("appRecent").replaceChildren(...recent.map(([id,uid,name,state,who,reason,at])=>group("caseLine",group("grow",memberLink(uid,name),item("small","#"+id+" · "+who+" · "+when(at)+(reason?" · "+reason:""))),tag(state,state==="Onaylandı"?"good":state==="Reddedildi"?"bad":""))));
   if(!recent.length)el("appRecent").replaceChildren(empty("Henüz karar yok."));
+}
+
+function drawReports({waiting,recent}){
+  el("reportRows").replaceChildren(...waiting.map(r=>{
+    const act=(op,extra={})=>deskAct("reports",op,{id:r.id,...extra});
+    const reason={key:"reason",label:"Sebep",kind:"area",low:1,high:180,required:true};
+    const card=item("article","","deskCard"),user=press("",()=>openMember(r.user),"memberRow");
+    user.append(photo(r.avatar,r.name),group("grow",item("strong",r.name),item("small","#"+r.room+" · "+ago(r.created))));
+    card.append(user,group("pills",r.by.length>1&&tag(r.by.length+" kişi bildirdi","warn"),r.deleted&&tag("Mesaj silindi"),!r.present&&tag("Sunucudan ayrıldı")));
+    card.append(group("",...r.by.map(([name,why,at])=>group("caseLine",group("grow",item("strong",why),item("small",name+" · "+when(at)))))));
+    if(!r.deleted)card.append(link("Mesajı Discord’da aç ↗",r.url));
+    card.append(group("deskActs",
+      r.present&&press("Uyar",()=>ask({title:r.name+" uyarılsın mı?",text:"Sebep üyeye özel mesajla gider. Bildirim kapanır.",fields:[reason],ok:"Uyar"},v=>act("warn",v)),"primary"),
+      r.present&&press("Sustur",()=>ask({title:r.name+" susturulsun mu?",text:"Sebep ve bitiş zamanı üyeye özel mesajla gider. Bildirim kapanır.",fields:[{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:1440,required:true},reason],values:{minutes:60},ok:"Sustur",danger:true},v=>act("timeout",v)),"danger"),
+      !r.deleted&&press("Mesajı sil",()=>ask({title:"Mesaj silinsin mi?",text:"Mesaj Discord’dan kalıcı olarak silinir. Bildirim açık kalır.",ok:"Mesajı sil",danger:true},()=>act("delete"))),
+      press("Bildirimi kapat",()=>ask({title:"Bildirim kapatılsın mı?",text:r.deleted?"Bildirenlere gereken işlemin yapıldığı yazılır.":"Bildirenlere kural ihlali bulunmadığı yazılır.",ok:"Kapat"},()=>act("close")))));
+    return card;
+  }));
+  if(!waiting.length)el("reportRows").replaceChildren(empty("Bekleyen bildirim yok."));
+  el("reportPast").replaceChildren(...recent.map(([id,uid,name,state,who,why,at])=>group("caseLine",group("grow",memberLink(uid,name),item("small","#"+id+" · "+who+" · "+when(at)+" · "+why)),tag(state,state==="İşlem yapıldı"?"good":""))));
+  if(!recent.length)el("reportPast").replaceChildren(empty("Henüz sonuçlanan bildirim yok."));
 }
 
 function drawTickets({open,closed}){
