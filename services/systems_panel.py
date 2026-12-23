@@ -4,7 +4,7 @@ import json
 
 from core.audit import destination
 from database.store import Denied
-from services import feeds, shop, warnings
+from services import banter, feeds, shop, warnings
 from services import tournament as cups
 
 
@@ -75,6 +75,7 @@ def overview(bot, g):
         "transcript": store.get(gid, "ticket_transcript") != "0",
         "transcriptReady": bool(bot.intents.message_content and destination(bot, g, "support")[0]),
         "channels": rooms(g),
+        "banter": banter.overview(bot, g, rooms(g)),
         "roles": sellable(bot, g),
         "mentions": [[str(r.id), r.name] for r in reversed(g.roles) if r.mentionable],
     }
@@ -196,6 +197,8 @@ async def update(bot, g, data):
         channel, stars = channel_of(g, data), number(data, "stars", 1, 50)
         store.put(gid, "starboard", json.dumps([channel.id, stars]))
         return f"Yıldız panosu • #{channel.name} • {stars} ⭐"
+    if op == "banter":
+        return banter.save(bot, g, data, rooms(g))
     if op == "transcript":
         on = flag(data, "active")
         store.put(gid, "ticket_transcript", None if on else "0")

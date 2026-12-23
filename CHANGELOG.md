@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 12.12.0
+
+Hasan Basri artık kendisine laf atanlara cevap veriyor. **Varsayılan olarak kapalıdır.** Web panelinde **Sunucu sistemleri** → **Hazır cevaplar** kartından kanalları seçip aç.
+
+- **Ne zaman konuşur?** · Etiketlendiğinde veya cevabına yanıt yazıldığında. Yalnızca adı geçtiğinde ara sıra lafa karışır ya da emoji bırakır. Sıklığını **Konuşkanlık** belirler.
+- **Duruma göre cevap** · Sataşma, küfür, övgü, teşekkür, selam, veda, hal hatır, yardım ve soru için ayrı listeler var. Komut arızası yazanı `/yardım` komutuna yönlendirir.
+- **Uzatmaz** · 10 dakikada üçüncü sataşmada konuyu kapatır, sonraki 10 dakika o üyenin sataşmalarına cevap vermez. Ceza vermez, kimseyi etiketlemez.
+- **Karışmadığı yerler** · Destek, kayıt, log ve not kanalları ile acil durum. Vefat veya kendine zarar verme gibi konularda sessiz kalır.
+- **Kendi cevapların** · Her listeyi panelden değiştirebilirsin. `{isim}` yerine üyenin adı yazılır.
+
 ## 12.11.0
 
 VPS izleyicisi artık ağı da takip ediyor. **Yeni ölçümler için VPS’te `install-monitor.sh` dosyasını bir kez yeniden çalıştır.**
