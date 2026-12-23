@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.22.0
+
+- **Nasıl yapılır soruları** · “Hasan Basri birine ban nasıl atarım” gibi sorulara bot ilgili komutu ve ne yazılacağını söyler. Ceza, kayıt, oda, rol, coin, çekiliş ve destek dahil 30’dan fazla konuyu tanır, diğer komutları adından bulur.
+- **Yetkiye göre cevap** · Komutu kullanamayan üyeye kimin kullanabildiğini yazar, bildirim veya destek yolunu gösterir.
+
 ## 12.21.0
 
 - **Canlı geri sayım** · `/günlük` ve `/çalış` sayacı kart açıkken 14 dakikaya kadar saniye saniye ilerler. Önceden kart bir dakikada kapanıyordu. Kısa bağlantı hataları sayacı durdurmaz.

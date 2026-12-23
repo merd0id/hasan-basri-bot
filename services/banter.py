@@ -14,6 +14,7 @@ import discord
 
 from core.audit import ROUTES
 from database.store import Denied
+from services import howto
 from services.stats import CUSTOM, LINK, MENTION
 
 log = logging.getLogger(__name__)
@@ -296,6 +297,8 @@ CALL = re.compile(
     r"^(?:(?:lan|ulan|la|ya|hey|selam|sa|slm|merhaba|abi|kanka)\W+)*hasan[\s_-]*basri(?![\w'])(?!\s*coin)"
     r"|\bhasan[\s_-]*basri(?:\s+(?:abi|abim|bey|reis|kanka|lan|ya))?\W*$"
 )
+# "Hasan Basri coin nasıl kazanılır" sorusunda ad coin sözüne bitişiktir, NAME onu saymaz.
+COIN = re.compile(r"\bhasan[\s_-]*basri\s*coin")
 
 
 # Boşlukla yazılmış kök listesini tek düzenli ifadeye derler. Uzun listeler okunur kalır ve kısa
@@ -433,6 +436,7 @@ def clean(text):
 # Desenleri önem sırasıyla dener ve ilk eşleşen türü döndürür. Ölüm veya intihar gibi ağır
 # konularda bot bilerek susar.
 # Çağıran: Banter.choose.
+# Kullandığı: services.howto.find.
 def classify(text):
     """Sadeleştirilmiş metnin türünü bul. Şaka kaldırmayan konularda None döner."""
     text = NAME.sub(" ", text).strip()
@@ -440,6 +444,9 @@ def classify(text):
         return None
     if not re.search(r"\w|\?", text):
         return "seslenme"
+    # Komut tarifi "ban", "sustur" gibi sözcükler taşır, bu yüzden sataşma kalıplarından önce bakılır.
+    if not CURSE.search(text) and not SWEAR.search(text) and howto.find(text):
+        return "nasıl"
     for pattern, kind in (
         (CURSE, "küfür"),
         (SWEAR, "küfür"),
@@ -646,12 +653,21 @@ class Banter:
         text = clean(message.content)
         follows = self.follows(message)
         direct = self.addressed(message)
-        if not direct and follows and not NAME.search(text):
+        if not direct and classify(text) == "nasıl":
+            # Tarif sorusunda başka üye etiketlenebilir: "Hasan Basri @Deniz'e ban nasıl atarım".
+            direct = bool(
+                CALL.search(text)
+                or COIN.search(text)
+                or (NAME.search(text) and not message.raw_mentions)
+            )
+        if direct:
+            pass
+        elif follows and not NAME.search(text):
             # Bota söylendiği belli değil. Yalnızca konuşmanın devamına benzeyen söze karşılık ver.
             if classify(text) in (None, "diğer", "soru", "evet hayır", "seslenme", "yardım"):
                 return None
             direct = True
-        elif not direct:
+        else:
             # Başka bir üye etiketlenmişse söz büyük olasılıkla ona söyleniyor.
             if message.raw_mentions or not NAME.search(text):
                 return None
@@ -697,7 +713,7 @@ class Banter:
 
     # Kanal ve ayar uygunsa choose sonucuna göre yanıt veya tepki gönderir. Olay bileşeni bunu
     # içerik filtrelerinden sonra çağırır; Discord hatası sohbeti etkilemez.
-    # Kullandığı: settings, reserved, Banter.choose, Banter.pick.
+    # Kullandığı: settings, reserved, Banter.choose, Banter.pick, services.howto.find ve 1 yer daha.
     async def handle(self, message):
         """Filtrelerden geçmiş üye mesajına gerekiyorsa cevap ver."""
         store, guild = self.bot.store, message.guild
@@ -717,8 +733,15 @@ class Banter:
             if kind == "emoji":
                 return await message.add_reaction(self.rng.choice(REACTIONS))
             # Mesaj bu arada silindiyse Discord yanıtı reddeder ve bot sessiz kalır.
+            name = message.author.display_name
+            if kind == "nasıl":
+                found = howto.find(NAME.sub(" ", clean(message.content)))
+                line = howto.answer(self.bot, message, found)
+                text = line.replace("{isim}", discord.utils.escape_markdown(name))
+            else:
+                text = self.pick(guild.id, cfg, kind, name)
             answer = await message.reply(
-                self.pick(guild.id, cfg, kind, message.author.display_name),
+                text,
                 mention_author=False,
                 allowed_mentions=discord.AllowedMentions.none(),
             )
