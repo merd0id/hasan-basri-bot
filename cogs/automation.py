@@ -18,6 +18,7 @@ from discord.ext import commands, tasks
 from cogs.community import Community
 from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
+from core import suggest
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
@@ -507,6 +508,8 @@ class Automation(commands.Cog):
             "Kart ayarları",
             f"{tema} • /kullanıcıbilgi ile profilini, /seviye ile seviye kartını gör.",
         )
+
+    card.autocomplete("unvan")(suggest.honors)
 
     @ac.command(
         name="seviyeödül",

@@ -8,6 +8,7 @@ from core.audit import audit_event, profile
 from core.audit_details import clean
 from core.permissions import access, check_target, safe_role
 from core.presentation import action_card, warning_card
+from core.screens import personal
 from core.theme import GREEN, RED
 from core.ui import confirm, target_label
 from database.store import Denied
@@ -196,7 +197,8 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
             else []
         ),
     )
-    await interaction.followup.send(
+    await personal(
+        interaction,
         embed=action_card(
             target,
             interaction.user.id,
@@ -206,5 +208,6 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
             ends=ends,
             notes=notes,
         ),
-        ephemeral=True,
+        mode="followup",
+        seconds=0,
     )

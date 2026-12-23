@@ -30,8 +30,10 @@ Bilgisayarda üyeye veya mesaja sağ tıkla, telefonda basılı tut ve **Uygulam
 | **Sicili aç** | Üye | Moderatör veya kurucu | Son sekiz işlemi gösterir. Sunucudan ayrılmış kişilerde de çalışır. |
 | **Uyar** | Üye | Moderatör veya kurucu | Sebep sorar ve `/uyar` ile aynı kaydı açar. |
 | **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. |
+| **Yıldız ver / geri al** | Mesaj | Herkes | Başkasının mesajına yıldız verir, yeniden seçince geri alır. |
+| **Etkinlik yanıtları** | Etkinlik duyurusu | Moderatör veya kurucu | Yanıt sayısını ve ilk 80 kişiyi gösterir. |
 
-Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil` veya `/kullanıcıbilgi` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
+Discord menüleri herkese gösterir, yetki tıklandığında denetlenir. `/komutayar` ile `/uyar`, `/sicil`, `/kullanıcıbilgi` veya `/topluluk` için koyduğun sınırlar karşılık gelen menüde de geçerlidir. Menüleri belirli rollerden gizlemek için **Sunucu Ayarları → Entegrasyonlar** bölümünü kullan.
 
 **Yetkiliye bildir** için `/ayarlar` içinde özel bir moderasyon log kanalı seç. Bildirenin adı kartta görünür. Log erişimi olanlar kaynak kanalı göremeseler de metni okuyabilir. Yaş sınırlı kanalların metni, **NSFW içerik göster** kapalıysa karta eklenmez. Aynı mesaj bir kez, saatte en fazla 5 mesaj bildirilebilir.
 

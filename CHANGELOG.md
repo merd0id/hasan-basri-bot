@@ -2,7 +2,7 @@
 
 ## 12.10.0
 
-Kayıt akışı kolaylaştı, `/yardım` yapmak istediğin işi soruyor, panel oturumu habersiz kapanmaz, hata mesajları sadeleşti.
+Kayıt akışı kolaylaştı, `/yardım` yapmak istediğin işi soruyor, panel oturumu habersiz kapanmaz, hata mesajları sadeleşti, komutlarda elle numara yazma azaldı.
 
 - **Form silinmez** · Yaş veya doğum tarihi hatalıysa **Düzelt** düğmesi formu yazdıklarınla açar. Göndermeden önce özet ekranındaki **Bilgileri düzelt** ile yanıtlarını değiştirebilirsin. Seçtiğin renk korunur.
 - **Başvuru durumu** · Bekleyen üye sırasını, başvurusunun incelenip incelenmediğini ve olağan yanıt süresini görür. Süre, son 30 günde karara bağlanan en fazla 20 başvurunun ortancasıdır. Üçten az karar varsa yazılmaz.
@@ -10,6 +10,10 @@ Kayıt akışı kolaylaştı, `/yardım` yapmak istediğin işi soruyor, panel o
 - **İlk adımlar** · Onaylı üye `/kayıt` yazınca **Renk seç**, **Oyun rolü al** ve **Ekip bul** düğmelerini görür. Onay mesajı bu ekrana yönlendirir.
 - **Yeni `/yardım` girişi** · İlk ekran **Ne yapmak istiyorsun?** diye sorar. Ekip bulma, özel oda, profil, coin, seviye ve destek işlemleri menüden seçilir, çoğu düğmeyle başlar. Yalnızca o anda kullanabildiğin işler görünür. Komut listesi **Tüm komutlar** düğmesinde, arama ise iki ekranda da var.
 - **Kurulum listesi** · Kurucu, web panelinin genel bakışında roller, kayıt, log, karşılama ve destek adımlarını yüzdesiyle görür. **Ayarla** ilgili sayfayı açar. Liste kurulum bitince kaybolur, istersen gizleyebilirsin. Aynı liste `/yardım` → **Sunucuyu kur ve yönet** altında da var.
+- **`/hatırlat` zamanı** · `dakika` alanının yerini `zaman` aldı. `30 dakika`, `2 saat`, `yarın 20:00`, `cuma 19:30` veya `25.12 18:00` yaz. Yazarken karşılığındaki tarih görünür. Yalnızca sayı yazarsan dakika sayılır.
+- **Sağ tıkla yıldız ve katılım** · Mesaj menüsüne **Yıldız ver / geri al** ve **Etkinlik yanıtları** eklendi. `/topluluk` artık mesaj kimliği istemez. `yıldız`, `kaldır` ve `katılım` işlemleri kaldırıldı.
+- **Daha çok öneri** · Hatırlatıcı, çekiliş, uyarı, yasak, destek konusu ve kart unvanı alanlarında liste çıkar. Listeler yetkine göre gelir.
+- **Tek onay kartı** · Onayladığın işlemin sonucu yeni mesaj açmaz, onay kartında görünür.
 - **Panel oturum uyarısı** · Son iki dakikada geri sayım açılır. **Devam et** oturumu 15 dakika uzatır, yazdıkların silinmez. 8 saat sınırı yaklaşınca panel bunu söyler, bu sınır uzatılamaz.
 - **Anlaşılır hatalar** · Discord hata kodları yerine sorun ve çözüm yazar. Botun izni eksikse kurucu **Yetki denetimi** düğmesini görür. Tanınmayan hatalarda destek için kod kalır.
 

@@ -1,0 +1,111 @@
+"""Üyenin yazdığı süreyi veya tarihi Türkiye saatine göre çöz."""
+
+import re
+import unicodedata
+from datetime import datetime, timedelta, timezone
+
+from database.store import Denied
+
+TR = timezone(timedelta(hours=3))
+LONGEST = 30 * 86400
+DAYS = ("pazartesi", "sali", "carsamba", "persembe", "cuma", "cumartesi", "pazar")
+DAY_NAMES = ("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+UNITS = {
+    "dk": 60,
+    "dakika": 60,
+    "sa": 3600,
+    "saat": 3600,
+    "gun": 86400,
+    "hafta": 7 * 86400,
+}
+AMOUNT = re.compile(r"(\d{1,5}(?:[.,]\d)?) ?(dakika|dk|saat|sa|gun|hafta)\b")
+CLOCK = r"(?:saat )?(\d{1,2})(?:[:.](\d{2}))?"
+EXAMPLES = "Örnek • 30 dakika, 2 saat, yarın 20:00, cuma 19:30 veya 25.12 18:00"
+
+
+def fold(text):
+    """Büyük harfleri ve Türkçe harf farklarını yok say."""
+    text = unicodedata.normalize("NFKD", text.replace("ı", "i").replace("İ", "i").casefold())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return " ".join(text.split())
+
+
+def span(text):
+    """“1 saat 30 dakika” gibi bir süreyi saniyeye çevir. Süre değilse None döndür."""
+    text = re.sub(r"\byarim\b", "0,5", text)
+    text = re.sub(r"\bbir\b", "1", text)
+    text = re.sub(r"\b(\d+) bucuk\b", r"\1,5", text).removesuffix(" sonra")
+    if re.fullmatch(r"\d{1,5}", text):
+        return 60 * int(text)
+    if not AMOUNT.search(text) or AMOUNT.sub("", text).strip():
+        return None
+    return int(
+        sum(float(n.replace(",", ".")) * UNITS[unit] for n, unit in AMOUNT.findall(text)),
+    )
+
+
+def moment(text, now):
+    """Gün veya saat belirten metni tarihe çevir. Tanınmıyorsa None döndür."""
+    # “20:00’de” gibi ekleri at.
+    text = re.sub(r"(?<=\d)['’](?:de|da|te|ta)\b", "", text)
+    if found := re.fullmatch(r"(?:saat )?(\d{1,2})[:.](\d{2})", text):
+        due = now.replace(hour=int(found[1]), minute=int(found[2]))
+        return due if due > now else due + timedelta(days=1)
+    if found := re.fullmatch(
+        rf"(\d{{1,2}})\.(\d{{1,2}})(?:\.(\d{{4}}))? {CLOCK}",
+        text,
+    ):
+        day, month, year, hour, minute = found.groups()
+        due = datetime(
+            int(year or now.year), int(month), int(day), int(hour), int(minute or 0), tzinfo=TR
+        )
+        # Yıl yazılmadıysa geçmiş gün gelecek yıla aittir.
+        return due if year or due > now else due.replace(year=due.year + 1)
+    names = "|".join(("bugun", "yarin", *DAYS))
+    if not (found := re.fullmatch(rf"({names})(?: {CLOCK})?", text)):
+        return None
+    word, hour, minute = found.groups()
+    if hour is None:
+        raise Denied(f"Saati de yaz. Örnek • {word_label(word)} 20:00")
+    due = now.replace(hour=int(hour), minute=int(minute or 0))
+    if word == "yarin":
+        return due + timedelta(days=1)
+    if word != "bugun":
+        due += timedelta(days=(DAYS.index(word) - now.weekday()) % 7)
+        if due <= now:
+            due += timedelta(days=7)
+    return due
+
+
+def word_label(word):
+    return {"bugun": "bugün", "yarin": "yarın"}.get(word) or DAY_NAMES[DAYS.index(word)].lower()
+
+
+def parse_when(text, now):
+    """Metnin gösterdiği anı saniye olarak döndür. En erken 1 dakika, en geç 30 gün."""
+    clean = fold(text)
+    seconds = span(clean)
+    if seconds is not None:
+        due = int(now) + seconds
+    else:
+        start = datetime.fromtimestamp(now, TR).replace(second=0, microsecond=0)
+        try:
+            found = moment(clean, start)
+        except ValueError:
+            raise Denied(f"Böyle bir tarih veya saat yok. {EXAMPLES}") from None
+        if not found:
+            raise Denied(f"Zamanı anlayamadım. {EXAMPLES}")
+        due = int(found.timestamp())
+        if due <= now:
+            raise Denied("Bu saat geçti. Gelecekte bir zaman yaz.")
+    if seconds is not None and seconds < 60:
+        raise Denied("En az 1 dakika sonrasını seç.")
+    if due - now > LONGEST:
+        raise Denied("En fazla 30 gün sonrasını seçebilirsin.")
+    return due
+
+
+def label(due):
+    """Seçim listesinde kesin zamanı göster."""
+    day = datetime.fromtimestamp(due, TR)
+    return f"{day:%d.%m} {DAY_NAMES[day.weekday()]} {day:%H:%M}"

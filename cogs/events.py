@@ -22,6 +22,7 @@ from cogs.ticket_views import (
     ticket_access,
     topics,
 )
+from core import suggest
 from core.audit import audit_event, destination, profile
 from core.loops import resilient
 from core.permissions import access
@@ -232,7 +233,7 @@ class Events(commands.Cog):
             await audit_event(
                 self.bot, i.guild, f"Yeniden çekiliş • {kimlik} • {winner}", actor_id=i.user.id
             )
-            return
+            return await reply(i, "Yeni kazanan seçildi", f"{row[1]} • <@{winner}>")
         if işlem == "liste":
             rows = self.db.execute(
                 "SELECT message,prize FROM giveaways WHERE guild=? ORDER BY message DESC LIMIT 10 OFFSET ?",
@@ -317,6 +318,8 @@ class Events(commands.Cog):
                 )
             archive(self.db, g.id, mid, cid, prize, result)
             self.bot.store.put(g.id, f"rules:{mid}", None)
+
+    manage.autocomplete("kimlik")(suggest.draws)
 
     @ac.command(
         name="destekkur",
@@ -408,6 +411,8 @@ class Events(commands.Cog):
             if not previous:
                 raise Denied("Bu konuda son 30 günde kapanmış talebin bulunamadı.")
         await i.response.send_modal(Request(konu, previous[0] if previous else None))
+
+    support.autocomplete("konu")(suggest.support_topics)
 
     @ac.command(name="talep", description="Bu destek kanalını yönetir. Kapatma kanalı siler.")
     @ac.describe(
@@ -749,6 +754,8 @@ class Events(commands.Cog):
             ).rowcount:
                 raise Denied("Son talebin yok veya zaten puanladın.")
         await reply(i, "Değerlendirme", f"{puan}/5 • Teşekkürler.")
+
+    ticket.autocomplete("kategori")(suggest.support_topics)
 
     @ac.command(
         name="destekraporu",

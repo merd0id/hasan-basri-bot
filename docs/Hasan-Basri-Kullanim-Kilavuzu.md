@@ -352,15 +352,17 @@ Zar oyununa giriş 5 Coin, kazanç 10 Coin. Her gün üç farklı görev gelir. 
 /topluluk işlem:öneri metin:Cumartesi oyun gecesi
 ~~~
 
-Oylama yedi gün açık kalır. Yetkili /etkinlik ile duyuru açabilir. Üyeler başlangıca kadar Katılacağım veya Belki seçebilir. /topluluk işlem:katılım mesaj:ID toplam yanıtı ve ilk 80 kişiyi gösterir. Bu liste katılım niyetini yansıtır.
+Oylama yedi gün açık kalır. Yetkili /etkinlik ile duyuru açabilir. Üyeler başlangıca kadar Katılacağım veya Belki seçebilir. Duyuruya sağ tıklayınca Uygulamalar → Etkinlik yanıtları toplam yanıtı ve ilk 80 kişiyi gösterir. Bu liste katılım niyetini yansıtır.
 
 ### Yıldız panosu
 
+Başka bir üyenin mesajına sağ tıkla, telefonda basılı tut. Uygulamalar → Yıldız ver / geri al seç. Yeniden seçince yıldız geri alınır.
+
 ~~~text
-/topluluk işlem:yıldız mesaj:ID
+/topluluk işlem:pano
 ~~~
 
-Aynı kanaldaki başka bir üyenin mesajını yıldızla. Geri almak için kaldır işlemini seç. Pano o kanaldaki ilk on mesajın bağlantısını gösterir. Oylar ve yanıtlar 90 günlük temizliğe dahildir.
+Pano o kanaldaki ilk on mesajın bağlantısını gösterir. Oylar ve yanıtlar 90 günlük temizliğe dahildir.
 
 ## Sorun giderme
 
@@ -462,23 +464,23 @@ Kendi profilini aç. Açıklaman sunucudaki diğer üyelere görünür. Silmek i
 
 #### /topluluk
 
-**Üye · Katılım listesi yetkiliye özel** · Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.
+**Üye** · Öneri sun, kanalın yıldızlı mesajlarını gör veya panoyu ayarla.
 
 `/topluluk işlem:öneri metin:Oyun gecesi yapalım`
 
-Alanlar · `işlem* · metin · mesaj · kanal · eşik`
+Alanlar · `işlem* · metin · kanal · eşik`
 
-Yıldız ve katılım için mesaj kimliğini gir. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.
+Yıldız vermek için mesaja sağ tıkla, telefonda basılı tut, ardından Uygulamalar menüsünü aç. Pano yalnızca bulunduğun kanalı gösterir. Kurucu pano-ayar ile ⭐ alan mesajları bir kanala taşır.
 
 #### /hatırlat
 
 **Üye** · Özel mesajla hatırlatıcı kur, listele veya iptal et.
 
-`/hatırlat işlem:kur dakika:30 mesaj:Etkinlik`
+`/hatırlat işlem:kur zaman:yarın 20:00 mesaj:Etkinlik`
 
-Alanlar · `işlem* · dakika · mesaj · numara`
+Alanlar · `işlem* · zaman · mesaj · numara`
 
-DM açık olmalı. Liste ile numarayı bul, iptal ile sil. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.
+Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.
 
 #### /afk
 
@@ -518,7 +520,7 @@ En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy
 
 Alanlar · `başlık* · dakika* · açıklama · süre · ses · haftalık`
 
-Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları /topluluk işlem:katılım ile gör.
+Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.
 
 #### /turnuva
 

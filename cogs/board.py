@@ -39,6 +39,30 @@ def vote(db, gid, channel, message, user, kind, value):
     )
 
 
+def star(i, message):
+    """Mesaja yıldız ver. Yıldız zaten varsa geri al."""
+    db = public(i).db
+    if message.author.id == i.user.id:
+        raise Denied("Kendi mesajına yıldız veremezsin.")
+    key = (i.guild_id, message.channel.id, message.id, i.user.id, "star")
+    given = db.execute(
+        "SELECT 1 FROM votes WHERE guild=? AND channel=? AND message=? AND user=? AND kind=?", key
+    ).fetchone()
+    counts = vote(db, *key, 0 if given else 1)
+    return not given, counts.get(1, 0)
+
+
+def answers(i, message):
+    """Etkinlik duyurusuna verilen yanıtları yetkiliye getir."""
+    access(i)
+    if message.author.id != i.client.user.id:
+        raise Denied("Bu menüyü botun etkinlik duyurusunda kullan.")
+    return i.client.store.db.execute(
+        "SELECT user,value FROM votes WHERE guild=? AND channel=? AND message=? AND kind='event' ORDER BY value,user",
+        (i.guild_id, message.channel.id, message.id),
+    ).fetchall()
+
+
 class Ballot(View):
     def __init__(self, event=False):
         """Etkinlik ve anket için kalıcı oy seçeneklerini hazırla."""
@@ -88,12 +112,11 @@ class Board(commands.Cog):
 
     @ac.command(
         name="topluluk",
-        description="Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele.",
+        description="Öneri sun, kanalın yıldızlı mesajlarını gör veya panoyu ayarla.",
     )
     @ac.describe(
         işlem="Topluluk işlemi",
         metin="Önerinin içeriği",
-        mesaj="Bu kanaldaki mesaj kimliği",
         kanal="Kurucu: ⭐ alan mesajların taşınacağı pano. Boş bırakırsan kapanır.",
         eşik="Kurucu: panoya girmek için gereken ⭐ sayısı",
     )
@@ -101,13 +124,12 @@ class Board(commands.Cog):
     async def board(
         self,
         i,
-        işlem: Literal["öneri", "yıldız", "kaldır", "pano", "pano-ayar", "katılım"],
+        işlem: Literal["öneri", "pano", "pano-ayar"],
         metin: ac.Range[str, 3, 900] | None = None,
-        mesaj: str | None = None,
         kanal: discord.TextChannel | None = None,
         eşik: ac.Range[int, 1, 50] = 3,
     ):
-        """Öneri sun, bu kanaldaki mesajları yıldızla veya etkinlik katılımını incele."""
+        """Öneri sun, kanalın yıldızlı mesajlarını gör veya panoyu ayarla."""
         db = public(i).db
         if işlem == "pano-ayar":
             return await configure(i, kanal, eşik)
@@ -124,48 +146,16 @@ class Board(commands.Cog):
             return await i.response.send_message(
                 embed=card, view=Ballot(), allowed_mentions=discord.AllowedMentions.none()
             )
-        if işlem == "pano":
-            rows = db.execute(
-                "SELECT message,count(*) FROM votes WHERE guild=? AND channel=? AND kind='star' GROUP BY message ORDER BY count(*) DESC,message DESC LIMIT 10",
-                (i.guild_id, i.channel_id),
-            )
-            return await reply(
-                i,
-                "Yıldız panosu • Son 90 gün",
-                "\n".join(
-                    f"⭐ {n} · [Mesaja git](https://discord.com/channels/{i.guild_id}/{i.channel_id}/{mid})"
-                    for mid, n in rows
-                )
-                or "Bu kanalda yıldız yok.",
-            )
-        if (
-            not mesaj
-            or not mesaj.isascii()
-            or not mesaj.isdigit()
-            or len(mesaj) > 19
-            or not 0 < int(mesaj) < 2**63
-        ):
-            raise Denied("Mesaj kimliğini gir.")
-        if not i.permissions.read_message_history:
-            raise Denied("Mesaj geçmişini okuma izni gerekiyor.")
-        if işlem == "katılım":
-            access(i)
-            rows = list(
-                db.execute(
-                    "SELECT user,value FROM votes WHERE guild=? AND channel=? AND message=? AND kind='event' ORDER BY value,user",
-                    (i.guild_id, i.channel_id, int(mesaj)),
-                )
-            )
-            return await reply(
-                i,
-                f"Yanıtlar • {len(rows)} kişi",
-                "\n".join(f"<@{u}> · {'Katılacak' if v == 1 else 'Belki'}" for u, v in rows[:80])
-                or "Henüz yanıt yok.",
-            )
-        target = await i.channel.fetch_message(int(mesaj))
-        if target.author.id == i.user.id:
-            raise Denied("Kendi mesajına yıldız veremezsin.")
-        counts = vote(
-            db, i.guild_id, i.channel_id, target.id, i.user.id, "star", int(işlem == "yıldız")
+        rows = db.execute(
+            "SELECT message,count(*) FROM votes WHERE guild=? AND channel=? AND kind='star' GROUP BY message ORDER BY count(*) DESC,message DESC LIMIT 10",
+            (i.guild_id, i.channel_id),
         )
-        await reply(i, "Yıldız panosu", f"⭐ {counts.get(1, 0)} · /topluluk işlem:pano")
+        return await reply(
+            i,
+            "Yıldız panosu • Son 90 gün",
+            "\n".join(
+                f"⭐ {n} · [Mesaja git](https://discord.com/channels/{i.guild_id}/{i.channel_id}/{mid})"
+                for mid, n in rows
+            )
+            or "Bu kanalda yıldız yok.",
+        )

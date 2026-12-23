@@ -25,7 +25,7 @@ def test_reminder_restart_and_scope(tmp_path):
             response=Obj(is_done=lambda: False, send_message=AsyncMock()),
         )
         cog = Welcome(bot)
-        await cog.remind.callback(cog, i, "kur", 1, "merhaba")
+        await cog.remind.callback(cog, i, "kur", "1", "merhaba")
         i.user.id = 3
         with pytest.raises(Denied):
             await cog.remind.callback(cog, i, "iptal", numara=1)

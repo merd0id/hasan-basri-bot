@@ -14,6 +14,9 @@ INFO = 120
 MENU = 300
 SETTINGS = 600
 
+# Onaydan sonraki ilk yanıt yeni mesaj açmaz, onay kartının yerine geçer.
+CONFIRMED = "confirmed"
+
 INFO_COMMANDS = {
     "ping",
     "webpanel",
@@ -155,7 +158,17 @@ async def personal(i, *args, seconds=None, mode="send", command_name=None, **kwa
         screen = getattr(view, "_personal_screen", None)
         if screen is None:
             screen = view._personal_screen = Screen(i, view, seconds)
-    if mode == "original":
+    if getattr(i, "extras", {}).pop(CONFIRMED, None) and mode == "followup":
+        card = {"content": args[0] if args else None, "embed": None, "view": None, **kwargs}
+        if "file" in card:
+            card["attachments"] = [card.pop("file")]
+        try:
+            result = await i.edit_original_response(**card)
+            mode = "original"
+        except discord.NotFound:
+            # Üye kartı kapatmış olabilir. Sonuç yine de ulaşmalı.
+            result = await i.followup.send(*args, ephemeral=True, **kwargs)
+    elif mode == "original":
         result = await i.edit_original_response(*args, **kwargs)
     elif mode == "edit":
         result = await i.response.edit_message(*args, **kwargs)

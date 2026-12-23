@@ -4,6 +4,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.board import answers, star
 from cogs.community import public
 from cogs.policy import target
 from core.audit import audit_event, destination
@@ -172,12 +173,35 @@ async def report(i: discord.Interaction, message: discord.Message):
     await i.response.send_modal(ReportForm(message))
 
 
+async def give_star(i: discord.Interaction, message: discord.Message):
+    """Mesaja yıldız ver veya yıldızı geri al."""
+    given, total = star(i, message)
+    await reply(
+        i,
+        "Yıldız verildi" if given else "Yıldız geri alındı",
+        f"⭐ {total} · Kanalın sıralaması için /topluluk işlem:pano",
+    )
+
+
+async def show_answers(i: discord.Interaction, message: discord.Message):
+    """Etkinliğe katılacakları listele."""
+    rows = answers(i, message)
+    lines = [f"<@{uid}> · {'Katılacak' if value == 1 else 'Belki'}" for uid, value in rows[:80]]
+    if len(rows) > 80:
+        lines.append(f"ve {len(rows) - 80} kişi daha")
+    await reply(i, f"Etkinlik yanıtları • {len(rows)} kişi", "\n".join(lines) or "Henüz yanıt yok.")
+
+
 class ContextMenus(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
         self.menus = [
             ac.ContextMenu(name=name, callback=callback)
-            for name, callback in zip(MENUS, (show_profile, show_record, warn, report), strict=True)
+            for name, callback in zip(
+                MENUS,
+                (show_profile, show_record, warn, report, give_star, show_answers),
+                strict=True,
+            )
         ]
 
     async def cog_load(self):

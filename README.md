@@ -206,7 +206,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | `/rol rol:@Mavi` | Onaylı üye | İzin verilen renk rolünü alır veya bırakır. |
 | `/kayıtlar` | Kayıt yetkilisi, moderatör veya kurucu | Bekleyen başvuruları açar. |
 | `/sicil üye:@Deniz` | Moderatör veya kurucu | Son sekiz işlemi gerekçeleriyle gösterir. |
-| Üyeye sağ tık → **Uygulamalar** | Menüye göre değişir | Profili veya sicili açar, uyarı verir. Mesajda **Yetkiliye bildir** çıkar. [Ayrıntılar](docs/kullanim.md#sağ-tık-menüsü) |
+| Üyeye sağ tık → **Uygulamalar** | Menüye göre değişir | Profili veya sicili açar, uyarı verir. Mesajda **Yetkiliye bildir**, **Yıldız ver / geri al** ve **Etkinlik yanıtları** çıkar. [Ayrıntılar](docs/kullanim.md#sağ-tık-menüsü) |
 | `/etkinlik başlık:Oyun gecesi dakika:60` | Moderatör veya kurucu | Bir saat sonra başlayacak etkinliği duyurur. |
 | `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
 
