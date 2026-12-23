@@ -83,7 +83,31 @@ def form(**kw):
         ("ne yapıyon la", "hal hatır"),
         ("iyi geceler", "veda"),
         ("sa", "selam"),
-        ("bugün yağmur yağar mı", "soru"),
+        ("bugün yağmur yağar mı", "evet hayır"),
+        ("kafanı gözünü patlatırım he adam ol", "tehdit"),
+        ("iyi bende", "iyiyim"),
+        ("tamam mı hasan basri", "onay"),
+        ("ne demek ben karışmam", "itiraz"),
+        ("kes lan sesini dümbük", "sus"),
+        ("aferin adam ol", "uslan"),
+        ("tamam uza şimdi", "kov"),
+        ("ne haftası olum hadi git bay bay", "kov"),
+        ("tamam lan", "tamam"),
+        ("noldu lan", "itiraz"),
+        ("sana ne", "itiraz"),
+        ("hadi oradan", "kov"),
+        ("senden adam olmaz", "uslan"),
+        ("he he", "gülme"),
+        ("he", "tamam"),
+        ("git market al", "diğer"),
+        ("hahaha", "gülme"),
+        ("asdfghjk", "gülme"),
+        ("özür dilerim ya", "özür"),
+        ("moralim bozuk", "dert"),
+        ("sen kimsin", "kimlik"),
+        ("saçmalama", "itiraz"),
+        ("dalgada kaldık", "diğer"),
+        ("uzak diyarlar", "diğer"),
         ("<@99>", "seslenme"),
         ("<@99> ???", "soru"),
         ("dedem vefat etti", None),
@@ -188,15 +212,58 @@ def test_waits(setup):
 
 def test_calms_down(setup):
     say = setup.say
-    first = [say("<@99> çöpsün", wait=10).reply for _ in range(4)]
-    assert [r.await_count for r in first] == [1, 1, 1, 0]
+    first = [say("<@99> çöpsün", wait=10).reply for _ in range(b.CALM_AFTER + 1)]
+    assert [r.await_count for r in first] == [1] * b.CALM_AFTER + [0]
     assert first[0].await_args.args != first[1].await_args.args
-    assert first[2].await_args.args[0].startswith("Tamam")
+    assert first[-2].await_args.args[0].startswith("Tamam")
     assert say("<@99> teşekkürler", wait=10).reply.await_count == 1
     assert say("<@99> çöpsün", user=8, wait=10).reply.await_count == 1
     again = say("<@99> çöpsün", wait=b.CALM_SECONDS)
     assert again.reply.await_count == 1
     assert not again.reply.await_args.args[0].startswith("Tamam")
+
+
+def test_apology_ends_silence(setup):
+    for _ in range(b.CALM_AFTER):
+        setup.say("<@99> çöpsün", wait=10)
+    assert setup.say("<@99> çöpsün", wait=10).reply.await_count == 0
+    assert setup.say("<@99> özür dilerim", wait=10).reply.await_count == 1
+    assert setup.say("<@99> çöpsün", wait=10).reply.await_count == 1
+
+
+def test_real_conversation(setup):
+    """Sunucudaki gerçek yazışma. Her söz kendi grubundan cevap almalı."""
+    setup.talk.rng.value = 0.99
+    script = (
+        ("hasan basri nabıyon lan kamil", "hal hatır", False),
+        ("iyi bende", "iyiyim", False),
+        ("kafanı gözünü patlatırım he adam ol", "tehdit", False),
+        ("tamam mı hasan basri", "onay", False),
+        ("ne demek ben karışmam", "itiraz", True),
+        ("kes lan sesini dümbük", "sus", True),
+        ("aferin adam ol", "uslan", True),
+        ("tamam uza şimdi", "kov", True),
+        ("ne haftası olum hadi git bay bay", "kov", True),
+    )
+    for text, kind, answers in script:
+        ref = Obj(message_id=setup.talk.sent[-1][0]) if answers else None
+        m = setup.say(text, wait=3 if answers else 8, reference=ref)
+        assert m.reply.await_count == 1, text
+        lines = [line.replace("{isim}", "De\\*niz") for line in b.REPLIES[kind]]
+        assert m.reply.await_args.args[0] in lines, text
+
+
+def test_follow_up_stays_out_of_other_talk(setup):
+    say = setup.say
+    say("<@99> selam")
+    assert say("akşam maça gidiyoruz", wait=10).reply.await_count == 0
+    assert say("saat kaçta", wait=10).reply.await_count == 0
+    assert say("kes sesini", wait=10, reference=Obj(message_id=5)).reply.await_count == 0
+    assert say("kes sesini", wait=10).reply.await_count == 1
+    assert say("ben geldim", user=8, wait=10).reply.await_count == 0
+    assert say("kes sesini", wait=10).reply.await_count == 0
+    say("<@99> selam")
+    assert say("kes sesini", wait=b.FOLLOW_SECONDS + 1).reply.await_count == 0
 
 
 def test_closed_places(setup):
