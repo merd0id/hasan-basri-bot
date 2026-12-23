@@ -17,6 +17,7 @@ from cogs.rooms import RoomControls, befriend, forget, owned, reconcile, restore
 from cogs.safety import extra_filter
 from core import log_cache
 from core.audit import audit_event, profile
+from core.permissions import staff_level
 from core.theme import ACCENT, ORANGE, PURPLE, RED
 from core.ui import reply
 from database.store import Denied
@@ -238,12 +239,7 @@ class Guard(commands.Cog):
                 if not history or history[-1][0] < self.last_cleanup - 8:
                     del self.messages[key]
         store = self.bot.store
-        roles = store.roles(guild.id)
-        if (
-            store.get(guild.id, "protect") == "1"
-            and message.author.id != guild.owner_id
-            and not (roles and message.author.get_role(roles[0]))
-        ):
+        if store.get(guild.id, "protect") == "1" and not staff_level(store, guild, message.author):
             problem = violation(
                 self.messages[guild.id, message.author.id],
                 time.monotonic(),

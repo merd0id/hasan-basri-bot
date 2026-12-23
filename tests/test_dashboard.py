@@ -129,7 +129,8 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             assert (await finish(state, cookie)).status == 401
             store.setup(7, 15, 16)
             store.put(7, "reader", 1)
-            guild.get_member = lambda uid: Obj(get_role=lambda rid: rid == 15)
+            guild.get_member = lambda uid: Obj(id=uid, get_role=lambda rid: rid == 15)
+            guild.get_role = lambda rid: Obj(id=rid)
             who.return_value = 9
             res = await call(panel.issue(guild, 9))
             data = await res.json()
@@ -182,8 +183,13 @@ def test_public_owner_login(monkeypatch, suffix):
     async def run():
         guild = Obj(id=7, owner_id=6, unavailable=False)
         bot = Obj(
-            allowed={7}, is_ready=lambda: True, get_guild=lambda gid: guild, application_id=123
+            allowed={7},
+            is_ready=lambda: True,
+            get_guild=lambda gid: guild,
+            application_id=123,
+            store=Obj(get=lambda *_: None, roles=lambda _: None),
         )
+        guild.get_member = lambda uid: None
         panel = Dashboard(bot)
         panel.secret = "test"
         monkeypatch.setattr(panel, "state", lambda g, readonly: {"ok": True})

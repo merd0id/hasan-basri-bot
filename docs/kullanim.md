@@ -4,7 +4,7 @@
 
 ## Kullanım
 
-- /uyar, /sustur (en fazla 1 gün, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 1 hafta), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Sunucu sahibi /yasakkaldır ile yasağı kaldırabilir.
+- /uyar, /sustur (moderatör için en fazla 1 gün, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 1 hafta, yönetici ve kurucu için 1 hafta), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Kurucu veya yönetici /yasakkaldır ile yasağı kaldırabilir. Panelden yönetici rolü seçilen sunucuda /at ve /yasakla moderatöre kapanır.
 - /sicil son 8 işlemi gösterir. Üye seçerek veya ayrılan kişinin kimliğini üye_kimliği alanına yazarak filtrele. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
 - Atma, yasaklama ve susturma toplamı moderatör başına 10 dakikada 3, 24 saatte 6. Sunucu genelinde 10 dakikada 5, 24 saatte 10. Kurucu limitlerden muaftır ancak işlemleri toplamda sayılır. Başarısız girişimler de sayılır. Moderatör başına tüm kayıtlı işlemler için dakikada 5 sınırı vardır.
 - bot.sqlite3 yerel ayarları, kullanıcı kimliklerini ve işlem gerekçelerini tutar. Otomatik silme yoktur. Hassas bilgi yazma. Bekliyor veya belirsiz durumunda Discord denetim kaydını kontrol et.
@@ -13,7 +13,7 @@
 
 - Herkes /yardım, /ping, /botbilgi, /sunucubilgi, /kullanıcıbilgi ve /istatistik kullanabilir. Yardım listesinde görünen yönetim komutları çalıştırılırken yetki denetlenir.
 - Moderatörler /sicil, /notekle, /cezalar, /susturmakaldır ve /etkinlik kullanabilir. /etkinlik kanala başlangıç zamanı içeren duyuru yollar. /cezalar sadece botun bildiği son 20 aktif kaydı gösterir. Discord üzerinden elle kaldırılan cezalar ve eski sürümün süresiz kaydettiği kısıtlamalar farklı görünebilir.
-- Kurucu /uyarısil ile uyarıyı geçmişte iptal edilmiş olarak işaretler. /ayarlar ile özel kayıt kanalını ve oda girişini seçer. Kayıt kanalını yalnızca yetkililerin ve botun görebileceği şekilde düzenle. Bot herkese açık kanala kayıt göndermez.
+- Kurucu veya yönetici /uyarısil ile uyarıyı geçmişte iptal edilmiş olarak işaretler. Yetkililerin uyarılarını yalnızca kurucu siler. Kurucu /ayarlar ile özel kayıt kanalını ve oda girişini seçer. Kayıt kanalını yalnızca yetkililerin ve botun görebileceği şekilde düzenle. Bot herkese açık kanala kayıt göndermez.
 - /kilitle ve /kilitaç sadece @everyone mesaj iznini değiştirir. Ayrı izin verilen roller yazmaya devam edebilir. /yavaşmod için Kanalları Yönet gerekir. /temizle için Mesaj Geçmişini Oku ve Mesajları Yönet gerekir. Silme kalıcıdır, sabitlenmiş mesajlar atlanır. `/temizle` ile önizleme menüsünü aç. Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1/3/6/12 ay veya tüm geçmiş seçeneklerinden birini seç. İki onay gerekir. Devam eden işlemi aynı komutla görüntüleyip durdurabilirsin.
 - /acildurum etkin:True botun moderatör işlemlerini ve yeni özel oda açılmasını durdurur. Kurucu işlemleri ve Discord üzerinden yapılan işlemler devam eder. Kapatmak için aynı komutta False seç.
 - /oyuncuara ekip ilanı açar. İlan 30 dakika açık kalır, lider uzatabilir. Düğmeler bot yeniden başlasa da çalışır. /oylama için Anket Oluştur gerekir. /afk durumu /kullanıcıbilgi üzerinden görünür. /doğumgünü gün ve ayı saklar. İki değer de 0 olursa kaydı siler.

@@ -25,7 +25,7 @@ from cogs.ticket_views import (
 from core import suggest
 from core.audit import audit_event, destination, profile
 from core.loops import resilient
-from core.permissions import access
+from core.permissions import access, staff_level
 from core.theme import GOLD, GREEN
 from core.ui import confirm, reply
 from database.modules import draw, enter
@@ -579,9 +579,8 @@ class Events(commands.Cog):
                     ).rowcount:
                         raise Denied("Talep zaten üstlenilmiş.")
                 elif işlem == "devret":
-                    roles = self.bot.store.roles(i.guild_id)
-                    if not üye or not roles or not üye.get_role(roles[0]):
-                        raise Denied("Bir moderatör seç.")
+                    if not üye or not staff_level(self.bot.store, i.guild, üye):
+                        raise Denied("Bir moderatör veya yönetici seç.")
                     self.db.execute("UPDATE tickets SET handler=? WHERE channel=?", (üye.id, cid))
                 elif işlem == "uzat":
                     self.db.execute(
@@ -836,12 +835,9 @@ class Events(commands.Cog):
         ).fetchone()
         if not row or row[1] == message.author.id:
             return
-        roles = self.bot.store.roles(gid)
         staff = staff_role(message.guild, self.bot.store, row[0])
-        if (
-            message.author.id == message.guild.owner_id
-            or (roles and message.author.get_role(roles[0]))
-            or (staff and message.author.get_role(staff.id))
+        if staff_level(self.bot.store, message.guild, message.author) or (
+            staff and message.author.get_role(staff.id)
         ):
             with self.db:
                 self.db.execute(

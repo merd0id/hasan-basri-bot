@@ -6,6 +6,10 @@ const remote=location.pathname==="/panel";
 let session = "";
 let activity=[];
 let busy = false;
+// Yönetici veya moderatör oturumunun yetkileri. Kurucuda boştur.
+let staff=null;
+const can=(area,op)=>!staff||staff.can[area].includes(op);
+const navButtons=()=>[...document.querySelectorAll(staff?"#staffNav button":"#tabs button[data-page]")];
 let timeout;
 const number = new Intl.NumberFormat("tr-TR");
 // Metni HTML olarak yorumlamadan yeni DOM düğümüne yaz.
@@ -273,6 +277,8 @@ function paint(s) {
   el("version").textContent = "v" + s.version;
   el("guild").textContent = el("serverName").textContent = s.name;
   el("initial").textContent=Array.from(s.name)[0]||"H";
+  staff=s.level?s:null;
+  if(staff){paintStaff(s);return;}
   el("navToggle").hidden=el("toModules").hidden=!!s.readonly;
   if(s.ui&&!uiWait)ui=s.ui;
   drawTiles(s);
@@ -546,6 +552,10 @@ const pageHints={
   autoMod:"Discord filtrelerini yönet",
   features:"Sunucunda kullanacağın özellikleri seç ve ayarla",
   overview:"Etkinlik, yoğun saatler ve sıralama",
+  access:"Yönetici ve moderatörlerin panel girişini yönet",
+  staffHome:"İlgilenmen gereken işler ve son durum",
+  staffLog:"Yapılan üye işlemleri ve sebepleri",
+  banned:"Yasaklı hesapları incele, gerekirse yasağı kaldır",
   stats:"Ses, mesaj, kanal ve üye liderleri",
   community:"Üye arama ve Basri Coin hareketleri",
   ops:"Casino, destek, moderasyon ve sunucu tercihleri",
@@ -562,7 +572,7 @@ function pageHeader(){
   const inside=!el("plugin").hidden, m=inside&&mods.find(x=>x.key===plugin);
   for(const id of ["pluginBack","headIcon","headSwitch"])el(id).hidden=!m;
   drawPins();
-  const current=document.querySelector('#tabs button[data-page][aria-pressed="true"]'),fold=current?.closest("details");
+  const current=navButtons().find(b=>b.getAttribute("aria-pressed")==="true"),fold=current?.closest("details");
   if(fold)fold.open=true;
   if(m){
     el("headIcon").replaceChildren(mark(about(m.key)[0]));
@@ -587,6 +597,8 @@ el("toModules").onclick=()=>show("features");
 el("pluginBack").onclick=()=>show("features");
 function show(id,key=null) {
   if(held())return;
+  // Geri tuşu veya adres, yetkiliye açık olmayan bir sayfaya götürmesin.
+  if(staff&&!staff.pages.includes(id))id="staffHome";
   menuOpen(false);
   window.scrollTo(0,0);
   if(id==="notebook" && session)request("notes");
@@ -600,7 +612,7 @@ function show(id,key=null) {
   if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
   plugin=key;
-  document.querySelectorAll("#tabs button[data-page]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page===(key?"features":id))));
+  navButtons().forEach(b => b.setAttribute("aria-pressed", String(b.dataset.page===(key?"features":id))));
   if(key)drawPlugin();
   pageHeader();
   openManage(id,key);

@@ -1,0 +1,577 @@
+"""Yönetici ve moderatörün web panelindeki ekranları.
+
+Burada adı geçmeyen her istek reddedilir. Sunucu ayarı, kanal, rol, ekonomi, içerik ve site
+işlemleri bilerek listeye alınmadı. Bunlar yalnızca kurucunun panelindedir.
+"""
+
+import json
+import time
+
+import discord
+
+from core.audit import audit_event
+from core.panel_actor import PanelInteraction, plain
+from core.permissions import admin_role, check_target, staff_level
+from database.store import Denied
+from services import live_panel, member_panel, panel_home
+from services.moderation import ACTION_LABELS, STATUS_LABELS
+from services.panel_fields import Field, parse, snowflake
+
+LEVELS = {"mod": "Moderatör", "admin": "Yönetici"}
+SWITCH = {"mod": "panel_mod", "admin": "panel_admin"}
+PAGES = {
+    "mod": ("staffHome", "roster", "reports", "tickets", "staffLog"),
+    "admin": (
+        "staffHome",
+        "applications",
+        "reports",
+        "tickets",
+        "roster",
+        "banned",
+        "staffLog",
+    ),
+}
+# İşlem ve karşılık gelen komut. /komutayar ile konan rol şartı panelde de geçerlidir.
+MOD = {
+    "member": {
+        "warn": "uyar",
+        "note": "notekle",
+        "nick": "isimdeğiştir",
+        "timeout": "sustur",
+        "untimeout": "susturmakaldır",
+        "move": "sesyönet",
+        "disconnect": "sesyönet",
+    },
+    "tickets": dict.fromkeys(
+        ("claim", "extend", "priority", "lock", "unlock", "note", "close", "reply"), "talep"
+    ),
+    "reports": {"warn": "uyar", "timeout": "sustur", "delete": None, "close": None},
+    "applications": {},
+}
+ADMIN = {
+    "member": MOD["member"]
+    | {
+        "approve": "onayla",
+        "kick": "at",
+        "ban": "yasakla",
+        "unban": "yasakkaldır",
+        "revoke": "uyarısil",
+    },
+    "tickets": MOD["tickets"] | dict.fromkeys(("assign", "transfer", "add", "remove"), "talep"),
+    "reports": MOD["reports"],
+    "applications": dict.fromkeys(
+        ("approve", "reject", "correction", "note", "voice", "claim"), "kayıtlar"
+    ),
+}
+RIGHTS = {"mod": MOD, "admin": ADMIN}
+MINUTES = {"mod": 1440, "admin": 10080}
+READS = {"live", "home", "members", "member", "desk", "conversation", "activity"}
+WRITES = {"memberAct", "deskAct", "ticketReply"}
+ACTIONS = READS | WRITES
+# Üye kartında yetkiliye giden alanlar. Bakiye ve davet bilgileri gönderilmez.
+CARD = [
+    "id",
+    "name",
+    "username",
+    "avatar",
+    "bot",
+    "created",
+    "present",
+    "banned",
+    "level",
+    "messages",
+    "voiceHours",
+    "days",
+    "warnings",
+    "cases",
+    "joined",
+    "timeout",
+    "voice",
+    "owner",
+    "nick",
+    "registered",
+    "staff",
+    "roles",
+]
+FIELDS = ("op", "member", "reason", "minutes", "name", "channel", "case")
+MONTH = 30 * 86400
+LATE = 12 * 3600
+
+
+def level_of(store, g, uid):
+    """Panele girebilen yetkilinin düzeyi. Her istekte yeniden hesaplanır."""
+    if uid == g.owner_id:
+        return "owner"
+    member = g.get_member(uid)
+    if not member or getattr(member, "bot", False) or store.get(g.id, "emergency"):
+        return None
+    level = staff_level(store, g, member)
+    if level and store.get(g.id, SWITCH[level]) == "1":
+        return level
+    # Yönetici girişi kapalıysa kişi, ayrıca taşıdığı moderatör rolüyle girebilir.
+    roles = store.roles(g.id)
+    if level == "admin" and member.get_role(roles[0]) and store.get(g.id, SWITCH["mod"]) == "1":
+        return "mod"
+    return None
+
+
+def rights(bot, g, actor, level):
+    """Yetkilinin o anda kullanabildiği işlemler."""
+    member = g.get_member(actor)
+
+    def free(command):
+        raw = bot.store.get(g.id, f"policy:{command}") if command else None
+        role = json.loads(raw)[0] if raw else None
+        return not role or bool(member and member.get_role(role))
+
+    return {
+        area: [op for op, command in ops.items() if free(command)]
+        for area, ops in RIGHTS[level].items()
+    }
+
+
+def require(bot, g, actor, level, area, op):
+    if not isinstance(op, str) or op not in rights(bot, g, actor, level).get(area, ()):
+        raise Denied("Bu işlem için yetkin yok.")
+
+
+def state(bot, g, actor, level):
+    member = g.get_member(actor)
+    return {
+        "name": g.name,
+        "guildId": str(g.id),
+        "level": level,
+        "title": LEVELS[level],
+        "pages": PAGES[level],
+        "can": rights(bot, g, actor, level),
+        "maxMinutes": MINUTES[level],
+        "me": {
+            "id": str(actor),
+            "name": member.display_name,
+            "avatar": member_panel.avatar(member),
+        },
+        "live": live(bot, g, actor, level),
+    }
+
+
+def live(bot, g, actor, level):
+    """Rozet sayıları ve zil. Yetkilinin açamadığı sayfalar hiç gönderilmez."""
+    db = bot.store.db
+
+    def one(query, *args):
+        return db.execute(query, (g.id, *args)).fetchone()[0]
+
+    # Yetkili, kendi mesajı hakkındaki bildirimi ve bildireni görmez.
+    own = {
+        f"report:{ident}"
+        for (ident,) in db.execute(
+            "SELECT id FROM reports WHERE guild=? AND state='open' AND author=?", (g.id, actor)
+        )
+    }
+    data = {
+        "tickets": one("SELECT count(*) FROM tickets WHERE guild=?"),
+        "waiting": one(
+            """SELECT count(*) FROM tickets t LEFT JOIN hb_support s ON s.channel=t.channel
+            WHERE t.guild=? AND s.first_reply IS NULL"""
+        ),
+        "reports": one(
+            """SELECT count(DISTINCT message) FROM reports
+            WHERE guild=? AND state='open' AND author!=?""",
+            actor,
+        ),
+        "notices": [
+            row
+            for row in panel_home.notices(bot, g)
+            if row[5] in PAGES[level] and row[0] not in own
+        ],
+    }
+    if level == "admin":
+        data["pending"] = one("SELECT count(*) FROM applications WHERE guild=? AND state='pending'")
+    return data
+
+
+def case_rows(g, rows):
+    name = member_panel.name_of
+    return [
+        {
+            "id": cid,
+            "actor": name(g, actor),
+            "target": str(target),
+            "name": name(g, target),
+            "action": ACTION_LABELS.get(action, action),
+            "reason": plain(g, reason),
+            "created": int(created),
+            "status": STATUS_LABELS.get(status, "Sonuç belirsiz"),
+        }
+        for cid, actor, target, action, reason, created, status in rows
+    ]
+
+
+CASES = "SELECT id,actor,target,action,reason,created,status FROM cases WHERE guild=?"
+
+
+def team(bot, g):
+    """Yetkililerin son 30 gündeki işlem sayıları."""
+    db, since, totals = bot.store.db, int(time.time()) - MONTH, {}
+    sources = (
+        (
+            "punish",
+            """SELECT actor,count(*) FROM cases WHERE guild=? AND created>? AND status='completed'
+            AND action IN ('warn','timeout','kick','ban') GROUP BY actor""",
+        ),
+        (
+            "reports",
+            """SELECT handler,count(DISTINCT message) FROM reports
+            WHERE guild=? AND closed>? AND handler IS NOT NULL GROUP BY handler""",
+        ),
+        (
+            "tickets",
+            """SELECT handler,count(*) FROM support_history
+            WHERE guild=? AND closed>? AND handler IS NOT NULL GROUP BY handler""",
+        ),
+        (
+            "applications",
+            """SELECT reviewer,count(*) FROM applications WHERE guild=? AND resolved>?
+            AND state IN ('approved','rejected') AND reviewer IS NOT NULL GROUP BY reviewer""",
+        ),
+    )
+    for key, query in sources:
+        for uid, count in db.execute(query, (g.id, since)):
+            totals.setdefault(uid, {})[key] = count
+    # İşlemi olmayan yetkili de listede görünür. Rolü alınanların kayıtları kalır.
+    roles = bot.store.roles(g.id)
+    for role in (g.get_role(roles[0]) if roles else None, admin_role(bot.store, g)):
+        for member in getattr(role, "members", []):
+            totals.setdefault(member.id, {})
+    totals.pop(getattr(g.me, "id", None), None)
+    rows = []
+    for uid, counts in totals.items():
+        member = g.get_member(uid)
+        level = staff_level(bot.store, g, member) if member else None
+        rows.append(
+            {
+                "id": str(uid),
+                "name": member_panel.name_of(g, uid),
+                "avatar": member_panel.avatar(member) if member else "",
+                "title": {"owner": "Kurucu", **LEVELS}.get(level, "Eski yetkili"),
+                **{key: counts.get(key, 0) for key, _ in sources},
+            }
+        )
+    keys = [key for key, _ in sources]
+    return sorted(rows, key=lambda r: -sum(r[k] for k in keys))[:50]
+
+
+def home(bot, g, actor, level):
+    """Açılış ekranı. Moderatör kendi işlerini, yönetici ekibin durumunu görür."""
+    db, now = bot.store.db, int(time.time())
+    data = live(bot, g, actor, level)
+
+    def one(query, *args):
+        return db.execute(query, (g.id, *args)).fetchone()[0]
+
+    if level == "mod":
+        opened = live_panel.tickets(bot, g)["open"]
+        handled = {
+            str(cid)
+            for (cid,) in db.execute(
+                "SELECT channel FROM tickets WHERE guild=? AND handler=?", (g.id, actor)
+            )
+        }
+        used = one(
+            """SELECT count(*) FROM cases WHERE guild=? AND actor=? AND created>?
+            AND action IN ('ban','kick','timeout')""",
+            actor,
+            now - 86400,
+        )
+        week = one(
+            "SELECT count(*) FROM cases WHERE guild=? AND actor=? AND created>?",
+            actor,
+            now - 7 * 86400,
+        )
+        recent = db.execute(f"{CASES} AND actor=? ORDER BY id DESC LIMIT 5", (g.id, actor))
+        return {
+            "tiles": [
+                ["Bekleyen bildirim", data["reports"], "reports"],
+                ["Yanıt bekleyen talep", data["waiting"], "tickets"],
+                ["Üstlendiğin talep", len(handled), "tickets"],
+                ["Bu haftaki işlemin", week, "staffLog"],
+            ],
+            "mine": [t for t in opened if t["id"] in handled],
+            "queue": [t for t in opened if not t["answered"] and t["id"] not in handled][:8],
+            "left": max(0, 6 - used),
+            "cases": case_rows(g, recent),
+        }
+    late = one(
+        """SELECT count(*) FROM tickets t JOIN hb_support s ON s.channel=t.channel
+        WHERE t.guild=? AND s.first_reply IS NULL AND s.opened<?""",
+        now - LATE,
+    )
+    punished = one(
+        """SELECT count(*) FROM cases WHERE guild=? AND created>? AND status='completed'
+        AND action IN ('warn','timeout','kick','ban')""",
+        now - 7 * 86400,
+    )
+    recent = db.execute(
+        f"{CASES} AND action IN ('warn','timeout','kick','ban') ORDER BY id DESC LIMIT 8", (g.id,)
+    )
+    return {
+        "tiles": [
+            ["Bekleyen başvuru", data["pending"], "applications"],
+            ["Geciken talep", late, "tickets"],
+            ["Bekleyen bildirim", data["reports"], "reports"],
+            ["Bu haftaki ceza", punished, "staffLog"],
+        ],
+        "team": team(bot, g),
+        "cases": case_rows(g, recent),
+    }
+
+
+def activity(bot, g, actor, level, data):
+    """Moderatör yalnızca kendi işlemlerini, yönetici bütün yetkililerinkini görür."""
+    who = actor
+    if level == "admin":
+        who = snowflake(data["who"]) if data.get("who") else None
+    rows = bot.store.db.execute(
+        f"{CASES} AND (? IS NULL OR actor=?) ORDER BY id DESC LIMIT 100", (g.id, who, who)
+    ).fetchall()
+    return {
+        "rows": case_rows(g, rows),
+        "who": str(who) if who and level == "admin" else "",
+        "team": team(bot, g) if level == "admin" else [],
+    }
+
+
+def visible_voice(g, actor, uid, name):
+    """Yetkilinin Discord’da göremediği ses odasının adı panelde de görünmez."""
+    member, viewer = g.get_member(uid), g.get_member(actor)
+    voice = getattr(member, "voice", None)
+    if not name or not voice or not voice.channel:
+        return ""
+    return name if voice.channel.permissions_for(viewer).view_channel else ""
+
+
+async def members(bot, g, actor, level, data):
+    if data.get("filter") == "banned" and level != "admin":
+        raise Denied("Bu işlem için yetkin yok.")
+    found = await member_panel.search(bot, g, data)
+    for row in found["rows"]:
+        if "voice" in row:
+            row["voice"] = visible_voice(g, actor, int(row["id"]), row["voice"])
+    return found
+
+
+async def member_card(bot, g, actor, level, uid):
+    full = await member_panel.card(bot, g, uid)
+    can = rights(bot, g, actor, level)["member"]
+    card = {key: full[key] for key in CARD if key in full}
+    member = g.get_member(uid)
+    card["manageable"] = False
+    if member:
+        card["voice"] = visible_voice(g, actor, uid, card["voice"])
+        try:
+            roles = bot.store.roles(g.id)
+            check_target(g, g.get_member(actor), member, False, roles[0])
+            card["manageable"] = True
+        except Denied:
+            pass
+        for role in card["roles"]:
+            role["removable"] = False
+    guarded = not member or staff_level(bot.store, g, member) is None
+    for case in card["cases"]:
+        case["revoke"] = case["revoke"] and guarded and "revoke" in can
+    viewer = g.get_member(actor)
+    card["rooms"] = [
+        [str(c.id), c.name]
+        for c in g.voice_channels
+        if card["manageable"]
+        and card["voice"]
+        and (perms := c.permissions_for(viewer)).view_channel
+        and perms.connect
+    ]
+    return card
+
+
+def desk(bot, g, actor, level, view):
+    if view not in PAGES[level] or view not in ("reports", "tickets", "applications"):
+        raise Denied("Bu sayfa için yetkin yok.")
+    data = live_panel.VIEWS[view](bot, g)
+    if view == "reports":
+        data["waiting"] = [r for r in data["waiting"] if r["user"] != str(actor)]
+        data["recent"] = [r for r in data["recent"] if r[1] != str(actor)]
+    if view == "tickets" and level != "admin":
+        data["staff"] = data["topics"] = []
+    return {"view": view, "data": data}
+
+
+def ticket_channel(bot, g, actor, data):
+    """Yetkilinin bu talebe Discord’da da erişebildiğini doğrula."""
+    from cogs.ticket_views import ticket_access
+
+    channel, _ = live_panel.open_ticket(bot, g, data)
+    ticket_access(PanelInteraction(bot, g, actor, channel))
+    return channel
+
+
+async def reply(bot, g, actor, level, data):
+    require(bot, g, actor, level, "tickets", "reply")
+    channel = ticket_channel(bot, g, actor, data)
+    if channel.permissions_for(g.default_role).view_channel:
+        raise Denied("Bu kanal artık özel değil. İzinlerini kontrol et.")
+    body = parse(g, Field("body", "Yanıt", "area", 1, 1500, required=True), data.get("body"))
+    await channel.send(
+        f"**🛟 {LEVELS[level]} yanıtı · <@{actor}>**\n{body.strip()}",
+        allowed_mentions=discord.AllowedMentions.none(),
+        suppress_embeds=True,
+    )
+    db = bot.store.db
+    with db:
+        db.execute(
+            """UPDATE hb_support SET first_reply=unixepoch()
+            WHERE guild=? AND channel=? AND first_reply IS NULL""",
+            (g.id, channel.id),
+        )
+    await audit_event(
+        bot,
+        g,
+        f"Destek talebine panelden yanıt verildi · <#{channel.id}>",
+        "support",
+        actor_id=actor,
+    )
+    return "Yanıt gönderildi."
+
+
+async def member_act(bot, g, actor, level, data):
+    op = data.get("op")
+    require(bot, g, actor, level, "member", op)
+    # Karantina gibi yalnızca kurucuya açık alanlar burada düşer.
+    clean = {key: data[key] for key in FIELDS if key in data}
+    if op == "timeout":
+        limit(level, clean.get("minutes"))
+    return await member_panel.act(bot, g, actor, clean)
+
+
+def limit(level, minutes):
+    if type(minutes) is not int or not 0 < minutes <= MINUTES[level]:
+        raise Denied(f"En fazla {MINUTES[level] // 1440} gün susturabilirsin.")
+
+
+async def desk_act(bot, g, actor, level, data):
+    view, op = data.get("view"), data.get("op")
+    if view not in ("reports", "tickets", "applications"):
+        raise Denied("Bu işlem için yetkin yok.")
+    require(bot, g, actor, level, view, op)
+    if view == "tickets":
+        if op == "reply":
+            raise Denied("Geçersiz işlem.")
+        ticket_channel(bot, g, actor, data)
+    return await live_panel.act(bot, g, actor, data)
+
+
+async def act(bot, g, actor, level, data):
+    """Yazan istekler. Dönen metin işlem geçmişine de yazılır."""
+    run = {"memberAct": member_act, "deskAct": desk_act, "ticketReply": reply}[data["action"]]
+    return await run(bot, g, actor, level, data)
+
+
+async def read(bot, g, actor, level, data):
+    action = data["action"]
+    if action == "live":
+        return {"live": live(bot, g, actor, level)}
+    if action == "home":
+        return {"home": home(bot, g, actor, level)}
+    if action == "members":
+        return {"members": await members(bot, g, actor, level, data)}
+    if action == "member":
+        uid = snowflake(data.get("id"))
+        return {"member": await member_card(bot, g, actor, level, uid)}
+    if action == "desk":
+        return {"desk": desk(bot, g, actor, level, data.get("view"))}
+    if action == "activity":
+        return {"activity": activity(bot, g, actor, level, data)}
+    ticket_channel(bot, g, actor, data)
+    return {"conversation": await live_panel.conversation(bot, g, data)}
+
+
+# Kurucunun Panel erişimi sayfası
+def choices(bot, g):
+    """Yönetici olabilecek roller. Moderatör rolünün üstünde olmalı."""
+    roles = bot.store.roles(g.id)
+    moderator = g.get_role(roles[0]) if roles else None
+    return [
+        role
+        for role in reversed(g.roles)
+        if moderator and not role.is_default() and not role.managed and role > moderator
+    ]
+
+
+def powerful(role):
+    """Discord içinde sunucu ayarlarını değiştirmeye yeten izinler."""
+    p = role.permissions
+    names = {
+        "Yönetici": p.administrator,
+        "Sunucuyu yönet": p.manage_guild,
+        "Kanalları yönet": p.manage_channels,
+        "Rolleri yönet": p.manage_roles,
+    }
+    return [name for name, on in names.items() if on]
+
+
+def access_view(bot, g, ready, url, sessions):
+    store = bot.store
+    roles = store.roles(g.id)
+    moderator, admin = g.get_role(roles[0]) if roles else None, admin_role(store, g)
+
+    def side(level, role):
+        return {
+            "on": store.get(g.id, SWITCH[level]) == "1",
+            "role": role.name if role else "",
+            "people": [
+                [str(m.id), m.display_name, member_panel.avatar(m)]
+                for m in getattr(role, "members", [])
+                if not m.bot and m.id != g.owner_id
+            ][:50],
+            "powers": powerful(role) if role else [],
+        }
+
+    return {
+        "ready": ready,
+        "url": url,
+        "roles": [[str(r.id), r.name] for r in choices(bot, g)],
+        "chosen": str(admin.id) if admin else "",
+        "admin": side("admin", admin),
+        "mod": side("mod", moderator),
+        "sessions": sessions,
+    }
+
+
+async def access_save(bot, g, actor, data):
+    """Yönetici rolünü ve iki girişi birlikte kaydet."""
+    chosen = data.get("role")
+    flags = {level: data.get(level) for level in SWITCH}
+    if any(type(value) is not bool for value in flags.values()) or not isinstance(chosen, str):
+        raise Denied("Seçimleri kontrol et.")
+    role = next((r for r in choices(bot, g) if str(r.id) == chosen), None)
+    if chosen and not role:
+        raise Denied("Moderatör rolünün üstünde duran normal bir rol seç.")
+    if flags["admin"] and not role:
+        raise Denied("Yönetici girişini açmak için önce yönetici rolünü seç.")
+    if flags["mod"] and not bot.store.roles(g.id):
+        raise Denied("Önce Kurulum sayfasında temel rolleri seç.")
+    store = bot.store
+    store.put(g.id, "admin_role", str(role.id) if role else None)
+    for level, value in flags.items():
+        store.put(g.id, SWITCH[level], "1" if value else None)
+    note = (
+        f"Yönetici girişi {'açık' if flags['admin'] else 'kapalı'}"
+        f" · Moderatör girişi {'açık' if flags['mod'] else 'kapalı'}"
+        f" · Yönetici rolü {role.name if role else 'seçilmedi'}"
+    )
+    await audit_event(
+        bot,
+        g,
+        discord.utils.escape_markdown(note),
+        "server",
+        actor_id=actor,
+        title="Panel erişimi değişti",
+    )
+    return note

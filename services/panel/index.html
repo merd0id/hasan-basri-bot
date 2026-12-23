@@ -63,6 +63,7 @@
 <button data-page="shortcuts" data-icon="terminal">Komut yönetimi</button>
 <button data-page="inspect" data-icon="palette">Denetim ve renkler</button>
 <button data-page="settings" data-icon="sliders">Ayarlar</button>
+<button data-page="access" data-icon="shield">Panel erişimi</button>
 </details>
 <details name="menu"><summary data-icon="archive">Kayıtlar<i class="count" data-sum hidden></i></summary>
 <button data-page="ops" data-icon="shield">İşlem merkezi</button>
@@ -71,6 +72,7 @@
 <button data-page="system" data-icon="server" id="hostTab" hidden>Sunucu sağlığı</button>
 <button data-page="notebook" data-icon="book">Notlarım</button>
 </details>
+<div id="staffNav" hidden></div>
 </nav>
 <button id="shade" aria-label="Menüyü kapat" hidden></button>
 <button id="pluginBack" hidden>← Modüller</button>
@@ -132,6 +134,10 @@
 <p id="lookNote" class="mockNote" role="status"></p>
 </article></div>
 <button id="lookOpen" type="button" class="primary" data-icon="eye">Önizle</button></section>
+<section id="staffHome" class="page" hidden><div id="staffHomeBody"></div></section>
+<section id="staffLog" class="page" hidden><div id="staffLogBody"></div></section>
+<section id="banned" class="page" hidden><article><input id="bannedQuery" type="search" maxlength="64" placeholder="Kullanıcı adı veya kimlik" aria-label="Yasaklı hesap bul"><small id="bannedInfo" role="status"></small><div id="bannedRows"></div></article></section>
+<section id="access" class="page" hidden><div id="accessNotes"></div><article><h2>Girişler</h2><form id="accessForm"></form></article><div id="accessCards"></div><article id="accessSessions"></article></section>
 <section id="roster" class="page" hidden>
 <article><input id="rosterQuery" type="search" maxlength="64" placeholder="Ad, kullanıcı adı veya kimlik" aria-label="Üye bul">
 <div id="rosterFilters" class="chips" role="group" aria-label="Üye filtresi"></div><small id="rosterInfo" role="status"></small><div id="rosterRows"></div></article></section>
@@ -411,7 +417,7 @@
 <div id="saveBar" role="region" aria-label="Kaydedilmemiş değişiklikler" hidden><span id="saveText">Kaydedilmemiş değişikliklerin var.</span><button id="saveDiff" type="button">Farkları gör</button><button id="saveReset" type="button">Vazgeç</button><button id="saveNow" type="button" class="primary">Kaydet</button></div>
 <dialog id="replyDialog"><h2 id="replyHeading"></h2><label>Hazır yanıt<select id="replyPreset"><option value="">Kendi yanıtım</option><option>Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz.</option><option>Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? Lütfen özel bilgilerini gizle.</option><option>İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin.</option></select></label>
 <label>Yanıt<textarea id="replyBody" rows="6" maxlength="1500"></textarea></label><div class="actions"><button id="replyCancel">Vazgeç</button><button id="replySend" class="primary">Önizle</button></div></dialog>
-<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span data-icon="home"></span>Genel</button><button data-dock="roster"><span data-icon="users"></span>Üyeler</button><button data-dock="applications"><span data-icon="form"></span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span data-icon="ticket"></span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span data-icon="menu"></span>Menü</button></nav>
+<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span data-icon="home"></span>Genel</button><button data-dock="staffHome" class="staffOnly"><span data-icon="home"></span>İşler</button><button data-dock="reports" class="staffOnly"><span data-icon="alert"></span>Bildirim<i class="count" data-count="reports" hidden></i></button><button data-dock="roster"><span data-icon="users"></span>Üyeler</button><button data-dock="applications"><span data-icon="form"></span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span data-icon="ticket"></span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span data-icon="menu"></span>Menü</button></nav>
 <div id="sessionBox" popover role="dialog" aria-labelledby="sessionTitle"><h2 id="sessionTitle">Oturum süresi</h2>
 <div class="sessionLine"><span id="idleName">İşlem yapmazsan kapanır</span><strong id="idleLeft"></strong></div><progress id="idleMeter" max="900" aria-labelledby="idleName"></progress>
 <div class="sessionLine"><span id="limitName">8 saatlik sınır</span><strong id="limitLeft"></strong></div><progress id="limitMeter" max="28800" aria-labelledby="limitName"></progress>

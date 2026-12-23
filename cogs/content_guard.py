@@ -5,7 +5,7 @@ import logging
 import discord
 
 from core.audit import audit_event, destination
-from core.permissions import access
+from core.permissions import access, staff_level
 from core.screens import ERROR, personal
 from core.ui import confirm, reply
 from database import content_cases as cases
@@ -131,10 +131,8 @@ async def review(i, member, number, decision):
     ):
         return
     actor = await guild.fetch_member(i.user.id)
-    if actor.id != guild.owner_id:
-        roles = i.client.store.roles(guild.id)
-        if not roles or not actor.get_role(roles[0]):
-            raise Denied("Moderatör yetkisi değişti.")
+    if not staff_level(i.client.store, guild, actor):
+        raise Denied("Moderatör yetkisi değişti.")
     access(i)
     total = cases.decide(db, guild.id, member.id, number, actor.id, decision)
     text = f"#{number} • {decision} • Üye <@{member.id}> • Doğrulanmış ihlal {total}"

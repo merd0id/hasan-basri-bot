@@ -15,7 +15,7 @@ from database.store import Denied
 
 
 def authorize(i, name):
-    access(i, name in ("yasakkaldır", "uyarısil"))
+    access(i, name in ("yasakkaldır", "uyarısil"), admin=True)
     if not policy_allows(i, name):
         raise Denied("Bu kanalda bu işlemi yapamazsın.")
 

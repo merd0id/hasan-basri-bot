@@ -25,7 +25,7 @@ def suggestions(level="member"):
                 if not i.guild or not policy_allows(i, command.name):
                     return []
                 if level != "member":
-                    access(i, level == "owner")
+                    access(i, level in ("owner", "admin"), admin=level == "admin")
                 return callback(i, current)
             except Denied:
                 return []
@@ -118,7 +118,7 @@ def draws(i, current):
     return matching([(f"{prize[:75]} · {mid}", str(mid)) for mid, prize in rows], current)
 
 
-@suggestions("owner")
+@suggestions("admin")
 def warnings(i, current):
     rows = i.client.store.db.execute(
         "SELECT id,target,reason FROM cases WHERE guild=? AND action='warn' AND status='completed' ORDER BY id DESC LIMIT 200",
@@ -127,7 +127,7 @@ def warnings(i, current):
     return matching([(f"#{n} · {person(i, uid)} · {why}", n) for n, uid, why in rows], current)
 
 
-@suggestions("owner")
+@suggestions("admin")
 def bans(i, current):
     """Botla verilmiş ve kaldırılmamış yasaklar."""
     rows = i.client.store.db.execute(
