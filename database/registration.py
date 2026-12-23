@@ -2,6 +2,7 @@
 
 import time
 from dataclasses import dataclass, fields
+from statistics import median
 
 from database.store import Denied
 
@@ -307,6 +308,41 @@ class Applications:
         if not row:
             raise Denied("Başvuruyu /kayıtlar listesinden aç.")
         return self.get(guild, row[0]) if archived else self.open(guild, row[0])
+
+    def position(self, request):
+        """Başvurunun kuyruktaki sırasını getir. En eski başvuru birinci sıradadır."""
+        return self.db.execute(
+            "SELECT count(*) FROM applications WHERE guild=? AND state='pending' AND id<=?",
+            (request.guild, request.id),
+        ).fetchone()[0]
+
+    def typical(self, guild):
+        """Son 30 günde karara bağlanan son 20 başvurunun ortanca süresi. Üçten azsa None."""
+        rows = self.db.execute(
+            """SELECT resolved-created FROM applications
+            WHERE guild=? AND state IN ('approved','rejected') AND resolved>unixepoch()-2592000
+            ORDER BY resolved DESC LIMIT 20""",
+            (guild,),
+        ).fetchall()
+        return median(row[0] for row in rows) if len(rows) >= 3 else None
+
+    def overdue(self, guild, hours):
+        """Süresi dolan ve henüz hatırlatılmayan başvuruları bul.
+
+        Üyeden düzeltme beklenirken süre işlemez, düzeltme gelince yeniden başlar.
+        """
+        rows = self.db.execute(
+            """SELECT a.* FROM applications a LEFT JOIN application_archive b
+            ON b.application_id=a.id AND b.guild=a.guild
+            WHERE a.guild=? AND a.state='pending' AND coalesce(b.correction,'')=''
+            AND NOT EXISTS(SELECT 1 FROM application_events e
+                WHERE e.guild=a.guild AND e.application_id=a.id AND e.event='reminded')
+            AND max(a.created,coalesce((SELECT max(e.created) FROM application_events e
+                WHERE e.guild=a.guild AND e.application_id=a.id AND e.event='corrected'),0))<=?
+            ORDER BY a.id""",
+            (guild, int(time.time()) - 3600 * hours),
+        )
+        return [Application(*row) for row in rows]
 
     def finish(self, request, state, actor, reason="", *, details="", **result):
         """Başvuruyu nihai duruma geçir. Kişisel yanıtları sil, işlem bilgisini arşivle."""

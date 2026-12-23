@@ -1,6 +1,7 @@
 """Kayıt yetkisi, kanal gizliliği ve rol atama."""
 
 import asyncio
+import logging
 import re
 from collections import defaultdict
 from dataclasses import dataclass
@@ -15,6 +16,7 @@ from core.theme import GREEN, RED
 from database.registration import Applications
 from database.store import Denied
 from services.member_log import person
+from services.registration_cards import reminder_card
 
 DEFAULT_NICK = "∮ {adı} {yaş}"
 
@@ -286,3 +288,36 @@ class Registry:
             fields=fields,
         )
         return target, request, text
+
+
+async def remind(bot, guild):
+    """Süresi dolan başvuruları kayıt ekibine bir kez hatırlat."""
+    store = bot.store
+    hours = int(store.get(guild.id, "registration_reminder", 0) or 0)
+    if (
+        not hours
+        or not store.get(guild.id, "registration")
+        or store.get(guild.id, "module:registration", "1") != "1"
+        or store.get(guild.id, "emergency")
+    ):
+        return
+    requests = bot.get_cog("Registration").requests
+    rows = requests.overdue(guild.id, hours)
+    if not rows:
+        return
+    try:
+        channel = private_channel(bot, guild, "review")
+        staff = config(bot, guild).staff
+        await channel.send(
+            content=f"<@&{staff}> Yanıt bekleyen başvurular",
+            allowed_mentions=discord.AllowedMentions(
+                everyone=False, users=False, roles=[discord.Object(id=staff)]
+            ),
+            embed=reminder_card(guild, channel.id, rows, hours),
+        )
+    except (Denied, discord.HTTPException):
+        # İşaretlenmeyen başvurular bir sonraki turda yeniden denenir.
+        logging.getLogger(__name__).warning("Başvuru hatırlatması gönderilemedi: %s", guild.id)
+        return
+    for row in rows:
+        requests.log(row, None, "reminded")

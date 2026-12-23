@@ -180,6 +180,15 @@ REGISTRATION = (
         500,
         hint="Boş bırakırsan hazır metin gösterilir.",
     ),
+    Field(
+        "reminder",
+        "Bekleyen başvuru hatırlatması · saat (0 kapalı)",
+        "int",
+        0,
+        168,
+        required=True,
+        hint="Süre dolunca kayıt yetkilisi rolü inceleme kanalında bir kez etiketlenir.",
+    ),
 )
 
 
@@ -191,6 +200,7 @@ def registration_values(c):
     return dict(zip(keys, saved if len(saved) == 6 else [""] * 6, strict=True)) | {
         "nick": nick_template(c.store, c.gid),
         "welcome": c.get("welcome_text") or "",
+        "reminder": c.number("registration_reminder"),
     }
 
 
@@ -209,7 +219,10 @@ async def registration_save(c, v):
         v["visitor"],
         v["welcome"] or None,
     )
-    c.put(registration_nick=None if v["nick"] == DEFAULT_NICK else v["nick"])
+    c.put(
+        registration_nick=None if v["nick"] == DEFAULT_NICK else v["nick"],
+        registration_reminder=v["reminder"] or None,
+    )
 
 
 async def registration_publish(c, v):

@@ -253,6 +253,36 @@ class WelcomeDM(Form, title="Üyelik onayı · Özel mesaj"):
         await i.response.send_message("Onay mesajı kaydedildi.", ephemeral=True)
 
 
+class ReminderForm(Form, title="Bekleyen başvuru hatırlatması"):
+    def __init__(self, i):
+        super().__init__(timeout=300)
+        self.hours = discord.ui.TextInput(
+            max_length=3, default=i.client.store.get(i.guild_id, "registration_reminder") or "0"
+        )
+        self.add_item(
+            discord.ui.Label(
+                text="Kaç saat sonra? · 0–168",
+                description="Kayıt yetkilisi rolü her başvuru için bir kez etiketlenir. 0 kapatır.",
+                component=self.hours,
+            )
+        )
+
+    async def on_submit(self, i):
+        access(i, True)
+        module(i, "registration")
+        text = self.hours.value.strip()
+        if not text.isdecimal() or int(text) > 168:
+            raise Denied("0 ile 168 arasında bir saat yaz.")
+        hours = int(text)
+        i.client.store.put(i.guild_id, "registration_reminder", hours or None)
+        await i.response.send_message(
+            f"⏰ {hours} saat yanıt almayan başvurular kayıt ekibine hatırlatılacak."
+            if hours
+            else "Başvuru hatırlatması kapatıldı.",
+            ephemeral=True,
+        )
+
+
 class SetupWizard(View):
     def __init__(self, i):
         super().__init__(timeout=180)
@@ -355,6 +385,10 @@ class SetupWizard(View):
     @discord.ui.button(label="Onay DM’si", emoji="✉️", row=1)
     async def edit_dm(self, i, button):
         await i.response.send_modal(WelcomeDM(i))
+
+    @discord.ui.button(label="Hatırlatma", emoji="⏰", row=1)
+    async def reminder(self, i, button):
+        await i.response.send_modal(ReminderForm(i))
 
     @discord.ui.button(label="Giriş-çıkış logunu aç", emoji="📸", row=1)
     async def cards(self, i, button):

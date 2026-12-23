@@ -712,7 +712,7 @@ function arrivalStudio(s){
   example.üye=kind.value==="join"?"@Deniz":"Deniz";
   el("arrHeading").textContent=a.embed||approval?title:"";
   el("arrBubble").classList.toggle("arrEmbedded",a.embed);
-  el("sample").textContent=sub(a.body)+(approval?"\n\n❓ Komutlar için /yardım, isim rengin için /renk kullan.":"");
+  el("sample").textContent=sub(a.body)+(approval?"\n\n🚀 Sunucuda /kayıt yaz. Rengini seç, oyun rolünü al, ekip kur.\n❓ Bütün komutlar için /yardım kullan.":"");
   el("charCount").textContent=a.body.length+" / 1000";
   canvas.hidden=!a.card;
   const grad=ctx.createLinearGradient(0,0,900,400);
