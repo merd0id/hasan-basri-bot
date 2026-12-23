@@ -242,7 +242,9 @@ def test_report_card_reaches_log(bot):
         ):
             await submit(menus.ReportForm(m), i, "Hakaret")
         sent = channel.send.await_args.kwargs
-        assert {"Gerekçe", "İçerik", "Mesajın yazarı"} <= {f.name for f in sent["embed"].fields}
+        assert {"📝 Gerekçe", "💬 İçerik", "👤 Mesajın yazarı"} <= {
+            f.name for f in sent["embed"].fields
+        }
         labels = {getattr(c, "label", None) or c.item.label for c in sent["view"].children}
         assert {"Konuma git", "Sicil", "Uyar", "Sustur", "Mesajı sil", "Bildirimi kapat"} <= labels
 

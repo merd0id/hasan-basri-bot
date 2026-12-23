@@ -1,5 +1,6 @@
 """Profil, cüzdan, grafik, yıl özeti ve doğum günü kartları."""
 
+from datetime import timedelta
 from io import BytesIO
 from math import cos, pi, sin
 
@@ -198,6 +199,40 @@ def activity_chart(days, values, label, unit=grouped):
         if weekly and value:
             color = WHITE if top else MUTED
             card.text(x, base - height - 10, unit(value), 17, color, anchor="ms")
+    return card.png()
+
+
+def hourly_chart(day, values, before):
+    """Log yoğunluğunu saat saat çiz. İnce çizgiler önceki günün aynı saatini gösterir."""
+    card = Canvas(1000, 420)
+    card.panel()
+    peak = max(values)
+    card.text(48, 72, "Saatlik yoğunluk", 30)
+    card.text(48, 102, f"{day:%d.%m.%Y}  ·  Türkiye saati", 19, MUTED, bold=False)
+    # Açıklama: sütun raporun günü, çizgi önceki gün.
+    today, previous = f"{day:%d.%m}", f"{day - timedelta(days=1):%d.%m}"
+    left = 952 - card.width(previous, 17)
+    card.text(left, 72, previous, 17, MUTED)
+    card.box(left - 34, 64, 24, 4, 2, WHITE)
+    left -= 58 + card.width(today, 17)
+    card.text(left, 72, today, 17, MUTED)
+    card.box(left - 26, 58, 16, 16, 4, ACCENT)
+    base, tall, scale = 350, 190, max(1, peak, *before)
+    card.line([(48, base), (952, base)], TRACK, 2)
+    step = 904 / 24
+    for hour, (value, old) in enumerate(zip(values, before, strict=True)):
+        x = 48 + (hour + 0.5) * step
+        height = max(4, round(tall * value / scale))
+        if value:
+            color = ACCENT if value == peak else mix(ACCENT, PANEL, SOFT)
+            card.box(x - 12, base - height, 24, height, min(4, height // 2), color)
+        if value == peak:
+            level_y = max(height, round(tall * old / scale) + 4)
+            card.text(x, base - level_y - 10, grouped(value), 17, WHITE, anchor="ms")
+        if old:
+            card.box(x - 15, base - round(tall * old / scale) - 2, 30, 4, 2, WHITE)
+        if hour % 3 == 0:
+            card.text(x, 380, f"{hour:02}.00", 16, MUTED, anchor="ms")
     return card.png()
 
 

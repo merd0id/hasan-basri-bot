@@ -53,7 +53,7 @@ def test_member_audit_cards():
         owner_id=2,
         get_member=lambda uid: None,
     )
-    bot = Obj(allowed={1}, user=Obj(id=9), store=Obj(get=lambda *args: 0))
+    bot = Obj(allowed={1}, user=Obj(id=9), store=Obj(get=lambda *args: 0, db=None))
     listener = Safety(bot)
     member = Obj(id=12, guild=guild)
     entry = Obj(guild=guild, user_id=2, target=member, reason="test", before=Obj(), after=Obj())
@@ -61,6 +61,7 @@ def test_member_audit_cards():
     async def run():
         with (
             patch("cogs.safety.audit_event", new_callable=AsyncMock) as send,
+            patch("cogs.safety.log_cards.active", return_value=None),
             patch("cogs.safety.asyncio.sleep", new_callable=AsyncMock),
         ):
             for action, after, route in [

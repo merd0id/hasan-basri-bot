@@ -338,7 +338,7 @@ async def birthday(p):
     p.add(to, v["text"].replace("{üye}", p.member.mention), file=card)
 
 
-def reports(p):
+async def reports(p):
     from core import log_center
 
     v = saved(p, "log")
@@ -346,7 +346,7 @@ def reports(p):
     start = logbook.day_start(datetime.now(logbook.TR)) - timedelta(days=1)
     if v["hour"] == "-1":
         p.note = "Günlük log özeti şu anda kapalı."
-    p.add(p.room(room), embed=log_center.report(p.bot, p.g, start))
+    p.add(p.room(room), **await log_center.digest(p.bot, p.g, start))
     digest = v["digest"] if v["digest"] != "Kapalı" else "Günlük"
     p.add(
         DM + (" · şu anda kapalı" if v["digest"] == "Kapalı" else ""),

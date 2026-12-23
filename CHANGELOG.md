@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 12.18.0
+
+Log kartları kısaldı ve hepsi aynı düzene geçti.
+
+- **Tek cümlelik özet** · Ceza kartı kimin kime ne yaptığını tek cümleyle yazar, gerekçe hemen altındadır. Üye, yetkili, mesaj ve dosya numaraları kartın alt satırına taşındı.
+- **Anlamlı renkler** · Kırmızı yalnızca yasaklama, atma ve güvenlik uyarısında. Uyarı ve susturma turuncu, onay ve ceza kaldırma yeşil, silinen mesaj ve yetkili notu gri.
+- **Ortak düzen** · Ses, rol, sunucu, davet ve destek kartları da üyenin adı ve resmiyle açılır. Yasak kaldırma ve uyarı iptali artık düğmeli bir kart.
+- **Düğme sırası** · **Cezayı kaldır** ve **Konuma git** başta. Kaydı kapatan düğme **Logu sustur** adıyla sona geçti.
+- **Kaldırılan ceza** · Susturma, yasak veya uyarı kaldırılınca ilk kart griye döner ve kaldıran kişiyi yazar. Discord üzerinden kaldırılanlar da dahildir.
+- **Birleşen silmeler** · Aynı kişinin art arda silinen en fazla 10 mesajı tek kartta toplanır.
+- **Günlük özet** · Sayılar önceki günle karşılaştırılır, saatlik yoğunluk grafikte görünür.
+
 ## 12.17.0
 
 Yönetici ve moderatörler panele kendi Discord hesaplarıyla girebilir. İki rolün ekranı ayrıdır ve ikisi de sunucu ayarlarını değiştiremez.

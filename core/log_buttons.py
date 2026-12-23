@@ -208,16 +208,21 @@ class Action(
             await failure(i, exc)
 
 
-def add_actions(view, uid, case, mid, cid, url, has_history):
+def add_actions(
+    view, uid, case=None, mid=None, cid=None, url=None, has_history=False, *, note=False
+):
+    """Düğmeleri kullanım sıklığına göre diz. uid yoksa üye düğmeleri eklenmez."""
+    if uid and case:
+        view.add_item(Action("undo", uid, case))
+    if url and cid:
+        view.add_item(discord.ui.Button(label="Konuma git", emoji="📍", url=url))
+    if not uid:
+        return
+    if has_history:
+        view.add_item(Action("history", uid, cid, mid))
+    view.add_item(Action("record", uid))
+    if case or note:
+        view.add_item(Action("note", uid))
     view.add_item(
         discord.ui.Button(label="Profil", emoji="👤", url=f"https://discord.com/users/{uid}")
     )
-    if mid and cid:
-        if url:
-            view.add_item(discord.ui.Button(label="Konuma git", emoji="📍", url=url))
-        if has_history:
-            view.add_item(Action("history", uid, cid, mid))
-    view.add_item(Action("record", uid))
-    if case:
-        view.add_item(Action("note", uid))
-        view.add_item(Action("undo", uid, case))

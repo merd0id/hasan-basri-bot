@@ -7,6 +7,7 @@ import re
 import time
 import unicodedata
 from collections import defaultdict, deque
+from datetime import datetime
 
 import discord
 from discord.ext import commands
@@ -16,12 +17,13 @@ from cogs.hub import enabled
 from cogs.rooms import RoomControls, befriend, forget, owned, reconcile, restored, send_panel
 from cogs.safety import extra_filter
 from core import log_cache
-from core.audit import audit_event, profile
+from core.audit import audit_event
 from core.permissions import staff_level
-from core.theme import ACCENT, ORANGE, PURPLE, RED
+from core.theme import ACCENT, GRAY, ORANGE, PURPLE, RED
 from core.ui import reply
+from database.logbook import TR, merge
 from database.store import Denied
-from services import banter, delete_actor, message_media, voice_log
+from services import banter, delete_actor, delete_groups, message_media, voice_log
 
 
 def excerpts(bot, guild, cached, new=None, channel_id=None):
@@ -58,11 +60,32 @@ def excerpts(bot, guild, cached, new=None, channel_id=None):
     return tuple((key, log_cache.masked(value) or "Metin yok") for key, value in rows)
 
 
-def message_details(bot, guild, payload, author_id, new=None, cached=None, deleter=None):
-    """Metni öne çıkar. Silme olayında yazarı silen kişi olarak gösterme."""
+def message_lead(mid, cid, author_id, *, edited=False, deleter=None):
+    """Yer, yazar, silen ve zamanı iki satırda özetle. Tahmini kesin bilgi gibi yazma."""
+    sent = discord.utils.snowflake_time(mid)
+    elapsed = max(0, int((discord.utils.utcnow() - sent).total_seconds()))
+    parts = [f"<#{cid}>", f"Yazar <@{author_id}>" if author_id else "Yazar belirlenemedi"]
+    if not edited:
+        parts.append(deleter_text(deleter or delete_actor.Result()))
+    icon, verb = ("✏️", "düzenlendi") if edited else ("🗑️", "silindi")
+    return (
+        f"{icon} {' · '.join(parts)}\n"
+        f"-# Gönderim <t:{int(sent.timestamp())}:f> · {span(elapsed)} sonra {verb}"
+    )
+
+
+def deleter_text(deleter):
+    """Silen kişi kesin değilse etiketlemek yerine nedenini yaz."""
+    if deleter.user_id:
+        label = deleter.label.partition(" ")[2]
+        return f"{deleter.note} sildi" if deleter.note else f"{label} <@{deleter.user_id}>"
+    return "Silen belirlenemedi" + (f" ({deleter.note})" if deleter.note else "")
+
+
+def message_details(bot, guild, payload, new=None, cached=None):
+    """Mesaj metnini, metin yoksa nedenini ve ek sayısını döndür."""
     cached = cached or getattr(payload, "cached_message", None)
-    mid, cid = payload.message_id, payload.channel_id
-    rows = excerpts(bot, guild, cached, new, cid)
+    rows = excerpts(bot, guild, cached, new, payload.channel_id)
     if not rows:
         if cached is None and new is None:
             reason = "Önbellekte yok · metin alınamadı."
@@ -73,36 +96,10 @@ def message_details(bot, guild, payload, author_id, new=None, cached=None, delet
         else:
             reason = "NSFW metni kapalı veya kaynak kanal doğrulanamadı."
         rows = (("İçerik", reason),)
-    sent = discord.utils.snowflake_time(mid)
-    stamp = int(sent.timestamp())
-    elapsed = max(0, int((discord.utils.utcnow() - sent).total_seconds()))
-    action = "Silindi" if new is None else "Düzenlendi"
-    # Yan yana üçerli iki sıra: önce kişiler ve yer, sonra zaman ve kimlik.
-    info = [("👤 Yazar", person(author_id))]
-    if new is None:
-        deleter = deleter or delete_actor.Result()
-        who = f"<@{deleter.user_id}>" if deleter.note and deleter.user_id else None
-        who = who or person(deleter.user_id)
-        info.append((deleter.label, f"{who}\n{deleter.note}" if deleter.note else who))
-    info.append(("📍 Kanal", f"<#{cid}>"))
-    if new is not None:
-        link = f"https://discord.com/channels/{guild.id}/{cid}/{mid}"
-        info.append(("🔗 Bağlantı", f"[Mesaja git]({link})"))
-    info += [
-        ("📅 Gönderildi", f"<t:{stamp}:f>\n<t:{stamp}:R>"),
-        (f"⏱️ {action}", f"{span(elapsed)} içinde"),
-        ("🆔 Mesaj kimliği", f"`{mid}`"),
-    ]
     if cached and (getattr(cached, "attachments", ()) or getattr(cached, "pinned", False)):
-        info.append(
-            ("📎 Ekler", f"{len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else ""))
-        )
-    return (*rows, *info)
-
-
-def person(user_id):
-    """Kişiyi dar sütuna sığacak biçimde iki satırda göster."""
-    return f"<@{user_id}>\n`{user_id}`" if user_id else "Belirlenemedi"
+        text = f"{len(cached.attachments)}" + (" · Sabitlenmiş" if cached.pinned else "")
+        rows = (*rows, ("📎 Ekler", text))
+    return rows
 
 
 def span(seconds):
@@ -260,8 +257,12 @@ class Guard(commands.Cog):
                 await audit_event(
                     self.bot,
                     guild,
-                    f"{status} • {problem} • <@{message.author.id}>",
+                    f"<@{message.author.id}> · {status} · {problem}",
                     actor_id=guild.me.id,
+                    subject_id=message.author.id,
+                    message_user=message.author,
+                    title="Otomatik koruma",
+                    color=ORANGE,
                 )
                 return
         from core.shortcuts import handle
@@ -387,7 +388,7 @@ class Guard(commands.Cog):
                 bulk_text="\n\n".join(lines),
                 title="Toplu silme",
                 source_id=payload.channel_id,
-                color=RED,
+                color=ORANGE,
                 fields=(
                     ("Kanal", f"<#{payload.channel_id}>"),
                     ("Silinen mesaj", len(payload.message_ids)),
@@ -400,7 +401,7 @@ class Guard(commands.Cog):
                         f"<t:{int(discord.utils.snowflake_time(max(payload.message_ids)).timestamp())}:F>",
                     ),
                     ("Önbellekteki mesajlar", len(getattr(payload, "cached_messages", ()))),
-                    ("İşlemi yapan", "Denetim kaydı varsa ayrı gösterilir."),
+                    ("🛡️ Silen", "Denetim kaydı varsa ayrı gösterilir."),
                 ),
             )
 
@@ -421,12 +422,12 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 after.guild,
-                profile(after.id),
+                "",
                 "role",
                 title="Üyenin rolleri değişti",
                 subject_id=after.id,
                 color=PURPLE if set(after.roles) - set(before.roles) else ORANGE,
-                thumbnail=str(after.display_avatar.url),
+                message_user=after,
                 fields=(
                     (
                         "Rol sayısı",
@@ -480,28 +481,77 @@ class Guard(commands.Cog):
                     extras += message_media.links(cached)
                 else:
                     media, extras = [], []
-            await audit_event(
-                self.bot,
-                guild,
-                "",
-                "message",
-                title="Mesaj silindi",
-                media=media,
-                original_id=payload.message_id,
-                subject_id=author,
-                url=f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
-                source_id=payload.channel_id,
-                color=RED,
-                message_user=user,
-                fields=message_details(
+            rows = message_details(self.bot, guild, payload, cached=cached)
+            common = {
+                "title": "Mesaj silindi",
+                "subject_id": author,
+                "source_id": payload.channel_id,
+                "url": f"https://discord.com/channels/{guild.id}/{payload.channel_id}",
+                "color": GRAY,
+                "message_user": user,
+            }
+
+            async def single(card=None):
+                return await audit_event(
                     self.bot,
                     guild,
-                    payload,
-                    author,
-                    cached=cached,
-                    deleter=deleter,
+                    message_lead(payload.message_id, payload.channel_id, author, deleter=deleter),
+                    "message",
+                    media=media,
+                    original_id=payload.message_id,
+                    fields=(*rows, *extras),
+                    replace=card,
+                    **common,
                 )
-                + tuple(extras),
+
+            plain = len(rows) == 1 and not media and not extras
+            edited = log_cache.history(self.bot, guild, payload.channel_id, payload.message_id)
+            # Eki veya eski sürümü olan mesajın kendi kartı ve düğmeleri kalsın.
+            if not author or not plain or len(edited) > 1:
+                await single()
+                return
+
+            async def render(items, card):
+                if len(items) == 1:
+                    return await single(card)
+                sent = await audit_event(
+                    self.bot,
+                    guild,
+                    f"🗑️ <#{payload.channel_id}> · Yazar <@{author}> · {deleter_text(deleter)}",
+                    "message",
+                    headline=f"{len(items)} mesaj silindi",
+                    fields=(
+                        (
+                            rows[0][0],
+                            "\n".join(
+                                f"[{datetime.fromtimestamp(x.sent, TR):%H:%M:%S}] {x.text}"
+                                for x in items
+                            )
+                            if rows[0][0] != "İçerik"
+                            else rows[0][1],
+                        ),
+                    ),
+                    replace=card,
+                    **common,
+                )
+                if sent and isinstance(sent.id, int):
+                    merge(
+                        self.bot.store.db,
+                        guild.id,
+                        sent.id,
+                        [x.mid for x in items if x is not items[0]],
+                    )
+                return sent
+
+            await delete_groups.post(
+                self.bot,
+                (guild.id, payload.channel_id, author, deleter.user_id, deleter.note, rows[0][0]),
+                delete_groups.Item(
+                    payload.message_id,
+                    int(discord.utils.snowflake_time(payload.message_id).timestamp()),
+                    rows[0][1],
+                ),
+                render,
             )
 
     @commands.Cog.listener()
@@ -563,9 +613,15 @@ class Guard(commands.Cog):
             await audit_event(
                 self.bot,
                 guild,
-                "",
+                message_lead(
+                    payload.message_id,
+                    payload.channel_id,
+                    message_author(payload.message) or message_author(cached),
+                    edited=True,
+                ),
                 "message",
                 title="Mesaj düzenlendi ↗",
+                headline="Mesaj düzenlendi",
                 original_id=payload.message_id,
                 subject_id=message_author(payload.message) or message_author(cached),
                 source_id=payload.channel_id,
@@ -579,7 +635,6 @@ class Guard(commands.Cog):
                     self.bot,
                     guild,
                     payload,
-                    message_author(payload.message) or message_author(cached),
                     payload.data["content"],
                     cached=cached,
                 ),

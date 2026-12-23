@@ -336,10 +336,10 @@ def test_uncached_delete_card(env, monkeypatch, reverse):
         target.send.assert_awaited_once()
         card = str(target.send.await_args.kwargs["embed"].to_dict())
         assert all(s in card for s in ("Önbellekte yok", "<@42>", "<@93>", "Silen yetkili"))
-        assert "Belirlenemedi" not in card and "olası" not in card
+        assert "belirlenemedi" not in card and "olası" not in card
         embed = target.send.await_args.kwargs["embed"]
-        # Metnin altında üçerli iki sıra. Küçük görsel sütunları daraltmaz.
-        assert [f.inline for f in embed.fields] == [False] + [True] * 6
+        # Yer, yazar ve silen tek satırda özetlenir. Alan olarak yalnızca metin kalır.
+        assert len(embed.fields) == 1 and "42" in embed.footer.text and "55" in embed.footer.text
         assert not embed.thumbnail.url
 
     asyncio.run(run())

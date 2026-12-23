@@ -11,8 +11,9 @@ from cogs.community import public
 from cogs.content_guard import review
 from cogs.hub import enabled
 from cogs.mod_forms import RecordView
-from core import suggest
+from core import log_cards, suggest
 from core.audit import audit_event
+from core.audit_details import clean
 from core.errors import error
 from core.permissions import access, configure_roles, policy_allows, staff_level
 from core.presentation import command_card
@@ -22,7 +23,7 @@ from core.when import minutes_of
 from database.content_cases import count
 from database.store import Denied
 from services import warnings
-from services.moderation import ACTION_LABELS, STATUS_LABELS, perform
+from services.moderation import ACTION_LABELS, STATUS_LABELS, log_action, perform
 
 Reason = ac.Range[str, 1, 180]
 
@@ -236,12 +237,17 @@ class Moderation(commands.Cog):
             store.finish(case, "rejected" if exc.status < 500 else "unknown")
             raise
         store.finish(case, "completed")
-        await audit_event(
+        await log_action(
             interaction.client,
             guild,
-            f"#{case} • {member_id} yasağı kaldırıldı.",
-            actor_id=interaction.user.id,
+            interaction.user.id,
+            target,
+            "unban",
+            case,
+            clean(reason),
         )
+        if banned := log_cards.active(store.db, guild.id, target.id, "ban"):
+            await log_cards.settle(interaction.client, guild, banned, interaction.user.id)
         await reply(interaction, "Yasak kaldırıldı", f"#{case} • {member_id}")
 
     unban.autocomplete("member_id")(suggest.bans)
@@ -263,12 +269,16 @@ class Moderation(commands.Cog):
         if member and not owner and staff_level(store, guild, member):
             raise Denied("Yetkililerin uyarılarını yalnızca sunucu sahibi silebilir.")
         interaction.client.store.revoke(guild.id, interaction.user.id, case)
-        await audit_event(
+        await log_action(
             interaction.client,
             guild,
-            f"#{case} • Uyarı iptal edildi.",
-            actor_id=interaction.user.id,
+            interaction.user.id,
+            member or discord.Object(id=target[0]),
+            "revoke",
+            case,
+            f"İptal edilen uyarı #{case}",
         )
+        await log_cards.settle(interaction.client, guild, case, interaction.user.id)
         await reply(interaction, "Uyarı iptal edildi", f"#{case}")
 
     revoke.autocomplete("case")(suggest.warnings)

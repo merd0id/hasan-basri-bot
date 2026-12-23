@@ -86,6 +86,8 @@ async def mark_cards(bot, g, rows, name, value, color=None):
                 embed.color = color
             view = discord.ui.View(timeout=600)
             url = f"https://discord.com/channels/{g.id}/{row.channel}/{row.message}"
+            for item in controls(row.id, is_open=row.state == "open", deleted=row.deleted):
+                view.add_item(item)
             add_actions(
                 view,
                 row.author,
@@ -95,8 +97,6 @@ async def mark_cards(bot, g, rows, name, value, color=None):
                 None if row.deleted else url,
                 False,
             )
-            for item in controls(row.id, is_open=row.state == "open", deleted=row.deleted):
-                view.add_item(item)
             await card.edit(embed=embed, view=view)
         except discord.HTTPException:
             log.warning("Bildirim kartı güncellenemedi • %s", row.id)

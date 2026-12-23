@@ -28,6 +28,12 @@ Silinen kanal veya rolün adı, izinleri, sırası ve rol üyeleridir. Mesaj iç
 **expiry** · `id, until`<br>
 id vakaya bağlanır. until süreli yaptırımın bitişidir.
 
+**log_cards** · `case_id, guild, channel, message, created`<br>
+Uyarı, susturma ve yasak vakalarının log kartıdır. Ceza kaldırılınca kart buradan bulunur ve satır silinir. 90 gün saklanır.
+
+**log_merged** · `message, guild, original, created`<br>
+Tek kartta birleşen silmelerdir. message log kartını, original silinen mesajı gösterir. Metin içermez. 7 gün saklanır.
+
 **content_reviews** · `message, channel, case_id, dm, appealed, reviewer`<br>
 case_id vakayı, dm bildirim bilgisini, appealed itirazı, reviewer kararı veren hesabı izler.
 

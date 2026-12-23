@@ -1,5 +1,9 @@
 """Log merkezi, kanal izinlerine bağlı arama ve Türkiye saatli günlük özet."""
 
+import asyncio
+import logging
+import time
+from collections import Counter
 from datetime import datetime, timedelta
 
 import discord
@@ -13,23 +17,80 @@ from database import logbook as book
 from database.store import Denied
 
 
+def tally(db, gid, a, b):
+    """Aralıktaki kartları türe ve başlığa göre say. Tek kartta birleşen silmeler ayrı sayılır."""
+    args = (gid, a, b)
+    counts = Counter(
+        dict(
+            db.execute(
+                "SELECT kind,count(*) FROM audit_index WHERE guild=? AND created>=? AND created<? GROUP BY kind",
+                args,
+            )
+        )
+    )
+    titles = Counter(
+        dict(
+            db.execute(
+                "SELECT title,count(*) FROM log_detail WHERE guild=? AND created>=? AND created<? GROUP BY title",
+                args,
+            )
+        )
+    )
+    # Kartın ilk mesajı log_detail içinde sayılır, burada yalnızca sonradan eklenenler var.
+    merged = db.execute(
+        "SELECT count(*) FROM log_merged WHERE guild=? AND created>=? AND created<?", args
+    ).fetchone()[0]
+    counts["message"] += merged
+    titles["Mesaj silindi"] += merged
+    return +counts, +titles
+
+
+def hourly(db, gid, start):
+    """Günün saatlik kayıt sayıları. Türkiye'de saat farkı sabit olduğu için gün 24 saattir."""
+    a = int(start.timestamp())
+    result = [0] * 24
+    for table in ("audit_index", "log_merged"):
+        for hour, n in db.execute(
+            f"SELECT (created-?)/3600,count(*) FROM {table} WHERE guild=? AND created>=? AND created<? GROUP BY 1",
+            (a, gid, a, a + 86400),
+        ):
+            result[hour] += n
+    return result
+
+
+async def digest(bot, guild, start, *, attach=True):
+    """Özet kartını ve saatlik grafiğini channel.send ile gönderilebilecek biçimde hazırla."""
+    embed = report(bot, guild, start)
+    values = hourly(bot.store.db, guild.id, start)
+    if not attach or not any(values):
+        return {"embed": embed}
+    from services.cards import hourly_chart
+
+    before = hourly(bot.store.db, guild.id, start - timedelta(days=1))
+    try:
+        image = await asyncio.to_thread(hourly_chart, start, values, before)
+    except (OSError, ValueError):
+        logging.getLogger(__name__).warning("Günlük log grafiği çizilemedi.", exc_info=True)
+        return {"embed": embed}
+    embed.set_image(url="attachment://log-ozeti.png")
+    return {"embed": embed, "file": discord.File(image, filename="log-ozeti.png")}
+
+
 def report(bot, guild, start):
     db = bot.store.db
     a = int(start.timestamp())
     b = a + 86400
     args = (guild.id, a, b)
-    counts = dict(
-        db.execute(
-            """SELECT kind,count(*) FROM audit_index WHERE guild=? AND created>=? AND created<? GROUP BY kind""",
-            args,
-        )
-    )
-    titles = dict(
-        db.execute(
-            """SELECT title,count(*) FROM log_detail WHERE guild=? AND created>=? AND created<? GROUP BY title""",
-            args,
-        )
-    )
+    counts, titles = tally(db, guild.id, a, b)
+    # Gün bitmediyse dünün yalnızca aynı saate kadarki bölümüyle karşılaştır.
+    until = min(b, max(a, int(time.time()) + 1)) - 86400
+    old_counts, old_titles = tally(db, guild.id, a - 86400, until)
+    compare = bool(old_counts)
+
+    def shown(now, old):
+        change = f" {'▲' if now > old else '▼'}{abs(now - old)}" if compare and now != old else ""
+        return f"**{now}**{change}"
+
     top = db.execute(
         """SELECT source,count(*) n FROM log_detail WHERE guild=? AND created>=? AND created<? AND source IS NOT NULL GROUP BY source ORDER BY n DESC LIMIT 3""",
         args,
@@ -40,7 +101,8 @@ def report(bot, guild, start):
     ).fetchall()
     embed = discord.Embed(
         title=f"📊 Günlük log özeti · {start:%d.%m.%Y}",
-        description=f"**{sum(counts.values())}** kayıt · {len(counts)} etkin kategori",
+        description=f"{shown(sum(counts.values()), sum(old_counts.values()))} kayıt · {len(counts)} etkin kategori"
+        + ("\n-# ▲ ▼ önceki günün aynı saatlerine göre değişim" if compare else ""),
         color=ACCENT,
         timestamp=discord.utils.utcnow(),
     )
@@ -58,11 +120,20 @@ def report(bot, guild, start):
     ]:
         embed.add_field(
             name=heading,
-            value="\n".join(f"{label} · **{titles.get(key, 0)}**" for label, key in pairs),
+            value="\n".join(
+                f"{label} · {shown(titles[key], old_titles[key])}" for label, key in pairs
+            ),
         )
     embed.add_field(
         name="🛡️ Denetim",
-        value=f"Moderasyon · **{counts.get('moderation', 0)}**\nGüvenlik uyarısı · **{titles.get('Güvenlik uyarısı', 0)}**\nSes · **{counts.get('voice', 0)}**",
+        value="\n".join(
+            f"{label} · {shown(now[key], old[key])}"
+            for label, now, old, key in (
+                ("Moderasyon", counts, old_counts, "moderation"),
+                ("Güvenlik uyarısı", titles, old_titles, "Güvenlik uyarısı"),
+                ("Ses", counts, old_counts, "voice"),
+            )
+        ),
     )
     embed.add_field(
         name="📍 En çok log üreten kanallar",
@@ -82,14 +153,14 @@ def report(bot, guild, start):
     return embed
 
 
-def digest_text(store, guild, digest):
+def digest_text(store, guild, period):
     """Kurucuya özel mesajla giden günlük veya haftalık rapor."""
     from services.operations import report as stats
 
-    days = 7 if digest == "Haftalık" else 1
+    days = 7 if period == "Haftalık" else 1
     daily = stats(store, guild, days + 1)["daily"][:-1]
     return (
-        f"📊 **{guild.name} · {digest} rapor** · Son {days} tam gün\n"
+        f"📊 **{guild.name} · {period} rapor** · Son {days} tam gün\n"
         f"💬 {sum(r[2] for r in daily)} mesaj · ↗ {sum(r[3] for r in daily)} giriş · ↘ {sum(r[4] for r in daily)} çıkış\n"
         "Tercihlerini /panel özet ile değiştir."
     )
@@ -105,16 +176,16 @@ async def tick(bot, now=None):
             continue
         hour = int(store.get(gid, "log_hour", -1))
         day = str(now.date())
-        digest = store.get(gid, "owner_digest")
+        period = store.get(gid, "owner_digest")
         if (
             now.hour >= 9
-            and (digest == "Günlük" or digest == "Haftalık" and now.weekday() == 0)
+            and (period == "Günlük" or period == "Haftalık" and now.weekday() == 0)
             and store.get(gid, "digest_sent") != day
             and guild.owner
         ):
             try:
                 await guild.owner.send(
-                    digest_text(store, guild, digest),
+                    digest_text(store, guild, period),
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except discord.HTTPException:
@@ -126,7 +197,12 @@ async def tick(bot, now=None):
         if channel:
             try:
                 await channel.send(
-                    embed=report(bot, guild, book.day_start(now) - timedelta(days=1)),
+                    **await digest(
+                        bot,
+                        guild,
+                        book.day_start(now) - timedelta(days=1),
+                        attach=channel.permissions_for(getattr(guild, "me", None)).attach_files,
+                    ),
                     allowed_mentions=discord.AllowedMentions.none(),
                 )
             except (discord.HTTPException, OSError):
