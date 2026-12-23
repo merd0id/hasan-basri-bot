@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.15.1
+
+- **İzleyici güncellemesi** · `install-monitor.sh`, GitHub üzerinden onaylı yayınla gelen sürümlerde hiçbir şey yazmadan duruyordu. Artık sürümün root sahipli bir kopyasını kurar. Sonraki yayınlar bu kopyayı silmez.
+- **Anlaşılır sonuç** · Betik başarıda `İzleyici güncellendi` ve sürüm numarasını, hatada nedenini yazar. Yeni kopya açılmazsa çalışan izleyiciye dokunmaz.
+
 ## 12.15.0
 
 - **Telegram'dan kesinti uyarısı** · VPS izleyicisi healthchecks.io'ya sinyal gönderebilir. Sinyal kesilince uyarı Discord'dan bağımsız olarak Telegram'a gelir. Varsayılan olarak kapalıdır.

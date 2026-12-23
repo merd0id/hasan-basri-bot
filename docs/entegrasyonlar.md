@@ -12,7 +12,7 @@ systemctl is-active hb-monitor hb-signals
 sudo journalctl -u hb-monitor -u hb-signals -n 30 --no-pager
 ```
 
-İzleyici sabit bir sürüme bağlanır. Yeni manuel sürüme taşımak için aynı kurucuyu tekrar çalıştır. Eski sürüm otomatik disk temizliğinden korunur. Sinyal servisi systemd journal okur. Ağ erişimi sınırlıdır ve yalnızca son beş dakikanın toplu sayaçlarını aktarır. ssh.service için Failed password ve Failed publickey, bot için SQLite ve kritik hata kalıpları izlenir. Tarama her kaynakta son 1000 satırla sınırlıdır. Kayıt sayıları benzersiz olay sayıları olmayabilir.
+İzleyici sabit bir sürüme bağlanır. Yeni sürüme taşımak için aynı kurucuyu tekrar çalıştır. Başarılı olunca `İzleyici güncellendi` ve sürüm numarasını yazar. Onaylı yayında dosyaların kopyası `/opt/hasan-basri-bot/monitors` altında tutulur. Eski sürüm otomatik disk temizliğinden korunur. Sinyal servisi systemd journal okur. Ağ erişimi sınırlıdır ve yalnızca son beş dakikanın toplu sayaçlarını aktarır. ssh.service için Failed password ve Failed publickey, bot için SQLite ve kritik hata kalıpları izlenir. Tarama her kaynakta son 1000 satırla sınırlıdır. Kayıt sayıları benzersiz olay sayıları olmayabilir.
 
 ### Ağ kontrolleri
 
