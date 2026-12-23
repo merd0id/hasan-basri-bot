@@ -17,6 +17,8 @@ from services import feeds
 log = logging.getLogger(__name__)
 
 
+# Yeni yayın veya video duyurusunun kartını üretir. Panel önizlemesi aynı işlevi kullanır.
+# Çağıran: Streams.announce, services.previews.feed.
 def feed_card(heading, title, url, detail, color, image=None):
     """Yeni yayın veya video duyurusunun kartı."""
     card = discord.Embed(
@@ -25,21 +27,36 @@ def feed_card(heading, title, url, detail, color, image=None):
     return card.set_image(url=image) if image else card
 
 
+# Twitch ve YouTube takiplerini yönetir ve yeni içeriği kanala duyurur.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Streams(commands.Cog):
+    # Takip tablosunu veritabanına kurar.
+    # Kullandığı: services.feeds.install.
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.store.db
         feeds.install(self.db)
 
+    # Yayın denetleme döngüsünü bir kez başlatır.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Streams.poll.
     @commands.Cog.listener()
     async def on_ready(self):
         """Bağlantı hazırken takibi başlat."""
         if not self.poll.is_running():
             self.poll.start()
 
+    # Bileşen kaldırılırken yayın döngüsünü durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Streams.poll.
     def cog_unload(self):
         self.poll.cancel()
 
+    # Yayın takibi ekler, siler veya listeler. Hesabın doğruluğunu services.feeds denetler.
+    # Çağıran: Discord'da /yayınbildir komutu.
+    # Kullandığı: core.permissions.access, core.ui.reply, database.store.Denied,
+    # services.feeds.follow, core.audit.audit_event.
     @ac.command(
         name="yayınbildir", description="Twitch yayınlarını ve YouTube videolarını kanala duyurur."
     )
@@ -94,6 +111,11 @@ class Streams(commands.Cog):
             self.bot, i.guild, f"Yayın takibi • {platform} • {name}", "server", actor_id=i.user.id
         )
 
+    # Beş dakikada bir bütün takipleri okur. Twitch hesaplarını toplu sorar ve tek hesabın hatası
+    # diğerlerini durdurmaz.
+    # Çağıran: zamanlayıcı (minutes=5), Streams.on_ready, Streams.cog_unload.
+    # Kullandığı: services.feeds.session, services.feeds.credentials, services.feeds.twitch,
+    # Streams.stream, Streams.videos ve 1 yer daha.
     @tasks.loop(minutes=5)
     @resilient
     async def poll(self):
@@ -129,11 +151,17 @@ class Streams(commands.Cog):
                 except (*feeds.FAILURES, discord.HTTPException) as exc:
                     log.warning("Yayın takibi başarısız: kayıt=%s %s", row[0], type(exc).__name__)
 
+    # Son duyurulan içeriği gönderimden önce kaydeder. Bağlantı yarıda kalırsa aynı duyuru tekrar
+    # gitmez.
+    # Çağıran: Streams.stream, Streams.videos.
     def mark(self, fid, seen):
         """Göndermeden önce işaretle. Belirsiz ağ hatası aynı duyuruyu yinelemesin."""
         with self.db:
             self.db.execute("UPDATE feeds SET seen=? WHERE id=?", (seen, fid))
 
+    # Yeni Twitch yayınını kimliğiyle ayırt edip bir kez duyurur.
+    # Çağıran: Streams.poll.
+    # Kullandığı: Streams.mark, Streams.announce.
     async def stream(self, row, live):
         """Aynı Twitch yayınını yalnızca bir kez duyur."""
         current = (live or {}).get(row[3])
@@ -149,6 +177,9 @@ class Streams(commands.Cog):
             0x9146FF,
         )
 
+    # Son görülenden yeni en çok üç videoyu eskiden yeniye duyurur.
+    # Çağıran: Streams.poll.
+    # Kullandığı: Streams.mark, Streams.announce.
     async def videos(self, row, found):
         """Son görülen zamandan yeni en fazla üç videoyu eskiden yeniye duyur."""
         fresh = [v for v in (found[1] if found else []) if v[0] > int(row[7])][:3]
@@ -166,6 +197,9 @@ class Streams(commands.Cog):
                 f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg",
             )
 
+    # Duyuru kartını seçilen kanala yollar ve yalnızca ayarlanan rolü etiketler.
+    # Çağıran: Streams.stream, Streams.videos.
+    # Kullandığı: feed_card.
     async def announce(self, row, heading, title, url, detail, color, image=None):
         guild = self.bot.get_guild(row[1])
         channel = guild and guild.get_channel(row[5])

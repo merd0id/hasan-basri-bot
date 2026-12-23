@@ -14,6 +14,10 @@ from core.outage import stop_context
 from database.store import Store
 
 
+# Duruşu henüz bildirilmemiş sunucuları bulur ve zamanını kaydeder. Ağ isteğinden önce yazdığı için
+# saat kaybolmaz.
+# Çağıran: main.
+# Kullandığı: core.outage.stop_context, core.availability.read, core.availability.save.
 def pending(store, allowed):
     """Çökme zamanını HTTP isteğinden önce yaz. Bildirilmiş duruşları atla."""
     now = int(time.time())
@@ -30,6 +34,11 @@ def pending(store, allowed):
             yield gid, int(route), now if state["online"] else state["stamp"]
 
 
+# Log kanalının izinlerini yeniden denetleyip duruş kartını yollar. Başarılı olursa aynı duruşu
+# tekrar bildirmez.
+# Çağıran: main.
+# Kullandığı: core.audit.usable, core.availability.offline_card, core.availability.read,
+# core.availability.save.
 async def deliver(client, store, gid, cid, stamp):
     """REST ile rol ve kanal izinlerini yeniden doğrula. Herkese açık hedefe yazma."""
     guild = await client.fetch_guild(gid)
@@ -53,6 +62,10 @@ async def deliver(client, store, gid, cid, stamp):
         )
 
 
+# Servis durduktan sonra Gateway açmadan bekleyen kartları gönderir. Discord yanıt vermezse yeniden
+# başlatmayı sekiz saniyeden çok bekletmez.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.config.settings, database.store.Store, pending, deliver.
 async def main():
     """Yeniden başlatmayı uzun bir Discord kesintisi boyunca bekletme."""
     token, allowed, folder = settings()

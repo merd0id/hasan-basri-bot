@@ -17,10 +17,15 @@ log = logging.getLogger(__name__)
 KEY = "starboard"
 
 
+# Pano kartının üstündeki yıldız sayısı ve kaynak kanal yazısını hazırlar.
+# Çağıran: Starboard.update, services.previews.star.
 def star_text(stars, source):
     return f"⭐ **{stars}** · {source.mention}"
 
 
+# Panoya taşınan mesajın metnini, yazarını ve bağlantısını karta dizer. Önizleme ekranı da bunu
+# kullanır.
+# Çağıran: Starboard.update, services.previews.star.
 def star_card(author, content, created, url):
     """Panoya taşınan mesajın kartı."""
     return (
@@ -30,11 +35,16 @@ def star_card(author, content, created, url):
     )
 
 
+# Pano kanalını ve yıldız eşiğini okur, kapalıysa sıfır döndürür.
+# Çağıran: Starboard.on_raw_reaction_add, services.previews.star.
 def settings(store, gid):
     """Pano kanalı ve eşik. Kapalıyken (0, 0)."""
     return json.loads(store.get(gid, KEY, "[0,0]"))
 
 
+# Panonun, kaynak kanalı göremeyen bir role açık olduğunu bulur. Gizli kanaldaki mesajın panoya
+# taşınmasını önler.
+# Çağıran: Starboard.on_raw_reaction_add.
 def exposes(guild, board, source):
     """Panoyu gören bir rol kaynağı göremiyorsa mesajı taşımak onu açığa çıkarır."""
     return any(
@@ -43,6 +53,10 @@ def exposes(guild, board, source):
     )
 
 
+# Botun kanal izinlerini denetleyip panoyu ve eşiği kaydeder, kanal verilmezse panoyu kapatır.
+# Çağıran: cogs.board.Board.board.
+# Kullandığı: core.permissions.access, core.ui.reply, database.store.Denied,
+# core.audit.audit_event.
 async def configure(i, kanal, eşik):
     """/topluluk işlem:pano-ayar. Eşik verilmezse 3, kanal verilmezse kapat."""
     guild, _, _ = access(i, True)
@@ -64,7 +78,11 @@ async def configure(i, kanal, eşik):
     )
 
 
+# Yeterli yıldız alan mesajların kopyasını panoda tutar ve sayıyı günceller.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Starboard(commands.Cog):
+    # Pano tablosunu ve aynı mesajın iki kez taşınmasını önleyen kilidi kurar.
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.store.db
@@ -74,6 +92,10 @@ class Starboard(commands.Cog):
             guild INTEGER,source INTEGER PRIMARY KEY,board INTEGER,post INTEGER,stars INTEGER)"""
         )
 
+    # Yıldız tepkisinde kanalların uygunluğunu denetleyip update işlevini çağırır. Eski mesajlarda
+    # da çalışır.
+    # Çağıran: Discord olayı on_raw_reaction_add.
+    # Kullandığı: settings, exposes, Starboard.update.
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload):
         """Eşik geçildiğinde kartı gönder, sonraki yıldızlarda sayıyı yenile."""
@@ -101,6 +123,10 @@ class Starboard(commands.Cog):
             except discord.HTTPException as exc:
                 log.warning("Yıldız panosu güncellenemedi: %s", exc.code)
 
+    # Yazarın kendisini ve botları çıkararak yıldızları sayar. Kart varsa sayısını yeniler, yoksa
+    # oluşturur.
+    # Çağıran: Starboard.on_raw_reaction_add.
+    # Kullandığı: star_text, star_card.
     async def update(self, guild, board, source, mid, need):
         """Yazarın kendi yıldızını ve botları sayma."""
         message = await source.fetch_message(mid)
@@ -139,6 +165,8 @@ class Starboard(commands.Cog):
                 "INSERT INTO starboard VALUES(?,?,?,?,?)", (guild.id, mid, board.id, post.id, stars)
             )
 
+    # Kaynak mesaj silinince panodaki kopyasını ve kaydını kaldırır.
+    # Çağıran: Starboard.on_raw_message_delete, Starboard.on_raw_bulk_message_delete.
     async def forget(self, gid, mids):
         """Kaynağı silinen mesajın kopyasını da kaldır."""
         if gid not in self.bot.allowed:
@@ -158,10 +186,16 @@ class Starboard(commands.Cog):
                     except discord.HTTPException as exc:
                         log.warning("Pano kartı silinemedi: %s", exc.code)
 
+    # Tek mesaj silinmesini forget işlevine iletir.
+    # Çağıran: Discord olayı on_raw_message_delete.
+    # Kullandığı: Starboard.forget.
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         await self.forget(payload.guild_id, [payload.message_id])
 
+    # Toplu silinen bütün mesajları forget işlevine iletir.
+    # Çağıran: Discord olayı on_raw_bulk_message_delete.
+    # Kullandığı: Starboard.forget.
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload):
         await self.forget(payload.guild_id, payload.message_ids)

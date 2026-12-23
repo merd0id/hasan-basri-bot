@@ -12,6 +12,9 @@ from database.store import Denied, Store
 from services.registration import Registry, staff_access
 
 
+# Kayıt rolleri ve kanalları ayarlı geçici veritabanı verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     db = Store(":memory:")
@@ -21,6 +24,10 @@ def store():
     db.db.close()
 
 
+# Başvurunun yeniden başlatmada kaldığını, kişisel bilgilerin karardan sonra silindiğini ve bekleme
+# süresini sınar.
+# Kullandığı: database.registration.Applications, database.store.Denied,
+# database.registration.Applications.latest.
 def test_persistent_and_private(store):
     data = Applications(store)
     row = data.submit(1, 12, "Oyuncu", "Oyun")
@@ -41,7 +48,13 @@ def test_persistent_and_private(store):
         assert data.submit(1, 12, "Yeni", "").id != row.id
 
 
+# Başvuru formu ile yetkili kuyruğunun Discord sınırlarına uyduğunu doğrular.
 def test_widgets(store):
+    # On üç başvuru açıp form ve iki kuyruk sayfasını oluşturur.
+    # Çağıran: test_widgets.
+    # Kullandığı: database.registration.Applications, cogs.registration.Entry,
+    # cogs.registration.Review, cogs.registration.ApplicationForm, cogs.registration.ReasonForm ve
+    # 1 yer daha.
     async def exercise():
         data = Applications(store)
         for i in range(13):
@@ -59,7 +72,11 @@ def test_widgets(store):
     asyncio.run(exercise())
 
 
+# Sayı gibi sıralanabilen, izinsiz sahte rol sağlar.
+# Kullanan: make_context.
+# Temel sınıf: int.
 class Role(int):
+    # Rolün sayı değerini kimlik olarak verir.
     @property
     def id(self):
         return int(self)
@@ -67,10 +84,15 @@ class Role(int):
     managed = False
     permissions = discord.Permissions.none()
 
+    # Rolün herkes rolü olmadığını bildirir.
     def is_default(self):
         return False
 
 
+# Kayıt yetkilisi, başvuran ve sunucuyla sahte işlem ortamı kurar.
+# Çağıran: test_staff_cannot_moderate, test_double_approval, test_decline, test_approved_name ve 3
+# yer daha.
+# Kullandığı: Role.
 def make_context(store):
     bot = Obj(allowed={1}, store=store)
     actor = Obj(id=11, get_role=lambda key: key == 7, mention="staff")
@@ -97,6 +119,9 @@ def make_context(store):
     return Obj(client=bot, guild=guild, user=actor), target
 
 
+# Kayıt yetkilisinin moderasyon yapamadığını ve acil durumda onay veremediğini sınar.
+# Kullandığı: make_context, services.registration.staff_access, database.store.Denied,
+# core.permissions.access.
 def test_staff_cannot_moderate(store):
     ctx, _ = make_context(store)
     staff_access(ctx.client, ctx.guild, ctx.user)
@@ -111,11 +136,16 @@ def test_staff_cannot_moderate(store):
         staff_access(ctx.client, ctx.guild, ctx.user)
 
 
+# Aynı başvuruyu iki yetkili onaylasa da rollerin bir kez verildiğini doğrular.
+# Kullandığı: make_context, services.registration.Registry, database.store.Denied,
+# database.registration.Applications.latest.
 def test_double_approval(store):
     ctx, target = make_context(store)
     registry = Registry(ctx.client)
     row = registry.requests.submit(1, 12, "Tester", "")
 
+    # Aynı başvuru için iki onayı aynı anda başlatır.
+    # Çağıran: test_double_approval.
     async def exercise():
         return await asyncio.gather(
             *(registry.decide(ctx, row.id, True) for _ in range(2)), return_exceptions=True
@@ -132,6 +162,9 @@ def test_double_approval(store):
         asyncio.run(registry.decide(ctx, None, True, manual=12))
 
 
+# Reddedilen başvurunun kaydedildiğini ve rol değiştirmediğini sınar.
+# Kullandığı: make_context, services.registration.Registry,
+# database.registration.Applications.latest.
 def test_decline(store):
     ctx, target = make_context(store)
     registry = Registry(ctx.client)
@@ -142,7 +175,11 @@ def test_decline(store):
     target.remove_roles.assert_not_awaited()
 
 
+# Aynı anda iki hazır olayı gelse de başvuru panelinin bir kez yayınlandığını doğrular.
 def test_publish_once(store):
+    # Kayıt modülünün hazır olayını iki kez birlikte çağırır.
+    # Çağıran: test_publish_once.
+    # Kullandığı: cogs.registration.Registration.
     async def exercise():
         bot = Obj(
             store=store,
@@ -159,19 +196,26 @@ def test_publish_once(store):
     asyncio.run(exercise())
 
 
+# Renk seçince eski renk rolünün kalktığını ve izinli rolün reddedildiğini sınar.
+# Kullandığı: services.member_colors.apply_color, database.store.Denied.
 def test_color_switch_and_reset(store, monkeypatch):
     from collections import defaultdict
     from unittest.mock import Mock
 
     from services.member_colors import apply_color
 
+    # İzinleri testte değiştirilebilen sahte renk rolüdür.
+    # Kullanan: test_color_switch_and_reset.
+    # Temel sınıf: int.
     class Color(int):
         managed = False
         permissions = Obj(value=0)
 
+        # Renk rolünün herkes rolü olmadığını bildirir.
         def is_default(self):
             return False
 
+        # Rolün sayı değerini kimlik olarak verir.
         @property
         def id(self):
             return int(self)
@@ -200,16 +244,23 @@ def test_color_switch_and_reset(store, monkeypatch):
         asyncio.run(apply_color(cog, g, 12, "Mor"))
 
 
+# Renk seçiminin kayıt sistemi kapalıyken de yalnızca onaylı üyede çalıştığını ve rengin görünür
+# sıraya taşındığını sınar.
+# Kullandığı: services.member_colors.apply_color, database.store.Denied.
 def test_palette_standalone_roles(store):
     from collections import defaultdict
 
     from services.member_colors import apply_color
 
+    # Kayıt sisteminden bağımsız test için sıralanabilen sahte roldür.
+    # Kullanan: test_palette_standalone_roles.
+    # Temel sınıf: int.
     class Role(int):
         managed = False
         permissions = Obj(value=0)
         id = property(int)
 
+        # Rolün herkes rolü olmadığını bildirir.
         def is_default(self):
             return False
 
@@ -246,6 +297,9 @@ def test_palette_standalone_roles(store):
     assert roles[6].edit.await_count == 1
 
 
+# Özel renklerin sunucuya özgü kaldığını ve hatalı ad veya kodun reddedildiğini sınar.
+# Kullandığı: services.member_colors.add_color, services.member_colors.custom_colors,
+# database.store.Denied.
 def test_custom_palette(store):
     from services.member_colors import add_color, custom_colors
 
@@ -263,6 +317,11 @@ def test_custom_palette(store):
             add_color(store, 1, name, code)
 
 
+# Başvuru yaşının, doğum tarihinin, özel onay mesajının ve bilgi temizliğinin doğru çalıştığını
+# sınar.
+# Kullandığı: cogs.registration.validate_profile, database.store.Denied,
+# database.registration.Applications, database.registration.Applications.latest,
+# cogs.registration.ColorPicker.favorite ve 1 yer daha.
 def test_application_profile(store):
     from cogs.registration import approval_message, validate_profile
 
@@ -283,10 +342,16 @@ def test_application_profile(store):
     assert "Selam Ali, burası Ottoman." in dm and "/yardım" in dm
 
 
+# Başvuru önizlemesini ve yalnızca kayıt yetkilisi rolünün etiketlendiğini sınar.
 def test_registration_preview_and_staff_ping(store):
     from cogs.registration import ApplicationPreview, ColorForm
     from cogs.registration_setup import WelcomeDM
 
+    # Önizlemeyi doldurup başvuruyu yetkili kanalına gönderir.
+    # Çağıran: test_registration_preview_and_staff_ping.
+    # Kullandığı: cogs.registration_setup.WelcomeDM, cogs.registration.ApplicationForm,
+    # cogs.registration.ApplicationPreview, cogs.registration.ApplicationPreview.next_step,
+    # cogs.registration.ColorForm ve 1 yer daha.
     async def exercise():
         bot = Obj(store=store, allowed={1}, add_view=lambda v: None)
         guild = Obj(id=1, icon=None, name="Test", fetch_member=AsyncMock(return_value=Obj(id=12)))
@@ -314,6 +379,8 @@ def test_registration_preview_and_staff_ping(store):
     asyncio.run(exercise())
 
 
+# Karşılama ve uğurlama görsellerinin beklenen boyutta üretildiğini doğrular.
+# Kullandığı: services.social_cards.arrival_png.
 def test_arrival_graphics():
     from PIL import Image
 
@@ -324,7 +391,11 @@ def test_arrival_graphics():
             assert image.size == (934, 400)
 
 
+# Üyenin özel mesajı kapalı olsa da onayın geçerli kaldığını sınar.
 def test_closed_dms_keep_approval(store):
+    # Özel mesajı reddeden üyenin başvurusunu onaylar.
+    # Çağıran: test_closed_dms_keep_approval.
+    # Kullandığı: cogs.registration.Registration, database.registration.Applications.latest.
     async def exercise():
         cog = Registration(Obj(store=store, add_view=lambda v: None))
         row = cog.requests.submit(1, 12, "Ali", "")
@@ -350,6 +421,8 @@ def test_closed_dms_keep_approval(store):
     asyncio.run(exercise())
 
 
+# Onayda takma adın seçilen kalıba göre verildiğini sınar.
+# Kullandığı: make_context, services.registration.Registry.
 @pytest.mark.parametrize(
     "pattern,expected", [(None, "∮ Mert 24"), ("{adı} | {yaş}", "Mert | 24"), ("{adı}", "Mert")]
 )
@@ -365,6 +438,8 @@ def test_approved_name(store, pattern, expected):
     assert target.edit.await_args.kwargs["nick"] == expected
 
 
+# Uzun takma adın kısaltıldığını ve hatalı kalıbın reddedildiğini doğrular.
+# Kullandığı: services.registration.registration_nick, database.store.Denied.
 def test_nick_validation():
     from services.registration import registration_nick
 
@@ -374,6 +449,9 @@ def test_nick_validation():
             registration_nick(bad, "Mert", 24)
 
 
+# Takma ad verilemese de başvurunun onaylandığını ve durumun bildirildiğini sınar.
+# Kullandığı: make_context, services.registration.Registry,
+# database.registration.Applications.latest.
 def test_nick_permission_failure(store):
     ctx, target = make_context(store)
     target.edit = AsyncMock(side_effect=discord.Forbidden(Obj(status=403, reason="Forbidden"), ""))
@@ -384,9 +462,16 @@ def test_nick_permission_failure(store):
     assert registry.requests.latest(1, 12).state == "approved"
 
 
+# Yetkili düzenlemesinin eski ekranı geçersiz kıldığını ve kararın son bilgilerle uygulandığını
+# sınar.
 def test_staff_edit_review_and_close(store):
     from cogs.registration import EditApplication
 
+    # Aynı başvuruyu iki ekranda açar, düzenler ve onaylar.
+    # Çağıran: test_staff_edit_review_and_close.
+    # Kullandığı: make_context, cogs.registration.Registration,
+    # cogs.registration.Registration.show_review, cogs.registration.EditApplication,
+    # database.store.Denied.
     async def run():
         ctx, target = make_context(store)
         ctx.guild.name = "Test"

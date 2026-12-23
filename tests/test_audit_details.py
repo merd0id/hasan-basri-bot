@@ -7,6 +7,8 @@ from core.audit_details import details
 from services.member_colors import options
 
 
+# Kanal logunda değişikliklerin göründüğünü, özel konu metninin sızmadığını sınar.
+# Kullandığı: core.audit_details.details.
 def test_channel_edit():
     entry = Obj(
         target=Obj(id=7),
@@ -22,6 +24,8 @@ def test_channel_edit():
     assert "<#7>" not in dict(details(entry, "channel_delete"))["Hedef"]
 
 
+# İzin değişikliğinde hedef rolün ve izin adının yazıldığını doğrular.
+# Kullandığı: core.audit_details.details.
 def test_overwrite():
     entry = Obj(
         target=Obj(id=14),
@@ -34,6 +38,9 @@ def test_overwrite():
     assert "manage_messages" in data["Değişiklikler"]
 
 
+# Renk seçeneklerinin Discord sınırına uyduğunu ve kayıt kartının doğru bilgileri istediğini sınar.
+# Kullandığı: services.member_colors.options, cogs.registration.ColorPicker,
+# cogs.registration.welcome.
 def test_choices_and_registration():
     assert len(options()) == 24
     assert len(ColorPicker().children[0].options) == 25
@@ -41,6 +48,8 @@ def test_choices_and_registration():
     assert "Gerçek ad" not in data and "Opsiyonel" in data and "Zorunlu" in data
 
 
+# Üye işlemlerinin doğru log türüne ve gerçek yetkiliyle gittiğini sınar.
+# Kullandığı: cogs.safety.Safety.
 def test_member_audit_cards():
     import asyncio
     from unittest.mock import AsyncMock, patch
@@ -58,6 +67,9 @@ def test_member_audit_cards():
     member = Obj(id=12, guild=guild)
     entry = Obj(guild=guild, user_id=2, target=member, reason="test", before=Obj(), after=Obj())
 
+    # Farklı denetim kayıtlarını sırayla gönderip kartları ve tekrar engelini doğrular.
+    # Çağıran: test_member_audit_cards.
+    # Kullandığı: cogs.safety.Safety.on_audit_log_entry_create, cogs.safety.Safety.audit_received.
     async def run():
         with (
             patch("cogs.safety.audit_event", new_callable=AsyncMock) as send,
@@ -84,6 +96,7 @@ def test_member_audit_cards():
     asyncio.run(run())
 
 
+# Discord gönderimi yavaşlatınca logun beklenip yeniden denendiğini sınar.
 def test_rate_limit_retry():
     import asyncio
     from unittest.mock import AsyncMock, patch
@@ -95,6 +108,9 @@ def test_rate_limit_retry():
     )
     channel = Obj(id=2, send=AsyncMock(side_effect=[error, Obj(id=None)]))
 
+    # İlk gönderimi sınıra takılan sahte kanalla iki denemeyi doğrular.
+    # Çağıran: test_rate_limit_retry.
+    # Kullandığı: core.audit.audit_event.
     async def run():
         with (
             patch("core.audit.destination", return_value=(channel, "")),

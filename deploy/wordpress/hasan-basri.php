@@ -12,6 +12,8 @@ defined('ABSPATH') || exit;
 
 const HB_BOT_VERSION = '2.2.0';
 
+// Tanıtım sayfasını veya oyun salonunu gösteren çerçeveyi üretir. İki kısa kod da bunu kullanır.
+// frame.js dosyasını da ekler, böylece çerçeve içeriğin boyuna uyar.
 function hb_bot_frame($title, $args) {
     wp_enqueue_script('hb-bot-frame', plugins_url('frame.js', __FILE__), array(), HB_BOT_VERSION, true);
     $args['v'] = HB_BOT_VERSION;
@@ -23,6 +25,7 @@ function hb_bot_frame($title, $args) {
 }
 
 // Tema menüsüyle çakışırsa [hasan_basri menu="hayir"] sayfanın kendi menüsünü gizler.
+// [hasan_basri] kısa kodunu karşılar. WordPress sayfayı çizerken çağırır.
 function hb_bot_landing_shortcode($atts) {
     $atts = shortcode_atts(array('menu' => 'evet'), $atts, 'hasan_basri');
     $hide = in_array(strtolower($atts['menu']), array('hayir', 'hayır', '0'), true);
@@ -31,6 +34,8 @@ function hb_bot_landing_shortcode($atts) {
 add_shortcode('hasan_basri', 'hb_bot_landing_shortcode');
 
 // Örnek: [hasan_basri_oyun oyun="blackjack"]. Bilinmeyen oyun adı ruleti açar.
+// [hasan_basri_oyun] kısa kodunu karşılar ve yalnızca bilinen oyunları açar. WordPress sayfayı
+// çizerken çağırır.
 function hb_bot_game_shortcode($atts) {
     $atts = shortcode_atts(array('oyun' => 'rulet'), $atts, 'hasan_basri_oyun');
     $games = array('rulet', 'blackjack', 'poker', 'slot', 'zar', 'yazi-tura', 'cark');

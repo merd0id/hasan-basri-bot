@@ -96,7 +96,13 @@ HEADERS = {
 }
 
 
+# Yönetim panelinin web sunucusu, girişi ve bütün panel istekleri buradan geçer. Asıl işleri
+# services altındaki modüllere yaptırır, kendisi oturum ve yetkiyi denetler.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Dashboard(commands.Cog):
+    # Oturum, giriş kodu ve kilit kayıtlarını bellekte açar. Bot yeniden başlayınca bütün girişler
+    # bu yüzden kapanır.
     def __init__(self, bot):
         """Giriş kodları ve oturumlar için bellekte ayrı kayıtlar oluştur."""
         self.bot = bot
@@ -119,6 +125,10 @@ class Dashboard(commands.Cog):
         self.logins = {}
         self.public_enabled = os.getenv("HB_PUBLIC_PANEL") == "1"
 
+    # Süresi dolan kodları, oturumları ve temizlik planlarını siler. Her istekten önce çalıştığı
+    # için eski anahtar kullanılamaz.
+    # Çağıran: Dashboard.access_view, Dashboard.close_sessions, Dashboard.issue,
+    # Dashboard.finish_login ve 3 yer daha.
     def cleanup(self):
         """Süresi geçen erişim kayıtlarını temizle."""
         for token, (_, _, expires) in list(self.plans.items()):
@@ -131,6 +141,11 @@ class Dashboard(commands.Cog):
         self.births = {k: v for k, v in self.births.items() if k in self.sessions}
         self.levels = {k: v for k, v in self.levels.items() if k in self.sessions}
 
+    # Kişinin panel düzeyini bulur. Oturum açılırken ve her istekte yeniden sorulur, böylece alınan
+    # yetki hemen etkisini yitirir.
+    # Çağıran: Dashboard.open_session, Dashboard.close_sessions, Dashboard.issue,
+    # Dashboard.finish_login ve 3 yer daha.
+    # Kullandığı: services.staff_panel.level_of, Dashboard.reader.
     def level(self, g, uid):
         """Panele giriş düzeyi: owner, admin, mod, reader veya None."""
         if uid == g.owner_id:
@@ -141,6 +156,10 @@ class Dashboard(commands.Cog):
             "reader" if self.reader(g, uid) else None
         )
 
+    # Yeni oturumu o anki yetki düzeyiyle kaydeder. Yetkili girişlerini kurucunun görebileceği
+    # işlem geçmişine yazar.
+    # Çağıran: Dashboard.finish_login, Dashboard.api.
+    # Kullandığı: Dashboard.level, Dashboard.remember.
     def open_session(self, key, g, uid):
         """Oturumu başlat. Yetkilinin girişi kurucunun işlem geçmişine yazılır."""
         self.sessions[key] = (g.id, g.owner_id, uid, monotonic() + IDLE)
@@ -149,6 +168,11 @@ class Dashboard(commands.Cog):
         if level in staff_panel.LEVELS:
             self.remember(g.id, uid, "Panel girişi", staff_panel.LEVELS[level])
 
+    # Panel erişimi sayfasında açık yetkili oturumlarını ve ayarları gösterir. Oturum anahtarlarını
+    # yanıta koymaz.
+    # Çağıran: Dashboard.manage.
+    # Kullandığı: Dashboard.cleanup, services.member_panel.name_of, services.member_panel.avatar,
+    # services.staff_panel.access_view.
     def access_view(self, g):
         """Panel erişimi sayfası. Oturum anahtarı tarayıcıya gönderilmez."""
         self.cleanup()
@@ -170,6 +194,10 @@ class Dashboard(commands.Cog):
         url = PUBLIC + "/panel" if self.public_runner and len(self.bot.allowed) == 1 else ""
         return staff_panel.access_view(self.bot, g, bool(self.secret), url, rows)
 
+    # Tek yetkilinin veya düzeyi değişenlerin oturumlarını kapatır. Kurucunun kendi oturumuna
+    # dokunmaz.
+    # Çağıran: Dashboard.manage.
+    # Kullandığı: Dashboard.level, Dashboard.cleanup.
     def close_sessions(self, g, uid=None):
         """Seçilen yetkilinin, seçilmediyse yetkisi değişen herkesin oturumunu kapat."""
         for key, (gid, _, actor, _) in list(self.sessions.items()):
@@ -179,6 +207,9 @@ class Dashboard(commands.Cog):
                 del self.sessions[key]
         self.cleanup()
 
+    # Oturumu on beş dakika uzatır ancak toplam sekiz saati aşırmaz. Yalnızca kullanıcının yaptığı
+    # işlemlerde çağrılır.
+    # Çağıran: Dashboard.api.
     def renew(self, key):
         """Etkin oturumu uzat. Kalan süreyi saniye olarak döndür."""
         now = monotonic()
@@ -187,6 +218,9 @@ class Dashboard(commands.Cog):
         self.sessions[key] = (*self.sessions[key][:3], expires)
         return max(0, int(expires - now))
 
+    # Salt okunur özet erişiminin açık ve kişinin yönetici rolünde olduğunu denetler. Acil durumda
+    # bu erişim kapanır.
+    # Çağıran: Dashboard.level, core.help_panel.visible_topics.
     def reader(self, g, uid):
         """Okuma yetkisini sunucu ve kullanıcı için denetle."""
         roles = self.bot.store.roles(g.id)
@@ -199,6 +233,10 @@ class Dashboard(commands.Cog):
             and member.get_role(roles[0])
         )
 
+    # Yerel giriş için iki dakikalık tek kullanımlık kod üretir. Aynı kişinin eski kodlarını ve
+    # oturumlarını iptal eder.
+    # Çağıran: Dashboard.open_panel.
+    # Kullandığı: Dashboard.level, database.store.Denied, Dashboard.cleanup.
     def issue(self, g, uid=None):
         """Kısa ömürlü giriş kodunu hesaba ve sunucuya bağla."""
         uid = uid or g.owner_id
@@ -213,6 +251,9 @@ class Dashboard(commands.Cog):
         self.codes[code] = (g.id, g.owner_id, uid, monotonic() + 120)
         return code
 
+    # Dış adresteki panelin yöneteceği tek sunucuyu verir. Birden çok izinli sunucu varsa yanlış
+    # sunucuyu açmamak için reddeder.
+    # Çağıran: Dashboard.begin_login, Dashboard.finish_login, Dashboard.app.page.
     def public_guild(self):
         """Tek sunucu kurulumunda yalnızca mevcut kurucu yönetebilir."""
         if not self.secret or len(self.bot.allowed) != 1 or not self.bot.is_ready():
@@ -222,6 +263,10 @@ class Dashboard(commands.Cog):
             raise web.HTTPServiceUnavailable()
         return guild
 
+    # Tanıtım sitesini yayımlar ve ayar açıksa dış panelin yerel dinleyicisini başlatır. Site
+    # yazılamasa da panel açılmayı sürdürür.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: services.site_look.publish, Dashboard.app.
     @commands.Cog.listener()
     async def on_ready(self):
         # Yeni sürümün site dosyaları ve kayıtlı görünüm yayınla birlikte siteye geçer.
@@ -243,6 +288,10 @@ class Dashboard(commands.Cog):
                 raise
             self.public_runner = runner
 
+    # Discord girişini başlatır, isteği tarayıcı çerezine bağlar. Bekleyen giriş sayısını
+    # sınırlayarak belleğin doldurulmasını önler.
+    # Çağıran: Dashboard.app.
+    # Kullandığı: Dashboard.public_guild, services.oauth.authorize.
     async def begin_login(self, request):
         g = self.public_guild()
         now = monotonic()
@@ -263,6 +312,11 @@ class Dashboard(commands.Cog):
         )
         raise response
 
+    # Discord dönüşünü tek kullanımlık durum ve çerezle doğrular. Kimlik ve yetki uygunsa oturum
+    # çerezini verir.
+    # Çağıran: Dashboard.app.
+    # Kullandığı: services.oauth.identity, Dashboard.public_guild, Dashboard.level,
+    # Dashboard.cleanup, Dashboard.open_session.
     async def finish_login(self, request):
         # Kod, tarayıcı çerezi ve tek kullanımlık state aynı akıştan gelmeli.
         bind = request.cookies.get(BIND, "")
@@ -288,9 +342,16 @@ class Dashboard(commands.Cog):
         )
         raise response
 
+    # Yerel ve dış panelin aiohttp uygulamasını kurar. İkisi aynı yolları kullanır, yalnızca adres
+    # ve giriş yöntemi değişir.
+    # Çağıran: Dashboard.on_ready, Dashboard.start.
+    # Kullandığı: Dashboard.begin_login, Dashboard.finish_login, Dashboard.api.
     def app(self, public=False):
         """HTTP yollarını uygulamaya kaydet."""
 
+        # Her isteğin adresini ve gönderen siteyi denetler, yanıta güvenlik başlıklarını ekler.
+        # Başka sitelerin panel adına işlem yapmasını önler.
+        # Çağıran: Dashboard.app.
         @web.middleware
         async def local(request, handler):
             """Yerel erişim şartlarını doğrula."""
@@ -303,6 +364,9 @@ class Dashboard(commands.Cog):
             ):
                 raise web.HTTPForbidden()
 
+            # Kalan oturum süresini yanıt başlıklarına koyar. Paneldeki sayaç süreyi kendisi tahmin
+            # etmek zorunda kalmaz.
+            # Çağıran: Dashboard.app.local.
             def left():
                 """Tarayıcı süreyi tahmin etmesin. 8 saat sınırını yalnızca sunucu bilir."""
                 key = request.get(SESSION_KEY, "")
@@ -337,6 +401,10 @@ class Dashboard(commands.Cog):
 
         app = web.Application(middlewares=[local], client_max_size=200000)
 
+        # Panel sayfasını, birleştirilmiş betiği ve stil dosyasını gönderir. Dış adreste oturum
+        # yoksa Discord girişine yönlendirir.
+        # Çağıran: Dashboard.app.
+        # Kullandığı: Dashboard.cleanup, Dashboard.public_guild, Dashboard.colors.
         async def page(request):
             """Tarayıcıya panel sayfasını gönder."""
             if public and request.path == "/panel":
@@ -386,6 +454,9 @@ class Dashboard(commands.Cog):
         for path in ("/panel" if public else "/", "/app.js", "/app.css"):
             app.router.add_get(path, page)
 
+        # Site önizlemesine yalnızca bilinen dosyaları verir. İstenen ad listede aranır, dosya yolu
+        # olarak kullanılmaz.
+        # Çağıran: Dashboard.app.
         async def asset(request):
             """Site önizlemesinin görsel, yazı tipi ve oyun dosyaları.
 
@@ -403,6 +474,10 @@ class Dashboard(commands.Cog):
         app.router.add_post("/api", self.api)
         return app
 
+    # Seçilen site renklerini panel stil dosyasına ekler. Birden çok sunucuda ortak görünüm
+    # belirsiz kalacağı için varsayılanı korur.
+    # Çağıran: Dashboard.app.page.
+    # Kullandığı: services.site_look.load, services.site_look.panel_css.
     def colors(self):
         """Panelin seçili renkleri. Birden çok sunucu varsa ortak dosya değişmez."""
         if len(self.bot.allowed) != 1:
@@ -410,6 +485,10 @@ class Dashboard(commands.Cog):
         look = site_look.load(self.bot.store, next(iter(self.bot.allowed)))
         return "\n" + site_look.panel_css(look)
 
+    # Yerel panel dinleyicisini bir kez başlatır. Kilit, iki komutun aynı portu birlikte açmaya
+    # çalışmasını önler.
+    # Çağıran: Dashboard.open_panel.
+    # Kullandığı: core.start_panel.GoalView.runner, Dashboard.app, database.store.Denied.
     async def start(self):
         """Yerel HTTP dinleyicisini başlat."""
         async with self.lock:
@@ -424,6 +503,9 @@ class Dashboard(commands.Cog):
                 raise Denied("Yerel panel portu kullanılamıyor. 8765 portunu kontrol et.") from exc
             self.runner = runner
 
+    # Bekleyen istekleri sonlandırıp iki dinleyiciyi kapatır, bellekteki girişleri temizler.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: core.start_panel.GoalView.runner.
     async def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.closing.set()
@@ -438,6 +520,10 @@ class Dashboard(commands.Cog):
         self.codes.clear()
         self.pending.clear()
 
+    # Yetkiliye dış panel bağlantısını veya yerel giriş kodunu verir. Kod kişisel yanıtta kalır.
+    # Çağıran: Discord'da /webpanel komutu.
+    # Kullandığı: core.permissions.access, Dashboard.level, database.store.Denied, core.ui.reply,
+    # Dashboard.start ve 1 yer daha.
     @ac.command(
         name="webpanel",
         description="Yönetim paneli bağlantısını veya yerel giriş kodunu gösterir.",
@@ -459,11 +545,18 @@ class Dashboard(commands.Cog):
             f"VPS için önce SSH tünelini aç. Tarayıcıda <{ORIGIN}/> adresine git.\n\nTek kullanımlık kod • 2 dakika\n`{code}`\n\nKodu paylaşma. Yeni kod önceki oturumu kapatır.",
         )
 
+    # Makine ekranını kimin görebileceğini belirler. Çok sunuculu kurulumda bütün kurucuların aynı
+    # makineyi yönetmesini önler.
+    # Çağıran: Dashboard.state, Dashboard.perform.
     def can_monitor(self, g):
         """Çok sunuculu kurulumda makine yöneticisi açıkça seçilmeli."""
         admin = os.getenv("HOST_ADMIN_ID", "").strip()
         return admin == str(g.owner_id) if admin else len(self.bot.allowed) == 1
 
+    # Panel ana verisini oturuma göre hazırlar. Salt okunur kişiye yalnızca izinli alanları
+    # gönderir.
+    # Çağıran: Dashboard.api, Dashboard.perform.
+    # Kullandığı: Dashboard.snapshot, Dashboard.can_monitor.
     def state(self, g, readonly):
         """Salt okunur oturum için panel verisini sınırla."""
         data = self.snapshot(g)
@@ -487,6 +580,10 @@ class Dashboard(commands.Cog):
         }
         return {**public, "readonly": True}
 
+    # Modüle bağlı ve gerçekten kayıtlı komutları açıklamalarıyla döndürür. Modül kartları
+    # kaldırılmış komutu göstermez.
+    # Çağıran: Dashboard.snapshot.
+    # Kullandığı: core.help_panel.summary.
     def commands_of(self, key):
         """Modülün kayıtlı komutlarını açıklamalarıyla listele."""
         from core.help_panel import summary
@@ -496,6 +593,10 @@ class Dashboard(commands.Cog):
         found = [tree.get_command(name) for name in names] if tree else []
         return [[c.name, summary(c)] for c in found if c]
 
+    # Bot durumu sayfası için ekranları, açıklamayı ve avatarı toplar. Avatar adresi değişmedikçe
+    # resmi yeniden indirmez.
+    # Çağıran: Dashboard.perform.
+    # Kullandığı: services.presence.panel.
     async def profile(self, g):
         """Bot durumu sayfasının verisini hazırla."""
         from services.presence import panel
@@ -517,10 +618,18 @@ class Dashboard(commands.Cog):
             data["avatar"] = self.avatar[1]
         return data
 
+    # Panelden yapılan değişikliği işlem geçmişine yazar. Kimin neyi değiştirdiği Geçmiş
+    # sayfasından izlenir.
+    # Çağıran: Dashboard.open_session, Dashboard.manage, Dashboard.staff, Dashboard.perform.
+    # Kullandığı: services.panel_history.add.
     def remember(self, gid, actor, name, value):
         """Panel değişikliğini işlem geçmişine ekle."""
         panel_history.add(self.bot.store.db, gid, actor, name, value)
 
+    # Yeni olay olana kadar isteği en çok yirmi beş saniye açık tutar. Panel sürekli sorgu
+    # göndermeden canlı kalır.
+    # Çağıran: Dashboard.manage.
+    # Kullandığı: Dashboard.cleanup, services.live_panel.counts.
     async def wait(self, g, key, seen):
         """Yeni olay olunca veya süre dolunca canlı sayıları döndür.
 
@@ -554,11 +663,18 @@ class Dashboard(commands.Cog):
             self.waiters -= 1
         return web.json_response({"live": live})
 
+    # Ana sayfadaki sayıları, ayarları, grafikleri ve modülleri tek veride toplar. state bunu
+    # yetkiye göre süzer.
+    # Çağıran: Dashboard.state.
+    # Kullandığı: services.ranking.today, services.insights.insights, services.publishing.drafts,
+    # services.welcome_center.snapshot, services.panel_home.trends ve 3 yer daha.
     def snapshot(self, g):
         """Panelde gösterilecek verileri derle."""
         store = self.bot.store
         db = store.db
 
+        # Verilen özet sorgusunu bu sunucu için çalıştırır ve tek sayı döndürür.
+        # Çağıran: Dashboard.snapshot.
         def count(query):
             """Özet sorgusunun sayısal sonucunu al."""
             return db.execute(query, (g.id,)).fetchone()[0]
@@ -623,6 +739,11 @@ class Dashboard(commands.Cog):
             ],
         }
 
+    # Yönetim sayfalarının isteklerini ilgili services modülüne iletir. Değiştiren işlemlerde
+    # kurucuyu kilit içinde yeniden doğrular ve sonucu geçmişe yazar.
+    # Çağıran: Dashboard.perform.
+    # Kullandığı: services.live_panel.counts, Dashboard.wait, services.panel_history.overview,
+    # services.panel_home.save, services.designer.overview ve 21 yer daha.
     async def manage(self, g, actor, action, data, key=""):
         """Üye, kurulum ve canlı yönetim sayfalarının isteklerini ilgili modüle ilet."""
         from services import (
@@ -734,6 +855,11 @@ class Dashboard(commands.Cog):
                 status=400,
             )
 
+    # Yönetici ve moderatör isteklerini staff_panel içinde tutar. Kurucu işlemlerine giden kod yolu
+    # ayrı olduğu için yetki karışmaz.
+    # Çağıran: Dashboard.api.
+    # Kullandığı: services.staff_panel.state, services.staff_panel.read, Dashboard.level,
+    # services.staff_panel.act, services.member_panel.name_of ve 3 yer daha.
     async def staff(self, g, actor, level, data):
         """Yönetici ve moderatör istekleri. Kurucunun işlemlerine giden yol buradan geçmez."""
         bot, action = self.bot, data["action"]
@@ -763,6 +889,11 @@ class Dashboard(commands.Cog):
                 {"problem": "Discord işlemi doğrulamadı. Kurucuya haber ver."}, status=400
             )
 
+    # Bütün panel isteklerinin giriş kapısıdır. Gövdeyi, oturumu ve yetkiyi doğrular, ardından
+    # isteği staff, tracked veya perform yoluna gönderir.
+    # Çağıran: Dashboard.app.
+    # Kullandığı: Dashboard.cleanup, Dashboard.level, Dashboard.renew, services.oauth.authorize,
+    # services.oauth.identity ve 6 yer daha.
     async def api(self, request):
         """Oturum ve yetkiye göre API isteğini işle."""
         self.cleanup()
@@ -890,6 +1021,11 @@ class Dashboard(commands.Cog):
                 raise web.HTTPForbidden()
             return await self.tracked(request, g, actor, readonly, key, data)
 
+    # Ayarın eski değerini okuyup kaydı yapar ve ikisini geçmişe bağlar. Geri alma isteği de aynı
+    # denetimlerden geçer.
+    # Çağıran: Dashboard.api.
+    # Kullandığı: services.panel_history.prepare, services.panel_history.read,
+    # services.panel_history.last, Dashboard.perform, database.store.Denied ve 2 yer daha.
     async def tracked(self, request, g, actor, readonly, key, data):
         """Ayarı kaydet ve önceki değeri geçmişe bağla. undo eski değeri aynı yoldan kaydeder."""
         origin = data.get("id") if data.get("action") == "undo" else None
@@ -921,6 +1057,11 @@ class Dashboard(commands.Cog):
                 )
         return response
 
+    # Doğrulanmış kurucu isteğini adına göre ayar, içerik, sistem veya duyuru işlemine çevirir.
+    # Tanımadığı isteği reddeder.
+    # Çağıran: Dashboard.api, Dashboard.tracked.
+    # Kullandığı: database.store.Denied, services.presence.update, services.presence.summary,
+    # Dashboard.remember, core.audit.audit_event ve 42 yer daha.
     async def perform(self, request, g, actor, readonly, key, data):
         """Doğrulanmış isteği ilgili bölüme uygulat."""
         action, gid, owner = data.get("action"), g.id, g.owner_id
@@ -1103,6 +1244,9 @@ class Dashboard(commands.Cog):
                 from cogs.automation import validate
                 from cogs.hub import enabled
 
+                # İstekteki kanal, rol veya üye kimliğinin geçerli bir Discord kimliği olduğunu
+                # doğrulayıp sayıya çevirir.
+                # Çağıran: Dashboard.perform.
                 def snow(key):
                     value = data.get(key)
                     if (

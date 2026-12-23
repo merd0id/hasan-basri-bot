@@ -17,11 +17,19 @@ from services.delete_actor import mark_own
 log = logging.getLogger(__name__)
 
 
+# Üyeye özel mesajla giden itiraz düğmesidir. Süresiz olduğu için bot yeniden başlasa da çalışır.
+# Kullanan: ContentGuard.check, cogs.guard.Guard.cog_load.
+# Temel sınıf: discord.ui.View.
 class Appeal(discord.ui.View):
+    # Görünümü süresiz kurar, böylece eski bildirimlerdeki düğme de tanınır.
     def __init__(self):
         """Önceki inceleme mesajları için kalıcı itiraz denetimini kur."""
         super().__init__(timeout=None)
 
+    # Özel mesajdaki vakaya itirazı bir kez kaydeder ve moderasyon loguna bildirir. Kapanmış veya
+    # itiraz edilmiş kayıtta işlem yapmaz.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: database.content_cases.appeal, core.screens.personal, core.audit.audit_event.
     @discord.ui.button(
         label="İtiraz et", custom_id="hb:content:appeal", style=discord.ButtonStyle.secondary
     )
@@ -50,11 +58,20 @@ class Appeal(discord.ui.View):
             )
 
 
+# Mesajlardaki yetişkin içerik bağlantılarını denetler ve vaka açar. Olay bileşeni her yeni ve
+# düzenlenen mesajı buraya verir.
+# Kullanan: cogs.guard.Guard.
 class ContentGuard:
+    # Denetimin kullanacağı bot nesnesini saklar.
     def __init__(self, bot):
         """İçerik incelemesini botun olay akışına bağla."""
         self.bot = bot
 
+    # Ayara göre şüpheli mesajı izler veya siler, vakayı loglar ve yazarına itiraz yolunu bildirir.
+    # Mesaj işlendiyse çağırana bunu haber verir.
+    # Kullandığı: services.content_filter.age_restricted, services.content_filter.inspect_message,
+    # database.content_cases.flag, services.delete_actor.mark_own, database.content_cases.count ve
+    # 2 yer daha.
     async def check(self, message):
         """Mesajı içerik denetiminden geçir."""
         guild = message.guild
@@ -124,6 +141,11 @@ class ContentGuard:
         return True
 
 
+# Yetkilinin vakayı doğrulama veya iptal kararını kaydeder. Onay beklerken yetkisi alınmış
+# olabileceği için kişiyi Discord'dan yeniden okur.
+# Çağıran: cogs.moderation.Moderation.record.
+# Kullandığı: core.permissions.access, database.store.Denied, core.ui.confirm,
+# core.permissions.staff_level, database.content_cases.decide ve 2 yer daha.
 async def review(i, member, number, decision):
     """Yetkilinin vaka kararını işle."""
     guild, _, _ = access(i)
@@ -154,6 +176,10 @@ async def review(i, member, number, decision):
         pass
 
 
+# İçerik denetimi açılmadan önce mesaj izninin ve özel log kanalının hazır olduğunu doğrular.
+# Tespitler kimsenin görmediği yerde kaybolmaz.
+# Çağıran: cogs.filter_panel.update, services.setup_panel.guard_save.
+# Kullandığı: database.store.Denied, core.audit.destination.
 def require_log(bot, guild):
     """İnceleme için log kanalının kullanılabildiğini doğrula."""
     if not bot.intents.message_content:

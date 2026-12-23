@@ -9,6 +9,8 @@ WP = ROOT / "deploy/wordpress"
 OUT = ROOT / "docs/downloads"
 
 
+# Verilen dosyaları sabit izinlerle zip paketine yazar.
+# Çağıran: main.
 def archive(name, files):
     with ZipFile(OUT / name, "w") as package:
         for path, data in files.items():
@@ -17,6 +19,10 @@ def archive(name, files):
             package.writestr(item, data, compress_type=ZIP_DEFLATED)
 
 
+# Tanıtım sitesini cPanel ve WordPress paketlerine çevirir. Panel bağlantılarını dış adrese
+# yöneltir, giriş kodunu pakete koymaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: archive.
 def main():
     OUT.mkdir(exist_ok=True)
     html = (SITE / "index.html").read_text(encoding="utf8")

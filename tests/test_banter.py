@@ -12,18 +12,26 @@ from services import banter as b
 from services import systems_panel
 
 
+# Sohbet testlerinde rastgeleliği sabitler, beklenen cevap her çalıştırmada aynı kalır.
+# Kullanan: setup.
 class Dice:
     """Olasılık zarını sabitleyen ve her zaman ilk seçeneği alan sahte rastgelelik."""
 
     value = 0.0
 
+    # Testin belirlediği olasılık değerini döndürür.
     def random(self):
         return self.value
 
+    # Her zaman ilk seçeneği verir.
     def choice(self, options):
         return options[0]
 
 
+# Laf atma özelliği açık sahte sunucuyu ve mesaj gönderme yardımcısını hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot, services.banter.Banter, Dice,
+# services.banter.save ve 2 yer daha.
 @pytest.fixture
 def setup():
     store = Store(":memory:")
@@ -36,6 +44,8 @@ def setup():
     b.save(bot, guild, form(), systems_panel.rooms(guild))
     ids = iter(range(1000, 2000))
 
+    # Saati ilerletip verilen metni üye mesajı gibi işletir ve sonucunu inceletir.
+    # Çağıran: setup.
     def say(text, user=7, wait=100, **kw):
         clock.now += wait
         fields = {
@@ -57,10 +67,15 @@ def setup():
     store.db.close()
 
 
+# Paneldeki geçerli laf atma ayarını üretir, test istediği alanı değiştirir.
+# Çağıran: setup, test_chance_and_reaction, test_panel.save.
 def form(**kw):
     return {"active": True, "level": "normal", "channels": ["88"], "replies": {}} | kw
 
 
+# Gerçek sohbet cümlelerinin doğru cevap grubuna ayrıldığını sınar. Üzücü sözlere cevap
+# verilmediğini de kapsar.
+# Kullandığı: services.banter.classify, services.banter.clean.
 @pytest.mark.parametrize(
     ("text", "kind"),
     [
@@ -118,6 +133,8 @@ def test_classify(text, kind):
     assert b.classify(b.clean(text)) == kind
 
 
+# Bot adının eklerle tanındığını, bağlantı, alıntı ve coin sözünde sayılmadığını doğrular.
+# Kullandığı: services.banter.clean.
 @pytest.mark.parametrize(
     ("text", "found"),
     [
@@ -136,6 +153,7 @@ def test_name(text, found):
     assert bool(b.NAME.search(b.clean(text))) is found
 
 
+# Cevabın kimseyi etiketlemediğini ve üye adının biçim bozmadığını sınar.
 def test_reply_is_quiet_and_escaped(setup):
     m = setup.say("<@99> çöp bot")
     m.reply.assert_awaited_once()
@@ -145,6 +163,7 @@ def test_reply_is_quiet_and_escaped(setup):
     assert call.kwargs["allowed_mentions"].to_dict() == {"parse": []}
 
 
+# Botun yalnızca kendisine yönelen mesaja cevap verdiğini doğrular.
 def test_who_is_addressed(setup):
     say = setup.say
     assert say("selam", raw_role_mentions=[55]).reply.await_count == 1
@@ -159,6 +178,7 @@ def test_who_is_addressed(setup):
     assert say("hasan basri çöp <@42>", raw_mentions=[42]).reply.await_count == 0
 
 
+# Adıyla seslenmenin, bottan söz edilen cümleden ayrıldığını sınar.
 @pytest.mark.parametrize(
     ("text", "direct"),
     [
@@ -179,6 +199,8 @@ def test_calling_by_name(setup, text, direct):
     assert setup.say(text + " <@42>", raw_mentions=[42]).reply.await_count == 0
 
 
+# Etiketlenmeyen konuşmalara cevap ve emoji olasılıklarını doğrular.
+# Kullandığı: services.banter.save, form, services.systems_panel.rooms.
 def test_chance_and_reaction(setup):
     dice = setup.talk.rng
     dice.value = 0.5
@@ -199,6 +221,7 @@ def test_chance_and_reaction(setup):
     m.reply.assert_not_awaited()
 
 
+# Üye ve kanal bekleme sürelerinin cevap yağmurunu önlediğini sınar.
 def test_waits(setup):
     say = setup.say
     assert say("<@99> selam").reply.await_count == 1
@@ -210,6 +233,7 @@ def test_waits(setup):
     assert say("<@99> çöp", user=11, wait=10).reply.await_count == 1
 
 
+# Botun üst üste sataşmadan sonra sustuğunu ve süre dolunca yeniden cevap verdiğini doğrular.
 def test_calms_down(setup):
     say = setup.say
     first = [say("<@99> çöpsün", wait=10).reply for _ in range(b.CALM_AFTER + 1)]
@@ -223,6 +247,7 @@ def test_calms_down(setup):
     assert not again.reply.await_args.args[0].startswith("Tamam")
 
 
+# Özür dilenince botun sessizliği bıraktığını sınar.
 def test_apology_ends_silence(setup):
     for _ in range(b.CALM_AFTER):
         setup.say("<@99> çöpsün", wait=10)
@@ -231,6 +256,7 @@ def test_apology_ends_silence(setup):
     assert setup.say("<@99> çöpsün", wait=10).reply.await_count == 1
 
 
+# Gerçek konuşmadaki her mesajın kendi konusundan cevap aldığını sınar.
 def test_real_conversation(setup):
     """Sunucudaki gerçek yazışma. Her söz kendi grubundan cevap almalı."""
     setup.talk.rng.value = 0.99
@@ -253,6 +279,7 @@ def test_real_conversation(setup):
         assert m.reply.await_args.args[0] in lines, text
 
 
+# Botun kendi konuşmasını sürdürürken üyelerin başka sohbetine karışmadığını doğrular.
 def test_follow_up_stays_out_of_other_talk(setup):
     say = setup.say
     say("<@99> selam")
@@ -266,6 +293,8 @@ def test_follow_up_stays_out_of_other_talk(setup):
     assert say("kes sesini", wait=b.FOLLOW_SECONDS + 1).reply.await_count == 0
 
 
+# Acil durumda ve özel amaçlı kanallarda botun konuşmadığını sınar.
+# Kullandığı: core.audit.SettingsView.overview.
 def test_closed_places(setup):
     store = setup.bot.store
     for key, value in (
@@ -286,15 +315,22 @@ def test_closed_places(setup):
     assert systems_panel.banter.overview(setup.bot, setup.guild, [["88", "genel"]])["rooms"] == []
 
 
+# Yanıtlanacak mesaj silinmişse hatanın botu durdurmadığını doğrular.
 def test_deleted_message(setup):
     gone = discord.HTTPException(Obj(status=400, reason="Bad Request"), {"code": 50035})
     setup.say("<@99> selam", reply=AsyncMock(side_effect=gone))
     assert not setup.talk.sent
 
 
+# Panel ayarlarının ve özel cevapların doğrulanıp uygulandığını sınar.
+# Kullandığı: services.banter.overview, services.systems_panel.rooms, services.banter.settings,
+# database.store.Denied.
 def test_panel(setup):
     bot, guild = setup.bot, setup.guild
 
+    # Verilen alanlarla panel kaydetme isteğini çalıştırır.
+    # Çağıran: test_panel.
+    # Kullandığı: services.systems_panel.update, form.
     def save(**kw):
         return asyncio.run(systems_panel.update(bot, guild, {"op": "banter"} | form(**kw)))
 
@@ -326,6 +362,7 @@ def test_panel(setup):
     assert setup.say("<@99> selam").reply.await_count == 0
 
 
+# Hazır cevapların sayı, uzunluk ve yer tutucu kurallarına uyduğunu denetler.
 def test_builtin_replies():
     for kind, lines in b.REPLIES.items():
         assert len(set(lines)) == len(lines) >= 3, kind

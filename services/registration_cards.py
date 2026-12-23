@@ -40,6 +40,10 @@ MISSING = "Kaydı yok"
 HISTORY_LIMIT = 20
 
 
+# Kayıt kartlarının sunucu adı, simgesi ve alt yazısını ortak biçimde ekler. Diğer kart işlevleri
+# gövdeyi buna verir.
+# Çağıran: cogs.registration.welcome, cogs.registration.correction_card,
+# cogs.registration.rejection_card, cogs.registration.detail ve 14 yer daha.
 def panel(guild, title, body, color=ACCENT):
     """Sunucuya özgü kayıt kartı hazırla."""
     embed = discord.Embed(title=title, description=body, color=color)
@@ -47,11 +51,18 @@ def panel(guild, title, body, color=ACCENT):
     return embed.set_footer(text=f"{BOT_NAME}   /   Üye kaydı")
 
 
+# Kullanıcının yazdığı biçim işaretlerini ve etiketleri etkisizleştirir. Form metni kartı bozamaz
+# veya toplu etiket oluşturamaz.
+# Çağıran: cogs.registration.approval_message, cogs.registration.correction_card,
+# cogs.registration.rejection_card, cogs.registration.detail ve 8 yer daha.
 def clean(value):
     """Form metnini gösterime hazırla."""
     return discord.utils.escape_markdown(discord.utils.escape_mentions(" ".join(value.split())))
 
 
+# Bekleme ve inceleme süresini kısa metne çevirir. Yalnızca iki büyük birimi yazarak kartı sade
+# tutar.
+# Çağıran: progress, result_card.
 def duration(seconds):
     """Süreyi en büyük iki birimle yaz."""
     seconds = max(0, int(seconds))
@@ -65,6 +76,10 @@ def duration(seconds):
     return " ".join(parts[:2])
 
 
+# Kişiyi ad ve profil bağlantısıyla gösterir. Üye sunucuda yoksa etiketle devam eder, kayıt eksikse
+# bunu belirtir.
+# Çağıran: result_card.
+# Kullandığı: clean.
 def person(guild, uid, known=()):
     """Sunucudan ayrılan üyeler de okunabilsin diye adı profil bağlantısıyla yaz."""
     if not uid:
@@ -74,6 +89,10 @@ def person(guild, uid, known=()):
     return f"[{clean(name)}](https://discord.com/users/{uid})" if name else f"<@{uid}>"
 
 
+# Bekleyen başvuruyu üstlenildi veya düzeltme bekliyor diye ayırır. Bu ara durumlar için başvuru
+# tablosuna yeni durum eklenmez.
+# Çağıran: queue_card.
+# Kullandığı: cogs.registration.Decision.correction.
 def stage(request, archive):
     """Açık başvurunun ara durumunu arşiv bilgisinden çıkar."""
     if request.state != "pending":
@@ -83,6 +102,10 @@ def stage(request, archive):
     return "claimed" if archive.claimed_by else "pending"
 
 
+# Üyenin kendi durum ekranındaki bekleme metnini üretir. Hangi yetkilinin baktığını özellikle
+# gizler.
+# Çağıran: cogs.registration.Registration.progress.
+# Kullandığı: duration.
 def progress(position, typical, claimed):
     """Bekleyen üyeye sırasını, incelemeyi ve olağan süreyi göster. Yetkilinin adı yazılmaz."""
     lines = [
@@ -96,6 +119,10 @@ def progress(position, typical, claimed):
     return "\n".join(lines)
 
 
+# En eski on başvuruyu inceleme mesajı bağlantısıyla listeler. Kalan sayıyı ekler ki kart sınırı
+# aşılmasın.
+# Çağıran: services.registration.remind.
+# Kullandığı: panel.
 def reminder_card(guild, channel, rows, hours):
     """Süresi dolan başvuruları kayıt ekibine tek kartta listele."""
     lines = [
@@ -117,6 +144,10 @@ def reminder_card(guild, channel, rows, hours):
     )
 
 
+# İnceleme kanalındaki açık başvuru kartını durumuna göre çizer. Form yanıtlarını yazmaz, yetkili
+# onları kişisel ekranda açar.
+# Çağıran: cogs.registration.Registration.submit, cogs.registration.Registration.refresh_card.
+# Kullandığı: stage, panel, cogs.registration.Decision.correction, clean.
 def queue_card(guild, request, archive):
     """İnceleme kanalında açık başvurunun durumunu göster."""
     icon, label, color = STAGES[stage(request, archive)]
@@ -135,12 +166,19 @@ def queue_card(guild, request, archive):
     return embed
 
 
+# Kayıtlı rol kimliklerini etiketlere çevirir. Eski kaydın bulunmaması ile hiç rol verilmemesini
+# farklı metinle gösterir.
+# Çağıran: result_card.
 def roles_text(value, empty):
     if value is None:
         return MISSING
     return " ".join(f"<@&{rid}>" for rid in value.split(",") if rid) or empty
 
 
+# Seçilen rengi ve uygulanma sonucunu yazar. Eski, varsayılan ve başarısız durumları birbirinden
+# ayırır.
+# Çağıran: result_card.
+# Kullandığı: clean.
 def color_text(archive):
     if archive.color is None:
         return MISSING
@@ -150,6 +188,9 @@ def color_text(archive):
     return clean(archive.color) + (f" · {result}" if result else "")
 
 
+# Karar sonrasında kalıcı arşiv kartını olay geçmişinden kurar. Kişisel form yanıtlarını içermez.
+# Çağıran: cogs.registration.Registration.archive_card, details_card.
+# Kullandığı: person, clean, color_text, roles_text, panel ve 1 yer daha.
 def result_card(guild, request, archive, events, known=()):
     """Sonuçlanan başvurunun kalıcı kartını hazırla."""
     icon, label, color = STAGES[request.state]
@@ -199,6 +240,10 @@ def result_card(guild, request, archive, events, known=()):
     return embed.set_footer(text=f"{BOT_NAME}   /   Başvuru arşivi")
 
 
+# Yetkilinin ayrıntı ekranına kimlik, hesap tarihi ve güncelleme bilgisini ekler. Herkese görünen
+# sonuç kartını sade tutar.
+# Çağıran: cogs.registration.ResultCard.details.
+# Kullandığı: result_card.
 def details_card(guild, request, archive, events):
     """Sonuç kartını güncel kayıtla yeniden kur ve teknik bilgileri ekle."""
     embed = result_card(guild, request, archive, events)
@@ -219,6 +264,10 @@ def details_card(guild, request, archive, events):
     return embed
 
 
+# Başvuru adımlarını kişi ve zamanla sıralar. Mesaj sınırı aşılmasın diye yalnızca son
+# HISTORY_LIMIT adımı gösterir.
+# Çağıran: cogs.registration.ResultCard.history.
+# Kullandığı: panel.
 def history_card(guild, request, events):
     """Son işlemleri eskiden yeniye sırala."""
     _, _, color = STAGES[request.state]

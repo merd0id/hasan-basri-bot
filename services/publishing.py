@@ -10,6 +10,9 @@ from core.audit import audit_event
 from core.theme import ACCENT
 
 
+# Botun görebildiği ve yazabildiği metin kanallarını seçer. Zamanı gelen duyuru da göndermeden önce
+# aynı listeyi yeniden denetler.
+# Çağıran: drafts, schedule, publish_due, services.welcome_center.validate.
 def destinations(g):
     """Yayın yapılabilecek metin kanallarını seç."""
     return [
@@ -19,6 +22,10 @@ def destinations(g):
     ]
 
 
+# Yayın sayfasındaki kanalları, karşılama metnini ve bekleyen duyuruları hazırlar. Yalnızca şimdiki
+# kurucunun duyurularını gösterir.
+# Çağıran: cogs.dashboard.Dashboard.snapshot.
+# Kullandığı: destinations.
 def drafts(store, g):
     """Kayıtlı duyuruları listele."""
     raw = store.get(g.id, "greet")
@@ -35,6 +42,10 @@ def drafts(store, g):
     }
 
 
+# Duyuru ekleme, iptal etme ve eski karşılama metnini değiştirme isteklerini doğrular. Tekrarlı
+# duyuruyu her hafta için ayrı satıra böler.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: destinations.
 def schedule(store, g, action, data):
     """Duyuruyu yayın zamanı ile kaydet."""
     db = store.db
@@ -90,6 +101,10 @@ def schedule(store, g, action, data):
                 db.execute("INSERT INTO event_starts VALUES(?,?)", (ident, when + lead * 60))
 
 
+# Düz duyuruyu veya etkinlik kartını gönderim seçeneklerine çevirir. Önizleme ile gerçek gönderim
+# aynı sonucu kullanır.
+# Çağıran: services.previews.announce, publish_due.
+# Kullandığı: cogs.board.Ballot.
 def announcement(body, starts=None):
     """Planlı duyurunun gönderilecek hali. starts verilirse katılım düğmeli kart olur."""
     if not starts:
@@ -107,6 +122,10 @@ def announcement(body, starts=None):
     return {"embed": embed, "view": Ballot(True)}
 
 
+# Zamanı gelen ilk duyuruyu kuyruktan alıp gönderir ve sonucu loglar. Bir saatten fazla gecikmişse
+# eski haberi yayımlamaz.
+# Çağıran: cogs.automation.Automation.announce.
+# Kullandığı: destinations, announcement, core.audit.audit_event.
 async def publish_due(bot, g):
     """Süresi gelen duyuruları hedef kanala ilet."""
     db = bot.store.db

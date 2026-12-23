@@ -1,10 +1,19 @@
 // Görsel mesaj tasarımcısı. Mesaj Discord görünümünün üstünde düzenlenir.
 // Sunucu bu dosyayı app.js sonuna ekler. Önizleme parçaları live.js'ten gelir.
 const designTexts=["content","title","description","footer"];
+// Boş mesaj taslağının bütün alanlarını verir. Yeni tasarım ve çıkıştaki temizlik aynı başlangıcı
+// kullanır.
+// Çağıran: sayfa açılışı, drawDesignRows, openDesign, #designNew.onclick ve 1 yer daha.
 const blankDesign=()=>({id:null,name:"",content:"",card:true,title:"",description:"",color:"#5865f2",footer:"",fields:[],buttons:[],image:"",imageId:null});
 let designData=null,design=blankDesign(),designBase=blankDesign(),designInput=null;
+// Tasarımın içeriğini karşılaştırılabilir metne çevirir. Şablon adı içerik değişikliği sayılmaz.
+// Çağıran: designTouched.
 const designText=d=>JSON.stringify([...designTexts.map(k=>d[k]),d.card,d.color,d.fields,d.buttons,d.image,d.imageId]);
 
+// Kanalları, sınırları ve kayıtlı şablonları sunucudan alıp tasarım sayfasını açar.
+// Çağıran: manage.js loadPage.
+// Kullandığı: app.js isDirty, manage.js call, settleDesign, drawDesign, drawDesignTargets,
+// drawDesignRows.
 async function loadDesigner(){
   const {designs}=await call("designs");
   designData=designs;
@@ -13,11 +22,17 @@ async function loadDesigner(){
   // Yarım kalan tasarım yenilemede silinmez.
   if(!isDirty("designForm")){settleDesign();drawDesign();}
 }
+// Şu anki tasarımı son kayıt kabul eder ve vazgeçince ona dönülmesini sağlar.
+// Çağıran: loadDesigner, drawDesignRows, openDesign, run ve 1 yer daha.
+// Kullandığı: app.js settle, drawDesign.
 function settleDesign(){
   designBase=structuredClone(design);
   settle("designForm",()=>{design=structuredClone(designBase);settleDesign();drawDesign();});
 }
 // Her değişiklikte kaydetme çubuğunu ve sayacı güncelle.
+// Değişen tasarımın kaydetme çubuğunu ve Discord'un 6000 karakterlik kart sayacını günceller.
+// Çağıran: open, drawDesign, drawDesignCard.
+// Kullandığı: app.js syncBar, designText.
 function designTouched(){
   const form=el("designForm");
   if(designText(design)===designText(designBase))delete form.dataset.touched;else form.dataset.touched=designText(design);
@@ -26,22 +41,35 @@ function designTouched(){
   el("designSize").classList.toggle("over",size>6000);
   syncBar();
 }
+// Kaydetme penceresinde gösterilecek eski ve yeni tasarım farklarını hazırlar. Alanlar form öğesi
+// olmadığı için ortak karşılaştırma yetmez.
 diffMakers.designForm=()=>{
   const a=designBase,b=design,names={content:"Mesaj",title:"Başlık",description:"Açıklama",footer:"Alt yazı"};
   const rows=designTexts.filter(k=>a[k]!==b[k]).map(k=>[names[k],a[k],b[k]]);
   if(a.card!==b.card)rows.push(["Kart",a.card?"Açık":"Kapalı",b.card?"Açık":"Kapalı"]);
   if(a.color!==b.color)rows.push(["Kart rengi",a.color,b.color,true]);
+  // Alan ve düğme listelerini okunur metne çevirip farkı ekler.
+  // Çağıran: sayfa açılışı.
   const list=(part,name,text)=>{if(JSON.stringify(a[part])!==JSON.stringify(b[part]))rows.push([name,a[part].map(text).join("\n"),b[part].map(text).join("\n")]);};
   list("fields","Alanlar",f=>f.name+": "+f.value);
   list("buttons","Düğmeler",x=>x.label+" → "+x.url);
   if(a.image!==b.image||a.imageId!==b.imageId)rows.push(["Görsel",a.image||a.imageId?"Var":"Yok",b.image||b.imageId?"Yeni görsel":"Yok"]);
   return rows;
 };
+// Kaydetme çubuğundan gelen isteği şablon kaydına yönlendirir.
+// Kullandığı: saveDesign.
 el("designForm").onsubmit=e=>{e.preventDefault();saveDesign();};
 
 // Dokununca yazı alanına dönen metin. Alandan çıkınca Discord biçimiyle çizilir.
+// Önizlemedeki metni yerinde düzenlenebilir yapar. Kapalıyken Discord biçimini, açıkken ham metni
+// gösterir.
+// Çağıran: field, drawDesign.
+// Kullandığı: live.js wrapText, live.js discordText, designTouched, drawDesignFormat.
 function editable({value,label,placeholder,max,multi=false,cls=""},change){
   const box=item("div","","dcEdit "+cls);
+  // Metnin çizilmiş, dokununca açılan hâlini gösterir.
+  // Çağıran: open, editable.
+  // Kullandığı: live.js wrapText, live.js discordText.
   const shown=()=>{
     box.tabIndex=0;
     box.setAttribute("role","button");
@@ -49,13 +77,23 @@ function editable({value,label,placeholder,max,multi=false,cls=""},change){
     box.classList.toggle("blank",!value);
     box.replaceChildren(!value?item("span",placeholder):multi?discordText(value,{}):wrapText("div",value,{}));
   };
+  // Metnin yerine yazı alanını koyar ve biçim düğmelerini ona bağlar.
+  // Çağıran: editable.
+  // Kullandığı: designTouched, drawDesignFormat, shown.
   const open=()=>{
     if(box.querySelector("textarea"))return;
     const input=document.createElement("textarea"),count=item("small","","dcCount");
     input.value=value;input.maxLength=max;input.rows=1;input.setAttribute("aria-label",label);
+    // Alanın yüksekliğini metne uydurup karakter sayacını yeniler.
+    // Çağıran: open.
     const fit=()=>{input.style.height="auto";input.style.height=input.scrollHeight+"px";count.textContent=value.length+" / "+max;};
+    // Yazılan metni taslağa işler. Tek satırlık alanlarda satır sonunu boşluğa çevirir.
+    // Kullandığı: designTouched, fit.
     input.oninput=()=>{value=multi?input.value:input.value.replace(/\n/g," ");change(value);fit();designTouched();};
+    // Escape ile alanı kapatır. Tek satırlık alanda Enter da aynı işi yapar.
     input.onkeydown=e=>{if(e.key==="Escape"||e.key==="Enter"&&!multi){e.preventDefault();input.blur();box.focus();}};
+    // Alandan çıkınca metni yeniden Discord görünümüyle çizer.
+    // Kullandığı: drawDesignFormat, shown.
     input.onblur=()=>{
       // Yeni açılan alan sırayı devraldıysa onu kapatma.
       if(designInput===input){designInput=null;drawDesignFormat();}
@@ -69,13 +107,20 @@ function editable({value,label,placeholder,max,multi=false,cls=""},change){
     drawDesignFormat();
   };
   // Açık olan alan kapanınca sayfa kayabilir. Tıklamanın bitmesini beklemeden aç.
+  // Alanı tıklama tamamlanmadan açar.
+  // Kullandığı: open.
   box.onmousedown=e=>{if(e.button===0&&!box.querySelector("textarea")){e.preventDefault();open();}};
   box.onclick=open;
+  // Alanın klavyeyle de açılmasını sağlar.
+  // Kullandığı: open.
   box.onkeydown=e=>{if(e.target===box&&["Enter"," "].includes(e.key)){e.preventDefault();open();}};
   shown();
   return box;
 }
 const formats=[["K","Kalın","**","**"],["E","Eğik","*","*"],["A","Altı çizili","__","__"],["Ü","Üstü çizili","~~","~~"],["Kod","Kod","`","`"],["Gizli","Gizli metin","||","||"],["Alıntı","Alıntı","> ",""],["Bağlantı","Bağlantı","[","](https://)"]];
+// Kalın, eğik ve bağlantı gibi biçim düğmelerini kurar. Yazı alanı açık değilken onları kapatır.
+// Çağıran: open, drawDesign.
+// Kullandığı: manage.js say, manage.js press.
 function drawDesignFormat(){
   if(el("designFormat").childElementCount){
     for(const button of el("designFormat").children)button.disabled=!designInput;
@@ -93,18 +138,29 @@ function drawDesignFormat(){
       input.focus();
     });
     // Düğmeye basmak yazı alanındaki seçimi kaldırmasın.
+    // Düğmeye basılınca yazı alanının odağını ve seçimini korur.
     button.onpointerdown=e=>e.preventDefault();
     button.title=name;button.setAttribute("aria-label",name);button.disabled=true;
     return button;
   }));
 }
 
+// Tasarımı Discord mesajı gibi baştan çizer ve değişiklik durumunu günceller.
+// Çağıran: loadDesigner, settleDesign, remove, buttonForm ve 5 yer daha.
+// Kullandığı: manage.js call, manage.js press, manage.js group, manage.js photo, live.js
+// cardPicture, designTouched ve 5 yer daha.
 function drawDesign(){
   const d=design,limits=designData.limits,[name,avatar]=designData.bot;
+  // Mesajın verilen metin alanını kendi sınırı ve etiketiyle kurar.
+  // Çağıran: drawDesign.
+  // Kullandığı: editable.
   const field=(key,label,placeholder,cls,multi)=>editable({value:d[key],label,placeholder,max:limits[key],multi,cls},v=>{d[key]=v;});
   const body=group("dcBody",group("dcName",item("strong",name),item("span","UYG","dcApp"),item("small","bugün "+new Date().toLocaleTimeString("tr-TR",{timeStyle:"short"}))),field("content","Mesaj","Kartın üstünde görünecek mesaj","",true));
   const picture=item("div","","dcPicture");
   if(d.image||d.imageId){
+    // Kart görselini kaldırma düğmesiyle gösterir.
+    // Çağıran: drawDesign.
+    // Kullandığı: live.js cardPicture, remove.
     const show=data=>picture.replaceChildren(cardPicture(data),remove("Görseli kaldır",()=>{d.image="";d.imageId=null;}));
     if(d.image)show(d.image);
     else{
@@ -136,11 +192,17 @@ function drawDesign(){
   drawDesignCard();
   designTouched();
 }
+// Alan, düğme veya görsel için küçük silme düğmesi kurar ve silince önizlemeyi yeniler.
+// Çağıran: show, drawDesign.
+// Kullandığı: manage.js press, drawDesign.
 function remove(label,act){
   const button=press("×",()=>{act();drawDesign();},"dcRemove");
   button.title=label;button.setAttribute("aria-label",label);
   return button;
 }
+// Bağlantı düğmesinin yazısını ve adresini sorar. Yalnızca geçerli https adreslerini kabul eder.
+// Çağıran: drawDesign, drawDesignCard.
+// Kullandığı: manage.js ask, drawDesign.
 function buttonForm(old){
   ask({title:old?"Düğmeyi düzenle":"Bağlantı düğmesi ekle",text:"Düğme, üyeyi yazdığın adrese götürür.",fields:[{key:"label",label:"Yazı",kind:"text",low:1,high:80,required:true},{key:"url",label:"Bağlantı",kind:"text",low:1,high:512,required:true,hint:"https:// ile başlamalı."}],values:old||{url:"https://"},ok:old?"Uygula":"Ekle"},async v=>{
     const next={label:v.label.trim(),url:v.url.trim()};
@@ -152,11 +214,19 @@ function buttonForm(old){
   });
 }
 // Kart rengi, görsel, alan ve düğmeler
+// Kart rengi, görsel, alan ve düğme ekleme araçlarını çizer. Sınıra ulaşan aracı kapatır.
+// Çağıran: drawDesign.
+// Kullandığı: icons.js glyph, manage.js guard, manage.js press, manage.js group, designTouched,
+// drawDesign ve 2 yer daha.
 function drawDesignCard(){
   const d=design,limits=designData.limits,check=item("label","","check"),box=document.createElement("input"),color=document.createElement("input"),file=document.createElement("input"),pick=item("label","","filePick");
+  // Mesajın kartla mı düz metinle mi gönderileceğini değiştirir.
+  // Kullandığı: drawDesign.
   box.type="checkbox";box.checked=d.card;box.onchange=()=>{d.card=box.checked;drawDesign();};
   check.append(box,item("span","Mesajı kartla gönder"));
   color.type="color";color.value=d.color||"#5865f2";color.disabled=!d.card;color.setAttribute("aria-label","Kart rengi");
+  // Kart rengini önizlemeyi baştan kurmadan değiştirir.
+  // Kullandığı: designTouched.
   color.oninput=()=>{d.color=color.value;const card=el("designMock").querySelector(".dcEmbed");if(card)card.style.borderLeftColor=d.color;designTouched();};
   const swatches=group("designColors",...["#5865f2","#2fa871","#f0b232","#e5484d","#eb6fa0","#9274ff","#25b7d3","#95a5a6"].map(tone=>{
     const button=press("",()=>{d.color=tone;drawDesign();});
@@ -164,6 +234,8 @@ function drawDesignCard(){
     return button;
   }),color);
   file.type="file";file.accept="image/png,image/jpeg,image/webp";file.className="srOnly";
+  // Seçilen görseli küçültüp tasarıma ekler. Bu sırada başka tasarım açıldıysa sonucu kullanmaz.
+  // Kullandığı: manage.js guard, drawDesign, shrink.
   file.onchange=()=>{const f=file.files[0];file.value="";if(f)guard(shrink(f).then(data=>{if(design!==d)return;d.image=data;d.imageId=null;drawDesign();}));};
   pick.append(glyph("image"),item("span",d.image||d.imageId?"Görseli değiştir":"Görsel ekle"),file);
   const add=press("Alan ekle",()=>{d.card=true;d.fields.push({name:"",value:"",inline:d.fields.at(-1)?.inline??false});drawDesign();el("designMock").querySelector(".dcCell:last-child .dcEdit")?.click();}),button=press("Düğme ekle",()=>buttonForm(null));
@@ -173,6 +245,8 @@ function drawDesignCard(){
   el("designCard").replaceChildren(check,swatches,group("deskActs",pick,add,button));
 }
 // Görseli tarayıcıda küçült. Panel isteği sınırlı boyut kabul eder.
+// Görseli istek sınırına sığana kadar boyut ve kaliteyi düşürerek küçültür.
+// Çağıran: drawDesignCard.
 async function shrink(file){
   let image;
   try{image=await createImageBitmap(file);}catch{throw Error("PNG, JPEG veya WebP görseli seç.");}
@@ -193,11 +267,17 @@ async function shrink(file){
 }
 
 // Gönderme ve şablonlar
+// Gönderilebilecek kanalları listeler ve önceki seçimi korur.
+// Çağıran: loadDesigner.
 function drawDesignTargets(){
   const old=el("designTarget").value;
   el("designTarget").replaceChildren(new Option("Kanal seç",""),...designData.targets.map(([id,name])=>new Option("#"+name,id)));
   if(designData.targets.some(([id])=>id===old))el("designTarget").value=old;
 }
+// Kayıtlı şablonları açma ve silme düğmeleriyle listeler.
+// Çağıran: loadDesigner, openDesign, run, #designNew.onclick.
+// Kullandığı: icons.js glyph, manage.js call, manage.js ago, manage.js press, manage.js group,
+// manage.js empty ve 5 yer daha.
 function drawDesignRows(){
   const rows=designData.templates;
   el("designRows").replaceChildren(...rows.map(t=>{
@@ -217,6 +297,9 @@ function drawDesignRows(){
   }));
   if(!rows.length)el("designRows").replaceChildren(empty("Kaydettiğin mesajlar burada durur."));
 }
+// Kayıtlı şablonu kopyalayarak düzenleyiciye açar. Kaydedilmemiş değişiklik varsa durur.
+// Çağıran: drawDesignRows.
+// Kullandığı: app.js held, blankDesign, settleDesign, drawDesign, drawDesignRows.
 function openDesign(t){
   if(held())return;
   const {id,name,image,updated,...body}=t;
@@ -225,13 +308,24 @@ function openDesign(t){
   if(matchMedia("(max-width:1000px)").matches)el("designStage").scrollIntoView({behavior:"smooth"});
 }
 // imageId kayıtlı şablonun görselini gösterir. Görsel tarayıcıya geri yüklenmez.
+// Tasarımı gönderilecek pakete çevirir. Değişmeyen görseli yeniden yüklemek yerine saklanmasını
+// ister.
+// Çağıran: run, #designSend.onclick.
+// Kullandığı: manage.js call.
 async function designBody(){
   const {id,name,image,imageId,...body}=design;
   if(image)return {design:body,image};
   if(imageId&&imageId!==id)return {design:body,image:(await call("design",{id:imageId})).image};
   return imageId?{design:body,keep:true}:{design:body};
 }
+// Şablonu günceller, yeni adla kaydeder veya kopyasını oluşturur.
+// Çağıran: #designForm.onsubmit, #designSave.onclick, #designCopy.onclick.
+// Kullandığı: manage.js call, manage.js say, manage.js guard, manage.js ask, settleDesign,
+// drawDesign ve 2 yer daha.
 function saveDesign(copy=false){
+  // Kaydı sunucuya yazar ve gelen kimlikle düzenleyiciyi eşitler.
+  // Çağıran: saveDesign.
+  // Kullandığı: manage.js call, settleDesign, drawDesign, drawDesignRows, designBody.
   const run=async name=>{
     const old=copy?null:design.id,data=await designBody();
     if(copy&&data.keep){delete data.keep;data.image=(await call("design",{id:design.imageId})).image;}
@@ -245,9 +339,17 @@ function saveDesign(copy=false){
   if(design.id&&!copy)return guard(run(design.name).then(say));
   ask({title:copy?"Farklı kaydet":"Şablonu kaydet",fields:[{key:"name",label:"Şablon adı",kind:"text",low:1,high:60,required:true}],values:{name:copy?design.name+" (kopya)":""},ok:"Kaydet"},v=>run(v.name));
 }
+// Açık şablonu kaydeder.
+// Kullandığı: saveDesign.
 el("designSave").onclick=()=>saveDesign();
+// Açık şablonu farklı adla kaydeder.
+// Kullandığı: saveDesign.
 el("designCopy").onclick=()=>saveDesign(true);
+// Boş tasarım açar.
+// Kullandığı: app.js held, blankDesign, settleDesign, drawDesign, drawDesignRows.
 el("designNew").onclick=()=>{if(held())return;design=blankDesign();settleDesign();drawDesign();drawDesignRows();};
+// Seçilen kanalı denetler ve onaydan sonra mesajı bot adına gönderir.
+// Kullandığı: manage.js call, manage.js say, manage.js ask, designBody.
 el("designSend").onclick=()=>{
   const target=el("designTarget"),channel=target.value;
   if(!channel){target.focus();return say("Önce kanal seç.");}
@@ -258,6 +360,9 @@ el("designSend").onclick=()=>{
     return note;
   });
 };
+// Oturum kapanınca tasarımı ve şablon listesini temizler.
+// Çağıran: manage.js resetManage.
+// Kullandığı: blankDesign.
 function resetDesign(){
   designData=designInput=null;
   design=blankDesign();designBase=blankDesign();

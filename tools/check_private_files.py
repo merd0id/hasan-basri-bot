@@ -9,6 +9,9 @@ PRIVATE = re.compile(
 )
 
 
+# Dosya adının gizli ayar, veritabanı, anahtar veya günlük türüne uyduğunu belirler. CI bu
+# dosyaların depoya girmesini engeller.
+# Çağıran: modül düzeyi.
 def private(name: str) -> bool:
     path = PurePosixPath(name)
     return name != ".env.example" and (

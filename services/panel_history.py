@@ -101,6 +101,9 @@ WORDS = {
 }
 
 
+# Kaydedilebilen her panel bölümü için okuma ve geri yükleme işlevlerini tutar. track ile prepare
+# bu tanım sayesinde bölümlerin ayrıntısını bilmeden çalışır.
+# Kullanan: modül düzeyi.
 @dataclass(frozen=True)
 class Area:
     """Bir kaydetme isteğinin ayarı nasıl okuyacağı ve eski haline nasıl döneceği."""
@@ -113,6 +116,10 @@ class Area:
     request: object
 
 
+# Açma kapama ve mesaj XP ayarının şu anki değerini okur. Bilinmeyen anahtarda boş döner ve o işlem
+# geri alınamaz sayılır.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.hub.enabled.
 def switch_read(bot, g, d):
     from cogs.hub import SWITCHES as MODULES
     from cogs.hub import enabled
@@ -127,12 +134,20 @@ def switch_read(bot, g, d):
     return store.get(g.id, key, "1" if key == "stats" else "0") == "1" if key in SWITCHES else None
 
 
+# İstekteki kurulum grubunu ve okuma bağlamını hazırlar. Kurulum için okuma ve karşılaştırma aynı
+# başlangıcı kullanır.
+# Çağıran: setup_read, compare.
+# Kullandığı: services.setup_panel.Context.
 def setup_parts(bot, g, d):
     from services.setup_panel import GROUPS, Context
 
     return GROUPS.get(d.get("group") if isinstance(d.get("group"), str) else ""), Context(bot, g)
 
 
+# Kurulum formunun değerlerini ya da liste kayıtlarını okur. Kaydetme öncesi ve sonrası çağrılıp
+# fark bulunur.
+# Çağıran: modül düzeyi.
+# Kullandığı: setup_parts.
 def setup_read(bot, g, d):
     group, c = setup_parts(bot, g, d)
     if not group:
@@ -145,6 +160,9 @@ def setup_read(bot, g, d):
     return None
 
 
+# Kurulum değişikliğini tersine çevirecek isteği üretir. Eklenen kaydı kaldırma isteğine çevirir,
+# kesin bilinemeyen durumda boş döner.
+# Çağıran: modül düzeyi.
 def setup_request(d, before, after):
     if d["op"] == "save":
         return {"values": before}
@@ -155,6 +173,10 @@ def setup_request(d, before, after):
     return {"op": "remove", "id": next(iter(new))}
 
 
+# Karşılama mesajının ayarını ve özel arka planını birlikte okur. Mesaj türü geçersizse geçmişe
+# değer yazılmaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.welcome_center.settings.
 def arrival_read(bot, g, d):
     from services import welcome_center as wc
 
@@ -165,12 +187,19 @@ def arrival_read(bot, g, d):
     return {**wc.settings(bot.store, g.id, kind), "background": background}
 
 
+# Karşılama ayarını eski haline getirecek isteği kurar. Arka plan değişmediyse büyük görseli isteğe
+# eklemez.
+# Çağıran: modül düzeyi.
 def arrival_request(d, before, after):
     item = {key: value for key, value in before.items() if key != "background"}
     same = before["background"] == after["background"]
     return {"item": item} | ({} if same else {"background": before["background"]})
 
 
+# Koruma, uyarı, yıldız panosu ve hazır cevap ayarlarını istekle aynı alan adlarıyla okur. Böylece
+# eski değer doğrudan geri gönderilebilir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.warnings.steps, services.warnings.valid_days, services.banter.settings.
 def systems_read(bot, g, d):
     from services import banter, warnings
 
@@ -205,6 +234,10 @@ def systems_read(bot, g, d):
     return None
 
 
+# Seçilen otomasyon olayının kuralını ve açık olup olmadığını okur. Kural yoksa kapalı kabul
+# edilir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.workflows.rules.
 def flow_read(bot, g, d):
     from services.workflows import rules
 
@@ -213,35 +246,55 @@ def flow_read(bot, g, d):
     return {"active": bool(rule), **(rule or {})}
 
 
+# Eski kuralı yeni kuralın üstüne koyarak tam bir istek üretir. Kaydetme yolu eksik alanı
+# reddettiği için birleştirme gerekir.
+# Çağıran: modül düzeyi.
 def flow_request(d, before, after):
     # Kapatma isteği de geçerli bir kural bekler. Eski kural yoksa yenisinin değerleri gider.
     return {**after, **before}
 
 
+# İşletme tercihlerinin dördünü birlikte okur. Tek formda değişen değerler tek geri alma satırında
+# tutulur.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.shortcuts.settings.
 def options_read(bot, g, d):
     from services.operations import settings
 
     return settings(bot.store, g.id)
 
 
+# Bot durumunun ekranlarını ve dönüşüm ayarını okur. Geri alma aynı yapıyı durum kaydetme işlemine
+# verir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.site_look.load.
 def presence_read(bot, g, d):
     from services.presence import load
 
     return load(bot.store, bot.allowed)
 
 
+# Metin komutu ve kısayol ayarını okur. Değişiklik karşılaştırması ve geri alma için kullanılır.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.shortcuts.settings.
 def shortcut_read(bot, g, d):
     from core.shortcuts import settings
 
     return settings(bot.store, g.id)
 
 
+# Site görünümünün kayıtlı halini okur. Eski renk ve yazılar geri alma isteğine buradan geçer.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.site_look.load.
 def site_read(bot, g, d):
     from services.site_look import load
 
     return load(bot.store, g.id)
 
 
+# Kayıtsız rolünün otomatik verilip verilmediğini okur. Saklanan rol kimliğini sade açık veya
+# kapalı değerine çevirir.
+# Çağıran: modül düzeyi.
 def guest_read(bot, g, d):
     return bot.store.get(g.id, "registration_guest", "0") != "0"
 
@@ -276,6 +329,8 @@ SELECT = ("action", "key", "group", "op", "name", "kind", "event", "count")
 NOTES = {"arrivalSave": "arrival", "shortcutsSave": "shortcuts", "flowSave": "flows"}
 
 
+# Geçmiş tablosunda eksik olan geri alma sütunlarını ekler. Eski kurulumun satırları korunur.
+# Çağıran: database.modules.install.
 def install(db):
     """Eski kurulumdaki tabloya geri alma sütunlarını ekle."""
     found = {row[1] for row in db.execute("PRAGMA table_info(panel_history)")}
@@ -289,6 +344,9 @@ def install(db):
             db.execute(f"ALTER TABLE panel_history ADD COLUMN {name} {kind}")
 
 
+# Yeni panel işlemini geçmişe yazar ve KEEP sınırını aşan eski satırları atar. Kendi kaydını
+# oluşturan bütün bölümler bunu kullanır.
+# Çağıran: cogs.dashboard.Dashboard.remember, track.
 def add(db, gid, actor, name, value):
     """Geçmişe satır ekle ve en eski kayıtları temizle."""
     with db:
@@ -303,22 +361,35 @@ def add(db, gid, actor, name, value):
     return ident
 
 
+# Ayarın sıralı JSON özetini üretir. prepare, ayarın o zamandan beri değişip değişmediğini bununla
+# anlar.
+# Çağıran: track, prepare.
 def fingerprint(state):
     return hashlib.sha256(json.dumps(state, sort_keys=True).encode()).hexdigest()
 
 
+# İsteğe uygun Area tanımını bulup okuma işlevini çalıştırır. Geri alma desteği olmayan işlemde boş
+# döner.
+# Çağıran: cogs.dashboard.Dashboard.tracked, track, prepare.
 def read(bot, g, data):
     """İsteğin değiştireceği ayarın şu anki hali."""
     area = AREAS.get(data.get("action"))
     return area.read(bot, g, data) if area else None
 
 
+# Sunucunun son geçmiş numarasını verir. track, kaydetme sırasında eklenen satırları bu sınırdan
+# sonrasına bakarak bulur.
+# Çağıran: cogs.dashboard.Dashboard.tracked.
 def last(db, gid):
     return db.execute(
         "SELECT coalesce(max(id),0) FROM panel_history WHERE guild=?", (gid,)
     ).fetchone()[0]
 
 
+# Kaydetmeden önceki ve sonraki değeri karşılaştırıp geçmişe fark ile geri alma isteğini ekler.
+# Yalnızca son UNDO kayıt geri alınabilir tutulur.
+# Çağıran: cogs.dashboard.Dashboard.tracked.
+# Kullandığı: read, compare, add, summary, fingerprint.
 def track(bot, g, actor, data, before, since, origin=None):
     """Kayıt başarılıysa eski değeri, yapılan işlemin geçmiş satırına bağla."""
     after = read(bot, g, data)
@@ -376,6 +447,10 @@ def track(bot, g, actor, data, before, since, origin=None):
         )
 
 
+# Geri al düğmesinin saklanan isteğini verir. Ayar arada değiştiyse yeni değerin üzerine yazmamak
+# için işlemi reddeder.
+# Çağıran: cogs.dashboard.Dashboard.tracked.
+# Kullandığı: database.store.Denied, fingerprint, read.
 def prepare(bot, g, ident):
     """Geri alınacak kaydın isteğini hazırla. Ayar sonradan değiştiyse reddet."""
     row = (
@@ -396,11 +471,17 @@ def prepare(bot, g, ident):
 # Okunur eski ve yeni değerler
 
 
+# Metindeki satır ve boşlukları sadeleştirip kısaltır. Uzun mesajlar geçmiş ekranını taşırmaz.
+# Çağıran: show, compare.
 def cut(text):
     text = " ".join(str(text).split())
     return text if len(text) <= LONGEST else text[: LONGEST - 1] + "…"
 
 
+# Kimlik, liste, açık kapalı ve metin değerlerini okunur yapar. Kurucu geçmişte kanal numarası
+# yerine kanal adını görür.
+# Çağıran: compare, site_rows, overview.
+# Kullandığı: cut.
 def show(g, value, kind=""):
     """Kayıtlı değeri kurucunun okuyacağı metne çevir."""
     if value in (None, "", [], {}):
@@ -423,6 +504,10 @@ def show(g, value, kind=""):
     return cut(value)
 
 
+# İki ayar sözlüğü arasında yalnızca değişen alanları bulur ve Türkçe adlarıyla yazar. Bölümün form
+# tanımı varsa etiketi oradan alır.
+# Çağıran: track.
+# Kullandığı: title, show, setup_parts, cut, services.setup_panel.resolve ve 1 yer daha.
 def compare(bot, g, data, before, after):
     """Değişen alanları [ad, eski, yeni] satırlarına ayır."""
     if not isinstance(before, dict):
@@ -467,6 +552,10 @@ def compare(bot, g, data, before, after):
     return rows[:40]
 
 
+# Site renk ve yazı sözlüklerinin içindeki farkları ayrı satırlara böler. Kurucu hangi yazının
+# değiştiğini tek tek görür.
+# Çağıran: compare.
+# Kullandığı: show.
 def site_rows(g, key, label, old, new):
     from services.site_look import COLORS, FIELDS
 
@@ -478,6 +567,8 @@ def site_rows(g, key, label, old, new):
     ]
 
 
+# İstekten geçmiş satırının okunur başlığını bulur. Modül adları için cogs.hub tablosuna bakar.
+# Çağıran: compare.
 def title(data):
     from cogs.hub import MODULES
 
@@ -485,6 +576,9 @@ def title(data):
     return TITLES.get(key) or (MODULES[key][1] if key in MODULES else key)
 
 
+# Kaydın kısa açıklamasını bölüm adı ve değişen alanlardan üretir. Kendi özetini yazmayan üç işlem
+# bunu kullanır.
+# Çağıran: track.
 def summary(g, data, changes):
     """Kendi özetini yazmayan bölümler için kısa açıklama."""
     from services import welcome_center as wc
@@ -498,6 +592,10 @@ def summary(g, data, changes):
     return " · ".join(part for part in (head, fields) if part)[:LONGEST]
 
 
+# Geçmiş satırlarını kişi adı, süzgeç ve değişikliklerle birlikte panele hazırlar. Geri alma
+# isteğinin içeriğini tarayıcıya göndermez, yalnızca mümkün olduğunu bildirir.
+# Çağıran: cogs.dashboard.Dashboard.manage, cogs.dashboard.Dashboard.tracked.
+# Kullandığı: show.
 def overview(bot, g):
     """Geçmiş sayfasının satırları ve süzgeç adları."""
     from cogs.hub import MODULES

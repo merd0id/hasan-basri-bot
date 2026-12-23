@@ -24,6 +24,10 @@ LIMITS = {
 }
 
 
+# Kurucunun yazdığı ek alan adlarını doğrular ve tekrarları kaldırır. Tam adres yerine yalnızca
+# alan adı kabul eder.
+# Çağıran: Settings.on_submit, cogs.safety.Safety.filters, services.setup_panel.guard_save.
+# Kullandığı: database.store.Denied.
 def domains(text):
     values = [] if text.strip() == "-" else text.lower().split()
     if any(not re.fullmatch(r"(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}", d) for d in values):
@@ -31,10 +35,16 @@ def domains(text):
     return " ".join(dict.fromkeys(values))
 
 
+# Site ve sohbet filtrelerinin gerçek durumunu gösterir. Eşik kayıtlı olsa bile izin veya modül
+# kapalıysa pasif yazar.
+# Çağıran: update.
+# Kullandığı: cogs.hub.enabled, core.presentation.heading, core.audit.destination.
 def card(i):
     g = i.guild
     s = i.client.store
 
+    # Kartı çizerken bu sunucunun ayarını kısa yoldan okur.
+    # Çağıran: card, card.limit.
     def get(k, default="0"):
         return s.get(g.id, k, default)
 
@@ -44,6 +54,8 @@ def card(i):
     active = protect and intent
     extra = active and enabled(s, g.id, "guard")
 
+    # Ayarı açık veya kapalı etiketine çevirir.
+    # Çağıran: card.
     def light(on):
         return "🟢 Açık" if on else "⚪ Kapalı"
 
@@ -73,6 +85,9 @@ def card(i):
     )
     role = get("filter_exempt")
 
+    # Eşiği yazar, sıfırsa Kapalı gösterir. Sıfırın sınır değil kapatma anlamına geldiği karışmaz.
+    # Çağıran: card.
+    # Kullandığı: card.get.
     def limit(k):
         return get(k) if int(get(k)) else "Kapalı"
 
@@ -90,6 +105,11 @@ def card(i):
     return e
 
 
+# Filtre değişikliklerini yetki, mesaj izni ve log kanalı denetiminden sonra kaydeder. Bütün düğme
+# ve formlar buradan geçer.
+# Çağıran: Settings.on_submit, Filters.adult, Filters.chat, Filters.links ve 2 yer daha.
+# Kullandığı: core.permissions.access, cogs.content_guard.require_log, database.store.Denied, card,
+# Filters ve 2 yer daha.
 async def update(i, changes):
     g, _, _ = access(i, True)
     if changes.get("nsfw") in ("izle", "kaldır"):
@@ -108,7 +128,11 @@ async def update(i, changes):
         await audit_event(i.client, g, "Mesaj filtreleri güncellendi.", "bot", actor_id=i.user.id)
 
 
+# Sayısal eşikler veya ek site listesi için kullanılan formdur.
+# Kullanan: Filters.limits, Filters.sites.
+# Temel sınıf: discord.ui.Modal.
 class Settings(discord.ui.Modal, title="Filtre ayarları"):
+    # İstenen türe göre alanları kurar ve kayıtlı değerlerle doldurur.
     def __init__(self, i, sites):
         super().__init__()
         self.sites = sites
@@ -128,6 +152,9 @@ class Settings(discord.ui.Modal, title="Filtre ayarları"):
                 )
             )
 
+    # Alanları doğrular ve update ile kaydeder. Sınır dışındaki sayı ayara yazılmaz.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: domains, database.store.Denied, update.
     async def on_submit(self, i):
         data = {}
         for field in self.children:
@@ -141,11 +168,19 @@ class Settings(discord.ui.Modal, title="Filtre ayarları"):
                 data[k] = int(field.value)
         await update(i, data)
 
+    # Form hatasını ortak error işleviyle kişisel yanıta çevirir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         await error(i, exc)
 
 
+# Filtre ekranının menü ve düğmelerini taşır.
+# Kullanan: update.
+# Temel sınıf: discord.ui.View.
 class Filters(discord.ui.View):
+    # Açma ve kapatma düğmelerinin yazısını kayıtlı duruma göre hazırlar.
+    # Kullandığı: Filters.chat, Filters.links.
     def __init__(self, i):
         super().__init__(timeout=600)
         for button, key, label in [
@@ -156,13 +191,22 @@ class Filters(discord.ui.View):
                 " · Kapat" if i.client.store.get(i.guild.id, key) == "1" else " · Aç"
             )
 
+    # Her etkileşimde kurucu yetkisini yeniden sınar.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: core.permissions.access.
     async def interaction_check(self, i):
         access(i, True)
         return True
 
+    # Düğme veya menü hatasını kullanıcıya gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         await error(i, exc)
 
+    # Yetişkin ve yasadışı site filtresinin kapalı, izle veya kaldır kipini kaydeder.
+    # Çağıran: menüden seçim.
+    # Kullandığı: update.
     @discord.ui.select(
         placeholder="Yetişkin ve yasadışı siteler · işlem seç",
         options=[
@@ -177,24 +221,39 @@ class Filters(discord.ui.View):
     async def adult(self, i, select):
         await update(i, {"nsfw": select.values[0]})
 
+    # Sohbet korumasını tersine çevirir.
+    # Çağıran: düğmeye basılması, Filters.
+    # Kullandığı: update.
     @discord.ui.button(emoji="💬", label="Sohbet", row=1)
     async def chat(self, i, b):
         await update(i, {"protect": int(i.client.store.get(i.guild.id, "protect") != "1")})
 
+    # Genel bağlantı engelini tersine çevirir.
+    # Çağıran: düğmeye basılması, Filters.
+    # Kullandığı: update.
     @discord.ui.button(emoji="🔗", label="Linkler", row=1)
     async def links(self, i, b):
         await update(i, {"links": int(i.client.store.get(i.guild.id, "links") != "1")})
 
+    # Sayısal eşik formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.screen_modal, Settings.
     @discord.ui.button(
         emoji="🎚️", label="Eşikleri düzenle", row=2, style=discord.ButtonStyle.primary
     )
     async def limits(self, i, b):
         await i.response.send_modal(screen_modal(self, Settings(i, False)))
 
+    # Ek alan adı formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.screen_modal, Settings.
     @discord.ui.button(emoji="🌐", label="Ek siteler", row=2)
     async def sites(self, i, b):
         await i.response.send_modal(screen_modal(self, Settings(i, True)))
 
+    # Ek kurallardan muaf rolü kaydeder, boş seçimde kaldırır.
+    # Çağıran: menüden seçim.
+    # Kullandığı: update.
     @discord.ui.select(
         cls=discord.ui.RoleSelect,
         placeholder="Ek kurallardan muaf rol · boş seçim kaldırır",

@@ -4,6 +4,9 @@ const stateNames={online:["Çevrimiçi","🟢"],idle:["Boşta","🌙"],dnd:["Rah
 let watchTimer=null,watchData=null,watchKind="active",watchMark="",showRun=0,galleryRows=null,galleryKey="",galleryMember=["",""];
 
 // Avatarın köşesindeki durum noktası. Durum bilinmiyorsa çizilmez.
+// Üye resmine çevrimiçi durum noktasını ekler. Durum bilinmiyorsa tahmin göstermez.
+// Çağıran: manage.js memberRow, manage.js drawMember, drawWatch.
+// Kullandığı: manage.js photo.
 function face(m,size=""){
   const box=item("span","","faceBox"+(size?" "+size:""));
   box.append(photo(m.avatar,m.name,size));
@@ -14,11 +17,16 @@ function face(m,size=""){
   }
   return box;
 }
+// Üyenin seste geçirdiği süreyi dakika veya saat olarak yazar.
+// Çağıran: loadWatch, drawWatch.
 function lasted(ts){
   const min=Math.max(0,Math.floor((Date.now()/1000-ts)/60));
   return min<1?"yeni girdi":min<60?min+" dk":Math.floor(min/60)+" sa "+min%60+" dk";
 }
 // Genel bakıştaki canlı şerit
+// Genel bakıştaki canlı üye ve ses özetini çizer.
+// Çağıran: manage.js paintLive.
+// Kullandığı: app.js show, icons.js mark, manage.js press, manage.js group, manage.js tag.
 function paintStrip(next){
   const s=next.states,cells=[];
   if(s)cells.push(["🟢",s.online+s.idle+s.dnd,"aktif üye"],["⚫",s.offline,"çevrimdışı"]);
@@ -32,6 +40,10 @@ function paintStrip(next){
 }
 
 // Canlı durum
+// Canlı durum verisini alır, yalnızca değişmişse listeyi yeniden çizer. Böylece odak ve kaydırma
+// korunur.
+// Çağıran: startWatch.
+// Kullandığı: manage.js call, lasted, drawWatch.
 async function loadWatch(quiet=false){
   const {watch}=await call("watch",{quiet});
   if(el("watch").hidden)return;
@@ -42,6 +54,11 @@ async function loadWatch(quiet=false){
   for(const node of document.querySelectorAll("#watchRooms [data-since]"))node.textContent=lasted(Number(node.dataset.since));
   el("watchTime").textContent="Canlı · "+new Date().toLocaleTimeString("tr-TR");
 }
+// Durum sayılarını, dolu ses odalarını ve seçilen üye listesini çizer. Çevrimiçi izni yoksa nasıl
+// açılacağını anlatır.
+// Çağıran: loadWatch.
+// Kullandığı: app.js show, icons.js mark, icons.js dress, manage.js press, manage.js group,
+// manage.js tag ve 4 yer daha.
 function drawWatch(){
   const d=watchData,s=d.states,talking=d.rooms.reduce((n,r)=>n+r.people.filter(p=>!p.bot).length,0);
   const tiles=s?[["active","Aktif",s.online+s.idle+s.dnd,"✅"],...Object.entries(stateNames).map(([key,[name,icon]])=>[key,name,s[key],icon])]:[["","Üye",d.members,"👥"]];
@@ -93,6 +110,9 @@ function drawWatch(){
   if(!rows.length)el("watchRows").replaceChildren(empty("Bu durumda üye yok."));
   el("watchMore").textContent=total>rows.length?"İlk "+rows.length+" kişi gösteriliyor. Tümü için Üyeler sayfasında ara.":"";
 }
+// Canlı durumu on saniyede bir yeniler ve sayfadan çıkılınca durur.
+// Çağıran: manage.js loadPage.
+// Kullandığı: loadWatch.
 function startWatch(){
   clearInterval(watchTimer);
   watchMark="";
@@ -120,6 +140,8 @@ const inlineRules=[
   [/^<a?:(\w+):\d+>/,m=>[item("span",":"+m[1]+":","dcMention")]],
   [/^https?:\/\/[^\s<]+/,m=>[item("span",m[0],"dcLink")]]
 ];
+// Discord zaman etiketini Türkçe tarih, saat veya göreli süreye çevirir.
+// Çağıran: sayfa açılışı.
 function stampText(at,style){
   if(style==="R"){
     const gap=Math.round(at-Date.now()/1000),size=Math.abs(gap),[unit,n]=size<60?["second",1]:size<3600?["minute",60]:size<86400?["hour",3600]:size<2592000?["day",86400]:size<31536000?["month",2592000]:["year",31536000];
@@ -128,11 +150,17 @@ function stampText(at,style){
   const options={t:{timeStyle:"short"},T:{timeStyle:"medium"},d:{dateStyle:"short"},D:{dateStyle:"long"},f:{dateStyle:"long",timeStyle:"short"},F:{dateStyle:"full",timeStyle:"short"}}[style];
   return new Date(at*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",...options});
 }
+// Metin parçasını istenen öğeyle sarar ve içindeki biçimleri de işler.
+// Çağıran: sayfa açılışı, discordText, mockEmbed, mockPoll ve 1 yer daha.
+// Kullandığı: inlineText.
 function wrapText(tagName,text,names,cls){
   const node=item(tagName,"",cls);
   node.append(...inlineText(text,names));
   return node;
 }
+// Discord'un satır içi biçimlerini güvenli DOM düğümlerine çevirir. Eşleşmeyen karakterleri düz
+// metin bırakır.
+// Çağıran: wrapText, discordText.
 function inlineText(text,names){
   const nodes=[];
   let plain="";
@@ -156,6 +184,9 @@ function inlineText(text,names){
   if(plain)nodes.push(plain);
   return nodes;
 }
+// Mesajın başlık, alıntı, liste ve kod satırlarını Discord'daki görünümüne çevirir.
+// Çağıran: mockEmbed, drawMock, design.js shown.
+// Kullandığı: wrapText, inlineText.
 function discordText(text,names,cls=""){
   const box=item("div","","dcText "+cls),code=/(```[\s\S]+?```)/;
   for(const part of String(text).split(code)){
@@ -168,6 +199,8 @@ function discordText(text,names,cls=""){
   }
   return box;
 }
+// Kodlanmış kart görselini tuvale çizer. Görsel açılamazsa öğeyi kaldırır.
+// Çağıran: mockEmbed, drawMock, design.js show.
 function cardPicture(data){
   const canvas=item("canvas","","dcImage");
   canvas.setAttribute("role","img");canvas.setAttribute("aria-label","Kart görseli");
@@ -177,7 +210,12 @@ function cardPicture(data){
   }).catch(()=>canvas.remove());
   return canvas;
 }
+// Emojiyi düğme veya seçenek yazısının başına eklenecek metne çevirir.
+// Çağıran: mockRow.
 function emojiText(e){return e?(e.id?":"+e.name+":":e.name)+" ":"";}
+// Mesajın düğme ve seçim satırını çalışmayan bir örnek olarak çizer.
+// Çağıran: drawMock.
+// Kullandığı: manage.js group, emojiText.
 function mockRow(row){
   return group("dcRow",...row.components.map(c=>{
     if(c.type===2)return item("span",emojiText(c.emoji)+(c.label||"")+(c.url?" ↗":""),"dcButton s"+c.style);
@@ -187,6 +225,9 @@ function mockRow(row){
     return box;
   }));
 }
+// Discord kartını renk, yazar, metin, alan, görsel ve alt yazısıyla önizler.
+// Çağıran: drawMock.
+// Kullandığı: manage.js group, manage.js photo, wrapText, discordText, cardPicture.
 function mockEmbed(e,image,names){
   const card=item("div","","dcEmbed");
   if(e.color!=null)card.style.borderLeftColor="#"+e.color.toString(16).padStart(6,"0");
@@ -203,10 +244,18 @@ function mockEmbed(e,image,names){
   if(foot)card.append(item("small",foot,"dcFoot"));
   return card;
 }
+// Discord anketinin soru ve yanıtlarını önizler.
+// Çağıran: drawMock.
+// Kullandığı: manage.js group, wrapText.
 function mockPoll(p,names){
   return group("dcPoll",wrapText("strong",p.question,names),item("small",p.multiple?"Bir veya daha fazla yanıt seç":"Bir yanıt seç"),...p.answers.map(a=>item("div",a,"dcAnswer")),item("small","0 oy · "+p.hours+" saat kaldı"));
 }
 // Sunucunun ürettiği mesajları Discord’daki görünümüyle çiz.
+// Sunucunun hazırladığı mesajları Discord'daki görünümleriyle çizer. Sorunları ve kısa notu da
+// gösterir.
+// Çağıran: refresh.
+// Kullandığı: icons.js dress, manage.js group, manage.js photo, manage.js empty, discordText,
+// cardPicture ve 3 yer daha.
 function drawMock({bot,messages,names,problem,note}){
   const nodes=[];
   if(problem)nodes.push(dress(item("p","⚠️ "+problem,"mockProblem")));
@@ -230,8 +279,14 @@ function drawMock({bot,messages,names,problem,note}){
   return nodes;
 }
 // Kutuyu forma bağla. Yazma durunca yenilenir, geç kalan eski yanıt atılır.
+// Önizleme kutusunu forma bağlayıp yenileme ve kapatma işlevlerini verir.
+// Çağıran: askPreview, setupPreview, attachMock.
+// Kullandığı: icons.js dress, manage.js call, drawMock.
 function liveMock(box,kind,read,wait=350){
   let run=0,timer=null,alive=true;
+  // Güncel form değerleriyle önizleme ister. Daha sonra başlayan istek varsa eski yanıtı kullanmaz.
+  // Çağıran: liveMock, update.
+  // Kullandığı: icons.js dress, manage.js call, drawMock.
   const refresh=async()=>{
     const turn=++run;
     box.classList.add("loading");
@@ -243,13 +298,19 @@ function liveMock(box,kind,read,wait=350){
   };
   refresh();
   return {
+    // Yazma durunca önizlemeyi yeniler, her tuşta istek atmaz.
+    // Kullandığı: refresh.
     update(){clearTimeout(timer);timer=setTimeout(refresh,wait);},
+    // Bekleyen isteği geçersiz sayar ve önizleme kutusunu boşaltır.
     stop(){alive=false;run++;clearTimeout(timer);box.classList.remove("loading");box.replaceChildren();}
   };
 }
 
 // Pencere formlarının önizlemesi
 let askMock=null;
+// Ortak soru penceresine mesaj önizlemesi ekler. Yetkililer için bu bölümü kapatır.
+// Çağıran: manage.js ask, sayfa açılışı, resetLive.
+// Kullandığı: liveMock.
 function askPreview(preview,read){
   // Önizleme isteği kurucunun paneline aittir.
   if(staff)preview=null;
@@ -267,7 +328,12 @@ el("ask").addEventListener("close",()=>{if(!el("ask").open)askPreview(null);});
 
 // Kurulum formunun önizlemesi
 let setupMock=null;
+// Kurulum bölümünün gösterilecek mesaj örneği olup olmadığını söyler.
+// Çağıran: manage.js drawSetupGroup, setupPreview.
 const setupShows=(id,name="")=>Boolean(setupData?.previews?.some(([g,n])=>g===id&&n===name));
+// Açık kurulum formunu mesaj önizlemesine bağlar.
+// Çağıran: manage.js drawSetup, manage.js drawSetupGroup, resetLive.
+// Kullandığı: liveMock, setupShows.
 function setupPreview(id,read){
   setupMock?.stop();setupMock=null;
   el("setupShow").hidden=!id||!setupShows(id);
@@ -279,6 +345,9 @@ el("setupForm").addEventListener("change",()=>setupMock?.update());
 
 // Diğer sayfalardaki formlar. Önizleme düğmesi kutuyu açar, yazdıkça güncellenir.
 const formMocks=new Map();
+// Diğer ayar formlarına açılıp kapanan önizleme düğmesi ekler.
+// Çağıran: sayfa açılışı.
+// Kullandığı: icons.js dress, manage.js press, home.js mockTools, liveMock.
 function attachMock(id,kind,read,place){
   const form=el(id),box=item("div","","mock"),tools=mockTools(),button=press("👁 Önizle",()=>{
     const open=formMocks.get(id);
@@ -292,11 +361,15 @@ function attachMock(id,kind,read,place){
   box.hidden=tools.hidden=true;
   (place||form.querySelector(".actions")).append(button);
   form.append(tools,box);
+  // Form değişince yalnızca açık önizlemeyi yeniler.
+  // Çağıran: attachMock.
   const update=()=>formMocks.get(id)?.update();
   form.addEventListener("input",update);
   form.addEventListener("change",update);
   formMocks.set("close:"+id,()=>{if(formMocks.has(id))button.click();});
 }
+// Sayı alanını okur ve boş değeri sıfırdan ayırır.
+// Çağıran: sayfa açılışı.
 const typed=input=>input.value===""?null:Number(input.value);
 attachMock("sysProduct","market",(f,x)=>({values:{name:x.name.value,kind:x.kind.value,price:typed(x.price),days:typed(x.days),stock:typed(x.stock),sale:typed(x.sale)}}));
 attachMock("sysCupNew","cup",(f,x)=>({channel:x.channel.value,values:{title:x.title.value,capacity:typed(x.capacity),prize:typed(x.prize),teams:x.teams.checked}}));
@@ -309,6 +382,9 @@ attachMock("announce","announce",()=>{
 attachMock("talkForm","reply",()=>({channel:talkRow?.id,values:{body:el("talkBody").value}}),el("talkActs"));
 
 // Önizleme sayfası
+// Botun mesaj örnekleri listesini açar. Geniş ekranda son bakılan veya ilk örneği hazırlar.
+// Çağıran: manage.js loadPage, #arrShow.onclick.
+// Kullandığı: icons.js mark, manage.js call, manage.js press, manage.js group, openMock.
 async function loadGallery(){
   galleryRows??=(await call("mock",{kind:"list"})).gallery;
   el("galleryRows").replaceChildren(...galleryRows.flatMap(([section,rows])=>[item("h3",section),group("galleryGrid",...rows.map(([key,icon,title,text])=>{
@@ -320,6 +396,10 @@ async function loadGallery(){
   // Dar ekranda önizleme ayrı pencerede açılır.
   if(!matchMedia("(max-width:900px)").matches)openMock(galleryKey||galleryRows[0][1][0][0]);
 }
+// Seçilen mesaj örneğini açar, örnek üye değiştirmeyi ve ilgili ayara gitmeyi sağlar.
+// Çağıran: loadGallery, #arrShow.onclick.
+// Kullandığı: app.js show, icons.js dress, manage.js call, manage.js press, manage.js group,
+// manage.js control ve 3 yer daha.
 function openMock(key){
   const row=galleryRows.flatMap(([,rows])=>rows).find(r=>r[0]===key);
   if(!row)return;
@@ -329,6 +409,9 @@ function openMock(key){
   const box=item("div","","mock"),who=control({key:"member",label:"Örnek üye",kind:"member",hint:"Boş bırakırsan mesaj senin adınla gösterilir."},galleryMember[0]),turn=++showRun;
   const field=who.node.querySelector("input");
   field.value=galleryMember[1];
+  // Örneği seçilen üye için yeniden hazırlar.
+  // Çağıran: settleMember, openMock.
+  // Kullandığı: icons.js dress, manage.js call, drawMock.
   const refresh=async()=>{
     box.classList.add("loading");
     try{
@@ -338,6 +421,9 @@ function openMock(key){
     box.classList.remove("loading");
   };
   // Seçim, sonuç listesindeki düğmeye basınca veya alan boşaltılınca tamamlanır.
+  // Üye seçimi tamamlanınca önizlemeyi yeniler. Yarım yazılmış ad için istek göndermez.
+  // Çağıran: openMock.
+  // Kullandığı: refresh.
   const settleMember=()=>{const id=who.read(),next=/^\d{1,19}$/.test(id)?id:"";if(next!==galleryMember[0]&&(next||!field.value.trim())){galleryMember=[next,next?field.value:""];refresh();}};
   who.node.addEventListener("click",()=>setTimeout(settleMember));
   field.addEventListener("input",()=>setTimeout(settleMember));
@@ -347,7 +433,12 @@ function openMock(key){
   else el("galleryShow").replaceChildren(...parts);
   refresh();
 }
+// Karşılama düzenleyicisinden aynı mesajın tam önizlemesini açar.
+// Kullandığı: app.js show, manage.js guard, loadGallery, openMock.
 el("arrShow").onclick=()=>{galleryKey={dm:"hello"}[el("arrKind").value]||el("arrKind").value;show("previews");if(matchMedia("(max-width:900px)").matches)guard(loadGallery().then(()=>openMock(galleryKey)));};
+// Oturum kapanınca canlı sayaçları, önizlemeleri ve üye verilerini temizler.
+// Çağıran: manage.js resetManage.
+// Kullandığı: askPreview, setupPreview.
 function resetLive(){
   clearInterval(watchTimer);
   askPreview(null);setupPreview(null);

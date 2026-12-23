@@ -22,6 +22,9 @@ ACCEPTED = {
 }
 
 
+# Riskli modül adının bot kodunda geçtiği ilk dosyayı bulur. Kullanılmaya başlanan modülün güvenlik
+# istisnası böyle düşer.
+# Çağıran: review.
 def uses(name, root=ROOT):
     """Adın geçtiği ilk kaynak dosyayı bul. Yorumlar sayılmaz."""
     for source in SOURCES:
@@ -43,6 +46,10 @@ def uses(name, root=ROOT):
     return None
 
 
+# Paket açıklarını yayını durduranlar ve incelenmiş olanlar diye ayırır. Düzeltmesi çıkmış açığa
+# istisna tanımaz.
+# Çağıran: main.
+# Kullandığı: uses.
 def review(report, accepted=ACCEPTED, root=ROOT):
     """Yayını durduran ve bilinen açıkları ayrı listelerde döndür."""
     blocked, known = [], []
@@ -72,6 +79,9 @@ def review(report, accepted=ACCEPTED, root=ROOT):
     return blocked, known
 
 
+# pip-audit raporunu okuyup sonucu Actions uyarısı ve çıkış kodu olarak verir.
+# Çağıran: modül düzeyi.
+# Kullandığı: review.
 def main(path):
     blocked, known = review(json.loads(Path(path).read_text(encoding="utf8")))
     for line in known:

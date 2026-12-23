@@ -15,6 +15,9 @@ from services import live_panel, setup_guide
 from tests.test_ui import context  # noqa: F401
 
 
+# Yardım ekranı testleri için modülleri yüklü, normal üyeye ait etkileşim verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: core.bot.Bot.load_modules.
 @pytest.fixture
 def i(context):  # noqa: F811
     asyncio.run(context.client.load_modules())
@@ -28,10 +31,15 @@ def i(context):  # noqa: F811
     return context
 
 
+# Test kullanıcısına onaylı üye rolü verir.
+# Çağıran: test_goals_follow_access, test_goal_runs_command_and_rechecks_access.run,
+# test_support_topic_opens_form.run, test_search_opens_guide.run.
 def member(i):
     i.user.get_role = lambda role: role == 2
 
 
+# Yardımda yalnızca kişinin rolüne ve açık modüllere uygun amaçların çıktığını sınar.
+# Kullandığı: core.start_panel.goals, member.
 def test_goals_follow_access(i):
     store = i.client.store
     store.put(1, "registration", "21,22,23,24,25,26")
@@ -52,7 +60,12 @@ def test_goals_follow_access(i):
     assert "setup" in goals(i)
 
 
+# Bütün amaç ekranlarının Discord sınırlarına sığdığını ve düğmelerin var olan komutu açtığını
+# sınar.
 def test_every_goal_screen_is_valid(i):
+    # Kurucu olarak her amaç ekranını oluşturur.
+    # Çağıran: test_every_goal_screen_is_valid.
+    # Kullandığı: core.start_panel.StartView, core.start_panel.goals, core.start_panel.GoalView.
     async def run():
         i.user.id = 10
         i.user.get_role = lambda role: True
@@ -75,7 +88,11 @@ def test_every_goal_screen_is_valid(i):
     asyncio.run(run())
 
 
+# Yardım düğmesinin gerçek komutu çalıştırdığını ve erişimi yeniden denetlediğini sınar.
 def test_goal_runs_command_and_rechecks_access(i):
+    # Coin düğmesini izinli, kısıtlı ve modül kapalıyken kullanır.
+    # Çağıran: test_goal_runs_command_and_rechecks_access.
+    # Kullandığı: member, core.start_panel.open_goal, database.store.Denied.
     async def run():
         member(i)
         await open_goal(i, "coins")
@@ -93,7 +110,11 @@ def test_goal_runs_command_and_rechecks_access(i):
     asyncio.run(run())
 
 
+# Yardımdan açılan destek akışının kayıtlı konuları ve formu gösterdiğini sınar.
 def test_support_topic_opens_form(i):
+    # Destek amacını açıp konu seçer.
+    # Çağıran: test_support_topic_opens_form.
+    # Kullandığı: member, core.start_panel.open_goal, core.start_panel.TopicPicker.
     async def run():
         member(i)
         i.client.store.put(1, "support_panel", 5)
@@ -111,7 +132,12 @@ def test_support_topic_opens_form(i):
     asyncio.run(run())
 
 
+# Yardım aramasının sonucu açtığını, boş sonucu ve başka kişinin kullanımını reddettiğini sınar.
 def test_search_opens_guide(i):
+    # Bulunan ve bulunmayan iki kelimeyi arar.
+    # Çağıran: test_search_opens_guide.
+    # Kullandığı: member, core.start_panel.StartView, core.help_panel.HelpView,
+    # database.store.Denied.
     async def run():
         member(i)
         start = StartView(i)
@@ -126,9 +152,14 @@ def test_search_opens_guide(i):
     asyncio.run(run())
 
 
+# Kurulum adımlarının rol, kanal ve modül değişince güncellendiğini sınar.
+# Kullandığı: services.setup_guide.percent, services.setup_guide.steps.
 def test_setup_steps(i):
     bot, g, store = i.client, i.guild, i.client.store
 
+    # Her kurulum adımının tamamlanıp tamamlanmadığını verir.
+    # Çağıran: test_setup_steps.
+    # Kullandığı: services.setup_guide.steps.
     def done():
         return {step.target: step.done for step in setup_guide.steps(bot, g)}
 
@@ -159,6 +190,8 @@ def test_setup_steps(i):
     assert not done()["roles"] and not done()["registration"] and "support" not in done()
 
 
+# Web panelinin canlı verisinde kurulum adımlarının bulunduğunu doğrular.
+# Kullandığı: services.live_panel.counts.
 def test_live_counts_carry_setup(i, monkeypatch):
     # Rol ve log denetimi tam bir sunucu ister. Burada yalnızca kurulum adımları sınanır.
     monkeypatch.setattr("services.panel_home.attention", lambda bot, g: [])

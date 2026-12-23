@@ -21,6 +21,9 @@ from services import tournament as cups
 from services.ranking import today
 
 
+# Bütün modülleri yüklü test botu verir ve sonunda veritabanını kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.bot.Bot.load_modules.
 @pytest.fixture
 def bot():
     store = Store(":memory:")
@@ -31,13 +34,20 @@ def bot():
     store.db.close()
 
 
+# Discord izin hatası üretir.
+# Çağıran: test_shop_role_refund_and_extend.run,
+# test_transcript_failure_does_not_block_close.run.history.
 def http(status=403):
     return discord.Forbidden(Obj(status=status, reason="x"), "x")
 
 
+# Koruma testleri için sıralanabilen ve izinleri değiştirilebilen sahte roldür.
+# Kullanan: server, test_contain_and_restore.run, test_rebuild_remaps_settings.run,
+# test_rebuilt_channel_stays_private.run ve 3 yer daha.
 class Role:
     """Sıralaması karşılaştırılabilen rol."""
 
+    # Rolün sırasını, izinlerini ve bot tarafından yönetilip yönetilmediğini ayarlar.
     def __init__(self, rid, position, perms=0, managed=False, bot=False):
         self.id, self.position, self.managed, self._bot = rid, position, managed, bot
         self.name, self.mention = f"rol-{rid}", f"<@&{rid}>"
@@ -48,15 +58,19 @@ class Role:
         self.hoist = False
         self.members = []
 
+    # Rolün daha aşağıda olup olmadığını sırasıyla karşılaştırır.
     def __lt__(self, other):
         return self.position < other.position
 
+    # Rolün aynı veya daha yukarıda olduğunu denetler.
     def __ge__(self, other):
         return self.position >= other.position
 
+    # Sırası sıfır olan rolü herkes rolü sayar.
     def is_default(self):
         return self.position == 0
 
+    # Rolün bir bota ait olup olmadığını bildirir.
     def is_bot_managed(self):
         return self._bot
 
@@ -64,6 +78,10 @@ class Role:
 ADMIN = discord.Permissions(administrator=True).value
 
 
+# Verilen rollerle tek üye ve kurucusu olan sahte sunucu kurar.
+# Çağıran: test_contain_and_restore.run, test_contain_skips_owner_and_bot.run,
+# test_verdict_only_owner.run, test_rebuild_remaps_settings.run.
+# Kullandığı: Role.
 def server(roles, member_roles, uid=50):
     member = Obj(id=uid, roles=member_roles, edit=AsyncMock(), add_roles=AsyncMock())
     owner = Obj(id=10, send=AsyncMock())
@@ -89,7 +107,11 @@ def server(roles, member_roles, uid=50):
 # Koruma
 
 
+# Saldıran hesabın tehlikeli rollerinin alındığını ve kurucu isteyince geri verildiğini sınar.
 def test_contain_and_restore(bot):
+    # Saldırıyı durdurur, kurucuya giden kartı inceler ve rolleri geri yükler.
+    # Çağıran: test_contain_and_restore.
+    # Kullandığı: Role, server, services.containment.contain, services.containment.restore.
     async def run():
         plain, mod, high = Role(4, 1), Role(9, 5), Role(8, 60, ADMIN)
         admin, robot = Role(7, 6, ADMIN), Role(6, 7, ADMIN, managed=True, bot=True)
@@ -115,7 +137,11 @@ def test_contain_and_restore(bot):
         asyncio.run(run())
 
 
+# Korumanın kurucuya ve botun kendisine uygulanmadığını doğrular.
 def test_contain_skips_owner_and_bot(bot):
+    # Kurucu ve bot kimliğiyle rol almayı dener.
+    # Çağıran: test_contain_skips_owner_and_bot.
+    # Kullandığı: server, services.containment.contain.
     async def run():
         guild, member, _ = server([], [])
         for uid in (10, 2):
@@ -127,7 +153,11 @@ def test_contain_skips_owner_and_bot(bot):
         asyncio.run(run())
 
 
+# Saldırı kararını yalnızca kurucunun ve bir kez verebildiğini sınar.
 def test_verdict_only_owner(bot):
+    # Aynı yasaklama düğmesini üye ve kurucu olarak kullanır.
+    # Çağıran: test_verdict_only_owner.
+    # Kullandığı: server, services.containment.Verdict, database.store.Denied.
     async def run():
         guild, _, _ = server([], [])
         with bot.store.db as db:
@@ -152,15 +182,21 @@ def test_verdict_only_owner(bot):
     asyncio.run(run())
 
 
+# Korumanın yalnızca açıkken ve silme sınırı aşılınca rol aldığını sınar.
 def test_safety_threshold(bot):
     from cogs.safety import Safety
 
+    # Farklı kişi, işlem ve muafiyetlerle denetim olayları gönderir.
+    # Çağıran: test_safety_threshold.
+    # Kullandığı: cogs.safety.Safety.
     async def run():
         cog = Safety(bot)
         actor = Obj(id=50, get_role=lambda r: None)
         guild = Obj(id=1, owner_id=10, get_member=lambda u: actor)
         with patch.object(containment, "contain", AsyncMock()) as contain:
-
+            # Verilen sayıda denetim olayını korumaya iletir.
+            # Çağıran: test_safety_threshold.run.
+            # Kullandığı: cogs.safety.Safety.stop_attack.
             async def act(n, action="channel_delete", uid=50):
                 for target in range(n):
                     entry = Obj(guild=guild, user_id=uid, target=Obj(id=target))
@@ -186,7 +222,12 @@ def test_safety_threshold(bot):
         asyncio.run(run())
 
 
+# Silinen rol yeniden kurulunca ayarların yeni role bağlandığını sınar.
 def test_rebuild_remaps_settings(bot):
+    # Kayıtlı silinmiş rolü geri kurar ve ikinci kez denemeyi reddettirir.
+    # Çağıran: test_rebuild_remaps_settings.
+    # Kullandığı: server, Role, services.containment.blame, services.containment.remember,
+    # services.containment.rebuild ve 1 yer daha.
     async def run():
         guild, member, _ = server([], [], uid=60)
         fresh = Role(700, 1)
@@ -224,7 +265,11 @@ def test_rebuild_remaps_settings(bot):
     asyncio.run(run())
 
 
+# Eski rolü bulunamayan gizli kanalın herkese açılmadığını sınar.
 def test_rebuilt_channel_stays_private(bot):
+    # Kaybolan rol engeli bulunan kanalı yeniden kurar.
+    # Çağıran: test_rebuilt_channel_stays_private.
+    # Kullandığı: Role, services.containment.create_channel.
     async def run():
         default = Role(1, 0)
         guild = Obj(
@@ -254,11 +299,18 @@ def test_rebuilt_channel_stays_private(bot):
     asyncio.run(run())
 
 
+# Baskında yalnızca yeni açılmış üye hesaplarının susturulduğunu sınar.
 def test_raid_restricts_only_young(bot):
+    # Baskın öncesi ve sonrası katılan farklı hesapları işler.
+    # Çağıran: test_raid_restricts_only_young.
+    # Kullandığı: services.containment.arrived, services.containment.restrict,
+    # services.containment.raid.
     async def run():
         guild = Obj(id=1)
         now = discord.utils.utcnow()
 
+        # Hesap yaşı ve bot olup olmadığı belirli sahte üye üretir.
+        # Çağıran: test_raid_restricts_only_young.run.
         def member(uid, days, robot=False):
             return Obj(
                 id=uid,
@@ -291,15 +343,24 @@ def test_raid_restricts_only_young(bot):
 # Görev ve market
 
 
+# Üyenin test bakiyesini doğrudan ayarlar.
+# Çağıran: test_quests_pay_once, test_shop_role_refund_and_extend.run, test_shop_title_and_season,
+# cup_with.
 def wallet(db, uid, amount):
     with db:
         db.execute("INSERT OR REPLACE INTO wallet(guild,user,balance) VALUES(1,?,?)", (uid, amount))
 
 
+# Üyenin güncel bakiyesini veritabanından okur.
+# Çağıran: test_quests_pay_once, test_shop_role_refund_and_extend.run, test_shop_title_and_season,
+# test_third_place_and_prize.
 def balance(db, uid):
     return db.execute("SELECT balance FROM wallet WHERE guild=1 AND user=?", (uid,)).fetchone()[0]
 
 
+# Günlük görevlerin sabit seçildiğini ve ödülün bir kez verildiğini sınar.
+# Kullandığı: services.ranking.today, services.quests.pick, wallet, services.quests.settle,
+# services.quests.mark ve 2 yer daha.
 def test_quests_pay_once(bot):
     db, day = bot.store.db, today()
     kinds = set()
@@ -331,7 +392,12 @@ def test_quests_pay_once(bot):
     assert balance(db, 5) == 15 + 7 + 15 + quests.BONUS
 
 
+# Mağazaya hatalı veya aynı adlı ürün eklenemediğini doğrular.
 def test_shop_validation(bot):
+    # Geçersiz ve yinelenen ürünleri eklemeyi dener.
+    # Çağıran: test_shop_validation.
+    # Kullandığı: database.community.prices, services.ranking.today, database.store.Denied,
+    # services.shop.add.
     async def run():
         guild = Obj(id=1, get_role=lambda r: None)
         base = {"kind": "title", "price": 10, "stock": None, "sale": None}
@@ -348,6 +414,9 @@ def test_shop_validation(bot):
     asyncio.run(run())
 
 
+# Satın alma testi için veritabanına mağaza ürünü ekler.
+# Çağıran: test_shop_role_refund_and_extend.run, test_shop_title_and_season.
+# Kullandığı: services.shop.find.
 def product(db, **kw):
     row = {
         "guild": 1,
@@ -367,9 +436,13 @@ def product(db, **kw):
     return shop.find(db, 1, row["name"])
 
 
+# Rol verilemezse paranın iade edildiğini, tekrar alımın süreyi uzattığını sınar.
 def test_shop_role_refund_and_extend(bot, monkeypatch):
     monkeypatch.setattr("cogs.automation.validate", lambda *a: None)
 
+    # Aynı rolü hatalı, başarılı, stoksuz ve parasız durumlarda satın alır.
+    # Çağıran: test_shop_role_refund_and_extend.
+    # Kullandığı: product, wallet, http, database.store.Denied, services.shop.buy ve 2 yer daha.
     async def run():
         db = bot.store.db
         item = product(db)
@@ -401,6 +474,8 @@ def test_shop_role_refund_and_extend(bot, monkeypatch):
     asyncio.run(run())
 
 
+# Unvan hediyesinin bir kez alındığını ve süresi biten ürünün listeden çıktığını sınar.
+# Kullandığı: wallet, product, services.shop.charge, database.store.Denied, balance ve 1 yer daha.
 def test_shop_title_and_season(bot):
     db = bot.store.db
     wallet(db, 5, 100)
@@ -419,6 +494,11 @@ def test_shop_title_and_season(bot):
 # Turnuva
 
 
+# Verilen oyuncularla başlamış ödüllü turnuva kurar.
+# Çağıran: test_third_place_and_prize, test_correct_result, test_claims,
+# test_match_rooms_open_and_close.run.
+# Kullandığı: services.tournament.create, services.tournament.join, wallet,
+# services.tournament.start.
 def cup_with(db, users, **kw):
     cid = cups.create(db, 1, 12, "Kupa", False, 32, 100, **kw)
     with db:
@@ -430,11 +510,16 @@ def cup_with(db, users, **kw):
     return cid
 
 
+# Oyuncunun sıradaki maçını kazandığını kaydeder.
+# Çağıran: test_third_place_and_prize, test_correct_result, test_match_rooms_open_and_close.run.
+# Kullandığı: services.tournament.active, services.tournament.result, services.tournament.pending.
 def win(db, uid):
     cup = cups.active(db, 1)
     return cups.result(db, 1, uid, cups.pending(cup["rounds"], uid, cup["third"]))
 
 
+# Üçüncülük maçı bitmeden turnuva ödülünün verilmediğini sınar.
+# Kullandığı: cup_with, services.tournament.active, win, services.tournament.load, balance.
 def test_third_place_and_prize(bot):
     db = bot.store.db
     cid = cup_with(db, range(20, 24), third=True)
@@ -451,6 +536,9 @@ def test_third_place_and_prize(bot):
     assert balance(db, first[0]) == 100
 
 
+# Yanlış maç sonucunun sonraki maç başlamadan düzeltilebildiğini sınar.
+# Kullandığı: cup_with, services.tournament.active, win, services.tournament.correct,
+# services.tournament.mistake ve 2 yer daha.
 def test_correct_result(bot):
     db = bot.store.db
     cid = cup_with(db, range(20, 24), third=True)
@@ -472,6 +560,9 @@ def test_correct_result(bot):
         cups.mistake(cups.active(db, 1), first[1])
 
 
+# Maç sonucunun iki oyuncu anlaşınca kabul edildiğini doğrular.
+# Kullandığı: cup_with, services.tournament.active, database.store.Denied,
+# services.tournament.claim, services.tournament.result.
 def test_claims(bot):
     db = bot.store.db
     cid = cup_with(db, (20, 21))
@@ -487,6 +578,9 @@ def test_claims(bot):
     assert cups.result(db, 1, winner, match) == a
 
 
+# Takım kadrosunda aynı oyuncunun iki takıma giremediğini ve ayrılmanın çalıştığını sınar.
+# Kullandığı: services.tournament.create, services.tournament.join, services.tournament.set_roster,
+# database.store.Denied, services.tournament.roster ve 1 yer daha.
 def test_roster(bot):
     db = bot.store.db
     cid = cups.create(db, 1, 12, "Kupa", True, 4, 0)
@@ -506,7 +600,11 @@ def test_roster(bot):
     assert not cups.roster(db, cid)
 
 
+# Maç odalarının tur başına bir kez açılıp bitince kapandığını sınar.
 def test_match_rooms_open_and_close(bot):
+    # Turnuvayı eşitler, maçları bitirir ve oda sayısını izler.
+    # Çağıran: test_match_rooms_open_and_close.
+    # Kullandığı: cup_with, services.tournament.active, win.
     async def run():
         cog = bot.get_cog("Tournaments")
         db = bot.store.db
@@ -514,6 +612,8 @@ def test_match_rooms_open_and_close(bot):
         numbers = iter(range(800, 900))
         partial = Obj(edit=AsyncMock())
 
+        # Discord'un maç odası açmasını bellekte taklit eder.
+        # Çağıran: test_match_rooms_open_and_close.run.
         def thread(**kw):
             room = Mock(spec=discord.Thread, id=next(numbers))
             room.send = AsyncMock(return_value=Obj(id=next(numbers)))
@@ -547,13 +647,20 @@ def test_match_rooms_open_and_close(bot):
 # Destek
 
 
+# Destek dökümünün silmeden önce kaydedildiğini ve puanın talep sahibinden bir kez alındığını
+# sınar.
 def test_ticket_transcript_and_rating(bot):
+    # Talebi kapatır, dökümü okur ve farklı kişilerle puan verir.
+    # Çağıran: test_ticket_transcript_and_rating.
+    # Kullandığı: cogs.events.Events, cogs.events.Events.end_ticket, cogs.events.Rating.
     async def run():
         cog = Events(bot)
         db = bot.store.db
         order = []
         log = Obj(send=AsyncMock(side_effect=lambda *a, **k: order.append("log")))
 
+        # Kanal geçmişinde gizli bilgi taşıyan tek mesaj verir.
+        # Çağıran: test_ticket_transcript_and_rating.run.
         async def history(limit):
             yield Obj(
                 content="parola: gizli123",
@@ -595,10 +702,18 @@ def test_ticket_transcript_and_rating(bot):
     asyncio.run(run())
 
 
+# Döküm alınamasa da talebin kapanabildiğini sınar.
+# Kullandığı: cogs.events.span.
 def test_transcript_failure_does_not_block_close(bot):
+    # Döküm almayı hatalı ve kapalı durumda dener.
+    # Çağıran: test_transcript_failure_does_not_block_close.
+    # Kullandığı: cogs.events.Events, cogs.events.Events.keep_transcript.
     async def run():
         cog = Events(bot)
 
+        # Kanal geçmişi okunurken izin hatası verir.
+        # Çağıran: test_transcript_failure_does_not_block_close.run.
+        # Kullandığı: http.
         async def history(limit):
             raise http()
             yield
@@ -622,6 +737,8 @@ def test_transcript_failure_does_not_block_close(bot):
 # Ekip arama
 
 
+# Ekip ilanındaki düğmeye basan sahte etkileşimi üretir.
+# Çağıran: test_lobby_leadership_and_rematch.run, test_lobby_role_ping.run.
 def press(bot, uid, mid=5):
     return Obj(
         guild=Obj(id=1, owner_id=77),
@@ -638,7 +755,12 @@ def press(bot, uid, mid=5):
     )
 
 
+# Ekip liderliğinin uygun üyeye geçtiğini ve ekibin yeniden çağrılabildiğini sınar.
 def test_lobby_leadership_and_rematch(bot):
+    # Katılma, uzatma, ayrılma, kapatma ve yeniden arama adımlarını uygular.
+    # Çağıran: test_lobby_leadership_and_rematch.
+    # Kullandığı: cogs.lobby.LobbyView, cogs.lobby.LobbyView.press, press, database.store.Denied,
+    # cogs.lobby.Again ve 1 yer daha.
     async def run():
         db = bot.store.db
         s = {
@@ -688,7 +810,11 @@ def test_lobby_leadership_and_rematch(bot):
     asyncio.run(run())
 
 
+# Ekip ilanında yalnızca izinli oyun rolünün ve aralıklarla etiketlendiğini sınar.
 def test_lobby_role_ping(bot):
+    # Tanımsız, tanımlı ve bekleme süresindeki rolle ilan açar.
+    # Çağıran: test_lobby_role_ping.
+    # Kullandığı: Role, database.store.Denied, press.
     async def run():
         cog = bot.get_cog("Lobbies")
         role = Role(30, 1)
@@ -704,6 +830,8 @@ def test_lobby_role_ping(bot):
     asyncio.run(run())
 
 
+# Kadro dolunca ilk yedeğin kartta belirtildiğini doğrular.
+# Kullandığı: cogs.lobby.card.
 def test_lobby_footer():
     s = {"players": [1, 2, 3], "size": 2, "ready": [], "game": "A", "mode": "B", "end": 1}
     assert "ilk yedek" in lobby.card(s).footer.text
@@ -712,6 +840,9 @@ def test_lobby_footer():
 # Oda, etkinlik ve uyarı
 
 
+# Oda tercihlerinin hatırlandığını ve üyeliği kalkan arkadaşa izin verilmediğini sınar.
+# Kullandığı: database.store.Store, cogs.rooms.save, cogs.rooms.befriend, Role,
+# cogs.rooms.restored.
 def test_room_preferences():
     from cogs import rooms
 
@@ -733,7 +864,11 @@ def test_room_preferences():
     store.db.close()
 
 
+# Etkinlik hatırlatmasının yalnızca katılanlara ve bir kez gittiğini sınar.
 def test_event_reminder_once(bot):
+    # Yaklaşan ve geçmiş etkinliğin hatırlatmasını iki kez çalıştırır.
+    # Çağıran: test_event_reminder_once.
+    # Kullandığı: cogs.events.Events.
     async def run():
         cog = Events(bot)
         db = bot.store.db
@@ -759,7 +894,12 @@ def test_event_reminder_once(bot):
     asyncio.run(run())
 
 
+# Süresi dolan uyarının cezaya sayılmadığını, sayılınca yasaklamanın uygulandığını sınar.
 def test_warning_expiry_and_ban(bot):
+    # Eski ve yeni uyarıyı süre ayarı açık ve kapalıyken sayar.
+    # Çağıran: test_warning_expiry_and_ban.
+    # Kullandığı: services.warnings.configure, database.store.Denied, services.warnings.count,
+    # services.warnings.escalate.
     async def run():
         store = bot.store
         guild = Obj(id=1)
@@ -787,7 +927,11 @@ def test_warning_expiry_and_ban(bot):
 # Panel
 
 
+# Paneldeki sistem ayarlarının kaydedildiğini ve hatalı isteklerin reddedildiğini sınar.
 def test_systems_panel(bot):
+    # Koruma, uyarı, yıldız, mağaza ve turnuva ayarlarını sırayla kaydeder.
+    # Çağıran: test_systems_panel.
+    # Kullandığı: Role, services.systems_panel.overview, database.store.Denied.
     async def run():
         channel = Obj(
             id=12,
@@ -807,6 +951,9 @@ def test_systems_panel(bot):
         )
         channel.guild = guild
 
+        # Sistem paneline tek işlem gönderir.
+        # Çağıran: test_systems_panel.run.
+        # Kullandığı: services.systems_panel.update.
         async def save(op, **kw):
             return await systems_panel.update(bot, guild, {"op": op, **kw})
 
@@ -847,6 +994,8 @@ def test_systems_panel(bot):
     asyncio.run(run())
 
 
+# Komut sayısının ve düğme kimliklerinin Discord sınırlarına uyduğunu doğrular.
+# Kullandığı: services.containment.Verdict, cogs.events.Rating.
 def test_command_limit_and_dynamic_buttons(bot):
     slash = bot.tree.get_commands(type=discord.AppCommandType.chat_input)
     assert len(slash) <= 100

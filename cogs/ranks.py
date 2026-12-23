@@ -45,6 +45,9 @@ metrics = [ac.Choice(name=name, value=key) for key, name in METRICS.items()]
 metrics.append(ac.Choice(name="Hepsinin liderleri", value="all"))
 
 
+# Yazılan tarihi doğrular, boşsa bugünü kullanır. Gelecek tarihleri ve yanlış biçimi reddeder.
+# Çağıran: Ranks.leaderboard.
+# Kullandığı: services.ranking.today, database.store.Denied.
 def anchor_date(value):
     """Dönemin referans tarihini bul."""
     if not value:
@@ -58,6 +61,9 @@ def anchor_date(value):
     raise Denied("Geçerli bir tarih seç. Örnek • 2026-12-18")
 
 
+# Ses kanalında puan alabilecek üyeleri bulur. En az iki etkin kişi istediği için tek başına
+# beklemek puan kazandırmaz.
+# Çağıran: Ranks.refresh.
 def eligible(room):
     """Ses puanı alabilecek üyeleri seç."""
     users = set()
@@ -72,6 +78,9 @@ def eligible(room):
     return users if len(users) >= 2 else set()
 
 
+# Ölçütün değerini süre, XP veya adet olarak yazar.
+# Çağıran: board_page, winners, Leaderboard, Leaderboard.picture.
+# Kullandığı: services.ranking.duration.
 def readable(score, metric):
     """Süre veya puanı ölçüte göre biçimlendir."""
     if metric == "seconds":
@@ -79,6 +88,9 @@ def readable(score, metric):
     return f"{getattr(score, metric)} {METRICS[metric].lower() if metric != 'xp' else 'XP'}"
 
 
+# Komutun izinli sunucuda çalıştığını doğrular ve sunucu kimliğini verir.
+# Çağıran: Ranks.profile, Ranks.leaderboard, Ranks.recap, Ranks.rules ve 1 yer daha.
+# Kullandığı: database.store.Denied.
 def scope(interaction):
     """İzin verilen sunucunun kimliğini döndür."""
     if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
@@ -86,6 +98,9 @@ def scope(interaction):
     return interaction.guild_id
 
 
+# Sıralama döneminin başlangıç ve bitiş tarihini yazar. Süren dönemde bitiş olarak bugünü gösterir.
+# Çağıran: winners, Leaderboard.
+# Kullandığı: services.ranking.bounds, services.ranking.today.
 def period_label(period, anchor):
     """Dönem için kullanıcıya gösterilecek başlığı oluştur."""
     if period == "all":
@@ -94,6 +109,9 @@ def period_label(period, anchor):
     return f"{start:%d.%m.%Y} – {min(today(), end - timedelta(days=1)):%d.%m.%Y}"
 
 
+# Seviyeyi, dolan çubuğu ve sonraki seviyeye kalan XP miktarını hazırlar.
+# Çağıran: Ranks.profile.
+# Kullandığı: services.ranking.level, services.ranking.Score.xp.
 def progress(score):
     """Seviye eşiğine kalan XP bilgisini hesapla."""
     current = level(score.xp)
@@ -103,11 +121,16 @@ def progress(score):
     return f"Seviye {current}  •  {score.xp} XP\n{'▰' * blocks}{'▱' * (15 - blocks)}  {goal - score.xp} XP kaldı"
 
 
+# Puanları sıralayıp istenen sayfayı metne çevirir.
+# Kullandığı: board_page, ordered.
 def board(scores, metric, page=0):
     """Sıralama görünümünü oluştur."""
     return board_page(ordered(scores, metric), metric, page)
 
 
+# Sıfır puanlıları çıkarıp seçilen ölçüte göre sıralar. Eşitlikte üye kimliğini kullanarak
+# sayfaların yer değiştirmesini önler.
+# Çağıran: board, Leaderboard.
 def ordered(scores, metric):
     """Puanları seçilen ölçüte göre sırala."""
     return sorted(
@@ -115,6 +138,10 @@ def ordered(scores, metric):
     )
 
 
+# Hazır sıralamanın on kişilik sayfasını yazar. Leaderboard listeyi yeniden sıralamadan sayfa
+# değiştirir.
+# Çağıran: board, Leaderboard.card.
+# Kullandığı: services.ranking.placement, readable.
 def board_page(leaders, metric, page):
     """Sıralamanın tek sayfasını hazırla."""
     return (
@@ -126,6 +153,9 @@ def board_page(leaders, metric, page):
     )
 
 
+# Her ölçütün birincilerini tek metinde toplar. Eşit puanlılar birlikte yazılır.
+# Çağıran: Ranks.leaderboard.
+# Kullandığı: period_label, readable.
 def winners(scores, period, anchor):
     """Her ölçütün liderlerini tek metinde topla. Eşit puanlar aynı sırayı paylaşır."""
     if not scores:
@@ -144,7 +174,13 @@ def winners(scores, period, anchor):
     return "\n\n".join(lines)
 
 
+# Sıralamada sayfa değiştirme ve kendi yerini bulma ekranıdır.
+# Kullanan: Ranks.leaderboard.
+# Temel sınıf: discord.ui.View.
 class Leaderboard(discord.ui.View):
+    # Puanları bir kez sıralar, sayfa sayısını ve komutu yazan üyenin yerini hesaplar.
+    # Kullandığı: period_label, ordered, services.ranking.Ranking.scores, services.ranking.Score,
+    # services.ranking.placement ve 1 yer daha.
     def __init__(self, interaction, scores, period, metric, anchor):
         """Dönem ve ölçüte göre gezinilecek puan listesini hazırla."""
         super().__init__(timeout=300)
@@ -161,6 +197,11 @@ class Leaderboard(discord.ui.View):
         own = Score(self.actor) if index is None else self.scores[index]
         self.summary = f"Sen  •  {placement(scores, own, metric)}  •  {readable(own, metric)}"
 
+    # Sayfa kartını hazırlar ve gidilecek sayfa yoksa düğmeyi kapatır. Görsel varsa listeyi metinde
+    # yinelemez.
+    # Çağıran: Leaderboard.change.
+    # Kullandığı: Leaderboard.previous, Leaderboard.next_page, Leaderboard.personal,
+    # core.presentation.command_card, board_page ve 1 yer daha.
     def card(self, image=False):
         """Geçerli sıralama kartını oluştur. image açıksa listeyi görsele bırak."""
         self.previous.disabled = self.page == 0
@@ -178,6 +219,11 @@ class Leaderboard(discord.ui.View):
             text=f"Sayfa {self.page + 1} / {self.pages}  •  {len(self.scores)} kişi  •  Yenilemek için /sıralama"
         )
 
+    # Sayfadaki üyelerin avatarlarını alıp sıralama görselini üretir. Çizim başarısızsa metin
+    # kartına dönülür.
+    # Çağıran: Leaderboard.change.
+    # Kullandığı: services.ranking.Ranking.scores, services.avatars.member_photo,
+    # services.ranking.placement, readable, services.social_cards.leaderboard_card.
     async def picture(self, i):
         """Geçerli sayfanın görselini hazırla. Üretilemezse None döndür."""
         leaders = self.scores[self.page * 10 : self.page * 10 + 10]
@@ -199,14 +245,23 @@ class Leaderboard(discord.ui.View):
             return None
         return discord.File(buffer, filename="siralama.png", description=self.title)
 
+    # Görsel üretmek için kayıt ve dosya ekleme izni bulunduğunu denetler.
+    # Çağıran: Leaderboard.change, Ranks.leaderboard.
+    # Kullandığı: services.ranking.Ranking.scores.
     def pictured(self, i):
         """Görsel için kayıt ve Dosya Ekle izni gerekir."""
         return bool(self.scores) and i.app_permissions.attach_files
 
+    # Düğmeleri yalnızca sıralamayı açan üyeye, izinli sunucuda kullandırır.
+    # Çağıran: her tıklamadan önce discord.py.
     async def interaction_check(self, i):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         return i.user.id == self.actor and i.guild_id in i.client.allowed
 
+    # İstenen sayfayı sınırlar içinde açar ve görseli yeniler. Görsel hazırlanırken Discord yanıt
+    # süresi dolmasın diye isteği önce kabul eder.
+    # Çağıran: Leaderboard.previous, Leaderboard.personal, Leaderboard.next_page.
+    # Kullandığı: Leaderboard.pictured, Leaderboard.card, Leaderboard.picture.
     async def change(self, i, target):
         """Sıralama görünümünü değiştir."""
         self.page = max(0, min(target, self.pages - 1))
@@ -220,23 +275,37 @@ class Leaderboard(discord.ui.View):
             embed=self.card(file is not None), view=self, attachments=[file] if file else []
         )
 
+    # Önceki sıralama sayfasını açar.
+    # Çağıran: düğmeye basılması, Leaderboard.card.
+    # Kullandığı: Leaderboard.change.
     @discord.ui.button(label="Önceki", emoji="◀️")
     async def previous(self, i, button):
         """Bir önceki sıralama sayfasına git."""
         await self.change(i, self.page - 1)
 
+    # Üyenin kendi sırasının bulunduğu sayfayı açar.
+    # Çağıran: düğmeye basılması, Leaderboard.card.
+    # Kullandığı: Leaderboard.change.
     @discord.ui.button(emoji="🏅", label="Sıram", style=discord.ButtonStyle.primary)
     async def personal(self, i, button):
         """Üyenin kendi sırasını göster."""
         if self.mine is not None:
             await self.change(i, self.mine)
 
+    # Sonraki sıralama sayfasını açar.
+    # Çağıran: düğmeye basılması, Leaderboard.card.
+    # Kullandığı: Leaderboard.change.
     @discord.ui.button(label="Sonraki", emoji="▶️")
     async def next_page(self, i, button):
         """Sonraki sıralama sayfasına git."""
         await self.change(i, self.page + 1)
 
 
+# Üyenin yıllık etkinliğini dört özet kartına böler. Zirve gününü, serisini ve aylık dağılımını
+# hesaplar.
+# Çağıran: Ranks.recap.
+# Kullandığı: services.cards.monthly_scores, services.ranking.Score.xp, services.ranking.duration,
+# services.ranking.streak.
 def summary_pages(member, score, rank, year, days):
     """Etkinlik özetini sayfalara böl."""
     months = monthly_scores(days)
@@ -278,30 +347,47 @@ def summary_pages(member, score, rank, year, days):
     ]
 
 
+# Yıl özetindeki kartlar arasında geçişi sağlar.
+# Kullanan: Ranks.recap.
+# Temel sınıf: discord.ui.View.
 class Recap(discord.ui.View):
+    # Hazır kartları saklar ve ilk karttan başlar.
     def __init__(self, pages):
         """Özet sayfalarını aynı mesajda gezinmek için sakla."""
         super().__init__(timeout=300)
         self.pages = pages
         self.index = 0
 
+    # Kart sırasını istenen yönde değiştirir, sonda başa döner.
+    # Çağıran: Recap.previous, Recap.forward.
     async def turn(self, interaction, step):
         """Özet sayfasını değiştir."""
         self.index = (self.index + step) % len(self.pages)
         await interaction.response.edit_message(embed=self.pages[self.index], view=self)
 
+    # Özetin önceki kartını gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Recap.turn.
     @discord.ui.button(label="Geri", emoji="◀️")
     async def previous(self, interaction, button):
         """Önceki özeti göster."""
         await self.turn(interaction, -1)
 
+    # Özetin sonraki kartını gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Recap.turn.
     @discord.ui.button(label="İleri", emoji="▶️", style=discord.ButtonStyle.primary)
     async def forward(self, interaction, button):
         """Sonraki özeti göster."""
         await self.turn(interaction, 1)
 
 
+# Mesaj ve ses puanlarını toplar, seviye, sıralama ve yıl özeti komutlarını sağlar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Ranks(commands.Cog):
+    # Puan deposunu ve tekrar eden mesajları yakalayan kısa listeyi kurar.
+    # Kullandığı: services.ranking.Ranking.
     def __init__(self, bot):
         """Sunucu puanlarını botun veri deposuna bağla."""
         self.bot = bot
@@ -309,25 +395,39 @@ class Ranks(commands.Cog):
         self.closed_month = {}
         self.recent = defaultdict(lambda: deque(maxlen=6))
 
+    # Ses puanı döngüsünü bir kez başlatır.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Ranks.tick.
     @commands.Cog.listener()
     async def on_ready(self):
         """Ses takibini bağlantı hazırken başlat."""
         if not self.tick.is_running():
             self.tick.start()
 
+    # Etkin ses kullanıcılarını sıfırlar. Bağlantı koptuğunda geçen belirsiz süre puana eklenmez.
+    # Çağıran: Discord olayı on_disconnect.
     @commands.Cog.listener()
     async def on_disconnect(self):
         """Bağlantı kesintisinin ses süresine eklenmemesi için izlenen üyeleri sıfırla."""
         self.data.active.clear()
 
+    # Bileşen kaldırılırken ses puanı döngüsünü durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Ranks.tick.
     def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.tick.cancel()
 
+    # Kanalda puan kazanmanın kurucu tarafından kapatılmadığını denetler.
+    # Çağıran: Ranks.credit_message, Ranks.refresh.
     def enabled(self, channel):
         """Puan modülünün açık olduğunu denetle."""
         return not self.bot.store.get(channel.guild.id, f"rank_off:{channel.id}")
 
+    # Mesaj puana uygunsa Ranking.message ile kaydeder. Kısa, bağlantılı ve son beş dakikada
+    # yinelenen metinler puan kazandırmaz.
+    # Çağıran: cogs.guard.Guard.on_message.
+    # Kullandığı: Ranks.enabled, cogs.automation.Automation.digest.
     def credit_message(self, message):
         """Uygun mesaja puan yaz."""
         exempt = self.bot.store.get(message.guild.id, "xp_exempt")
@@ -359,6 +459,11 @@ class Ranks(commands.Cog):
             if self.data.message(*key, message.id):
                 self.recent[key].append((digest, now))
 
+    # O anda ses puanı alabilecek üyeleri belirleyip Ranking katmanına verir. Muaf roller ve kapalı
+    # kanallar çıkarılır.
+    # Çağıran: Ranks.tick, Ranks.on_voice_state_update, Ranks.profile, Ranks.leaderboard ve 3 yer
+    # daha.
+    # Kullandığı: Ranks.enabled, eligible, services.ranking.Ranking.update_voice.
     def refresh(self, guild):
         """Ses puanına uygun üyeleri yenile."""
         if guild.id not in self.bot.allowed or guild.unavailable:
@@ -377,6 +482,9 @@ class Ranks(commands.Cog):
             }
         self.data.update_voice(guild.id, participants)
 
+    # Yirmi saniyede bir ses sürelerini işler ve yeni ayda geçen ayın kürsüsünü kaydeder.
+    # Çağıran: zamanlayıcı (seconds=20), Ranks.on_ready, Ranks.cog_unload.
+    # Kullandığı: Ranks.refresh, services.ranking.today, database.community.close_month.
     @tasks.loop(seconds=20)
     @resilient
     async def tick(self):
@@ -389,12 +497,21 @@ class Ranks(commands.Cog):
                     close_month(self.data, guild.id, month)
                     self.closed_month[guild.id] = month
 
+    # Kanal veya ses durumu değişince puan alanları hemen yeniler. Yalnız kalan üye sonraki tura
+    # kadar puan toplamaz.
+    # Çağıran: Discord olayı on_voice_state_update.
+    # Kullandığı: Ranks.refresh.
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         """Kanal değişince ses takibini yenile."""
         if self.bot.is_ready():
             self.refresh(member.guild)
 
+    # Üyenin seviye kartını gösterir. Görsel çizilemezse seviye, sıra ve ilerleme metin olarak
+    # gider.
+    # Çağıran: Discord'da /seviye komutu.
+    # Kullandığı: scope, Ranks.refresh, services.ranking.Ranking.scores, services.ranking.Score,
+    # services.ranking.placement ve 8 yer daha.
     @ac.command(name="seviye", description="Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.")
     @ac.rename(member="üye")
     @ac.describe(member="Kartını görmek istediğin üye")
@@ -435,6 +552,9 @@ class Ranks(commands.Cog):
                 pass
         await personal(interaction, **kwargs, mode="followup", seconds=INFO)
 
+    # İlk yıl özeti kartını görseliyle gönderir. Çizim hatası düğmeli metin özetini engellemez.
+    # Çağıran: Ranks.recap.
+    # Kullandığı: services.cards.render, services.avatars.member_photo, core.screens.personal.
     async def send_recap(self, interaction, member, score, rank, embed, year, days, view):
         """Yıl özetini görseliyle birlikte gönder."""
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -461,6 +581,11 @@ class Ranks(commands.Cog):
                 pass
         await personal(interaction, **kwargs, mode="followup", seconds=INFO)
 
+    # Dönem ve ölçüte göre sıralama ekranını açar. Bütün ölçütler istenirse yalnızca liderleri
+    # listeler.
+    # Çağıran: Discord'da /sıralama komutu.
+    # Kullandığı: scope, anchor_date, Ranks.refresh, services.ranking.Ranking.scores, core.ui.reply
+    # ve 4 yer daha.
     @ac.command(
         name="sıralama", description="Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git."
     )
@@ -499,6 +624,10 @@ class Ranks(commands.Cog):
             seconds=INFO,
         )
 
+    # Üyenin yıllık puan ve etkinlik takvimini okuyup dört kartlık özeti açar.
+    # Çağıran: Discord'da /yılözeti komutu.
+    # Kullandığı: scope, services.ranking.today, Ranks.refresh, services.ranking.Ranking.scores,
+    # core.ui.reply ve 4 yer daha.
     @ac.command(
         name="yılözeti", description="Dört kartta kendi yılını keşfet. Sadece sana görünür."
     )
@@ -521,6 +650,10 @@ class Ranks(commands.Cog):
         pages = summary_pages(member, score, rank, year, days)
         await self.send_recap(interaction, member, score, rank, pages[0], year, days, Recap(pages))
 
+    # Mesaj puanını, muaf rolü, duyuruyu ve puansız kanalları ayarlar. Yazılmayan alanları
+    # değiştirmez.
+    # Çağıran: Discord'da /xpayar komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, Ranks.refresh, core.ui.reply.
     @ac.command(
         name="xpayar",
         description="Mesaj XP’sini, muaf rolü, seviye duyurusunu ve puan kanallarını ayarlar.",
@@ -566,6 +699,8 @@ class Ranks(commands.Cog):
                 i.guild_id, {"muaf": "xp_exempt", "kanal": "level_channel"}[kaldır], None
             )
 
+        # XP ayar özetini hazırlarken kayıtlı değeri okur.
+        # Çağıran: Ranks.xpconfig.
         def saved(key):
             return self.bot.store.get(i.guild_id, key)
 
@@ -589,6 +724,9 @@ class Ranks(commands.Cog):
             "Yazmadığın ayarlar ve önceki puanlar korunur.",
         )
 
+    # Üyeye puan ve seviye kurallarını anlatır. Mesaj puanını sunucunun güncel ayarından yazar.
+    # Çağıran: Discord'da /puanbilgi komutu.
+    # Kullandığı: scope, core.ui.reply.
     @ac.command(name="puanbilgi", description="XP kazanma ve seviye kurallarını gösterir.")
     async def rules(self, interaction):
         """XP kazanma ve seviye kurallarını gösterir."""
@@ -599,6 +737,11 @@ class Ranks(commands.Cog):
             f"45 saniyede bir özgün mesaj • {self.bot.store.get(interaction.guild_id, 'message_xp', 10)} XP\nEn az iki kişiyle seste her 30 saniye • 1 XP\nAFK odası, sağırlaştırılmış üyeler ve botlar sayılmaz.\nSeviye 2 için 100, seviye 3 için 400 XP gerekir.\nDönemler Türkiye saatine göre hesaplanır. Toplam seviyen sıfırlanmaz.",
         )
 
+    # Kişisel veya sunucu etkinliğini gün gün toplayıp grafiğe çevirir. Dosya izni yoksa toplamları
+    # kartta gösterir.
+    # Çağıran: Discord'da /grafik komutu.
+    # Kullandığı: scope, Ranks.refresh, services.ranking.today, services.ranking.duration,
+    # services.canvas.grouped ve 3 yer daha.
     @ac.command(
         name="grafik", description="Son 7 veya 30 günün XP, mesaj veya ses grafiğini gösterir."
     )

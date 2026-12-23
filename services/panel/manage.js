@@ -6,6 +6,11 @@ let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSe
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
 
 // İstekler birbirini beklemez. Hata metni çağıran ekranda gösterilir.
+// Yönetim ekranlarının API isteklerini gönderir ve hata mesajlarını tek yerde hazırlar. Eski
+// oturumdan geç gelen yanıt yeni oturumu kapatmaz.
+// Çağıran: app.js #sessionRenew.onclick, app.js #expiryRenew.onclick, control, pulseLive ve 40 yer
+// daha.
+// Kullandığı: app.js reset, app.js send, paintLive.
 async function call(action,data={}){
   const auth=session;
   let result;
@@ -27,6 +32,9 @@ async function call(action,data={}){
   return body;
 }
 // Pencere açıkken sayfadaki bildirim arkada kalır. O durumda üst katman kullanılır.
+// Kısa bildirimi gösterir. Pencere açıksa bildirimi onun üstünde açar.
+// Çağıran: app.js #sessionRenew.onclick, app.js #expiryRenew.onclick, failed, ask ve 13 yer daha.
+// Kullandığı: hush.
 function say(text,seconds=4){
   text=text.replace(/\s*\n\s*/g," · ");
   clearTimeout(successTimer);
@@ -36,16 +44,28 @@ function say(text,seconds=4){
   if(above)toast.showPopover();
   successTimer=setTimeout(hush,seconds*1000);
 }
+// Sayfadaki ve pencere üstündeki bildirimi kapatır.
+// Çağıran: say, resetManage.
 function hush(){
   el("message").textContent="";
   el("toast").textContent="";
   if(el("toast").matches(":popover-open"))el("toast").hidePopover();
 }
+// İşlem hatasını yalnızca oturum hâlâ açıksa bildirir.
+// Çağıran: app.js #sessionRenew.onclick, guard, #talkForm.onsubmit, newDraw ve 3 yer daha.
+// Kullandığı: say.
 const failed=err=>{if(session)say(err.message,7);};
+// Arka planda çalışan işlemin hatasını ortak bildirime bağlar.
+// Çağıran: paintLive, loadPage, loadRoster, #rosterQuery.oninput ve 19 yer daha.
+// Kullandığı: failed.
 const guard=promise=>promise.catch(failed);
 
 // Küçük yapı taşları
+// Zaman damgasını Türkiye saatine göre tarih ve saate çevirir.
+// Çağıran: drawMember, drawApplications, drawReports, drawTickets ve 9 yer daha.
 const when=ts=>ts?new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",dateStyle:"medium",timeStyle:"short"}):"—";
+// Geçen veya kalan süreyi kısa biçimde yazar.
+// Çağıran: memberRow, drawMember, drawApplications, drawReports ve 6 yer daha.
 function ago(ts){
   if(!ts)return "—";
   const gap=Math.round(Date.now()/1000-ts),size=Math.abs(gap);
@@ -53,6 +73,10 @@ function ago(ts){
   if(!unit)return "şimdi";
   return n+" "+unit+(gap>0?" önce":" kaldı");
 }
+// Verilen işi yapan düğmeyi kurar. Form içinde yanlışlıkla gönderim yapmaması için türünü button
+// yapar.
+// Çağıran: memberLink, paintGuide, drawQuick, loadRoster ve 44 yer daha.
+// Kullandığı: icons.js dress.
 function press(text,act,cls=""){
   const button=item("button",text,cls);
   button.type="button";
@@ -60,12 +84,18 @@ function press(text,act,cls=""){
   // Üye adı taşıyan düğmelerde addaki emoji korunur.
   return cls==="plainLink"?button:dress(button);
 }
+// Boş olmayan parçaları ortak kutuda toplar.
+// Çağıran: control, memberRow, drawMember, drawApplications ve 43 yer daha.
 function group(cls,...nodes){
   const box=item("div","",cls);
   box.append(...nodes.filter(Boolean));
   return box;
 }
+// Üye resmini kurar. Resim yoksa veya yüklenemezse adın ilk harfini gösterir.
+// Çağıran: drawApplications, drawReports, drawTickets, showEntrants ve 9 yer daha.
 function photo(url,name,size=""){
+  // Resmin yerine kullanılacak harfi hazırlar.
+  // Çağıran: photo.
   const letter=()=>{const x=item("span",Array.from(name||"?")[0].toLocaleUpperCase("tr-TR"),"face "+size);x.setAttribute("aria-hidden","true");return x;};
   if(!url)return letter();
   const image=document.createElement("img");
@@ -73,22 +103,38 @@ function photo(url,name,size=""){
   image.alt="";
   image.loading="lazy";
   image.referrerPolicy="no-referrer";
+  // Açılmayan resmi harfle değiştirir.
+  // Kullandığı: letter.
   image.onerror=()=>image.replaceWith(letter());
   image.src=url;
   return image;
 }
+// Durum bilgisini küçük renkli etikete çevirir.
+// Çağıran: memberRow, drawMember, drawApplications, drawReports ve 6 yer daha.
+// Kullandığı: icons.js dress.
 const tag=(text,tone="")=>dress(item("span",text,"pill "+tone));
+// Üyenin adını ayrıntı kartını açan bağlantıya çevirir.
+// Çağıran: app.js details, drawMember, drawApplications, drawReports ve 1 yer daha.
+// Kullandığı: press, openMember.
 function memberLink(id,name){
   const known=people.find(p=>p[0]===id);
   return press(name||known?.[1]||id,()=>openMember(id),"plainLink");
 }
+// Boş listede gösterilecek açıklamayı kurar.
+// Çağıran: control, loadRoster, openMember, loadMember ve 27 yer daha.
 const empty=text=>item("p",text,"emptyNote");
 
 // Form alanları. Sunucudaki Field tanımından çizilir.
+// Sunucudaki alan tanımından uygun form öğesini ve değer okuyucuyu kurar. Kurulum ve ortak soru
+// penceresi bunu kullanır.
+// Çağıran: controls, live.js openMock, staff.js drawAccess.
+// Kullandığı: call, group, empty, memberRow.
 function control(def,value,lists={}){
   const label=item("label","","field"),caption=item("span",def.label);
   if(value===undefined||value===null)value=def.default??(def.kind==="bool"?false:def.kind==="chats"?[]:"");
   let input,read,found;
+  // Seçim listesi kurar. Silinmiş rol veya kanalı ilk seçeneğe çevirmek yerine kullanıcıyı uyarır.
+  // Çağıran: control.
   const pick=(rows,blank)=>{
     input=document.createElement("select");
     if(blank)input.append(new Option(blank,""));
@@ -96,6 +142,7 @@ function control(def,value,lists={}){
     // Silinmiş seçim sessizce ilk seçeneğe dönmesin.
     if(value&&!rows.some(([id])=>id===value))input.append(new Option("⚠️ Artık yok · yeniden seç",value));
     input.value=value||(blank?"":rows[0]?.[0]??"");
+    // Listeden seçilen değeri okur.
     read=()=>input.value;
   };
   if(def.kind==="bool"){
@@ -103,6 +150,7 @@ function control(def,value,lists={}){
     input=document.createElement("input");
     input.type="checkbox";
     input.checked=value;
+    // Onay kutusunun açık olup olmadığını okur.
     read=()=>input.checked;
   }else if(def.kind==="int"){
     input=document.createElement("input");
@@ -110,12 +158,14 @@ function control(def,value,lists={}){
     input.inputMode="numeric";
     input.min=def.low;input.max=def.high;input.step=1;
     input.value=value;
+    // Sayı alanını okur ve boş değeri null bırakır.
     read=()=>input.value===""?null:Number(input.value);
   }else if(def.kind==="area"){
     input=document.createElement("textarea");
     input.rows=def.high>300?5:3;
     input.maxLength=def.high;
     input.value=value;
+    // Uzun metni okur.
     read=()=>input.value;
   }else if(def.kind==="chats"){
     input=item("div","","checkList");
@@ -125,6 +175,7 @@ function control(def,value,lists={}){
       line.append(box,item("span",name));
       return line;
     }));
+    // İşaretlenen kanalların kimliklerini toplar.
     read=()=>[...input.querySelectorAll("input:checked")].map(box=>box.value);
   }else if(def.kind==="choice")pick(def.options||[],"");
   else if(def.kind==="text"){
@@ -132,6 +183,7 @@ function control(def,value,lists={}){
     input.type="text";
     input.maxLength=def.high;
     input.value=value;
+    // Kısa metni okur.
     read=()=>input.value;
   }else if(def.kind==="member"){
     let chosen="",wait=null,run=0;
@@ -141,6 +193,8 @@ function control(def,value,lists={}){
     input.placeholder="Ad veya kimlik yaz";
     input.autocomplete="off";
     found=item("div","","pickList");
+    // Üyeyi yazma durunca arar ve son aramanın sonuçlarını gösterir.
+    // Kullandığı: call, empty, memberRow.
     input.oninput=()=>{
       chosen="";
       clearTimeout(wait);
@@ -156,6 +210,7 @@ function control(def,value,lists={}){
         }catch(err){if(turn===run)found.replaceChildren(empty(err.message));}
       },200);
     };
+    // Seçilen üyenin kimliğini, seçim yapılmadıysa yazılan metni verir.
     read=()=>chosen||input.value.trim();
   }else pick(lists[def.kind]||[],def.required?"Seç":"Seçilmedi");
   if(def.required&&"required" in input)input.required=true;
@@ -175,11 +230,19 @@ function control(def,value,lists={}){
   // Sonuç düğmeleri etiketin içinde kalırsa dokunuş yazı alanına gider.
   return {node:group("",label,found),read};
 }
+// Birden çok alanı kurar ve değerlerini birlikte okunur hâle getirir.
+// Çağıran: ask, drawSetupGroup.
+// Kullandığı: control.
 function controls(defs,values={},lists={}){
   const parts=defs.map(def=>[def.key,control(def,values[def.key],lists)]);
+  // Bütün alanların değerini adlarına göre tek nesnede toplar.
   return {nodes:parts.map(([,part])=>part.node),read:()=>Object.fromEntries(parts.map(([key,part])=>[key,part.read()]))};
 }
 // Onay penceresi. İşlem başarısız olursa yazılanlar korunur ve hata pencerede görünür.
+// Form, onay ve önizlemeyi birleştiren ortak pencereyi açar. Yönetim işlemlerinin çoğu buradan onay
+// alır.
+// Çağıran: toggleEmergency, simple, drawMember, moveMember ve 17 yer daha.
+// Kullandığı: say, controls, live.js askPreview.
 function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=false,preview=null},run){
   const dialog=el("ask"),form=el("askForm"),button=el("askOk");
   const inputs=controls(fields,values,lists);
@@ -190,6 +253,8 @@ function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=fals
   button.textContent=ok;
   button.className=danger?"danger":"primary";
   button.disabled=false;
+  // İşlemi bir kez başlatır. Hata olursa pencereyi kapatmaz, yazılanları korur.
+  // Kullandığı: say.
   form.onsubmit=async e=>{
     e.preventDefault();
     if(button.disabled)return;
@@ -205,13 +270,21 @@ function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=fals
   dialog.showModal();
   askPreview(preview,inputs.read);
 }
+// Kapatma düğmesini ilgili pencereye bağlar.
 for(const [id,box] of [["askCancel","ask"],["sheetClose","sheet"],["talkClose","talk"],["finderClose","finder"]])el(id).onclick=()=>el(box).close();
 // Pencerenin dışına dokunmak kapatır. Form penceresi yazılanlar silinmesin diye açık kalır.
 for(const id of ["sheet","talk","finder"])el(id).addEventListener("click",e=>{if(e.target===el(id))el(id).close();});
+// Üye penceresi kapanınca seçili üyeyi unutur.
 el("sheet").onclose=()=>{memberId=null;};
+// Görüşme kapanınca seçili talebi unutur ve arka planda yenilenmesini durdurur.
 el("talk").onclose=()=>{talkRow=null;};
 
 // Canlı sayılar
+// Canlı bekleyen iş sayılarını menüye ve başlığa yazar. Açık listenin sayısı değiştiyse listeyi de
+// yeniler.
+// Çağıran: call, staff.js paintStaff.
+// Kullandığı: guard, paintGuide, loadDesk, home.js paintNow, home.js paintNotices, live.js
+// paintStrip ve 1 yer daha.
 function paintLive(next){
   const before=live;
   live=next;
@@ -242,9 +315,17 @@ function paintLive(next){
   for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&next[key]!==before[key])guard(loadDesk(page,true));
 }
 // Kurulum listesi. Bütün adımlar bitince veya kurucu gizleyince görünmez.
+// Kurulum rehberi tercihinin sunucuya özel saklama anahtarını verir.
+// Çağıran: guideHidden, #guideHide.onclick.
 const guideKey=()=>"hb:kurulum:"+el("dock").dataset.guild;
 let guideClosed=null;
+// Rehberin bu sunucuda gizlenip gizlenmediğini okur.
+// Çağıran: paintGuide.
+// Kullandığı: guideKey.
 function guideHidden(){if(guideClosed===guideKey())return true;try{return localStorage.getItem(guideKey())==="1";}catch{return false;}}
+// Kurulum adımlarını tamamlanma oranı ve ayar düğmeleriyle çizer.
+// Çağıran: paintLive.
+// Kullandığı: app.js show, icons.js mark, press, guideHidden, openSetup.
 function paintGuide(steps){
   const done=steps.filter(s=>s[4]).length,text=JSON.stringify(steps);
   el("setupGuide").hidden=done===steps.length||guideHidden();
@@ -266,12 +347,17 @@ function paintGuide(steps){
     return row;
   }));
 }
+// Kurulum rehberini gizler ve tercihi saklar.
+// Kullandığı: say, guideKey.
 el("guideHide").onclick=()=>{
   guideClosed=guideKey();
   try{localStorage.setItem(guideKey(),"1");}catch{/* Depolama kapalıysa yalnızca bu oturumda gizlenir. */}
   el("setupGuide").hidden=true;
   say("Kurulum listesi gizlendi. Discord’da /yardım ile yeniden görebilirsin.",6);
 };
+// Canlı sayıları ve açık görüşmeyi yeniler. Gizli sekmede istek göndermez.
+// Çağıran: sayfa açılışı, manageReady, toggleEmergency, staff.js paintStaff.
+// Kullandığı: call, loadTalk.
 async function pulseLive(){
   if(!session||document.hidden)return;
   try{
@@ -280,6 +366,9 @@ async function pulseLive(){
   }catch{/* Bağlantı gelince bir sonraki turda yenilenir. */}
 }
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)pulseLive();});
+// Kurucu panelinin menüsünü, canlı yenilemesini ve bildirim dinleyicisini başlatır.
+// Çağıran: app.js paint.
+// Kullandığı: app.js show, pulseLive, drawQuick, home.js drawPins, home.js listen.
 function manageReady(s){
   el("dock").hidden=el("finderOpen").hidden=el("quickBox").hidden=el("bell").hidden=false;
   document.body.classList.add("managed");
@@ -293,6 +382,10 @@ function manageReady(s){
   history.replaceState({page:"overview"},"",location.pathname+location.search);
   if(page!=="overview"&&document.querySelector('#tabs button[data-page="'+CSS.escape(page)+'"]:not([hidden])'))show(page);
 }
+// Oturum kapanınca bütün yönetim sayfalarını, pencereleri ve zamanlayıcıları sıfırlar.
+// Çağıran: app.js reset.
+// Kullandığı: hush, stats.js resetStats, home.js resetHome, live.js resetLive, look.js resetLook,
+// design.js resetDesign ve 1 yer daha.
 function resetManage(){
   resetStats();
   resetLive();
@@ -317,6 +410,9 @@ function resetManage(){
 }
 
 // Gezinme. Telefonun geri tuşu önce açık pencereyi, sonra önceki sayfayı kapatır.
+// Sayfa değişimini alt menüye ve tarayıcı geçmişine işler, ardından gereken veriyi yükler.
+// Çağıran: app.js show.
+// Kullandığı: loadPage.
 function openManage(id,key){
   for(const button of document.querySelectorAll("#dock button[data-dock]"))button.setAttribute("aria-current",button.dataset.dock===id?"page":"false");
   if(!session)return;
@@ -338,10 +434,16 @@ window.addEventListener("popstate",e=>{
   wantedSetup=state.setup||null;
   try{show(state.page,state.key||null);}finally{moving=false;}
 });
+// Açık sayfanın geri tuşuyla dönülebilecek bilgilerini verir.
+// Çağıran: sayfa açılışı, home.js drawPins.
 function currentPage(){
   const page=[...document.querySelectorAll(".page")].find(p=>!p.hidden)?.id||"overview";
   return {page,key:page==="plugin"?plugin:null,setup:setupId};
 }
+// Sayfa adını onu yükleyen işleve bağlar.
+// Çağıran: openManage, reloadManage.
+// Kullandığı: guard, loadRoster, loadDesk, loadSetup, stats.js loadStats, home.js loadHistory ve 8
+// yer daha.
 function loadPage(id,quiet=false){
   if(id==="watch")return guard(startWatch());
   if(id==="previews")return guard(loadGallery());
@@ -357,6 +459,9 @@ function loadPage(id,quiet=false){
   if(id==="banned")return guard(loadBanned());
   return guard(loadDesk(id,quiet));
 }
+// Açık yönetim sayfasını kayıtlı veriyle yeniler ve yenileme düğmesine bunu yaptığını bildirir.
+// Çağıran: app.js #refresh.onclick.
+// Kullandığı: loadPage.
 function reloadManage(){
   const page=managePages.find(id=>!el(id).hidden);
   if(!page)return false;
@@ -366,8 +471,14 @@ function reloadManage(){
   loadPage(page);
   return true;
 }
+// Alt menüdeki düğmeyi kendi sayfasına bağlar.
+// Kullandığı: app.js show.
 for(const button of document.querySelectorAll("#dock button[data-dock]"))button.onclick=()=>show(button.dataset.dock);
+// Alt menüden yan menüyü açar veya kapatır.
+// Kullandığı: app.js menuOpen.
 el("dockMenu").onclick=()=>menuOpen(el("shade").hidden);
+// Hızlı aramayı açar.
+// Kullandığı: openFinder.
 el("finderOpen").onclick=()=>openFinder();
 
 // Hızlı işlemler
@@ -381,6 +492,9 @@ const quickList=[
   ["🎨","Mesaj tasarla","embed, kart, şablon, düğme",()=>show("designer")],
   ["🚨","Acil durum","moderatörleri durdur",()=>toggleEmergency()]
 ];
+// Sık yapılan işlemlerin düğmelerini çizer.
+// Çağıran: manageReady.
+// Kullandığı: icons.js mark, press.
 function drawQuick(){
   el("quickActions").replaceChildren(...quickList.map(([icon,title,,act])=>{
     const button=press("",act,"quick");
@@ -388,6 +502,9 @@ function drawQuick(){
     return button;
   }));
 }
+// Acil durumu etkisini anlatan onaydan sonra değiştirir.
+// Çağıran: sayfa açılışı.
+// Kullandığı: app.js paint, call, ask, pulseLive.
 function toggleEmergency(){
   const on=Boolean(live?.emergency);
   ask({title:on?"Acil durum kapatılsın mı?":"Acil durum açılsın mı?",text:on?"Moderatör işlemleri ve başvurular yeniden açılır.":"Moderatör komutları, yeni başvurular ve talepler sen kapatana kadar durur.",ok:on?"Kapat":"Aç",danger:!on},async()=>{
@@ -400,6 +517,9 @@ function toggleEmergency(){
 el("emergencyOff").onclick=toggleEmergency;
 
 // Üyeler
+// Üyeleri arama ve seçilen süzgece göre yükler. Geç gelen eski sonucu göstermez.
+// Çağıran: loadPage, #rosterQuery.oninput, memberAct.
+// Kullandığı: call, guard, press, empty, memberRow.
 async function loadRoster(){
   const run=++rosterRun;
   el("rosterFilters").replaceChildren(...rosterFilters.filter(([key])=>!staff||key!=="banned").map(([key,title])=>{
@@ -413,15 +533,23 @@ async function loadRoster(){
   el("rosterRows").replaceChildren(...members.rows.map(memberRow));
   if(!members.rows.length)el("rosterRows").replaceChildren(empty(rosterKind==="banned"?"Yasaklı hesap yok.":"Eşleşen üye yok."));
 }
+// Üyeyi resmi, durumu ve etiketleriyle satıra çizer. Tıklama işi başka ekranlarca değiştirilebilir.
+// Çağıran: control, loadRoster, drawFinder, staff.js loadBanned.
+// Kullandığı: ago, press, group, tag, openMember, live.js face.
 function memberRow(m,open=()=>openMember(m.id)){
   const button=press("",open,"memberRow");
   const body=group("grow",item("strong",m.name),item("small","@"+m.username+(m.joined?" · "+ago(m.joined)+" katıldı":"")+(m.banned?" · "+m.banned:"")));
   button.append(face(m),body,...[m.bot&&tag("Bot"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.banned&&tag("Yasaklı","bad")].filter(Boolean));
   return button;
 }
+// Üye aramasını yazma durunca başlatır.
+// Kullandığı: guard, loadRoster.
 el("rosterQuery").oninput=()=>{clearTimeout(rosterWait);rosterWait=setTimeout(()=>guard(loadRoster()),250);};
 
 // Üye kartı
+// Üye penceresini açar ve bilgisini yükler. Geçersiz kimliği yok sayar.
+// Çağıran: app.js person, app.js filterLogs, memberLink, memberRow ve 9 yer daha.
+// Kullandığı: empty, loadMember.
 async function openMember(id){
   if(!/^\d{1,19}$/.test(id))return;
   memberId=id;
@@ -429,6 +557,9 @@ async function openMember(id){
   if(!el("sheet").open)el("sheet").showModal();
   await loadMember();
 }
+// Üye kartını yeniler. Bu sırada başka üye açıldıysa eski sonucu göstermez.
+// Çağıran: openMember, memberAct.
+// Kullandığı: call, empty, drawMember.
 async function loadMember(){
   const id=memberId;
   try{
@@ -439,6 +570,9 @@ async function loadMember(){
   }
 }
 // İşlemden sonra kartı ve arkasındaki listeyi güncelle.
+// Üye işlemini sunucuya yollar, sonra kartı ve açık üye listelerini yeniler.
+// Çağıran: simple, drawMember, moveMember.
+// Kullandığı: call, guard, loadRoster, loadMember, staff.js loadBanned.
 async function memberAct(op,extra={}){
   const {note}=await call("memberAct",{op,member:memberId,...extra});
   if(memberId)await loadMember();
@@ -447,10 +581,21 @@ async function memberAct(op,extra={}){
   return note;
 }
 const reasonField={key:"reason",label:"Sebep",kind:"text",low:1,high:180,required:true};
+// XP, coin ve davet miktarı için sınırlı sayı alanı tanımlar.
+// Çağıran: drawMember.
 const amountField=(label,hint,low=-10000000)=>({key:"amount",label,kind:"int",low,high:10000000,required:true,hint});
+// Üyenin bilgilerini, rollerini, sicilini ve yetkiye göre açılan işlemlerini çizer.
+// Çağıran: loadMember.
+// Kullandığı: app.js can, app.js link, icons.js mark, guard, when, ago ve 11 yer daha.
 function drawMember(m){
+  // Yalnızca sebep isteyen üye işleminin penceresini hazırlar.
+  // Çağıran: drawMember.
+  // Kullandığı: ask, memberAct.
   const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonField],ok,danger,preview:op==="warn"&&{kind:"warn"}},v=>memberAct(op,v));
   const acts=[];
+  // İşlemi, kullanıcının buna yetkisi varsa düğme listesine ekler.
+  // Çağıran: drawMember.
+  // Kullandığı: app.js can.
   const add=(op,...entry)=>{if(can("member",op))acts.push(entry);};
   if(m.present&&m.manageable){
     if(!m.registered)add("approve","✅","Onayla",()=>ask({title:m.name+" onaylansın mı?",text:"Üye rolü verilir. Kayıt sistemi açıksa Kayıtsız rolü kaldırılır.",ok:"Onayla"},()=>memberAct("approve")));
@@ -505,6 +650,9 @@ function drawMember(m){
   parts.push(group("deskActs",!staff&&!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id))),profile);
   el("sheetBody").replaceChildren(...parts);
 }
+// Üyeyi başka ses odasına taşır. Yetkili yalnızca kendisinin de girebildiği odaları görür.
+// Çağıran: drawMember.
+// Kullandığı: call, ask, memberAct.
 async function moveMember(m){
   // Yetkiliye yalnızca kendisinin de girebildiği odalar gelir.
   const lists=staff?{voice:m.rooms}:(await call("desk",{view:"channels"})).desk.lists;
@@ -512,19 +660,35 @@ async function moveMember(m){
 }
 
 // Başvuru, talep, çekiliş ve kanal sayfaları aynı istekten beslenir.
+// Seçilen yönetim sayfasının verisini alıp uygun çizim işlevine verir.
+// Çağıran: paintLive, loadPage, deskAct, #talkForm.onsubmit ve 2 yer daha.
+// Kullandığı: call, drawApplications, drawReports, drawTickets, drawDraws, drawChannels.
 async function loadDesk(view,quiet=false){
   const {desk}=await call("desk",{view,quiet});
   deskCache=desk;
   ({applications:drawApplications,tickets:drawTickets,reports:drawReports,draws:drawDraws,channels:drawChannels})[view](desk.data);
 }
+// Yönetim işlemini sunucuya yollar ve açık listeyi yeniler.
+// Çağıran: act, newDraw, drawDraws, composer.
+// Kullandığı: call, guard, loadDesk.
 async function deskAct(view,op,data={}){
   const {note}=await call("deskAct",{view,op,...data});
   if(!el(view).hidden)guard(loadDesk(view));
   return note;
 }
+// Bekleyen başvuruları bilgi ve karar düğmeleriyle, eski kararları ayrı listede çizer.
+// Çağıran: loadDesk.
+// Kullandığı: say, guard, when, ago, press, group ve 7 yer daha.
 function drawApplications({waiting,recent}){
   el("appWaiting").replaceChildren(...waiting.map(a=>{
+    // Başvuru işlemine kimlik ve sürüm ekler. Sürüm, iki yetkilinin aynı kaydı farklı hâlleriyle
+    // işlemesini önler.
+    // Çağıran: write, drawApplications.
+    // Kullandığı: deskAct.
     const act=(op,extra={})=>deskAct("applications",op,{id:a.id,rev:a.rev,...extra});
+    // Ret, düzeltme veya yetkili notu için metin penceresini hazırlar.
+    // Çağıran: drawApplications.
+    // Kullandığı: ask, act.
     const write=(title,ok,op,high,text,danger=false,value="")=>()=>ask({title,text,fields:[{key:"text",label:op==="note"?"Not":"Üyeye iletilecek açıklama",kind:"area",low:3,high,required:true}],values:{text:value},ok,danger,preview:op!=="note"&&{kind:op}},v=>act(op,v));
     const card=item("article","","deskCard");
     const user=press("",()=>openMember(a.user),"memberRow");
@@ -548,8 +712,14 @@ function drawApplications({waiting,recent}){
   if(!recent.length)el("appRecent").replaceChildren(empty("Henüz karar yok."));
 }
 
+// Bekleyen mesaj bildirimlerini, yapılabilecek işlemleri ve eski sonuçları çizer.
+// Çağıran: loadDesk.
+// Kullandığı: app.js can, app.js link, when, ago, press, group ve 7 yer daha.
 function drawReports({waiting,recent}){
   el("reportRows").replaceChildren(...waiting.map(r=>{
+    // Bildirimin kimliğini ekleyip seçilen işlemi yollar.
+    // Çağıran: drawReports.
+    // Kullandığı: deskAct.
     const act=(op,extra={})=>deskAct("reports",op,{id:r.id,...extra});
     const reason={key:"reason",label:"Sebep",kind:"area",low:1,high:180,required:true};
     const card=item("article","","deskCard"),user=press("",()=>openMember(r.user),"memberRow");
@@ -569,6 +739,9 @@ function drawReports({waiting,recent}){
   if(!recent.length)el("reportPast").replaceChildren(empty("Henüz sonuçlanan bildirim yok."));
 }
 
+// Açık ve kapanmış destek taleplerini çizer. Açık görüşme listeden çıktıysa penceresini kapatır.
+// Çağıran: loadDesk.
+// Kullandığı: icons.js dress, say, when, ago, press, group ve 5 yer daha.
 function drawTickets({open,closed}){
   el("ticketRows").replaceChildren(...open.map(t=>{
     const row=press("",()=>openTalk(t),"memberRow");
@@ -584,6 +757,9 @@ function drawTickets({open,closed}){
     else{el("talk").close();say("Talep kapandı.");}
   }
 }
+// Talebin görüşme penceresini açıp mesajlarını yükler.
+// Çağıran: drawTickets, staff.js openFromHome.
+// Kullandığı: empty, loadTalk, drawTalkHead.
 async function openTalk(row){
   talkRow=row;
   drawTalkHead();
@@ -592,6 +768,9 @@ async function openTalk(row){
   el("talk").showModal();
   await loadTalk();
 }
+// Görüşmeyi yeniler. Kullanıcı eski mesajlara bakıyorsa onu zorla en alta götürmez.
+// Çağıran: pulseLive, openTalk, drawTalkHead, #talkForm.onsubmit.
+// Kullandığı: icons.js dress, call, when, group, empty.
 async function loadTalk(quiet=false){
   const row=talkRow;
   if(!row)return;
@@ -608,10 +787,22 @@ async function loadTalk(quiet=false){
     if(bottom)box.scrollTop=box.scrollHeight;
   }catch(err){if(talkRow&&!quiet)el("talkLines").replaceChildren(empty(err.message));}
 }
+// Talebin başlığını, yetkiye uygun işlemlerini ve yanıt formunu kurar.
+// Çağıran: drawTickets, openTalk.
+// Kullandığı: app.js can, app.js link, call, say, failed, guard ve 7 yer daha.
 function drawTalkHead(){
   const t=talkRow,data=deskCache.data,guildId=el("dock").dataset.guild;
+  // Talebin kanal kimliğini ekleyip seçilen işlemi yollar.
+  // Çağıran: direct, person, drawTalkHead.
+  // Kullandığı: deskAct.
   const act=(op,extra={})=>deskAct("tickets",op,{channel:t.id,...extra});
+  // Ek bilgi istemeyen talep işlemini doğrudan başlatır.
+  // Çağıran: drawTalkHead.
+  // Kullandığı: say, guard, act.
   const direct=op=>()=>guard(act(op).then(say));
+  // Talebe eklenecek veya çıkarılacak üyeyi seçtirir.
+  // Çağıran: drawTalkHead.
+  // Kullandığı: ask, act.
   const person=(title,op,ok)=>()=>ask({title,fields:[{key:"member",label:"Üye",kind:"member",required:true}],ok},v=>act(op,v));
   el("talkTitle").textContent=t.category+" · "+t.name;
   el("talkMeta").textContent=(t.handler?"Yetkili "+t.handler:"Yetkili atanmadı")+" · "+when(t.deadline)+" kapanır"+(t.priority?" · Öncelikli":"");
@@ -634,6 +825,8 @@ function drawTalkHead(){
   el("talkActions").replaceChildren(...buttons,
     press("Üye kartı",()=>openMember(t.user)),
     link("Discord’da aç ↗","https://discord.com/channels/"+guildId+"/"+t.id));
+  // Boş olmayan yanıtı bir kez gönderir ve görüşmeyi yeniler.
+  // Kullandığı: call, failed, guard, loadDesk, loadTalk.
   el("talkForm").onsubmit=async e=>{
     e.preventDefault();
     const body=el("talkBody").value.trim(),button=el("talkSend");
@@ -648,15 +841,22 @@ function drawTalkHead(){
     finally{button.disabled=false;}
   };
 }
+// Seçilen hazır metni yanıt alanına koyar.
 el("talkPreset").onchange=()=>{if(el("talkPreset").value)el("talkBody").value=el("talkPreset").value;el("talkPreset").value="";el("talkBody").focus();};
 
 // Çekilişler
+// Kanal ve form listelerini önbellekten verir, yoksa sunucudan alır.
+// Çağıran: newDraw, composer.
+// Kullandığı: call.
 async function formData(view="channels"){
   if(deskCache)return deskCache;
   const {desk}=await call("desk",{view});
   return deskCache=desk;
 }
 const channelField={key:"channel",label:"Kanal",kind:"chat",required:true};
+// Yeni çekiliş için kanal, ödül ve şart formunu açar.
+// Çağıran: sayfa açılışı.
+// Kullandığı: failed, ask, deskAct, formData.
 async function newDraw(){
   try{
     const {forms,lists}=await formData("draws");
@@ -664,9 +864,15 @@ async function newDraw(){
   }catch(err){failed(err);}
 }
 el("drawNew").onclick=newDraw;
+// Süren çekilişleri yönetim düğmeleriyle, bitenleri yeniden çekme seçeneğiyle gösterir.
+// Çağıran: loadDesk.
+// Kullandığı: guard, when, ago, press, group, tag ve 4 yer daha.
 function drawDraws({active,past}){
   const {forms,lists}=deskCache;
   el("drawRows").replaceChildren(...active.map(d=>{
+    // Çekilişin kimliğini ekleyip seçilen işlemi yollar.
+    // Çağıran: drawDraws.
+    // Kullandığı: deskAct.
     const card=item("article","","deskCard"),act=(op,extra={})=>deskAct("draws",op,{id:d.id,...extra});
     const rules=d.rules||["",0,0,0];
     card.append(group("headline",item("h2",d.prize),tag(d.over?"Sonuçlanıyor":ago(d.deadline),"good")));
@@ -683,6 +889,9 @@ function drawDraws({active,past}){
   el("drawPast").replaceChildren(...past.map(([id,prize,winners,joined,at])=>group("caseLine",group("grow",item("strong",prize),item("small","Kazanan "+winners.join(", ")+" · "+joined+" katılımcı · "+when(at))),press("Yeniden çek",()=>ask({title:"Yeni kazanan seçilsin mi?",text:prize+" · Önceki kazananlar hariç tutulur ve sonuç kanalda duyurulur.",ok:"Yeniden çek"},()=>deskAct("draws","reroll",{id})),"small"))));
   if(!past.length)el("drawPast").replaceChildren(empty("Son 7 günde sonuçlanan çekiliş yok."));
 }
+// Çekilişe katılanları pencerede listeler.
+// Çağıran: drawDraws.
+// Kullandığı: call, press, group, photo, openMember.
 async function showEntrants(d){
   const {entrants}=await call("entrants",{id:d.id});
   memberId=null;
@@ -695,6 +904,9 @@ async function showEntrants(d){
 }
 
 // Kanallar
+// Mesaj, oylama veya etkinlik için ortak oluşturma penceresini açar.
+// Çağıran: sayfa açılışı, #chSend.onclick, #chPoll.onclick, #chEvent.onclick ve 1 yer daha.
+// Kullandığı: failed, ask, deskAct, formData.
 async function composer(kind,channel=""){
   const text={send:["Mesaj gönder","Mesaj bot hesabından gider. Etiketler bildirim göndermez.","Gönder"],poll:["Oylama aç","Üyeler Discord’daki oylamadan seçim yapar.","Yayımla"],event:["Etkinlik duyur","Kanala kart gönderilir ve Discord Etkinlikler’e eklenir.","Duyur"]}[kind];
   try{
@@ -702,10 +914,21 @@ async function composer(kind,channel=""){
     ask({title:text[0],text:text[1],fields:[channelField,...forms[kind]],values:{channel},lists,ok:text[2],preview:{kind}},({channel,...values})=>deskAct("channels",kind,{channel,values}));
   }catch(err){failed(err);}
 }
+// Mesaj yazma penceresini açar.
+// Kullandığı: composer.
 el("chSend").onclick=()=>composer("send");
+// Oylama penceresini açar.
+// Kullandığı: composer.
 el("chPoll").onclick=()=>composer("poll");
+// Etkinlik penceresini açar.
+// Kullandığı: composer.
 el("chEvent").onclick=()=>composer("event");
+// Kanal aramasını yüklenmiş liste üzerinde uygular.
+// Kullandığı: drawChannelRows.
 el("channelQuery").oninput=()=>{if(deskCache?.view==="channels")drawChannelRows(deskCache.data.rows);};
+// Dolu ses odalarını, yaklaşan etkinlikleri ve kanal listesini çizer.
+// Çağıran: loadDesk.
+// Kullandığı: app.js link, icons.js dress, when, press, group, photo ve 3 yer daha.
 function drawChannels({rows,talking,events}){
   el("talkingRows").replaceChildren(...talking.map(([room,members])=>group("talkRoom",dress(item("strong","🔊 "+room+" · "+members.length)),group("pills",...members.map(([id,name,avatar])=>{const b=press("",()=>openMember(id),"pill");b.append(photo(avatar,name,"tiny"),item("span",name));return b;})))));
   if(!talking.length)el("talkingRows").replaceChildren(empty("Şu anda seste kimse yok."));
@@ -713,10 +936,16 @@ function drawChannels({rows,talking,events}){
   if(!events.length)el("eventRows").replaceChildren(empty("Yaklaşan etkinlik yok."));
   drawChannelRows(rows);
 }
+// Kanalları kategorilere ayırır ve bot izinlerine göre kullanılabilecek işlemleri gösterir.
+// Çağıran: #channelQuery.oninput, drawChannels.
+// Kullandığı: app.js lower, icons.js dress, press, group, empty, ask ve 2 yer daha.
 function drawChannelRows(rows){
   const q=lower(el("channelQuery").value.trim()),sections=new Map();
   for(const c of rows)if(lower(c.name+" "+c.category).includes(q))sections.set(c.category,[...(sections.get(c.category)||[]),c]);
   el("channelRows").replaceChildren(...[...sections].flatMap(([category,list])=>[item("h3",category),...list.map(c=>{
+    // Kanalın kimliğini ekleyip seçilen işlemi yollar.
+    // Çağıran: drawChannelRows.
+    // Kullandığı: deskAct.
     const act=(op,extra={})=>deskAct("channels",op,{channel:c.id,...extra});
     const line=group("channelLine",group("grow",dress(item("strong",(c.voice?"🔊 ":"# ")+c.name)),item("small",[c.locked&&"Kilitli",c.slow&&"Yavaş mod "+c.slow+" sn",!c.write&&"Bot yazamıyor"].filter(Boolean).join(" · "))));
     line.append(group("deskActs",
@@ -730,12 +959,21 @@ function drawChannelRows(rows){
 }
 
 // Kurulum
+// Kurulum sayfasını istenen bölümle açar.
+// Çağıran: app.js drawPlugin, paintGuide, drawSetup, drawFinder ve 1 yer daha.
+// Kullandığı: app.js show.
 function openSetup(id){wantedSetup=id;show("setup");wantedSetup=null;}
+// Kurulum alanlarını, listelerini ve kayıtlı değerleri yükler.
+// Çağıran: loadPage, setupAct, drawSetupGroup.
+// Kullandığı: call, drawSetup.
 async function loadSetup(){
   const {setup}=await call("setup");
   setupData=setup;
   drawSetup();
 }
+// Kurulum bölümlerinin listesini veya seçili bölümün formunu gösterir.
+// Çağıran: loadSetup.
+// Kullandığı: app.js moduleCard, app.js syncBar, openSetup, drawSetupGroup, live.js setupPreview.
 function drawSetup(){
   const current=setupData.groups.find(g=>g.id===setupId);
   el("setupGrid").hidden=Boolean(current);
@@ -752,12 +990,18 @@ function drawSetup(){
     return box;
   }));
 }
+// Kurulum işlemini kaydeder ve bölümü sunucudaki son hâliyle yeniler.
+// Çağıran: drawSetupGroup.
+// Kullandığı: call, loadSetup.
 async function setupAct(data){
   const {note}=await call("setupSave",{group:setupId,...data});
   baselines.delete("setupForm");
   await loadSetup();
   return note;
 }
+// Seçili bölümün ayarlarını, kayıt listelerini ve ek işlemlerini çizer.
+// Çağıran: drawSetup.
+// Kullandığı: app.js settle, app.js held, app.js paint, icons.js dress, call, say ve 11 yer daha.
 function drawSetupGroup(g){
   const head=[dress(item("h2",g.icon+" "+g.title)),item("p",g.hint)];
   if(g.off){
@@ -768,6 +1012,8 @@ function drawSetupGroup(g){
   const form=el("setupForm"),inputs=controls(g.fields,g.values,setupData.lists);
   form.hidden=!g.fields.length;
   form.replaceChildren(...inputs.nodes);
+  // Kurulum formunu kaydeder ve sonucu bildirir.
+  // Kullandığı: say, failed, setupAct.
   form.onsubmit=async e=>{
     e.preventDefault();
     try{say(await setupAct({op:"save",values:inputs.read()}));}catch(err){failed(err);}
@@ -790,9 +1036,14 @@ function drawSetupGroup(g){
   }
   el("setupExtra").replaceChildren(...extra);
 }
+// Kurulum bölümlerinin listesine döner.
+// Kullandığı: app.js show.
 el("setupBack").onclick=()=>show("setup");
 
 // Genel arama: sayfalar, ayarlar, hızlı işlemler ve üyeler
+// Hızlı aramayı temizleyip açar. Ayarlar henüz yüklenmediyse arka planda ister.
+// Çağıran: app.js sayfa açılışı, #finderOpen.onclick, sayfa açılışı.
+// Kullandığı: call, drawFinder.
 function openFinder(){
   if(!session||staff)return;
   el("finderQuery").value="";
@@ -801,13 +1052,27 @@ function openFinder(){
   el("finderQuery").focus();
   if(!setupData)call("setup",{quiet:true}).then(r=>{setupData??=r.setup;if(el("finder").open)drawFinder([]);}).catch(()=>{});
 }
+// Üye, işlem, ayar ve sayfa sonuçlarını tek listede çizer.
+// Çağıran: openFinder, #finderQuery.oninput.
+// Kullandığı: app.js pageName, app.js show, app.js lower, icons.js mark, press, group ve 4 yer
+// daha.
 function drawFinder(members){
+  // Metnin arama sözcüğünü içerip içermediğini Türkçe harflere göre bakar.
+  // Çağıran: drawFinder.
+  // Kullandığı: app.js lower.
   const q=lower(el("finderQuery").value.trim()),match=text=>lower(text).includes(q);
+  // Arama penceresini kapatıp seçilen işi başlatır.
+  // Çağıran: entry, drawFinder.
   const run=act=>()=>{el("finder").close();act();};
+  // Sonucu simge, başlık ve açıklamayla düğmeye çevirir.
+  // Çağıran: drawFinder.
+  // Kullandığı: icons.js mark, press, group, run.
   const entry=(icon,title,detail,act)=>{const b=press("",run(act),"memberRow");b.append(mark(icon,"face"),group("grow",item("strong",title),item("small",detail)));return b;};
   const pages=[...document.querySelectorAll("#tabs button[data-page]:not([hidden])")].map(b=>[pageName(b),pageHints[b.dataset.page]||"",()=>show(b.dataset.page)]).filter(([a,b])=>match(a+" "+b));
   const settings=(setupData?.groups||[]).filter(g=>match([g.title,g.hint,...g.fields.map(f=>f.label),...g.items.map(i=>i.title),...g.actions.map(a=>a.title)].join(" ")));
   const quick=quickList.filter(([,title,words])=>match(title+" "+words));
+  // Sonuç varsa bölüm başlığını ekler, boş bölümü göstermez.
+  // Çağıran: drawFinder.
   const section=(title,rows)=>rows.length?[item("h3",title),...rows]:[];
   el("finderRows").replaceChildren(
     ...section("Üyeler",members.map(m=>memberRow(m,run(()=>openMember(m.id))))),
@@ -816,6 +1081,8 @@ function drawFinder(members){
     ...section("Sayfalar",q?pages.slice(0,8).map(([title,hint,act])=>entry("↗",title,hint,act)):[]));
   if(!el("finderRows").childElementCount)el("finderRows").replaceChildren(empty("Sonuç yok."));
 }
+// Yerel sonuçları hemen gösterir, en az iki harften sonra üyeleri de sunucuda arar.
+// Kullandığı: call, drawFinder.
 el("finderQuery").oninput=()=>{
   clearTimeout(finderWait);
   const run=++finderRun,q=el("finderQuery").value.trim().slice(0,64);
@@ -828,6 +1095,7 @@ el("finderQuery").oninput=()=>{
     }catch{/* Sayfa ve ayar sonuçları görünmeye devam eder. */}
   },200);
 };
+// Sonuçlarda ok tuşlarıyla gezinmeyi ve Enter ile ilk sonucu açmayı sağlar.
 el("finder").onkeydown=e=>{
   const rows=[...el("finderRows").querySelectorAll("button")],at=rows.indexOf(document.activeElement);
   if(e.key==="ArrowDown"||e.key==="ArrowUp"){

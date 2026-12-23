@@ -8,7 +8,12 @@ from database.store import Store
 from services.insights import presence
 
 
+# Kurucunun kanal logunu kapatıp açabildiğini, önemli sayaç değişikliklerinin gizlenmediğini sınar.
 def test_filters(monkeypatch):
+    # Filtre düğmelerini ve farklı sayaç olaylarını sırayla dener.
+    # Çağıran: test_filters.
+    # Kullandığı: database.store.Store, core.log_filters.MuteButton, core.log_filters.rules,
+    # core.log_filters.muted, core.log_filters.Filters ve 2 yer daha.
     async def run():
         s = Store(":memory:")
         g = Obj(
@@ -77,6 +82,8 @@ def test_filters(monkeypatch):
     asyncio.run(run())
 
 
+# Aktif üye örneklerinin sunucu bazında saatlik özete dönüştüğünü doğrular.
+# Kullandığı: database.store.Store, services.insights.presence.
 def test_presence():
     s = Store(":memory:")
     t = presence(s.db, 1)["end"] // 3600 * 3600 - 14400

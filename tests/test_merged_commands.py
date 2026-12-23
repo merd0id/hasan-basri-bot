@@ -16,10 +16,14 @@ from tests.test_manage import bot, g  # noqa: F401
 from tests.test_partial_settings import call, context
 
 
+# Komutun kaydedilmiş erişim kuralını okur.
+# Çağıran: test_policies_move_on_upgrade.
 def policy(store, name):
     return json.loads(store.get(1, "policy:" + name) or "null")
 
 
+# Birleştirilen komutların erişim kurallarının yeni komuta kayıpsız geçtiğini sınar.
+# Kullandığı: database.store.Store, policy.
 def test_policies_move_on_upgrade(tmp_path):
     path = tmp_path / "bot.db"
     store = Store(path)
@@ -44,11 +48,14 @@ def test_policies_move_on_upgrade(tmp_path):
         store.db.close()
 
 
+# Eski adların kalktığını ve hepsinin var olan komuta yöneldiğini denetler.
 def test_merged_names_exist():
     assert not CATEGORY.keys() & MERGED.keys()
     assert set(MERGED.values()) <= CATEGORY.keys()
 
 
+# Kaldırılmış komutun eski kısayolunun ayarları bozmadığını doğrular.
+# Kullandığı: core.shortcuts.settings, cogs.rooms.saved, core.shortcuts.mapping.
 def test_removed_shortcut_is_ignored(bot):  # noqa: F811
     cfg = shortcuts.settings(bot.store, 1) | {
         "disabled": ["enler", "ping"],
@@ -60,11 +67,16 @@ def test_removed_shortcut_is_ignored(bot):  # noqa: F811
     assert shortcuts.mapping(saved)["lvl"] == "seviye"
 
 
+# Sicilin üyeyle, ayrılan hesap kimliğiyle ve seçimsiz açılabildiğini sınar.
+# Kullandığı: database.store.Store.reserve, tests.test_partial_settings.context,
+# database.store.Denied.
 def test_record_without_member(bot, g):  # noqa: F811
     for target in (50, 99):
         bot.store.finish(bot.store.reserve(1, 10, target, "uyar", f"sebep{target}"), "tamamlandı")
     cog, i = bot.get_cog("Moderation"), context(bot, g)
 
+    # Sicil komutunu çağırıp gösterilen metni döndürür.
+    # Çağıran: test_record_without_member.
     def record(*args, **kwargs):
         with (
             patch("cogs.moderation.access", lambda i, owner=False: (i.guild, None, None)),
@@ -87,6 +99,9 @@ def test_record_without_member(bot, g):  # noqa: F811
             record(*args, **kwargs)
 
 
+# Kanal puanını kapatma işinin birleşen komutta sürdüğünü sınar.
+# Kullandığı: tests.test_partial_settings.context, tests.test_partial_settings.call,
+# database.store.Denied.
 def test_xpayar_closes_channel(bot, g):  # noqa: F811
     i, room = context(bot, g), Obj(id=12)
     with patch.object(bot.get_cog("Ranks"), "refresh") as refresh:
@@ -100,6 +115,8 @@ def test_xpayar_closes_channel(bot, g):  # noqa: F811
             call(bot, "Ranks", "xpconfig", i, puan_kanalı=room)
 
 
+# Bütün lider ölçülerinin eşitlikleri ve boş veriyi doğru yazdığını doğrular.
+# Kullandığı: services.ranking.Score, cogs.ranks.winners, services.ranking.today.
 def test_all_leaders():
     scores = [Score(1, messages=5, days=1), Score(2, messages=5, seconds=90, days=1)]
     text = winners(scores, "day", today())
@@ -108,6 +125,8 @@ def test_all_leaders():
     assert "kayıt yok" in winners([], "day", today())
 
 
+# Kaldırılan davet komutunun oda panelinden aynı üyelik kontrolüyle çalıştığını sınar.
+# Kullandığı: tests.test_partial_settings.context, database.store.Denied, cogs.rooms.saved.
 def test_room_panel_invites_member(bot, g):  # noqa: F811
     """Davet menüsü, komutu kalkan Guard.invite işlevini çalıştırır."""
     from cogs.rooms import RoomControls, saved
@@ -124,6 +143,9 @@ def test_room_panel_invites_member(bot, g):  # noqa: F811
     bot.store.put(1, "room:33", i.user.id)
     guest = Obj(id=50, bot=False, mention="<@50>", get_role=lambda rid: None)
 
+    # Oda panelindeki davet menüsünden üyeyi seçer.
+    # Çağıran: test_room_panel_invites_member.
+    # Kullandığı: cogs.rooms.RoomControls.
     async def run():
         view = RoomControls()
         select = next(c for c in view.children if c.custom_id == "hb:room:invite")

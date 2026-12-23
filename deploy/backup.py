@@ -12,6 +12,9 @@ from pathlib import Path
 GIB = 1024**3
 
 
+# En yeni yedeği koruyup süreyi veya boyut sınırını aşan eskileri siler. Yalnızca botun yedek adına
+# uyan düz dosyalara dokunur.
+# Çağıran: backup.
 def prune(destination, newest, budget=2 * GIB, days=30):
     """Yaş ve boyut sınırına göre eski yedekleri temizle."""
     used = newest.stat().st_size
@@ -36,6 +39,10 @@ def prune(destination, newest, budget=2 * GIB, days=30):
             used += info.st_size
 
 
+# Çalışan veritabanının tutarlı kopyasını alıp bütünlüğünü denetler. Önce geçici dosyaya yazarak
+# bozuk yedeğin sağlam görünmesini önler.
+# Çağıran: modül düzeyi.
+# Kullandığı: prune.
 def backup(source, destination):
     """Eşzamanlı yedeklemeyi kilitle önleyip kopyayı doğrula."""
     days = int(os.getenv("HB_BACKUP_DAYS", "30"))

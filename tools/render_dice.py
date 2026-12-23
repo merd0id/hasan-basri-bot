@@ -40,6 +40,8 @@ LIGHT = np.array([-0.4, 0.7, 0.6])
 LIGHT = LIGHT / np.linalg.norm(LIGHT)
 
 
+# Bir eksen çevresindeki dönüşü matrise çevirir. Zarın bütün hareketleri bu matrislerden kurulur.
+# Çağıran: face_to_front, render_spin.
 def rot_axis(axis, angle):
     a = np.array(axis, dtype=float)
     a /= np.linalg.norm(a)
@@ -47,6 +49,9 @@ def rot_axis(axis, angle):
     return np.eye(3) + math.sin(angle) * k + (1 - math.cos(angle)) * (k @ k)
 
 
+# İstenen zar yüzünü kameraya getiren dönüşü bulur, animasyon böylece doğru sonuçta biter.
+# Çağıran: render_spin.
+# Kullandığı: rot_axis.
 def face_to_front(value):
     """`value` yüzünü +z (kameraya) çeviren döndürme matrisi."""
     n = np.array(next(f[0] for f in FACES if f[3] == value), dtype=float)
@@ -59,11 +64,16 @@ def face_to_front(value):
     return rot_axis(axis, math.acos(float(np.clip(n @ z, -1, 1))))
 
 
+# Üç boyutlu noktayı perspektifle resim konumuna çevirir.
+# Çağıran: draw_frame.
 def project(p, s, cx, cy):
     persp = 6.0 / (6.0 - p[2])
     return (cx + s * p[0] * persp, cy - s * p[1] * persp)
 
 
+# Zarın görünen yüzlerini, noktalarını, ışığını ve gölgesini tek kareye çizer.
+# Çağıran: render_spin.
+# Kullandığı: project.
 def draw_frame(M, hop, size):
     W = size * SS
     img = Image.new("RGB", (W, W), BG)
@@ -100,6 +110,9 @@ def draw_frame(M, hop, size):
     return img.resize((size, size), Image.LANCZOS)
 
 
+# İstenen yüzde yavaşlayıp duran zar animasyonunu ve son karesini üretir.
+# Çağıran: modül düzeyi.
+# Kullandığı: rot_axis, face_to_front, draw_frame.
 def render_spin(result, size=SIZE):
     face, quarter = {5: (1, 2), 7: (6, 1), 8: (6, 2)}.get(result, (result, 0))
     rv = rot_axis((0, 0, 1), quarter * math.pi / 2) @ face_to_front(face)

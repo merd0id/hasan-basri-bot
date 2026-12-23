@@ -14,6 +14,8 @@ GRAY = 0x99AAB5  # Kapanmış veya etkisiz
 DARK = 0x4B5058  # İptal edilmiş
 
 
+# Pillow ve HTML #RRGGBB biçimini beklediği için sayıyı altı haneli onaltılık metne dönüştürür.
+# Çağıran: services.canvas (modül düzeyi).
 def css(color):
     """Discord renk sayısını görsellerde kullanılan yazıma çevir."""
     return f"#{color:06X}"

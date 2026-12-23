@@ -10,6 +10,10 @@ import aiohttp
 from services.webhooks import Event, Target, WebhookManager
 
 
+# GitHub olayından yalnızca gösterilecek alanları seçip Discord kartına çevirir. Olayın beklenen
+# depodan geldiğini doğrular.
+# Çağıran: main.
+# Kullandığı: services.webhooks.Event.
 def notification(kind: str, data: dict, repo: str, sha: str, branch: str) -> Event:
     if data["repository"]["full_name"] != repo:
         raise ValueError("Depo uyuşmuyor.")
@@ -63,6 +67,10 @@ def notification(kind: str, data: dict, repo: str, sha: str, branch: str) -> Eve
     )
 
 
+# Actions çalıştırmasındaki olayı okuyup geliştirme kanalına yollar. Gönderim doğrulanmazsa adımı
+# başarısız bitirir.
+# Çağıran: modül düzeyi.
+# Kullandığı: notification, services.webhooks.Target, services.webhooks.WebhookManager.
 async def main() -> None:
     env = os.environ
     event = notification(

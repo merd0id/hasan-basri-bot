@@ -13,6 +13,9 @@ from services.member_colors import custom_colors, manage_color
 from services.publishing import schedule
 
 
+# Boş bellek veritabanı verir ve test sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     s = Store(":memory:")
@@ -20,6 +23,8 @@ def store():
     s.db.close()
 
 
+# Haftalık duyuru serisinin doğru tarihlerle kurulduğunu ve tek tek iptal edilebildiğini sınar.
+# Kullandığı: services.publishing.schedule.
 def test_schedule_series(store):
     ch = Obj(id=4, permissions_for=lambda me: Obj(view_channel=True, send_messages=True))
     g = Obj(id=1, owner_id=2, text_channels=[ch], me=None)
@@ -37,6 +42,9 @@ def test_schedule_series(store):
             schedule(store, g, "schedule", data | invalid)
 
 
+# Web panelinden özel renkleri yalnızca kurucunun yönetebildiğini sınar.
+# Kullandığı: database.store.Denied, services.member_colors.custom_colors,
+# services.inspection.inspect_guild.
 def test_palette_owner(store):
     registry = Obj(locks=defaultdict(asyncio.Lock))
     bot = Obj(store=store, allowed={1}, get_cog=lambda _: Obj(registry=registry))
@@ -44,6 +52,9 @@ def test_palette_owner(store):
         id=1, owner_id=2, get_role=lambda _: None, me=Obj(guild_permissions=Obj()), chunked=False
     )
 
+    # Verilen kişi adına renk ekler, düzenler veya siler.
+    # Çağıran: test_palette_owner.
+    # Kullandığı: services.member_colors.manage_color.
     def run(actor, op, code):
         asyncio.run(manage_color(bot, g, actor, {"operation": op, "name": "Nar", "code": code}))
 
@@ -58,6 +69,8 @@ def test_palette_owner(store):
     assert not custom_colors(store, 1)
 
 
+# Ücretsiz temaların hazır geldiğini, satın alınmamış temanın listelenmediğini doğrular.
+# Kullandığı: cogs.arcade.wardrobe_items.
 def test_free_themes(store):
     choices = wardrobe_items(store.db, 1, 2)
     assert "gece" in choices["theme"] and "lav" not in choices["theme"]

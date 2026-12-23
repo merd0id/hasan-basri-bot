@@ -8,7 +8,12 @@ from cogs.rooms import RoomControls, owned, reconcile, transfer_room
 from database.store import Denied, Store
 
 
+# Kişisel odanın sahibinin değiştiğini, boşalınca bir kez silindiğini sınar.
 def test_room_lifecycle():
+    # Odayı devreder, ses listesini boşaltır ve temizliği tekrarlar.
+    # Çağıran: test_room_lifecycle.
+    # Kullandığı: database.store.Store, database.store.Denied, cogs.rooms.transfer_room,
+    # cogs.rooms.reconcile, cogs.rooms.owned ve 1 yer daha.
     async def run():
         s = Store(":memory:")
         s.setup(1, 9, 4)
@@ -46,9 +51,13 @@ def test_room_lifecycle():
     asyncio.run(run())
 
 
+# Oda modülü kapalıyken oda açılmadığını, açıkken üyeye tek oda verildiğini sınar.
 def test_single_room_and_module_switch():
     from cogs.guard import Guard
 
+    # Üyeyi oda oluşturma kanalına farklı ayarlarla sokar.
+    # Çağıran: test_single_room_and_module_switch.
+    # Kullandığı: database.store.Store, cogs.guard.Guard, cogs.guard.Guard.update_rooms.
     async def run():
         s = Store(":memory:")
         s.setup(1, 9, 4)

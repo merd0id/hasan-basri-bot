@@ -9,6 +9,9 @@ from database.store import Denied, Store
 from services import games, operations
 
 
+# Boş bellek veritabanı verir ve test sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     value = Store(":memory:")
@@ -16,6 +19,9 @@ def store():
     value.db.close()
 
 
+# Yedi günlük etkinlik raporunun mesaj, katılım ve coin sayılarını doğrular.
+# Kullandığı: services.operations.activity, database.modules.balance, services.operations.supply,
+# services.operations.report.
 def test_activity(store):
     g = SimpleNamespace(id=1)
     for uid in (2, 2, 3):
@@ -31,6 +37,8 @@ def test_activity(store):
     assert report["channels"] == [["5", 3]]
 
 
+# Pokerde kart değiştirmenin bir kez yapıldığını ve hatalı seçimin reddedildiğini sınar.
+# Kullandığı: database.modules.balance, services.games.play, database.store.Denied.
 @pytest.mark.parametrize("pick", ["kal", "1,2,5", "1,2,3,4,5"])
 def test_draw(store, pick):
     db = store.db
@@ -48,6 +56,8 @@ def test_draw(store, pick):
     assert (done.asset == t.asset) == (pick == "kal")
 
 
+# Süresi dolan elin kapandığını ve oyun molasında yeni bahis alınmadığını sınar.
+# Kullandığı: database.modules.balance, services.games.play, database.store.Denied.
 def test_timeout_pause(store):
     db = store.db
     balance(db, 1, 2, True)
@@ -60,6 +70,7 @@ def test_timeout_pause(store):
     assert balance(db, 1, 2)[:2] == (45, 1)
 
 
+# Panel sayfasındaki kimliklerin benzersiz olduğunu ve betiğin aradıklarının bulunduğunu denetler.
 def test_unique_ids():
     html = Path("services/panel/index.html").read_text()
     ids = re.findall(r'\bid="([^"]+)"', html)
@@ -70,6 +81,8 @@ def test_unique_ids():
     assert {"activityDays", "pulseRange", "routeCards", "memberRole"} <= set(ids)
 
 
+# Rol yedeğinden dönmeden önce değişikliklerin doğru gösterildiğini sınar.
+# Kullandığı: services.operations.role_changes, services.operations.permission_diff.
 def test_restore_preview(store, monkeypatch):
     import json
 
@@ -89,6 +102,8 @@ def test_restore_preview(store, monkeypatch):
     assert discord.Permissions(1024).view_channel
 
 
+# Profil arka planlarının birbirinden farklı görseller ürettiğini doğrular.
+# Kullandığı: services.cards.profile_card.
 def test_backgrounds():
     from services.cards import profile_card
 
@@ -99,6 +114,8 @@ def test_backgrounds():
     assert len(images) == 3
 
 
+# Haftalık kurucu özetinin haftada bir kez gönderildiğini sınar.
+# Kullandığı: core.log_center.tick.
 def test_digest(store):
     import asyncio
     from datetime import datetime

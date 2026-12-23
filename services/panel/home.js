@@ -5,14 +5,22 @@ let ui={tiles:[],cards:[],hidden:[],pins:[]},uiWait=null,uiParts={};
 let historyData=null,historyScope="all",waitRun=0,knownNotices=null,seenAt=0;
 
 // Tarayıcı depolaması kapalıysa tercih yalnızca bu oturumda geçerli olur.
+// Tarayıcıda saklanan tercihi okur. Depolama kapalıysa hata vermek yerine boş döner.
+// Çağıran: paintNotices, paintBell, sayfa açılışı.
 const remembered=key=>{try{return localStorage.getItem(key);}catch{return null;}};
+// Tercihi tarayıcıda saklar. Depolama kapalıysa panel çalışmayı sürdürür.
+// Çağıran: sayfa açılışı, #bellDesk.onchange, mockTools.
 const remember=(key,value)=>{try{localStorage.setItem(key,value);}catch{/* Sayfa açıkken geçerli kalır. */}};
 
 // Sayı kartları
+// Sayı kartının altındaki küçük eğilim çizgisini çizer. İkiden az ölçüm varsa grafik göstermez.
+// Çağıran: drawTiles.
 function sparkline(values,title){
   const known=values.map((v,i)=>[i,v]).filter(([,v])=>v!=null);
   if(known.length<2)return null;
   const low=Math.min(...known.map(([,v])=>v)),high=Math.max(...known.map(([,v])=>v)),ns="http://www.w3.org/2000/svg";
+  // Ölçümün grafik üzerindeki yerini hesaplar. Bütün değerler aynıysa çizgiyi ortaya koyar.
+  // Çağıran: sparkline.
   const at=([i,v])=>[(2+96*i/(values.length-1)).toFixed(1),(26-22*(high===low?.5:(v-low)/(high-low))).toFixed(1)];
   const svg=document.createElementNS(ns,"svg"),line=document.createElementNS(ns,"polyline"),dot=document.createElementNS(ns,"circle"),end=at(known.at(-1));
   svg.setAttribute("viewBox","0 0 100 30");svg.setAttribute("role","img");svg.setAttribute("aria-label",title);svg.classList.add("spark");
@@ -21,19 +29,34 @@ function sparkline(values,title){
   svg.append(line,dot);
   return svg;
 }
+// Verilen günlerin toplamını hesaplar.
+// Çağıran: flow, sum.
 const total=rows=>rows.reduce((a,b)=>a+b,0);
+// Genel bakıştaki sayı kartlarının değerini, haftalık farkını ve grafiğini hazırlar.
+// Çağıran: drawTiles.
+// Kullandığı: total.
 function tileData(s){
   // Yarım kalan bugün, geçen haftayla karşılaştırmayı bozmasın.
+  // Seçilen ölçünün son yedi gününü ve ondan önceki yedi günü verir.
+  // Çağıran: sum.
   const full=s.activity.slice(0,-1),week=n=>[full.slice(-7).map(r=>r[n]),full.slice(-14,-7).map(r=>r[n])];
+  // İki hafta arasındaki farkı yüzde ve yön olarak anlatır.
+  // Çağıran: sum.
   const change=(now,past)=>{
     if(!past)return now?["Geçen hafta kayıt yoktu",""]:["Değişim yok",""];
     const rate=Math.round(100*(now-past)/past);
     return rate?[(rate>0?"↑ %":"↓ %")+number.format(Math.abs(rate))+" geçen haftaya göre",rate>0?"up":"down"]:["Geçen haftayla aynı",""];
   };
+  // Başvuru ve destek taleplerinin haftalık akışını yazıya çevirir.
+  // Çağıran: tileData.
+  // Kullandığı: total.
   const flow=(name,word)=>{
     const rows=s.trends?.[name];
     return rows?[["Bu hafta "+total(rows.slice(-7))+", geçen hafta "+total(rows.slice(0,7))+" "+word,""],rows]:[null,[]];
   };
+  // Haftalık toplamı, değişimi ve grafik değerlerini birlikte hesaplar.
+  // Çağıran: tileData.
+  // Kullandığı: total, week, change.
   const sum=(n,unit=v=>v)=>{const [now,past]=week(n);return [unit(total(now)),change(total(now),total(past)),[...past,...now]];};
   const crowd=(s.trends?.members||[]).map(v=>v||null),before=crowd.slice(0,7).findLast(v=>v),growth=before?s.members-before:null;
   const [messages,messageChange,messageRows]=sum(1),[voice,voiceChange,voiceRows]=sum(2,v=>Math.round(v/60)),[active,activeChange,activeRows]=sum(3,v=>Math.round(v/7));
@@ -49,11 +72,16 @@ function tileData(s){
   };
 }
 const tileNames={members:"Toplam üye",pending:"Kayıt bekleyen",tickets:"Açık talep",draws:"Aktif çekiliş",messages:"Haftalık mesaj",voice:"Haftalık ses",active:"Günlük aktif üye"};
+// Sayı kartlarını ekrana çizer. Salt okunur ziyaretçiye sayfa açmayan kartlar gösterir.
+// Çağıran: app.js paint.
+// Kullandığı: app.js show, sparkline, tileData.
 function drawTiles(s){
   const data=tileData(s);
   el("metrics").replaceChildren(...Object.entries(tileNames).map(([key,name])=>{
     const [value,note,rows,page,unit=""]=data[key],card=item(s.readonly?"div":"button","","metric");
     card.dataset.tile=key;
+    // Kartı ilgili ayrıntı sayfasına bağlar.
+    // Kullandığı: app.js show.
     if(!s.readonly){card.type="button";card.onclick=()=>show(page);}
     const count=item("b",value==null?"—":number.format(value)+unit);
     card.append(item("span",name),count);
@@ -64,6 +92,9 @@ function drawTiles(s){
   }));
 }
 // Kaydedilmiş sırayı ve gizlenen kartları uygula.
+// Kaydedilen kart sırasını ve gizleme tercihlerini uygular. Salt okunur ekranda yalnızca izin
+// verilen bölüm kalır.
+// Çağıran: app.js paint, move, list, #layoutReset.onclick.
 function drawLayout(readonly=false){
   for(const [box,rows,name] of [[el("metrics"),ui.tiles,"tile"],[el("homeCards"),ui.cards,"card"]]){
     for(const [key] of rows){const node=box.querySelector("[data-"+name+'="'+key+'"]');if(node)box.append(node);}
@@ -71,6 +102,9 @@ function drawLayout(readonly=false){
   }
   el("layoutOpen").hidden=readonly;
 }
+// Düzen değişikliklerini yarım saniye biriktirip tek istekte kaydeder.
+// Çağıran: move, list, drawPins.
+// Kullandığı: manage.js call, manage.js guard.
 function saveUi(part){
   uiParts[part]=part==="hidden"||part==="pins"?ui[part]:ui[part].map(([key])=>key);
   clearTimeout(uiWait);
@@ -80,9 +114,19 @@ function saveUi(part){
     guard(call("uiSave",parts));
   },500);
 }
+// Kartları sıralama ve gizleme penceresini çizer. İşlemden sonra klavye odağını aynı karta
+// döndürür.
+// Çağıran: #layoutOpen.onclick, #layoutReset.onclick.
+// Kullandığı: manage.js press, manage.js group, drawLayout, saveUi.
 function drawLayoutRows(focus){
+  // Sayı kartları veya bölümler için düzen satırlarını kurar.
+  // Çağıran: drawLayoutRows.
+  // Kullandığı: manage.js press, manage.js group, drawLayout, saveUi.
   const list=(part,title)=>[item("h3",title),...ui[part].map(([key,name],i)=>{
     const line=group("layoutRow",item("strong",name)),hidden=ui.hidden.includes(key);
+    // Kartı bir sıra yukarı veya aşağı taşıyan düğmeyi kurar.
+    // Çağıran: list.
+    // Kullandığı: manage.js press, drawLayout, saveUi.
     const move=(step,label,arrow)=>{
       const button=press(arrow,()=>{
         const rows=ui[part];
@@ -110,8 +154,13 @@ function drawLayoutRows(focus){
     (button?.disabled?button.parentNode.querySelector("button:enabled"):button)?.focus();
   }
 }
+// Ana sayfa düzenini değiştirme penceresini açar.
+// Kullandığı: drawLayoutRows.
 el("layoutOpen").onclick=()=>{drawLayoutRows();el("layout").showModal();};
+// Düzen penceresini kapatır.
 el("layoutDone").onclick=()=>el("layout").close();
+// Kart sırasını ve gizlenenleri varsayılana döndürür, sabitlenen sayfaları korur.
+// Kullandığı: manage.js call, manage.js guard, drawLayout, drawLayoutRows.
 el("layoutReset").onclick=()=>guard(call("uiSave",{tiles:[],cards:[],hidden:[]}).then(r=>{
   clearTimeout(uiWait);uiParts={};
   ui={...r.ui,pins:ui.pins};
@@ -119,7 +168,13 @@ el("layoutReset").onclick=()=>guard(call("uiSave",{tiles:[],cards:[],hidden:[]})
 }));
 
 // Sık kullanılan sayfalar. Asıl menü düğmesinin adını, ikonunu ve sayacını kullanır.
+// Sayfa adından menü düğmesini bulur.
+// Çağıran: drawPins.
 const pageButton=page=>document.querySelector('#tabs button[data-page="'+CSS.escape(page)+'"]');
+// Sabitlenen sayfaları menünün üstünde gösterir ve başlıktaki sabitleme düğmesini günceller.
+// Çağıran: app.js pageHeader, manage.js manageReady.
+// Kullandığı: app.js pageName, app.js show, icons.js glyph, manage.js say, manage.js press,
+// manage.js currentPage ve 2 yer daha.
 function drawPins(){
   const page=currentPage().page==="plugin"?"features":currentPage().page;
   const pins=ui.pins.map(pageButton).filter(b=>b&&!b.hidden);
@@ -136,6 +191,8 @@ function drawPins(){
   pin.setAttribute("aria-pressed",String(on));
   pin.replaceChildren(glyph("pin"),item("span",on?"Sabitlendi":"Sabitle"));
   pin.title=on?"Menüdeki sabitlenenlerden kaldır":"Menünün üstüne sabitle";
+  // Açık sayfayı sabitler veya sabitlenenlerden kaldırır. En fazla sekiz sayfaya izin verir.
+  // Kullandığı: manage.js say, saveUi.
   pin.onclick=()=>{
     if(!on&&ui.pins.length>=PINS_MAX)return say("En fazla "+PINS_MAX+" sayfa sabitleyebilirsin. Önce birini kaldır.",6);
     ui.pins=on?ui.pins.filter(p=>p!==page):[...ui.pins,page];
@@ -144,6 +201,9 @@ function drawPins(){
 }
 
 // Şimdi ilgilen
+// Bekleyen işleri öncelik kartı olarak gösterir. Liste değişmediyse yalnızca geçen süreyi yeniler.
+// Çağıran: manage.js paintLive.
+// Kullandığı: app.js show, icons.js mark, manage.js ago, manage.js press, manage.js group.
 function paintNow(rows){
   const text=JSON.stringify(rows),box=el("nowRows");
   el("nowBox").hidden=false;
@@ -162,14 +222,27 @@ function paintNow(rows){
 }
 
 // Bildirimler. İstek sunucuda yeni olay bekler, oturum süresini uzatmaz.
+// Bildirim tercihini sunucuya özel anahtarla saklar. Böylece sunucuların bildirimleri karışmaz.
+// Çağıran: paintNotices, paintBell, sayfa açılışı, #bellDesk.onchange.
 const bellKey=name=>"hb:"+name+":"+el("dock").dataset.guild;
+// Yeni olay için sunucuyu dinler ve bağlantı koparsa on beş saniye sonra yeniden dener. Yeni
+// dinleyici başlayınca eskisi durur.
+// Çağıran: manage.js manageReady.
+// Kullandığı: manage.js call.
 async function listen(){
+  // Dinleme denemeleri arasında bekler.
+  // Çağıran: listen.
   const run=++waitRun,rest=ms=>new Promise(done=>setTimeout(done,ms));
   while(session&&run===waitRun){
     try{await call("wait",{mark:live?.mark||"",quiet:true});await rest(1000);}
     catch{await rest(15000);}
   }
 }
+// Bildirim listesini ve okunmamış sayısını çizer. İlk açılıştaki eski olayları yeniymiş gibi
+// duyurmaz.
+// Çağıran: manage.js paintLive, sayfa açılışı, staff.js paintStaffLive.
+// Kullandığı: app.js show, icons.js mark, manage.js say, manage.js ago, manage.js press, manage.js
+// group ve 3 yer daha.
 function paintNotices(rows){
   const fresh=knownNotices?rows.filter(([id])=>!knownNotices.has(id)):[];
   // Karara bağlanan olay listeden düşer. Bilinenler yine de saklanır, aynı olay iki kez duyurulmaz.
@@ -192,10 +265,15 @@ function paintNotices(rows){
   if(document.hidden&&remembered(bellKey("masaustu"))==="1"&&window.Notification?.permission==="granted"){
     try{
       const note=new Notification("Hasan Basri",{body:line,tag:"hb-panel"});
+      // Masaüstü bildirimi tıklanınca paneli öne alıp ilgili sayfayı açar.
+      // Kullandığı: app.js show.
       note.onclick=()=>{window.focus();note.close();if(session)show(page);};
     }catch{/* Bazı telefonlar sayfadan bildirim açmaya izin vermez. */}
   }
 }
+// Masaüstü bildirim ayarını tarayıcının verdiği izne göre gösterir.
+// Çağıran: sayfa açılışı, #bellDesk.onchange.
+// Kullandığı: remembered, bellKey.
 function paintBell(){
   const box=window.Notification,blocked=!box||box.permission==="denied";
   el("bellDesk").disabled=blocked;
@@ -209,6 +287,8 @@ el("bellBox").addEventListener("toggle",e=>{
   remember(bellKey("zil"),String(seenAt));
   paintNotices(live.notices);
 });
+// Masaüstü bildirimi için izin ister ve sonucu saklar.
+// Kullandığı: remember, bellKey, paintBell.
 el("bellDesk").onchange=async()=>{
   const wanted=el("bellDesk").checked;
   if(wanted&&Notification.permission!=="granted")await Notification.requestPermission();
@@ -218,9 +298,15 @@ el("bellDesk").onchange=async()=>{
 
 // Kaydetmeden önce: eski ve yeni değer
 const snapshots=new Map(),diffMakers={};
+// Form etiketinin yalnızca adını alır, içindeki yardım metni ve alanları atlar.
+// Çağıran: formFields.
 function caption(node){
   return [...node.childNodes].map(n=>n.nodeType===3?n.data:n.nodeType!==1||n.matches("small,input,select,textarea,button,svg")?"":caption(n)).join(" ").replace(/\s+/g," ").trim();
 }
+// Formun alanlarını okunur etiket ve değerlerle toplar. Kaydetmeden önceki fark penceresi bunu
+// kullanır.
+// Çağıran: app.js settle, formDiff.
+// Kullandığı: caption.
 function formFields(form){
   const fields=new Map(),seen={};
   for(const f of form.elements){
@@ -233,6 +319,10 @@ function formFields(form){
   }
   return fields;
 }
+// Son kayıtla formun şu anki hâli arasındaki satırları bulur. Forma özel karşılaştırma varsa onu
+// kullanır.
+// Çağıran: app.js syncBar, #saveDiff.onclick.
+// Kullandığı: formFields.
 function formDiff(id){
   if(diffMakers[id])return diffMakers[id]();
   const old=snapshots.get(id)||new Map(),now=formFields(el(id));
@@ -240,7 +330,13 @@ function formDiff(id){
   // Görsel ve sıra değişikliği alanların değerinde görünmez.
   return rows.length?rows:[["Görsel veya sıralama","Kayıtlı hali","Yeni hali"]];
 }
+// Tek ayarın eski ve yeni değerini yan yana çizer.
+// Çağıran: #saveDiff.onclick, drawHistory, undoChange.
+// Kullandığı: manage.js group.
 function diffLine([label,old,next,color]){
+  // Değer kutusunu kurar ve renkse küçük örneğini ekler.
+  // Çağıran: diffLine.
+  // Kullandığı: manage.js group.
   const cell=(name,value,cls)=>{
     const box=group("diffCell "+cls,item("small",name)),text=item("span",value||"—");
     if(color&&value){const dot=item("i","","diffColor");dot.style.background=value;text.prepend(dot);}
@@ -249,21 +345,32 @@ function diffLine([label,old,next,color]){
   };
   return group("diffLine",item("strong",label),group("diffPair",cell("Eski",old,"old"),cell("Yeni",next,"new")));
 }
+// Kaydedilmemiş farkları pencerede gösterir.
+// Kullandığı: app.js dirtyForm, formDiff, diffLine.
 el("saveDiff").onclick=()=>{
   const id=dirtyForm();
   if(!id)return;
   el("diffRows").replaceChildren(...formDiff(id).map(diffLine));
   el("diff").showModal();
 };
+// Fark penceresini kaydetmeden kapatır.
 el("diffBack").onclick=()=>el("diff").close();
+// Farkları gördükten sonra kaydetme işlemini başlatır.
 el("diffSave").onclick=()=>{el("diff").close();el("saveNow").click();};
 
 // İşlem geçmişi
+// Paneldeki ayar geçmişini sunucudan yükler.
+// Çağıran: manage.js loadPage.
+// Kullandığı: manage.js call, drawHistory.
 async function loadHistory(){
   const {history}=await call("history");
   historyData=history;
   drawHistory();
 }
+// Geçmişi alan, arama ve geri alınabilme durumuna göre süzüp çizer.
+// Çağıran: loadHistory, undoChange, #historyUndo.onchange.
+// Kullandığı: app.js lower, manage.js when, manage.js press, manage.js group, manage.js tag,
+// manage.js empty ve 2 yer daha.
 function drawHistory(){
   const q=lower(el("historyQuery").value.trim()),only=el("historyUndo").checked,{rows,scopes,undo,keep}=historyData;
   el("historyScopes").replaceChildren(...[["all","Tümü"],...scopes].map(([key,name])=>{
@@ -288,6 +395,11 @@ function drawHistory(){
   }));
   if(!found.length)el("historyRows").replaceChildren(empty(rows.length?"Eşleşen işlem yok.":"Henüz işlem yok."));
 }
+// Ayarı eski değerine döndürmeden önce iki değeri de gösterip onay ister. Sonra panel durumunu
+// yeniler.
+// Çağıran: drawHistory.
+// Kullandığı: app.js held, app.js paint, manage.js call, manage.js when, manage.js ask, diffLine ve
+// 1 yer daha.
 function undoChange(r){
   if(held())return;
   ask({title:"Önceki değere dönülsün mü?",text:r.title+" · "+when(r.at),ok:"Geri al"},async()=>{
@@ -300,11 +412,18 @@ function undoChange(r){
   // Geri alınca yeni değer eskiye döner. Sütunlar buna göre yer değiştirir.
   el("askFields").replaceChildren(...r.changes.map(([label,old,next])=>diffLine([label,next,old])));
 }
+// Süzgeç değişince yüklenmiş geçmişi yeniden çizer. Arama kutusu da aynı işlevi kullanır.
+// Kullandığı: drawHistory.
 el("historyQuery").oninput=el("historyUndo").onchange=()=>{if(historyData)drawHistory();};
+// Genel bakıştan bütün işlem geçmişine götürür.
+// Kullandığı: app.js show.
 el("historyOpen").onclick=()=>show("changelog");
 
 // Önizleme boyutu ve Discord teması. Bütün önizlemeler aynı seçimi kullanır.
 const mockLook={size:remembered("hb:onizleme:size")||"desktop",tone:remembered("hb:onizleme:tone")||"dark"};
+// Önizlemelerin telefon, masaüstü, açık ve koyu görünüm düğmelerini kurar.
+// Çağıran: sayfa açılışı, live.js attachMock, live.js openMock.
+// Kullandığı: icons.js glyph, manage.js press, manage.js group, remember, applyMock.
 function mockTools(box=item("div","","mockTools")){
   box.replaceChildren(...[["size","Önizleme boyutu",[["desktop","screen","Masaüstü"],["phone","phone","Telefon"]]],["tone","Discord teması",[["dark","moon","Koyu"],["light","sun","Açık"]]]].map(([part,name,choices])=>{
     const set=group("mockSet",...choices.map(([value,icon,label])=>{
@@ -320,12 +439,16 @@ function mockTools(box=item("div","","mockTools")){
   applyMock(box);
   return box;
 }
+// Önizleme boyutunu ve temasını bütün örneklere uygular.
+// Çağıran: mockTools.
 function applyMock(root=document){
   document.body.dataset.mockSize=mockLook.size;document.body.dataset.mockTone=mockLook.tone;
   for(const button of root.querySelectorAll("[data-mock-part]"))button.setAttribute("aria-pressed",String(mockLook[button.dataset.mockPart]===button.dataset.mockValue));
 }
 for(const box of document.querySelectorAll(".mockTools"))mockTools(box);
 
+// Oturum kapanınca bildirim dinleyicisini durdurur ve ana sayfadaki kişisel verileri siler.
+// Çağıran: manage.js resetManage.
 function resetHome(){
   waitRun++;clearTimeout(uiWait);uiWait=null;uiParts={};
   ui={tiles:[],cards:[],hidden:[],pins:[]};

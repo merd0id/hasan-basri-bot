@@ -1,6 +1,8 @@
 "use strict";
 let noteList=[],editing=null,folder=null;
 let successTimer;
+// Kimliği verilen sayfa öğesini bulur. Bütün panel dosyaları öğelere bu kısa yoldan ulaşır.
+// Çağıran: reset, setting, drawModules, drawPlugin ve 248 yer daha.
 const el = id => document.getElementById(id);
 const remote=location.pathname==="/panel";
 let session = "";
@@ -8,11 +10,20 @@ let activity=[];
 let busy = false;
 // Yönetici veya moderatör oturumunun yetkileri. Kurucuda boştur.
 let staff=null;
+// Yetkilinin belirtilen alandaki işlemi yapıp yapamayacağını söyler. Kurucuda her işlem açıktır.
+// Asıl yetkiyi yine sunucu denetler.
+// Çağıran: manage.js add, manage.js drawMember, manage.js drawReports, manage.js drawTalkHead.
 const can=(area,op)=>!staff||staff.can[area].includes(op);
+// Etkin gezinme düğmelerini verir. Yetkili ile kurucunun menüsü farklı olduğu için oturuma göre
+// seçilir.
+// Çağıran: pageHeader, show.
 const navButtons=()=>[...document.querySelectorAll(staff?"#staffNav button":"#tabs button[data-page]")];
 let timeout;
 const number = new Intl.NumberFormat("tr-TR");
 // Metni HTML olarak yorumlamadan yeni DOM düğümüne yaz.
+// Panelin temel yapı taşıdır. Üye adı gibi metinler textContent ile yazıldığı için kod olarak
+// çalışamaz.
+// Çağıran: setting, moduleSwitch, moduleCard, drawModules ve 108 yer daha.
 function item(tag, text, cls) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
@@ -20,6 +31,10 @@ function item(tag, text, cls) {
   return node;
 }
 // Oturum sona erince ekranı ve yerel durumu temizle.
+// Çıkışta, süre dolunca veya yetki kalkınca çağrılır. Sonraki kişinin eski sunucu verisini
+// görmemesi için alanları ve işleyicileri de boşaltır.
+// Çağıran: watchExpiry, request, sayfa açılışı, manage.js call.
+// Kullandığı: show, loadHex, editNote, clearPresence, manage.js resetManage.
 function reset() {
   resetManage();
   baselines.clear();discards.clear();el("saveBar").hidden=true;
@@ -70,6 +85,10 @@ function reset() {
   for (const id of ["guild","metrics","chart","modules","security","history","summary"]) el(id).replaceChildren();
 }
 // Ayarın açık veya kapalı görünümünü oluştur.
+// Ayar satırını başlık, açıklama ve anahtarla kurar. Güvenlik bölümü bütün anahtarlarını bununla
+// çizer.
+// Çağıran: paint.
+// Kullandığı: request.
 function setting(key, title, on, hint) {
   const row = item("div", "", "switch");
   const label = item("div",title);
@@ -78,11 +97,15 @@ function setting(key, title, on, hint) {
   button.setAttribute("role","switch");
   button.setAttribute("aria-checked",String(on));
   button.setAttribute("aria-label",title);
+  // Ayarı hemen değiştirmez, ne olacağını anlatan onay penceresini açar.
+  // Kullandığı: request.
   button.onclick = () => {
     const dialog = el("confirm");
     dialog.returnValue = "";
     el("question").textContent = title + (on ? " kapatılsın mı?" : " açılsın mı?");
     el("detail").textContent = hint || "Değişiklik sunucunun ek özelliklerine hemen uygulanacak.";
+    // Onay verilip oturum açık kaldıysa yeni değeri sunucuya gönderir.
+    // Kullandığı: request.
     dialog.onclose = () => {
       if (dialog.returnValue === "ok" && session) request("set",{key,value:!on});
     };
@@ -134,7 +157,13 @@ moduleLinks.birthday=[["setup","Doğum günü","Kutlama kanalını ve metnini se
 moduleLinks.tag=[["setup","Etiket rolü","Aranacak metni ve rolü seç.","tag"]];
 moduleLinks.draw=[["draws","Çekilişler","Çekiliş aç, düzenle ve sonuçlandır."]];
 let mods=[],plugin=null;
+// Modülün simgesini, açıklamasını ve komutunu verir. Listede olmayan yeni modül için genel metin
+// döndürür.
+// Çağıran: drawModules, pageHeader.
 const about=key=>moduleInfo[key]||["✦","Sunucundaki özelliği yönet."];
+// Modülün açma düğmesini kurar. Kart ve modül sayfasının başlığı aynı düğmeyi kullanır.
+// Çağıran: drawModules, drawPlugin.
+// Kullandığı: request, review.
 function moduleSwitch(m){
  const button=item("button",m.on?"Açık":"Kapalı");
  button.dataset.toggle=m.key;
@@ -142,6 +171,8 @@ function moduleSwitch(m){
  button.setAttribute("aria-checked",String(m.on));
  button.setAttribute("aria-label",m.title);
  // Açmak tek adım. Kapatmak üyeleri etkilediği için onay ister.
+ // Modülü açar ya da kapatmadan önce onay ister.
+ // Kullandığı: request, review.
  button.onclick=()=>{
   if(m.on)review(m.title+" kapatılsın mı?","Modülün ek özellikleri tüm üyeler için durur. Ayarların saklanır.","set",{key:m.key,value:false});
   else request("set",{key:m.key,value:true});
@@ -149,6 +180,9 @@ function moduleSwitch(m){
  const box=item("div","","switch");box.append(button);
  return box;
 }
+// Modül veya araç için simge, başlık, açıklama ve kısa not içeren kart kurar.
+// Çağıran: drawModules, manage.js drawSetup.
+// Kullandığı: icons.js mark.
 function moduleCard(icon,title,text,note,open){
  const card=item("div","","moduleCard"),name=item("button",title,"cardLink");
  name.onclick=open;
@@ -156,6 +190,10 @@ function moduleCard(icon,title,text,note,open){
  card.append(mark(icon,"moduleIcon"),heading,item("p",text),item("small",note));
  return card;
 }
+// Modül kataloğunu, hızlı listeyi ve sayaçları son durumla yeniden çizer. Her kayıttan sonra
+// çalıştığı için klavye odağını eski düğmesine geri koyar.
+// Çağıran: paint.
+// Kullandığı: about, moduleSwitch, moduleCard, drawPlugin, filterModules, show ve 2 yer daha.
 function drawModules(){
  const focused=document.activeElement?.dataset.toggle, inHead=el("headSwitch").contains(document.activeElement);
  const byKey=new Map(mods.map(m=>[m.key,m]));
@@ -185,6 +223,8 @@ function drawModules(){
  el("quickList").replaceChildren(...mods.map(m=>{
   const b=item("button","",m.on?"on":"");
   b.append(mark(about(m.key)[0]),item("span",m.title),item("i",m.on?"Açık":"Kapalı"));
+  // Hızlı listedeki modülün sayfasını açar.
+  // Kullandığı: show.
   b.onclick=()=>show("plugin",m.key);
   return b;
  }));
@@ -194,6 +234,9 @@ function drawModules(){
  // Yeniden çizim klavye odağını düşürmesin.
  if(focused)(inHead?el("headSwitch"):el("modules")).querySelector('[data-toggle="'+focused+'"]')?.focus();
 }
+// Seçili modülün sayfasını anahtar, ilgili ayar bağlantıları ve komutlarıyla çizer.
+// Çağıran: drawModules, show.
+// Kullandığı: moduleSwitch, show, manage.js openSetup.
 function drawPlugin(){
  const m=mods.find(x=>x.key===plugin);
  if(!m)return;
@@ -204,6 +247,8 @@ function drawPlugin(){
   const b=item("button","","linkCard"),body=item("span","");
   body.append(item("strong",title),item("small",text));
   b.append(body,item("span","→"));
+  // Bağlantının hedefine göre kurulum bölümünü veya panel sayfasını açar.
+  // Kullandığı: show, manage.js openSetup.
   b.onclick=()=>setupTitle?openSetup(setupTitle):show(page);
   return b;
  }));
@@ -213,6 +258,9 @@ function drawPlugin(){
   return line;
  }));
 }
+// Modül kartlarını arama metnine ve açık ya da kapalı durumuna göre süzer. Boş kalan grubu gizler.
+// Çağıran: drawModules, sayfa açılışı.
+// Kullandığı: lower.
 function filterModules(){
  const q=lower(el("moduleQuery").value.trim()), state=el("moduleState").value;
  let count=0,total=0;
@@ -234,12 +282,25 @@ el("moduleQuery").oninput=el("moduleState").onchange=filterModules;
 const baselines=new Map(),discards=new Map();
 const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm","lookForm","designForm"];
 let saved=null;
+// Formun bütün değerlerini karşılaştırılabilir metne çevirir. Kaydedilmemiş değişiklik bununla
+// anlaşılır.
+// Çağıran: isDirty, settle.
 function serialize(form){
  return JSON.stringify([form.dataset.touched||"",...[...form.elements].filter(f=>f.id!=="arrKind"&&f.type!=="button").map(f=>["checkbox","radio"].includes(f.type)?f.checked:f.value)]);
 }
+// Formun son kaydından farklı olup olmadığını bildirir.
+// Çağıran: canFill, dirtyForm, arrivalStudio, design.js loadDesigner.
+// Kullandığı: serialize.
 const isDirty=id=>baselines.has(id)&&serialize(el(id))!==baselines.get(id);
 // Başka bir işlemin yanıtı, yazılmakta olan formu silmesin.
+// Sunucudan gelen veriyle formun doldurulmasına izin verir. Yazılmakta olan formu korur, az önce
+// kaydedileni yeniler.
+// Çağıran: paint, arrivalStudio, paintOps, drawPresence ve 1 yer daha.
+// Kullandığı: isDirty.
 const canFill=id=>saved===id||!isDirty(id);
+// Formun şu anki hâlini son kayıt sayar ve vazgeçince çalışacak işlevi saklar.
+// Çağıran: fill, load, drawShortcuts, manage.js drawSetupGroup ve 2 yer daha.
+// Kullandığı: serialize, syncBar, home.js formFields.
 function settle(id,discard){
  delete el(id).dataset.touched;
  baselines.set(id,serialize(el(id)));
@@ -247,13 +308,22 @@ function settle(id,discard){
  snapshots.set(id,formFields(el(id)));
  syncBar();
 }
+// Kaydedilmemiş değişikliği olan ilk formun kimliğini bulur.
+// Çağıran: syncBar, held, #saveNow.onclick, #saveReset.onclick ve 4 yer daha.
+// Kullandığı: isDirty.
 const dirtyForm=()=>formIds.find(isDirty);
+// Kaydetme çubuğunu ve değişiklik sayısını günceller.
+// Çağıran: settle, held, sayfa açılışı, manage.js drawSetup ve 2 yer daha.
+// Kullandığı: dirtyForm, home.js formDiff.
 function syncBar(){
  const id=session&&dirtyForm();
  el("saveBar").hidden=!id;
  if(id)el("saveText").textContent=formDiff(id).length+" değişiklik kaydedilmedi.";
 }
 // Kayıt bekleyen form varken sayfadan ayrılmayı durdur.
+// Kaydedilmemiş form varsa sayfa geçişini durdurur ve çubuğu dikkat çekecek biçimde sallar.
+// Çağıran: #refresh.onclick, show, arrivalStudio, #arrCreate.onclick ve 8 yer daha.
+// Kullandığı: dirtyForm, syncBar.
 function held(){
  if(!session||!dirtyForm())return false;
  const bar=el("saveBar");
@@ -265,10 +335,18 @@ function held(){
  return true;
 }
 for(const type of ["input","change","click"])document.addEventListener(type,()=>setTimeout(syncBar));
+// Çubuktaki kaydet düğmesi değişen formu gönderir.
+// Kullandığı: dirtyForm.
 el("saveNow").onclick=()=>{const id=dirtyForm();if(id)el(id).requestSubmit();};
+// Çubuktaki vazgeç düğmesi formu son kayda döndürür.
+// Kullandığı: dirtyForm.
 el("saveReset").onclick=()=>{const id=dirtyForm();if(id)discards.get(id)();};
 window.addEventListener("beforeunload",e=>{if(session&&dirtyForm())e.preventDefault();});
 // API yanıtından ana ekranı yenile.
+// Sunucudan gelen durumla paneli baştan çizer. Yetkili, salt okunur ziyaretçi ve kurucu için ayrı
+// ekran seçer.
+// Çağıran: request, manage.js toggleEmergency, manage.js drawSetupGroup, home.js undoChange.
+// Kullandığı: setting, drawModules, canFill, settle, chart, pageHeader ve 8 yer daha.
 function paint(s) {
   el("hostTab").hidden=!s.canMonitor;
   el("presenceTab").hidden=!s.canProfile;
@@ -295,11 +373,16 @@ function paint(s) {
   }
   details(s);
   drawPulse(s.presence);
+  // Çevrimiçi üye grafiğini seçilen süreye göre yeniler.
+  // Kullandığı: drawPulse.
   el("pulseRange").onchange=()=>drawPulse(s.presence);
   publishing(s);
   activity=s.activity;
   chart();
   if(canFill("xpform")){
+    // Mesaj XP alanını kayıtlı değere döndürür ve son kayıt olarak işaretler.
+    // Çağıran: paint.
+    // Kullandığı: settle.
     const fill=()=>{el("xp").value=s.xp;settle("xpform",fill);};
     fill();
   }
@@ -326,6 +409,8 @@ function paint(s) {
   manageReady(s);
 }
 // Seçilen dönem ve ölçütle grafiği tekrar çiz.
+// Genel bakıştaki etkinlik çubuklarını, ortalamayı ve zirveyi hesaplayıp çizer.
+// Çağıran: paint, sayfa açılışı.
 function chart(){
   const metric=Number(el("metric").value);
   const rows=activity.slice(-Number(el("period").value));
@@ -341,12 +426,21 @@ function chart(){
   }));
 }
 el("metric").onchange=el("period").onchange=chart;
+// Mesaj başına XP ayarını sayfa yenilenmeden kaydeder.
+// Kullandığı: request.
 el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
+// API'ye tek istek gönderir. Yerel panelde oturumu başlıkta taşır, site üzerindeki panelde
+// tarayıcının çerezi yeterlidir.
+// Çağıran: request, manage.js call.
+// Kullandığı: syncSession.
 const send=async(action,more,auth)=>{
   const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
   if(session&&action!=="logout")syncSession(result);
   return result;
 };
+// Yanıt başlığındaki kalan süreyi alıp yerel sayaçla eşitler.
+// Çağıran: send, request.
+// Kullandığı: keepAlive.
 function syncSession(result){
   const left=result.headers.get("X-Session-Left"),limit=result.headers.get("X-Session-Limit");
   if(limit!==null)limitAt=Date.now()+Number(limit)*1000;
@@ -355,6 +449,9 @@ function syncSession(result){
 // Kalan süreyi sunucu bildirir. Son iki dakikada uyar, süre dolunca ekranı temizle.
 const WARN=120;
 let deadline=0,limitAt=0,warned=false;
+// Oturum bitişini yeniden hesaplar. Süre uzadıysa uyarıyı kapatır ve sayacı başlatır.
+// Çağıran: syncSession, request, sayfa açılışı.
+// Kullandığı: watchExpiry, drawSession.
 function keepAlive(left=900){
   clearTimeout(timeout);
   deadline=Date.now()+left*1000;
@@ -362,6 +459,10 @@ function keepAlive(left=900){
   watchExpiry();
   drawSession();
 }
+// Süre bitmeden iki dakika önce uyarır, bitince paneli temizler. Zamanlayıcıyı yalnızca gerektiği
+// ana kurar.
+// Çağıran: keepAlive, sayfa açılışı.
+// Kullandığı: reset, dirtyForm, clock.
 function watchExpiry(){
   clearTimeout(timeout);
   if(!session)return;
@@ -386,8 +487,16 @@ function watchExpiry(){
 // Uyuyan sekmenin sayacı geri kalır. Görünür olunca süreyi yeniden hesapla.
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&deadline){watchExpiry();drawSession();}});
 // Üst çubuktaki sayaç. Kendi başına istek göndermez, sunucunun son bildirdiği süreyi sayar.
+// Saniyeyi dakika ve saniye olarak yazar.
+// Çağıran: watchExpiry, drawSession.
 const clock=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+// Verilen ana kaç saniye kaldığını, sıfırın altına inmeden hesaplar.
+// Çağıran: drawSession.
 const remaining=at=>Math.max(0,Math.ceil((at-Date.now())/1000));
+// Üst çubuktaki süreyi ve açık olan oturum kutusunu çizer. Sekiz saatlik sınıra gelindiyse uzatma
+// düğmesini gizler.
+// Çağıran: keepAlive, sayfa açılışı.
+// Kullandığı: clock, remaining.
 function drawSession(){
   if(!session||!deadline||document.hidden)return;
   const left=remaining(deadline),limit=remaining(limitAt);
@@ -406,13 +515,18 @@ function drawSession(){
 }
 setInterval(drawSession,1000);
 el("sessionBox").addEventListener("toggle",drawSession);
+// Oturumu kullanıcı isteyince uzatır ve bu sırada düğmeyi kilitler.
+// Kullandığı: manage.js call, manage.js say, manage.js failed.
 el("sessionRenew").onclick=async()=>{
   el("sessionRenew").disabled=true;
   try{await call("renew");say("Oturum süresi yenilendi.");}
   catch(err){failed(err);}
   finally{el("sessionRenew").disabled=false;}
 };
+// Süre uyarısını uzatmadan kapatır.
 el("expiryBack").onclick=()=>el("expiry").close();
+// Uyarı penceresinden oturumu uzatır. Sınır yüzünden süre artmadıysa bunu açıklar.
+// Kullandığı: manage.js call, manage.js say.
 el("expiryRenew").onclick=async()=>{
   el("expiryRenew").disabled=true;
   try{
@@ -429,6 +543,10 @@ el("expiryRenew").onclick=async()=>{
   }finally{el("expiryRenew").disabled=false;}
 };
 // İstekleri tek noktadan gönder. Oturum bilgisini konsola yazma.
+// Eski panel sayfalarının bütün işlemleri buradan geçer. Aynı anda tek istek çalışır, gelen verinin
+// türüne göre ilgili ekran yenilenir ve sonuç mesajı yazılır.
+// Çağıran: setting, moduleSwitch, #xpform.onsubmit, #login.onsubmit ve 19 yer daha.
+// Kullandığı: reset, paint, send, syncSession, keepAlive, show ve 17 yer daha.
 async function request(action,more={},state="") {
   if (busy) return;
   busy=true;
@@ -518,8 +636,14 @@ async function request(action,more={},state="") {
     busy=false;
   }
 }
+// Discord'dan alınan tek kullanımlık kodla oturum açar.
+// Kullandığı: request.
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
+// Oturumu sunucuda da kapatır.
+// Kullandığı: request.
 el("exit").onclick=()=>request("logout");
+// Açık olan sayfanın verisini yeniden ister. Kaydedilmemiş form varsa önce onu hatırlatır.
+// Kullandığı: held, request, manage.js reloadManage.
 el("refresh").onclick=()=>held()||reloadManage()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("systems").hidden?"systems":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
 window.addEventListener("pagehide",reset);
 
@@ -567,7 +691,12 @@ const pageHints={
   system:"CPU, bellek ve disk kullanımı"
 };
 // Menü düğmesinin adını bekleyen iş sayısı olmadan al.
+// Düğmedeki simgeyi ve sayıyı atlayıp yalnızca sayfa adını döndürür.
+// Çağıran: pageHeader, manage.js drawFinder, home.js drawPins.
 const pageName=button=>[...button.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join("").trim();
+// Üstteki başlığı, kısa açıklamayı ve sabitlenen sayfaları açık ekrana göre yeniler.
+// Çağıran: paint, show.
+// Kullandığı: navButtons, about, pageName, icons.js mark, home.js drawPins.
 function pageHeader(){
   const inside=!el("plugin").hidden, m=inside&&mods.find(x=>x.key===plugin);
   for(const id of ["pluginBack","headIcon","headSwitch"])el(id).hidden=!m;
@@ -584,17 +713,31 @@ function pageHeader(){
   el("heading").textContent=pageName(current);
   el("subtitle").textContent=pageHints[current.dataset.page];
 }
+// Dar ekrandaki yan menüyü, arka gölgeyi ve erişilebilirlik bilgisini birlikte değiştirir.
+// Çağıran: #navToggle.onclick, #shade.onclick, sayfa açılışı, show ve 1 yer daha.
 function menuOpen(open){
  document.body.classList.toggle("navOpen",open);
  el("shade").hidden=!open;
  el("navToggle").setAttribute("aria-expanded",String(open));
  el("navToggle").setAttribute("aria-label",open?"Menüyü kapat":"Menüyü aç");
 }
+// Menü düğmesi yan menüyü açar veya kapatır.
+// Kullandığı: menuOpen.
 el("navToggle").onclick=()=>menuOpen(el("shade").hidden);
+// Menü dışına dokunulunca menüyü kapatır.
+// Kullandığı: menuOpen.
 el("shade").onclick=()=>menuOpen(false);
 document.addEventListener("keydown",e=>{if(e.key==="Escape")menuOpen(false);});
+// Genel bakıştan modül kataloğuna götürür.
+// Kullandığı: show.
 el("toModules").onclick=()=>show("features");
+// Modül sayfasından kataloğa döndürür.
+// Kullandığı: show.
 el("pluginBack").onclick=()=>show("features");
+// Paneldeki sayfa geçişlerinin merkezidir. Yetkiyi ve kaydedilmemiş formu denetler, sayfayı açar ve
+// gereken veriyi ister.
+// Çağıran: reset, drawModules, drawPlugin, paint ve 23 yer daha.
+// Kullandığı: navButtons, drawPlugin, held, request, pageHeader, menuOpen ve 1 yer daha.
 function show(id,key=null) {
   if(held())return;
   // Geri tuşu veya adres, yetkiliye açık olmayan bir sayfaya götürmesin.
@@ -617,8 +760,12 @@ function show(id,key=null) {
   pageHeader();
   openManage(id,key);
 }
+// Menü düğmesini kendi sayfasına bağlar.
+// Kullandığı: show.
 document.querySelectorAll("#tabs button[data-page]").forEach(b => b.onclick = () => show(b.dataset.page));
 // Gezinme bağlantısını oluştur.
+// Yeni sekmede açılan bağlantı kurar. noopener, açılan sitenin panele erişmesini önler.
+// Çağıran: filterLogs, details, paintOps, manage.js drawMember ve 3 yer daha.
 function link(text, url) {
   const a = item("a", text);
   a.href = url;
@@ -627,22 +774,36 @@ function link(text, url) {
   return a;
 }
 // Hücreleri tek satırda birleştir.
+// Verilen parçaları tek satırlık kayıt olarak yan yana koyar.
+// Çağıran: person, details, publishing, renderInspection.
 function row(...nodes) {
   const line = item("div", "", "entry");
   line.append(...nodes);
   return line;
 }
 // Üye satırında kimlik, puan ve bakiyeyi gösterime hazırla.
+// Üyenin sırasını, adını, XP ve coin bilgisini satıra dönüştürür. Kısa görünümde kimlik ve coin
+// yazılmaz.
+// Çağıran: filterMembers, details.
+// Kullandığı: row, manage.js openMember.
 function person([id,name,xp,coins],index,compact=false) {
   const profile=item("button",name,"plainLink");
+  // Üyenin ayrıntı kartını açar.
+  // Kullandığı: manage.js openMember.
   profile.onclick=()=>openMember(id);
   if (!compact) profile.append(item("small",id));
   const result=row(item("span",String(index+1).padStart(2,"0"),"place"), profile, item("b",number.format(xp)+" XP"));
   if (!compact) result.append(item("span",number.format(coins)+" BC","coin"));
   return result;
 }
+// Türkçe büyük ve küçük harfleri doğru eşleştirerek aramayı kolaylaştırır.
+// Çağıran: filterModules, filterMembers, filterLogs, filterPages ve 5 yer daha.
 const lower = str => str.toLocaleLowerCase("tr-TR");
 // Arama ve sıralamayı sunucudan gelen üye listesine uygula.
+// Üyeleri seçilen puana göre sıralar, sonra ad veya kimlikte arar. Sıra numarası arama yapılınca
+// değişmez.
+// Çağıran: sayfa açılışı, details.
+// Kullandığı: person, lower.
 function filterMembers() {
   const q=lower(el("membersearch").value.trim()), key=Number(el("sort").value);
   const matches=[...people].sort((a,b)=>b[key]-a[key])
@@ -652,6 +813,9 @@ function filterMembers() {
   if (!matches.length) el("members").textContent="Eşleşen üye yok.";
 }
 // Kategori ve arama alanını birlikte değerlendir.
+// Logları tür, tarih, inceleme durumu ve metne göre süzüp kartlarını çizer.
+// Çağıran: request, sayfa açılışı, details.
+// Kullandığı: link, lower, review, downloadFile, manage.js openMember.
 function filterLogs() {
   const q=lower(el("logsearch").value.trim()), type=el("logtype").value;
   const names=new Map(people.map(([id,name])=>[id,name]));
@@ -661,10 +825,15 @@ function filterLogs() {
     return (!type||kind===type)&&(!start||day>=start)&&(!end||day<=end)&&(!status||Boolean(note)===(status==="done"))&&lower([id,names.get(id),subject,names.get(subject),title,mid,note].join(" ")).includes(q);
   });
   el("logCount").textContent=rows.length+" / "+records.length+" kayıt · Son 7 günden en yeni 200 işlem";
+  // Ekrandaki logları CSV dosyası olarak indirir. Hücre başındaki işaretleri değiştirerek tablo
+  // programında formül çalışmasını önler.
+  // Kullandığı: downloadFile.
   el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Üye;Kart\r\n"+rows.map(([ts,kind,id,url,title,subject])=>[new Date(ts*1000).toISOString(),kind,id||"",subject||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
   el("logs").replaceChildren(...rows.map(([ts,kind,id,url,title,subject,mid,note])=>{
     const box=item("div","","eventLine");
     const mark=item("button",note?"İncelendi":"İncele");
+    // Kayda inceleme notu ekler ya da boş bırakılınca notu kaldırır.
+    // Kullandığı: review.
     mark.onclick=()=>{
       const value=prompt("Kurucu notu · En fazla 200 karakter. İncelemeyi kaldırmak için boş bırak.",note||"");
       if(value!==null && (value.trim()||note))review("İncelemeyi kaydet",value.trim()||"İnceleme kaldırılacak.","reviewLog",{message:mid,note:value});
@@ -674,11 +843,14 @@ function filterLogs() {
     for(const [key,label] of [[id,"İşlemi yapan"],[subject,"Üye"]]){
       if(!key)continue;
       const user=item("button",label+" · "+(names.get(key)||key));
+      // Aynı kişiyle ilgili bütün logları listeler.
       user.onclick=()=>{el("logsearch").value=key;filterLogs();};
       controls.append(user);
     }
     if(subject){
       const open=item("button","Üye kartı");
+      // Logdaki üyenin ayrıntı kartını açar.
+      // Kullandığı: manage.js openMember.
       open.onclick=()=>openMember(subject);
       controls.append(open);
     }
@@ -693,6 +865,10 @@ function filterLogs() {
 el("membersearch").oninput=el("sort").onchange=filterMembers;
 el("logsearch").oninput=el("logtype").onchange=filterLogs;
 // Panel ayrıntılarını gelen veriyle eşitle.
+// Genel bakıştaki liderleri, bot sağlığını, ekonomiyi, saat dağılımını ve log listesini gelen
+// durumla doldurur.
+// Çağıran: paint.
+// Kullandığı: link, row, person, filterMembers, filterLogs, manage.js memberLink.
 function details(s) {
   const h=s.health, e=s.economy;
   records=s.logs.map(row=>row.concat(s.logDetails?.[row[3]]||[]));
@@ -724,6 +900,7 @@ function details(s) {
     cell.title=i+".00 · "+n+" mesaj";
     cell.setAttribute("aria-label",cell.title);
     cell.tabIndex=0;
+    // Seçilen saatteki mesaj sayısını yazar. Klavye odağı da aynı işlevi kullanır.
     cell.onfocus=cell.onclick=()=>{el("peak").textContent=cell.title;};
     return cell;
   }));
@@ -745,28 +922,42 @@ function details(s) {
 }
 
 // İşlemi göndermeden önce ayrıntıları onay için göster.
+// Geri dönüşü zor işlemlerden önce ne olacağını gösteren ortak onay penceresini açar.
+// Çağıran: moduleSwitch, request, filterLogs, publishing ve 17 yer daha.
+// Kullandığı: request.
 function review(title,detail,action,data){
   const d=el("confirm");
   d.returnValue="";
   el("question").textContent=title;
   el("detail").textContent=detail;
+  // Kullanıcı onayladıysa saklanan işlemi sunucuya yollar.
+  // Kullandığı: request.
   d.onclose=()=>{if(d.returnValue==="ok" && session)request(action,data);};
   d.showModal();
 }
 // Duyuru ayarlarını ve yayın seçeneklerini güncelle.
+// Duyuru kanallarını, karşılama stüdyosunu ve bekleyen duyuruları yeniler.
+// Çağıran: paint.
+// Kullandığı: row, review, arrivalStudio.
 function publishing(s){
   const channels=new Map(s.channels || []);
   el("target").replaceChildren(new Option("Kanal seç",""),...Array.from(channels,([id,name])=>new Option("#"+name,id)));
   arrivalStudio(s);
+  // Metin değişince artık geçerli olmayan önizleme mesajını temizler.
   el("format").onchange=el("body").oninput=()=>{el("preview").textContent="";};
   el("body").oninput();
   el("queue").replaceChildren(...(s.announcements||[]).map(([id,cid,due,text])=>{
     const cancel=item("button","İptal");
+    // Bekleyen duyuruyu onaydan sonra iptal eder.
+    // Kullandığı: review.
     cancel.onclick=()=>review("Duyuru iptal edilsin mi?",text,"cancel",{id});
     return row(item("small",new Date(due*1000).toLocaleString("tr-TR")),item("b","#"+(channels.get(cid)||cid)),item("span",text),cancel);
   }));
   if(!el("queue").childElementCount) el("queue").textContent="Planlanmış duyuru yok.";
 }
+// Duyurunun zamanını, uzunluğunu ve tekrarlarını denetleyip onaya sunar. Son yayın da otuz günlük
+// sınırın içinde olmalıdır.
+// Kullandığı: review, announcement.
 el("announce").onsubmit=e=>{
   e.preventDefault();
   const due=new Date(el("due").value).getTime();
@@ -781,14 +972,29 @@ el("announce").onsubmit=e=>{
 };
 const arrThemes={Ottoman:["#471929","#b87b39"],Galaksi:["#322064","#6773dd"],Okyanus:["#115076","#1ab8ab"],Neon:["#66208d","#146dba"],Sakura:["#842959","#eb98ab"],Gaming:["#18294b","#138473"],Minimal:["#262834","#505667"]};
 const arrKeys=["enabled","skip","embed","card","bold","channel","title","subtitle","theme","ring","color","body"];
+// Karşılama ayarının adından ilgili form alanını bulur.
+// Çağıran: read, load.
 const arrField=k=>el(k==="body"?"template":"arr"+k[0].toUpperCase()+k.slice(1));
+// Karşılama, veda, özel mesaj ve tanıtım düzenleyicisini kurar. İç işlevler aynı çizim yüzeyini ve
+// görseli paylaşır.
+// Çağıran: publishing.
+// Kullandığı: isDirty, canFill, settle, held, request, review ve 1 yer daha.
 function arrivalStudio(s){
  if(!s.arrivals||!canFill("greet"))return;
  const kind=el("arrKind"),form=el("greet"),canvas=el("arrCanvas"),ctx=canvas.getContext("2d");
  let bg,bitmap,revision=0,loaded;
  const example={"üye":"@Deniz","isim":"Deniz","sunucu":s.name,"üye_sayısı":s.members,"tarih":new Date().toLocaleDateString("tr-TR"),"hesap_yaşı":"365 gün","davet_eden":"Ada","davet_sayısı":"3","kurallar":"#kurallar","kayıt":"#kayıt-talep"};
+ // Metindeki yer tutucuları örnek üye bilgileriyle değiştirir. Bilinmeyen yer tutucuyu olduğu gibi
+ // bırakır.
+ // Çağıran: preview.
  const sub=t=>t.replace(/\{([^}]+)\}/g,(m,k)=>Object.hasOwn(example,k)?example[k]:m);
+ // Düzenleyicideki bütün alanları kaydedilecek nesneye toplar.
+ // Çağıran: preview, arrivalStudio.
+ // Kullandığı: arrField.
  function read(){return Object.fromEntries(arrKeys.map(k=>{const f=arrField(k);return [k,f.type==="checkbox"?f.checked:f.value];}));}
+ // Mesaj metnini ve kart görselini kaydetmeden tarayıcıda çizer.
+ // Çağıran: loadImage, load, arrivalStudio, #arrClear.onclick.
+ // Kullandığı: sub, read.
  function preview(){
   const a=read(),approval=kind.value==="approval",title=approval?"Başvurun onaylandı":sub(a.title);
   example.üye=kind.value==="join"?"@Deniz":"Deniz";
@@ -806,12 +1012,18 @@ function arrivalStudio(s){
   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=a.ring;ctx.font="bold 60px sans-serif";ctx.fillText(kind.value==="intro"?s.name.slice(0,1):"D",450,137);
   ctx.fillStyle=a.color;ctx.font=(a.bold?"bold ":"")+"40px sans-serif";ctx.fillText(title,450,272,790);ctx.font="25px sans-serif";ctx.fillText(sub(a.subtitle),450,327,790);
  }
+ // Seçilen görseli yükler. Bu sırada başka görsel seçildiyse eski sonucu atar.
+ // Çağıran: load, #arrFile.onchange.
+ // Kullandığı: preview.
  async function loadImage(blob){
   const n=++revision;
   const img=await createImageBitmap(blob);
   if(n!==revision){img.close();return;}
   bitmap?.close();bitmap=img;preview();
  }
+ // Seçilen mesaj türünün kayıtlı ayarını forma ve önizlemeye yerleştirir.
+ // Çağıran: arrivalStudio.
+ // Kullandığı: settle, arrField, preview, loadImage.
  function load(){
   revision++;bitmap?.close();bitmap=null;bg=undefined;
   el("arrFile").value="";
@@ -829,8 +1041,12 @@ function arrivalStudio(s){
  }
  el("arrTokens").replaceChildren(...Object.keys(example).map(key=>{
   const b=document.createElement("button");b.type="button";b.textContent="+ "+key;
+  // Yer tutucuyu imlecin olduğu yere ekler ve 1000 karakter sınırını aşmaz.
+  // Kullandığı: preview.
   b.onclick=()=>{const f=el("template");if(f.value.length+key.length+2<=1000)f.setRangeText("{"+key+"}",f.selectionStart,f.selectionEnd,"end");preview();f.focus();};return b;
  }));
+ // Seçilen arka planı 900x400 ölçüsüne kırpıp küçültür. Büyük dosya sunucuya gitmeden reddedilir.
+ // Kullandığı: loadImage.
  el("arrFile").onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
   const n=++revision;
@@ -845,23 +1061,51 @@ function arrivalStudio(s){
    bg=encoded;await loadImage(new Blob([Uint8Array.from(atob(bg),v=>v.charCodeAt(0))]));
   }catch{el("message").textContent="Daha küçük bir PNG, JPEG veya WebP görseli seç.";}
  };
+ // Arka planı kaldırır. Dosya alanı boş göründüğü için formu ayrıca değişmiş sayar.
+ // Kullandığı: preview.
  el("arrClear").onclick=()=>{revision++;bitmap?.close();bitmap=null;bg="";el("arrFile").value="";form.dataset.touched="1";preview();};
+ // form.oninput: Alan değiştikçe önizlemeyi tazeler.
+ // Kullandığı: preview.
+ // kind.onchange: Başka mesaj türüne geçer. Kaydedilmemiş değişiklik varsa eski seçimde kalır.
+ // Kullandığı: isDirty, held, load.
  form.oninput=e=>{if(e.target!==kind)preview();};kind.onchange=()=>{if(isDirty("greet")){kind.value=loaded;held();}else load();};
+ // Düzenlenen mesajı ve arka planı kaydeder.
+ // Kullandığı: request, read.
  form.onsubmit=e=>{e.preventDefault();request("arrivalSave",{kind:kind.value,item:read(),background:bg});};
+ // Kayıtlı mesajın denemesini gönderir.
+ // Kullandığı: request.
  el("arrTest").onclick=()=>request("arrivalTest",{kind:kind.value});
+ // Onaydan sonra salt okunur tanıtım kanalını oluşturur.
+ // Kullandığı: held, review.
  el("arrCreate").onclick=()=>held()||review("Tanıtım kanalı oluşturulsun mu?","Herkesin görebileceği salt okunur #sunucu-tanıtımı açılır. Mevcut tanıtım hedefi değişir.","introCreate",{});
+ // Kayıtlı tanıtım mesajını yayımlar.
+ // Kullandığı: review.
  el("arrPost").onclick=()=>review("Tanıtım yayımlansın mı?","Kayıtlı kanal ve metin kullanılır.","introPublish",{});
+ // Karşılama ve veda kanallarının kimlere görüneceğini onayla ayarlar.
+ // Kullandığı: held, review.
  el("arrAccess").onclick=()=>held()||review("Kanal izinleri ayarlansın mı?","Etkin karşılama kanalını herkes, veda kanalını yalnızca Üye rolü ve yetkililer görür. Yazma izinleri korunur.","arrivalAccess",{});
+ // Eksik sayaç kanallarını onaydan sonra kurar.
+ // Kullandığı: review.
  el("arrStats").onclick=()=>review("Sayaçlar kurulsun mu?","En fazla altı yeni ses kanalı oluşturulur. Üyelerin bağlantı izni kapatılır.","counterInstall",{});
  load();
 }
+// Bayt değerini okunur birime çevirir. Ölçüm yoksa çizgi gösterir.
+// Çağıran: request, rate, renderHost, paintOps.
 function bytes(value){
   if(value==null) return "—";
   const unit=Math.min(4,Math.floor(Math.log2(Math.max(1,value))/10));
   return (value/1024**unit).toLocaleString("tr-TR",{maximumFractionDigits:2})+" "+["B","KiB","MiB","GiB","TiB"][unit];
 }
+// percent: Yüzdeyi Türkçe yazımla gösterir.
+// Çağıran: renderHost.
+// rate: Ağ hızını saniye başına gösterir.
+// Çağıran: renderHost.
+// Kullandığı: bytes.
 const percent=v=>"%"+v.toFixed(1), rate=v=>bytes(v)+"/sn";
 // Her seri ad, gösterim ve en yüksek değer alır. Sınır yoksa grafik kendi tepe değerine ölçeklenir.
+// Sistem ölçümlerini ortak zaman çubuğu olan küçük grafiklere çizer. Beş dakikadan uzun boşlukta
+// çizgiyi keser, böylece eksik veri dolu görünmez.
+// Çağıran: renderHost.
 function renderTrends(root,rows,series){
   root.replaceChildren();
   if(!rows.length){root.textContent="İlk ölçüm bekleniyor.";return;}
@@ -869,6 +1113,8 @@ function renderTrends(root,rows,series){
   const slider=document.createElement("input"), detail=document.createElement("output");
   slider.type="range"; slider.min=0; slider.max=rows.length-1; slider.value=slider.max;
   slider.setAttribute("aria-label","Ölçüm zamanı");
+  // SVG öğesi oluşturur. Bu öğeler HTML'den farklı ad alanı ister.
+  // Çağıran: renderTrends.
   const ns="http://www.w3.org/2000/svg", svg=tag=>document.createElementNS(ns,tag);
   const markers=[];
   for(const [i,[name,show,limit]] of series.entries()){
@@ -891,6 +1137,7 @@ function renderTrends(root,rows,series){
       dot.setAttribute("cx",(row[0]-start)/150);dot.setAttribute("cy",100-100*(value??0)/top);
     });
   }
+  // Zaman çubuğundaki ölçümün değerini bütün grafiklerde birlikte gösterir.
   slider.oninput=()=>{
     const row=rows[slider.value];
     detail.textContent=new Date(row[0]*1000).toLocaleString("tr-TR");
@@ -898,6 +1145,10 @@ function renderTrends(root,rows,series){
   };
   root.append(slider,detail);slider.oninput();
 }
+// Sunucu sayfasının disk, işlemci, bellek, ağ, servis ve yedek bilgilerini çizer. Eksik ölçümler
+// çizgiyle gösterilir.
+// Çağıran: request.
+// Kullandığı: bytes, percent, rate, renderTrends.
 function renderHost(s){
   const t=s.trends||{};
   el("timeline").replaceChildren(item("p","Bot · "+(t.service||"—")+" / Yedek · "+(t.backup||"—")+" / Son başarı · "+(t.success?new Date(t.success*1000).toLocaleString("tr-TR"):"—")),...(t.timeline||[]).slice(-10).reverse().map(([ts,title,body])=>item("p",new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+body)));
@@ -912,11 +1163,15 @@ function renderHost(s){
   const critical=s.free<6*1024**3 || s.percent>=90 || s.inode>=90;
   el("warning").className=critical?"danger":"";
   el("warning").textContent=critical?"Kritik eşik aşıldı. Boş alanı ve inode kullanımını kontrol et.":s.percent>=70?"Disk dolmaya başladı. Eski yayınları kontrol et.":"Yayın için gereken 6 GiB boş alan mevcut.";
+  // Etiket ve değerden oluşan satır kurar.
+  // Çağıran: renderHost.
   const line=(label,value)=>{
     const d=item("div","","hostLine");
     d.append(item("span",label),item("strong",value));
     return d;
   };
+  // Yüzde değeri için ilerleme çubuğu kurar.
+  // Çağıran: renderHost.
   const bar=(label,value)=>{
     const b=document.createElement("progress");
     b.max=100;b.value=value;b.setAttribute("aria-label",label);
@@ -931,6 +1186,8 @@ function renderHost(s){
   el("memory").replaceChildren(line("Kullanılan / toplam",m.MemTotal?bytes(m.MemTotal-m.MemAvailable)+" / "+bytes(m.MemTotal):"—"));
   if(m.MemTotal) el("memory").append(bar("RAM",100*(1-m.MemAvailable/m.MemTotal)));
   el("memory").append(line("Kullanılabilir",bytes(m.MemAvailable)),line("Bot RSS",bytes(m.VmRSS)),line("Swap",m.SwapTotal?bytes(m.SwapTotal-m.SwapFree)+" / "+bytes(m.SwapTotal):"—"));
+  // Milisaniyeyi yazar, ölçüm yoksa çizgi gösterir.
+  // Çağıran: renderHost.
   const ms=v=>v==null?"—":v+" ms";
   el("probes").replaceChildren(...(net?.targets||[]).map(([name,ok,time,why,cert,down])=>{
     const since=down?" · "+new Date(down*1000).toLocaleTimeString("tr-TR",{hour:"2-digit",minute:"2-digit"})+"’den beri":"";
@@ -947,9 +1204,15 @@ function renderHost(s){
   el("slow").replaceChildren(...(s.slow||[]).map(([name,n,value])=>line("/"+name+" × "+n,value+" ms medyan")));
   el("speed").replaceChildren(line("Örnek sayısı",s.n),line("Medyan",ms(s.median)),line("P95",ms(s.p95)));
 }
+// Sistem sayfası görünürken ölçümleri yeniler. Gizli sekmede veya onay beklerken gereksiz istek
+// atmaz.
+// Çağıran: request, sayfa açılışı.
+// Kullandığı: request.
 function refreshHost(){
   if(session && !document.hidden && !el("system").hidden && !el("confirm").open) request("system");
 }
+// Silinebilecek eski paketleri önce hesaplatır, silmez.
+// Kullandığı: request.
 el("scan").onclick=()=>request("preview");
 setInterval(refreshHost,15000);
 
@@ -961,12 +1224,16 @@ if(remote){
   window.addEventListener("pageshow",event=>{if(event.persisted)location.reload();});
 }
 
+// Duyurunun başlığını ve metnini gönderilecek biçimde birleştirir.
+// Çağıran: #announce.onsubmit, live.js sayfa açılışı.
 function announcement(){
   const title=el("format").value;
   return (title?"**"+title+"**\n":"")+el("body").value.trim();
 }
 // HSV alanında x doygunluğu, y ise ters parlaklığı gösterir.
 let saturation=1, brightness=1;
+// Seçilen ton, doygunluk ve parlaklıktan HEX ile RGB kodunu hesaplayıp renk seçiciyi çizer.
+// Çağıran: loadHex, moveTone, sayfa açılışı.
 function paintPicker(){
   const hue=Number(el("hue").value);
   const tone=el("tone");
@@ -985,6 +1252,9 @@ function paintPicker(){
   el("rgb").textContent="RGB  "+rgb.join(" · ");
   el("copyHex").textContent="Kopyala";
 }
+// Yazılan HEX kodunu renk seçicinin konumlarına çevirir. Eksik yazılmış kodu yok sayar.
+// Çağıran: reset, #hex.oninput, sayfa açılışı.
+// Kullandığı: paintPicker.
 function loadHex(text){
   if(!/^#?[0-9a-f]{6}$/i.test(text)) return;
   const [r,g,b]=text.replace("#","").match(/../g).map(v=>parseInt(v,16));
@@ -998,19 +1268,31 @@ function loadHex(text){
   paintPicker();
 }
 const toneArea=el("tone");
+// Değeri sıfır ile bir arasında tutar.
+// Çağıran: moveTone, sayfa açılışı.
 const clampUnit=n=>Math.min(1,Math.max(0,n));
+// İşaretçinin konumundan doygunluk ve parlaklığı hesaplar.
+// Çağıran: sayfa açılışı.
+// Kullandığı: paintPicker, clampUnit.
 function moveTone(e){
   const bounds=toneArea.getBoundingClientRect();
   saturation=clampUnit((e.clientX-bounds.left)/bounds.width);
   brightness=1-clampUnit((e.clientY-bounds.top)/bounds.height);
   paintPicker();
 }
+// Renk alanında sürüklemeyi başlatır. İşaretçi alanın dışına çıksa da izlenir.
+// Kullandığı: moveTone.
 toneArea.onpointerdown=e=>{
   if(!e.isPrimary || e.button!==0) return;
   toneArea.setPointerCapture(e.pointerId);
   moveTone(e);
 };
+// Sürükleme boyunca rengi değiştirir.
+// Kullandığı: moveTone.
 toneArea.onpointermove=e=>{if(toneArea.hasPointerCapture(e.pointerId)) moveTone(e);};
+// Rengi ok tuşlarıyla değiştirir, Shift ile daha büyük adım atar. Fare kullanmayanlar için
+// gereklidir.
+// Kullandığı: paintPicker, clampUnit.
 toneArea.onkeydown=e=>{
   const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
   if(!delta) return;
@@ -1021,7 +1303,10 @@ toneArea.onkeydown=e=>{
   paintPicker();
 };
 el("hue").oninput=paintPicker;
+// Elle yazılan renk kodunu seçiciye uygular.
+// Kullandığı: loadHex.
 el("hex").oninput=e=>loadHex(e.target.value);
+// Renk kodunu panoya kopyalar. Tarayıcı izin vermezse kodu elle kopyalamak için seçer.
 el("copyHex").onclick=async()=>{
   if(!el("hex").reportValidity()) return;
   try{
@@ -1033,16 +1318,29 @@ el("copyHex").onclick=async()=>{
   }
 };
 loadHex(el("hex").value);
+// Renk ekleme, değiştirme, silme ve temizleme işlemlerini uygun soruyla onaya sunar.
+// Çağıran: #studio.onsubmit, action.
+// Kullandığı: review.
 function paletteAction(operation,name){
   if(["edit","add"].includes(operation) && !el("hex").reportValidity()) return;
   const code=el("hex").value;
   const title={add:"Palete eklensin mi?",edit:"Tüm kullananların rengi değişsin mi?",delete:"Renk ve varsa boş rol silinsin mi?",clean:"Boş rol veya eski bağlantı kaldırılsın mı?"};
   review(title[operation],name+(["edit","add"].includes(operation)?" · "+code:""),"palette",{operation,name,code});
 }
+// Yazılan adla yeni rengi palete ekler.
+// Kullandığı: paletteAction.
 el("studio").onsubmit=e=>{e.preventDefault();paletteAction("add",el("swatchName").value.trim());};
+// Sunucu denetimindeki sorunları, log yollarını ve özel renkleri listeler.
+// Çağıran: request.
+// Kullandığı: row, paletteAction.
 function renderInspection({inspection:s,palette,fixed=[]}){
+  // Renk satırındaki işlem düğmesini kurar.
+  // Çağıran: renderInspection.
+  // Kullandığı: paletteAction.
   const action=(label,op,name)=>{
     const b=item("button",label);
+    // Düğmenin renk işlemini onaya götürür.
+    // Kullandığı: paletteAction.
     b.onclick=()=>paletteAction(op,name);
     return b;
   };
@@ -1061,6 +1359,8 @@ function renderInspection({inspection:s,palette,fixed=[]}){
 }
 
 // Eksik ölçümleri sıfır sayma. Saatlik verileri örnek sayısına göre ağırlıklandır.
+// Çevrimiçi üye ölçümlerini saat veya güne toplar ve önceki dönemle karşılaştırır.
+// Çağıran: paint, #pulseRange.onchange.
 function drawPulse(data){
   const plot=el("pulsePlot"), stats=el("pulseStats"), point=el("pulsePoint"), note=el("pulseNote");
   const member=el("pulseMetric")?.value==="total";
@@ -1071,6 +1371,8 @@ function drawPulse(data){
   }
   const span=Number(el("pulseRange").value)*3600;
   const step=span===3600?300:span===86400?3600:86400;
+  // Ölçümü Türkiye saatine göre ait olduğu zaman dilimine yerleştirir.
+  // Çağıran: drawPulse.
   const offset=10800, bucket=t=>Math.floor((t+offset)/step)*step-offset;
   const start=bucket(data.end)-span+step;
   const bins=Array.from({length:span/step},(_,i)=>({time:start+i*step,n:0,sum:0,peak:0}));
@@ -1086,18 +1388,29 @@ function drawPulse(data){
   }
   const rows=bins.filter(b=>b.n);
   if(!rows.length){point.textContent="Bu dönemde ölçüm yok.";return;}
+  // Sayıyı en fazla bir ondalıkla Türkçe yazar.
+  // Çağıran: signed, drawPulse.
   const fmt=n=>n.toLocaleString("tr-TR",{maximumFractionDigits:1});
+  // Zamanı Türkiye saatine göre kısa tarihe çevirir.
+  // Çağıran: label, drawPulse.
   const date=t=>new Date(t*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+  // Dilim gün ise tarihi, daha kısaysa saati gösterir.
+  // Çağıran: drawPulse.
+  // Kullandığı: date.
   const label=t=>step===86400?date(t).split(" ").slice(0,2).join(" "):date(t).slice(-5);
   const count=rows.reduce((n,b)=>n+b.n,0);
   const avg=rows.reduce((n,b)=>n+b.sum,0)/count;
   const top=rows.reduce((a,b)=>a.sum/a.n>=b.sum/b.n?a:b);
   const high=Math.max(...rows.map(b=>b.peak));
   const delta=rows.at(-1).last-rows[0].first;
+  // Artışların başına artı işareti koyar.
+  // Çağıran: drawPulse.
+  // Kullandığı: fmt.
   const signed=n=>(n>0?"+":"")+fmt(n);
   const [ts,online,total]=data.latest;
   const metric=item("select","");metric.id="pulseMetric";metric.setAttribute("aria-label","Grafik ölçütü");
   metric.append(new Option("Çevrimiçi","online"),new Option("Toplam üye","total"));
+  // Grafiği çevrimiçi üye ve toplam üye arasında değiştirir.
   metric.value=member?"total":"online";metric.onchange=()=>drawPulse(data);
   for(const [k,v] of [["Son ölçüm",online+" / "+total],["Ortalama",fmt(avg)],["En yoğun dilim",label(top.time)],["Üye farkı",count>1?signed(delta):"—"]]){
     const cell=item("div","","metric");cell.append(item("span",k),item("b",v));stats.append(cell);
@@ -1112,6 +1425,7 @@ function drawPulse(data){
     const fill=item("span","");
     fill.style.height=b.n?Math.max(2,100*(member?b.last:b.sum/b.n)/ceiling)+"%":"0";
     bar.append(fill);
+    // Seçilen zaman diliminin ayrıntısını yazar. Üzerine gelme ve odaklanma da aynı işi yapar.
     bar.onfocus=bar.onmouseenter=bar.onclick=()=>{point.textContent=summary;};
     plot.append(bar);
   }
@@ -1120,29 +1434,48 @@ function drawPulse(data){
   note.textContent=date(start)+" – "+date(data.end)+" · "+count+" ölçüm · Zirve "+high+" · "+comparison+" · Son ölçüm "+date(ts)+" · Botlar dahil. Boş aralıklar ortalamaya katılmaz.";
 }
 
+// Logları tarayıcının yazdırma penceresinden PDF yapmaya gönderir.
 el("logPdf").onclick=()=>window.print();
+// Tarayıcıda üretilen veriyi dosya olarak indirir ve geçici adresini bir saniye sonra bırakır.
+// Çağıran: request, #logCsv.onclick, #noteExport.onclick, stats.js statExport.
 function downloadFile(name,data,type){
  const url=URL.createObjectURL(new Blob([data],{type}));
  const a=document.createElement("a");a.href=url;a.download=name;a.click();
  setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// Sunucu tercihlerinin alanlarını verilen ayarla doldurur.
+// Çağıran: fill, #opsRestore.onclick.
 function fillPreferences(s){
  el("casinoCap").value=s.casino_cap;el("logDays").value=s.log_days;
  el("opsTone").value=s.tone;el("securityDm").value=s.security_dm;
 }
+// İşlemler sayfasının bütün tablolarını, grafiklerini, destek yanıtlarını ve log yönlendirmesini
+// son veriyle kurar.
+// Çağıran: request.
+// Kullandığı: canFill, settle, link, review, bytes, fillPreferences ve 1 yer daha.
 function paintOps(s){
+ // Sayıyı Türkçe binlik ayracıyla yazar.
+ // Çağıran: paintOps.
  const fmt=n=>number.format(n);
+ // Zaman damgasını Türkiye saatine çevirir.
+ // Çağıran: paintOps, filter.
  const clock=ts=>new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
  const metrics=[["Cüzdan",fmt(s.wallet[0])],["Dolaşım",fmt(s.wallet[1])+" BC"],["Banka",fmt(s.wallet[2])+" BC"],["Açık talep",s.tickets.length]];
  el("opsMetrics").replaceChildren(...metrics.map(([k,v])=>{const m=item("div","","metric");m.append(item("small",k),item("strong",v));return m;}));
+ // Verilen satırları tabloya çizer, veri yoksa bunu yazar.
+ // Çağıran: paintOps, filter.
  const grid=(id,rows)=>el(id).replaceChildren(...(rows.length?rows.map(cells=>{const r=item("div","","opsRow");r.append(...cells.map(v=>v instanceof Node?v:item("span",v)));return r;}):[item("p","Bu dönemde kayıt yok.")]));
  grid("changes",[...s.roleChanges.map(([change,detail])=>{
   const [key,kind]=change, [cid,rid]=key.split("/");
   const title=kind==="roles"?"Rol "+key:"#"+(s.names[cid]||cid)+" · Rol "+rid;
   const b=item("button","Geri yükle");
+  // Rol veya kanal iznini yedekteki hâline döndürmeden önce onay ister.
+  // Kullandığı: review.
   b.onclick=()=>review(title,detail+" · İzin değişiklikleri kategoriye bağlı kanalları da etkileyebilir.","restoreRole",{change});
   return [title,detail,b];
  }),...s.changed.map(change=>{
+  // Kanalın eski adını onayla geri yükler.
+  // Kullandığı: review.
   const b=item("button","Eski ada dön");b.onclick=()=>review("Kanal adını geri yükle",change[1]+" → "+change[2],"restoreName",{change});
   return [change[1],change[2],b];
  })]);
@@ -1155,11 +1488,17 @@ function paintOps(s){
    const b=item("button","Yanıtla");
    const age=s.pendingReplies?.[cid];
    if(age!=null)b.textContent="Yanıtla · "+age+" dk bekliyor";
+   // Destek talebine yanıt yazılacak pencereyi hazırlayıp açar.
+   // Kullandığı: review.
    b.onclick=()=>{
      el("replyHeading").textContent=user+" · "+cat;
      el("replyBody").value=el("replyPreset").value="";
+     // Seçilen hazır yanıtı düzenlenebilir metin alanına koyar.
      el("replyPreset").onchange=()=>{el("replyBody").value=el("replyPreset").value;};
+     // Yanıt penceresini göndermeden kapatır.
      el("replyCancel").onclick=()=>el("replyDialog").close();
+     // Boş olmayan yanıtı onaydan sonra talep kanalına yollar.
+     // Kullandığı: review.
      el("replySend").onclick=()=>{
        const body=el("replyBody").value.trim();
        if(!body)return el("replyBody").focus();
@@ -1171,25 +1510,38 @@ function paintOps(s){
    return [dress(link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid)),user,staff,clock(end),b];
  }));
  el("guestAuto").textContent="Yeni üyelere Kayıtsız · "+(s.guest?"Açık · Kapat":"Kapalı · Aç");
+ // Yeni üyelere otomatik Kayıtsız rolü verilmesini açar veya kapatır.
+ // Kullandığı: review.
  el("guestAuto").onclick=()=>review("Kayıt ayarı",s.guest?"Otomatik Kayıtsız rolünü kapat":"Yeni üyelere Kayıtsız rolünü ver","guestAuto",{active:!s.guest});
+ // Log türünü yeni hedef kanala bağlamak için onay ister. Bilinmeyen tür veya kanalı yok sayar.
+ // Çağıran: #logRouteForm.onsubmit, paintOps.
+ // Kullandığı: review.
  const routeTo=(route,channel)=>{
    const kind=s.routes.find(r=>r[0]===route), target=s.targets.find(t=>t[0]===channel);
    if(kind&&target) review("Log hedefini değiştir",kind[1]+" → #"+target[1]+" · "+channel,"routeLog",{route,channel});
  };
  el("routeType").replaceChildren(...s.routes.map(([k,v])=>new Option(v,k)));
  el("routeTarget").replaceChildren(...s.targets.map(([id,name])=>new Option("#"+name+" · "+id,id)));
+ // Log yolunu seçim kutularıyla değiştirir.
+ // Kullandığı: routeTo.
  el("logRouteForm").onsubmit=e=>{e.preventDefault();routeTo(el("routeType").value,el("routeTarget").value);};
  el("routeCards").replaceChildren(...s.routes.map(([k,v,c])=>{
    const b=item("div",v+" · "+(s.names[c]||"Kapalı veya eksik"));
+   // Sürüklenen kartın log türünü taşıma verisine yazar.
    b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData("text/plain",k);return b;
  }));
  el("routeDrops").replaceChildren(...s.targets.map(([id,name])=>{
+   // Kanalın bırakma hedefi olmasına izin verir.
    const b=item("div","#"+name);b.ondragover=e=>e.preventDefault();
+   // Bırakılan log türünü bu kanala bağlar.
+   // Kullandığı: routeTo.
    b.ondrop=e=>{e.preventDefault();routeTo(e.dataTransfer.getData("text/plain"),id);};return b;
  }));
  if(!s.targets.length)el("routeDrops").textContent="Uygun özel kanal bulunamadı. /log ile kurulumu kontrol et.";
  grid("opsHistory",s.history.map(([a,k,v,t])=>[clock(t),a,k,v]));
  const d=s.report;
+ // Seçilen ölçü ve gün sayısıyla etkinlik çubuklarını çizer.
+ // Çağıran: paintOps.
  const drawPulse=()=>{
    const col=Number(el("pulseKind").value), rows=d.daily.slice(-Number(el("activityDays").value));
    const peak=Math.max(1,...rows.map(r=>r[col]||0));
@@ -1203,29 +1555,50 @@ function paintOps(s){
  el("pulseInfo").textContent="30 gün · Ortalama çözüm "+(d.avg===null?"—":Math.round(d.avg/60)+" dk")+" · Yoğun saatler (TSİ) "+d.hours.map(([h])=>h+":00").join(", ")+" · Sayaçlar v8 ile başlar.";
  grid("pulseRank",[...d.channels.map(([c,n])=>["#"+(s.names[c]||c),n+" mesaj"]),...d.voice.map(([c,n])=>["🔊 "+(s.names[c]||c),Math.round(n/60)+" kişi-dk"]),...d.staff.map(([a,n])=>[a,n+" moderasyon işlemi"])]);
 
+ // Ceza kayıtlarını yazılan metne göre süzer.
+ // Çağıran: paintOps.
+ // Kullandığı: clock, grid.
  const filter=()=>grid("caseRows",s.cases.filter(r=>r.join(" ").toLocaleLowerCase("tr").includes(el("caseFilter").value.toLocaleLowerCase("tr"))).map(([id,act,user,staff,status,ts])=>["#"+id+" · "+act,user,staff,status,clock(ts)]));
  el("caseFilter").oninput=filter;filter();
  if(canFill("opsForm")){
+  // Tercih formunu sunucudaki son değerlere döndürür.
+  // Çağıran: paintOps.
+  // Kullandığı: settle, fillPreferences.
   const fill=()=>{fillPreferences(s.options);settle("opsForm",fill);};
   fill();
  }
  el("opsRestore").disabled=!s.previous;
+ // Bir önceki tercihleri forma getirir. Kaydetmek için ayrıca onay gerekir.
+ // Kullandığı: fillPreferences.
  el("opsRestore").onclick=()=>{if(s.previous)fillPreferences(s.previous);};
 }
+// Kanal ve rol düzeninin yeni geri dönüş noktasını kaydeder.
+// Kullandığı: review.
 el("snapshotNames").onclick=()=>review("Kanal ve rol adlarıyla kanal izinlerini kaydet","Önceki geri dönüş noktasının yerini alacak.","snapshot",{});
+// Üyeye rol verme veya kaldırma işlemini onaya sunar.
+// Kullandığı: review.
 el("memberRole").onsubmit=e=>{
  e.preventDefault();
  const member=el("roleMember").value,role=el("roleValue").value,mode=el("roleMode").value;
  review(mode==="add"?"Rol ver":"Rolü kaldır","Üye "+member+" · Rol "+role,"memberRole",{member,role,mode});
 };
+// İşlemler sayfasının verisini yeniler.
+// Kullandığı: request.
 el("opsRefresh").onclick=()=>request("ops");
+// Sunucunun kanal ve rol yapısını dosya olarak ister.
+// Kullandığı: request.
 el("structure").onclick=()=>request("structure");
+// Sunucu tercihlerini özetleyip onaydan sonra kaydeder.
+// Kullandığı: review.
 el("opsForm").onsubmit=e=>{
  e.preventDefault();
  const options={casino_cap:Number(el("casinoCap").value),log_days:Number(el("logDays").value),tone:el("opsTone").value,security_dm:Number(el("securityDm").value)};
  review("Sunucu tercihlerini kaydet",options.casino_cap+" BC · "+options.log_days+" gün · "+options.tone+" · Kurucuya DM "+(options.security_dm?"açık":"kapalı")+". Süreyi kısaltmak eski metinleri siler.","opsSave",{options});
 };
 
+// AutoMod engellemelerinin sayılarını, son olaylarını ve tekrar cezasını çizer.
+// Çağıran: renderAuto.
+// Kullandığı: review.
 function autoReport(info){
   const stats=item("div","","autoStats");
   ["Son 24 saat","Son 7 gün","Farklı üye · 7 gün"].forEach((name,i)=>{
@@ -1237,6 +1610,8 @@ function autoReport(info){
   select.setAttribute("aria-label","Tekrarında uygulanacak susturma");
   for(const n of [0,1,5,10,30,60])select.add(new Option(n?n+" dk sustur":"Yalnızca uyar",String(n),false,n===info.minutes));
   const apply=item("button","Kaydet");
+  // Tekrarlanan ihlalde uygulanacak susturma süresini kaydeder.
+  // Kullandığı: review.
   apply.onclick=()=>review("Tekrar kuralı değişsin mi?",select.selectedOptions[0].text+" · Tüm etkin filtreler için geçerli.","autoPolicy",{minutes:Number(select.value)});
   const actions=item("div","","autoHead");
   actions.append(item("span","İlk ihlalde DM uyarısı · 24 saat içinde tekrarında"),select,apply);
@@ -1253,14 +1628,21 @@ function autoReport(info){
   }
 }
 
+// AutoMod kuralından muaf rol ve kanalların seçim listesini kurar.
+// Çağıran: renderAuto.
 function autoExceptions(box,rule,info){
   const panel=item("details","");
   const summary=item("summary","Rol ve kanal istisnaları");
   panel.append(summary);
   const fields={};
+  // İşaretli rol ve kanalları kaydedilecek listeye çevirir.
+  // Çağıran: count, autoExceptions.
   function values(){
     return Object.fromEntries(Object.entries(fields).map(([key,nodes])=>[key,nodes.filter(n=>n.checked).map(n=>n.value)]));
   }
+  // Kaç rol ve kanalın muaf olduğunu başlıkta gösterir.
+  // Çağıran: autoExceptions.
+  // Kullandığı: values.
   function count(){
     const data=values();
     summary.textContent="Muaf tutulanlar · "+data.roles.length+" rol, "+data.channels.length+" kanal";
@@ -1285,6 +1667,9 @@ function autoExceptions(box,rule,info){
   return values;
 }
 
+// Dört AutoMod kuralını durumları ve ayarlarıyla kartlara çizer.
+// Çağıran: request.
+// Kullandığı: review, autoReport, autoExceptions.
 function renderAuto(cards,info){
   if(info)autoReport(info);
   const help={
@@ -1312,6 +1697,9 @@ function renderAuto(cards,info){
       box.append(field);
     }
     const selection=info?autoExceptions(box,rule,info):null;
+    // Kuralın alanlarını denetler, sonucu özetler ve onaydan sonra Discord'a kaydeder.
+    // Çağıran: renderAuto.
+    // Kullandığı: review.
     function save(enabled){
       const data={key:rule.key,id:rule.id,enabled};
       if(selection && enabled)Object.assign(data,selection());
@@ -1327,11 +1715,15 @@ function renderAuto(cards,info){
       review(rule.title+(enabled?" etkin olarak kaydedilsin mi?":" kapatılsın mı?"),detail,"autoSave",data);
     }
     const btn=item("button",rule.enabled?"Kapat":rule.id?"Etkinleştir":"Kur ve etkinleştir");
+    // Kuralı açar veya kapatır.
+    // Kullandığı: save.
     btn.onclick=()=>save(!rule.enabled);
     const foot=item("div","","autoHead");
     foot.append(btn);
     if(rule.enabled){
       const change=item("button","Kaydet");
+      // Etkin kuralın değiştirilen ayarlarını kaydeder.
+      // Kullandığı: save.
       change.onclick=()=>save(true);
       foot.append(change);
     }
@@ -1340,9 +1732,14 @@ function renderAuto(cards,info){
   }));
 }
 
+// Notun hatırlatma zamanını tarih alanının beklediği Türkiye saatine çevirir.
+// Çağıran: editNote, drawNotes, markdown.
 function noteTime(n){
   return n.due?new Date((n.due+10800)*1000).toISOString().slice(0,16):"";
 }
+// Notu düzenleme alanına yükler, not verilmezse boş taslak açar.
+// Çağıran: reset, request, showVersions, drawNotes ve 1 yer daha.
+// Kullandığı: noteTime.
 function editNote(n){
   el("noteVersions").replaceChildren();
   editing=n;
@@ -1351,6 +1748,9 @@ function editNote(n){
   el("noteCycle").value=n?.cycle||"tek";
   el("noteSave").textContent=n?"Değişikliği kaydet":"Not ekle";
 }
+// Seçilen notun eski sürümlerini listeler.
+// Çağıran: request.
+// Kullandığı: editNote.
 function showVersions(data){
   const n=noteList.find(x=>x.id===data.noteId);
   if(!n)return;
@@ -1358,11 +1758,16 @@ function showVersions(data){
   box.replaceChildren(item("strong","Not #"+n.id+" · "+(data.noteHistory.length?"Önceki metinler":"Önceki sürüm yok")));
   for(const v of data.noteHistory){
     const b=item("button","Sürüm "+v.revision+" · Taslağa al");
+    // Eski metni taslağa alır. Kaydedilene kadar güncel not değişmez.
+    // Kullandığı: editNote.
     b.onclick=()=>{editNote({...n,body:v.body});el("noteBody").focus();};
     box.append(item("p",v.body),b);
   }
   box.scrollIntoView({block:"nearest"});
 }
+// Notları metin, gün ve duruma göre süzüp kartlara çizer.
+// Çağıran: request, sayfa açılışı.
+// Kullandığı: request, noteTime, editNote.
 function drawNotes(){
   const search=el("noteFind").value.toLocaleLowerCase("tr");
   const day=el("noteDay").value;
@@ -1372,11 +1777,18 @@ function drawNotes(){
   el("noteRows").replaceChildren(...list.map(n=>{
     const card=item("div","","autoBox");
     const edit=item("button","Düzenle");
+    // Notu düzenleme alanında açar.
+    // Kullandığı: editNote.
     edit.onclick=()=>{editNote(n);el("noteBody").focus();};
     const done=item("button",n.done?"Yeniden aç":"Tamamla");
+    // Notu tamamlar veya yeniden açar. Sürüm numarası başka yerde yapılan değişikliğin ezilmesini
+    // önler.
+    // Kullandığı: request.
     done.onclick=()=>request("noteDone",{id:n.id,revision:n.revision});
     const actions=item("div","","autoHead");
     const versions=item("button","Geçmiş");
+    // Notun önceki sürümlerini ister.
+    // Kullandığı: request.
     versions.onclick=()=>request("noteHistory",{id:n.id,revision:n.revision});
     actions.append(edit,versions,done);
     card.append(item("small","#"+n.id+" · "+(n.done?"Tamamlandı":noteTime(n).replace("T"," ")||"Tarihsiz")+" · "+n.cycle),item("p",n.body),actions);
@@ -1384,17 +1796,30 @@ function drawNotes(){
   }));
 }
 el("noteStage").onchange=el("noteDay").oninput=el("noteFind").oninput=drawNotes;
+// Boş not taslağı açar.
+// Kullandığı: editNote.
 el("noteNew").onclick=()=>editNote(null);
+// Yeni notu ekler ya da düzenlenen notu sürüm numarasıyla kaydeder.
+// Kullandığı: request.
 el("noteSave").onclick=()=>request("noteSave",{
   ...(editing?{id:editing.id,revision:editing.revision}:{}),
   body:el("noteBody").value,due:el("noteDue").value,cycle:el("noteCycle").value
 });
+// Bütün notları tek Markdown metninde birleştirir.
+// Çağıran: #noteExport.onclick, syncNotes.
+// Kullandığı: noteTime.
 function markdown(){
   return noteList.map(n=>"## "+(n.done?"☑":"☐")+" Not "+n.id+" "+noteTime(n).replace("T"," ")+"\n\n"+n.body).join("\n\n---\n\n");
 }
+// Notları Markdown dosyası olarak indirir.
+// Kullandığı: downloadFile, markdown.
 el("noteExport").onclick=()=>downloadFile("Basri Notes.md",markdown(),"text/markdown");
 el("noteSync").hidden=!window.showDirectoryPicker;
 let lastExport="";
+// Seçilen dosyayı güncel notlarla yeniler. Dosya dışarıdan değiştiyse üzerine yazmaz ve aktarımı
+// durdurur.
+// Çağıran: request, #noteSync.onclick.
+// Kullandığı: markdown.
 async function syncNotes(){
   try{
     const file=await folder.getFile();
@@ -1410,6 +1835,9 @@ async function syncNotes(){
     el("noteInfo").textContent="Aktarım durdu. Dosya değişmiş olabilir. Yeni bir kopya oluştur.";
   }
 }
+// Notların yazılacağı klasörü seçtirir ve yeni dosya açar. Seçim sırasında oturum değiştiyse işlemi
+// bırakır.
+// Kullandığı: syncNotes.
 el("noteSync").onclick=async()=>{
   if(!session||busy||!noteList.length)return;
   const active=session;
@@ -1423,6 +1851,9 @@ el("noteSync").onclick=async()=>{
   }catch{el("noteInfo").textContent="Klasör seçilmedi veya yazma izni yok.";}
 };
 
+// Otomasyon sayfasının sayılarını, denetimlerini, kurallarını ve kural formunu çizer.
+// Çağıran: request.
+// Kullandığı: request, review.
 function drawFlows(data){
   const event=el("flowEvent"),mode=el("flowMode"),limit=el("flowLimit"),wait=el("flowWait"),sample=el("flowSample");
   const selected=event.value;
@@ -1434,6 +1865,8 @@ function drawFlows(data){
     box.append(item("span",title),item("strong",number.format(value)));
     return box;
   }));
+  // Başlık ve değer satırlarını yazar, veri yoksa verilen açıklamayı gösterir.
+  // Çağıran: drawFlows.
   const showLines=(id,rows,empty)=>{
     el(id).replaceChildren(...(rows.length?rows.map(([a,b])=>{
       const line=item("div","","flowLine");
@@ -1450,10 +1883,14 @@ function drawFlows(data){
   showLines("flowRuns",data.runs.map(([ts,title,uid,result])=>[new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+uid,result]),"Henüz tetiklenen kural yok.");
   el("flowActive").replaceChildren(...Object.entries(data.rules).map(([key,r])=>{
     const b=item("button",data.events[key][0]+" · "+r.limit+" "+data.events[key][4]+" → "+data.actions[r.mode]);
+    // Etkin kuralı düzenleme formunda açar.
+    // Kullandığı: load.
     b.onclick=()=>{event.value=key;load();event.focus();};
     return b;
   }));
   if(!Object.keys(data.rules).length)el("flowActive").textContent="İlk kuralı yukarıdan oluşturabilirsin.";
+  // Seçilen olayın kayıtlı kuralını veya varsayılan sınırlarını forma yükler.
+  // Çağıran: drawFlows.
   function load(){
     const key=event.value,r=data.rules[key];
     const [,low,high,initial,unit]=data.events[key];
@@ -1469,6 +1906,9 @@ function drawFlows(data){
     el("flowResult").textContent="";
     el("flowOff").hidden=!r;
   }
+  // Formu denetleyip kuralı dener, kaydeder veya kapatır. Deneme gerçek işlem uygulamaz.
+  // Çağıran: #flowTest.onclick, #flowSave.onclick, #flowOff.onclick.
+  // Kullandığı: request, review.
   function submit(test,active){
     const key=event.value;
     if(active&&(!limit.reportValidity()||!wait.reportValidity()||(test&&!sample.reportValidity())))return;
@@ -1477,13 +1917,24 @@ function drawFlows(data){
     review(active?"Kuralı kaydet":"Kuralı kapat",data.events[key][0]+" · "+payload.limit+" "+data.events[key][4]+" · "+data.actions[payload.mode]+" · "+payload.wait+" dk bekleme","flowSave",payload);
   }
   event.onchange=load;
+  // Kuralı örnek değerle dener.
+  // Kullandığı: submit.
   el("flowTest").onclick=()=>submit(true,true);
+  // Kuralı onaydan sonra etkin olarak kaydeder.
+  // Kullandığı: submit.
   el("flowSave").onclick=()=>submit(false,true);
+  // Kuralı onaydan sonra kapatır.
+  // Kullandığı: submit.
   el("flowOff").onclick=()=>submit(false,false);
+  // Alan değişince eski deneme sonucunu siler.
   for(const field of [mode,limit,sample,wait])field.oninput=()=>{el("flowResult").textContent="";};
   load();
 }
 
+// Yan menüdeki sayfaları arama metnine göre süzer ve eşleşen bölümleri açar. Arama bitince seçili
+// bölüme döner.
+// Çağıran: drawModules, sayfa açılışı.
+// Kullandığı: lower.
 function filterPages(){
   const query=lower(el("pageSearch").value.trim());
   // Menü normalde tek bölüm açar. Aramada eşleşen bütün bölümler açılabilmeli.
@@ -1501,6 +1952,7 @@ function filterPages(){
   }
 }
 el("pageSearch").oninput=filterPages;
+// Enter ile ilk sonucu açar, Escape ile aramayı temizler.
 el("pageSearch").onkeydown=e=>{
   if(e.key==="Enter"||e.key==="Escape"){
     const selected=document.querySelector("#tabs button:not([hidden]):not(.filtered)");
@@ -1514,6 +1966,9 @@ window.addEventListener("keydown",e=>{
   }
 });
 
+// Metin komutlarının ön eklerini, kanallarını ve kısayollarını forma yerleştirir.
+// Çağıran: request.
+// Kullandığı: settle, request.
 function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
   el("shortForm").hidden=false;
   const stats=[["Etkin metin komutu",c.enabled?names.length-c.disabled.length:0],["Slash · Bu oturum",counts.slash||0],["Metin · Bu oturum",counts.text||0]];
@@ -1532,8 +1987,12 @@ function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
   el("shortWait").value=c.wait;
   el("shortTtl").value=c.ttl;
   el("shortIntent").textContent=intent?"Mesaj erişimi açık. Kişisel sonuçlar yalnızca komutu yazan kişiye açılır. Sayaçlar bot yeniden başlayınca sıfırlanır.":"Botun mesaj içeriği erişimi kapalı. Slash komutlarını kullanabilirsin.";
+  // Seçilen ön eklerle örnek komut yazar.
+  // Çağıran: drawShortcuts.
   const examples=()=>{el("shortExample").textContent=[prefix.value,alt.value].filter(Boolean).map(p=>p+"yardım casino").join("   ·   ");};
   prefix.onchange=alt.onchange=examples;examples();
+  // Etiketli onay kutusu kurar.
+  // Çağıran: drawShortcuts.
   function check(name,checked){
     const label=item("label",""),box=item("input","");
     box.type="checkbox";box.checked=checked;
@@ -1552,6 +2011,8 @@ function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
     return line;
   }));
   settle("shortForm",()=>request("shortcuts"));
+  // Açık komutları, kısayolları ve genel ayarları tek pakette kaydeder.
+  // Kullandığı: request.
   el("shortForm").onsubmit=e=>{
     e.preventDefault();
     const aliases={},disabled=[];
@@ -1566,6 +2027,9 @@ function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
 
 // Bot durumu. Ekranlar kaydedilene kadar bu taslakta tutulur.
 let pres=null,screens=[],pinnedScreen=null,shown=null,lastField=null;
+// Bot durumu taslağını ve önizlemesini temizler. Oturum kapanınca eski bilgi kalmaması için
+// kullanılır.
+// Çağıran: reset.
 function clearPresence(){
   pres=pinnedScreen=shown=lastField=null;screens=[];
   el("presBody").hidden=true;el("presLoading").hidden=false;
@@ -1573,13 +2037,21 @@ function clearPresence(){
   el("bioText").value="";
   el("presAvatar").getContext("2d").clearRect(0,0,128,128);
 }
+// İki durum ekranının aynı olup olmadığını alanlarına bakarak bulur.
+// Çağıran: addScreen.
 const sameScreen=(a,b)=>["kind","text","detail","url"].every(k=>a[k]===b[k]);
+// Bot durumu sayfasındaki küçük düğmeleri erişilebilir adlarıyla kurar.
+// Çağıran: drawPresence, drawScreens.
 function presButton(text,title,action){
   const b=item("button",text);b.type="button";
   if(title){b.title=title;b.setAttribute("aria-label",title);}
   b.onclick=action;
   return b;
 }
+// Botun adını, resmini, hazır ekranlarını ve kayıtlı durumunu sayfaya yükler. Düzenlenen formu
+// ezmez.
+// Çağıran: request.
+// Kullandığı: canFill, settle, presButton, drawScreens, addScreen, insertToken ve 2 yer daha.
 function drawPresence(data){
   pres=data;
   el("presLoading").hidden=true;el("presBody").hidden=false;
@@ -1588,6 +2060,10 @@ function drawPresence(data){
   el("presTokens").replaceChildren(...Object.entries(data.values).map(([key,value])=>presButton("{"+key+"}","Şu anki değer: "+value,()=>insertToken("{"+key+"}"))));
   el("presPresets").replaceChildren(...data.presets.map(p=>presButton(data.kinds[p.kind][0]+" "+p.text,"",()=>addScreen({...p}))));
   if(canFill("presenceForm")){
+    // Durum formunu kayıtlı ekranlara döndürür. Kopya kullandığı için taslak, gelen veriyi
+    // değiştirmez.
+    // Çağıran: drawPresence.
+    // Kullandığı: settle, drawScreens, previewPresence.
     const fill=()=>{
       const c=data.config;
       screens=c.items.map(x=>({...x}));
@@ -1606,6 +2082,9 @@ function drawPresence(data){
     fill();
   }
   if(canFill("bioForm")){
+    // Profil açıklamasını forma getirir. Discord'dan okunamadıysa alanı kilitler.
+    // Çağıran: drawPresence.
+    // Kullandığı: settle, previewPresence.
     const fill=()=>{
       el("bioText").value=data.bio||"";
       el("bioText").disabled=data.bio===null;
@@ -1616,6 +2095,9 @@ function drawPresence(data){
     fill();
   }
 }
+// Durum ekranlarını sırası, türü ve metin alanlarıyla yeniden çizer.
+// Çağıran: fill, addScreen, sayfa açılışı.
+// Kullandığı: presButton, previewPresence.
 function drawScreens(){
   const rotate=el("presMode").value==="1";
   if(!screens.includes(pinnedScreen))pinnedScreen=screens[0]||null;
@@ -1626,6 +2108,8 @@ function drawScreens(){
     const card=item("div","","screenRow"),head=item("div","","screenHead"),nth=n+1+". ekran";
     const pick=item("label","","screenPick"),radio=item("input","");
     radio.type="radio";radio.name="presPick";radio.checked=s===pinnedScreen;
+    // Dönüşüm kapalıyken gösterilecek ekranı seçer.
+    // Kullandığı: previewPresence.
     radio.onchange=()=>{pinnedScreen=shown=s;previewPresence();};
     radio.setAttribute("aria-label",nth+" gösterilsin");
     pick.append(radio,item("span","Göster"));pick.hidden=rotate;
@@ -1633,6 +2117,8 @@ function drawScreens(){
     kind.setAttribute("aria-label",nth+" türü");
     kind.append(...Object.entries(pres.kinds).map(([key,[icon,name]])=>new Option(icon+" "+name,key)));
     kind.value=s.kind;
+    // Ekranı yukarı veya aşağı taşır ve klavye odağını yeni yerine götürür.
+    // Çağıran: drawScreens.
     const move=step=>{
       screens.splice(n,1);screens.splice(n+step,0,s);
       drawScreens();
@@ -1643,21 +2129,32 @@ function drawScreens(){
     up.className="up";down.className="down";
     up.disabled=!n;down.disabled=n===screens.length-1;
     head.append(rotate?item("span",String(n+1),"place"):pick,kind,up,down,presButton("🗑",nth+" sil",()=>{screens.splice(n,1);drawScreens();el("presAdd").focus();}));
+    // Ekranın bir metin alanını kurup taslağa bağlar.
+    // Çağıran: drawScreens.
+    // Kullandığı: previewPresence.
     const field=(key,label,max,required)=>{
       const f=item("input","");
       f.value=s[key];f.placeholder=label;f.maxLength=max;f.required=required;
       f.setAttribute("aria-label",nth+" · "+label);
+      // Yazılan değeri taslağa alır ve önizler.
+      // Kullandığı: previewPresence.
       f.oninput=()=>{s[key]=f.value;shown=s;previewPresence();};
+      // Yer tutucunun ekleneceği son alanı hatırlar. Bağlantı alanına yer tutucu eklenmez.
+      // Kullandığı: previewPresence.
       f.onfocus=()=>{lastField=key==="url"?null:f;shown=s;previewPresence();};
       return f;
     };
     const text=field("text","Metin",128,true),detail=field("detail","Alt satır · isteğe bağlı",128,false),url=field("url","https://twitch.tv/kanal",200,false);
     url.type="url";
     // Türe uymayan alanlar gizlenir, yanlış seçimden dönünce yazılan kaybolmaz.
+    // Yalnızca seçilen etkinlik türünün kullandığı alanları gösterir.
+    // Çağıran: drawScreens.
     const fit=()=>{
       detail.hidden=s.kind==="custom";
       url.hidden=url.disabled=s.kind!=="streaming";url.required=!url.hidden;
     };
+    // Etkinlik türünü değiştirir ve alanları yeniden düzenler.
+    // Kullandığı: previewPresence, fit.
     kind.onchange=()=>{s.kind=kind.value;shown=s;fit();previewPresence();};
     fit();
     card.append(head,text,detail,url);
@@ -1669,6 +2166,9 @@ function drawScreens(){
   for(const b of [el("presAdd"),...el("presPresets").children])b.disabled=full;
   previewPresence();
 }
+// Yeni durum ekranı ekler. Aynı hazır ekran varsa ikinci kez eklemek yerine onu açar.
+// Çağıran: drawPresence, #presAdd.onclick.
+// Kullandığı: sameScreen, drawScreens.
 function addScreen(screen){
   // Aynı hazır ekran zaten varsa onu seç.
   const found=screen.text&&screens.find(x=>sameScreen(x,screen));
@@ -1677,6 +2177,8 @@ function addScreen(screen){
   drawScreens();
   el("presScreens").children[screens.indexOf(shown)].querySelector("input:not([type=radio])").focus();
 }
+// Yer tutucuyu son kullanılan metin alanına ekler ve uzunluk sınırını korur.
+// Çağıran: drawPresence.
 function insertToken(token){
   const f=lastField;
   if(!f){el("message").textContent="Önce bir ekran metnine dokun.";clearTimeout(successTimer);successTimer=setTimeout(()=>{el("message").textContent="";},3500);return;}
@@ -1684,8 +2186,12 @@ function insertToken(token){
   f.setRangeText(token,f.selectionStart,f.selectionEnd,"end");
   f.oninput();f.focus();
 }
+// Botun Discord'da nasıl görüneceğini kaydetmeden gösterir. Görünmez durumda etkinliği gizler.
+// Çağıran: fill, drawScreens, field, turn ve 1 yer daha.
 function previewPresence(){
   if(!pres)return;
+  // Metindeki yer tutucuları botun güncel değerleriyle doldurur.
+  // Çağıran: previewPresence.
   const fill=text=>text.replace(/\{([^{}]+)\}/g,(all,key)=>Object.hasOwn(pres.values,key)?pres.values[key]:all);
   const state=el("presStates").querySelector("input:checked")?.value||"online",s=shown;
   el("presDot").dataset.state=state;
@@ -1704,6 +2210,8 @@ function previewPresence(){
   el("presBio").textContent=el("bioText").value;
   el("bioCount").textContent=el("bioText").value.length+" / 400";
 }
+// Botun resmini önizlemeye çizer. Resim yoksa veya açılamıyorsa adının ilk harfini kullanır.
+// Çağıran: drawPresence.
 async function drawAvatar(data){
   const c=el("presAvatar").getContext("2d");
   if(!data){
@@ -1718,26 +2226,51 @@ async function drawAvatar(data){
     img.close();
   }catch{drawAvatar(null);}
 }
+// Önizlenen ekranı değiştirir ve listenin sonunda başa döner.
+// Çağıran: #presPrev.onclick, #presNext.onclick.
+// Kullandığı: previewPresence.
 const turn=step=>{shown=screens[(screens.indexOf(shown)+step+screens.length)%screens.length];previewPresence();};
+// Önceki durum ekranını gösterir.
+// Kullandığı: turn.
 el("presPrev").onclick=()=>turn(-1);
+// Sonraki durum ekranını gösterir.
+// Kullandığı: turn.
 el("presNext").onclick=()=>turn(1);
 el("presMode").onchange=drawScreens;
+// Boş bir durum ekranı ekler.
+// Kullandığı: addScreen.
 el("presAdd").onclick=()=>addScreen({kind:"playing",text:"",detail:"",url:""});
 el("bioText").oninput=previewPresence;
+// Ekranları, dönüş süresini ve çevrimiçi durumunu kaydeder.
+// Kullandığı: request.
 el("presenceForm").onsubmit=e=>{
   e.preventDefault();
   request("presenceSave",{config:{items:screens,status:el("presStates").querySelector("input:checked").value,rotate:el("presMode").value==="1",every:Number(el("presEvery").value),pick:Math.max(0,screens.indexOf(pinnedScreen))}});
 };
+// Botun profil açıklamasını kaydeder.
+// Kullandığı: request.
 el("bioForm").onsubmit=e=>{e.preventDefault();request("bioSave",{bio:el("bioText").value});};
 // Sunucu sistemleri. Her form tek ayarı gönderir, sunucu yanıtı bütün sayfayı yeniler.
+// Sistem ayarını eski hatayı temizleyip sunucuya gönderir.
+// Çağıran: #sysTranscript.onclick, sayfa açılışı, #sysRaidOff.onclick, #sysStarOff.onclick.
+// Kullandığı: request.
 const sysSave=(op,data={})=>{el("sysError").textContent="";request("systemsSave",{op,...data});};
+// Önemli sistem değişikliğini önce onaya sunar.
+// Çağıran: #sysStrip.onclick, drawSystems, drawCup, sayfa açılışı.
+// Kullandığı: review.
 const sysReview=(title,detail,op,data)=>{el("sysError").textContent="";review(title,detail,"systemsSave",{op,...data});};
+// Sayı alanını okur. Boş alanı sıfırdan ayırmak için null döndürür.
+// Çağıran: sayfa açılışı.
 const sysNumber=(form,key)=>form.elements[key].value===""?null:Number(form.elements[key].value);
+// Seçim listesini yeniler ve hâlâ varsa eski seçimi korur.
+// Çağıran: drawSystems, drawCup.
 function sysOptions(select,rows,first){
   const keep=select.value;
   select.replaceChildren(...(first?[new Option(first,"")]:[]),...rows.map(([id,name])=>new Option(name,id)));
   if([...select.options].some(o=>o.value===keep))select.value=keep;
 }
+// Ürün, takip ve uyarı kademesi gibi listeleri işlem düğmeleriyle çizer.
+// Çağıran: drawSystems.
 function sysRows(id,rows,empty){
   el(id).replaceChildren(...(rows.length?rows.map(([text,detail,label,act])=>{
     const line=item("div","","flowLine"),names=item("span",text),button=item("button",label);
@@ -1747,12 +2280,20 @@ function sysRows(id,rows,empty){
     return line;
   }):[item("p",empty)]));
 }
+// Sunucu sistemleri sayfasındaki bütün kartları son ayarlarla yeniler. Ekleme başarılıysa ilgili
+// formu boşaltır.
+// Çağıran: request.
+// Kullandığı: sysSave, sysReview, sysOptions, sysRows, drawBanter, drawCup ve 1 yer daha.
 function drawSystems(s,op){
+  // Sistemin etkin veya kapalı olduğunu rozete yazar.
+  // Çağıran: drawSystems.
   const badge=(id,on)=>{el(id).textContent=on?"Etkin":"Kapalı";};
   if({shopAdd:1,feedAdd:1,cupCreate:1}[op])el({shopAdd:"sysProduct",feedAdd:"sysFeed",cupCreate:"sysCupNew"}[op]).reset();
   badge("sysStripState",s.strip);
   el("sysStrip").textContent=s.strip?"Kapat":"Etkinleştir";
   el("sysStrip").className=s.strip?"":"primary";
+  // Yetkili korumasını, etkisini açıklayan onaydan sonra değiştirir.
+  // Kullandığı: sysReview.
   el("sysStrip").onclick=()=>s.strip?sysReview("Yetkili koruması kapatılsın mı?","Bot artık kimsenin rolünü otomatik almaz.","strip",{active:false}):sysReview("Yetkili koruması açılsın mı?","60 saniyede 3 silme, atma veya yasaklama yapan yetkilinin rolleri alınır. Sunucu sahibi ve muaf rol etkilenmez.","strip",{active:true});
   el("sysRaidState").textContent=s.raid?"Özel":"Varsayılan";
   const raid=el("sysRaid").elements;
@@ -1763,6 +2304,8 @@ function drawSystems(s,op){
   badge("sysTranscriptState",s.transcript&&s.transcriptReady);
   el("sysTranscriptNote").textContent=!s.transcriptReady?"Döküm için özel destek logunu ve mesaj içeriği erişimini ayarla.":s.transcript?"Kapanan talebin son 500 mesajı özel destek loguna eklenir. Üyeye kapatmadan önce bildirilir.":"Kapanan taleplerin mesajları kaydedilmez.";
   el("sysTranscript").textContent=s.transcript?"Kapat":"Aç";
+  // Destek talebi dökümünü açar veya kapatır.
+  // Kullandığı: sysSave.
   el("sysTranscript").onclick=()=>sysSave("transcript",{active:!s.transcript});
   sysRows("sysShop",s.shop.map(([id,name,price,icon,text])=>[icon+" "+name+" · "+number.format(price)+" BC",text,"Kaldır",()=>sysReview("Ürün satıştan kalksın mı?",name+" · Daha önce alanlarda kalır.","shopRemove",{id})]),"Henüz özel ürün yok. Hazır temalar satışta kalır.");
   sysOptions(el("sysProduct").elements.role,s.roles);
@@ -1778,6 +2321,8 @@ function drawSystems(s,op){
   drawCup(s.cup);
   sysKind();
 }
+// Botun sohbet cevaplarını, sıklığını ve konuşabileceği kanalları forma yükler.
+// Çağıran: drawSystems.
 function drawBanter(b){
   const form=el("sysBanter").elements;
   el("banterNote").textContent=b.intent?"Hasan Basri etiketlendiğinde veya adı geçtiğinde bu listeden cevap verir. Destek, kayıt, log ve not kanallarında konuşmaz.":"Botun mesaj içeriği erişimi kapalı. Açmadan bu özellik çalışmaz.";
@@ -1797,6 +2342,9 @@ function drawBanter(b){
     return box;
   }));
 }
+// Açık turnuvanın kaydını veya bekleyen maçlarını yönetim düğmeleriyle gösterir.
+// Çağıran: drawSystems.
+// Kullandığı: sysReview, sysOptions.
 function drawCup(cup){
   el("sysCupNew").hidden=Boolean(cup);
   if(!cup){el("sysCup").replaceChildren(item("p","Açık turnuva yok."));return;}
@@ -1804,6 +2352,8 @@ function drawCup(cup){
   const parts=[item("p",cup.title+" · "+(open?"Kayıt "+cup.count+" / "+cup.capacity:cup.matches.length+" maç bekliyor"))];
   if(open){
     const start=item("button","Başlat","primary");
+    // Turnuva kaydını kapatıp eşleşmeleri başlatmadan önce onay ister.
+    // Kullandığı: sysReview.
     start.onclick=()=>sysReview("Turnuva başlasın mı?","Kayıtlar kapanır ve eşleşmeler belirlenir.","cupStart");
     actions.append(start);
   }else{
@@ -1811,6 +2361,8 @@ function drawCup(cup){
       const line=item("div","","flowPair");
       for(const [id,name,other] of [[a,left,right],[b,right,left]]){
         const button=item("button",name+" kazandı");
+        // Maçın kazananını onaydan sonra kaydeder.
+        // Kullandığı: sysReview.
         button.onclick=()=>sysReview("Sonuç kaydedilsin mi?",name+", "+other+" karşısında kazandı.","cupResult",{winner:id});
         line.append(button);
       }
@@ -1819,15 +2371,22 @@ function drawCup(cup){
     const label=item("label","Yanlış sonucu düzelt · gerçek kazanan"),select=item("select",""),fix=item("button","Düzelt");
     sysOptions(select,cup.players);
     label.append(select);
+    // Son maçta yanlış girilen kazananı düzeltir.
+    // Kullandığı: sysReview.
     fix.onclick=()=>sysReview("Son maçın sonucu değişsin mi?",select.selectedOptions[0].text+" kazanan olarak yazılacak.","cupFix",{winner:select.value});
     parts.push(label);
     actions.append(fix);
   }
+  // Turnuvayı ödül vermeden iptal etmeden önce onay ister.
+  // Kullandığı: sysReview.
   cancel.onclick=()=>sysReview("Turnuva iptal edilsin mi?","Ödül verilmez ve maç odaları kapanır.","cupCancel");
   actions.append(cancel);
   el("sysCup").replaceChildren(...parts,actions);
 }
 // Seçilen türe ait alanları göster. Gizli alan zorunlu kalmaz.
+// Ürün veya ceza türüne göre gereken alanları açar. Gizlenen süre alanı gönderimi engellememesi
+// için kapatılır.
+// Çağıran: drawSystems, sayfa açılışı.
 function sysKind(){
   const product=el("sysProduct"),kind=product.elements.kind.value;
   for(const field of product.querySelectorAll("[data-kind]"))field.hidden=field.dataset.kind!==kind;
@@ -1838,8 +2397,13 @@ function sysKind(){
   step.elements.minutes.disabled=!timed;
 }
 el("sysProduct").elements.kind.onchange=el("sysStep").elements.kind.onchange=sysKind;
+// sysForm: Sistem formlarını ortak gönderme yoluna bağlar.
+// Çağıran: sayfa açılışı.
+// el(id).onsubmit: Sayfanın yenilenmesini önleyip formu kendi kaydetme işlevine verir.
 function sysForm(id,send){el(id).onsubmit=e=>{e.preventDefault();send(e.target,e.target.elements);};}
 sysForm("sysRaid",(f,x)=>sysSave("raid",{active:true,count:sysNumber(f,"count"),seconds:sysNumber(f,"seconds"),timeout:sysNumber(f,"timeout"),emergency:x.emergency.checked}));
+// Özel baskın sınırlarını kaldırıp varsayılana döner.
+// Kullandığı: sysSave.
 el("sysRaidOff").onclick=()=>sysSave("raid",{active:false});
 sysForm("sysStep",(f,x)=>{
   const data={count:sysNumber(f,"count"),penalty:x.kind.value==="minutes"?sysNumber(f,"minutes"):x.kind.value};
@@ -1850,5 +2414,7 @@ sysForm("sysProduct",(f,x)=>sysSave("shopAdd",{name:x.name.value,kind:x.kind.val
 sysForm("sysCupNew",(f,x)=>sysReview("Turnuva kayıtları açılsın mı?","#"+x.channel.selectedOptions[0]?.text.slice(1)+" kanalına kayıt kartı gönderilir.","cupCreate",{title:x.title.value,channel:x.channel.value,capacity:sysNumber(f,"capacity"),prize:sysNumber(f,"prize"),teams:x.teams.checked,third:x.third.checked,rooms:x.rooms.checked}));
 sysForm("sysFeed",(f,x)=>sysSave("feedAdd",{platform:x.platform.value,target:x.target.value,channel:x.channel.value,role:x.role.value}));
 sysForm("sysStar",(f,x)=>sysSave("star",{active:true,channel:x.channel.value,stars:sysNumber(f,"stars")}));
+// Yıldız panosunu kapatır.
+// Kullandığı: sysSave.
 el("sysStarOff").onclick=()=>sysSave("star",{active:false});
 sysForm("sysBanter",(f,x)=>sysSave("banter",{active:x.active.checked,level:x.level.value,channels:Array.from(el("banterRooms").querySelectorAll("input:checked"),b=>b.value),replies:Object.fromEntries(Array.from(el("banterReplies").querySelectorAll("textarea"),t=>[t.dataset.kind,t.value.split("\n")]))}));

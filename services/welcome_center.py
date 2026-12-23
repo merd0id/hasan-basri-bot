@@ -57,6 +57,11 @@ COUNTERS = {
 locks = {}
 
 
+# Mesaj türünün varsayılanlarını kayıtlı ayarla birleştirir. Eski karşılama ve onay kayıtlarını da
+# yeni biçimde okur.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.registration.Registration.resolve,
+# cogs.welcome.Welcome.greet, cogs.welcome_editor.Edit ve 12 yer daha.
+# Kullandığı: database.store.Denied.
 def settings(store, gid, kind):
     if kind not in LABELS:
         raise Denied("Geçersiz mesaj türü.")
@@ -90,10 +95,18 @@ def settings(store, gid, kind):
     return item
 
 
+# Beş mesaj türünün ayarını birlikte getirir. Panel sayfası bütün düzenleyicileri tek istekle
+# doldurur.
+# Çağıran: cogs.dashboard.Dashboard.snapshot.
+# Kullandığı: settings.
 def snapshot(store, gid):
     return {k: settings(store, gid, k) for k in LABELS}
 
 
+# Mesajın bütün alanlarını, renklerini ve hedef kanal izinlerini sınar. Yalnızca bilinen alanları
+# döndürür, fazladan veri kaydedilmez.
+# Çağıran: save, publish.
+# Kullandığı: database.store.Denied, services.publishing.destinations.
 def validate(g, kind, item):
     if not isinstance(item, dict) or kind not in LABELS:
         raise Denied("Geçersiz ayarlar.")
@@ -147,6 +160,10 @@ def validate(g, kind, item):
     }
 
 
+# Doğrulanmış mesajı saklar. Onay metni eski komutla uyumlu kalsın diye kendi anahtarına yazılır.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.welcome.Welcome.greet,
+# cogs.welcome_editor.Edit.on_submit, intro_channel.
+# Kullandığı: validate.
 def save(store, g, kind, item):
     item = validate(g, kind, item)
     if kind == "approval":
@@ -154,6 +171,10 @@ def save(store, g, kind, item):
     store.put(g.id, "arrival:" + kind, json.dumps(item))
 
 
+# Yüklenen arka planı 900 x 400 JPEG'e çevirir. Büyük veya bozuk görsel, kart çiziminden önce
+# reddedilir.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.welcome_editor.Edit.on_submit.
+# Kullandığı: database.store.Denied, services.canvas.Canvas.fit.
 def normalize(raw):
     try:
         with Image.open(BytesIO(raw), formats=("PNG", "JPEG", "WEBP")) as src:
@@ -167,12 +188,19 @@ def normalize(raw):
         raise Denied("PNG, JPEG veya WebP görseli seç.") from exc
 
 
+# Etkin metnin daveti kullanıp kullanmadığına bakar. Gerekmediğinde ayrılan üye için ek davet
+# sorgusu yapılmaz.
+# Çağıran: cogs.welcome.Welcome.welcome_member.
+# Kullandığı: settings.
 def needs_inviter(store, gid, kind):
     """Etkin şablonun davet bilgisi kullanıp kullanmadığını bildir."""
     item = settings(store, gid, kind)
     return item["enabled"] and any("{davet_" in item[k] for k in ("title", "subtitle", "body"))
 
 
+# Metindeki {isim}, {sunucu} ve davet gibi değişkenleri doldurur. Görsel içinde Discord etiketi
+# çalışmadığı için düz metin seçeneği vardır.
+# Çağıran: payload.
 def expand(store, g, user, text, kind, plain=False, inviter_id=None):
     uid = getattr(user, "id", 0)
     name = getattr(user, "display_name", str(user))
@@ -202,6 +230,9 @@ def expand(store, g, user, text, kind, plain=False, inviter_id=None):
     now = discord.utils.utcnow()
     age = (now - user.created_at).days if getattr(user, "created_at", None) else None
 
+    # Discord mesajında adı biçim işaretlerinden arındırır. Görsel metninde ise adı değiştirmeden
+    # kullanır.
+    # Çağıran: expand.
     def safe(v):
         return v if plain else discord.utils.escape_markdown(v)
 
@@ -220,6 +251,10 @@ def expand(store, g, user, text, kind, plain=False, inviter_id=None):
     return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), text)[:1800]
 
 
+# Tema veya özel fon üzerine avatar, başlık ve alt başlığı çizer. Uzun başlığı önce küçültür, sonra
+# kısaltır.
+# Çağıran: payload.
+# Kullandığı: services.canvas.font, services.canvas.Canvas.fit.
 def graphic(item, title, subtitle, avatar, background):
     a, b = THEMES[item["theme"]]
     base = ImageOps.colorize(
@@ -260,6 +295,11 @@ def graphic(item, title, subtitle, avatar, background):
     return out
 
 
+# Mesaj ayarını Discord'un göndereceği metin, kart, görsel ve düğmelere çevirir. Gerçek gönderim ve
+# önizleme aynı işlevi kullanır.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.registration.Registration.resolve,
+# cogs.welcome_editor.Center.preview, services.previews.arrival.build ve 2 yer daha.
+# Kullandığı: expand, graphic.
 async def payload(store, g, user, kind, item, inviter=None):
     body = expand(store, g, user, item["body"], kind, inviter_id=inviter)
     if kind == "approval":
@@ -313,6 +353,10 @@ async def payload(store, g, user, kind, item, inviter=None):
     return data
 
 
+# Katılma, ayrılma veya özel mesajı ayara göre gönderir. Karşılama hatasının üye olayındaki diğer
+# işleri durdurmasına izin vermez.
+# Çağıran: cogs.safety.Safety.on_raw_member_remove, cogs.welcome.Welcome.welcome_member.
+# Kullandığı: settings, payload.
 async def send_event(bot, g, user, kind, inviter=None):
     item = settings(bot.store, g.id, kind)
     if not item["enabled"] or (item["skip"] and user.bot) or bot.store.get(g.id, "emergency"):
@@ -328,6 +372,10 @@ async def send_event(bot, g, user, kind, inviter=None):
             )
 
 
+# Sunucu tanıtımını gönderir, daha önce gönderildiyse aynı mesajı düzenler. Kilit çift tanıtım
+# mesajını önler.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.welcome_editor.Center.intro.
+# Kullandığı: validate, settings, database.store.Denied, payload.
 async def publish(bot, g):
     async with locks.setdefault(g.id, asyncio.Lock()):
         item = validate(g, "intro", settings(bot.store, g.id, "intro"))
@@ -356,6 +404,10 @@ async def publish(bot, g):
         bot.store.put(g.id, key, msg.id)
 
 
+# Karşılama veya veda kanalı için yeni izin tablosunu hesaplar. Başka işlerde kullanılan kanalı
+# değiştirmeyi reddeder.
+# Çağıran: visibility_plan.
+# Kullandığı: database.store.Denied, settings.
 def audience(bot, g, kind, channel):
     """Karşılamayı herkese, vedayı yalnızca üyelere göster. Diğer izinlere dokunma."""
     store = bot.store
@@ -392,6 +444,10 @@ def audience(bot, g, kind, channel):
     return overwrites
 
 
+# Değiştirilecek kanalları ve izinlerini önceden hazırlar. Kurucu onayından önce eksik ayar ve
+# yetkileri gösterir.
+# Çağıran: cogs.welcome_editor.Center.visibility, set_visibility.
+# Kullandığı: settings, database.store.Denied, audience.
 def visibility_plan(bot, g):
     """Etkin karşılama ve veda kanallarını değişiklik yapmadan denetle."""
     channels = {}
@@ -413,6 +469,10 @@ def visibility_plan(bot, g):
     return {kind: (ch, audience(bot, g, kind, ch)) for kind, ch in channels.items()}
 
 
+# Hazırlanan kanal izinlerini uygular ve sonucu satır satır verir. Hata olursa o ana kadar
+# tamamlananları da bildirir.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.welcome_editor.Center.visibility.
+# Kullandığı: visibility_plan, database.store.Denied.
 async def set_visibility(bot, g):
     """Kanal görünürlüğünü uygula ve sonucu kısa satırlarla döndür."""
     async with locks.setdefault(g.id, asyncio.Lock()):
@@ -434,6 +494,10 @@ async def set_visibility(bot, g):
         return "\n".join(lines)
 
 
+# Sunucu Bilgileri kategorisinde eksik sayaç kanallarını oluşturur. Var olanları yalnızca
+# kategoriye taşır.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.welcome_editor.Center.counters.
+# Kullandığı: cogs.hub.enabled, database.store.Denied.
 async def install_counters(bot, g):
     from cogs.hub import enabled
 
@@ -484,6 +548,10 @@ async def install_counters(bot, g):
             bot.store.put(g.id, f"stat_label:{ch.id}", label)
 
 
+# Üyelerin yazamadığı bir tanıtım kanalı açar ve mesaj ayarına bağlar. Aynı işlemin ikinci kanal
+# oluşturmasını engeller.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.welcome_editor.Center.create_intro.
+# Kullandığı: database.store.Denied, settings, save.
 async def intro_channel(bot, g):
     """Mevcut kanallara dokunmadan salt okunur bir tanıtım kanalı aç."""
     async with locks.setdefault(g.id, asyncio.Lock()):

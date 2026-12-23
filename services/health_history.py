@@ -23,16 +23,26 @@ NAMES = {
 }
 
 
+# systemd durum kodunu Türkçe karşılığına çevirir. Listede olmayan kod ham haliyle gösterilmez,
+# durumun bilinmediği yazılır.
+# Çağıran: cogs.integrations.display, deploy.monitor.observe, deploy.monitor.Monitor.tick,
+# deploy.monitor.Monitor.deliver ve 1 yer daha.
 def status(value: str) -> str:
     return NAMES.get(value, "Durum bilinmiyor")
 
 
+# Yüzdeyi sekiz karelik renkli çubuğa çevirir. Uyarı ve kritik sınırlar limits listesinden gelir,
+# renk bu sınırlara göre değişir.
+# Çağıran: cogs.integrations.display.
 def meter(value: float, limits: list[int]) -> str:
     color = "🟥" if value >= limits[1] else "🟧" if value >= limits[0] else "🟩"
     n = max(0, min(8, round(value * 8 / 100)))
     return color * n + "⬛" * (8 - n)
 
 
+# Yeni ölçümü beş dakikalık toplama ekler ve saatlik boş alanı günceller. Saat geri giderse veya
+# disk değişirse eski geçmiş yanıltıcı olacağı için silinir.
+# Çağıran: deploy.monitor.Monitor.tick.
 def record(state: dict, now: int, metrics: dict, free: int, total: int) -> None:
     """Son 24 saat için beş dakika ortalamaları, eğilim için saatlik boş alan."""
     slot = now // 300
@@ -58,6 +68,9 @@ def record(state: dict, now: int, metrics: dict, free: int, total: int) -> None:
     space[:] = [v for v in space if v[0] > hour - 168]
 
 
+# Toplam ve ölçüm sayısından her aralığın ortalamasını hesaplar. Sağlık kartındaki çizim ve günlük
+# özet aynı noktaları kullanır.
+# Çağıran: deploy.monitor.Monitor.command, daily.
 def chart(state: dict) -> list:
     return [
         [slot * 300, *(round(v / n, 1) for v in sums)]
@@ -66,6 +79,9 @@ def chart(state: dict) -> list:
     ]
 
 
+# Son günlerin boş alan değişiminden diskin yaklaşık ne zaman dolacağını tahmin eder. Yeterli veri
+# yoksa tarih uydurmak yerine ölçüm beklediğini yazar.
+# Çağıran: deploy.monitor.Monitor.command, daily.
 def forecast(state: dict) -> str:
     """Günlük farkların medyanı kısa süreli yayın ve yedek dalgalanmalarını azaltır."""
     samples = dict(state.get("space", []))
@@ -87,6 +103,10 @@ def forecast(state: dict) -> str:
     return f"{speed} · 6 GiB sınırına yaklaşık {reserve:.1f} gün · Tahmini dolum {end:%d.%m.%Y}"
 
 
+# Sabah dokuzdan sonra günde bir kez sistem özetinin metnini üretir. Gönderilen günü state içine
+# yazdığı için aynı özet yinelenmez.
+# Çağıran: deploy.monitor.Monitor.tick.
+# Kullandığı: chart, forecast, status, services.network_health.brief.
 def daily(state: dict, now: int) -> str:
     local = datetime.fromtimestamp(now, TR)
     day = local.date().isoformat()

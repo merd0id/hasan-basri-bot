@@ -17,6 +17,9 @@ from database.store import Denied, Store
 from services.ranking import Ranking
 
 
+# Her test için bellek veritabanı açar ve sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     s = Store(":memory:")
@@ -24,6 +27,9 @@ def store():
     s.db.close()
 
 
+# Eski rütbe verisinin geçişten ve yeniden açılıştan sonra korunduğunu sınar.
+# Kullandığı: database.store.Store, services.ranking.Ranking, services.ranking.Score.xp,
+# services.ranking.Ranking.scores.
 def test_migrate_and_reopen(tmp_path):
     path = tmp_path / "old.sqlite3"
     db = sqlite3.connect(path)
@@ -46,6 +52,8 @@ def test_migrate_and_reopen(tmp_path):
     s.db.close()
 
 
+# Çekiliş koşullarını, kişi sınırını ve sonucun ikinci kez değişmediğini doğrular.
+# Kullandığı: database.store.Denied, database.modules.enter, database.modules.draw.
 def test_giveaway(store):
     db = store.db
     db.execute("INSERT INTO giveaways VALUES(1,5,3,'prize',unixepoch()+200,2,2,6,20,NULL)")
@@ -66,6 +74,8 @@ def test_giveaway(store):
         draw(db, 2, 5)
 
 
+# Günlük ödül ve transferde bakiye, sunucu ve tutar kurallarını sınar.
+# Kullandığı: database.modules.balance, database.store.Denied, database.modules.transfer.
 def test_cash(store):
     db = store.db
     assert balance(db, 1, 1, True) == (50, 0, 0)
@@ -80,6 +90,8 @@ def test_cash(store):
     assert balance(db, 2, 2)[0] == 0
 
 
+# Davet edenin yalnızca kesin sayı artışında bulunduğunu doğrular.
+# Kullandığı: cogs.safety.attribution.
 def test_invites():
     old = {"a": (1, 55), "b": (0, 77)}
     assert attribution(old, {"a": (2, 55), "b": (0, 77)}) == 55
@@ -87,6 +99,8 @@ def test_invites():
         assert attribution(old, after) is None
 
 
+# Sohbet sınırlarının yalnızca ayarlı sunucuda çalıştığını ve muaf rolü atladığını sınar.
+# Kullandığı: cogs.automation.tagged, cogs.safety.extra_filter.
 def test_filters(store):
     m = Obj(name="abc_tag", bot=False, get_role=lambda rid: rid == 555)
     assert tagged(m, "TAG") and not tagged(m, "test")
@@ -99,7 +113,12 @@ def test_filters(store):
     assert not extra_filter(store, 1, m, "ABCDEFGHIJKLMNOP")
 
 
+# Kalıcı düğmelerin kaydolduğunu ve ayar panelinin yalnızca kurucuya açıldığını sınar.
 def test_persistent_panels(store):
+    # Bütün modül kartlarını ve kapalı modül engelini dener.
+    # Çağıran: test_persistent_panels.
+    # Kullandığı: core.bot.create_bot, core.bot.Bot.load_modules, cogs.hub.Panel,
+    # database.store.Denied, cogs.hub.module.
     async def run():
         bot = create_bot(store, {1})
         await bot.load_modules()
@@ -121,7 +140,11 @@ def test_persistent_panels(store):
     asyncio.run(run())
 
 
+# Süresi dolan destek kanalının silindiğini, süresi bitmeyenin kaldığını sınar.
 def test_ticket_expiry(store):
+    # Kapanış saatini ileri ve geçmiş yaparak aynı talebi dener.
+    # Çağıran: test_ticket_expiry.
+    # Kullandığı: core.bot.create_bot, cogs.events.Events, cogs.events.Events.end_ticket.
     async def run():
         bot = create_bot(store, {1})
         cog = Events(bot)
@@ -142,7 +165,11 @@ def test_ticket_expiry(store):
     asyncio.run(run())
 
 
+# Süreli rolün yalnızca zamanı gelince ve doğru sunucuda alındığını sınar.
 def test_role_deadlines(store, monkeypatch):
+    # Farklı süreli üç rol kaydıyla temizlik döngüsünü çalıştırır.
+    # Çağıran: test_role_deadlines.
+    # Kullandığı: core.bot.create_bot, cogs.automation.Automation.
     async def run():
         bot = create_bot(store, {1})
         cog = Automation(bot)
@@ -161,7 +188,12 @@ def test_role_deadlines(store, monkeypatch):
     asyncio.run(run())
 
 
+# Ayar panelindeki kısa yolların ilgili modülü gerçekten açtığını sınar.
 def test_quick_actions(store):
+    # Hızlı işlem düğmelerini kullanıp çekiliş formunu gönderir.
+    # Çağıran: test_quick_actions.
+    # Kullandığı: core.bot.create_bot, core.bot.Bot.load_modules, cogs.hub.Panel,
+    # cogs.hub.Panel.quick.
     async def run():
         bot = create_bot(store, {1})
         await bot.load_modules()
@@ -191,7 +223,11 @@ def test_quick_actions(store):
     asyncio.run(run())
 
 
+# Bütün komutların Discord ad, seçenek ve sıra kurallarına uyduğunu denetler.
 def test_real_command_constraints(store):
+    # Kayıtlı komutların Discord'a gidecek verisini tek tek inceler.
+    # Çağıran: test_real_command_constraints.
+    # Kullandığı: core.bot.create_bot, core.bot.Bot.load_modules.
     async def run():
         bot = create_bot(store, {1})
         await bot.load_modules()
@@ -211,6 +247,8 @@ def test_real_command_constraints(store):
     asyncio.run(run())
 
 
+# Destek konusu listesinin tekrar, uzunluk ve sayı kurallarını sınar.
+# Kullandığı: cogs.ticket_views.topics, database.store.Denied.
 def test_topic_validation():
     from cogs.ticket_views import topics
 
@@ -220,11 +258,15 @@ def test_topic_validation():
             topics(value)
 
 
+# Doğum günü mesajının aynı gün iki kez gitmediğini doğrular.
 def test_birthday_only_once_and_counters(store):
     from datetime import datetime
 
     from services.ranking import LOCAL
 
+    # Aynı üye için günlük kutlama işlemini iki kez çalıştırır.
+    # Çağıran: test_birthday_only_once_and_counters.
+    # Kullandığı: core.bot.create_bot, cogs.automation.Automation.
     async def run():
         bot = create_bot(store, {1}, events=True)
         c = Automation(bot)
@@ -246,6 +288,8 @@ def test_birthday_only_once_and_counters(store):
     asyncio.run(run())
 
 
+# Erken istenen günlük ödülün bakiyeyi değiştirmeden kalan süreyi gösterdiğini sınar.
+# Kullandığı: database.modules.balance, cogs.arcade.Arcade.daily, cogs.arcade.Arcade.
 def test_daily_countdown(store, monkeypatch):
     from cogs.arcade import Arcade
 
@@ -271,6 +315,8 @@ def test_daily_countdown(store, monkeypatch):
     assert balance(db, 1, 2, True)[0] == 100
 
 
+# Geri sayımın yenilenip sürede veya ekran kapanınca durduğunu sınar.
+# Kullandığı: core.ui.remaining.
 def test_countdown_ticks(monkeypatch):
     """Sayaç saniyede bir yenilenir, süre dolunca veya ekran kapanınca durur."""
     from core import ui
@@ -282,6 +328,8 @@ def test_countdown_ticks(monkeypatch):
     clock = [1000.0]
     real_sleep = asyncio.sleep
 
+    # Gerçekte beklemeden test saatini ilerletir.
+    # Çağıran: test_countdown_ticks.
     async def sleep(seconds):
         clock[0] += seconds
         await real_sleep(0)
@@ -289,6 +337,8 @@ def test_countdown_ticks(monkeypatch):
     monkeypatch.setattr(ui.time, "time", lambda: clock[0])
     monkeypatch.setattr(ui.asyncio, "sleep", sleep)
 
+    # Geri sayım mesajı alabilen küçük sahte etkileşim kurar.
+    # Çağıran: test_countdown_ticks.run.
     def interaction():
         return Obj(
             user=Obj(id=2),
@@ -296,6 +346,9 @@ def test_countdown_ticks(monkeypatch):
             edit_original_response=AsyncMock(),
         )
 
+    # Biten ve erken kapatılan iki geri sayımı çalıştırır.
+    # Çağıran: test_countdown_ticks.
+    # Kullandığı: test_countdown_ticks.interaction, core.ui.countdown.
     async def run():
         i = interaction()
         await ui.countdown(i, "Bekle", "Ödül", 1003, "günlük")

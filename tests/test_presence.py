@@ -16,10 +16,16 @@ from services import presence as ps
 from services.ranking import Ranking
 
 
+# Bot durumunda gösterilecek tek ekranın kaydını üretir.
+# Çağıran: test_legacy_text, modül düzeyi, test_rejects, test_activity_payload ve 5 yer daha.
 def screen(text, kind="playing", **more):
     return {"kind": kind, "text": text, "detail": "", "url": "", **more}
 
 
+# Bot durumu testleri için veritabanı, sunucu ve sahte etkileşim hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, services.ranking.Ranking, database.registration.Applications,
+# core.bot.create_bot.
 @pytest.fixture
 def context():
     store = Store(":memory:")
@@ -42,6 +48,9 @@ def context():
     store.db.close()
 
 
+# Eski durum metinlerinin yeni ekran listesine çevrildiğini ve bozuk kaydın varsayılana döndüğünü
+# sınar.
+# Kullandığı: services.presence.load, screen, services.presence.current.
 def test_legacy_text(context):
     store = context.client.store
     store.put(1, "profile_text", "bir\n\niki\nbir")
@@ -56,6 +65,8 @@ def test_legacy_text(context):
     assert ps.load(store, {1})["items"][0]["text"] == ps.DEFAULT
 
 
+# Uzun, yinelenen, bilinmeyen veya güvensiz durum ayarlarının reddedildiğini sınar.
+# Kullandığı: screen, services.presence.clean, database.store.Denied.
 @pytest.mark.parametrize(
     "change",
     [
@@ -79,6 +90,8 @@ def test_rejects(change):
         ps.clean({**base, **change})
 
 
+# Durum metnindeki yer tutucuların dolduğunu ve alanların Discord'a uygun gittiğini doğrular.
+# Kullandığı: services.presence.clean_item, screen, services.presence.activity.
 def test_activity_payload(context):
     item = ps.clean_item(
         screen("{üye} üye", "streaming", detail="{sunucu}", url="https://www.twitch.tv/kanal")
@@ -92,7 +105,12 @@ def test_activity_payload(context):
         assert ps.clean_item(preset) == preset
 
 
+# Durum düzenleyicisinde ekleme, sabitleme, dönüşüm ve silmenin doğru çalıştığını sınar.
 def test_editor(context):
+    # Düzenleyicinin düğmelerini ve formlarını sırayla kullanır.
+    # Çağıran: test_editor.
+    # Kullandığı: cogs.bot_profile.Editor, screen, services.presence.current,
+    # services.presence.load, cogs.bot_profile.EditRotation ve 2 yer daha.
     async def exercise():
         bot, store = context.client, context.client.store
         view = Editor(bot, context.guild)
@@ -132,13 +150,20 @@ def test_editor(context):
     asyncio.run(exercise())
 
 
+# Ekran silinince sabitlenen ekranın mümkünse aynı kaldığını doğrular.
+# Kullandığı: screen, cogs.bot_profile.kept.
 def test_kept_pin():
     show = {"items": [screen("a"), screen("b"), screen("c")], "pick": 2}
     assert kept(show, show["items"][1:])["pick"] == 1
     assert kept(show, show["items"][:2])["pick"] == 0
 
 
+# Hızlı durum komutunun yinelenen ekran açmadığını ve yalnızca kurucuya çalıştığını sınar.
 def test_quick_command(context):
+    # Aynı durumu iki kez kurucu, bir kez başka üye olarak ayarlar.
+    # Çağıran: test_quick_command.
+    # Kullandığı: cogs.bot_profile.quick_set, services.presence.load, services.presence.current,
+    # screen, database.store.Denied ve 1 yer daha.
     async def exercise():
         store = context.client.store
         await quick_set(context, "listening", "Lo-fi")
@@ -154,6 +179,8 @@ def test_quick_command(context):
     asyncio.run(exercise())
 
 
+# Discord durumu kabul etmezse yeni ayarın kaydedilmediğini doğrular.
+# Kullandığı: database.store.Denied, services.presence.update.
 def test_failed_send_keeps_record(context):
     context.client.change_presence.side_effect = RuntimeError
     with pytest.raises(Denied):
@@ -161,7 +188,11 @@ def test_failed_send_keeps_record(context):
     assert context.client.store.get(1, ps.KEY) is None
 
 
+# Durum döngüsünün Discord'a yalnızca metin değişince istek attığını sınar.
 def test_rotation_sends_only_changes(context, monkeypatch):
+    # Döngüyü üye sayısı aynıyken ve değişince çalıştırır.
+    # Çağıran: test_rotation_sends_only_changes.
+    # Kullandığı: services.presence.update, screen, core.bot.Bot.rotate_profile.
     async def exercise():
         bot = context.client
         bot.is_ready = lambda: True
@@ -177,7 +208,12 @@ def test_rotation_sends_only_changes(context, monkeypatch):
     asyncio.run(exercise())
 
 
+# Web panelindeki durum ve biyografi ayarlarının kayıt, sınır ve hata davranışını sınar.
 def test_web_panel(context, monkeypatch):
+    # Panelden durum ve biyografi için geçerli ve hatalı istekler yollar.
+    # Çağıran: test_web_panel.
+    # Kullandığı: cogs.dashboard.Dashboard, cogs.dashboard.Dashboard.issue, screen,
+    # services.presence.load.
     async def exercise():
         bot, store = context.client, context.client.store
         bot.is_ready = lambda: True
@@ -191,7 +227,8 @@ def test_web_panel(context, monkeypatch):
         cog = Dashboard(bot)
         monkeypatch.setattr(cog, "state", lambda g, readonly: {})
         async with TestClient(TestServer(cog.app())) as client:
-
+            # Panelin durum işlemlerine oturumla istek gönderir.
+            # Çağıran: test_web_panel.exercise.
             async def call(key, action, **more):
                 res = await client.post(
                     "/api",

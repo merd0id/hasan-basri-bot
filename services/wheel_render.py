@@ -39,6 +39,9 @@ _BOLD = [
 ]
 
 
+# Çarkın sayıları için sistemdeki ilk uygun kalın yazı tipini açar. Hiçbiri yoksa Pillow'un kendi
+# yazı tipini kullanır.
+# Çağıran: build_wheel_texture.
 def font(size):
     for c in _BOLD:
         try:
@@ -48,10 +51,15 @@ def font(size):
     return ImageFont.load_default(size)
 
 
+# Rulet sayısının renk kodunu bulur. Doku çizimi cep rengini buradan seçer.
+# Çağıran: build_wheel_texture.
 def col(n):
     return "g" if n == 0 else ("r" if n in RED else "b")
 
 
+# Renk durakları arasında verilen oran için ara renk hesaplar. Ahşap ve metal geçişleri bununla
+# çizilir.
+# Çağıran: disks, build_wheel_texture, draw_hub.
 def lerp_stops(stops, t):
     t = max(0.0, min(1.0, t)) * (len(stops) - 1)
     i = min(int(t), len(stops) - 2)
@@ -60,10 +68,15 @@ def lerp_stops(stops, t):
     return tuple(int(a[k] + (b[k] - a[k]) * f) for k in range(3))
 
 
+# Merkez ve yarıçapa göre yatık elips çizer. Çarkın eğik bakışı K oranından gelir.
+# Çağıran: disks, build_background, draw_hub.
 def ellipse(d, cx, cy, r, fill=None, outline=None, width=1):
     d.ellipse([cx - r, cy - r * K, cx + r, cy + r * K], fill=fill, outline=outline, width=width)
 
 
+# İç içe elipslerle parlak halka üretir. Kenar, top yolu ve metal şerit aynı yöntemi kullanır.
+# Çağıran: build_background.
+# Kullandığı: ellipse, lerp_stops.
 def disks(d, cx, cy, r_out, r_in, stops, steps=28):
     """Dıştan içe eşmerkezli elipslerle radyal gradyanlı halka (iç kısım sonradan boyanır)."""
     for i in range(steps + 1):
@@ -71,6 +84,10 @@ def disks(d, cx, cy, r_out, r_in, stops, steps=28):
         ellipse(d, cx, cy, r, fill=lerp_stops(stops, i / steps))
 
 
+# Dönmeyen ahşap gövdeyi ve top yolunu bir kez çizer. Her karede baştan çizilmediği için animasyon
+# daha hızlı oluşur.
+# Çağıran: Renderer.
+# Kullandığı: ellipse, disks.
 def build_background():
     img = Image.new("RGBA", (W * SS, H * SS), BG + (255,))
     d = ImageDraw.Draw(img)
@@ -86,6 +103,9 @@ def build_background():
     return img
 
 
+# Yay üzerindeki noktaları hesaplar. Cep ve iç koni dilimleri iki yayın noktalarından kapalı şekil
+# olarak kurulur.
+# Çağıran: build_wheel_texture.
 def arc_pts(c, r, a0, a1, n=10):
     return [
         (c + r * math.cos(a0 + (a1 - a0) * i / n), c + r * math.sin(a0 + (a1 - a0) * i / n))
@@ -93,6 +113,8 @@ def arc_pts(c, r, a0, a1, n=10):
     ]
 
 
+# Sayıyı ayrı katmanda çizip döndürür ve çarka yapıştırır. Her sayı kendi cebinin yönüne bakar.
+# Çağıran: build_wheel_texture.
 def paste_text(img, text, pos, angle_deg, fnt, fill):
     bbox = fnt.getbbox(text)
     tw, th = bbox[2] - bbox[0] + 8, bbox[3] - bbox[1] + 8
@@ -102,6 +124,10 @@ def paste_text(img, text, pos, angle_deg, fnt, fill):
     img.alpha_composite(t, (int(pos[0] - t.width / 2), int(pos[1] - t.height / 2)))
 
 
+# Bütün cepleri ve sayıları üstten görünümde tek dokuya çizer. Kareler bu dokuyu yalnızca döndürüp
+# yassılaştırır.
+# Çağıran: Renderer.
+# Kullandığı: arc_pts, col, font, paste_text, lerp_stops.
 def build_wheel_texture():
     """Üstten görünüm: cepler, numaralar, iç koni. Karelerde döndürülüp ezilir."""
     size = 2 * S * SS
@@ -144,6 +170,8 @@ def build_wheel_texture():
     return tex
 
 
+# Topu açı, uzaklık ve yükseklikten ekrandaki yerine koyar. Üç dairenin tonu topa hacim verir.
+# Çağıran: Renderer.frame.
 def draw_ball(d, th, r, z):
     x = (CX + r * S * math.cos(th)) * SS
     y = (CY + r * S * math.sin(th) * K - z - 1) * SS
@@ -158,6 +186,10 @@ def draw_ball(d, th, r, z):
     )
 
 
+# Ortadaki metal göbeği ve dönen dört kolu çizer. Topun önünde veya arkasında kalabilmesi için ayrı
+# katmandır.
+# Çağıran: Renderer.frame.
+# Kullandığı: ellipse, lerp_stops.
 def draw_hub(d, wa):
     cx, cy = CX * SS, CY * SS
     for h in range(17):
@@ -180,12 +212,19 @@ def draw_hub(d, wa):
     ellipse(d, cx, top, r, fill=(255, 246, 200))
 
 
+# Sabit gövde ve çark dokusunu bir animasyon boyunca saklar. _spin her kareyi bundan ister.
+# Kullanan: _spin.
 class Renderer:
+    # Pahalı iki çizimi baştan hazırlar. Karelerde aynı işin yüzlerce kez yapılmasını önler.
+    # Kullandığı: build_background, build_wheel_texture.
     def __init__(self):
         self.bg = build_background()
         self.tex = build_wheel_texture()
         self.sq_h = int(self.tex.height * K)
 
+    # Çarkı istenen açıya getirip topu doğru derinlikte yerleştirir. Son boyuta küçülterek tek
+    # animasyon karesi verir.
+    # Kullandığı: draw_ball, draw_hub.
     def frame(self, wa, ball=None):
         img = self.bg.copy()
         rot = self.tex.rotate(-math.degrees(wa), resample=Image.BICUBIC)
@@ -200,6 +239,8 @@ class Renderer:
         return img.convert("RGB").resize((W, H), Image.LANCZOS)
 
 
+# Kareleri süreleriyle tek GIF dosyasında birleştirir. Diske yazmadan bayt olarak döndürür.
+# Çağıran: _spin.
 def to_gif(frames, durations):
     buf = io.BytesIO()
     frames[0].save(
@@ -216,12 +257,20 @@ def to_gif(frames, durations):
 _render_lock = Lock()
 
 
+# Rulet animasyonunu kilit altında üretir. Aynı anda iki masa oynansa da bellek kullanımı iki
+# katına çıkmaz.
+# Çağıran: cogs.casino.show, services.casino_art.animation.
+# Kullandığı: _spin.
 def render_spin(result, fps=FPS, spin_sec=SPIN_SEC):
     # Birden fazla masanın yüksek bellek kullanan kareleri aynı anda üretmesini önle.
     with _render_lock:
         return _spin(result, fps, spin_sec)
 
 
+# Çark ve topun yavaşlama yollarını hesaplar, kareleri çizer. Topun son karede verilen sayının
+# cebinde durmasını sağlar.
+# Çağıran: render_spin.
+# Kullandığı: Renderer, to_gif.
 def _spin(result, fps, spin_sec):
     rd = Renderer()
     idx = ORDER.index(result)

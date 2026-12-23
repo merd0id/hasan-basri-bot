@@ -8,6 +8,8 @@ from cogs.automation import Automation, active_title
 from database.store import Store
 
 
+# Çevrimiçi üyelerin doğru sayıldığını, üye listesi eksikken yanlış sayı yazılmadığını sınar.
+# Kullandığı: cogs.automation.active_title.
 def test_active_title():
     members = [
         Obj(bot=False, status=status)
@@ -28,6 +30,8 @@ def test_active_title():
     assert active_title(guild) == "🟢 Aktif Üye: 4"
 
 
+# Aktif botların da toplama girdiğini, çevrimdışı olanların girmediğini doğrular.
+# Kullandığı: cogs.automation.active_title.
 def test_active_counter_with_multiple_bots():
     members = [Obj(bot=False, status=discord.Status.online)] * 6
     members += [Obj(bot=False, status=discord.Status.offline)] * 62
@@ -40,9 +44,15 @@ def test_active_counter_with_multiple_bots():
     assert active_title(guild) == "🟢 Aktif Üye: 7"
 
 
+# Sayaç kanalının yalnızca gerekli izin açıkken yenilendiğini ve kurucunun kapattığı sayacın geri
+# gelmediğini sınar.
 def test_active_counter(monkeypatch):
     monkeypatch.setenv("ACTIVE_MEMBER_CHANNEL", "77")
 
+    # Sahte ses kanalıyla sayacın açılma, güncelleme ve kapanma adımlarını yürütür.
+    # Çağıran: test_active_counter.
+    # Kullandığı: database.store.Store, cogs.automation.Automation,
+    # cogs.automation.Automation.active_counter.
     async def run():
         s = Store(":memory:")
         bot = Obj(store=s, intents=Obj(presences=False), add_view=Mock())

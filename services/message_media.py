@@ -34,12 +34,19 @@ EXT = {
 log = logging.getLogger(__name__)
 
 
+# Dosyanın hem uzantısına hem bildirilen türüne bakar. Yalnızca resim, video ve ses kabul edilir,
+# uymayan dosyada boş döner.
+# Çağıran: enforce, Previews.download, Previews.deleted.
 def media_ext(asset):
     ext = asset.filename.rpartition(".")[2].lower()
     mime = (asset.content_type or "").lower()
     return ext if ext in EXT and mime.startswith(("image/", "video/", "audio/")) else None
 
 
+# Medya kanalını bulup üye rolünün izinlerini ayarlar ve kanalı kaydeder. Eksik izin varsa kanalı
+# yarım ayarla bırakmadan durur.
+# Çağıran: cogs.registration_setup.SetupWizard.media_rule.
+# Kullandığı: database.store.Denied.
 async def configure(i):
     g = i.guild
     matches = [c for c in g.text_channels if c.name.replace("\ufe0f", "") == "🤪editli-videolar"]
@@ -68,6 +75,10 @@ async def configure(i):
     i.client.store.put(g.id, "media_only", ch.id)
 
 
+# Medya kanalında metin veya uygunsuz ek içeren mesajı siler. Doğru döndüğünde olay bileşeni mesaja
+# puan ve cevap işlemlerini uygulamaz.
+# Çağıran: cogs.guard.Guard.on_message, cogs.guard.Guard.on_raw_message_edit.
+# Kullandığı: media_ext, services.delete_actor.mark_own.
 async def enforce(bot, msg):
     g = msg.guild
     if not g or g.id not in bot.allowed or bot.store.get(g.id, "media_only") != str(msg.channel.id):
@@ -86,13 +97,21 @@ async def enforce(bot, msg):
     return True
 
 
+# Son mesajlardaki medyayı 24 saatliğine saklar. Mesaj silinince Discord dosyayı da kaldırdığı için
+# log kartı önizlemeyi buradan alır.
+# Kullanan: cogs.guard.Guard.
 class Previews:
+    # Süren indirmeleri ve düzenlemede kalan ekleri izleyen sözlükleri açar. Aynı anda en çok üç
+    # indirme yapılır.
     def __init__(self, bot):
         self.bot = bot
         self.pending = {}
         self.keep = {}
         self.slots = asyncio.Semaphore(3)
 
+    # Uygun mesajın eklerini arka planda indirmeye başlar. İzin, kuyruk sınırı ve yinelenen istek
+    # burada elenir, mesaj akışı beklemez.
+    # Kullandığı: core.log_cache.history, Previews.download.
     def remember(self, msg):
         if (
             msg.author.bot
@@ -110,12 +129,17 @@ class Previews:
         task = asyncio.create_task(self.download(msg, key))
         self.pending[key] = task
 
+        # İndirme bitince mesajı bekleyenler listesinden çıkarır. Görev hatayla bitse de çalıştığı
+        # için kuyruk dolu kalmaz.
+        # Çağıran: Previews.remember.
         def finish(_):
             self.pending.pop(key, None)
             self.keep.pop(key, None)
 
         task.add_done_callback(finish)
 
+    # Mesaj düzenlenip ek kaldırıldığında o eki önbellekten de siler. Üyenin geri çektiği dosya
+    # logda yeniden ortaya çıkmaz.
     def prune(self, payload):
         key = (payload.guild_id, payload.channel_id, payload.message_id)
         keep = {int(a["id"]) for a in payload.data["attachments"]}
@@ -132,6 +156,10 @@ class Previews:
                         (*key, aid),
                     )
 
+    # Ekleri boyut ve süre sınırı içinde okuyup veritabanına yazar. Yazmadan önce log iznini
+    # yeniden sorar ve toplam alanı CAP altında tutar.
+    # Çağıran: Previews.remember.
+    # Kullandığı: media_ext, core.log_cache.history.
     async def download(self, msg, key):
         try:
             async with self.slots, asyncio.timeout(15):
@@ -167,6 +195,9 @@ class Previews:
         except Exception:
             log.exception("Medya alınamadı • %s", key[2])
 
+    # Silinen mesajın dosyalarını önbellekten, yoksa Discord'un geçici kopyasından toplar.
+    # Alınamayan ek varsa karta açıklama alanı ekler.
+    # Kullandığı: core.log_cache.history, core.log_cache.permitted, media_ext.
     async def deleted(self, g, payload, cached):
         key = (g.id, payload.channel_id, payload.message_id)
         if task := self.pending.get(key):
@@ -226,6 +257,10 @@ class Previews:
         return files, fields
 
 
+# Mesajdaki en çok üç bağlantıyı başlık ve kısa açıklamayla yazar. Siteye istek atmaz, yalnızca
+# Discord'un hazırladığı önizlemeyi kullanır.
+# Çağıran: cogs.guard.Guard.on_raw_message_delete.
+# Kullandığı: core.log_cache.masked.
 def links(message):
     items = []
     for url in re.findall(r"https?://[^\s<>]+", getattr(message, "content", ""))[:3]:

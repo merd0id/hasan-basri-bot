@@ -17,6 +17,9 @@ from database.store import Denied
 from services import quests
 
 
+# Üyenin oyunu yazar, değiştirir veya siler ve güncel sayıları döndürür. Yıldız, öneri ve etkinlik
+# katılımı aynı tabloyu kullanır.
+# Çağıran: star, Ballot.click.
 def vote(db, gid, channel, message, user, kind, value):
     """Üyenin seçeneğini anket kaydına işle."""
     args = (gid, channel, message, user, kind)
@@ -39,6 +42,10 @@ def vote(db, gid, channel, message, user, kind, value):
     )
 
 
+# Mesaja verilen yıldızı açıp kapatır. Sağ tık menüsünden çağrılır ve kişinin kendi mesajını öne
+# çıkarmasını engeller.
+# Çağıran: cogs.context_menus.give_star.
+# Kullandığı: cogs.community.public, database.store.Denied, vote.
 def star(i, message):
     """Mesaja yıldız ver. Yıldız zaten varsa geri al."""
     db = public(i).db
@@ -52,6 +59,10 @@ def star(i, message):
     return not given, counts.get(1, 0)
 
 
+# Etkinlik kartına verilen yanıtları kişi kişi getirir. Yalnızca yetkililere açıktır, karttaki
+# sayılar kimlikleri göstermez.
+# Çağıran: cogs.context_menus.show_answers.
+# Kullandığı: core.permissions.access, database.store.Denied.
 def answers(i, message):
     """Etkinlik duyurusuna verilen yanıtları yetkiliye getir."""
     access(i)
@@ -63,7 +74,13 @@ def answers(i, message):
     ).fetchall()
 
 
+# Öneri ve etkinlik kartlarının kalıcı katılım düğmelerini taşır. Sayılar düğmeye basıldıkça kart
+# üzerinde güncellenir.
+# Kullanan: Board, Board.board, cogs.community.Community.event, services.previews.event ve 1 yer
+# daha.
+# Temel sınıf: View.
 class Ballot(View):
+    # Kart türüne göre üç düğmeyi kurar ve her birine kendi oy değerini bağlar.
     def __init__(self, event=False):
         """Etkinlik ve anket için kalıcı oy seçeneklerini hazırla."""
         super().__init__(timeout=None)
@@ -79,6 +96,10 @@ class Ballot(View):
                 style=discord.ButtonStyle.success if n == 1 else discord.ButtonStyle.secondary,
             )
 
+            # Süreyi denetleyip oyu kaydeder ve kart sayılarını yeniler. Etkinliğe katılım günlük
+            # sosyal göreve de sayılır.
+            # Çağıran: Ballot.
+            # Kullandığı: cogs.community.public, database.store.Denied, vote, services.quests.mark.
             async def click(i, v=n):
                 """Düğmedeki seçeneği oy işleyicisine gönder."""
                 db = public(i).db
@@ -97,19 +118,33 @@ class Ballot(View):
             self.add_item(button)
 
 
+# Topluluk önerisi, yıldızlı mesaj listesi ve pano ayarı komutunu sağlar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Board(commands.Cog):
+    # Öneri ve etkinlik düğmelerini açılışta kaydeder. Eski mesajlardaki düğmeler böylece çalışmayı
+    # sürdürür.
+    # Kullandığı: Ballot.
     def __init__(self, bot):
         """Eski mesajların oy düğmelerini tekrar bota bağla."""
         self.db = bot.store.db
         bot.add_view(Ballot())
         bot.add_view(Ballot(True))
 
+    # Silinen etkinliğin bekleyen hatırlatmalarını kaldırır. Üyeye artık bulunmayan duyuru için
+    # mesaj gitmez.
+    # Çağıran: Discord olayı on_raw_message_delete.
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         """Duyurusu silinen etkinlik için hatırlatma gönderme."""
         with self.db:
             self.db.execute("DELETE FROM event_reminders WHERE message=?", (payload.message_id,))
 
+    # Seçime göre öneri yayımlar, yıldızlı mesajları listeler veya pano ayarını açar. Öneri
+    # oylaması yedi gün sürer.
+    # Çağıran: Discord'da /topluluk komutu.
+    # Kullandığı: cogs.community.public, cogs.starboard.configure, database.store.Denied, Ballot,
+    # core.ui.reply.
     @ac.command(
         name="topluluk",
         description="Öneri sun, kanalın yıldızlı mesajlarını gör veya panoyu ayarla.",

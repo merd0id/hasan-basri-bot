@@ -5,6 +5,10 @@ from core.security import permissions_card
 from services.member_colors import PALETTE, custom_colors
 
 
+# Rol sırasını, bot izinlerini, kayıt ayarını, log hedeflerini ve renk rollerini tek tek yoklar.
+# Bulduğu eksikleri liste olarak döndürür, hiçbir ayarı kendisi değiştirmez.
+# Çağıran: cogs.dashboard.Dashboard.perform, inspection_card, services.panel_home.attention.
+# Kullandığı: core.audit.destination, services.member_colors.custom_colors.
 def inspect_guild(bot, g):
     store = bot.store
     issues = []
@@ -65,6 +69,10 @@ def inspect_guild(bot, g):
     }
 
 
+# Denetim sonucunu izin kartına üç alan olarak ekler. Üye listesi tam yüklenmemişse boş renk rolü
+# sayısı yerine bunu açıkça yazar.
+# Çağıran: cogs.hub.Hub.panel, core.errors.PermissionHelp.inspect.
+# Kullandığı: inspect_guild, core.security.permissions_card.
 def inspection_card(bot, g):
     """/panel denetim ve hata ekranındaki Yetki denetimi aynı kartı gösterir."""
     result = inspect_guild(bot, g)

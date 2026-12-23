@@ -11,18 +11,29 @@ from database.rewards import TAG_BONUSES, tag_claims
 from services.ranking import Score, bounds, duration, placement, today
 
 
+# İlerlemeyi on parçalı metin çubuğuna çevirir. Hedef aşılsa da çubuk taşmaz.
+# Çağıran: pages.
 def meter(value, goal):
     """İlerlemeyi metin göstergesine çevir."""
     n = min(10, value * 10 // goal)
     return "▰" * n + "▱" * (10 - n)
 
 
+# Aktivite, rozet, sezon ve ekonomi sekmelerinin kartlarını hazırlar. Verileri bir kez okuduğu için
+# sekme değişince yeni sorgu gerekmez.
+# Çağıran: cogs.community.Community.user_info.
+# Kullandığı: services.ranking.today, services.ranking.duration, services.ranking.Score.xp, meter,
+# database.rewards.tag_claims ve 3 yer daha.
 def pages(i, member, score, medals, coins):
     """Üye verilerinden profil sekmelerini oluştur."""
     data = i.client.get_cog("Ranks").data
     gid = i.guild_id
     now = today()
 
+    # Seçilen dönemin sıralamasını ve üyenin puanını getirir. Haftalık karşılaştırmada yalnızca bu
+    # üyeyi okur.
+    # Çağıran: pages.
+    # Kullandığı: services.ranking.Ranking.scores, services.ranking.Score.
     def period(key, anchor):
         """Dönem verilerini hazırla."""
         rows = data.scores(gid, key, anchor, user=member.id if key == "week" else None)
@@ -33,6 +44,8 @@ def pages(i, member, score, medals, coins):
     month, rows = period("month", now)
     result = []
 
+    # Yeni sekme kartını üyenin adı ve avatarıyla başlatıp sonuç listesine ekler.
+    # Çağıran: pages.
     def page(label):
         """Seçilen profil sayfasını oluştur."""
         card = discord.Embed(
@@ -155,19 +168,29 @@ def pages(i, member, score, medals, coins):
     return result
 
 
+# Üyenin avatarını en büyük boyutta gösteren kartı üretir.
+# Çağıran: ProfileView.show_avatar.
 def avatar_card(member):
     """Avatarı Discord'un sakladığı en büyük boyutta göster. Hareketli avatar GIF kalır."""
     card = discord.Embed(title=f"🖼️  {member.display_name}", color=ACCENT)
     return card.set_image(url=member.display_avatar.with_size(4096).url)
 
 
+# Profil kartındaki sekme, avatar ve teşekkür düğmelerini taşır.
+# Kullanan: cogs.community.Community.user_info.
+# Temel sınıf: discord.ui.View.
 class ProfileView(discord.ui.View):
+    # Düğmeleri görüntülenen üyeye göre kurar. Bot hesaplarında sekme, kendi profilinde teşekkür
+    # düğmesi bulunmaz.
     def __init__(self, i, member, card, extra):
         """Sekme seçimini komutu çağıran hesaba bağla."""
         super().__init__(timeout=300)
         self.owner = i.user.id
         avatar = discord.ui.Button(label="Avatarı aç", emoji="🖼️", row=1)
 
+        # Büyük avatarı ayrı kişisel mesajda açar, profil kartını değiştirmez.
+        # Çağıran: ProfileView.
+        # Kullandığı: core.screens.personal, avatar_card.
         async def show_avatar(interaction):
             """Avatarı tarayıcı yerine yalnızca tıklayana görünen ayrı bir mesajda aç."""
             await personal(interaction, embed=avatar_card(member), seconds=MENU)
@@ -180,6 +203,11 @@ class ProfileView(discord.ui.View):
         if self.owner != member.id:
             thanks = discord.ui.Button(label="Teşekkür et", emoji="🤝", row=1)
 
+            # Üyeye bir kez teşekkür kaydeder ve düğmeyi kapatır. Sayı profil ve rozet ekranlarında
+            # kullanılır.
+            # Çağıran: ProfileView.
+            # Kullandığı: core.permissions.policy_allows, database.store.Denied,
+            # cogs.community.public.
             async def thank(interaction):
                 from cogs.community import public
                 from core.permissions import policy_allows
@@ -214,6 +242,10 @@ class ProfileView(discord.ui.View):
                 style=discord.ButtonStyle.primary if not idx else discord.ButtonStyle.secondary,
             )
 
+            # Seçilen sekmenin kartını gösterir ve düğme renklerini günceller. İlk karttaki profil
+            # görselini korur.
+            # Çağıran: ProfileView.
+            # Kullandığı: cogs.registration_setup.SetupWizard.cards.
             async def select(interaction, index=idx):
                 """Seçilen sekmeyle profil mesajını yenile."""
                 for j, tab in enumerate(self.tabs):
@@ -231,10 +263,15 @@ class ProfileView(discord.ui.View):
             self.tabs.append(button)
             self.add_item(button)
 
+    # Düğmeleri yalnızca profili açan kişinin kullanmasını sağlar.
+    # Çağıran: her tıklamadan önce discord.py.
     async def interaction_check(self, i):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         return i.user.id == self.owner
 
+    # Düğme hatasını kullanıcıya kişisel yanıt olarak gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)

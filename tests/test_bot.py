@@ -12,7 +12,11 @@ from core.bot import create_bot
 from database.store import Denied, Store
 
 
+# Yetki, ceza sınırı ve komut adlarının temel kurallarını ortak ortamda sınar.
+# Temel sınıf: unittest.TestCase.
 class Tests(unittest.TestCase):
+    # Her test için ayrı veritabanı, sunucu ve moderatör hazırlar.
+    # Kullandığı: database.store.Store.
     def setUp(self):
         self.db = Store(":memory:")
         self.addCleanup(self.db.db.close)
@@ -21,6 +25,8 @@ class Tests(unittest.TestCase):
         self.i = Obj(guild=self.g, user=Obj(id=11, get_role=lambda r: r == 5))
         self.i.client = Obj(allowed={1}, store=self.db)
 
+    # Üye, moderatör ve kurucu erişimlerinin birbirinden ayrıldığını doğrular.
+    # Kullandığı: core.permissions.access, database.store.Denied.
     def test_access(self):
         self.assertFalse(main.access(self.i)[1])
         with self.assertRaises(Denied):
@@ -34,12 +40,16 @@ class Tests(unittest.TestCase):
         with self.assertRaises(Denied):
             main.access(self.i)
 
+    # Kurucuya, kendine ve üst role ceza verilemediğini sınar.
+    # Kullandığı: database.store.Denied, core.permissions.check_target.
     def test_targets(self):
         for uid, rank in [(10, 1), (11, 1), (12, 5), (13, 8)]:
             target = Obj(id=uid, top_role=rank, bot=False, get_role=lambda r: None)
             with self.assertRaises(Denied):
                 main.check_target(self.g, self.i.user, target, False, 5)
 
+    # Otomatik dağıtılan rolde zararsız izinlerin kabul, tehlikeli iznin reddedildiğini sınar.
+    # Kullandığı: core.permissions.safe_role, database.store.Denied.
     def test_role(self):
         role = Mock(managed=False, permissions=discord.Permissions.none())
         role.is_default.return_value = False
@@ -53,6 +63,9 @@ class Tests(unittest.TestCase):
         with self.assertRaises(Denied):
             main.safe_role(self.g, role)
 
+    # Ceza sınırının bot yeniden başlayınca sıfırlanmadığını ve sunucular arasında karışmadığını
+    # doğrular.
+    # Kullandığı: database.store.Store, database.store.Store.reserve, database.store.Denied.
     def test_restart(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "test.db"
@@ -69,6 +82,9 @@ class Tests(unittest.TestCase):
             finally:
                 db.db.close()
 
+    # Sunucunun toplam ceza sınırının farklı moderatörleri de kapsadığını, kurucunun aşabildiğini
+    # sınar.
+    # Kullandığı: database.store.Store.reserve, database.store.Denied.
     def test_total(self):
         for actor in range(5):
             self.db.reserve(1, actor, 20, "kick", "test")
@@ -76,6 +92,8 @@ class Tests(unittest.TestCase):
             self.db.reserve(1, 7, 20, "ban", "test")
         self.db.reserve(1, 10, 20, "ban", "test", True)
 
+    # Saatlere yayılan cezaların günlük sınıra takıldığını doğrular.
+    # Kullandığı: database.store.Store.reserve, database.store.Denied.
     def test_daily(self):
         for t in [1000, 2000]:
             with patch("database.store.time.time", return_value=t):
@@ -84,6 +102,8 @@ class Tests(unittest.TestCase):
         with patch("database.store.time.time", return_value=3000), self.assertRaises(Denied):
             self.db.reserve(1, 11, 20, "kick", "test")
 
+    # Discord'daki komut seçeneklerinin Türkçe ve açıklamalı kaldığını sınar.
+    # Kullandığı: core.bot.create_bot, core.bot.Bot.load_modules.
     def test_discord_language(self):
         expected = {
             "kurulum": {"moderator": "moderatör", "member": "üye"},
@@ -117,6 +137,8 @@ class Tests(unittest.TestCase):
             for option in data["options"]:
                 self.assertGreater(len(option["description"]), 5)
 
+    # Eski Türkçe ceza kayıtlarının kayıpsız çevrildiğini ve sınıra sayıldığını doğrular.
+    # Kullandığı: database.store.Store, database.store.Denied, database.store.Store.reserve.
     def test_legacy_history_and_limits(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "legacy.db"

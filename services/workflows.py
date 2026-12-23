@@ -23,10 +23,17 @@ ACTIONS = {
 }
 
 
+# Sunucunun etkin otomasyon kurallarını okur. Olay anahtarı kuralın eşik, işlem ve bekleme
+# değerlerine gider.
+# Çağıran: services.panel_history.flow_read, update, fire, waiting ve 1 yer daha.
 def rules(store, gid):
     return json.loads(store.get(gid, "v10_rules", "{}"))
 
 
+# Kuralın olayını, eşiğini, beklemesini ve işlemini doğrular. Acil durum açma yalnızca toplu silme
+# ve yasaklamada seçilebilir.
+# Çağıran: update.
+# Kullandığı: database.store.Denied.
 def validate(data):
     key = data.get("event")
     if not isinstance(key, str) or key not in EVENTS:
@@ -44,10 +51,17 @@ def validate(data):
     return key, {"limit": n, "mode": mode, "wait": wait}
 
 
+# Ölçülen değerin eşiği karşılayıp karşılamadığını söyler. Hesap yaşında küçük değer, diğerlerinde
+# büyük değer eşleşir.
+# Çağıran: update, fire.
 def matches(key, rule, value):
     return value < rule["limit"] if key == "young" else value >= rule["limit"]
 
 
+# Kuralı kaydeder, kapatır veya örnek değerle dener. Log seçildiyse özel log kanalını kayıttan önce
+# arar.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: rules, validate, database.store.Denied, matches, core.audit.destination.
 def update(bot, g, data):
     store = bot.store
     current = rules(store, g.id)
@@ -69,6 +83,11 @@ def update(bot, g, data):
     return "Kural kaydedildi."
 
 
+# Olay kuralı karşılıyorsa bildirimi veya acil durumu çalıştırır. Bekleme ve dakikalık sınır, aynı
+# olayın mesaj yağmuruna dönüşmesini önler.
+# Çağıran: cogs.automation.Automation.on_member_join, cogs.guard.Guard.on_voice_state_update,
+# cogs.safety.Safety.on_audit_log_entry_create, waiting.
+# Kullandığı: rules, matches, core.audit.destination.
 async def fire(bot, g, key, value, subject, detail):
     if g.id not in bot.allowed:
         return
@@ -119,6 +138,10 @@ async def fire(bot, g, key, value, subject, detail):
         db.execute("UPDATE hb_runs SET result=? WHERE id=?", (result, rid))
 
 
+# İlk yanıtı geciken talepleri tarayıp fire işlevine verir. Bu olay kendiliğinden gelmediği için
+# dönemsel görevden çağrılır.
+# Çağıran: cogs.automation.Automation.pending_tickets.
+# Kullandığı: rules, fire.
 async def waiting(bot, g):
     rule = rules(bot.store, g.id).get("ticket")
     if not rule:
@@ -133,6 +156,10 @@ async def waiting(bot, g):
             )
 
 
+# Otomasyon sayfasındaki kuralları, son çalışmaları, güvenlik denetimini ve kısa sunucu özetini
+# hazırlar.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: rules, core.audit.destination.
 def overview(bot, g):
     store = bot.store
     db = store.db

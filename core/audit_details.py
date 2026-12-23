@@ -37,12 +37,21 @@ LABELS = {
 }
 
 
+# Metni tek satıra indirir, sırları maskeler, etiket ve biçim işaretlerini etkisizleştirir, 145
+# karaktere keser. Kanal adı gibi kullanıcı girdisi log kartını bozamaz.
+# Çağıran: cogs.moderation.Moderation.unban, display, details, services.member_log.describe_exit ve
+# 4 yer daha.
+# Kullandığı: core.security.redact.
 def clean(value):
     return discord.utils.escape_markdown(
         discord.utils.escape_mentions(redact(" ".join(str(value).split())))
     )[:145]
 
 
+# Discord nesnesini alanın türüne göre okunur metne çevirir. Örneğin süreyi tarihe, bit hızını kbps
+# değerine, rolleri etikete dönüştürür.
+# Çağıran: details.
+# Kullandığı: clean.
 def display(key, value):
     if value is None:
         return "—"
@@ -67,6 +76,10 @@ def display(key, value):
     return clean(value)
 
 
+# Denetim kaydının önceki ve sonraki hâlini LABELS içindeki alanlarda karşılaştırır, yalnızca
+# değişenleri yazar. Liste sabittir, böylece tanınmayan veya hassas bir alan loga sızmaz.
+# Çağıran: cogs.safety.Safety.on_audit_log_entry_create.
+# Kullandığı: core.audit.profile, clean, display.
 def details(entry, action):
     target = entry.target
     tid = getattr(target, "id", None)

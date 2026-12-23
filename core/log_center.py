@@ -17,6 +17,9 @@ from database import logbook as book
 from database.store import Denied
 
 
+# audit_index'ten türleri, log_detail'den başlıkları sayar ve birleştirilen silmeleri ekler.
+# Baştaki + işareti sıfır olan sayaçları atar.
+# Çağıran: report.
 def tally(db, gid, a, b):
     """Aralıktaki kartları türe ve başlığa göre say. Tek kartta birleşen silmeler ayrı sayılır."""
     args = (gid, a, b)
@@ -45,6 +48,9 @@ def tally(db, gid, a, b):
     return +counts, +titles
 
 
+# Kayıtları günün başlangıcına göre 3600 saniyelik dilimlere böler. Sonuç grafikte kullanılacak 24
+# sayılık listedir.
+# Çağıran: digest.
 def hourly(db, gid, start):
     """Günün saatlik kayıt sayıları. Türkiye'de saat farkı sabit olduğu için gün 24 saattir."""
     a = int(start.timestamp())
@@ -58,6 +64,10 @@ def hourly(db, gid, start):
     return result
 
 
+# Rapor kartını kurar, veri varsa grafiği ayrı bir iş parçacığında çizer. Çizim botu bekletmez,
+# başarısız olursa kart grafiksiz gönderilir.
+# Çağıran: core.audit.SettingsView.stats, tick, services.previews.reports.
+# Kullandığı: report, hourly, services.cards.hourly_chart.
 async def digest(bot, guild, start, *, attach=True):
     """Özet kartını ve saatlik grafiğini channel.send ile gönderilebilecek biçimde hazırla."""
     embed = report(bot, guild, start)
@@ -76,6 +86,10 @@ async def digest(bot, guild, start, *, attach=True):
     return {"embed": embed, "file": discord.File(image, filename="log-ozeti.png")}
 
 
+# Seçilen günü bir önceki günle karşılaştırıp özet kartını hazırlar. Gün sürüyorsa dünün yalnızca
+# aynı saate kadarki bölümü alınır, yoksa her sabah düşüş görünürdü.
+# Çağıran: digest.
+# Kullandığı: tally, core.log_cache.permitted.
 def report(bot, guild, start):
     db = bot.store.db
     a = int(start.timestamp())
@@ -87,6 +101,9 @@ def report(bot, guild, start):
     old_counts, old_titles = tally(db, guild.id, a - 86400, until)
     compare = bool(old_counts)
 
+    # Sayıyı ve önceki güne göre farkını yazar. Dünden kayıt yoksa karşılaştırma anlamsız olduğu
+    # için ok eklenmez.
+    # Çağıran: report.
     def shown(now, old):
         change = f" {'▲' if now > old else '▼'}{abs(now - old)}" if compare and now != old else ""
         return f"**{now}**{change}"
@@ -153,6 +170,10 @@ def report(bot, guild, start):
     return embed
 
 
+# operations.report verilerinden mesaj, giriş ve çıkış toplamlarını yazar. Bugün henüz bitmediği
+# için listenin son günü atılır.
+# Çağıran: tick, services.previews.reports.
+# Kullandığı: services.operations.report.
 def digest_text(store, guild, period):
     """Kurucuya özel mesajla giden günlük veya haftalık rapor."""
     from services.operations import report as stats
@@ -166,6 +187,11 @@ def digest_text(store, guild, period):
     )
 
 
+# Eski kayıtları temizler, zamanı gelen kurucu raporunu ve log özetini gönderir. Gönderilen gün
+# ayara yazılır, böylece yeniden başlatmada aynı rapor iki kez gitmez.
+# Çağıran: cogs.events.Events.timer.
+# Kullandığı: database.logbook.cleanup, digest_text, core.audit.destination, digest,
+# database.logbook.day_start.
 async def tick(bot, now=None):
     now = now or datetime.now(book.TR)
     store = bot.store
@@ -210,6 +236,9 @@ async def tick(bot, now=None):
             store.put(gid, "log_sent", day)
 
 
+# GG.AA.YYYY metnini Türkiye saatiyle saniyeye çevirir. Boş değer 0 olur ve alt sınır uygulanmaz.
+# Çağıran: cogs.admin.Admin.search_logs.
+# Kullandığı: database.store.Denied.
 def date_filter(value):
     if value:
         try:
@@ -219,12 +248,21 @@ def date_filter(value):
     return 0
 
 
+# /logara sonuçlarının sayfalanan ekranı. Filtreler nesnede kalır, sonuçlar her sayfada yeniden
+# sorgulanır.
+# Kullanan: cogs.admin.Admin.search_logs, Results.move.
+# Temel sınıf: discord.ui.View.
 class Results(discord.ui.View):
+    # Filtreleri ve sayfa numarasını saklar.
     def __init__(self, filters, page=0):
         super().__init__(timeout=MENU)
         self.filters = filters
         self.page = page
 
+    # Yalnızca üyenin Discord'da görebildiği log kanallarında arar. Altı satır ister, beşini
+    # gösterir. Altıncı satır sonraki sayfa olup olmadığını söyler.
+    # Kullandığı: core.permissions.access, core.permissions.policy_allows, database.store.Denied,
+    # core.audit.destination, core.log_cache.permitted ve 3 yer daha.
     def card(self, i):
         guild, _, _ = access(i)
         if not policy_allows(i, "logara"):
@@ -266,6 +304,10 @@ class Results(discord.ui.View):
             card.add_field(name=f"{icon} {title or label}", value=" · ".join(parts), inline=False)
         return card
 
+    # Yeni sayfa görünümünü kurar. Yetki bu arada alındıysa Denied metnini gösterir ve sayfayı
+    # değiştirmez.
+    # Çağıran: Results.prev, Results.next.
+    # Kullandığı: database.store.Denied, core.screens.personal.
     async def move(self, i, step):
         view = Results(self.filters, max(0, self.page + step))
         try:
@@ -275,10 +317,16 @@ class Results(discord.ui.View):
         await personal(i, embed=card, view=view, mode="edit", seconds=MENU)
         self.stop()
 
+    # Bir sayfa geri gider.
+    # Çağıran: düğmeye basılması, Results.card.
+    # Kullandığı: Results.move.
     @discord.ui.button(label="Önceki", emoji="◀️")
     async def prev(self, i, button):
         await self.move(i, -1)
 
+    # Bir sayfa ileri gider.
+    # Çağıran: düğmeye basılması, Results.card.
+    # Kullandığı: Results.move.
     @discord.ui.button(label="Sonraki", emoji="▶️")
     async def next(self, i, button):
         await self.move(i, 1)

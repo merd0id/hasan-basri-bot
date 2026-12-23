@@ -26,6 +26,10 @@ from database.store import Denied
 from services import banter, delete_actor, delete_groups, message_media, voice_log
 
 
+# Log kartına konacak mesaj metnini hazırlar. Kurucu ayarı, mesaj izni veya yaş sınırı uygun
+# değilse metin vermez ve parolaları gizler.
+# Çağıran: message_details, Guard.on_raw_bulk_message_delete, Guard.on_raw_message_delete.
+# Kullandığı: core.log_cache.masked.
 def excerpts(bot, guild, cached, new=None, channel_id=None):
     """Mesaj alıntısı gösterme koşullarını uygula."""
     if (
@@ -60,6 +64,10 @@ def excerpts(bot, guild, cached, new=None, channel_id=None):
     return tuple((key, log_cache.masked(value) or "Metin yok") for key, value in rows)
 
 
+# Silme veya düzenleme kartının iki satırlık özetini yazar. Kesin bilinmeyen yazar ve silen kişi
+# açıkça belirtilir.
+# Çağıran: Guard.on_raw_message_delete.single, Guard.on_raw_message_edit.
+# Kullandığı: deleter_text, services.delete_actor.Result, span.
 def message_lead(mid, cid, author_id, *, edited=False, deleter=None):
     """Yer, yazar, silen ve zamanı iki satırda özetle. Tahmini kesin bilgi gibi yazma."""
     sent = discord.utils.snowflake_time(mid)
@@ -74,6 +82,8 @@ def message_lead(mid, cid, author_id, *, edited=False, deleter=None):
     )
 
 
+# Silen kişiyi etiketler veya neden bulunamadığını yazar. Tahmini kesin suçlama gibi göstermez.
+# Çağıran: message_lead, Guard.on_raw_message_delete.render.
 def deleter_text(deleter):
     """Silen kişi kesin değilse etiketlemek yerine nedenini yaz."""
     if deleter.user_id:
@@ -82,6 +92,10 @@ def deleter_text(deleter):
     return "Silen belirlenemedi" + (f" ({deleter.note})" if deleter.note else "")
 
 
+# Metin gösterilebiliyorsa alıntıyı, gösterilemiyorsa nedenini ve ek sayısını döndürür. Kurucu
+# eksik bilginin hangi ayardan geldiğini görür.
+# Çağıran: Guard.on_raw_message_delete, Guard.on_raw_message_edit.
+# Kullandığı: excerpts.
 def message_details(bot, guild, payload, new=None, cached=None):
     """Mesaj metnini, metin yoksa nedenini ve ek sayısını döndür."""
     cached = cached or getattr(payload, "cached_message", None)
@@ -102,6 +116,9 @@ def message_details(bot, guild, payload, new=None, cached=None):
     return rows
 
 
+# Süreyi en büyük iki birimle kısaca yazar. Log özetinde mesajın ne kadar sonra silindiğini
+# anlatır.
+# Çağıran: message_lead.
 def span(seconds):
     """Süreyi gereksiz sıfırlar olmadan yaz: 5 dk 3 sn, 2 sa 4 dk, 3 gün 1 sa."""
     parts = [
@@ -114,6 +131,10 @@ def span(seconds):
     return " ".join(shown[:2]) or "0 sn"
 
 
+# Mesaj yazarının kimliğini verir. Webhook gönderilerinde kimlik bir üyeye ait olmadığı için boş
+# döner.
+# Çağıran: Guard.on_raw_bulk_message_delete, Guard.on_raw_message_delete,
+# Guard.on_raw_message_edit.
 def message_author(message):
     # Webhook kimliği bir Discord kullanıcı profiline ait değildir.
     """Erişilebilir olay verisinden mesaj yazarını belirle."""
@@ -122,6 +143,9 @@ def message_author(message):
     return getattr(message.author, "id", None)
 
 
+# Son katılım zamanlarını sayarak toplu girişi yakalar. Uyarıdan sonra listeyi boşaltır, aynı dalga
+# her üyede yeniden uyarı üretmez.
+# Çağıran: Guard.on_member_join.
 def join_limit(arrivals, now, limit, window):
     """Toplu katılım sınırını denetle."""
     while arrivals and arrivals[0] < now - window:
@@ -133,6 +157,9 @@ def join_limit(arrivals, now, limit, window):
     return True
 
 
+# Mesajda toplu etiket, davet reklamı, tekrar veya hızlı gönderim arar. Görünmez karakterleri
+# temizleyerek filtreyi aşma denemelerini de sayar.
+# Çağıran: Guard.on_message.
 def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, flood=6):
     # Görünmez karakter ve farklı Unicode biçimleriyle yinelenen gönderileri birleştir.
     """Mesajdaki kural ihlalini belirle."""
@@ -153,6 +180,8 @@ def violation(history, now, text, mentions, mention_limit=5, duplicate_limit=3, 
         return "Hızlı mesaj gönderimi"
 
 
+# Mesaj ve ses etkinliğini günlük sayaçlara ekler. Yedi günden eski sayaçları günde bir kez siler.
+# Çağıran: Guard.on_message, Guard.on_voice_state_update.
 def register(store, guild, user, kind, amount, channel_id=None):
     """Günlük etkinliği sunucu ve kullanıcı bazında kaydet."""
     day = int(time.time() // 86400)
@@ -179,7 +208,15 @@ def register(store, guild, user, kind, amount, channel_id=None):
             store.activity_cleanup[guild] = day
 
 
+# Mesaj, üye, davet ve ses olaylarını ilk karşılayan bileşendir. Filtre, log, seviye ve özel oda
+# işlerini doğru sırayla çağırır.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Guard(commands.Cog):
+    # Filtre yardımcılarını, son mesaj ve katılım listelerini kurar. Listelerin sınırı olduğu için
+    # yoğun sunucuda bellek büyümez.
+    # Kullandığı: services.message_media.Previews, cogs.content_guard.ContentGuard,
+    # services.banter.Banter.
     def __init__(self, bot):
         """Mesaj ve katılım olaylarının takibini başlat."""
         self.bot = bot
@@ -192,6 +229,11 @@ class Guard(commands.Cog):
         self.voice = {}
         self.room_locks = defaultdict(asyncio.Lock)
 
+    # Mesajı önce önbelleğe ve filtrelere, sonra kısayol, seviye ve istatistiklere verir. Silinen
+    # mesaj sıradaki adımlara geçmediği için puan kazandırmaz.
+    # Çağıran: Discord olayı on_message.
+    # Kullandığı: core.log_cache.remember, services.message_media.enforce,
+    # core.log_cache.permitted, core.permissions.staff_level, violation ve 6 yer daha.
     @commands.Cog.listener()
     async def on_message(self, message):
         """Gelen mesajı filtre ve etkinlik akışına al."""
@@ -279,6 +321,11 @@ class Guard(commands.Cog):
         # En sonda çalışır. Filtrelerin sildiği mesaj ve metin komutları buraya ulaşmaz.
         await self.banter.handle(message)
 
+    # Toplu girişi denetler, karşılamayı başlatır ve gerekirse yeni üyeyi kısıtlar. Eşikler
+    # kurucunun baskın ayarından okunur.
+    # Çağıran: Discord olayı on_member_join.
+    # Kullandığı: services.containment.arrived, join_limit, services.containment.raid,
+    # core.audit.audit_event, cogs.welcome.Welcome.welcome_member ve 1 yer daha.
     @commands.Cog.listener()
     async def on_member_join(self, member):
         """Katılımı kaydet ve giriş sınırını denetle."""
@@ -308,16 +355,26 @@ class Guard(commands.Cog):
             await welcome.welcome_member(member)
         await containment.restrict(self.bot, guild)
 
+    # Oluşturulan daveti invite_log ile kaydeder.
+    # Çağıran: Discord olayı on_invite_create.
+    # Kullandığı: Guard.invite_log.
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
         """Davet oluşturmayı logla."""
         await self.invite_log(invite, "Oluşturuldu")
 
+    # Silinen daveti invite_log ile kaydeder.
+    # Çağıran: Discord olayı on_invite_delete.
+    # Kullandığı: Guard.invite_log.
     @commands.Cog.listener()
     async def on_invite_delete(self, invite):
         """Davet silmeyi logla."""
         await self.invite_log(invite, "Silindi")
 
+    # Davet kartını hazırlar ve kodun yalnızca son üç harfini gösterir. Log okuyan kişi daveti
+    # kullanamaz.
+    # Çağıran: Guard.on_invite_create, Guard.on_invite_delete.
+    # Kullandığı: core.audit.audit_event.
     async def invite_log(self, invite, status):
         """Davet olayını ilgili log kanalına ilet."""
         if invite.guild and invite.guild.id in self.bot.allowed:
@@ -357,6 +414,10 @@ class Guard(commands.Cog):
                     else None,
                 )
 
+    # Toplu silmeyi tek kartta özetler ve bilinen metinleri dosyaya ekler. Botun kendi temizliği
+    # zaten loglandığı için atlanır.
+    # Çağıran: Discord olayı on_raw_bulk_message_delete.
+    # Kullandığı: core.log_cache.restore, excerpts, message_author, core.audit.audit_event.
     @commands.Cog.listener()
     async def on_raw_bulk_message_delete(self, payload):
         """Toplu silme olayını tek kayıtta özetle."""
@@ -405,6 +466,10 @@ class Guard(commands.Cog):
                 ),
             )
 
+    # Rol değişikliklerini karşılaştırıp loglar. Aynı değişikliği denetim kaydı işlediyse ikinci
+    # kart göndermez.
+    # Çağıran: Discord olayı on_member_update.
+    # Kullandığı: cogs.safety.Safety.audit_received, core.audit.audit_event.
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
         """Üyelik değişikliklerini karşılaştır."""
@@ -445,6 +510,11 @@ class Guard(commands.Cog):
                 ),
             )
 
+    # Silinen mesajın yazarını, sileni, metnini ve eklerini bulup loglar. Art arda silinen kısa
+    # mesajları tek kartta toplar.
+    # Çağıran: Discord olayı on_raw_message_delete.
+    # Kullandığı: core.log_cache.restore, message_author, services.delete_actor.identify, excerpts,
+    # services.message_media.links ve 4 yer daha.
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         """Önbellekte bulunmayan silmeleri de işle."""
@@ -491,6 +561,9 @@ class Guard(commands.Cog):
                 "message_user": user,
             }
 
+            # Tek silme için kartı yollar veya var olan grup kartının yerine yazar.
+            # Çağıran: Guard.on_raw_message_delete, Guard.on_raw_message_delete.render.
+            # Kullandığı: core.audit.audit_event, message_lead.
             async def single(card=None):
                 return await audit_event(
                     self.bot,
@@ -511,6 +584,11 @@ class Guard(commands.Cog):
                 await single()
                 return
 
+            # Gruptaki mesaj sayısına göre tekli ya da birleşik kart hazırlar. delete_groups yeni
+            # silme geldikçe çağırır.
+            # Çağıran: Guard.on_raw_message_delete.
+            # Kullandığı: Guard.on_raw_message_delete.single, core.audit.audit_event, deleter_text,
+            # database.logbook.merge.
             async def render(items, card):
                 if len(items) == 1:
                     return await single(card)
@@ -554,6 +632,11 @@ class Guard(commands.Cog):
                 render,
             )
 
+    # Düzenlenen mesajı yeniden filtreler, sürümünü saklar ve farkı loglar. Yalnızca bağlantı
+    # önizlemesi değiştiyse kart üretmez.
+    # Çağıran: Discord olayı on_raw_message_edit.
+    # Kullandığı: services.message_media.enforce, core.log_cache.restore, core.log_cache.remember,
+    # core.audit.audit_event, message_lead ve 2 yer daha.
     @commands.Cog.listener()
     async def on_raw_message_edit(self, payload):
         """Düzenleme olayını erişilebilen verilerle kaydet."""
@@ -640,6 +723,11 @@ class Guard(commands.Cog):
                 ),
             )
 
+    # Ses geçişini loglar, süreyi sayaca yazar ve özel odaları günceller. Kaydı oda silinmeden önce
+    # hazırlar, yoksa kanal bilgisi kaybolur.
+    # Çağıran: Discord olayı on_voice_state_update.
+    # Kullandığı: services.voice_log.activity, cogs.rooms.reconcile, services.voice_log.transition,
+    # services.workflows.fire, register ve 2 yer daha.
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         """Ses geçişini kaydet ve oda durumunu güncelle."""
@@ -696,11 +784,19 @@ class Guard(commands.Cog):
                     **report,
                 )
 
+    # Özel oda ve içerik itirazı düğmelerini kaydeder. Yeniden başlatmadan önceki mesajlar
+    # çalışmayı sürdürür.
+    # Çağıran: modül yüklenince discord.py.
+    # Kullandığı: cogs.rooms.RoomControls, cogs.content_guard.Appeal.
     async def cog_load(self):
         """Yeniden başlatma sonrası oda ve itiraz düğmelerini tekrar kaydet."""
         self.bot.add_view(RoomControls())
         self.bot.add_view(Appeal())
 
+    # Denetim kaydındaki silme sayılarını başlangıç değeri olarak okur. Silen kişi sonradan sayının
+    # artışından bulunur.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: services.delete_actor.baseline.
     @commands.Cog.listener("on_ready")
     async def read_deletion_counts(self):
         """Silme sayaçlarının başlangıç değerlerini al."""
@@ -708,6 +804,9 @@ class Guard(commands.Cog):
             if guild.id in self.bot.allowed and not guild.unavailable:
                 await delete_actor.baseline(self.bot, guild)
 
+    # Bot kapalıyken boşalan veya silinen özel odaları düzeltir, ses kayıtlarını geri yükler.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: services.voice_log.restore, cogs.rooms.forget, cogs.rooms.reconcile.
     @commands.Cog.listener()
     async def on_ready(self):
         """Bağlantı sonrası oda kayıtlarını denetle."""
@@ -736,12 +835,20 @@ class Guard(commands.Cog):
                         except discord.HTTPException:
                             logging.getLogger(__name__).warning("Oda kontrol edilemedi • %s", cid)
 
+    # Silinen özel odanın sahiplik kaydını kaldırır.
+    # Çağıran: Discord olayı on_guild_channel_delete.
+    # Kullandığı: cogs.rooms.forget.
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
         """Silinen odanın kaydını temizle."""
         if channel.guild.id in self.bot.allowed:
             forget(self.bot.store, channel.guild.id, channel.id)
 
+    # Giriş kanalına geçen üyeye oda açar veya var olan odasına taşır. Boş kalan odayı kapatır, üye
+    # bu sırada ayrılırsa yeni odayı siler.
+    # Çağıran: Guard.on_voice_state_update.
+    # Kullandığı: cogs.rooms.reconcile, cogs.hub.enabled, cogs.rooms.owned, cogs.rooms.forget,
+    # cogs.rooms.restored ve 1 yer daha.
     async def update_rooms(self, member, before, after):
         """Ses hareketine göre özel odaları yönet."""
         guild = member.guild
@@ -795,6 +902,9 @@ class Guard(commands.Cog):
                 store.put(guild.id, f"room:{room.id}", None)
             raise
 
+    # Oda sahibinin seçtiği onaylı üyeye giriş izni verir. Oda yasağı veya davet kilidi varsa izni
+    # değiştirmez.
+    # Kullandığı: database.store.Denied, cogs.hub.enabled, cogs.rooms.befriend, core.ui.reply.
     async def invite(self, interaction, member: discord.Member):
         """Kendi özel ses odana onaylı bir üyeyi davet eder."""
         guild = interaction.guild

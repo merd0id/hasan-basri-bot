@@ -21,6 +21,10 @@ BAD = re.compile(
 )
 
 
+# Üyenin yazdığı adı doğrular ve sembolünü korur. Harf yerine rakam koyarak küfür veya reklam
+# gizlemeyi de yakalar.
+# Çağıran: NameForm.on_submit.
+# Kullandığı: database.store.Denied.
 def nickname(member, raw, symbol):
     """Boş girişte profil adını kullan, mevcut ön eki koru."""
     current = member.nick or ""
@@ -61,6 +65,8 @@ def nickname(member, raw, symbol):
     return value if raw or prefix else None
 
 
+# Rolün adının beklenen İsim Değiştirme rolüyle eşleştiğini Türkçe harf farklarını gözeterek bulur.
+# Çağıran: check, Nicknames.setup_role.
 def named(role):
     """Kurucunun elle açtığı rolü büyük küçük harf farkı olmadan tanı."""
     return " ".join(role.name.split()).casefold().replace("\u0307", "") == ROLE.casefold().replace(
@@ -68,6 +74,10 @@ def named(role):
     )
 
 
+# Komut iznini, acil durumu ve gerekli rolü denetler. Form gönderilirken de çağrılır çünkü rol o
+# arada alınabilir.
+# Çağıran: NameForm.on_submit, Nicknames.change.
+# Kullandığı: core.permissions.policy_allows, database.store.Denied, named.
 def check(i):
     """Form açılırken ve kaydedilirken rolü denetle."""
     store = i.client.store
@@ -78,6 +88,9 @@ def check(i):
         raise Denied(f"{ROLE} rolü gerekiyor.")
 
 
+# Üyenin yeni sunucu adını yazdığı formdur.
+# Kullanan: Nicknames.change.
+# Temel sınıf: discord.ui.Modal.
 class NameForm(discord.ui.Modal, title="Sunucu adım"):
     name_input = discord.ui.TextInput(
         label="Yeni isim • sıfırlamak için boş bırak",
@@ -86,11 +99,15 @@ class NameForm(discord.ui.Modal, title="Sunucu adım"):
         placeholder="İstediğin zaman değiştirebilirsin",
     )
 
+    # Formu açan hesabı ve ortak meşgul listesini saklar.
     def __init__(self, i, busy):
         super().__init__(timeout=300)
         self.actor = (i.guild_id, i.user.id)
         self.busy = busy
 
+    # Adı doğrulayıp Discord'a yazar. Meşgul listesi iki formun aynı anda ad değiştirmesini önler.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: database.store.Denied, check, nickname, core.screens.personal.
     async def on_submit(self, i):
         if self.actor != (i.guild_id, i.user.id) or self.actor in self.busy:
             raise Denied("Bu form şu anda kullanılamıyor.")
@@ -107,14 +124,24 @@ class NameForm(discord.ui.Modal, title="Sunucu adım"):
             self.busy.discard(self.actor)
         await personal(i, "Sunucudaki takma adın güncellendi.", mode="followup", seconds=SUCCESS)
 
+    # Form hatasını üyeye kişisel yanıt olarak gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, interaction, exc):
         await error(interaction, exc)
 
 
+# Üyenin kendi adını değiştirme ve kurucunun rolü kurma komutlarını sağlar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Nicknames(commands.Cog):
+    # Süren ad değişikliklerinin listesini açar.
     def __init__(self):
         self.busy = set()
 
+    # Rolü denetleyip ad formunu açar.
+    # Çağıran: Discord'da /ismim komutu.
+    # Kullandığı: check, NameForm.
     @ac.command(
         name="ismim",
         description="Kendi takma adını değiştir veya sıfırla. İsim Değiştirme rolü gerekir.",
@@ -123,6 +150,9 @@ class Nicknames(commands.Cog):
         check(i)
         await i.response.send_modal(NameForm(i, self.busy))
 
+    # Var olan rolü kullanır veya izinsiz bir rol oluşturur, istenen ad sembolünü kaydeder.
+    # Çağıran: Discord'da /ismimkur komutu.
+    # Kullandığı: core.permissions.access, named, core.ui.reply.
     @ac.command(
         name="ismimkur",
         description="İsim Değiştirme rolünü oluştur veya mevcut rolü kullan. Rolü üyelere elle ver.",

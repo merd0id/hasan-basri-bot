@@ -9,6 +9,9 @@ from database.store import Denied
 LIMIT = 32
 
 
+# Turnuva, katılımcı, kadro ve maç odası tablolarını kurar. Eski kurulumdaki turnuva tablosuna yeni
+# sütunları ekler.
+# Çağıran: cogs.tournament.Tournaments.
 def install(db):
     """Turnuva tablolarını hazırla."""
     db.executescript("""
@@ -34,6 +37,11 @@ def install(db):
             db.execute("ALTER TABLE cups ADD COLUMN rooms INTEGER NOT NULL DEFAULT 0")
 
 
+# Kayıt aşamasındaki veya süren turnuvayı getirir. İşlem yapan bütün işlevler açık turnuva yoksa
+# aynı hatayı verir.
+# Çağıran: cogs.tournament.Entry.join, cogs.tournament.Entry.roster, cogs.tournament.Roster.pick,
+# cogs.tournament.Tournaments.enroll ve 15 yer daha.
+# Kullandığı: database.store.Denied, load.
 def active(db, guild):
     """Sunucunun açık turnuvasını sözlük olarak döndür."""
     row = db.execute(
@@ -59,6 +67,9 @@ KEYS = (
 )
 
 
+# Turnuvayı kimliğiyle okuyup JSON alanlarını listeye çevirir. Bitmiş turnuvanın son kartını çizmek
+# için de kullanılabilir.
+# Çağıran: cogs.tournament.Tournaments.sync, active.
 def load(db, cup):
     """Turnuvayı durumundan bağımsız oku."""
     row = db.execute(f"SELECT {','.join(KEYS)} FROM cups WHERE id=?", (cup,)).fetchone()
@@ -68,11 +79,19 @@ def load(db, cup):
     return data
 
 
+# Katılımcıların kimlik ve ad eşleşmesini kayıt sırasıyla verir. Takım turnuvasında kimlik kaptana,
+# ad takıma aittir.
+# Çağıran: cogs.tournament.Entry.roster, cogs.tournament.Tournaments.enroll,
+# cogs.tournament.Tournaments.refresh, cogs.tournament.Tournaments.open_rooms ve 8 yer daha.
 def entries(db, cup):
     """Katılımcı kimliklerini görünen adlarıyla döndür."""
     return dict(db.execute("SELECT user,name FROM cup_entries WHERE cup=? ORDER BY rowid", (cup,)))
 
 
+# Yeni turnuva satırını açar. Benzersiz indeks, iki yetkilinin aynı anda iki turnuva başlatmasını
+# engeller.
+# Çağıran: cogs.tournament.Tournaments.launch, cogs.tournament.Tournaments.cup.
+# Kullandığı: database.store.Denied.
 def create(db, guild, channel, title, teams, capacity, prize, third=False, rooms=False):
     """Sunucuda aynı anda yalnızca bir turnuva aç."""
     with db:
@@ -94,6 +113,10 @@ def create(db, guild, channel, title, teams, capacity, prize, third=False, rooms
     return row[0]
 
 
+# Kayıt, ad ve kontenjan koşullarını kilit altında denetleyip üyeyi ekler. Son yere aynı anda basan
+# iki kişiden yalnızca biri girer.
+# Çağıran: cogs.tournament.Tournaments.enroll.
+# Kullandığı: active, database.store.Denied, entries.
 def join(db, guild, message, user, name):
     """Kaydı, kontenjan ve durum denetimiyle aynı işlemde yap."""
     with db:
@@ -115,6 +138,9 @@ def join(db, guild, message, user, name):
         db.execute("INSERT INTO cup_entries VALUES(?,?,?)", (cup["id"], user, name))
 
 
+# Oyuncuyu veya takım arkadaşını kayıttan çıkarır. Kaptan ayrılırsa takımın kadrosu da silinir.
+# Çağıran: cogs.tournament.Tournaments.enroll.
+# Kullandığı: active, database.store.Denied.
 def leave(db, guild, message, user):
     """Yalnızca kayıt aşamasında ayrılmaya izin ver."""
     with db:
@@ -129,6 +155,9 @@ def leave(db, guild, message, user):
             raise Denied("Kayıtlı değilsin.")
 
 
+# Takım arkadaşlarını kaptanlarına göre gruplar. Kart ve maç odası izinleri bu sonucu kullanır.
+# Çağıran: cogs.tournament.Tournaments.enroll, cogs.tournament.Tournaments.refresh,
+# cogs.tournament.Tournaments.open_rooms, cogs.tournament.Tournaments.cup ve 1 yer daha.
 def roster(db, cup):
     """Kaptan kimliğine göre takım arkadaşlarını getir."""
     teams = {}
@@ -139,6 +168,9 @@ def roster(db, cup):
     return teams
 
 
+# Kaptanın kadrosunu verilen seçimle tümüyle değiştirir. Bir üye uygun değilse eski kadro korunur.
+# Çağıran: cogs.tournament.Roster.pick.
+# Kullandığı: active, database.store.Denied, entries.
 def set_roster(db, guild, message, captain, users):
     """Kaptanın seçtiği kadroyu kaydet. Üye aynı anda iki takımda olamaz."""
     with db:
@@ -159,6 +191,9 @@ def set_roster(db, guild, message, captain, users):
                 raise Denied("Seçtiğin bir üye başka bir takımda.")
 
 
+# Katılımcı sayısını ikinin kuvvetine tamamlayıp ilk eşleşmeleri kurar. Eksik yerler ilk turu
+# maçsız geçen oyunculara dağılır.
+# Çağıran: start.
 def bracket(players):
     """İlk turu kur. Boş yerler en çok bir tur atlatır, iki boş yer eşleşmez."""
     size = 2
@@ -170,6 +205,9 @@ def bracket(players):
     return [[a, b, None if b else a] for a, b in zip(players[:half], second, strict=True)]
 
 
+# Turdaki bütün maçlar bitince kazananları yeni eşleşmelere koyar. Tek kazanan kaldığında şampiyonu
+# döndürür.
+# Çağıran: start, settle.
 def advance(rounds):
     """Tur bittiyse sonraki turu ekle. Şampiyon belliyse kimliğini döndür."""
     winners = [match[2] for match in rounds[-1]]
@@ -181,6 +219,10 @@ def advance(rounds):
     return None
 
 
+# Katılımcıları güvenli rastgelelikle karıştırıp ilk turu yazar. Aynı işlem kayıt aşamasını
+# kapatır.
+# Çağıran: cogs.tournament.Tournaments.cup, services.systems_panel.update.
+# Kullandığı: active, database.store.Denied, entries, bracket, advance.
 def start(db, guild):
     """Kayıtları kapat ve kurayı çek."""
     with db:
@@ -199,6 +241,9 @@ def start(db, guild):
         )
 
 
+# Oyuncunun henüz sonucu olmayan maçını bulur. Komut ve panel yanlış kişiye sonuç yazamaz.
+# Çağıran: cogs.tournament.Tournaments.cup, services.systems_panel.update, result.
+# Kullandığı: database.store.Denied.
 def pending(rounds, user, third=None):
     """Oyuncunun sonuç bekleyen maçını bul. Üçüncülük maçı son turla birlikte sürer."""
     matches = (rounds[-1] if rounds else []) + ([third] if third else [])
@@ -208,10 +253,16 @@ def pending(rounds, user, third=None):
     return match
 
 
+# Biten maçlarda elenenleri çıkarır. Üçüncülük maçının iki oyuncusu yarı finalden böyle bulunur.
+# Çağıran: settle.
 def losers(matches):
     return [b if w == a else a for a, b, w in matches if b is not None and w]
 
 
+# Son sonucu tabloya işler, gerekirse üçüncülük maçını kurar ve turnuvayı bitirir. Ödül durum
+# değişikliğiyle aynı işlemde ödenir.
+# Çağıran: result.
+# Kullandığı: advance, losers, database.release.credit.
 def settle(db, guild, cup):
     """Turu ilerlet, bitince ödülü aynı işlemde bir kez öde. Şampiyonu döndür."""
     rounds, third = cup["rounds"], cup["third"]
@@ -235,6 +286,11 @@ def settle(db, guild, cup):
     return champion if done else None
 
 
+# Kazananı onaylanan maça yazar ve settle ile turu ilerletir. Tablo arada değiştiyse eski onayı
+# geçersiz sayar.
+# Çağıran: cogs.tournament.Tournaments.report, cogs.tournament.Tournaments.cup,
+# services.systems_panel.update.
+# Kullandığı: active, pending, database.store.Denied, settle.
 def result(db, guild, winner, expected):
     """Sonucu yaz. Son maçta ödülü aynı işlemde bir kez öde.
 
@@ -250,6 +306,10 @@ def result(db, guild, winner, expected):
         return settle(db, guild, cup)
 
 
+# Yeni kazanana göre düzeltilecek son yenilgiyi bulur. Sonraki maç oynanmışsa zinciri bozmamak için
+# reddeder.
+# Çağıran: cogs.tournament.Tournaments.cup, services.systems_panel.update, correct.
+# Kullandığı: database.store.Denied.
 def mistake(cup, winner):
     """Yanlış girilen son maçı bul. Rakibin sonraki maçı oynandıysa düzeltilemez.
 
@@ -272,6 +332,10 @@ def mistake(cup, winner):
     raise Denied("Bu üyenin düzeltilebilecek bir yenilgisi yok.")
 
 
+# Hatalı sonucu çevirir ve sonraki turda bekleyen oyuncuyu değiştirir. Üçüncülük eşleşmesindeki
+# kişi de birlikte düzelir.
+# Çağıran: cogs.tournament.Tournaments.cup, services.systems_panel.update.
+# Kullandığı: active, mistake, database.store.Denied.
 def correct(db, guild, winner, expected):
     """Onaylanan yanlış sonucu çevir ve sonraki turdaki yeri yeni kazanana ver."""
     with db:
@@ -297,6 +361,10 @@ def correct(db, guild, winner, expected):
         )
 
 
+# İki oyuncusu belli ve sonucu bekleyen maçları verir. Panel seçenekleri ve maç odaları bu listeden
+# oluşur.
+# Çağıran: cogs.tournament.Tournaments.close_rooms, cogs.tournament.Tournaments.open_rooms,
+# services.systems_panel.overview, claim.
 def waiting(cup):
     """Oynanabilir maçları döndür."""
     matches = (cup["rounds"][-1] if cup["rounds"] else []) + (
@@ -305,6 +373,10 @@ def waiting(cup):
     return [m for m in matches if m[1] is not None and not m[2]]
 
 
+# Oyuncunun kazandım veya kaybettim bildirimini değerlendirir. İki taraf da kazandığını söylerse
+# sonuç yazmadan anlaşmazlık bildirir.
+# Çağıran: cogs.tournament.Tournaments.report.
+# Kullandığı: active, waiting, database.store.Denied.
 def claim(db, guild, message, user, own):
     """Maç odasından gelen bildirimi işle.
 
@@ -331,6 +403,10 @@ def claim(db, guild, message, user, own):
         return "bekliyor", user, match
 
 
+# Açık turnuvayı iptal durumuna getirir. Kayıtlar silinmez ve ödül ödenmez.
+# Çağıran: cogs.tournament.Tournaments.launch, cogs.tournament.Tournaments.cup,
+# services.systems_panel.update.
+# Kullandığı: active.
 def cancel(db, guild):
     """Açık turnuvayı ödül vermeden kapat."""
     with db:

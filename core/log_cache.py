@@ -11,12 +11,23 @@ from core.security import redact
 from database import logbook
 
 
+# redact çıktısına ek olarak "şifre: ..." gibi kalıpları da gizler. Üyenin yanlışlıkla yazdığı
+# parola önbelleğe girmez.
+# Çağıran: cogs.automod.AutoModerator.on_automod_action, cogs.events.Events.ticket,
+# cogs.events.Events.transcript, cogs.guard.excerpts ve 3 yer daha.
+# Kullandığı: core.security.redact.
 def masked(value):
     return re.sub(
         r"(?i)\b(token|password|şifre|parola)\s*[:=]\s*[^\s]+", r"\1=[gizli]", redact(value)
     )
 
 
+# Önbellek ayarına, kanal türüne, susturma filtresine, yaş sınırına ve log hedefine bakar. İzin
+# varsa (kanal, nsfw_mi), yoksa None döner. volume=True yalnızca mesaj sayımı içindir ve metin
+# ayarlarını aramaz.
+# Çağıran: cogs.automod.AutoModerator.on_automod_action, cogs.cleanup.Cleanup.run,
+# cogs.guard.Guard.on_message, remember ve 5 yer daha.
+# Kullandığı: core.log_filters.muted, core.audit.destination.
 def permitted(bot, guild, cid, *, volume=False):
     store = bot.store
     if (
@@ -47,6 +58,10 @@ def permitted(bot, guild, cid, *, volume=False):
     return channel, parent.is_nsfw()
 
 
+# Bot ve webhook mesajlarını atlar, izin varsa metni maskeleyerek logbook.save ile yazar. Mesaj
+# silindiğinde içeriği gösterebilmenin tek yolu önceden saklamaktır.
+# Çağıran: cogs.guard.Guard.on_message, cogs.guard.Guard.on_raw_message_edit.
+# Kullandığı: permitted, database.logbook.save, masked.
 def remember(bot, guild, message, body, mid, cid):
     if getattr(message.author, "bot", False) or getattr(message, "webhook_id", None):
         return
@@ -55,6 +70,11 @@ def remember(bot, guild, message, body, mid, cid):
         logbook.save(bot.store.db, guild.id, cid, mid, message.author.id, masked(body), allowed[1])
 
 
+# Okurken de izin denetler. Kayıt sonrasında kanal kapatıldıysa veya yaş sınırlı metin kapatıldıysa
+# eski sürümler gösterilmez.
+# Çağıran: cogs.cleanup.Cleanup.run, cogs.guard.Guard.on_raw_message_delete,
+# core.audit.audit_event, core.log_buttons.Versions.read ve 4 yer daha.
+# Kullandığı: permitted, database.logbook.versions.
 def history(bot, guild, cid, mid):
     if not permitted(bot, guild, cid):
         return []
@@ -64,6 +84,11 @@ def history(bot, guild, cid, mid):
     return rows
 
 
+# Silme olayında discord.py mesajı bellekte tutuyorsa onu, yoksa kalıcı önbellekten kurulan benzer
+# bir nesneyi döndürür. Bot yeniden başladıktan sonra silinen mesajlar da böyle loglanır.
+# Çağıran: cogs.guard.Guard.on_raw_bulk_message_delete, cogs.guard.Guard.on_raw_message_delete,
+# cogs.guard.Guard.on_raw_message_edit.
+# Kullandığı: history.
 def restore(bot, guild, payload):
     if getattr(payload, "cached_message", None) is not None:
         return payload.cached_message

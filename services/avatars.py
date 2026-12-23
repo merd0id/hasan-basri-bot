@@ -8,6 +8,9 @@ import discord
 _photos = {}
 
 
+# Avatarı PNG olarak iki saniye sınırıyla indirir ve beş dakika bellekte tutar. Art arda çizilen
+# kartlar aynı resmi yeniden indirmez.
+# Çağıran: cogs.community.Community.user_info, member_photo.
 async def profile_photo(avatar, size=128):
     """Yeni Discord avatarı farklı URL alır. En çok 64 küçük PNG sakla."""
     asset = avatar.with_size(size).with_format("png")
@@ -22,6 +25,11 @@ async def profile_photo(avatar, size=128):
     return photo
 
 
+# Üyenin görünen avatarını profile_photo ile ister, ağ hatasını yutar. Avatar sunucusundaki sorun
+# kart üretimini durdurmasın diye vardır.
+# Çağıran: cogs.automation.Automation.members, cogs.ranks.Leaderboard.picture,
+# cogs.ranks.Ranks.profile, cogs.ranks.Ranks.send_recap ve 5 yer daha.
+# Kullandığı: profile_photo.
 async def member_photo(member, size=128):
     """Avatar alınamazsa None döndür. Kart bu durumda baş harfi çizer."""
     avatar = getattr(member, "display_avatar", None)

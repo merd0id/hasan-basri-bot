@@ -2027,8 +2027,15 @@ const guide = [
 ];
 // catalog:end
 const palette = {"Mercan":"#ff665e","Kehribar":"#ffaf38","Limon":"#f5d94b","Zümrüt":"#25c982","Turkuaz":"#24c9d2","Mavi":"#529bff","Mor":"#ad80fa","Pembe":"#f77cb5","Bordo":"#992442","Yakut":"#ec174b","Şeftali":"#ffab91","Bakır":"#b86e41","Altın":"#ffd700","Adaçayı":"#a9c9a4","Nane":"#74f9c4","Orman":"#18844b","Buz":"#b6e8ff","Okyanus":"#007eae","Lacivert":"#4056a1","Lavanta":"#c7b4ff","Fuşya":"#eb30c0","Gül":"#fb7185","Gümüş":"#acb6c7","İnci":"#fff6ea"};
+// Sayfadaki ilk uygun öğeyi seçen kısa yoldur.
+// Çağıran: sayfa açılışı, lookup, paint.
 const pick=s=>document.querySelector(s);
+// Türkçe harfleri, boşlukları ve işaretleri sadeleştirir. Böylece aksansız yazılan komut da
+// bulunur.
+// Çağıran: shortcut, lookup, exact, answer ve 1 yer daha.
 const normalize=s=>s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replaceAll("ı","i").replace(/[^a-z0-9]/g,"");
+// Metni güvenle taşıyan yeni sayfa öğesi kurar.
+// Çağıran: entryCard, line, answer, hints ve 1 yer daha.
 function make(tag,text="",cls=""){
   const node=document.createElement(tag);
   node.textContent=text;
@@ -2036,6 +2043,9 @@ function make(tag,text="",cls=""){
   return node;
 }
 // !b, !.b ve !bakiye aynı komuta gider.
+// Yazılan ünlemli kısayolun ait olduğu komutu bulur.
+// Çağıran: lookup, answer.
+// Kullandığı: normalize.
 function shortcut(raw){
   const token=normalize(raw.replace(/^!\.?/,"").split(/\s+/)[0]);
   return Object.keys(aliases).find(n=>normalize(n)===token||aliases[n].some(a=>normalize(a)===token));
@@ -2051,6 +2061,8 @@ const input=pick("#lookup"), results=pick("#results"), topicFilter=pick("#topic"
 const FIRST=12;
 let everything=false;
 for(const topic of new Set(guide.map(entry=>entry[1])))topicFilter.add(new Option(topic,topic));
+// Komutu kullanımı, ipucu ve seçenekleriyle açılır karta çevirir.
+// Çağıran: lookup.
 function entryCard([name,topic,desc,args,tip,options]){
   const item=make("details"), summary=make("summary"), inside=make("div","","inside");
   summary.append(make("b","/"+name),make("span",desc),make("small",topic));
@@ -2074,9 +2086,15 @@ function entryCard([name,topic,desc,args,tip,options]){
   item.append(summary,inside);
   return item;
 }
+// Komutları metin, konu ve kısayol durumuna göre arar. Tam eşleşmeyi başa alıp kartını açar.
+// Çağıran: sayfa açılışı, answer.
+// Kullandığı: normalize, shortcut, entryCard.
 function lookup(){
   const raw=input.value.trim(), text=raw.startsWith("!"), target=text?shortcut(raw):null;
   const q=normalize(target||raw);
+  // Komut adının aramayla tam eşleştiğini denetler. Renk komutunun sık yazılan adlarını da tanır.
+  // Çağıran: lookup.
+  // Kullandığı: normalize.
   const exact=name=>normalize(name)===q||(name==="renk"&&["renk","renkal","isimrengi"].includes(q));
   const matches=guide.filter(([name])=>(!text&&!shortOnly.checked)||Object.hasOwn(aliases,name))
     .filter(entry=>!target||target===entry[0])
@@ -2114,6 +2132,8 @@ const words={
 };
 const chatLog=pick("#chatLog"), chatInput=pick("#chatInput"), chatHints=pick("#chatHints");
 const STARTERS=["/kullanıcıbilgi","/bakiye","!top","/turnuva","/grafik","/renk","/casino"];
+// Örnek sohbete ziyaretçi veya bot mesajı ekler. Sohbet uzamasın diye son 12 mesajı tutar.
+// Çağıran: answer.
 function line(bot,...content){
   const row=make("div","","msg"), body=make("div");
   if(bot){
@@ -2127,6 +2147,9 @@ function line(bot,...content){
   chatLog.append(row);
   while(chatLog.children.length>12)chatLog.firstChild.remove();
 }
+// Yazılan komuta örnek yanıt verir. Discord'a istek göndermez.
+// Çağıran: hints, sayfa açılışı.
+// Kullandığı: normalize, shortcut, lookup, line.
 function answer(raw){
   const typed=raw.trim();
   if(!typed)return;
@@ -2148,6 +2171,9 @@ function answer(raw){
   }
   chatLog.scrollTop=chatLog.scrollHeight;
 }
+// Sohbet kutusunun altında yazıya uyan komutları önerir.
+// Çağıran: sayfa açılışı.
+// Kullandığı: normalize, answer.
 function hints(){
   const raw=chatInput.value.trim(), q=normalize(raw);
   const names=!q?STARTERS:raw.startsWith("!")?Object.keys(aliases).filter(n=>normalize(n).startsWith(q)||aliases[n].some(a=>a.startsWith(q))).map(n=>"!"+n):guide.map(([n])=>"/"+n).filter(n=>normalize(n).startsWith(q));
@@ -2165,6 +2191,8 @@ chatLog.scrollTop=0;
 
 // ---- İsim rengi
 const paintName=pick("#paintName"), paintShow=pick("#paintShow"), swatches=pick("#swatches");
+// Seçilen isim rengini örnek ada uygular ve kodunu yazar.
+// Çağıran: sayfa açılışı.
 function paint(name){
   paintShow.style.color=palette[name];
   for(const button of swatches.children)button.setAttribute("aria-pressed",String(button.title===name));

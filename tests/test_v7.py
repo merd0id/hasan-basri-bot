@@ -7,6 +7,9 @@ from services import games, operations
 from services.casino_art import animation
 
 
+# Oyunlarda bahis ile ödemenin bakiyeye doğru yansıdığını ve animasyonun üretildiğini sınar.
+# Kullandığı: database.store.Store, database.modules.balance, services.games.play,
+# services.casino_art.animation.
 @pytest.mark.parametrize("kind", ["slot", "çark", "poker"])
 def test_round(kind):
     db = Store(":memory:").db
@@ -18,6 +21,9 @@ def test_round(kind):
     db.close()
 
 
+# Bahis üst sınırının coin harcanmadan uygulandığını ve sunucuya özgü kaldığını sınar.
+# Kullandığı: database.store.Store, database.modules.balance, services.operations.update,
+# database.store.Denied, services.games.play ve 1 yer daha.
 def test_cap():
     store = Store(":memory:")
     db = store.db
@@ -30,5 +36,7 @@ def test_cap():
     db.close()
 
 
+# Pokerde asla başlayan küçük sıralı rengin tanındığını doğrular.
+# Kullandığı: services.games.poker.
 def test_low_ace():
     assert games.poker(["A♠", "2♠", "3♠", "4♠", "5♠"]) == ("Sıralı renk", 50)

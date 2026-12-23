@@ -19,6 +19,9 @@ from services import live_panel, reports
 from tests.test_manage import GUEST, MEMBER, OWNER, STAFF, bot, g, seed  # noqa: F401
 
 
+# Verilen üye ve kanal için yanıt durumunu izleyen sahte etkileşim üretir.
+# Çağıran: test_warn_closes_every_report_of_the_message, test_mute_uses_command_limits,
+# test_failed_penalty_keeps_report_open, test_delete_then_close ve 9 yer daha.
 def interaction(bot, g, uid, channel=13):  # noqa: F811
     done = []
     response = AsyncMock()
@@ -37,6 +40,9 @@ def interaction(bot, g, uid, channel=13):  # noqa: F811
     )
 
 
+# Aynı mesajı bildiren iki üye ve iki log kartı hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.report_store.add, database.report_store.attach.
 @pytest.fixture
 def filed(bot, g):  # noqa: F811
     """İki üyenin bildirdiği bir mesaj ve log kartları."""
@@ -62,15 +68,23 @@ def filed(bot, g):  # noqa: F811
         yield Obj(ids=numbers, cards=cards, room=room)
 
 
+# Bildirim kartında kalan düğmelerin adlarını verir.
+# Çağıran: test_warn_closes_every_report_of_the_message, test_delete_then_close.run.
 def labels(card):
     view = card.edit.await_args.kwargs["view"]
     return {getattr(c, "label", None) or c.item.label for c in view.children}
 
 
+# Bütün bildirimlerin durumunu kayıt sırasıyla verir.
+# Çağıran: test_warn_closes_every_report_of_the_message, test_mute_uses_command_limits,
+# test_failed_penalty_keeps_report_open, test_delete_then_close.run ve 1 yer daha.
 def states(bot):  # noqa: F811
     return [s for (s,) in bot.store.db.execute("SELECT state FROM reports ORDER BY id")]
 
 
+# Tek uyarının aynı mesajın bütün bildirimlerini kapattığını ve ikinci cezayı önlediğini sınar.
+# Kullandığı: interaction, cogs.mod_forms.WarnForm, states,
+# cogs.registration_setup.SetupWizard.cards, labels ve 2 yer daha.
 def test_warn_closes_every_report_of_the_message(bot, g, filed):  # noqa: F811
     i = interaction(bot, g, STAFF)
     form = mod_forms.WarnForm(g.get_member(MEMBER), report=filed.ids[0])
@@ -95,6 +109,8 @@ def test_warn_closes_every_report_of_the_message(bot, g, filed):  # noqa: F811
     assert len(bot.store.history(1, MEMBER)) == 1
 
 
+# Bildirimden susturmanın komuttaki süre sınırlarını kullandığını sınar.
+# Kullandığı: interaction, database.store.Denied, services.reports.punish, states.
 def test_mute_uses_command_limits(bot, g, filed):  # noqa: F811
     i = interaction(bot, g, STAFF)
     for text in ("2 gün", "yarın", "0"):
@@ -110,6 +126,8 @@ def test_mute_uses_command_limits(bot, g, filed):  # noqa: F811
     assert states(bot) == ["acted", "acted"]
 
 
+# Discord cezayı reddederse bildirimin açık kaldığını doğrular.
+# Kullandığı: services.reports.punish, interaction, states.
 def test_failed_penalty_keeps_report_open(bot, g, filed):  # noqa: F811
     error = discord.Forbidden(MagicMock(status=403, reason="x"), "x")
     g.get_member(MEMBER).timeout = AsyncMock(side_effect=error)
@@ -118,9 +136,15 @@ def test_failed_penalty_keeps_report_open(bot, g, filed):  # noqa: F811
     assert states(bot) == ["open", "open"] and not reports.BUSY
 
 
+# Bildirilen mesaj silindikten sonra da bildirimin sonuçlandırılabildiğini sınar.
+# Kullandığı: interaction.
 def test_delete_then_close(bot, g, filed):  # noqa: F811
     i = interaction(bot, g, STAFF)
 
+    # Mesajı siler, tekrar silmeyi dener ve bildirimi kapatır.
+    # Çağıran: test_delete_then_close.
+    # Kullandığı: services.reports.remove, states, labels,
+    # cogs.registration_setup.SetupWizard.cards, database.store.Denied ve 1 yer daha.
     async def run():
         assert await reports.remove(i, filed.ids[0]) == "Mesaj silindi"
         filed.room.get_partial_message.assert_called_once_with(700)
@@ -134,6 +158,8 @@ def test_delete_then_close(bot, g, filed):  # noqa: F811
     asyncio.run(run())
 
 
+# İhlal bulunmadığında bildiren üyenin bilgilendirildiğini doğrular.
+# Kullandığı: services.reports.finish, interaction.
 def test_close_without_action(bot, g, filed):  # noqa: F811
     assert asyncio.run(reports.finish(interaction(bot, g, STAFF), filed.ids[0])) == (
         "İhlal bulunmadı"
@@ -141,7 +167,12 @@ def test_close_without_action(bot, g, filed):  # noqa: F811
     assert "bulunmadı" in g.get_member(GUEST).send.await_args.kwargs["embed"].description
 
 
+# Yetkilinin kendi bildirimini kapatamadığını ve sunucular arasında erişim olmadığını sınar.
 def test_report_permissions(bot, g, filed):  # noqa: F811
+    # Bildirimi üye, moderatör ve kurucu olarak farklı yazarlar için açmayı dener.
+    # Çağıran: test_report_permissions.
+    # Kullandığı: database.store.Denied, services.reports.finish, interaction,
+    # services.reports.remove.
     async def run():
         with pytest.raises(Denied, match="Moderatör"):
             await reports.finish(interaction(bot, g, GUEST), filed.ids[0])
@@ -168,10 +199,16 @@ def test_report_permissions(bot, g, filed):  # noqa: F811
     asyncio.run(run())
 
 
+# Aynı bildirime iki yetkilinin birlikte ceza veremediğini sınar.
 def test_simultaneous_moderators(bot, g, filed):  # noqa: F811
+    # İlk ceza sürerken ikinci yetkilinin işlemini başlatır.
+    # Çağıran: test_simultaneous_moderators.
+    # Kullandığı: interaction, services.reports.punish, database.store.Denied.
     async def run():
         gate = asyncio.Event()
 
+        # Test izin verene kadar ceza işlemini bekletir.
+        # Çağıran: test_simultaneous_moderators.run.
         async def slow(*_):
             await gate.wait()
 
@@ -187,7 +224,11 @@ def test_simultaneous_moderators(bot, g, filed):  # noqa: F811
     asyncio.run(run())
 
 
+# Bildirim düğmelerinin yeniden başlatmadan sonra tanındığını ve komut kurallarına uyduğunu sınar.
 def test_buttons_survive_restart_and_follow_policy(bot, g, filed):  # noqa: F811
+    # Düğmeleri kimliğinden kurar, izinli ve kısıtlı biçimde kullanır.
+    # Çağıran: test_buttons_survive_restart_and_follow_policy.
+    # Kullandığı: services.reports.ReportAction, interaction, database.store.Denied.
     async def run():
         for kind in reports.BUTTONS:
             item = reports.ReportAction(kind, filed.ids[0])
@@ -207,7 +248,12 @@ def test_buttons_survive_restart_and_follow_policy(bot, g, filed):  # noqa: F811
     asyncio.run(run())
 
 
+# Paneldeki bildirimlerin sayıldığını, listelendiğini ve sonuçlandırılabildiğini sınar.
+# Kullandığı: services.live_panel.counts, services.live_panel.desk, database.store.Denied.
 def test_panel_page(bot, g, filed):  # noqa: F811
+    # Bildirim sayfasında kurucu adına işlem yapar.
+    # Çağıran: test_panel_page.
+    # Kullandığı: services.live_panel.act.
     async def act(op, **data):
         return await live_panel.act(
             bot, g, OWNER, {"view": "reports", "op": op, "id": filed.ids[0], **data}
@@ -234,6 +280,8 @@ def test_panel_page(bot, g, filed):  # noqa: F811
     json.dumps(data)
 
 
+# Saklama süresi dolan bildirimin silindiğini doğrular.
+# Kullandığı: database.release.prune, states.
 def test_reports_expire(bot, g, filed):  # noqa: F811
     with bot.store.db as db:
         db.execute("UPDATE reports SET created=unixepoch()-7776001 WHERE id=?", (filed.ids[0],))
@@ -241,6 +289,9 @@ def test_reports_expire(bot, g, filed):  # noqa: F811
     assert len(states(bot)) == 1
 
 
+# Üyeye istenen yaşta tamamlanmış uyarı ekler.
+# Çağıran: test_own_warnings_and_appeal, test_record_offers_actions.
+# Kullandığı: database.store.Store.reserve.
 def warn(bot, uid, reason, age=0):  # noqa: F811
     case = bot.store.reserve(1, STAFF, uid, "warn", reason, True)
     bot.store.finish(case, "completed")
@@ -249,12 +300,18 @@ def warn(bot, uid, reason, age=0):  # noqa: F811
     return case
 
 
+# Üyenin kendi uyarılarını gösteren komutun yanıtını verir.
+# Çağıran: test_own_warnings_and_appeal.
+# Kullandığı: interaction, cogs.moderation.Moderation.own.
 def own(bot, g, uid):  # noqa: F811
     cog, i = bot.get_cog("Moderation"), interaction(bot, g, uid)
     asyncio.run(cog.own.callback(cog, i))
     return i.response.send_message.await_args.kwargs
 
 
+# Üyenin yalnızca kendi uyarılarını gördüğünü ve geçerli olana itiraz edebildiğini sınar.
+# Kullandığı: own, warn, database.store.Store.reserve, cogs.moderation.Appeal, interaction ve 1 yer
+# daha.
 def test_own_warnings_and_appeal(bot, g):  # noqa: F811
     assert "Uyarın yok" in own(bot, g, MEMBER)["embed"].description
     old, new = warn(bot, MEMBER, "Eski", 40), warn(bot, MEMBER, "Reklam")
@@ -284,11 +341,17 @@ def test_own_warnings_and_appeal(bot, g):  # noqa: F811
     assert not isinstance(own(bot, g, MEMBER)["view"], Appeal)
 
 
+# Sicil özetinin bütün uyarıları saydığını ve işlem düğmelerinin yalnızca uygun üyede çıktığını
+# sınar.
+# Kullandığı: warn, cogs.mod_forms.RecordView.
 def test_record_offers_actions(bot, g):  # noqa: F811
     for _ in range(9):
         warn(bot, MEMBER, "Reklam")
     cog = bot.get_cog("Moderation")
 
+    # Moderatör olarak seçilen üyenin sicilini açar.
+    # Çağıran: test_record_offers_actions.
+    # Kullandığı: interaction.
     def record(target):
         i = interaction(bot, g, STAFF)
         asyncio.run(cog.record.callback(cog, i, g.get_member(target)))
@@ -301,6 +364,8 @@ def test_record_offers_actions(bot, g):  # noqa: F811
     assert not isinstance(record(OWNER)["view"], mod_forms.RecordView)
 
 
+# Türkçe süre yazımlarının dakikaya çevrildiğini ve hatalıların reddedildiğini doğrular.
+# Kullandığı: core.when.minutes_of, database.store.Denied.
 def test_durations():
     cases = {"15": 15, "2 saat": 120, "1 gün": 1440, "1 hafta": 10080, "1 saat 30 dk": 90}
     assert {text: minutes_of(text) for text in cases} == cases
@@ -309,11 +374,16 @@ def test_durations():
             minutes_of(text)
 
 
+# Destek talebi düğmelerinin yetkiliye çalıştığını ve üyeye kapalı olduğunu sınar.
+# Kullandığı: tests.test_manage.seed.
 def test_ticket_buttons(bot, g):  # noqa: F811
     from cogs.ticket_views import Close
 
     seed(bot)
 
+    # Talebi üstlenir, süresini uzatır ve önceliğini değiştirir.
+    # Çağıran: test_ticket_buttons.
+    # Kullandığı: cogs.ticket_views.Close, interaction, database.store.Denied.
     async def run():
         view = Close()
         assert [c.custom_id for c in view.children] == [
@@ -339,7 +409,11 @@ def test_ticket_buttons(bot, g):  # noqa: F811
     asyncio.run(run())
 
 
+# Susturma önerilerinin bitişi gösterdiğini ve üyeye sunulmadığını sınar.
 def test_length_suggestions_show_the_end_and_stay_valid(bot, g):  # noqa: F811
+    # Verilen metin ve kişi için süre önerilerini ister.
+    # Çağıran: test_length_suggestions_show_the_end_and_stay_valid.
+    # Kullandığı: interaction, core.suggest.lengths.
     async def ask(text, uid=STAFF):
         i = interaction(bot, g, uid)
         i.command = Obj(name="sustur")

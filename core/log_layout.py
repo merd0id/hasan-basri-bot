@@ -32,6 +32,9 @@ FIELD_LABELS = {
 }
 
 
+# İlk " • " işaretinden önceki kısa parçayı başlık sayar. Etiket veya satır sonu içeriyorsa bölmez,
+# çünkü o zaman metin bir cümledir.
+# Çağıran: core.audit.audit_event.
 def split_title(text):
     """Başlıksız "Yayın takibi • twitch" metninin ilk parçasını başlık yap."""
     first, mark, rest = text.partition(" • ")
@@ -40,6 +43,10 @@ def split_title(text):
     return first, rest
 
 
+# Kişinin adını ve resmini kartın yazar satırına koyar. Kişi bilinmiyorsa simgeli başlık kullanır,
+# bütün log kartları böyle aynı görünür.
+# Çağıran: core.audit.audit_event.
+# Kullandığı: core.security.redact.
 def set_header(embed, person, icon, heading):
     """Kişi biliniyorsa adını ve resmini, bilinmiyorsa yalnızca olayı başa yaz."""
     avatar = getattr(getattr(person, "display_avatar", None), "url", None)
@@ -52,11 +59,17 @@ def set_header(embed, person, icon, heading):
         embed.title = f"{icon}  {heading}"[:256]
 
 
+# PERSON kalıbını arar ve alt satırda zaten yazan numaraları siler. Kart aynı numarayı iki kez
+# göstermez.
+# Çağıran: core.audit.audit_event.
 def without_ids(value, known):
     """Alt satırda yazan kimlikleri alandan çıkar. Diğer hesapların kimliği yerinde kalır."""
     return PERSON.sub(lambda m: f"<@{m[1]}>" if int(m[1]) in known else m[0], str(value))
 
 
+# Dosya, üye, işlemi yapan ve mesaj numaralarını sırayla ekler, boş olanları atlar. Üye ile yapan
+# aynı kişiyse numara bir kez yazılır.
+# Çağıran: core.audit.audit_event.
 def footer(label, *, number=None, subject=None, actor=None, message=None, note=None):
     """Kopyalanabilecek numaraları tek satırda topla."""
     parts = [

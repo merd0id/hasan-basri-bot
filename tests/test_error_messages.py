@@ -10,11 +10,19 @@ import pytest
 from core.errors import PermissionHelp, error
 
 
+# İstenen Discord durum ve hata kodunu taşıyan sahte hata üretir.
+# Çağıran: test_permission_error_depends_on_reader, modül düzeyi.
 def failure(status, code, kind=discord.HTTPException):
     return kind(Obj(status=status, reason="x"), {"code": code, "message": "Missing Permissions"})
 
 
+# Hatayı seçilen kişiye gösterip kart metnini ve düğme adlarını döndürür.
+# Çağıran: test_permission_error_depends_on_reader, test_known_and_unknown_codes,
+# test_unexpected_error_hides_details.
 def show(exc, uid=12, guild=True):
+    # Sahte etkileşimle hata kartını oluşturup kişisel gittiğini denetler.
+    # Çağıran: show.
+    # Kullandığı: core.errors.error.
     async def run():
         i = Obj(
             client=Obj(allowed={1}),
@@ -32,6 +40,8 @@ def show(exc, uid=12, guild=True):
     return asyncio.run(run())
 
 
+# Üyenin sade açıklama, kurucunun izin denetleme düğmesi gördüğünü sınar.
+# Kullandığı: failure, show.
 def test_permission_error_depends_on_reader():
     exc = failure(403, 50013, discord.Forbidden)
     text, labels = show(exc)
@@ -41,6 +51,8 @@ def test_permission_error_depends_on_reader():
     assert "Yetki denetimi" not in show(exc, uid=10, guild=False)[1]
 
 
+# Bilinen Discord hatalarının Türkçe çözüm önerdiğini, bilinmeyenin kodunu gösterdiğini doğrular.
+# Kullandığı: show.
 @pytest.mark.parametrize(
     "exc,expected",
     [
@@ -56,6 +68,8 @@ def test_known_and_unknown_codes(exc, expected):
     assert expected in text and "Missing" not in text and "Yetki denetimi" not in labels
 
 
+# Beklenmeyen hatanın iç ayrıntısının üyeye sızmadığını ve loglandığını sınar.
+# Kullandığı: show.
 def test_unexpected_error_hides_details():
     with patch("core.errors.audit_event", AsyncMock()) as audit:
         text, _ = show(RuntimeError("gizli ayrıntı"))
@@ -63,7 +77,11 @@ def test_unexpected_error_hides_details():
     assert "gizli" not in text and "tekrarlamadan önce" in text
 
 
+# Yetki denetimi düğmesinin yalnızca kurucuda çalıştığını doğrular.
 def test_inspection_button_is_owner_only():
+    # Düğmeyi önce üye, sonra kurucu olarak kullanır.
+    # Çağıran: test_inspection_button_is_owner_only.
+    # Kullandığı: core.errors.PermissionHelp, database.store.Denied.
     async def run():
         view = PermissionHelp()
         i = Obj(user=Obj(id=12), guild=Obj(owner_id=10), client=None)

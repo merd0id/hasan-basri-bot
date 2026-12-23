@@ -8,6 +8,8 @@ from cogs.nickname import NameForm, Nicknames, check, nickname
 from database.store import Denied, Store
 
 
+# Küfür, bağlantı ve görünmeyen karakter içeren takma adların reddedildiğini sınar.
+# Kullandığı: database.store.Denied, cogs.nickname.nickname.
 @pytest.mark.parametrize(
     "name", ["a.m.k", "OÇ", "discord . gg/test", "www.example.org", "a\u200bb", "x" * 32]
 )
@@ -16,6 +18,8 @@ def test_filter(name):
         nickname(SimpleNamespace(nick="★ Eski"), name, None)
 
 
+# Takma ad ön ekinin yinelenmeden eklendiğini ve boş adın genel ada döndüğünü doğrular.
+# Kullandığı: cogs.nickname.nickname.
 def test_prefix():
     user = SimpleNamespace(nick="★ Eski", global_name="Ada")
     assert nickname(user, "★ Ece", None) == "★ Ece"
@@ -24,7 +28,12 @@ def test_prefix():
     assert nickname(user, "", None) is None
 
 
+# İsim formunun rolü ve süren işlemi yeniden denetlediğini, hatadan sonra tekrar kullanılabildiğini
+# sınar.
 def test_form():
+    # Formu izinsiz, meşgul, hatalı ve başarılı durumlarda gönderir.
+    # Çağıran: test_form.
+    # Kullandığı: database.store.Store, cogs.nickname.NameForm, database.store.Denied.
     async def run():
         store = Store(":memory:")
         store.put(1, "nickname_role", 7)
@@ -69,6 +78,8 @@ def test_form():
     asyncio.run(run())
 
 
+# Önceden var olan isim değiştirme rolünün adıyla tanındığını sınar.
+# Kullandığı: database.store.Store, cogs.nickname.check, database.store.Denied.
 @pytest.mark.parametrize("stored", [None, 7])
 def test_existing_role(stored):
     store = Store(":memory:")
@@ -87,7 +98,12 @@ def test_existing_role(stored):
         check(i)
 
 
+# Kurulumun aynı adlı rolü yeniden oluşturmak yerine kullandığını doğrular.
 def test_setup_adopts_role(monkeypatch):
+    # Hazır rol bulunan sunucuda kurulum komutunu çalıştırır.
+    # Çağıran: test_setup_adopts_role.
+    # Kullandığı: database.store.Store, cogs.nickname.Nicknames.setup_role,
+    # cogs.nickname.Nicknames.
     async def run():
         store = Store(":memory:")
         role = SimpleNamespace(id=9, name="İsim Değiştirme", mention="<@&9>")

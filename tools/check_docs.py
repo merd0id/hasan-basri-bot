@@ -8,6 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 LINK = re.compile(r'\]\(([^)]+)\)|(?:href|src)="([^"]+)"')
 
 
+# Belgelerdeki yerel dosya ve görsel bağlantılarını denetler. Taşınan dosyanın kırık bağlantı
+# bırakması CI içinde yakalanır.
+# Çağıran: modül düzeyi.
 def main():
     """Markdown dosyalarında bulunamayan yerel hedefleri raporla."""
     errors = []

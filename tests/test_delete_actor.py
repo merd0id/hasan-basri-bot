@@ -9,11 +9,15 @@ from services import delete_actor
 from services.delete_actor import baseline, identify, mark_own
 
 
+# Silme testleri için kısa beklemeli sunucu ve değiştirilebilir denetim listesi kurar.
+# Çağıran: pytest, adını parametre olarak alan testler.
 @pytest.fixture
 def server(monkeypatch):
     monkeypatch.setattr("services.delete_match.WINDOW", 0.01)
     entries = []
 
+    # Hazır denetim kayıtlarını Discord yanıtı gibi sırayla verir.
+    # Çağıran: server.
     async def audit_logs(limit, action):
         assert action is discord.AuditLogAction.message_delete
         for entry in entries:
@@ -23,6 +27,9 @@ def server(monkeypatch):
     return Obj(user=Obj(id=7)), Obj(id=1, me=me, audit_logs=audit_logs), entries
 
 
+# Yetkilinin mesaj silme denetim kaydını üretir.
+# Çağıran: test_grown_counter_names_moderator.run, test_gateway_match_consumes_first_count.run,
+# test_concurrent_deletions.run, test_unknown_baseline_and_uncached_author.run.
 def record(number, count=1, moderator=93, author=42, channel=30):
     return Obj(
         id=number,
@@ -32,9 +39,13 @@ def record(number, count=1, moderator=93, author=42, channel=30):
     )
 
 
+# Silme sayacı artınca yetkilinin bulunduğunu, eski kaydın yeniden kullanılmadığını sınar.
 def test_grown_counter_names_moderator(server):
     bot, guild, entries = server
 
+    # Aynı denetim kaydını artmış ve değişmemiş sayıyla dener.
+    # Çağıran: test_grown_counter_names_moderator.
+    # Kullandığı: record, services.delete_actor.baseline, services.delete_actor.identify.
     async def run():
         entries.append(record(500, count=1))
         await baseline(bot, guild)
@@ -48,11 +59,16 @@ def test_grown_counter_names_moderator(server):
     asyncio.run(run())
 
 
+# Canlı gelen denetim kaydının tek silmeyle eşleştiğini doğrular.
 def test_gateway_match_consumes_first_count(server):
     from services.delete_match import match
 
     bot, guild, entries = server
 
+    # Silme ve denetim olayını aynı anda işler.
+    # Çağıran: test_gateway_match_consumes_first_count.
+    # Kullandığı: services.delete_actor.baseline, record, services.delete_actor.identify,
+    # services.delete_match.match.
     async def run():
         await baseline(bot, guild)
         entries.append(record(500))
@@ -68,9 +84,14 @@ def test_gateway_match_consumes_first_count(server):
     asyncio.run(run())
 
 
+# Aynı anda silinen mesajlarda kesin olmayan yetkilinin yazılmadığını sınar.
 def test_concurrent_deletions(server):
     bot, guild, entries = server
 
+    # Eşit, eksik ve iki yetkiliye ait sayaçları dener.
+    # Çağıran: test_concurrent_deletions.
+    # Kullandığı: services.delete_actor.baseline, record, services.delete_actor.identify,
+    # services.delete_actor.state_of.
     async def run():
         await baseline(bot, guild)
         entries.append(record(500, count=2))
@@ -89,9 +110,13 @@ def test_concurrent_deletions(server):
     asyncio.run(run())
 
 
+# Başlangıç sayısı veya yazar bilinmiyorsa yanlış isim verilmediğini sınar.
 def test_unknown_baseline_and_uncached_author(server):
     bot, guild, entries = server
 
+    # Eksik bilgili silmeleri sırayla eşleştirir.
+    # Çağıran: test_unknown_baseline_and_uncached_author.
+    # Kullandığı: record, services.delete_actor.identify.
     async def run():
         entries.append(record(500, count=4))
         # Başlangıç okuması yoksa eski sayaç kimseyi göstermez.
@@ -107,9 +132,13 @@ def test_unknown_baseline_and_uncached_author(server):
     asyncio.run(run())
 
 
+# Botun silmesini tanıdığını ve eksik denetim iznini açıkladığını sınar.
 def test_own_deletion_and_missing_permission(server):
     bot, guild, _entries = server
 
+    # Aynı kanalı bot silmesi ve izinsiz okuma için dener.
+    # Çağıran: test_own_deletion_and_missing_permission.
+    # Kullandığı: services.delete_actor.mark_own, services.delete_actor.identify.
     async def run():
         mark_own(bot, 55)
         found = await identify(bot, guild, 30, 55, 42)
@@ -121,7 +150,12 @@ def test_own_deletion_and_missing_permission(server):
     asyncio.run(run())
 
 
+# Silen kişi bilgisinin kesinliğine göre log cümlesinin değiştiğini doğrular.
+# Kullandığı: services.delete_actor.Result.
 def test_card_text():
+    # Verilen eşleşme sonucunun log metnini üretir.
+    # Çağıran: test_card_text.
+    # Kullandığı: cogs.guard.message_lead.
     def shown(result):
         return message_lead(1584992252151861272, 30, 42, deleter=result)
 

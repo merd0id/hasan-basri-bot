@@ -28,6 +28,10 @@ AVATAR = re.compile(
 )
 
 
+# Webhook adresi, görünen ad ve durumunu tutar. Adres repr çıktısından çıkarıldığı için günlükte
+# yanlışlıkla görünmez.
+# Kullanan: deploy.monitor.main, deploy.notify.main, deploy.provision_logs.provision,
+# deploy.uptime.main ve 2 yer daha.
 @dataclass
 class Target:
     url: str = field(repr=False)
@@ -36,6 +40,8 @@ class Target:
     enabled: bool = False
     blocked: bool = False
 
+    # Adresin Discord webhook adresi olduğunu ve görselin izinli kaynaktan geldiğini doğrular.
+    # İzleme servisinin başka siteye veri göndermesini engeller.
     def __post_init__(self) -> None:
         if (
             not URL.fullmatch(self.url)
@@ -45,6 +51,9 @@ class Target:
             raise ValueError("Webhook yapılandırması geçersiz.")
 
 
+# Webhook'a gidecek başlık, metin, renk ve bağlantıyı taşır. Gönderim anına kadar değişmez kalır.
+# Kullanan: deploy.monitor.Monitor.deliver, deploy.notify.notification, deploy.uptime.message,
+# WebhookManager ve 1 yer daha.
 @dataclass(frozen=True)
 class Event:
     title: str
@@ -52,6 +61,10 @@ class Event:
     color: int = ACCENT
     link: str = ""
 
+    # Olayı Discord JSON'una çevirir, gizli değerleri maskeler ve uzunlukları sınırlar. Kimseye
+    # etiket bildirimi gitmesine izin vermez.
+    # Çağıran: WebhookManager.send.
+    # Kullandığı: core.security.redact.
     def payload(self, target: Target) -> dict:
         embed = {
             "title": redact(self.title[:4096])[:256],
@@ -67,7 +80,12 @@ class Event:
         return data
 
 
+# Birden çok webhook hedefine sıralı ve sınırlı gönderim yapar. Discord bekleme süresini hedef veya
+# genel düzeyde izler.
+# Kullanan: deploy.monitor.Monitor, deploy.monitor.main, deploy.notify.main, deploy.uptime.main.
 class WebhookManager:
+    # Her hedef için kilit açar ve eşzamanlı gönderimi üçle sınırlar. HTTP oturumunu çağıran verir
+    # ve kapatır.
     def __init__(self, session: aiohttp.ClientSession, targets: dict[str, Target]):
         self.session = session
         self.targets = targets
@@ -75,6 +93,10 @@ class WebhookManager:
         self.until = {}
         self.slots = asyncio.Semaphore(3)
 
+    # Olayı en çok dört kez göndermeyi dener. Kalıcı hatada hedefi kapatır, geçici hatada bekler ve
+    # sonucu kısa durum adıyla döndürür.
+    # Çağıran: WebhookManager.test.
+    # Kullandığı: cogs.rooms.RoomControls.blocked, Event.payload.
     async def send(self, key: str, event: Event) -> str:
         target = self.targets.get(key)
         if not target or not target.enabled or target.blocked:
@@ -137,6 +159,9 @@ class WebhookManager:
                     await asyncio.sleep(2**attempt + random.uniform(0, 0.4))
             return "retry"
 
+    # Seçilen hedefe hazır bir bağlantı mesajı yollar. Kurulumdan sonra kanalın doğru olduğu gözle
+    # doğrulanır.
+    # Kullandığı: WebhookManager.send, Event.
     async def test(self, key: str) -> str:
         return await self.send(
             key, Event("🔔 Bağlantı testi", "Hasan Basri • Bildirim kanalı doğrulandı.", GREEN)

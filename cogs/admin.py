@@ -15,6 +15,10 @@ from core.ui import reply
 from database.store import Denied
 
 
+# Kanaldaki herkes rolünün yazma iznini kapatır veya saklanan eski değere döndürür. Önceki izin
+# kaydedildiği için kilit açılınca kanal daha geniş izinle kalmaz.
+# Çağıran: Admin.lock, Admin.unlock.
+# Kullandığı: database.store.Denied.
 async def set_lock(channel, store, locked):
     """Kanalın mesaj iznini değiştir veya eski değerini yükle."""
     guild = channel.guild
@@ -44,7 +48,16 @@ async def set_lock(channel, store, locked):
         store.put(guild.id, key, None)
 
 
+# Kurucunun kanal, log, temizlik ve acil durum komutlarını toplar. Süren temizlik görevleri de bu
+# nesnede izlenir.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Admin(commands.Cog):
+    # Log merkezini açar, istenirse önbellek ve rapor saatini değiştirir. Özel log kanalı veya
+    # mesaj erişimi eksikse ayarı yazmadan nedenini söyler.
+    # Çağıran: Discord'da /log komutu.
+    # Kullandığı: core.permissions.access, core.audit.destination, database.store.Denied,
+    # core.screens.personal, core.audit.dashboard ve 2 yer daha.
     @ac.command(
         name="log", description="Log merkezini aç, kalıcı önbelleği ve günlük rapor saatini ayarla."
     )
@@ -84,6 +97,11 @@ class Admin(commands.Cog):
                 title="Log ayarları değişti",
             )
 
+    # Seçilen süzgeçlerden Results ekranını kurar. Metin aramasını tek kanala bağlayarak yetkilinin
+    # göremediği kanallardaki mesajlara ulaşmasını önler.
+    # Çağıran: Discord'da /logara komutu.
+    # Kullandığı: core.permissions.access, core.log_center.date_filter, database.store.Denied,
+    # core.log_center.Results, core.screens.personal.
     @ac.command(
         name="logara",
         description="Erişebildiğin son 7 günlük kayıtları filtrele ve log kartlarını aç.",
@@ -136,6 +154,11 @@ class Admin(commands.Cog):
         )
         await personal(i, embed=view.card(i), view=view, seconds=300)
 
+    # Ortak log, koruma ve oda girişi ayarlarını değiştirir, ardından güncel ayar ekranını
+    # gösterir. Seçenek verilmezse yalnızca ekran açılır.
+    # Çağıran: Discord'da /ayarlar komutu.
+    # Kullandığı: core.permissions.access, core.audit.usable, database.store.Denied,
+    # core.screens.personal, core.audit.dashboard ve 2 yer daha.
     @ac.command(
         name="ayarlar", description="Sunucu sahibi bot ayarlarını görüntüler veya değiştirir."
     )
@@ -185,6 +208,9 @@ class Admin(commands.Cog):
                 actor_id=interaction.user.id,
             )
 
+    # Bulunulan kanalı set_lock ile kilitler ve işlemi loglar.
+    # Çağıran: Discord'da /kilitle komutu.
+    # Kullandığı: set_lock, core.permissions.owner_channel, core.audit.audit_event, core.ui.reply.
     @ac.command(
         name="kilitle", description="Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."
     )
@@ -200,6 +226,10 @@ class Admin(commands.Cog):
         )
         await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
 
+    # Botun koyduğu kilidi set_lock ile kaldırır. Elle değiştirilmiş izinlere kayıt olmadan
+    # dokunmaz.
+    # Çağıran: Discord'da /kilitaç komutu.
+    # Kullandığı: set_lock, core.permissions.owner_channel, core.audit.audit_event, core.ui.reply.
     @ac.command(
         name="kilitaç", description="Botun değiştirdiği mesaj iznini eski durumuna döndürür."
     )
@@ -215,6 +245,10 @@ class Admin(commands.Cog):
         )
         await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
 
+    # Kanalın iki mesaj arasındaki bekleme süresini değiştirir. Kurucu yetkisi owner_channel içinde
+    # denetlenir.
+    # Çağıran: Discord'da /yavaşmod komutu, services.live_panel.channel_act.
+    # Kullandığı: core.permissions.owner_channel, core.audit.audit_event, core.ui.reply.
     @ac.command(
         name="yavaşmod",
         description="Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.",
@@ -233,18 +267,26 @@ class Admin(commands.Cog):
         )
         await reply(interaction, "Yavaş mod", f"{seconds} saniye")
 
+    # Kanal başına temizlik görevlerini, son sonuçları ve yakın silmeleri tutan sözlükleri açar.
+    # Bilgiler kısa ömürlü olduğu için veritabanına yazılmaz.
     def __init__(self):
         """Kanal başına temizlik görevlerini ve yakın silmeleri bellekte izle."""
         self.cleanups = {}
         self.last_cleanup = {}
         self.recent_deletions = {}
 
+    # Sabitleme değişince süren temizliğin sürüm sayısını artırır. Görev böylece yeni sabitlenen
+    # mesajı silmeden önce yeniden denetler.
+    # Çağıran: Discord olayı on_guild_channel_pins_update.
     @commands.Cog.listener()
     async def on_guild_channel_pins_update(self, channel, last_pin):
         """Temizlik sırasında sabitlenen mesajları bir sonraki istekte yeniden denetle."""
         if job := self.cleanups.get(channel.id):
             job.pin_revision += 1
 
+    # Botun temizlediği mesaj kimliklerini bir dakika saklar. Olay bileşeni aynı silmeleri log
+    # kanalına tek tek yazmaz.
+    # Çağıran: cogs.cleanup.Cleanup.track, services.live_panel.channel_act.
     def track_deleted(self, messages):
         """Yakın zamanda silinen mesajları yinelenen logları ayırt etmek için izle."""
         now = time.monotonic()
@@ -255,6 +297,11 @@ class Admin(commands.Cog):
             del self.recent_deletions[first]
         self.recent_deletions.update((m.id, now + 60) for m in messages)
 
+    # Seçenek verilmediyse kapsam menüsünü, verildiyse temizlik önizlemesini başlatır. Kapsam ve
+    # adet birlikte kabul edilmez.
+    # Çağıran: Discord'da /temizle komutu.
+    # Kullandığı: cogs.cleanup.verify, database.store.Denied, core.screens.personal,
+    # cogs.cleanup.ScopeMenu, Admin.start_cleanup.
     @ac.command(
         name="temizle",
         description="Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
@@ -294,6 +341,10 @@ class Admin(commands.Cog):
             return
         await self.start_cleanup(interaction, scope or str(count))
 
+    # Kanal için tek temizlik görevi çalıştırır. Zaten süren görev varsa yenisini açmak yerine
+    # durumunu bu ekrana taşır.
+    # Çağıran: Admin.purge, cogs.cleanup.ScopeMenu.pick.
+    # Kullandığı: cogs.cleanup.Cleanup.
     async def start_cleanup(self, interaction, scope, from_menu=False):
         """Kanal için temizlik görevini başlat."""
         cid = interaction.channel_id
@@ -339,6 +390,10 @@ class Admin(commands.Cog):
                     self.last_cleanup.pop(next(iter(self.last_cleanup)))
             self.cleanups.pop(cid, None)
 
+    # Acil durum ayarını açar veya kapatır ve loglar. Açıkken üye işlemi yapma yetkisi yalnızca
+    # kurucuda kalır.
+    # Çağıran: Discord'da /acildurum komutu.
+    # Kullandığı: core.permissions.access, core.audit.audit_event, core.ui.reply.
     @ac.command(
         name="acildurum",
         description="Bot üzerinden yeni üye onayını ve moderatör işlemlerini durdurur veya açar.",

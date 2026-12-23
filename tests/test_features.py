@@ -13,6 +13,9 @@ from database.store import Denied, Store
 from services.moderation import perform
 
 
+# Moderatör ve üye rolü ayarlı bellek veritabanı verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     database = Store(":memory:")
@@ -21,6 +24,8 @@ def store():
     database.db.close()
 
 
+# Komutların Discord sınırlarına uyduğunu ve eski sunucu kopyalarının kaldırıldığını sınar.
+# Kullandığı: core.bot.create_bot, cogs.dashboard.Dashboard.commands_of.
 def test_sync_payload(store):
     bot = create_bot(store, {1})
     bot.tree.sync = AsyncMock(side_effect=lambda guild: bot.tree.get_commands(guild=guild))
@@ -47,6 +52,8 @@ def test_sync_payload(store):
     assert not bot.intents.members and not bot.intents.message_content
 
 
+# Süresi dolan ve geri alınan cezaların etkin listeden çıktığını doğrular.
+# Kullandığı: database.store.Store.reserve, database.store.Denied.
 def test_penalties(store):
     with patch("database.store.time.time", return_value=100):
         case = store.reserve(1, 11, 12, "timeout", "test")
@@ -63,6 +70,8 @@ def test_penalties(store):
     assert store.history(1)[1][-1] == "revoked"
 
 
+# Yasak kaldırılınca etkin ceza listesinin boşaldığını sınar.
+# Kullandığı: database.store.Store.reserve.
 def test_unban(store):
     for action in ["ban", "unban"]:
         case = store.reserve(1, 11, 12, action, "test")
@@ -70,6 +79,8 @@ def test_unban(store):
         assert bool(store.penalties(1)) == (action == "ban")
 
 
+# Tekrar, davet ve etiket fazlasının yakalandığını, süre geçince tekrarın sıfırlandığını sınar.
+# Kullandığı: cogs.guard.violation.
 def test_spam():
     history = deque()
     assert not violation(history, 0, "Merhaba", 0)
@@ -80,12 +91,16 @@ def test_spam():
     assert violation(history, 14, "", 5)
 
 
+# Aynı günün ses sürelerinin üst üste toplandığını doğrular.
+# Kullandığı: cogs.guard.register.
 def test_activity(store):
     register(store, 1, 12, "voice", 100)
     register(store, 1, 12, "voice", 20)
     assert store.db.execute("SELECT value FROM preferences").fetchone() == ("120",)
 
 
+# Kanal kilidi açılınca önceki iznin aynen döndüğünü sınar.
+# Kullandığı: cogs.admin.set_lock.
 @pytest.mark.parametrize("initial", [None, True])
 def test_lock_restore(store, initial):
     overwrite = discord.PermissionOverwrite(send_messages=initial, attach_files=False)
@@ -101,6 +116,8 @@ def test_lock_restore(store, initial):
     assert overwrite.send_messages is initial and overwrite.attach_files is False
 
 
+# Yasaklamanın yalnızca onayla yapıldığını ve onay sırasında acil durum başlarsa durduğunu sınar.
+# Kullandığı: services.moderation.perform, database.store.Denied.
 @pytest.mark.parametrize("accept", [True, False])
 def test_confirmation(store, accept):
     actor = Obj(id=11, get_role=lambda role: role == 5)
@@ -133,6 +150,8 @@ def test_confirmation(store, accept):
     assert guild.ban.await_count == int(accept)
     assert len(store.history(1)) == int(accept)
 
+    # Onay verilirken acil durumu açar.
+    # Çağıran: test_confirmation.
     async def emergency(*args):
         store.put(1, "emergency", "1")
         return True
@@ -143,16 +162,23 @@ def test_confirmation(store, accept):
     assert guild.ban.await_count == int(accept)
 
 
+# İlk kurulumda rol sırasının doğrulandığını ve sonraki denemenin ayarı değiştirmediğini sınar.
+# Kullandığı: database.store.Denied, core.permissions.initial_setup.
 def test_initial_setup(store):
     from core.permissions import initial_setup
 
+    # Sayı gibi karşılaştırılabilen en küçük sahte Discord rolüdür.
+    # Kullanan: test_initial_setup.
+    # Temel sınıf: int.
     class Role(int):
         managed = False
         permissions = discord.Permissions.none()
 
+        # Rolün herkes rolü olmadığını bildirir.
         def is_default(self):
             return False
 
+        # Sayı değerini rol kimliği olarak verir.
         @property
         def id(self):
             return int(self)

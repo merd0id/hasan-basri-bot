@@ -15,6 +15,9 @@ KEY = "bot_availability"
 log = logging.getLogger(__name__)
 
 
+# Saniyeyi gün, saat, dakika ve saniyeye böler. Sunucu saati geri alınırsa sonuç eksi çıkmasın diye
+# alt sınır sıfırdır.
+# Çağıran: Availability.change.
 def duration(seconds):
     """Saat kayması durumunda negatif süre gösterme."""
     days, seconds = divmod(max(0, int(seconds)), 86400)
@@ -23,11 +26,19 @@ def duration(seconds):
     return f"{days} gün {hours} saat {minutes} dakika {seconds} saniye"
 
 
+# Kaydı preferences tablosundan JSON olarak okur. Kayıt yoksa None döner ve ilk bağlantı olduğu
+# anlaşılır.
+# Çağıran: save, Availability.delayed, Availability.change, deploy.offline.pending ve 1 yer daha.
 def read(store, gid):
     """Son çevrimiçi örnek veya kesintinin ilk anını oku."""
     return json.loads(store.get(gid, KEY, "null"))
 
 
+# Durumu, zamanı ve çalışan sürümü tek satırda saklar. sent=True iken eski kaydın üzerine ekler,
+# böylece kesintinin ilk nedeni kaybolmaz.
+# Çağıran: Availability.notify, Availability.heartbeat, Availability.change, deploy.offline.pending
+# ve 1 yer daha.
+# Kullandığı: read.
 def save(store, gid, online, stamp, sent=False, **context):
     """Bildirim sonucunu güncellerken ilk olayın türünü koru."""
     state = read(store, gid) if sent else {}
@@ -44,6 +55,9 @@ def save(store, gid, online, stamp, sent=False, **context):
     store.put(gid, KEY, json.dumps(state))
 
 
+# Kayıttaki nedene göre (Gateway, bakım, hata, durdurma) başlık ve renk seçer. audit_event işlevine
+# verilecek alanları sözlük olarak döndürür.
+# Çağıran: Availability.delayed, Availability.change, deploy.offline.deliver.
 def offline_card(stamp, state=None):
     state = state or {}
     title, color, reason = {
@@ -67,15 +81,24 @@ def offline_card(stamp, state=None):
     }
 
 
+# Bot başına bir kez kurulur ve bağlı sunucuları tutar. Discord aynı kopma için birden çok olay
+# yollayabildiğinden tek bir bildirim çıkması burada sağlanır.
+# Kullanan: core.bot.create_bot.
 class Availability:
     """Tekrarlanan READY, RESUMED ve DISCONNECT olaylarını birleştir."""
 
+    # connected bağlı sunucuları, waiting bekleyen alarmları tutar. lock, aynı anda gelen iki
+    # olayın birbirinin kaydını bozmasını engeller.
     def __init__(self, bot):
         self.bot = bot
         self.connected = set()
         self.lock = asyncio.Lock()
         self.waiting = {}
 
+    # GRACE kadar bekler, bu sırada bağlantı dönmüşse görev iptal edilmiş olur ve alarm gitmez.
+    # Birkaç saniyelik kopmalar log kanalını doldurmasın diye vardır.
+    # Çağıran: Availability.change.
+    # Kullandığı: Availability.notify, offline_card, read.
     async def delayed(self, guild, stamp):
         """Kopma sürüyorsa ilk gözlem zamanını kullanarak yalnız bir alarm gönder."""
         await asyncio.sleep(GRACE)
@@ -87,6 +110,10 @@ class Availability:
                 guild, offline_card(stamp, read(self.bot.store, guild.id)), False, stamp
             )
 
+    # Kartı en çok 5 saniyede göndermeye çalışır. Çevrimdışı kartı ulaşırsa kayda sent yazılır.
+    # Gönderim takılırsa yeniden bağlanma akışı beklemesin diye hata yutulur ve günlüğe düşer.
+    # Çağıran: Availability.delayed, Availability.change.
+    # Kullandığı: core.audit.audit_event, save.
     async def notify(self, guild, card, online, stamp):
         try:
             async with asyncio.timeout(5):
@@ -96,6 +123,9 @@ class Availability:
         except (TimeoutError, OSError, RuntimeError):
             log.warning("Bağlantı bildirimi iletilemedi • %s", guild.id)
 
+    # Bağlı her sunucu için şimdiki zamanı yazar. Elektrik kesilirse kapanış olayı gelmez, kesinti
+    # süresi bu son kayıttan hesaplanır.
+    # Kullandığı: save.
     def heartbeat(self):
         """Ani güç kaybında son bilinen zamanı koru. Yeni satır biriktirme."""
         now = int(time.time())
@@ -103,6 +133,11 @@ class Availability:
             save(self.bot.store, gid, True, now)
             self.bot.store.put(gid, "voice_checkpoint", now)
 
+    # Durumu gerçekten değişen sunucuları bulur, kaydeder ve kartlarını gönderir. Gateway
+    # kopmasında alarmı delayed ile erteler, dönüşte kesinti süresini ve nedenini outage.recovery
+    # ile ekler.
+    # Kullandığı: read, Availability.notify, offline_card, save, core.outage.deployment ve 3 yer
+    # daha.
     async def change(self, online, guilds, *, gateway=False):
         """Önce tüm geçişleri kaydet, sonra Discord'a süre sınırıyla bildir."""
         now = int(time.time())

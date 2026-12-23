@@ -38,10 +38,18 @@ PALETTE = {
 }
 
 
+# Sunucunun sonradan eklediği renkleri JSON ayarından okur. Ayar yoksa boş sözlük döner ve yalnızca
+# hazır palet kullanılır.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.registration.show_palette,
+# cogs.registration.color_log, cogs.registration.SaveColor.on_submit ve 9 yer daha.
 def custom_colors(store, gid):
     return json.loads(store.get(gid, "custom_colors", "{}"))
 
 
+# Yeni rengin adını ve HEX kodunu doğrulayıp sunucu paletine yazar. Aynı ad, aynı renk, siyah ve 24
+# üstü ek renk reddedilir çünkü menü ve roller karışır.
+# Çağıran: cogs.registration.SaveColor.on_submit, manage_color.
+# Kullandığı: database.store.Denied, custom_colors.
 def add_color(store, gid, name, code):
     name = name.strip()
     if not re.fullmatch(r"[^\W_][\w -]{0,15}", name) or not name[0].isalpha():
@@ -61,6 +69,10 @@ def add_color(store, gid, name, code):
     store.put(gid, "custom_colors", json.dumps(custom))
 
 
+# Renk adlarını, örneklerini ve kodlarını üç sütunlu bir resme çizer. Aynı palet sık istendiği için
+# sonuç lru_cache içinde tutulur.
+# Çağıran: cogs.registration.ColorPicker.render, tools.render_guide.main, tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.box, services.canvas.Canvas.fit.
 @lru_cache(maxsize=8)
 def palette_png(items=()):
     """Menü sırasındaki gerçek rol renklerini bir kez çiz."""
@@ -78,6 +90,9 @@ def palette_png(items=()):
     return card.png().getvalue()
 
 
+# Verilen renge en yakın simgeyi örnek tablosundan seçer. Seçim menüsü gerçek renk gösteremediği
+# için üyeye yaklaşık bir ipucu verir.
+# Çağıran: options.
 def swatch(rgb):
     # Discord menüsünde gerçek HEX simgesi yok. En yakın örneği renk değerinden seç.
     samples = {
@@ -108,12 +123,20 @@ def swatch(rgb):
         0x18844B: "🌲",
     }
 
+    # İki rengin kırmızı, yeşil ve mavi farklarının karelerini toplar. swatch en küçük sonucu veren
+    # simgeyi seçer.
+    # Çağıran: swatch.
     def distance(value):
         return sum((((rgb >> n) & 255) - ((value >> n) & 255)) ** 2 for n in (16, 8, 0))
 
     return samples[min(samples, key=distance)]
 
 
+# Palet sözlüğünü Discord seçim menüsü satırlarına çevirir. Renk verilmezse hazır PALETTE
+# kullanılır.
+# Çağıran: cogs.registration.ColorPicker.render, cogs.registration.ColorPicker,
+# cogs.registration.ColorForm, cogs.registration.Decision.refresh.
+# Kullandığı: swatch.
 def options(colors=None):
     return [
         discord.SelectOption(label=n, emoji=swatch(v), description=f"#{v:06X}")
@@ -121,6 +144,10 @@ def options(colors=None):
     ]
 
 
+# Rolün yetkisiz, moderatörden düşük ve kanal izni taşımayan bir renk rolü olduğunu denetler. Üye
+# renk seçerek gizlice yetki kazanamasın diye her değişiklikten önce çağrılır.
+# Çağıran: apply_color, manage_color.
+# Kullandığı: database.store.Denied.
 def validate(guild, role, staff, member):
     # Renk rolüne sonradan kanal izni tanımlanmışsa kendi kendine rol vermeyi durdur.
     if (
@@ -134,6 +161,11 @@ def validate(guild, role, staff, member):
         raise Denied("Renk rolü yetki veya hiyerarşi denetiminden geçmedi.")
 
 
+# Seçilen renk rolünü gerekirse oluşturur, üyeye verir ve eskisini kaldırır. Sunucu başına kilit
+# kullanır; görünürlüğü engelleyen daha yüksek renkli rol varsa onu döndürür.
+# Çağıran: cogs.registration.ColorPicker.apply, cogs.registration.Registration.resolve.
+# Kullandığı: custom_colors, database.store.Denied, services.registration.registration_roles,
+# validate.
 async def apply_color(cog, guild, user_id, choice):
     async with cog.registry.locks[guild.id, "palette"]:
         colors = PALETTE | custom_colors(cog.bot.store, guild.id)
@@ -204,6 +236,11 @@ async def apply_color(cog, guild, user_id, choice):
         return blocker
 
 
+# Paneldeki renk ekleme, düzenleme, silme ve temizleme isteğini yalnızca kurucu için uygular. Üyesi
+# olan rolü silmez, böylece kimsenin rengi habersizce kaybolmaz.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: database.store.Denied, add_color, custom_colors,
+# services.registration.registration_roles, validate.
 async def manage_color(bot, g, actor, data):
     """Yalnızca açıkça seçilen palet rolünü yönet. Toplu silme yapma."""
     name = data.get("name")
@@ -256,6 +293,10 @@ async def manage_color(bot, g, actor, data):
         store.put(g.id, "custom_colors", json.dumps(custom))
 
 
+# Üyenin adını seçtiği renkte, örnek bir sohbet satırıyla çizer. Rolü vermeden önce rengin nasıl
+# görüneceğini gösterir.
+# Çağıran: cogs.registration.ColorPicker.render.
+# Kullandığı: services.canvas.Canvas.
 def name_preview(name, rgb):
     """Kişisel önizlemeyi ortak palet önbelleğinin dışında üret."""
     color = f"#{rgb:06X}"

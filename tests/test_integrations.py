@@ -9,15 +9,21 @@ from deploy.notify import notification
 from deploy.provision_logs import plan, provision
 
 
+# Log kurulumunun tekrarlandığında yeni kanal açmadığını ve yabancı webhook'u reddettiğini sınar.
+# Kullandığı: deploy.provision_logs.provision, deploy.provision_logs.plan.
 def test_repeat_setup(tmp_path):
     channels = [{"id": "10", "type": 4, "name": "Loglar"}]
     hooks = []
 
+    # Kanal oluşturma isteğini test listesine ekler.
+    # Çağıran: test_repeat_setup.
     async def create(gid, kind, **kwargs):
         ch = {"id": str(len(channels) + 100), "type": kind, **kwargs}
         channels.append(ch)
         return ch
 
+    # Webhook oluşturma isteğini test listesine ekler.
+    # Çağıran: test_repeat_setup.
     async def hook(cid, name):
         item = {
             "id": str(100000000000000000 + len(hooks)),
@@ -48,6 +54,8 @@ def test_repeat_setup(tmp_path):
         plan(channels, hooks, 1, 10, 8, {})
 
 
+# Sunucu yönetim ekranının tek kurucuya açıldığını ve bölümlerinin çizildiğini sınar.
+# Kullandığı: cogs.integrations.allowed.
 def test_management(monkeypatch):
     monkeypatch.delenv("HOST_ADMIN_ID", raising=False)
     monkeypatch.setenv("HB_GITHUB_REPOSITORY", "example/repo")
@@ -58,6 +66,9 @@ def test_management(monkeypatch):
     i.client.allowed.add(2)
     assert not allowed(i)
 
+    # Eşik ve hedef bilgileriyle yönetim ekranını oluşturur.
+    # Çağıran: test_management.
+    # Kullandığı: cogs.integrations.Controls.
     async def run():
         view = Controls(
             {
@@ -70,6 +81,8 @@ def test_management(monkeypatch):
     asyncio.run(run())
 
 
+# GitHub bildiriminde commit ayrıntısının sızmadığını ve yabancı deponun reddedildiğini doğrular.
+# Kullandığı: deploy.notify.notification.
 def test_push_metadata():
     data = {
         "repository": {"full_name": "a/b"},
@@ -81,6 +94,8 @@ def test_push_metadata():
         notification("push", data, "other", "123", "main")
 
 
+# Log kanallarının ortak özel izni taşımadığında kurulumun durduğunu sınar.
+# Kullandığı: deploy.provision_logs.shared_permissions.
 def test_shared_log_template():
     from deploy.provision_logs import shared_permissions
 

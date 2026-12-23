@@ -13,6 +13,10 @@ from core.bot import create_bot
 from database.store import Store
 
 
+# Yeni sürümü veritabanı kopyasında açar, komut sayısını ve veri kaybını denetler. Canlı bot
+# değişmeden geçiş hataları yakalanır.
+# Çağıran: modül düzeyi, deploy.restore_check.rehearse.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.bot.Bot.load_modules.
 async def check(source):
     """Kurulumu canlı veriden ayrı bir ortamda doğrula."""
     with TemporaryDirectory() as folder:

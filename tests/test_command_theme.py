@@ -14,6 +14,8 @@ from core.presentation import (
 )
 
 
+# Komut kartlarının kendi kategori rengini aldığını ve asıl kartın değişmediğini sınar.
+# Kullandığı: core.presentation.themed_card.
 def test_theme_categories():
     card = discord.Embed(title="Özet")
     for command, group in CATEGORY.items():
@@ -23,6 +25,8 @@ def test_theme_categories():
     assert card.color is None and not card.author.name
 
 
+# Özel tasarlanan kartın rengini, görselini ve metnini koruduğunu doğrular.
+# Kullandığı: core.presentation.themed_card.
 def test_theme_preserves_custom_cards():
     card = discord.Embed(title="Özel", color=0xF17652)
     card.set_author(name="Oyuncu").set_image(url="attachment://kart.png")
@@ -33,6 +37,8 @@ def test_theme_preserves_custom_cards():
     assert themed_card(full, "ping").color.value == GROUPS["info"][2]
 
 
+# İlerleme çubuğunun boş ve taşan değerlerde bozulmadığını sınar.
+# Kullandığı: core.presentation.progress.
 def test_progress_bounds():
     from core.presentation import progress
 
@@ -41,6 +47,8 @@ def test_progress_bounds():
     assert progress(9, 8) == "▰" * 10
 
 
+# Bütün ceza kartlarında üye, neden, yetkili ve süre bilgisinin bulunduğunu doğrular.
+# Kullandığı: core.presentation.action_card.
 @pytest.mark.parametrize("action", ACTIONS)
 def test_action_card(action):
     target = Obj(id=12, display_name="Deniz", display_avatar=Obj(url="https://example.org/a.png"))
@@ -52,6 +60,7 @@ def test_action_card(action):
     assert "Bitiş" in fields
 
 
+# Yeni ceza türü eklenince kart tasarımının unutulmasını yakalar.
 def test_every_moderation_action_has_card():
     from services.moderation import ACTION_LABELS
 
@@ -59,12 +68,16 @@ def test_every_moderation_action_has_card():
     assert set(ACTION_LABELS) - {"content", "decline", "unban", "revoke"} == set(ACTIONS)
 
 
+# Sunucu simgesi olmasa da uyarı kartının üretilebildiğini sınar.
+# Kullandığı: core.presentation.warning_card.
 def test_warning_card_without_icon():
     card = warning_card(Obj(name="Sunucu", icon=None), 7, "reklam")
     assert card.author.name == "Sunucu"
     assert [f.value for f in card.fields] == ["reklam", "#7"]
 
 
+# Komut kartının alt yazısının seçilen üsluba uyduğunu doğrular.
+# Kullandığı: core.presentation.command_card.
 def test_command_card_footer_follows_tone():
     store = Obj(get=lambda guild, key: tone)
     interaction = Obj(command=Obj(name="ping"), guild=Obj(id=1), client=Obj(store=store))
@@ -74,6 +87,7 @@ def test_command_card_footer_follows_tone():
     assert "/yardım" in command_card(interaction, "Gecikme", "20 ms").footer.text
 
 
+# Kart renklerinin ortak paletten geldiğini kaynak kodda denetler.
 def test_card_colors_come_from_the_shared_palette():
     """Yeni kartlar kendi rengini yazmasın. Yayın platformlarının marka renkleri ayrıdır."""
     import re

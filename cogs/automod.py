@@ -19,6 +19,10 @@ from services import automod
 log = logging.getLogger(__name__)
 
 
+# AutoMod kayıtları için yetkililere özel kanal bulur veya oluşturur. Aynı adlı birden çok kanal
+# varsa yanlış seçim yapmamak için dokunmaz.
+# Çağıran: AutoModerator.refresh.
+# Kullandığı: core.audit.usable, core.audit.destination.
 async def ensure_log(bot, g):
     store = bot.store
     if store.get(g.id, "automod:log"):
@@ -49,6 +53,10 @@ async def ensure_log(bot, g):
     store.put(g.id, "automod:log", str(channel.id))
 
 
+# Engellenen mesajın sahibine uyarı veya kısa susturma uygular ve özel mesaj yollar. Yetkilileri
+# cezalandırmaz, susturmayı vaka olarak kaydeder.
+# Çağıran: AutoModerator.on_automod_action.
+# Kullandığı: core.permissions.staff_level, database.store.Store.reserve, database.store.Denied.
 async def respond(store, g, uid, number, kind):
     try:
         member = await g.fetch_member(uid)
@@ -104,32 +112,52 @@ async def respond(store, g, uid, number, kind):
     return outcome
 
 
+# Discord AutoMod olaylarını log, uyarı ve ceza kurallarına bağlar. Davet izin listesini de
+# sunucunun davetleriyle eşitler.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class AutoModerator(commands.Cog):
+    # Yinelenen olayları, üye kilitlerini ve yeniden eşitlenecek sunucuları bellekte tutar.
     def __init__(self, bot):
         self.bot = bot
         self.recent = {}
         self.locks = [asyncio.Lock() for _ in range(32)]
         self.dirty = set()
 
+    # Bileşen kaldırılırken davet eşitleme döngüsünü durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: AutoModerator.refresh.
     def cog_unload(self):
         self.refresh.cancel()
 
+    # Bütün etkin sunucuları eşitleme sırasına koyar ve döngüyü bir kez başlatır.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: AutoModerator.refresh.
     @commands.Cog.listener()
     async def on_ready(self):
         self.dirty.update(self.bot.allowed)
         if not self.refresh.is_running():
             self.refresh.start()
 
+    # Yeni davet açılınca sunucuyu eşitleme sırasına koyar. Sunucunun kendi daveti filtreye
+    # takılmaz.
+    # Çağıran: Discord olayı on_invite_create.
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
         if invite.guild:
             self.dirty.add(invite.guild.id)
 
+    # Silinen daveti izin listesinden çıkarmak için sunucuyu yeniden eşitleme sırasına koyar.
+    # Çağıran: Discord olayı on_invite_delete.
     @commands.Cog.listener()
     async def on_invite_delete(self, invite):
         if invite.guild:
             self.dirty.add(invite.guild.id)
 
+    # Bekleyen sunucularda log kanalını ve davet muafiyetini günceller. Değişiklik olmasa da on beş
+    # dakikada bir denetler.
+    # Çağıran: zamanlayıcı (seconds=30), AutoModerator.cog_unload, AutoModerator.on_ready.
+    # Kullandığı: ensure_log, services.automod.find, services.automod.sync_invites.
     @tasks.loop(seconds=30)
     @resilient
     async def refresh(self):
@@ -161,6 +189,12 @@ class AutoModerator(commands.Cog):
             if bot.store.get(gid, "automod:sync") != status:
                 bot.store.put(gid, "automod:sync", status)
 
+    # Engellenen mesajı bir kez kaydeder, tekrar sayısına göre respond işlevini çağırır ve log
+    # kartı yollar. Discord aynı mesaj için birden çok olay gönderebildiğinden tekilleştirme
+    # gerekir.
+    # Çağıran: Discord olayı on_automod_action.
+    # Kullandığı: services.automod.find, core.log_cache.permitted, core.log_cache.masked, respond,
+    # core.audit.usable.
     @commands.Cog.listener()
     async def on_automod_action(self, event):
         bot = self.bot

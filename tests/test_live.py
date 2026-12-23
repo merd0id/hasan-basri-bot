@@ -14,6 +14,8 @@ from services import live_panel, live_status, member_panel, previews, setup_pane
 from tests.test_manage import MEMBER, OWNER, bot, g, room, seed  # noqa: F401
 
 
+# Üyeleri farklı durumda olan canlı panel test sunucusunu hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
 @pytest.fixture
 def awake(bot, g):  # noqa: F811
     """Durum izni açık, dört üyesi farklı durumda olan sunucu."""
@@ -30,10 +32,18 @@ def awake(bot, g):  # noqa: F811
     return bot, g
 
 
+# İstenen mesaj önizlemesini kurucu adına üretir.
+# Çağıran: test_previews_never_send_or_write, test_gallery_images,
+# test_preview_matches_sent_message, test_preview_reports_bad_fields ve 2 yer daha.
+# Kullandığı: services.previews.show.
 def show(bot, g, kind, **data):  # noqa: F811
     return asyncio.run(previews.show(bot, g, OWNER, {"kind": kind, **data}))
 
 
+# Çevrimiçi durumların ve ses odasındaki kişilerin doğru gösterildiğini, özel notun gizlendiğini
+# sınar.
+# Kullandığı: tests.test_manage.bot, services.live_status.overview, tests.test_manage.g,
+# services.live_panel.counts.
 def test_status_counts(awake):
     bot, g = awake  # noqa: F811
     bot.store.db.execute(
@@ -51,12 +61,18 @@ def test_status_counts(awake):
     assert live["rooms"] == [["Sohbet", 1]] and live["states"]["offline"] == 1
 
 
+# Dolu ses odasının boş odadan önce geldiğini doğrular.
+# Kullandığı: tests.test_manage.g, tests.test_manage.room, services.live_status.rooms,
+# tests.test_manage.bot.
 def test_busy_rooms_first(awake):
     bot, g = awake  # noqa: F811
     g.voice_channels.insert(0, room(21, "Boş", discord.VoiceChannel))
     assert [r["name"] for r in live_status.rooms(bot, g, True)] == ["Sohbet", "Boş"]
 
 
+# Durum izni veya üye listesi yokken yanlışlıkla çevrimdışı sayısı verilmediğini sınar.
+# Kullandığı: tests.test_manage.bot, tests.test_manage.g, services.live_status.overview,
+# database.store.Denied, services.member_panel.search.
 @pytest.mark.parametrize("reason", ["intent", "chunk"])
 def test_status_unknown(awake, reason):
     """Bilgi yokken herkesi çevrimdışı gösterme."""
@@ -73,9 +89,13 @@ def test_status_unknown(awake, reason):
         asyncio.run(member_panel.search(bot, g, {"filter": "online"}))
 
 
+# Üye aramasının çevrimiçi ve çevrimdışı seçeneklerini doğrular.
 def test_status_filter(awake):
     bot, g = awake  # noqa: F811
 
+    # Seçilen filtreyle bulunan üyelerin ad ve durumlarını döndürür.
+    # Çağıran: test_status_filter.
+    # Kullandığı: services.member_panel.search, tests.test_manage.bot, tests.test_manage.g.
     def names(kind):
         found = asyncio.run(member_panel.search(bot, g, {"filter": kind}))
         return {(r["name"], r["state"]) for r in found["rows"]}
@@ -84,6 +104,8 @@ def test_status_filter(awake):
     assert names("offline") == {("Misafir", "offline")}
 
 
+# Bütün önizlemelerin mesaj göndermeden ve kayıt değiştirmeden çalıştığını sınar.
+# Kullandığı: tests.test_manage.seed, tests.test_manage.bot, tests.test_manage.g, show.
 def test_previews_never_send_or_write(awake):
     """Hiçbir önizleme Discord’a mesaj göndermez ve veritabanını değiştirmez."""
     bot, g = awake  # noqa: F811
@@ -105,12 +127,16 @@ def test_previews_never_send_or_write(awake):
         target.send.assert_not_awaited()
 
 
+# Önizleme galerisindeki kart görsellerinin üretildiğini doğrular.
+# Kullandığı: show, tests.test_manage.bot, tests.test_manage.g.
 def test_gallery_images(awake):
     bot, g = awake  # noqa: F811
     for kind in ("promotion", "birthday", "rank", "profile", "wallet"):
         assert show(bot, g, kind, member=str(MEMBER))["messages"][0]["image"].startswith("iVBOR")
 
 
+# Paneldeki önizlemenin gerçekten gönderilen mesajla aynı olduğunu sınar.
+# Kullandığı: tests.test_manage.g, show, tests.test_manage.bot.
 def test_preview_matches_sent_message(awake):
     """Önizleme, aynı formun kanala gönderdiği içerikle aynıdır."""
     bot, g = awake  # noqa: F811
@@ -119,6 +145,10 @@ def test_preview_matches_sent_message(awake):
     form = {"title": "Duyuru", "body": "**Selam** <@50>", "card": True}
     draw = {"prize": "Nitro", "minutes": 5, "winners": 2, "capacity": 9, "role": "5", "xp": 3}
 
+    # Duyuru ve çekilişi hem gönderip hem önizleyerek karşılaştırır.
+    # Çağıran: test_preview_matches_sent_message.
+    # Kullandığı: services.live_panel.act, tests.test_manage.bot, tests.test_manage.g,
+    # services.previews.show.
     async def run():
         with (
             patch("cogs.events.time.time", return_value=1000),
@@ -144,6 +174,9 @@ def test_preview_matches_sent_message(awake):
     assert show(bot, g, "send", values=form)["names"] == {"@50": "Ada"}
 
 
+# Hatalı form alanlarının açıklamayla, boş alanların uyarısız gösterildiğini sınar.
+# Kullandığı: show, tests.test_manage.bot, tests.test_manage.g, database.store.Denied,
+# services.previews.show.
 def test_preview_reports_bad_fields(awake):
     bot, g = awake  # noqa: F811
     found = show(bot, g, "poll", values={"question": "Ne?", "answers": "Tek"})
@@ -158,6 +191,8 @@ def test_preview_reports_bad_fields(awake):
             asyncio.run(previews.show(bot, g, OWNER, data))
 
 
+# Kaydedilmemiş ayarın önizlemede görünüp veritabanına yazılmadığını doğrular.
+# Kullandığı: show, tests.test_manage.bot, tests.test_manage.g.
 def test_setup_draft_preview(awake):
     """Kaydedilmemiş metin önizlemede görünür, kayıt değişmez."""
     bot, g = awake  # noqa: F811
@@ -174,6 +209,8 @@ def test_setup_draft_preview(awake):
     assert "<@&5>" in found["messages"][0]["content"] and found["names"]["@&5"] == "Oyuncu"
 
 
+# Taslak ürünün mağaza önizlemesinde göründüğünü ama satışa çıkmadığını sınar.
+# Kullandığı: show, tests.test_manage.bot, tests.test_manage.g, services.shop.listing.
 def test_market_draft(awake):
     bot, g = awake  # noqa: F811
     values = {"name": "Efsane", "kind": "title", "price": 90, "days": 0}
@@ -182,11 +219,14 @@ def test_market_draft(awake):
     assert not shop.listing(bot.store.db, 1)
 
 
+# Varsayılanı sıfır olan form alanının boş sanılmadığını doğrular.
 def test_zero_default_reaches_form():
     fields = {f.key: f.view() for f in live_panel.DRAW}
     assert fields["capacity"]["default"] == 0 and "default" not in fields["prize"]
 
 
+# Önizleme düzenleme düğmelerinin var olan panel sayfasına gittiğini denetler.
+# Kullandığı: services.previews.gallery.
 def test_gallery_edit_pages():
     """Ayarını düzenle düğmesi var olan sayfaya gider."""
     from pathlib import Path
@@ -201,6 +241,8 @@ def test_gallery_edit_pages():
                 assert f'<section id="{page}" class="page"' in html
 
 
+# Özel durum notunun ve bilinmeyen etkinliğin üyenin yanında yazılmadığını sınar.
+# Kullandığı: services.live_status.activity.
 def test_activity_ignores_unknown():
     member = Obj(activities=(discord.CustomActivity("selam"), Obj(type=None, name="x")))
     assert live_status.activity(member) == ""

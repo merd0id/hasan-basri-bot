@@ -282,6 +282,9 @@ CALL = re.compile(
 )
 
 
+# Boşlukla yazılmış kök listesini tek düzenli ifadeye derler. Uzun listeler okunur kalır ve kısa
+# kökler başka sözcüğün içinde eşleşmez.
+# Çağıran: modül düzeyi.
 def words(pattern):
     """Boşlukla ayrılmış kalıplardan yalnızca tam sözcükle eşleşen bir ifade kur."""
     return re.compile(r"\b(?:" + "|".join(pattern.split()) + r")\b")
@@ -386,11 +389,18 @@ QUESTION = re.compile(
 )
 
 
+# Metni küçük harfe indirir ve Türkçe harfleri sade karşılıklarına çevirir. Desenler tek yazımla
+# hem "şerefsiz" hem "serefsiz" yazımını yakalar.
+# Çağıran: clean.
 def fold(text):
     """Büyük harf ve Türkçe karakter farklarını kaldır."""
     return text.replace("İ", "i").casefold().translate(FOLD)
 
 
+# Mesajdaki sohbet dışı parçaları atıp fold uygular. Bir bağlantının veya kod örneğinin içindeki
+# sözcük cevap tetiklemesin diye vardır.
+# Çağıran: Banter.choose.
+# Kullandığı: fold.
 def clean(text):
     """Kod, alıntı, bağlantı, emoji ve etiketleri çıkarıp karşılaştırılacak metni döndür."""
     for pattern in (CODE, QUOTE, LINK, CUSTOM, MENTION):
@@ -398,6 +408,9 @@ def clean(text):
     return " ".join(fold(text).split())
 
 
+# Desenleri önem sırasıyla dener ve ilk eşleşen türü döndürür. Ölüm veya intihar gibi ağır
+# konularda bot bilerek susar.
+# Çağıran: Banter.choose.
 def classify(text):
     """Sadeleştirilmiş metnin türünü bul. Şaka kaldırmayan konularda None döner."""
     text = NAME.sub(" ", text).strip()
@@ -435,12 +448,18 @@ def classify(text):
     return "diğer"
 
 
+# Kayıtlı seçenekleri varsayılanların üzerine koyar. Yeni bir seçenek eklendiğinde eski kayıtlar da
+# çalışmaya devam eder.
+# Çağıran: overview, Banter.handle, services.panel_history.systems_read.
 def settings(store, gid):
     """Kayıtlı ayarı oku. replies yalnızca kurucunun değiştirdiği grupları içerir."""
     saved = json.loads(store.get(gid, KEY, "{}"))
     return {"enabled": False, "level": "normal", "channels": [], "replies": {}} | saved
 
 
+# Kayıt, log, not ve talep kanallarının kimliklerini toplar. Kurucu bu kanalları panelde seçemez,
+# sonradan ayrılırsa da bot orada susar.
+# Çağıran: overview, save, Banter.handle.
 def reserved(store, gid):
     """Botun şakalaşmayacağı kayıt, log, not ve destek kanalları."""
     ids = {store.get(gid, key) for key in ("log", "arrival_cards", "notes_channel")}
@@ -451,6 +470,10 @@ def reserved(store, gid):
     return ids | {str(cid) for (cid,) in rows}
 
 
+# Web panelindeki hazır cevap sayfasının verisini üretir. Her cevap grubunun açıklamasını ve
+# kurucunun değiştirip değiştirmediğini de bildirir.
+# Çağıran: services.systems_panel.overview.
+# Kullandığı: settings, reserved.
 def overview(bot, g, rooms):
     """Panel formunun ihtiyaç duyduğu ayarları derle."""
     cfg = settings(bot.store, g.id)
@@ -468,6 +491,10 @@ def overview(bot, g, rooms):
     }
 
 
+# Paneldeki formun tamamını doğrular, sonra tek JSON ayarı olarak yazar. Yalnızca farklı grupları
+# saklar ki hazır metinler güncellemelerle yenilenebilsin.
+# Çağıran: services.systems_panel.update.
+# Kullandığı: database.store.Denied, reserved.
 def save(bot, g, data, rooms):
     """Panelden gelen ayarı doğrulayıp kaydet ve işlem özetini döndür."""
     on, level, channels, replies = (
@@ -506,7 +533,12 @@ def save(bot, g, data, rooms):
     return f"Hazır cevaplar {'açık' if on else 'kapalı'} • {len(channels)} kanal"
 
 
+# Hangi mesaja, ne zaman ve hangi cümleyle karşılık verileceğine karar verir. Bot yeniden
+# başlayınca sayaçların sıfırlanması sorun olmadığı için durumu bellektedir.
+# Kullanan: cogs.guard.Guard.
 class Banter:
+    # Rastgelelik ve saat dışarıdan verilebilir. Testler bu sayede cevap seçimini ve bekleme
+    # sürelerini kesin olarak sınar.
     def __init__(self, bot, rng=random, clock=time.monotonic):
         """Bekleme sürelerini ve son cevapları bellekte tut."""
         self.bot, self.rng, self.clock = bot, rng, clock
@@ -517,6 +549,10 @@ class Banter:
         # Kanal başına botun en son konuştuğu üye ve o konuşmanın biteceği an.
         self.talks = {}
 
+    # Bot etiketi, bot rolü etiketi veya botun sohbet cevabına yanıt arar. choose, doğrudan
+    # seslenme ile lafa karışmayı buna göre ayırır.
+    # Çağıran: Banter.choose.
+    # Kullandığı: Banter.answered.
     def addressed(self, message):
         """Üye bota doğrudan mı sesleniyor?
 
@@ -531,12 +567,18 @@ class Banter:
             return True
         return self.answered(message)
 
+    # Yanıtlanan mesajın son on dakikadaki bot cevaplarından biri olup olmadığına bakar. Komut
+    # kartına yazılan yanıt sohbet sayılmaz.
+    # Çağıran: Banter.addressed, Banter.choose.
     def answered(self, message):
         """Üye, botun son cevaplarından birini mi yanıtlıyor?"""
         ref = message.reference and message.reference.message_id
         since = self.clock() - CHAT_SECONDS
         return bool(ref) and any(mid == ref and at > since for mid, at in self.sent)
 
+    # Kanaldaki son konuşmanın aynı üyeyle sürdüğünü denetler. Üye her cümlede botu etiketlemeden
+    # devam edebilsin diye kullanılır.
+    # Çağıran: Banter.choose.
     def follows(self, message):
         """Araya kimse girmeden botla konuşmaya devam mı ediyor?
 
@@ -549,6 +591,9 @@ class Banter:
             return False
         return until > self.clock() and not message.reference and not message.raw_mentions
 
+    # Türe ait cümlelerden son kullanılmayan birini seçer ve üyenin adını yerleştirir. Addaki biçim
+    # işaretleri kaçırılır, mesajın görünümü bozulmaz.
+    # Çağıran: Banter.handle.
     def pick(self, gid, cfg, kind, name):
         """Son kullanılanları atlayarak bir cevap seç."""
         lines = cfg["replies"].get(kind) or REPLIES[kind]
@@ -559,6 +604,9 @@ class Banter:
         # format kullanma. Kurucunun yazdığı diğer süslü parantezler olduğu gibi kalmalı.
         return line.replace("{isim}", discord.utils.escape_markdown(name))
 
+    # Bellekteki sözlükler büyüyünce süresi geçmiş kayıtları atar. Kalabalık sunucuda belleğin
+    # sınırsız artmasını önler.
+    # Çağıran: Banter.choose.
     def prune(self, now):
         """Süresi dolan bekleme ve sataşma kayıtlarını at."""
         if len(self.waits) >= 1024:
@@ -566,6 +614,10 @@ class Banter:
         if len(self.jabs) >= 1024:
             self.jabs = {k: v for k, v in self.jabs.items() if v[-1] > now - CALM_SECONDS}
 
+    # Seslenme, konuşma devamı, tür, bekleme süresi ve şansı sırayla değerlendirir. Üst üste
+    # sataşan üyeye önce kapanış cümlesi verir, sonra susar.
+    # Çağıran: Banter.handle.
+    # Kullandığı: clean, Banter.follows, Banter.addressed, classify, Banter.prune ve 1 yer daha.
     def choose(self, message, cfg):
         """Cevap türünü seç. Susulacaksa None, yalnızca emoji konacaksa "emoji" döndür."""
         text = clean(message.content)
@@ -619,6 +671,9 @@ class Banter:
             self.waits[idle] = now + ROOM_IDLE
         return kind
 
+    # Kanal ve ayar uygunsa choose sonucuna göre yanıt veya tepki gönderir. Olay bileşeni bunu
+    # içerik filtrelerinden sonra çağırır; Discord hatası sohbeti etkilemez.
+    # Kullandığı: settings, reserved, Banter.choose, Banter.pick.
     async def handle(self, message):
         """Filtrelerden geçmiş üye mesajına gerekiyorsa cevap ver."""
         store, guild = self.bot.store, message.guild

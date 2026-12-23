@@ -8,7 +8,13 @@ from database.store import Denied, Store
 from services import automod, notebook
 
 
+# AutoMod kurulumunun yinelenmediğini ve yalnızca botun kurallarını kurucunun değiştirebildiğini
+# sınar.
 def test_badge_setup_and_ownership():
+    # Kuralları iki kez kurar, sonra farklı sahip ve kişilerle düzenlemeyi dener.
+    # Çağıran: test_badge_setup_and_ownership.
+    # Kullandığı: database.store.Store, services.automod.trigger, services.automod.setup,
+    # database.store.Denied, services.automod.panel.
     async def exercise():
         store = Store(":memory:")
         g = Obj(id=42, owner_id=7, me=Obj(id=3, guild_permissions=Obj(manage_guild=True)))
@@ -43,6 +49,8 @@ def test_badge_setup_and_ownership():
     asyncio.run(exercise())
 
 
+# AutoMod kural ayarlarının sınırlandırıldığını ve yinelenen kelimenin atıldığını doğrular.
+# Kullandığı: services.automod.trigger, database.store.Denied.
 def test_rules():
     assert automod.trigger("mentions", {"limit": 10}).mention_limit == 10
     assert automod.trigger("words", {"words": "abc\nabc"}).keyword_filter == ["abc"]
@@ -51,6 +59,10 @@ def test_rules():
             automod.trigger(k, options)
 
 
+# Kurucu notunun şifreli saklandığını, yalnızca sahibine açıldığını ve eski ekranla değişmediğini
+# sınar.
+# Kullandığı: database.store.Store, services.notebook.notes, database.store.Denied,
+# services.notebook.next_due.
 def test_notebook(tmp_path):
     db = Store(tmp_path / "bot.sqlite3").db
     data = {"action": "noteSave", "body": "confidential"}

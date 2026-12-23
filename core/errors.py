@@ -32,6 +32,9 @@ DISCORD = {
 }
 
 
+# Önce DISCORD sözlüğüne bakar, yoksa izin, yoğunluk ve genel hata diye ayırır. Kurucuya izinleri
+# nasıl düzelteceğini, üyeye kime başvuracağını söyler.
+# Çağıran: error.
 def explain(cause, owner):
     """Discord hatasını başlığa ve üyenin yapabileceği bir adıma çevir."""
     if cause.code in DISCORD:
@@ -54,9 +57,18 @@ def explain(cause, owner):
     )
 
 
+# İzin hatası kartına eklenen tek düğmeli görünüm. Yalnızca kurucuya gösterilir, çünkü izinleri
+# düzeltebilecek kişi odur.
+# Kullanan: error.
+# Temel sınıf: discord.ui.View.
 class PermissionHelp(discord.ui.View):
     """Kurucuyu izin hatasından doğrudan denetim kartına götürür."""
 
+    # Kurucuyu yeniden doğrular ve inspection_card sonucunu açar. İçe aktarma işlevin içindedir,
+    # yoksa iki modül birbirini karşılıklı yükler.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: database.store.Denied, core.screens.personal,
+    # services.inspection.inspection_card.
     @discord.ui.button(label="Yetki denetimi", emoji="🛡️", style=discord.ButtonStyle.primary)
     async def inspect(self, i, button):
         from services.inspection import inspection_card
@@ -65,10 +77,20 @@ class PermissionHelp(discord.ui.View):
             raise Denied("Yalnızca sunucu sahibi kullanabilir.")
         await personal(i, embed=inspection_card(i.client, i.guild), seconds=SETTINGS)
 
+    # Düğmede çıkan hatayı ortak error işlevine iletir, kullanıcı yanıtsız kalmaz.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: error.
     async def on_error(self, i, exc, item):
         await error(i, exc)
 
 
+# Bütün komut ve düğmelerin ortak hata kapısıdır. Beklenen reddi olduğu gibi yazar, Discord
+# hatasını explain ile açıklar. Beklenmeyen hatayı günlüğe ve bot loguna kaydeder, kullanıcıya
+# teknik ayrıntı vermez.
+# Çağıran: cogs.bank.Amount.on_error, cogs.casino.Limits.on_error, cogs.casino.Number.on_error,
+# cogs.casino.Stake.on_error ve 28 yer daha.
+# Kullandığı: database.store.Denied, explain, core.audit.audit_event, PermissionHelp,
+# core.screens.personal.
 async def error(interaction, exc):
     """Beklenen hataları kullanıcıya bildir ve beklenmeyenleri işle."""
     cause = getattr(exc, "original", exc)

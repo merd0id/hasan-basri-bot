@@ -19,12 +19,16 @@ from services import welcome_center as wc
 from tests.test_manage import OWNER, bot, g, group_of, seed, server  # noqa: F401
 
 
+# Görsel yükleme testleri için istenen boyutta küçük PNG üretir.
+# Çağıran: test_designer.work.
 def photo(size=(40, 20)):
     out = BytesIO()
     Image.new("RGB", size, "red").save(out, "PNG")
     return base64.b64encode(out.getvalue()).decode()
 
 
+# Geçerli bir mesaj tasarımı verir, test yalnızca deneyeceği alanı değiştirir.
+# Çağıran: test_designer.work, test_design_rejects, test_design_empty_and_picture.
 def design(**changes):
     return {
         "content": "Selam",
@@ -38,14 +42,21 @@ def design(**changes):
     } | changes
 
 
+# Testi gerçek panel uygulamasına kurucu oturumuyla bağlar.
+# Çağıran: test_undo_round_trip, test_undo_refuses_newer_change,
+# test_failed_or_same_save_has_no_undo, test_wait ve 3 yer daha.
 def panel_run(bot, g, work):  # noqa: F811
     """Gerçek panel sunucusuna kurucu olarak bağlan."""
     bot.get_guild, bot.is_ready = lambda gid: g, lambda: True
 
+    # Sunucuyu açar, oturumu başlatır ve verilen testi çalıştırır.
+    # Çağıran: panel_run.
+    # Kullandığı: cogs.dashboard.Dashboard, cogs.dashboard.Dashboard.issue.
     async def run():
         panel = Dashboard(bot)
         async with TestClient(TestServer(panel.app())) as client:
-
+            # Panel API'sine güvenlik başlıkları ve oturumla istek yollar.
+            # Çağıran: panel_run.run.
             async def call(token, action, **data):
                 return await client.post(
                     "/api",
@@ -63,10 +74,16 @@ def panel_run(bot, g, work):  # noqa: F811
     asyncio.run(run())
 
 
+# Karşılama ayarının yalnızca metni değiştirilmiş kopyasını verir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.welcome_center.settings.
 def arrival(bot):  # noqa: F811
     return {**wc.settings(bot.store, 1, "join"), "body": "Yeni metin {üye}"}
 
 
+# Seçilen kurulum grubunun şu anki değerlerini okur.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.setup_panel.overview, tests.test_manage.server, tests.test_manage.group_of.
 def setup_values(bot, key):  # noqa: F811
     groups = setup_panel.overview(bot, server())
     return group_of(groups, key)["values"]
@@ -120,6 +137,8 @@ CASES = {
 }
 
 
+# Her ayar türünün geri alındığında eski, yeniden alındığında yeni değere döndüğünü sınar.
+# Kullandığı: panel_run.
 @pytest.mark.parametrize("name", CASES)
 def test_undo_round_trip(bot, g, name):  # noqa: F811
     data = CASES[name](bot)
@@ -127,6 +146,9 @@ def test_undo_round_trip(bot, g, name):  # noqa: F811
     if name == "warning":
         data["penalty"] = 60
 
+    # Ayarı kaydeder, geçmişten geri alır ve ikinci kez geri almayı dener.
+    # Çağıran: test_undo_round_trip.
+    # Kullandığı: services.panel_history.read.
     async def work(panel, call, token):
         before = panel_history.read(bot, g, data)
         saved = await call(**data)
@@ -152,7 +174,11 @@ def test_undo_round_trip(bot, g, name):  # noqa: F811
     panel_run(bot, g, work)
 
 
+# Sonradan değişmiş bir ayarın eski kayıtla ezilmediğini doğrular.
+# Kullandığı: panel_run.
 def test_undo_refuses_newer_change(bot, g):  # noqa: F811
+    # Aynı ayarı iki kez değiştirip kayıtları farklı sırayla geri alır.
+    # Çağıran: test_undo_refuses_newer_change.
     async def work(panel, call, token):
         for value in (20, 30):
             assert (await call("set", key="message_xp", value=value)).status == 200
@@ -170,7 +196,11 @@ def test_undo_refuses_newer_change(bot, g):  # noqa: F811
     panel_run(bot, g, work)
 
 
+# Başarısız veya değişiklik yapmayan kaydın geri alma düğmesi sunmadığını sınar.
+# Kullandığı: panel_run.
 def test_failed_or_same_save_has_no_undo(bot, g):  # noqa: F811
+    # Sınır dışı ve mevcut değerle iki kayıt gönderir.
+    # Çağıran: test_failed_or_same_save_has_no_undo.
     async def work(panel, call, token):
         assert (await call("set", key="message_xp", value=1000)).status == 400
         assert (await call("set", key="message_xp", value=10)).status == 200
@@ -180,6 +210,8 @@ def test_failed_or_same_save_has_no_undo(bot, g):  # noqa: F811
     panel_run(bot, g, work)
 
 
+# Geçmişin sınırlı tutulduğunu ve eski tablonun kayıp olmadan yükseltildiğini sınar.
+# Kullandığı: database.store.Store, services.panel_history.install, services.panel_history.add.
 def test_undo_limits_and_old_table():
     db = Store(":memory:").db
     # Eski kurulumun satırları sütun eklenince korunur.
@@ -195,6 +227,9 @@ def test_undo_limits_and_old_table():
     assert db.execute("SELECT count(*) FROM panel_history").fetchone()[0] == panel_history.KEEP
 
 
+# Genel bakış düzeninin kaydedildiğini, eksik kartın eklendiğini ve hatalı değerin reddedildiğini
+# sınar.
+# Kullandığı: services.panel_home.layout, services.panel_home.save, database.store.Denied.
 def test_layout(bot):  # noqa: F811
     store = bot.store
     first = panel_home.layout(store, 1)
@@ -217,6 +252,8 @@ def test_layout(bot):  # noqa: F811
             panel_home.save(store, 1, bad)
 
 
+# Bekleyen işlerin öncelik sırasını, bildirimleri ve günlük eğilimleri doğrular.
+# Kullandığı: tests.test_manage.seed, services.live_panel.counts, services.panel_home.trends.
 def test_attention_and_trends(bot, g):  # noqa: F811
     seed(bot)
     now = int(time.time())
@@ -239,7 +276,11 @@ def test_attention_and_trends(bot, g):  # noqa: F811
     assert not after["notices"] and after["mark"] != live["mark"]
 
 
+# Anlık bildirim isteğinin değişiklikte döndüğünü, oturumu uzatmadığını ve sınırlandığını sınar.
+# Kullandığı: panel_run.
 def test_wait(bot, g, monkeypatch):  # noqa: F811
+    # Bekleyen istek sürerken başvuru ekler, sonra oturumu kapatır.
+    # Çağıran: test_wait.
     async def work(panel, call, token):
         mark = (await (await call("wait", mark="")).json())["live"]["mark"]
         waiting = asyncio.create_task(call("wait", mark=mark))
@@ -268,9 +309,14 @@ def test_wait(bot, g, monkeypatch):  # noqa: F811
     panel_run(bot, g, work)
 
 
+# Değişiklik olmasa da bekleyen isteğin süresi dolunca yanıt verdiğini doğrular.
+# Kullandığı: panel_run.
 def test_wait_ends(bot, g, monkeypatch):  # noqa: F811
     monkeypatch.setattr(dashboard, "WAIT", 0)
 
+    # Bekleme süresi sıfırken güncel işaretle istek yollar.
+    # Çağıran: test_wait_ends.
+    # Kullandığı: services.live_panel.counts.
     async def work(panel, call, token):
         mark = live_panel.counts(bot, g)["mark"]
         reply = await asyncio.wait_for(call("wait", mark=mark), 5)
@@ -279,8 +325,16 @@ def test_wait_ends(bot, g, monkeypatch):  # noqa: F811
     panel_run(bot, g, work)
 
 
+# Mesaj tasarımının kaydedildiğini, görselin korunduğunu ve kimse etiketlenmeden gönderildiğini
+# sınar.
+# Kullandığı: panel_run.
 def test_designer(bot, g):  # noqa: F811
+    # Tasarımı kaydeder, düzenler, gönderir ve siler.
+    # Çağıran: test_designer.
+    # Kullandığı: design, photo.
     async def work(panel, call, token):
+        # Tasarımcıya tek işlem gönderip durum kodunu ve yanıtı döndürür.
+        # Çağıran: test_designer.work.
         async def act(**data):
             reply = await call("designAct", **data)
             return reply.status, await reply.json()
@@ -312,6 +366,8 @@ def test_designer(bot, g):  # noqa: F811
     panel_run(bot, g, work)
 
 
+# Discord sınırını aşan veya güvensiz bağlantı içeren tasarımların reddedildiğini sınar.
+# Kullandığı: database.store.Denied, services.designer.clean, design.
 @pytest.mark.parametrize(
     "changes",
     [
@@ -331,6 +387,9 @@ def test_design_rejects(changes):
         designer.clean(design(**changes))
 
 
+# Boş tasarımın ve bozuk ya da büyük görselin kabul edilmediğini doğrular.
+# Kullandığı: services.designer.visible, services.designer.clean, design, database.store.Denied,
+# services.designer.picture.
 def test_design_empty_and_picture():
     bare = {"content": "", "title": "", "description": "", "fields": [], "buttons": []}
     assert not designer.visible(designer.clean(design(**bare, footer="yalnız")), "")
@@ -341,7 +400,11 @@ def test_design_empty_and_picture():
     assert designer.picture(None) == ""
 
 
+# Başka sunucunun değişiklik geçmişinin görülemediğini ve geri alınamadığını sınar.
+# Kullandığı: panel_run.
 def test_history_is_owner_only(bot, g):  # noqa: F811
+    # Yabancı sunucuya ait kayıt ekleyip okumayı ve geri almayı dener.
+    # Çağıran: test_history_is_owner_only.
     async def work(panel, call, token):
         with bot.store.db as db:
             db.execute(

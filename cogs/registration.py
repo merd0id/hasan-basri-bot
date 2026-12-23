@@ -52,6 +52,9 @@ from services.registration_cards import (
 DEFAULT_DM = "{üye}, {sunucu} sunucusuna hoş geldin! Üye kanalları artık sana açık."
 
 
+# Onaylanan üyeye gidecek özel mesajı kurucu şablonundan üretir. Komut ve renk ipucunu her zaman
+# sonuna ekler.
+# Kullandığı: services.registration_cards.clean.
 def approval_message(store, guild, target):
     body = store.get(guild.id, "approval_dm") or DEFAULT_DM
     return (
@@ -60,6 +63,10 @@ def approval_message(store, guild, target):
     )
 
 
+# Kayıt panelindeki kuralları ve başvuru adımlarını anlatan kartı hazırlar. Panel yayını ve
+# önizleme aynı metni kullanır.
+# Çağıran: Registration.status, Registration.publish, publish_panel, services.previews.signup.
+# Kullandığı: services.registration_cards.panel.
 def welcome(guild, cfg, text=None):
     """Üye karşılama kartını oluştur."""
     embed = panel(
@@ -91,6 +98,9 @@ def welcome(guild, cfg, text=None):
     return embed
 
 
+# Düzeltme istenen üyeye gidecek özel mesaj kartını hazırlar.
+# Çağıran: Registration.notify_correction, services.previews.correction.
+# Kullandığı: services.registration_cards.panel, services.registration_cards.clean.
 def correction_card(guild, text):
     """Düzeltme isteğinde üyeye özel mesajla giden kart."""
     return panel(
@@ -101,6 +111,9 @@ def correction_card(guild, text):
     )
 
 
+# Reddedilen üyeye nedeni ve yeniden başvuru zamanını bildiren kartı hazırlar.
+# Çağıran: Registration.resolve, services.previews.rejection.
+# Kullandığı: services.registration_cards.panel, services.registration_cards.clean.
 def rejection_card(guild, reason):
     """Reddedilen üyeye özel mesajla giden kart."""
     return panel(
@@ -111,6 +124,11 @@ def rejection_card(guild, reason):
     )
 
 
+# Yetkilinin inceleyeceği başvuru kartını form yanıtlarından üretir. Üye metinlerini Discord
+# biçimlendirmesine karşı temizler.
+# Çağıran: Decision.card.
+# Kullandığı: services.registration_cards.clean, services.registration_cards.panel,
+# ColorPicker.favorite.
 def detail(guild, row, member_name=None):
     """Açık başvurunun form yanıtlarını yalnızca yetkili ekranı için hazırla."""
     name = clean(member_name or "Başvuru sahibi")
@@ -134,24 +152,45 @@ def detail(guild, row, member_name=None):
     return embed
 
 
+# Kayıt ayarlarının tamam olduğunu doğrulayıp Registration bileşenini verir.
+# Çağıran: ColorForm.on_submit, Entry.apply, Entry.status, Withdraw.withdraw ve 7 yer daha.
+# Kullandığı: services.registration.config.
 def module(interaction):
     """Kayıt modülünün erişilebilir olduğunu doğrula."""
     config(interaction.client, interaction.guild)
     return interaction.client.get_cog("Registration")
 
 
+# Kayıt ekranlarının ortak temelidir, düğme hatalarını kullanıcıya gösterir.
+# Kullanan: modül düzeyi.
+# Temel sınıf: discord.ui.View.
 class View(discord.ui.View):
+    # Etkileşim hatasını ortak error yanıtına çevirir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, interaction, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(interaction, exc)
 
 
+# Kayıt formlarının ortak temelidir, gönderim hatalarını tek yerde karşılar.
+# Kullanan: modül düzeyi, cogs.registration_setup (modül düzeyi).
+# Temel sınıf: discord.ui.Modal.
 class Form(discord.ui.Modal):
+    # Form hatasını kişisel yanıta çevirir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, interaction, exc):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(interaction, exc)
 
 
+# Üyenin şimdiki rengini bulup ColorPicker ekranını açar. Komut ve panel düğmesi aynı ekranı
+# kullanır.
+# Çağıran: cogs.automation.Roles.color, QuickStart.color, Registration.color,
+# core.help_panel.HelpView.palette.
+# Kullandığı: core.permissions.policy_allows, database.store.Denied,
+# services.member_colors.custom_colors, ColorPicker, ColorPicker.render.
 async def show_palette(i):
     """Komut ve düğmeler aynı kişisel paleti açar."""
     if not policy_allows(i, "renk"):
@@ -170,11 +209,17 @@ async def show_palette(i):
     await view.render(i, initial=True)
 
 
+# Palete renk eklemeyi yalnızca sunucu sahibine bırakır. Form açılırken ve gönderilirken
+# denetlenir.
+# Çağıran: SaveColor.on_submit, ColorPicker.create.
+# Kullandığı: core.permissions.policy_allows, database.store.Denied.
 def owner_check(i):
     if not policy_allows(i, "renk") or i.user.id != i.guild.owner_id:
         raise Denied("Yalnızca sunucu sahibi renk ekleyebilir.")
 
 
+# Renkleri yirmi dörtlü sayfaya ayırır. Menüdeki son yer Varsayılan seçeneğine kalır.
+# Çağıran: ColorPicker.render, Decision.refresh.
 def palette_page(extra, page, favorites=None):
     # Her sayfada Varsayılan seçeneği için bir yer bırak.
     items = [(n, v) for n, v in (extra | PALETTE).items() if favorites is None or n in favorites]
@@ -183,6 +228,9 @@ def palette_page(extra, page, favorites=None):
     return dict(items[page * 24 : page * 24 + 24]), len(items)
 
 
+# Başvuru formu için en çok yirmi beş renk seçer. Kurucunun renklerine öncelik verir ve üyenin eski
+# seçimini listede tutar.
+# Çağıran: ColorForm.
 def form_colors(extra, chosen=None, limit=25):
     """Başvuru formu için tek liste: sunucunun özel renkleri önce, kalan yer paletten."""
     every = extra | PALETTE
@@ -198,6 +246,9 @@ def form_colors(extra, chosen=None, limit=25):
     return dict(list(picked.items())[:limit])
 
 
+# Renk değişikliğini eski ve yeni renkle log kanalına yazar.
+# Çağıran: SaveColor.on_submit, ColorPicker.apply, Registration.resolve.
+# Kullandığı: services.member_colors.custom_colors, core.audit.profile, core.audit.audit_event.
 async def color_log(i, uid, name, title, previous=None):
     rgb = (PALETTE | custom_colors(i.client.store, i.guild_id)).get(name)
     rows = [("Üye", profile(uid))]
@@ -209,7 +260,11 @@ async def color_log(i, uid, name, title, previous=None):
     )
 
 
+# Kurucunun palete ad ve HEX koduyla renk eklediği formdur.
+# Kullanan: ColorPicker.create.
+# Temel sınıf: Form.
 class SaveColor(Form, title="Palete renk ekle"):
+    # Renk alanlarını kurar ve yenilenecek palet ekranını saklar.
     def __init__(self, picker):
         super().__init__()
         self.picker = picker
@@ -218,6 +273,11 @@ class SaveColor(Form, title="Palete renk ekle"):
         self.add_item(discord.ui.Label(text="Renk adı", component=self.name_input))
         self.add_item(discord.ui.Label(text="HEX kodu", component=self.code))
 
+    # Rengi add_color ile kaydeder, paleti yeni rengin sayfasında açar ve loglar.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: owner_check, services.member_colors.add_color,
+    # services.member_colors.custom_colors, ColorPicker.render, core.screens.personal ve 1 yer
+    # daha.
     async def on_submit(self, i):
         owner_check(i)
         name = self.name_input.value.strip()
@@ -233,7 +293,12 @@ class SaveColor(Form, title="Palete renk ekle"):
         await color_log(i, i.user.id, name, "Palete renk eklendi")
 
 
+# Üyenin renk önizlediği, favorilediği ve uyguladığı kişisel ekrandır.
+# Kullanan: show_palette.
+# Temel sınıf: View.
 class ColorPicker(View):
+    # Şimdiki rengin sayfasını açar. Renk ekleme düğmelerini yalnızca kurucuya gösterir.
+    # Kullandığı: ColorPicker.switch, ColorPicker.create.
     def __init__(self, i=None, extra=None, current="Varsayılan"):
         super().__init__(timeout=300)
         self.origin = i
@@ -259,6 +324,12 @@ class ColorPicker(View):
                 )
             )
 
+    # Seçime, sayfaya ve favorilere göre kartı ve görseli yeniler. Üstteki rol rengi gizliyorsa
+    # hangi rol olduğunu açıklar.
+    # Çağıran: show_palette, SaveColor.on_submit, ColorPicker.choose, ColorPicker.apply ve 3 yer
+    # daha.
+    # Kullandığı: palette_page, ColorPicker.favorite_list, ColorPicker.favorite, ColorPicker.apply,
+    # ColorPicker.switch ve 6 yer daha.
     async def render(self, i, initial=False, updated=False, blocker=None):
         store = i.client.store
         key = f"favorite_colors:{i.user.id}"
@@ -319,6 +390,9 @@ class ColorPicker(View):
             return await personal(i, embed=card, view=self, seconds=MENU)
         await i.edit_original_response(embed=card, view=self, attachments=[])
 
+    # Seçilen rengi önizlemeye alır, rolünü henüz değiştirmez.
+    # Çağıran: menüden seçim, ColorPicker.render.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied, ColorPicker.render.
     @discord.ui.select(
         placeholder="İsim rengini değiştir",
         options=[*options(), discord.SelectOption(label="Varsayılan", emoji="⚪")],
@@ -330,6 +404,9 @@ class ColorPicker(View):
         await i.response.defer()
         await self.render(i)
 
+    # Paleti yalnızca açan üyeye ve renk komutunun izinli olduğu kanalda kullandırır.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: cogs.safety.Safety.origin, core.permissions.policy_allows.
     async def interaction_check(self, i):
         return (
             self.origin is not None
@@ -337,6 +414,11 @@ class ColorPicker(View):
             and policy_allows(i, "renk")
         )
 
+    # Renk rolünü verir ve Discord'dan yeniden okuyarak doğrular. Rengi üstte başka rol
+    # belirliyorsa üyeyi uyarır.
+    # Çağıran: düğmeye basılması, ColorPicker.render.
+    # Kullandığı: database.store.Denied, services.member_colors.custom_colors,
+    # services.member_colors.apply_color, ColorPicker.render, color_log.
     @discord.ui.button(emoji="✅", label="Uygula", style=discord.ButtonStyle.success, row=2)
     async def apply(self, i, button):
         choice = self.pending
@@ -365,6 +447,9 @@ class ColorPicker(View):
         if previous != choice:
             await color_log(i, i.user.id, choice, "Renk tercihi değişti", previous)
 
+    # Seçili rengi favorilere ekler veya çıkarır. Favori sayısını tek menü sayfasıyla sınırlar.
+    # Çağıran: düğmeye basılması, detail, ColorPicker.render, Decision.refresh ve 4 yer daha.
+    # Kullandığı: database.store.Denied, ColorPicker.render.
     @discord.ui.button(emoji="🌟", label="Favoriye ekle", row=2)
     async def favorite(self, i, button):
         key = f"favorite_colors:{i.user.id}"
@@ -384,6 +469,9 @@ class ColorPicker(View):
         await i.response.defer()
         await self.render(i)
 
+    # Bütün renkler ile favoriler arasında geçiş yapar.
+    # Çağıran: düğmeye basılması, ColorPicker.render.
+    # Kullandığı: ColorPicker.render.
     @discord.ui.button(emoji="⭐", label="Favoriler", row=1)
     async def favorite_list(self, i, button):
         self.page = 0
@@ -392,6 +480,9 @@ class ColorPicker(View):
         await i.response.defer()
         await self.render(i)
 
+    # Palet sayfasını değiştirir ve bekleyen seçimi temizler.
+    # Çağıran: düğmeye basılması, ColorPicker, ColorPicker.render.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied, ColorPicker.render.
     @discord.ui.button(emoji="▶️", label="Sonraki", row=1)
     async def switch(self, i, button):
         if not policy_allows(i, "renk"):
@@ -402,12 +493,19 @@ class ColorPicker(View):
         self.page = 1 - self.page
         await self.render(i)
 
+    # Kurucuya palete renk ekleme formunu açar.
+    # Çağıran: düğmeye basılması, ColorPicker.
+    # Kullandığı: owner_check, core.screens.screen_modal, SaveColor.
     @discord.ui.button(label="Renk ekle", emoji="🎨", row=1, style=discord.ButtonStyle.primary)
     async def create(self, i, button):
         owner_check(i)
         await i.response.send_modal(screen_modal(self, SaveColor(self)))
 
 
+# Kullanıcı adı, yaş ve doğum tarihini doğrular. Yaş ile tarih çelişiyorsa başvuru gönderilmeden
+# düzeltme ister.
+# Çağıran: ApplicationForm.on_submit, EditApplication.on_submit.
+# Kullandığı: database.store.Denied.
 def validate_profile(alias, age, birthday):
     alias = alias.strip()
     if len(alias) < 2 or not age.isdecimal() or not 1 <= int(age) <= 120:
@@ -425,6 +523,9 @@ def validate_profile(alias, age, birthday):
     return alias, int(age)
 
 
+# Başvurunun kişisel bilgi ve oyun seçimi sayfasıdır.
+# Kullanan: ApplicationForm.on_submit, ApplicationPreview.edit, Entry.apply, modül düzeyi.
+# Temel sınıf: Form.
 class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
     alias = discord.ui.Label(
         text="İsim (kullanıcı adı)", component=discord.ui.TextInput(min_length=2, max_length=32)
@@ -478,6 +579,9 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
         component=discord.ui.TextInput(required=False, max_length=10, placeholder="GG.AA.YYYY"),
     )
 
+    # Eski yanıtları ve geldiği ekranı saklar. Düzeltme sırasında yeni mesaj açmak yerine aynı
+    # ekran yenilenir.
+    # Kullandığı: ApplicationForm.fill.
     def __init__(self, *, answers=None, source=None, color=None, timeout=600):
         """Yanıtlarla doldurulmuş form, geldiği ekranı (source) yeniler, yeni mesaj açmaz."""
         super().__init__(timeout=timeout)
@@ -485,6 +589,9 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
         if answers:
             self.fill(answers)
 
+    # Daha önce yazılan yanıtları form alanlarına yerleştirir. Üye tek hata için bütün formu
+    # yeniden doldurmaz.
+    # Çağıran: ApplicationForm.
     def fill(self, answers):
         """Önceki yanıtları forma yaz."""
         self.alias.component.default = answers["alias"]
@@ -495,6 +602,8 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
         for opt in self.gender.component.options:
             opt.default = opt.value == answers["gender"]
 
+    # Form alanlarını tek sözlükte toplar, doğrulamayı on_submit yapar.
+    # Çağıran: ApplicationForm.on_submit, EditApplication.on_submit.
     def answers(self):
         """Gönderilen yanıtları doğrulamadan oku."""
         return {
@@ -505,6 +614,10 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
             "birthday": self.birthday.component.value.strip(),
         }
 
+    # Bilgiler geçerliyse ikinci adım önizlemesini, hatalıysa dolu düzeltme ekranını gösterir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: ApplicationForm.answers, validate_profile, database.store.Denied, RetryForm,
+    # retry_card ve 1 yer daha.
     async def on_submit(self, interaction):
         answers = self.answers()
         try:
@@ -529,6 +642,9 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
             await interaction.response.send_message(embed=card, view=view, ephemeral=True)
 
 
+# Hatanın nedenini ve yazılanların korunduğunu söyleyen kartı hazırlar.
+# Çağıran: ApplicationForm.on_submit, EditApplication.on_submit.
+# Kullandığı: services.registration_cards.panel.
 def retry_card(guild, problem):
     return panel(
         guild,
@@ -538,33 +654,49 @@ def retry_card(guild, problem):
     )
 
 
+# Hatalı formu eski yanıtlarla yeniden açan tek düğmeli ekrandır.
+# Kullanan: ApplicationForm.on_submit, EditApplication.on_submit.
+# Temel sınıf: View.
 class RetryForm(View):
     """Hatalı formu üyenin yazdıklarıyla yeniden açar."""
 
+    # Başvuruyu açan etkileşimi ve formu yeniden kuracak işlevi saklar.
     def __init__(self, i, build):
         super().__init__(timeout=840)
         self.origin, self.build = i, build
 
+    # Düzeltme düğmesini yalnızca formu dolduran üyeye açar.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: cogs.safety.Safety.origin.
     async def interaction_check(self, i):
         return i.user.id == self.origin.user.id
 
+    # Süre dolunca ekrandaki düğmeyi kaldırır ve yeniden başlama yolunu yazar.
+    # Çağıran: süre dolunca discord.py.
+    # Kullandığı: cogs.safety.Safety.origin.
     async def on_timeout(self):
         with suppress(discord.HTTPException):
             await self.origin.edit_original_response(
                 content="Formun süresi doldu. **/kayıt** ile yeniden aç.", embed=None, view=None
             )
 
+    # Saklanan yanıtlarla dolu formu açar.
+    # Çağıran: düğmeye basılması.
     @discord.ui.button(label="Düzelt", emoji="✏️", style=discord.ButtonStyle.primary)
     async def fix(self, i, button):
         await i.response.send_modal(self.build(i, self))
 
 
+# Birinci sayfanın özetini gösterip üyeyi ikinci sayfaya geçirir.
+# Kullanan: ApplicationForm.on_submit.
+# Temel sınıf: View.
 class ApplicationPreview(View):
     """Birinci sayfanın özeti. Discord, modal yanıtında ikinci modal açmaya izin vermez.
 
     Bu yüzden ikinci sayfa tek bir Devam et düğmesiyle açılır.
     """
 
+    # Doğrulanmış yanıtları gönderim adımına kadar bellekte tutar.
     def __init__(self, i, alias, age, gender, games, birthday):
         super().__init__(timeout=900)
         self.preview_interaction = i
@@ -580,10 +712,16 @@ class ApplicationPreview(View):
         }
         self.color = None
 
+    # Onaydan sonra üyeye verilecek takma adı sunucu şablonuyla önizler.
+    # Çağıran: ApplicationPreview.card.
+    # Kullandığı: services.registration.registration_nick, services.registration.nick_template.
     def nickname(self):
         d = self.data
         return registration_nick(nick_template(self.store, self.guild.id), d["alias"], d["age"])
 
+    # Yanıtları ve onay sonrası görünecek adı kontrol kartında toplar.
+    # Kullandığı: services.registration_cards.panel, services.registration_cards.clean,
+    # ApplicationPreview.nickname.
     def card(self):
         d = self.data
         embed = panel(
@@ -601,6 +739,8 @@ class ApplicationPreview(View):
         embed.add_field(name="Doğum tarihi", value=d["birthday"] or "—")
         return embed
 
+    # Süre dolunca yarım başvuruyu kapatır ve formun yeniden açılmasını ister.
+    # Çağıran: süre dolunca discord.py.
     async def on_timeout(self):
         try:
             await self.preview_interaction.edit_original_response(
@@ -611,30 +751,47 @@ class ApplicationPreview(View):
         except discord.HTTPException:
             pass
 
+    # Önizlemeyi yalnızca başvuruyu dolduran üyeye açar.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: database.store.Denied.
     async def interaction_check(self, i):
         if i.user.id != self.uid or i.guild_id != self.guild.id:
             raise Denied("Bu başvuru sana ait değil.")
         return True
 
+    # Renk seçimi ve gönderme adımı olan ColorForm ekranını açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: ColorForm.
     @discord.ui.button(
         label="Devam et · Renk seç (2/2)", emoji="🎨", style=discord.ButtonStyle.primary
     )
     async def next_step(self, i, button):
         await i.response.send_modal(ColorForm(self))
 
+    # Birinci sayfayı yazılan yanıtlarla yeniden açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: ApplicationForm.
     @discord.ui.button(label="Bilgileri düzelt", emoji="✏️")
     async def edit(self, i, button):
         await i.response.send_modal(
             ApplicationForm(answers=self.data, source=self, color=self.color)
         )
 
+    # Başvuru kaydı oluşturmadan ekranı kapatır.
+    # Çağıran: düğmeye basılması.
     @discord.ui.button(label="Vazgeç")
     async def cancel(self, i, button):
         self.stop()
         await i.response.edit_message(content="Başvuru gönderilmedi.", embed=None, view=None)
 
 
+# Başvurunun isteğe bağlı renk seçimi ve gönderme sayfasıdır.
+# Kullanan: ApplicationPreview.next_step.
+# Temel sınıf: Form.
 class ColorForm(Form, title="Üyelik başvurusu · 2/2"):
+    # Güncel paletten seçenekleri kurar ve önceki renk seçimini işaretler.
+    # Kullandığı: services.member_colors.custom_colors, services.registration_cards.clean,
+    # form_colors, services.member_colors.options.
     def __init__(self, preview):
         super().__init__(timeout=600)
         self.preview = preview
@@ -660,6 +817,9 @@ class ColorForm(Form, title="Üyelik başvurusu · 2/2"):
         )
         self.add_item(self.picker)
 
+    # Rengin hâlâ palette olduğunu doğrular ve bütün yanıtları Registration.submit işlevine verir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: services.member_colors.custom_colors, database.store.Denied, module.
     async def on_submit(self, i):
         values = self.picker.component.values
         color = values[0] if values else None
@@ -671,7 +831,12 @@ class ColorForm(Form, title="Üyelik başvurusu · 2/2"):
         self.preview.stop()
 
 
+# Kayıt panelindeki başvuru, durum ve kurallar düğmelerini taşır.
+# Kullanan: Registration, Registration.status, Registration.publish, publish_panel.
+# Temel sınıf: View.
 class Entry(View):
+    # Yeni panelde kurallara doğrudan bağlantı koyar, eski mesajlar için kalıcı düğmeyi de tanır.
+    # Kullandığı: Entry.rules.
     def __init__(self, guild_id=None, rules_id=None):
         """Kalıcı kayıt düğmelerini kurallar kanalına bağla."""
         super().__init__(timeout=None)
@@ -686,6 +851,9 @@ class Entry(View):
                 )
             )
 
+    # Üyenin başvurabildiğini denetleyip formu açar. Engel varsa form doldurulmadan söylenir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: module, Registration.check_new, ApplicationForm.
     @discord.ui.button(
         label="Başvur",
         emoji="📝",
@@ -698,11 +866,17 @@ class Entry(View):
         cog.check_new(interaction, interaction.user)
         await interaction.response.send_modal(ApplicationForm())
 
+    # Üyenin güncel başvuru durumunu Registration.status ile açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: module.
     @discord.ui.button(label="Durumum", emoji="📬", custom_id="registration:status")
     async def status(self, interaction, button):
         """Başvuru durumunu göster."""
         await module(interaction).status(interaction)
 
+    # Eski panel düğmesinden kurallar kanalının bağlantısını verir.
+    # Çağıran: düğmeye basılması, Entry.
+    # Kullandığı: services.registration.config.
     @discord.ui.button(label="Kurallar", emoji="📖", custom_id="registration:rules")
     async def rules(self, interaction, button):
         """Üyeyi kurallara yönlendir."""
@@ -712,12 +886,20 @@ class Entry(View):
         )
 
 
+# Bekleyen başvuruyu geri çekme düğmesidir.
+# Kullanan: modül düzeyi, Registration.status.
+# Temel sınıf: View.
 class Withdraw(View):
+    # Düğmeyi tek başvuru numarasına bağlar.
     def __init__(self, number):
         """Geri çekme düğmesini tek bir başvuruyla sınırla."""
         super().__init__(timeout=180)
         self.number = number
 
+    # Başvurunun sahibini kilit içinde doğrulayıp kaydı kapatır ve yetkili kartını günceller.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: module, database.store.Denied, services.registration_cards.panel,
+    # Registration.close_card.
     @discord.ui.button(label="Başvurumu geri çek", emoji="↩️", style=discord.ButtonStyle.danger)
     async def withdraw(self, interaction, button):
         """Açık başvuruyu geri çek."""
@@ -737,18 +919,28 @@ class Withdraw(View):
         await cog.close_card(guild, row, interaction.user)
 
 
+# Düzeltme istenen üyenin yanıtlarını değiştirme veya başvurusunu çekme ekranıdır.
+# Kullanan: EditApplication.on_submit, Registration.status.
+# Temel sınıf: Withdraw.
 class Correction(Withdraw):
     """Düzeltme istenen üyenin kendi yanıtlarını güncellemesini sağlar."""
 
+    # Başvurunun görüldüğü sürümü saklar. Sonraki değişiklikler bununla karşılaştırılır.
     def __init__(self, cog, row):
         super().__init__(row.id)
         self.cog, self.snapshot = cog, row
 
+    # Başvuru bilgileriyle dolu düzeltme formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Correction.form.
     @discord.ui.button(label="Bilgilerimi düzelt", emoji="✏️", style=discord.ButtonStyle.primary)
     async def correct(self, i, button):
         """Mevcut yanıtlarla doldurulmuş formu aç."""
         await i.response.send_modal(self.form(i))
 
+    # Başvurunun hâlâ açık ve üyeye ait olduğunu doğrulayıp düzenleme formunu hazırlar.
+    # Çağıran: Correction.correct.
+    # Kullandığı: database.store.Denied, EditApplication.
     def form(self, i, answers=None, source=None):
         """Güncel başvuruyu doğrula, formu kayıtlı veya son yazılan yanıtlarla doldur."""
         row = self.cog.requests.open(i.guild_id, self.number)
@@ -760,6 +952,10 @@ class Correction(Withdraw):
         form.games.text = "Oynadığın oyunlar"
         return form
 
+    # Üyenin yeni yanıtlarını kaydeder ve yetkili kartını yeniler. Eski ekran sonradan yapılan
+    # düzenlemenin üzerine yazamaz.
+    # Kullandığı: database.store.Denied, database.registration.Applications.revise,
+    # services.registration_cards.panel, Registration.refresh_card.
     async def save(self, i, previous, **changes):
         if i.guild_id != previous.guild or i.user.id != previous.user:
             raise Denied("Bu başvuru sana ait değil.")
@@ -778,9 +974,13 @@ class Correction(Withdraw):
         self.stop()
 
 
+# Sonuçlanan başvuru kartının ayrıntı ve geçmiş düğmelerini taşır.
+# Kullanan: Registration, Registration.archive_card.
+# Temel sınıf: View.
 class ResultCard(View):
     """Sonuç kartının yeniden başlatma sonrasında da çalışan düğmeleri."""
 
+    # Kalıcı düğmeleri kurar, üye biliniyorsa profil bağlantısını ekler.
     def __init__(self, user=None):
         super().__init__(timeout=None)
         if user:
@@ -790,6 +990,11 @@ class ResultCard(View):
                 )
             )
 
+    # Düğmeye her basıldığında kayıt yetkisini denetler ve arşiv bilgisini getirir. Kart sonradan
+    # yetkisini yitiren kişiye açılmaz.
+    # Çağıran: ResultCard.details, ResultCard.history.
+    # Kullandığı: module, services.registration.staff_access,
+    # database.registration.Applications.archive.
     def load(self, i):
         """Yetkiyi her basışta yeniden denetle, ardından kaydı oku."""
         cog = module(i)
@@ -797,6 +1002,9 @@ class ResultCard(View):
         row = cog.requests.from_message(i.guild_id, i.message.id, archived=True)
         return row, cog.requests.archive(row), cog.requests.events(row)
 
+    # Başvurunun arşiv ayrıntılarını yalnızca soran yetkiliye gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: ResultCard.load, services.registration_cards.details_card.
     @discord.ui.button(label="Başvuru detayları", emoji="📋", custom_id="registration:details")
     async def details(self, i, button):
         """Arşivlenen işlem bilgilerini göster."""
@@ -805,6 +1013,9 @@ class ResultCard(View):
             embed=details_card(i.guild, row, archive, events), ephemeral=True
         )
 
+    # Başvurunun üstlenme, not ve karar adımlarını sırayla gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: ResultCard.load, services.registration_cards.history_card.
     @discord.ui.button(label="İşlem geçmişi", emoji="🕒", custom_id="registration:history")
     async def history(self, i, button):
         """Başvurunun adımlarını sırayla göster."""
@@ -812,11 +1023,18 @@ class ResultCard(View):
         await i.response.send_message(embed=history_card(i.guild, row, events), ephemeral=True)
 
 
+# Bekleyen başvuru kartındaki kalıcı inceleme düğmesidir.
+# Kullanan: Registration, Registration.submit, Registration.refresh_card.
+# Temel sınıf: View.
 class Review(View):
+    # Görünümü süresiz kurar, yeniden başlatmadan önceki kartlar da açılır.
     def __init__(self):
         """Yeniden başlatma sonrasında da çalışan inceleme düğmesini kur."""
         super().__init__(timeout=None)
 
+    # Yetkiyi ve mesajın başvurusunu doğrulayıp karar ekranını açar.
+    # Çağıran: düğmeye basılması, StaffText.on_submit, EditApplication.on_submit.
+    # Kullandığı: module, services.registration.staff_access, Registration.show_review.
     @discord.ui.button(
         label="Başvuruyu incele",
         emoji="🔎",
@@ -831,6 +1049,9 @@ class Review(View):
         await cog.show_review(interaction, row)
 
 
+# Başvuru reddedilirken üyeye gidecek nedeni alan formdur.
+# Kullanan: Decision.reject.
+# Temel sınıf: Form.
 class ReasonForm(Form, title="Başvuruyu geri gönder"):
     reason = discord.ui.Label(
         text="Üyeye iletilecek gerekçe",
@@ -842,12 +1063,16 @@ class ReasonForm(Form, title="Başvuruyu geri gönder"):
         ),
     )
 
+    # Başvuru numarasını ve yetkilinin gördüğü sürümü saklar.
     def __init__(self, number, expected=None):
         """Ret gerekçesini ilgili başvuru numarasına bağla."""
         self.expected = expected
         super().__init__(timeout=300)
         self.number = number
 
+    # Red kararını nedeniyle Registration.resolve işlevine iletir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: module.
     async def on_submit(self, interaction):
         """Karar gerekçesini kaydetmek üzere ilet."""
         await module(interaction).resolve(
@@ -859,9 +1084,13 @@ class ReasonForm(Form, title="Başvuruyu geri gönder"):
         )
 
 
+# Yetkili notu veya düzeltme isteği yazmak için kullanılan tek alanlı formdur.
+# Kullanan: Decision.correction, Decision.note.
+# Temel sınıf: Form.
 class StaffText(Form):
     """Yetkili notu ve düzeltme isteği için tek alanlı form."""
 
+    # Alanı istenen başlık, sınır ve varsa eski notla kurar.
     def __init__(self, view, event, title, label, *, default=None, limit=500):
         super().__init__(title=title, timeout=300)
         self.review, self.event = view, event
@@ -870,6 +1099,9 @@ class StaffText(Form):
         )
         self.add_item(discord.ui.Label(text=label, component=self.text))
 
+    # Metni doğrulayıp Decision.step ile başvuru geçmişine yazar.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: database.store.Denied, Review.review.
     async def on_submit(self, i):
         text = self.text.value.strip()
         if len(text) < 3:
@@ -877,7 +1109,11 @@ class StaffText(Form):
         await self.review.step(i, self.event, text)
 
 
+# Başvuru bilgilerini üyenin veya yetkilinin düzenlediği formdur.
+# Kullanan: Correction.form, Decision.edit_form.
+# Temel sınıf: ApplicationForm.
 class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
+    # Alanları mevcut kayıttan ya da son yazılan yanıtlardan doldurur.
     def __init__(self, view, *, answers=None, source=None):
         self.review = view
         self.snapshot = row = view.snapshot
@@ -888,6 +1124,11 @@ class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
         )
         self.games.text = "Üyenin oynadığı oyunlar"
 
+    # Yanıtları doğrulayıp açan ekranın save işlevine verir. Üyenin hatalı yazdıkları düzeltme
+    # ekranında korunur.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: ApplicationForm.answers, validate_profile, database.store.Denied, Review.review,
+    # Correction ve 2 yer daha.
     async def on_submit(self, i):
         answers = self.answers()
         try:
@@ -905,6 +1146,9 @@ class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
             self.source.stop()
 
 
+# Yeni üyenin komut yazmadan ekip ilanı açmasını sağlayan formdur.
+# Kullanan: QuickStart.party, core.start_panel.GoalView.party.
+# Temel sınıf: Form.
 class PartyForm(Form, title="Ekip bul"):
     game = discord.ui.Label(
         text="Oyun", component=discord.ui.TextInput(max_length=60, placeholder="Örn. Valorant")
@@ -917,6 +1161,9 @@ class PartyForm(Form, title="Ekip bul"):
         text="Mod veya rütbe", component=discord.ui.TextInput(max_length=60, default="Serbest")
     )
 
+    # Kişi sayısını ve komut iznini denetleyip Lobbies.publish işlevini çağırır.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied.
     async def on_submit(self, i):
         if not policy_allows(i, "oyuncuara"):
             raise Denied("Bu kanalda ekip ilanı açamazsın.")
@@ -928,6 +1175,10 @@ class PartyForm(Form, title="Ekip bul"):
         )
 
 
+# Üyenin alabileceği oyun rollerini kurucu ayarından okur. Modül veya komut kapalıysa liste boş
+# kalır.
+# Çağıran: RolePicker.pick, QuickStart, QuickStart.roles.
+# Kullandığı: core.permissions.policy_allows.
 def game_roles(i):
     """Üyenin panelden alabileceği oyun ve topluluk rolleri."""
     store = i.client.store
@@ -941,7 +1192,12 @@ def game_roles(i):
     return sorted(filter(None, roles), key=lambda role: role.name.casefold())
 
 
+# Oyun rolünü menüden alma veya bırakma ekranıdır.
+# Kullanan: QuickStart.roles.
+# Temel sınıf: View.
 class RolePicker(View):
+    # İlk yirmi beş rolü üyede bulunup bulunmadığını göstererek listeler.
+    # Kullandığı: RolePicker.pick.
     def __init__(self, member, roles):
         super().__init__(timeout=MENU)
         self.pick.options = [
@@ -954,6 +1210,9 @@ class RolePicker(View):
             for role in roles[:25]
         ]
 
+    # Seçilen rolün hâlâ açık olduğunu denetleyip Community.toggle ile değiştirir.
+    # Çağıran: menüden seçim, RolePicker.
+    # Kullandığı: game_roles, database.store.Denied.
     @discord.ui.select(placeholder="Oyun veya topluluk rolü seç")
     async def pick(self, i, select):
         role = next((r for r in game_roles(i) if str(r.id) == select.values[0]), None)
@@ -963,9 +1222,15 @@ class RolePicker(View):
         await cog.toggle.callback(cog, i, role)
 
 
+# Yeni üyeye renk, oyun rolü ve ekip bulma düğmelerini sunar.
+# Kullanan: Registration.status.
+# Temel sınıf: View.
 class QuickStart(View):
     """Onaylı üyenin ilk adımları. Kullanamayacağı düğmeler gösterilmez."""
 
+    # Üyenin kullanamayacağı düğmeleri kaldırır.
+    # Kullandığı: core.permissions.policy_allows, QuickStart.color, game_roles, QuickStart.roles,
+    # QuickStart.party.
     def __init__(self, i):
         super().__init__(timeout=MENU)
         if not policy_allows(i, "renk"):
@@ -975,10 +1240,16 @@ class QuickStart(View):
         if not policy_allows(i, "oyuncuara"):
             self.remove_item(self.party)
 
+    # Kişisel renk paletini açar.
+    # Çağıran: düğmeye basılması, QuickStart.
+    # Kullandığı: show_palette.
     @discord.ui.button(label="Renk seç", emoji="🎨", style=discord.ButtonStyle.primary)
     async def color(self, i, button):
         await show_palette(i)
 
+    # Alınabilecek oyun rollerini menüde gösterir.
+    # Çağıran: düğmeye basılması, QuickStart.
+    # Kullandığı: game_roles, database.store.Denied, core.screens.personal, RolePicker.
     @discord.ui.button(label="Oyun rolü al", emoji="🎭")
     async def roles(self, i, button):
         roles = game_roles(i)
@@ -989,18 +1260,30 @@ class QuickStart(View):
             text += " Listede olmayanlar için **/rol** kullan."
         await personal(i, text, view=RolePicker(i.user, roles), seconds=MENU)
 
+    # Ekip bulma formunu açar.
+    # Çağıran: düğmeye basılması, QuickStart.
+    # Kullandığı: core.screens.screen_modal, PartyForm.
     @discord.ui.button(label="Ekip bul", emoji="🎮")
     async def party(self, i, button):
         await i.response.send_modal(screen_modal(self, PartyForm()))
 
 
+# Yetkilinin başvuruyu düzenlediği ve sonuçlandırdığı ana inceleme ekranıdır.
+# Kullanan: Registration.show_review.
+# Temel sınıf: View.
 class Decision(View):
+    # Başvurunun o anki sürümünü ve ekranı açan yetkiliyi saklar.
+    # Kullandığı: Decision.refresh.
     def __init__(self, cog, source, row):
         super().__init__(timeout=300)
         self.cog, self.source, self.snapshot = cog, source, row
         self.page = 0
         self.refresh()
 
+    # Üstlenme, sesli teyit ve renk düğmelerini son arşiv bilgisine göre günceller.
+    # Çağıran: Decision, Decision.step, Decision.save, Decision.palette.
+    # Kullandığı: database.registration.Applications.archive, Decision.claim, Decision.voice,
+    # database.registration.Applications.confirmed, palette_page ve 5 yer daha.
     def refresh(self):
         self.archive = self.cog.requests.archive(self.snapshot)
         mine = self.archive.claimed_by == self.source.user.id
@@ -1022,6 +1305,10 @@ class Decision(View):
         for opt in self.color.options:
             opt.default = opt.value == (self.snapshot.favorite or "__clear__")
 
+    # Başvuru bilgisini, notları ve onayda yapılacak rol ile ad değişikliklerini gösterir.
+    # Çağıran: Decision.step, Decision.save, Decision.palette.
+    # Kullandığı: detail, database.registration.Applications.archive, Decision.voice,
+    # Decision.correction, services.registration_cards.clean ve 3 yer daha.
     def card(self):
         row = self.snapshot
         g = self.source.guild
@@ -1065,6 +1352,8 @@ class Decision(View):
         card.set_footer(text="Değişiklikler kaydedilir. Üyelik için ayrıca onay ver.")
         return card
 
+    # İnceleme ekranını kapatır ve açık ekranlar listesinden çıkarır.
+    # Çağıran: Decision.on_timeout.
     async def close(self):
         self.stop()
         self.cog.reviews.discard(self)
@@ -1076,9 +1365,16 @@ class Decision(View):
                     content="İnceleme kapandı.", embed=None, view=None
                 )
 
+    # Süre dolunca başvuru bilgilerini ekranda bırakmamak için close işlevini çağırır.
+    # Çağıran: süre dolunca discord.py.
+    # Kullandığı: Decision.close.
     async def on_timeout(self):
         await self.close()
 
+    # Ekranı yalnızca açan ve hâlâ yetkili olan kişiye kullandırır. Yetkili kendi başvurusunu
+    # düzenleyemez.
+    # Çağıran: Decision.step, Decision.save, Decision.correction, Decision.note.
+    # Kullandığı: database.store.Denied, services.registration.staff_access.
     def check(self, i):
         """Ekranın sahibini ve kayıt yetkisini doğrula."""
         row = self.snapshot
@@ -1091,6 +1387,11 @@ class Decision(View):
             raise Denied("Bu başvuruyu düzenleyemezsin.")
         staff_access(i.client, i.guild, i.user)
 
+    # Üstlenme, not, teyit veya düzeltme adımını kilit içinde kaydeder. Başvuru başkası tarafından
+    # değiştirildiyse işlemi durdurur.
+    # Çağıran: Decision.claim, Decision.voice.
+    # Kullandığı: Decision.check, database.store.Denied,
+    # database.registration.Applications.annotate, Decision.refresh, Decision.card ve 2 yer daha.
     async def step(self, i, event, text=""):
         """Üstlenme, not, sesli teyit veya düzeltme adımını kaydet."""
         row = self.snapshot
@@ -1112,6 +1413,10 @@ class Decision(View):
                 ephemeral=True,
             )
 
+    # Yetkilinin bilgi veya renk değişikliğini kaydeder, inceleme kartlarını yeniler.
+    # Çağıran: Decision.color.
+    # Kullandığı: Decision.check, services.registration.staff_access,
+    # database.registration.Applications.revise, Decision.refresh, Decision.card ve 1 yer daha.
     async def save(self, i, previous, **changes):
         self.check(i)
         async with self.cog.registry.locks[previous.guild, previous.user]:
@@ -1125,6 +1430,9 @@ class Decision(View):
             await i.response.edit_message(embed=self.card(), view=self)
             await self.cog.refresh_card(i.guild, self.snapshot)
 
+    # Başvuruda istenen isim rengini değiştirir, uygulama onay anına kalır.
+    # Çağıran: menüden seçim, Decision.refresh.
+    # Kullandığı: services.member_colors.custom_colors, database.store.Denied, Decision.save.
     @discord.ui.select(placeholder="🎨 Üyenin rengini değiştir", row=0)
     async def color(self, i, select):
         name = select.values[0]
@@ -1134,6 +1442,9 @@ class Decision(View):
             raise Denied("Renk kaldırıldı. Başvuruyu yeniden aç.")
         await self.save(i, self.snapshot, favorite="" if name == "__clear__" else name)
 
+    # Başvuru bilgilerini düzenleme formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.registration.staff_access, EditApplication.
     @discord.ui.button(
         label="Bilgileri düzenle", emoji="📝", style=discord.ButtonStyle.primary, row=1
     )
@@ -1141,6 +1452,9 @@ class Decision(View):
         staff_access(i.client, i.guild, i.user)
         await i.response.send_modal(EditApplication(self))
 
+    # Renk menüsünün sonraki sayfasını gösterir.
+    # Çağıran: düğmeye basılması, Decision.refresh.
+    # Kullandığı: services.registration.staff_access, Decision.refresh, Decision.card.
     @discord.ui.button(label="Sonraki palet", row=1)
     async def palette(self, i, button):
         staff_access(i.client, i.guild, i.user)
@@ -1148,12 +1462,19 @@ class Decision(View):
         self.refresh()
         await i.response.edit_message(embed=self.card(), view=self)
 
+    # Yetkilinin gördüğü sürümü onay kararına gönderir. Bu arada değişen başvuru yanlışlıkla
+    # onaylanmaz.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: module.
     @discord.ui.button(label="Üyeliği onayla", emoji="✅", style=discord.ButtonStyle.success, row=2)
     async def approve(self, interaction, button):
         await module(interaction).resolve(
             interaction, self.snapshot.id, True, expected=self.snapshot
         )
 
+    # Red nedeni formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.registration.staff_access, ReasonForm.
     @discord.ui.button(
         label="Gerekçeyle reddet", emoji="❌", style=discord.ButtonStyle.danger, row=2
     )
@@ -1161,6 +1482,10 @@ class Decision(View):
         staff_access(interaction.client, interaction.guild, interaction.user)
         await interaction.response.send_modal(ReasonForm(self.snapshot.id, self.snapshot))
 
+    # Üyeden istenecek düzeltmenin yazıldığı formu açar.
+    # Çağıran: düğmeye basılması, Decision.card, Registration.status,
+    # database.registration.Applications.revise ve 3 yer daha.
+    # Kullandığı: Decision.check, StaffText.
     @discord.ui.button(label="Düzeltme iste", emoji="✏️", row=2)
     async def correction(self, i, button):
         self.check(i)
@@ -1170,14 +1495,23 @@ class Decision(View):
             )
         )
 
+    # Başvuruyu üstlenir veya başka yetkiliden devralır.
+    # Çağıran: düğmeye basılması, Decision.refresh.
+    # Kullandığı: Decision.step.
     @discord.ui.button(label="Başvuruyu üstlen", emoji="🔍", row=3)
     async def claim(self, i, button):
         await self.step(i, "claim")
 
+    # Üyeyle sesli görüşüldüğünü başvuru geçmişine yazar.
+    # Çağıran: düğmeye basılması, Decision.refresh, Decision.card.
+    # Kullandığı: Decision.step.
     @discord.ui.button(label="Sesli teyit alındı", emoji="🎙️", row=3)
     async def voice(self, i, button):
         await self.step(i, "voice")
 
+    # Yalnızca kayıt ekibinin göreceği not formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Decision.check, StaffText, database.registration.Applications.archive.
     @discord.ui.button(label="Yetkili notu", emoji="💬", row=3)
     async def note(self, i, button):
         self.check(i)
@@ -1192,13 +1526,20 @@ class Decision(View):
         )
 
 
+# Eski sonuç kartlarından kişisel bilgileri kaldırmadan önce kurucudan onay alır.
+# Kullanan: Queue.old_cards.
+# Temel sınıf: View.
 class RefreshCards(View):
     """Eski kartlardaki kişisel yanıtları kaldırmadan önce kurucudan onay al."""
 
+    # Kartları güncelleyecek kayıt bileşenini saklar.
     def __init__(self, cog):
         super().__init__(timeout=120)
         self.cog = cog
 
+    # Onaydan sonra kartları yeniler ve başarılı, eksik, hatalı sayılarını bildirir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: database.store.Denied, Registration.refresh_archive.
     @discord.ui.button(label="Kartları güncelle", emoji="♻️", style=discord.ButtonStyle.danger)
     async def confirm(self, i, button):
         if i.user.id != i.guild.owner_id:
@@ -1216,7 +1557,14 @@ class RefreshCards(View):
         await i.edit_original_response(content="\n".join(lines))
 
 
+# Bekleyen başvuruların sayfalı kayıt masasıdır.
+# Kullanan: Queue.redraw, Registration.pending.
+# Temel sınıf: View.
 class Queue(View):
+    # İstenen sayfayı okur, seçim menüsünü ve gezinme düğmelerini kurar. Eski kart düğmesini
+    # yalnızca kurucuya gösterir.
+    # Kullandığı: database.registration.Applications.outdated, Queue.old_cards,
+    # database.registration.Applications.queue, Queue.previous, Queue.next_page ve 1 yer daha.
     def __init__(self, cog, guild, page=0, owner=False):
         """Başvuruları getir ve sayfa sınırlarındaki gezinme düğmelerini kapat."""
         super().__init__(timeout=300)
@@ -1252,6 +1600,9 @@ class Queue(View):
                 ],
             )
 
+            # Menüden seçilen açık başvurunun inceleme ekranını açar.
+            # Çağıran: Queue.
+            # Kullandığı: Registration.show_review.
             async def choose(interaction):
                 """Kuyruktan bir başvuru seç."""
                 row = cog.requests.open(interaction.guild_id, int(select.values[0]))
@@ -1260,11 +1611,17 @@ class Queue(View):
             select.callback = choose
             self.add_item(select)
 
+    # Her düğmede kayıt yetkisini yeniden denetler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: services.registration.staff_access.
     async def interaction_check(self, interaction):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         staff_access(interaction.client, interaction.guild, interaction.user)
         return True
 
+    # Kuyruğu veritabanından okuyup istenen sayfayla yeniden çizer.
+    # Çağıran: Queue.previous, Queue.refresh, Queue.next_page.
+    # Kullandığı: module.
     async def redraw(self, interaction, offset):
         """Kuyruğu güncel kayıtlarla yeniden çiz."""
         view = Queue(
@@ -1276,21 +1633,33 @@ class Queue(View):
         await interaction.response.edit_message(embed=view.embed, view=view)
         self.stop()
 
+    # Önceki başvuru sayfasını açar.
+    # Çağıran: düğmeye basılması, Queue.
+    # Kullandığı: Queue.redraw.
     @discord.ui.button(label="Önceki", emoji="◀️", row=1)
     async def previous(self, interaction, button):
         """Önceki başvurulara git."""
         await self.redraw(interaction, -1)
 
+    # Bulunulan sayfayı güncel kayıtlarla yeniler.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Queue.redraw.
     @discord.ui.button(label="Yenile", emoji="🔄", row=1, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):
         """Kuyruğu yeniden yükle."""
         await self.redraw(interaction, 0)
 
+    # Sonraki başvuru sayfasını açar.
+    # Çağıran: düğmeye basılması, Queue.
+    # Kullandığı: Queue.redraw.
     @discord.ui.button(label="Sonraki", emoji="▶️", row=1)
     async def next_page(self, interaction, button):
         """Sonraki başvurulara git."""
         await self.redraw(interaction, 1)
 
+    # Eski kartların güncellenmesiyle silinecek bilgileri açıklar ve onay düğmesi gösterir.
+    # Çağıran: düğmeye basılması, Queue.
+    # Kullandığı: services.registration_cards.panel, RefreshCards, module.
     @discord.ui.button(label="Eski kartları güncelle", emoji="♻️", row=2)
     async def old_cards(self, i, button):
         """Kurucuya değişikliği açıkla ve onay iste."""
@@ -1306,7 +1675,13 @@ class Queue(View):
         )
 
 
+# Başvuru, inceleme, renk ve panel işlemlerini bir araya getirir. Karar ve kayıt kuralları
+# services.registration içindedir.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Registration(commands.Cog):
+    # Kayıt hizmetini kurar ve bütün kalıcı kayıt düğmelerini tanıtır.
+    # Kullandığı: services.registration.Registry, Entry, Review, ResultCard.
     def __init__(self, bot):
         """Botu kayıt hizmeti ve başvuru deposuyla birleştir."""
         self.bot = bot
@@ -1317,6 +1692,10 @@ class Registration(commands.Cog):
         bot.add_view(Review())
         bot.add_view(ResultCard())
 
+    # Yayınlanması istenen veya biçimi eskiyen kayıt panelini günceller. Bir sunucunun hatası
+    # diğerlerini durdurmaz.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: publish_panel, database.store.Denied.
     @commands.Cog.listener()
     async def on_ready(self):
         """Bağlantı kurulunca kayıt panellerini hazırla."""
@@ -1338,6 +1717,11 @@ class Registration(commands.Cog):
                     self.bot.store.put(guild.id, "registration_form_v6", 1)
                     logging.getLogger(__name__).info("Kayıt paneli hazır • %s", guild.id)
 
+    # Acil durumu, üyeliği, bekleyen başvuruyu ve özel inceleme kanalını denetler.
+    # Çağıran: Entry.apply, Registration.submit.
+    # Kullandığı: database.store.Denied, services.registration.registration_roles,
+    # services.registration.validate_applicant, database.registration.Applications.latest,
+    # services.registration.private_channel.
     def check_new(self, interaction, user):
         """Acil durum ve üyelik koşullarını başvuru öncesi denetle."""
         guild = interaction.guild
@@ -1350,6 +1734,11 @@ class Registration(commands.Cog):
             raise Denied(f"#{row.id} zaten incelemede. Durumum düğmesine dokun.")
         return private_channel(self.bot, guild, "review")
 
+    # Başvuruyu üye başına kilitle kaydeder ve yetkililere kart yollar. Kart gönderilemezse başvuru
+    # kayıt masasında kalır.
+    # Kullandığı: Registration.check_new, services.registration.config,
+    # services.registration_cards.queue_card, database.registration.Applications.archive, Review ve
+    # 2 yer daha.
     async def submit(self, interaction, alias, games, color=None, *, age, gender, birthday):
         """Başvuruyu kaydet ve inceleme kanalına ilet."""
         guild = interaction.guild
@@ -1389,6 +1778,10 @@ class Registration(commands.Cog):
             view=None,
         )
 
+    # Başvurunun sıradaki yerini, beklenen süreyi ve üstlenen yetkiliyi üyeye yazar.
+    # Çağıran: Registration.submit, Registration.status.
+    # Kullandığı: services.registration_cards.progress, database.registration.Applications.typical,
+    # database.registration.Applications.archive.
     def progress(self, row):
         """Bekleyen başvurunun üyeye gösterilecek durumu."""
         return progress(
@@ -1397,6 +1790,11 @@ class Registration(commands.Cog):
             self.requests.archive(row).claimed_by,
         )
 
+    # Üyenin durumuna göre bekleme, düzeltme, ret, başvuru veya başlangıç ekranını gösterir.
+    # Çağıran: Registration.entry.
+    # Kullandığı: services.registration.registration_roles,
+    # database.registration.Applications.latest, Entry, services.registration.config,
+    # services.registration_cards.panel ve 9 yer daha.
     async def status(self, interaction):
         """Üyenin güncel kayıt durumunu yanıtla."""
         guild = interaction.guild
@@ -1443,6 +1841,9 @@ class Registration(commands.Cog):
             )
         await interaction.response.send_message(embed=embed, view=view, ephemeral=True)
 
+    # Başvurunun son halini kilit içinde okuyup Decision ekranını açar.
+    # Çağıran: Review.review, Queue.choose.
+    # Kullandığı: services.registration.staff_access, Decision.
     async def show_review(self, i, row):
         staff_access(i.client, i.guild, i.user)
         async with self.registry.locks[row.guild, row.user]:
@@ -1450,11 +1851,18 @@ class Registration(commands.Cog):
             await i.response.send_message(embed=view.card(), view=view, ephemeral=True)
             self.reviews.add(view)
 
+    # Başvurunun özel inceleme kanalındaki mesajını düzenler.
+    # Çağıran: Registration.refresh_card, Registration.archive_card.
+    # Kullandığı: services.registration.private_channel.
     async def edit_card(self, guild, row, embed, view):
         """Başvurunun inceleme kanalındaki mesajını güncelle."""
         channel = private_channel(self.bot, guild, "review")
         await channel.get_partial_message(row.message).edit(content=None, embed=embed, view=view)
 
+    # Bekleyen başvuru kartını son kayıtla yeniler. Kart hatası, kaydedilen işlemi geri almaz.
+    # Çağıran: Correction.save, Decision.step, Decision.save, services.live_panel.application_act.
+    # Kullandığı: Registration.edit_card, services.registration_cards.queue_card,
+    # database.registration.Applications.archive, Review, database.store.Denied.
     async def refresh_card(self, guild, row):
         """Açık başvurunun kartını güncelle. Başvuru kilidi alınmışken çağır."""
         row = self.requests.get(guild.id, row.id)
@@ -1467,6 +1875,11 @@ class Registration(commands.Cog):
         except (discord.HTTPException, Denied):
             logging.getLogger(__name__).warning("Başvuru kartı güncellenemedi: %s", row.id)
 
+    # Sonuçlanan başvurunun kişisel yanıtları göstermeyen kartını yayımlar ve yenilendiğini
+    # kaydeder.
+    # Çağıran: Registration.close_card, Registration.refresh_archive.
+    # Kullandığı: services.registration_cards.result_card,
+    # database.registration.Applications.archive, Registration.edit_card, ResultCard.
     async def archive_card(self, guild, row, known=()):
         """Sonuç kartını yayımla ve yeni düzende olduğunu kaydet."""
         requests = self.requests
@@ -1474,6 +1887,9 @@ class Registration(commands.Cog):
         await self.edit_card(guild, row, embed, ResultCard(row.user))
         requests.record(row, card=1)
 
+    # Başvuru sonuçlanınca açık inceleme ekranlarını kapatır ve kartı arşive çevirir.
+    # Çağıran: Withdraw.withdraw, Registration.resolve, Registration.on_member_remove.
+    # Kullandığı: Registration.archive_card, database.store.Denied.
     async def close_card(self, guild, row, *known):
         """Açık inceleme ekranlarını kapat ve kartı arşive dönüştür."""
         await asyncio.gather(
@@ -1493,6 +1909,11 @@ class Registration(commands.Cog):
                     "Arşiv başvuru kartı güncellenemedi: %s", row.id
                 )
 
+    # Eski kartları elliye kadar gruplarla günceller. Hataları sayar ve kalan kartları yeniden
+    # denemeye bırakır.
+    # Çağıran: RefreshCards.confirm.
+    # Kullandığı: database.store.Denied, services.registration.private_channel,
+    # database.registration.Applications.outdated, Registration.archive_card.
     async def refresh_archive(self, guild, limit=50):
         """Eski sonuç kartlarını sınırlı sayıda yeni düzene geçir."""
         lock = self.registry.locks[guild.id, "cards"]
@@ -1513,6 +1934,9 @@ class Registration(commands.Cog):
                     failed += 1
             return done, missing, failed, max(0, len(rows) - limit)
 
+    # Düzeltme isteğini üyeye özel mesajla yollar ve iletilip iletilmediğini döndürür.
+    # Çağıran: Decision.step, services.live_panel.application_act.
+    # Kullandığı: correction_card.
     async def notify_correction(self, guild, row, text):
         """Düzeltme isteğini üyeye özel mesajla ilet."""
         try:
@@ -1525,6 +1949,10 @@ class Registration(commands.Cog):
             return False
         return True
 
+    # Kararı kayıt hizmetine uygulatır, ardından rengi, kartı ve bildirimleri işler. Özel mesaj
+    # veya renk hatası verilen onayı bozmaz.
+    # Kullandığı: database.store.Denied, Registration.close_card, ColorPicker.favorite,
+    # services.member_colors.apply_color, color_log ve 6 yer daha.
     async def resolve(self, interaction, number, approve, reason="", manual=None, *, expected=None):
         """Yetkili kararını başvuruya uygula."""
         await interaction.response.defer(ephemeral=True, thinking=True)
@@ -1589,6 +2017,9 @@ class Registration(commands.Cog):
             result.add_field(name="Bilgi", value="\n".join(feedback))
         await personal(interaction, embed=result, mode="followup", seconds=SUCCESS)
 
+    # Ayrılan üyenin bekleyen başvurusunu kapatır, kuyrukta karar verilemeyecek kayıt kalmaz.
+    # Çağıran: Discord olayı on_member_remove.
+    # Kullandığı: database.registration.Applications.latest, Registration.close_card.
     @commands.Cog.listener()
     async def on_member_remove(self, member):
         """Sunucudan ayrılan üyenin başvurusunu güncelle."""
@@ -1601,17 +2032,27 @@ class Registration(commands.Cog):
                 self.requests.finish(row, "left", None)
                 await self.close_card(guild, row, member)
 
+    # Üyenin isim rengi ekranını açar.
+    # Çağıran: Discord'da /renk komutu.
+    # Kullandığı: show_palette.
     @ac.command(name="renk", description="İsim rengini seç, değiştir veya varsayılana dön.")
     async def color(self, interaction):
         """Onaylı üyeye kişisel renk paletini göster."""
         await show_palette(interaction)
 
+    # Üyenin başvuru veya durum ekranını açar.
+    # Çağıran: Discord'da /kayıt komutu, services.delete_actor.refresh,
+    # services.delete_actor.identify.
+    # Kullandığı: module, Registration.status.
     @ac.command(name="kayıt", description="Üyeliğe başvur veya başvuru durumunu takip et.")
     async def entry(self, interaction):
         """Üyeliğe başvur veya başvuru durumunu takip et."""
         module(interaction)
         await self.status(interaction)
 
+    # Yetkiliye bekleyen başvurular masasını açar.
+    # Çağıran: Discord'da /kayıtlar komutu.
+    # Kullandığı: services.registration.staff_access, Queue.
     @ac.command(
         name="kayıtlar", description="Yetkili kayıt masasını aç ve bekleyen başvuruları incele."
     )
@@ -1625,6 +2066,10 @@ class Registration(commands.Cog):
         )
         await interaction.response.send_message(embed=view.embed, view=view, ephemeral=True)
 
+    # Kayıt panelini yalnızca kurucuya önizler veya kayıt kanalında yayımlar.
+    # Çağıran: Discord'da /kayıtpaneli komutu.
+    # Kullandığı: core.permissions.access, services.registration.config, welcome, Entry,
+    # publish_panel ve 1 yer daha.
     @ac.command(
         name="kayıtpaneli",
         description="Kurucu, kayıt panelini önizler veya kayıt kanalında yayımlar.",
@@ -1652,6 +2097,12 @@ class Registration(commands.Cog):
         )
 
 
+# Kanal ve rolleri doğrulayıp var olan paneli günceller, silinmişse yenisini gönderir. Kanal
+# açıklamasına kayıt adımlarını da ekler.
+# Çağıran: Registration.on_ready, Registration.publish,
+# cogs.registration_setup.PublishView.publish, services.setup_panel.registration_publish.
+# Kullandığı: services.registration.config, services.registration.registration_roles,
+# services.registration.private_channel, database.store.Denied, welcome ve 1 yer daha.
 async def publish_panel(bot, guild):
     """Kayıt panelini hedef kanala gönder."""
     cfg = config(bot, guild)

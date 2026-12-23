@@ -10,6 +10,10 @@ from core.bot import create_bot
 from database.store import Denied, Store
 
 
+# Kısayolları tek kanalda açık bot, örnek mesaj ve ayar verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.shortcuts.settings,
+# core.shortcuts.panel.
 @pytest.fixture
 def setup():
     store = Store(":memory:")
@@ -34,6 +38,9 @@ def setup():
     store.db.close()
 
 
+# Kısayol metinlerinin doğru komuta çevrildiğini ve hatalı ayarın kaydedilmediğini sınar.
+# Kullandığı: core.shortcuts.parse, database.store.Denied, core.shortcuts.panel,
+# core.shortcuts.settings.
 def test_parse(setup):
     bot, m, cfg = setup
     for prefix in ["!", "!."]:
@@ -63,9 +70,13 @@ def test_parse(setup):
     assert not s.settings(bot.store, 2)["enabled"]
 
 
+# Kısayol kartının yalnızca yazana ve komut kuralına uyarak kişisel yanıt açtığını sınar.
 def test_button(setup):
     bot, m, _cfg = setup
 
+    # Kısayolu iki kez yazar, düğmeyi farklı kişi ve kurallarla dener.
+    # Çağıran: test_button.
+    # Kullandığı: core.bot.Bot.load_modules, core.shortcuts.handle.
     async def run():
         await bot.load_modules()
         for n in s.COMMANDS:
@@ -112,9 +123,13 @@ def test_button(setup):
     asyncio.run(run())
 
 
+# Botun webhook, normal mesaj, başka kanal ve acil durumda sessiz kaldığını doğrular.
 def test_silence(setup):
     bot, m, _cfg = setup
 
+    # Yanıt gerektirmeyen her mesajı sırayla gönderir.
+    # Çağıran: test_silence.
+    # Kullandığı: core.shortcuts.handle.
     async def run():
         for field, value in [
             ("webhook_id", 999),
@@ -132,9 +147,13 @@ def test_silence(setup):
     asyncio.run(run())
 
 
+# Kısayolla yardımın düğmeli, ping'in doğrudan yanıt verdiğini sınar.
 def test_help_and_ping(setup):
     bot, m, _cfg = setup
 
+    # Yardım ve ping kısayollarını yazıp yanıtları inceler.
+    # Çağıran: test_help_and_ping.
+    # Kullandığı: core.bot.Bot.load_modules, core.shortcuts.handle.
     async def run():
         await bot.load_modules()
         m.content = "!.yardim casino"

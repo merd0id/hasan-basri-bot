@@ -22,6 +22,9 @@ from tests.test_manage import GUEST, MEMBER, OWNER, STAFF, Role, person, server
 ADMIN = 12
 
 
+# Kurucu, yönetici, moderatör ve üye bulunan sahte sunucuyu hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: tests.test_manage.server, tests.test_manage.Role, tests.test_manage.person.
 @pytest.fixture
 def g():
     guild = server()
@@ -42,6 +45,9 @@ def g():
     return guild
 
 
+# Yetkili paneli açık, bekleyen işleri olan test botunu kurar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.bot.Bot.load_modules.
 @pytest.fixture
 def bot(g):
     store = Store(":memory:")
@@ -70,16 +76,23 @@ def bot(g):
     store.db.close()
 
 
+# Gerçek paneli moderatör, yönetici ve kurucu oturumlarıyla açıp testi çalıştırır.
+# Çağıran: test_owner_actions_stay_closed, test_screens_differ_and_hide_data,
+# test_mod_cannot_use_admin_operations, test_member_operations ve 8 yer daha.
 def drive(bot, g, work):
     """Yerel paneli aç ve her düzey için hazır oturumlarla isteği çalıştır."""
 
+    # Oturumları kurar ve test istemcisini panele bağlar.
+    # Çağıran: drive.
+    # Kullandığı: cogs.dashboard.Dashboard, cogs.dashboard.Dashboard.open_session.
     async def run():
         panel = Dashboard(bot)
         panel.secret = "x"
         for name, uid in (("mod", STAFF), ("admin", ADMIN), ("owner", OWNER)):
             panel.open_session(name, g, uid)
         async with TestClient(TestServer(panel.app())) as client:
-
+            # Seçilen oturumla API isteği yollayıp durum kodunu ve yanıtı verir.
+            # Çağıran: drive.run.
             async def call(session, action, **data):
                 response = await client.post(
                     "/api",
@@ -100,6 +113,8 @@ def drive(bot, g, work):
     asyncio.run(run())
 
 
+# Rollere göre panel düzeyini ve moderatör altına inen yönetici rolünün geçersizliğini sınar.
+# Kullandığı: core.permissions.staff_level, core.permissions.admin_role.
 def test_levels(bot, g):
     store = bot.store
     assert [staff_level(store, g, g.get_member(u)) for u in (OWNER, ADMIN, STAFF, MEMBER)] == [
@@ -113,6 +128,8 @@ def test_levels(bot, g):
     assert admin_role(store, g) is None and not staff_level(store, g, g.get_member(ADMIN))
 
 
+# Kaynak kodda bulunan bütün kurucu işlemlerinin yetkililere kapalı kaldığını sınar.
+# Kullandığı: drive.
 def test_owner_actions_stay_closed(bot, g):
     """Kurucunun bütün istekleri kaynak koddan toplanır. Yeni eklenen de burada denetlenir."""
     source = Path("cogs/dashboard.py").read_text(encoding="utf8")
@@ -124,6 +141,8 @@ def test_owner_actions_stay_closed(bot, g):
     }
     assert {"set", "schedule", "ticketReply", "systemsSave", "restoreRole"} <= named
 
+    # Her kurucu işlemini moderatör ve yönetici oturumuyla dener.
+    # Çağıran: test_owner_actions_stay_closed.
     async def work(panel, call):
         for who in ("mod", "admin"):
             for action in (named | MANAGE | {"undo"}) - staff_panel.ACTIONS - {"status"}:
@@ -143,7 +162,11 @@ def test_owner_actions_stay_closed(bot, g):
     }
 
 
+# Yetkililerin yalnızca kendi düzeylerine açık sayfa ve bilgileri gördüğünü sınar.
+# Kullandığı: drive.
 def test_screens_differ_and_hide_data(bot, g):
+    # Moderatör ile yöneticinin ekran, bildirim ve üye verilerini karşılaştırır.
+    # Çağıran: test_screens_differ_and_hide_data.
     async def work(panel, call):
         mod = (await call("mod", "status"))[1]["state"]
         admin = (await call("admin", "status"))[1]["state"]
@@ -175,8 +198,12 @@ def test_screens_differ_and_hide_data(bot, g):
     drive(bot, g, work)
 
 
+# Atma, yasaklama ve başvuru kararının moderatöre kapalı olduğunu doğrular.
+# Kullandığı: drive.
 @pytest.mark.parametrize("op", ["kick", "ban", "unban", "revoke", "approve"])
 def test_mod_cannot_use_admin_operations(bot, g, op):
+    # Yöneticiye ait işlemi moderatör oturumuyla ister.
+    # Çağıran: test_mod_cannot_use_admin_operations.
     async def work(_, call):
         status, body = await call("mod", "memberAct", op=op, member=str(MEMBER), reason="x", case=1)
         assert status == 400 and body["problem"] == "Bu işlem için yetkin yok."
@@ -185,9 +212,13 @@ def test_mod_cannot_use_admin_operations(bot, g, op):
     g.ban.assert_not_awaited()
 
 
+# Yetkililerin üye işlemlerinde hedef, süre ve kayıt görme sınırlarını sınar.
+# Kullandığı: drive.
 def test_member_operations(bot, g):
     ada = g.get_member(MEMBER)
 
+    # Susturma, yasaklama ve etkinlik isteklerini iki yetki düzeyiyle dener.
+    # Çağıran: test_member_operations.
     async def work(_, call):
         for who in ("mod", "admin"):
             for op in ("coins", "xp", "invites", "dm", "roleAdd", "roleRemove", None, ["warn"]):
@@ -220,7 +251,11 @@ def test_member_operations(bot, g):
     assert {(STAFF, "Moderatör"), (ADMIN, "Yönetici")} <= set(rows)
 
 
+# Komutlardaki işlem sınırının panelde de geçerli olduğunu doğrular.
+# Kullandığı: drive.
 def test_limits_apply(bot, g):
+    # Aynı susturmayı art arda dört kez ister.
+    # Çağıran: test_limits_apply.
     async def work(_, call):
         base = {"op": "timeout", "member": str(MEMBER), "reason": "x", "minutes": 5}
         assert [(await call("mod", "memberAct", **base))[0] for _ in range(4)] == [
@@ -233,11 +268,15 @@ def test_limits_apply(bot, g):
     drive(bot, g, work)
 
 
+# Yöneticinin üye uyarısını kaldırabildiğini, yetkili uyarısını kaldıramadığını sınar.
+# Kullandığı: drive.
 def test_admin_cannot_clear_staff_warnings(bot, g):
     with bot.store.db as db:
         db.execute("INSERT INTO cases VALUES(1,1,10,12,'warn','x',1,'completed')")
         db.execute("INSERT INTO cases VALUES(2,1,11,50,'warn','x',1,'completed')")
 
+    # Biri yöneticiye, biri üyeye ait iki uyarıyı kaldırmayı dener.
+    # Çağıran: test_admin_cannot_clear_staff_warnings.
     async def work(_, call):
         assert (await call("admin", "memberAct", op="revoke", case=1))[0] == 400
         card = (await call("admin", "member", id=str(ADMIN)))[1]["member"]
@@ -247,10 +286,14 @@ def test_admin_cannot_clear_staff_warnings(bot, g):
     drive(bot, g, work)
 
 
+# Yetkililerin destek işlemlerinin düzeylerine ve gerçek talep kanalına sınırlı olduğunu sınar.
+# Kullandığı: drive.
 def test_tickets(bot, g):
     channel = g.get_channel(14)
     channel.set_permissions = AsyncMock()
 
+    # Talebi üstlenir, yanıtlar, atar ve izin verilmeyen işlemleri dener.
+    # Çağıran: test_tickets.
     async def work(_, call):
         for op, extra in (("assign", {"member": "12"}), ("transfer", {"topic": "x"}), ("add", {})):
             assert (await call("mod", "deskAct", view="tickets", op=op, channel="14", **extra))[
@@ -277,10 +320,17 @@ def test_tickets(bot, g):
     assert handler == ADMIN and first
 
 
+# Rol, erişim ayarı veya acil durum değişince açık oturumun kapandığını sınar.
+# Kullandığı: drive.
 def test_sessions_close_with_role(bot, g):
     """Rol, anahtar, düzey veya acil durum değişince açık oturum bir sonraki istekte kapanır."""
 
+    # Moderatör ve yöneticinin erişimini farklı yollarla kaldırır.
+    # Çağıran: test_sessions_close_with_role.
     async def work(panel, call):
+        # Değişiklikten sonra oturumun kapandığını denetler, ayarı ve oturumu geri kurar.
+        # Çağıran: test_sessions_close_with_role.work.
+        # Kullandığı: cogs.dashboard.Dashboard.open_session.
         async def closes(who, uid, change, undo):
             assert (await call(who, "live"))[0] == 200
             change()
@@ -312,10 +362,14 @@ def test_sessions_close_with_role(bot, g):
     drive(bot, g, work)
 
 
+# Arka plan yenilemelerinin yetkili oturumunu uzatmadığını doğrular.
+# Kullandığı: drive.
 def test_background_requests_do_not_extend(bot, g, monkeypatch):
     now = [100]
     monkeypatch.setattr("cogs.dashboard.monotonic", lambda: now[0])
 
+    # Sessiz ve kullanıcı kaynaklı isteklerden sonra oturum süresini karşılaştırır.
+    # Çağıran: test_background_requests_do_not_extend.
     async def work(panel, call):
         now[0] += 500
         await call("mod", "live")
@@ -327,10 +381,14 @@ def test_background_requests_do_not_extend(bot, g, monkeypatch):
     drive(bot, g, work)
 
 
+# Bir role kısıtlanan komutun panelden de kullanılamadığını sınar.
+# Kullandığı: drive.
 def test_command_policy_applies(bot, g):
     """/komutayar ile role bağlanan komut panelden de aynı role kapalıdır."""
     bot.store.put(1, "policy:uyar", "[5, 0]")
 
+    # Uyarma izni kaldırılmış moderatörle uyarı ister.
+    # Çağıran: test_command_policy_applies.
     async def work(_, call):
         assert "warn" not in (await call("mod", "status"))[1]["state"]["can"]["member"]
         data = {"op": "warn", "member": str(MEMBER), "reason": "x"}
@@ -339,10 +397,15 @@ def test_command_policy_applies(bot, g):
     drive(bot, g, work)
 
 
+# Yetkili girişinin yalnızca uygun rolle açıldığını ve kapatılınca oturumun düştüğünü sınar.
+# Kullandığı: drive.
 def test_access_page(bot, g):
     for key in ("admin_role", "panel_admin", "panel_mod"):
         bot.store.put(1, key, None)
 
+    # Hatalı ve geçerli erişim ayarlarını kaydeder, açık oturumu kapatır.
+    # Çağıran: test_access_page.
+    # Kullandığı: services.staff_panel.level_of, cogs.dashboard.Dashboard.open_session.
     async def work(panel, call):
         view = (await call("owner", "access"))[1]["access"]
         assert [r[1] for r in view["roles"]] == ["Yönetici"] and not view["admin"]["on"]
@@ -372,10 +435,14 @@ def test_access_page(bot, g):
     drive(bot, g, work)
 
 
+# Discord girişinin yetkiliyi kendi düzeyine aldığını, diğerlerini reddettiğini sınar.
 def test_public_login(bot, g, monkeypatch):
     """Yetkililer kurucuyla aynı Discord girişini kullanır."""
     bot._connection.application_id = 123
 
+    # Yönetici, moderatör ve yetkisiz hesaplarla giriş akışını çalıştırır.
+    # Çağıran: test_public_login.
+    # Kullandığı: cogs.dashboard.Dashboard.
     async def run():
         panel = Dashboard(bot)
         panel.secret = "x"
@@ -383,7 +450,8 @@ def test_public_login(bot, g, monkeypatch):
         monkeypatch.setattr("cogs.dashboard.identity", who)
         headers = {"Host": DOMAIN}
         async with TestClient(TestServer(panel.app(public=True))) as client:
-
+            # Discord'un verdiği sahte kimlikle giriş dönüşünü tamamlar.
+            # Çağıran: test_public_login.run.
             async def login(uid):
                 who.return_value = uid
                 begin = await client.get("/auth/login", headers=headers, allow_redirects=False)
@@ -418,12 +486,18 @@ def test_public_login(bot, g, monkeypatch):
     asyncio.run(run())
 
 
+# Yönetici rolü seçilince Discord'daki yasaklamanın moderatöre kapandığını sınar.
+# Kullandığı: database.store.Denied, core.permissions.access.
 def test_discord_kick_and_ban_need_admin(bot, g):
     from core.panel_actor import PanelInteraction
     from services.moderation import perform
 
     ada = g.get_member(MEMBER)
 
+    # Aynı yasaklamayı moderatör, yönetici ve rol seçilmemiş sunucuda dener.
+    # Çağıran: test_discord_kick_and_ban_need_admin.
+    # Kullandığı: database.store.Denied, services.moderation.perform,
+    # core.panel_actor.PanelInteraction.
     async def run():
         with pytest.raises(Denied, match="yöneticilere"):
             await perform(PanelInteraction(bot, g, STAFF), ada, "ban", "x")
@@ -441,6 +515,8 @@ def test_discord_kick_and_ban_need_admin(bot, g):
             access(i, True, **options)
 
 
+# Başvuruya panelden yalnızca yöneticinin karar verebildiğini doğrular.
+# Kullandığı: drive, services.registration.staff_access, database.store.Denied.
 def test_application_decision(bot, g):
     """Başvuruya yönetici karar verir. Moderatörün isteği karara ulaşmaz."""
     from services import registration
@@ -449,6 +525,8 @@ def test_application_decision(bot, g):
     cog.resolve = AsyncMock()
     settings = Obj(staff=8, visitor=3)
 
+    # Aynı başvuru onayını moderatör ve yönetici olarak gönderir.
+    # Çağıran: test_application_decision.
     async def work(_, call):
         desk = (await call("admin", "desk", view="applications"))[1]["desk"]["data"]
         data = {

@@ -13,6 +13,8 @@ from database.store import Store
 from deploy.restore_check import newest, rehearse
 
 
+# Sunucu kimliği ayarının hatalı veya istenmeyen çoklu değeri reddettiğini sınar.
+# Kullandığı: core.config.guild_ids.
 def test_guild_scope():
     one = "123456789012345678"
     two = "223456789012345678"
@@ -23,6 +25,8 @@ def test_guild_scope():
     assert guild_ids(one + "," + two, multiple=True) == {int(one), int(two)}
 
 
+# Token ve webhook bilgilerinin hata günlüğünden silindiğini doğrular.
+# Kullandığı: core.security.SafeFormatter.
 def test_sensitive_logs(monkeypatch):
     monkeypatch.setenv("DISCORD_TOKEN", "sample-secret")
     try:
@@ -43,6 +47,8 @@ def test_sensitive_logs(monkeypatch):
             assert value not in message
 
 
+# Herkese açık bot, yönetici izni ve liste dışı sunucu uyarılarının gösterildiğini sınar.
+# Kullandığı: core.security.permissions_card.
 def test_permissions_card():
     client = Obj(
         application=Obj(bot_public=True, guild_integration_config=None, user_integration_config={}),
@@ -55,6 +61,8 @@ def test_permissions_card():
     assert "Liste dışı 1" in card.fields[0].value
 
 
+# Yedek provasının en yeni tamam dosyayı seçip onu değiştirmediğini doğrular.
+# Kullandığı: database.store.Store, deploy.restore_check.newest, deploy.restore_check.rehearse.
 def test_restore_read_only(tmp_path):
     path = tmp_path / "bot-1800000000000000000.sqlite3"
     store = Store(path)
@@ -67,6 +75,8 @@ def test_restore_read_only(tmp_path):
     assert path.read_bytes() == before
 
 
+# Başka uygulamanın veritabanının yedek sayılmadığını sınar.
+# Kullandığı: deploy.restore_check.rehearse.
 def test_restore_rejects_foreign_db(tmp_path):
     path = tmp_path / "wrong.sqlite3"
     with closing(sqlite3.connect(path)) as db:
@@ -75,6 +85,8 @@ def test_restore_rejects_foreign_db(tmp_path):
         asyncio.run(rehearse(path))
 
 
+# Gerçek yedeğin açılabildiğini ve canlı bakiyenin değişmediğini sınar.
+# Kullandığı: database.store.Store, deploy.backup.backup, deploy.restore_check.rehearse.
 def test_real_backup_roundtrip(tmp_path):
     pytest.importorskip("fcntl")
     from deploy.backup import backup
@@ -94,6 +106,8 @@ def test_real_backup_roundtrip(tmp_path):
         store.db.close()
 
 
+# Bozuk kayıt bağlantısı bulunan yedeğin reddedildiğini doğrular.
+# Kullandığı: database.store.Store, deploy.restore_check.rehearse.
 def test_restore_foreign_key_violation(tmp_path):
     path = tmp_path / "test.sqlite3"
     store = Store(path)

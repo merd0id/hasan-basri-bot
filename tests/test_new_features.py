@@ -13,6 +13,9 @@ from services import feeds, schedule, warnings
 from services import tournament as cups
 
 
+# Rolleri ayarlı ve kendi kimliği belli test botu verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot.
 @pytest.fixture
 def bot():
     store = Store(":memory:")
@@ -23,6 +26,8 @@ def bot():
     store.db.close()
 
 
+# Verilen durum koduyla Discord isteği hatası üretir.
+# Çağıran: test_warning_steps.run, test_schedule_without_permission_or_with_error.run.
 def http_error(status):
     return discord.HTTPException(Obj(status=status, reason="x", headers={}), "x")
 
@@ -30,11 +35,19 @@ def http_error(status):
 # Uyarı kademesi
 
 
+# Üyeye tamamlanmış bir uyarı kaydı ekler.
+# Çağıran: test_warning_steps.run.
+# Kullandığı: database.store.Store.reserve.
 def warned(store, uid):
     store.finish(store.reserve(1, 11, uid, "warn", "Reklam", True), "completed")
 
 
+# Uyarı kademesinin tam sayıda susturduğunu ve daha uzun cezayı kısaltmadığını sınar.
 def test_warning_steps(bot):
+    # Uyarı sayısını artırıp başarılı, gereksiz ve izinsiz susturmaları dener.
+    # Çağıran: test_warning_steps.
+    # Kullandığı: warned, services.warnings.escalate, services.warnings.configure, http_error,
+    # services.warnings.steps.
     async def run():
         store = bot.store
         target = Obj(id=13, timed_out_until=None, timeout=AsyncMock())
@@ -70,6 +83,8 @@ def test_warning_steps(bot):
 # Turnuva
 
 
+# İkiden üst sınıra her katılımcı sayısında turnuvanın tek şampiyonla bittiğini sınar.
+# Kullandığı: services.tournament.bracket, services.tournament.advance.
 @pytest.mark.parametrize("count", range(2, cups.LIMIT + 1))
 def test_bracket_always_finishes(count):
     rounds = [cups.bracket(list(range(1, count + 1)))]
@@ -84,6 +99,9 @@ def test_bracket_always_finishes(count):
     assert played == count - 1
 
 
+# Kayıt, kontenjan, sonuç ve ödülün yinelenen isteklerde bozulmadığını sınar.
+# Kullandığı: services.tournament.install, services.tournament.create, database.store.Denied,
+# services.tournament.join, services.tournament.start ve 3 yer daha.
 def test_tournament_flow(bot):
     db = bot.store.db
     cups.install(db)
@@ -127,7 +145,11 @@ def test_tournament_flow(bot):
     assert cups.create(db, 1, 12, "Yeni", False, 4, 0)
 
 
+# Coin ödülünü yalnızca sunucu sahibinin belirleyebildiğini doğrular.
 def test_tournament_prize_is_owner_only(bot):
+    # Aynı turnuvayı ödüllü ve ödülsüz olarak moderatörle açar.
+    # Çağıran: test_tournament_prize_is_owner_only.
+    # Kullandığı: core.bot.Bot.load_modules, database.store.Denied, services.tournament.active.
     async def run():
         await bot.load_modules()
         guild = Obj(id=1, owner_id=10, get_role=lambda r: r)
@@ -149,6 +171,8 @@ def test_tournament_prize_is_owner_only(bot):
     asyncio.run(run())
 
 
+# En kalabalık ve uzun adlı turnuva kartının Discord sınırına sığdığını sınar.
+# Kullandığı: services.tournament.bracket, services.tournament.advance, cogs.tournament.card.
 def test_largest_card_fits():
     from cogs.tournament import card
 
@@ -170,6 +194,8 @@ FEED = """<feed xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns="http:/
 ENTRY = "<entry><yt:videoId>v{0}</yt:videoId><title>Video {0}</title><published>2026-01-0{0}T00:00:00+00:00</published></entry>"
 
 
+# YouTube ve Twitch hesap yazımlarının doğrulandığını ve eksik ayarın açıklandığını sınar.
+# Kullandığı: services.feeds.parse_target, database.store.Denied.
 def test_feed_targets(monkeypatch):
     uid = "UC" + "a" * 22
     assert feeds.parse_target("youtube", f"https://youtube.com/channel/{uid}/videos") == uid
@@ -183,7 +209,12 @@ def test_feed_targets(monkeypatch):
     assert feeds.parse_target("twitch", "https://www.twitch.tv/Yayinci") == "yayinci"
 
 
+# Yeni videoların sırayla, aynı yayınların tek kez duyurulduğunu sınar.
 def test_announces_only_new(bot):
+    # Eski, yeni ve tekrar okunan yayınları işler.
+    # Çağıran: test_announces_only_new.
+    # Kullandığı: core.bot.Bot.load_modules, services.feeds.parse_videos,
+    # cogs.streams.Streams.videos.
     async def run():
         await bot.load_modules()
         cog = bot.get_cog("Streams")
@@ -196,6 +227,8 @@ def test_announces_only_new(bot):
             "INSERT INTO feeds VALUES(1,1,'youtube','UC','Kanal',50,0,?)", (str(first[0][0]),)
         )
 
+        # Yayın takibinin güncel veritabanı satırını okur.
+        # Çağıran: test_announces_only_new.run.
         def row():
             return db.execute(
                 "SELECT id,guild,platform,target,name,channel,role,seen FROM feeds"
@@ -224,6 +257,8 @@ def test_announces_only_new(bot):
 # Yıldız panosu
 
 
+# Yıldız panosu testinin kanallarını, mesajını ve değiştirilebilir tepkilerini kurar.
+# Çağıran: test_starboard.run, test_starboard_keeps_private_channels_private.run.
 def star_world(hidden=False):
     """Üye rolü panoyu görür. hidden ise kaynağı göremez."""
     guild = Obj(id=1, roles=["member"])
@@ -239,6 +274,8 @@ def star_world(hidden=False):
     guild.get_channel = guild.get_channel_or_thread = {50: board, 12: source}.get
     users = []
 
+    # Mesaja yıldız veren sahte üyeleri sırayla verir.
+    # Çağıran: star_world.
     async def reacted(limit):
         for user in users:
             yield user
@@ -254,6 +291,8 @@ def star_world(hidden=False):
     )
     source.fetch_message = AsyncMock(return_value=message)
 
+    # Yıldız veren üyeleri ve toplam sayıyı değiştirir.
+    # Çağıran: star_world.
     def stars(*ids):
         users[:] = [Obj(id=n, bot=n == 99) for n in ids]
         reaction.count = len(ids)
@@ -261,7 +300,11 @@ def star_world(hidden=False):
     return guild, board, post, stars
 
 
+# Panoya taşıma, sayı güncelleme ve kaynakla birlikte silmeyi sınar.
 def test_starboard(bot):
+    # Yıldızları eşiğin altından üstüne çıkarır ve kaynak mesajı siler.
+    # Çağıran: test_starboard.
+    # Kullandığı: core.bot.Bot.load_modules, star_world.
     async def run():
         await bot.load_modules()
         assert bot.intents.guild_reactions
@@ -289,7 +332,11 @@ def test_starboard(bot):
     asyncio.run(run())
 
 
+# Üyelerin göremediği kanaldaki mesajın panoya taşınmadığını doğrular.
 def test_starboard_keeps_private_channels_private(bot):
+    # Gizli kaynaktaki mesaja yeterli yıldız olayı gönderir.
+    # Çağıran: test_starboard_keeps_private_channels_private.
+    # Kullandığı: core.bot.Bot.load_modules, star_world.
     async def run():
         await bot.load_modules()
         bot.store.put(1, "starboard", json.dumps([50, 1]))
@@ -307,6 +354,8 @@ def test_starboard_keeps_private_channels_private(bot):
 # Etkinlik ve oylama
 
 
+# Discord etkinliğinin haftalık günü ve yeri doğru biçimde gönderdiğini sınar.
+# Kullandığı: services.schedule.payload.
 def test_schedule_payload():
     # 21 Aralık 2026 Pazartesi 22.30 UTC. Türkiye'de salı olsa da kural UTC gününü ister.
     data = schedule.payload("Gece", 1797892200, 60, None, None, True, "#sohbet")
@@ -316,7 +365,11 @@ def test_schedule_payload():
     assert data["channel_id"] == "8" and "recurrence_rule" not in data
 
 
+# İzin veya Discord hatasının etkinlik duyurusunu çökertmediğini sınar.
 def test_schedule_without_permission_or_with_error():
+    # Aynı etkinliği izinsiz, başarılı ve hatalı yanıtla yayımlar.
+    # Çağıran: test_schedule_without_permission_or_with_error.
+    # Kullandığı: services.schedule.publish, http_error.
     async def run():
         request = AsyncMock(return_value={"id": "5"})
         i = Obj(
@@ -337,7 +390,11 @@ def test_schedule_without_permission_or_with_error():
     asyncio.run(run())
 
 
+# Oylama komutunun seçenekleri, süreyi ve çoklu cevabı aktardığını doğrular.
 def test_poll_options(bot):
+    # Üç seçenekli oylamayı gerçek komutla oluşturur.
+    # Çağıran: test_poll_options.
+    # Kullandığı: core.bot.Bot.load_modules.
     async def run():
         await bot.load_modules()
         i = Obj(client=bot, guild=Obj(id=1), guild_id=1, response=AsyncMock())
@@ -355,7 +412,11 @@ def test_poll_options(bot):
 # Birleştirilen komutlar
 
 
+# Birleştirilen destek ve davet ayarlarının verilmeyen alanları koruduğunu sınar.
 def test_merged_settings(bot):
+    # Kategori yetkilisi ve davet ödülünü kaydeder, korur ve kaldırır.
+    # Çağıran: test_merged_settings.
+    # Kullandığı: core.bot.Bot.load_modules, database.store.Denied.
     async def run():
         await bot.load_modules()
         guild = Obj(id=1, owner_id=10, get_role=lambda r: r)

@@ -10,6 +10,10 @@ from services.avatars import member_photo
 from services.social_cards import arrival_png
 
 
+# Ayarlanan kanala üyenin adı ve fotoğrafıyla giriş ya da çıkış resmi gönderir. Ayar veya izin
+# yoksa sessizce çıkar; kart hatası üyelik akışını durdurmaz.
+# Çağıran: cogs.safety.Safety.on_member_join, cogs.safety.Safety.on_raw_member_remove.
+# Kullandığı: core.audit.usable, services.avatars.member_photo, services.social_cards.arrival_png.
 async def post_arrival(bot, g, user, leaving=False):
     key = bot.store.get(g.id, "arrival_cards")
     if not key:

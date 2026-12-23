@@ -23,7 +23,12 @@ from services import welcome_center as wc
 log = logging.getLogger(__name__)
 
 
+# Karşılama, katılım rolü ve kişisel hatırlatıcıları yönetir.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Welcome(commands.Cog):
+    # Hatırlatıcı ve kişisel not tablolarını hazırlar.
+    # Kullandığı: services.notebook.install.
     def __init__(self, bot):
         """Karşılama akışına botu ve sunucu tercihlerini bağla."""
         self.bot = bot
@@ -38,16 +43,26 @@ class Welcome(commands.Cog):
         CREATE INDEX IF NOT EXISTS reminders_owner ON reminders(guild,user);
         """)
 
+    # Hatırlatıcı teslim döngüsünü bir kez başlatır.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Welcome.deliver.
     @commands.Cog.listener()
     async def on_ready(self):
         """Karşılama döngüsünü başlat."""
         if not self.deliver.is_running():
             self.deliver.start()
 
+    # Bileşen kaldırılırken teslim döngüsünü durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Welcome.deliver.
     def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.deliver.cancel()
 
+    # Kurucu yetkisini ve üye olaylarının açık olduğunu doğrular. Kapalı olayla çalışmayacak ayarın
+    # kaydedilmesini önler.
+    # Çağıran: Welcome.greet, Welcome.auto.
+    # Kullandığı: core.permissions.access, database.store.Denied.
     def owner(self, i):
         """Sunucu sahibini ve üye olaylarının açık olduğunu doğrula."""
         g, _, _ = access(i, True)
@@ -55,6 +70,10 @@ class Welcome(commands.Cog):
             raise Denied("Üye olaylarını etkinleştir ve botu yeniden başlat.")
         return g
 
+    # Karşılama merkezini açar. Kanal verilmişse katılım ve özel mesaj ayarını da kaydeder.
+    # Çağıran: Discord'da /karşılama komutu.
+    # Kullandığı: Welcome.owner, database.store.Denied, services.welcome_center.save,
+    # services.welcome_center.settings, cogs.welcome_editor.Center.
     @ac.command(
         name="karşılama",
         description="Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla.",
@@ -99,6 +118,9 @@ class Welcome(commands.Cog):
             ephemeral=True,
         )
 
+    # Yeni üyelere verilecek yetkisiz rolü doğrulayıp kaydeder, rol yoksa özelliği kapatır.
+    # Çağıran: Discord'da /otorol komutu.
+    # Kullandığı: Welcome.owner, cogs.automation.validate, core.ui.reply.
     @ac.command(name="otorol", description="Yeni üyelere kozmetik rol ver. Rol vermeden kapat.")
     @ac.describe(rol="Üye rolünün altında yetkisiz bir rol")
     async def auto(self, i, rol: discord.Role | None = None):
@@ -109,6 +131,11 @@ class Welcome(commands.Cog):
         self.store.put(g.id, "join_role", rol.id if rol else None)
         await reply(i, "Otomatik rol", rol.mention if rol else "Kapatıldı.")
 
+    # Guard denetiminden geçen üyeye roller ve karşılama mesajı verir. Mesaj davet eden bilgisini
+    # istiyorsa o hesap bitene kadar bekler.
+    # Çağıran: cogs.guard.Guard.on_member_join.
+    # Kullandığı: services.welcome_center.send_event, cogs.registration_setup.assign_guest,
+    # cogs.automation.validate, database.store.Denied, core.audit.audit_event ve 2 yer daha.
     async def welcome_member(self, member):
         """Yeni üyeyi karşılama akışına al. Guard, toplu giriş denetiminden sonra çağırır."""
         g = member.guild
@@ -137,6 +164,11 @@ class Welcome(commands.Cog):
         await wc.send_event(self.bot, g, member, "join")
         await wc.send_event(self.bot, g, member, "dm")
 
+    # Üyenin hatırlatıcılarını kurar, listeler, iptal eder veya not defterini açar. Kişi başına on
+    # kayda izin verir.
+    # Çağıran: Discord'da /hatırlat komutu.
+    # Kullandığı: cogs.community.public, services.notebook.setup, database.store.Denied,
+    # core.when.parse_when, core.ui.reply.
     @ac.command(name="hatırlat", description="Özel mesajla hatırlatıcı kur, listele veya iptal et.")
     @ac.describe(
         işlem="Yapılacak işlem",
@@ -192,6 +224,10 @@ class Welcome(commands.Cog):
     remind.autocomplete("zaman")(suggest.times)
     remind.autocomplete("numara")(suggest.reminders)
 
+    # Zamanı gelen hatırlatıcıları özel mesajla yollar. Geçici hatada yeniden dener, kapalı özel
+    # mesajda kaydı kaldırır.
+    # Çağıran: zamanlayıcı (seconds=20), Welcome.on_ready, Welcome.cog_unload.
+    # Kullandığı: services.notebook.deliver.
     @tasks.loop(seconds=20)
     @resilient
     async def deliver(self):

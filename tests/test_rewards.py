@@ -4,6 +4,9 @@ from database.rewards import badges, series, weekly
 from database.store import Store
 
 
+# Yedi günlük seri ödülünü, rozeti ve ara verilince sıfırlanmayı sınar.
+# Kullandığı: database.store.Store, database.modules.balance, database.rewards.badges,
+# database.rewards.series.
 def test_bonus_and_reset():
     db = Store(":memory:").db
     for _ in range(7):
@@ -17,6 +20,9 @@ def test_bonus_and_reset():
     db.close()
 
 
+# Haftalık sandığın sunucu başına yalnızca bir kez açıldığını doğrular.
+# Kullandığı: database.store.Store, database.release.credit, database.rewards.weekly,
+# database.modules.balance.
 def test_chest_once():
     db = Store(":memory:").db
     for _ in range(5):
@@ -30,6 +36,8 @@ def test_chest_once():
     db.close()
 
 
+# Profil çerçevelerinin birbirinden farklı ve doğru boyutta çizildiğini sınar.
+# Kullandığı: services.cards.profile_card.
 def test_profile_frames():
     from PIL import Image
 
@@ -45,6 +53,8 @@ def test_profile_frames():
             assert img.size == (960, 340)
 
 
+# Profil çubuğundaki seviye ilerlemesinin sınır değerlerini doğrular.
+# Kullandığı: services.ranking.level_progress.
 def test_profile_xp_thresholds():
     from services.ranking import level_progress
 

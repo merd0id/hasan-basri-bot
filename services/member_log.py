@@ -13,15 +13,25 @@ from database import logbook
 NO_APPROVAL = ("🛡️ Kaydeden", "Onay kaydı yok")
 
 
+# Zaman damgasını tarih ve göreli süre olarak iki satırda yazar. Discord bunu her okuyucunun kendi
+# saat dilimine çevirir.
+# Çağıran: member_report.
 def when(stamp):
     return f"<t:{stamp}:f>\n<t:{stamp}:R>" if stamp else "Bilinmiyor"
 
 
+# Kullanıcı kimliğini etiket ve kopyalanabilir numara olarak yazar. Üye sunucudan ayrılsa bile
+# kartta kim olduğu anlaşılır.
+# Çağıran: registration, member_report, nick_report, services.registration.Registry.decide.
 def person(user_id):
     """Kişiyi dar sütuna sığacak biçimde iki satırda göster."""
     return f"<@{user_id}>\n`{user_id}`" if user_id else "Belirlenemedi"
 
 
+# Üyenin şu anki rolünü, onay vakasını ve son başvurusunu kart alanlarına çevirir. Yalnızca bu
+# katılıştan sonraki kayıtlara bakar.
+# Çağıran: member_report.
+# Kullandığı: person.
 def registration(store, guild, user, joined):
     """Rol durumunu geçmiş kararlardan ayır. Yeniden girişte eski onayı taşımama."""
     pair = store.roles(guild.id)
@@ -79,6 +89,10 @@ def registration(store, guild, user, joined):
 EXIT_LABELS = {"kick": "Atıldı", "ban": "Yasaklandı"}
 
 
+# Atma veya yasak bilgisini, yetkiliyi ve sebebi tek metinde birleştirir. exit_reason hem kendi
+# vakasından hem denetim kaydından gelen sonucu bununla yazar.
+# Çağıran: exit_reason.
+# Kullandığı: core.audit_details.clean.
 def describe_exit(action, actor, reason):
     text = EXIT_LABELS[action]
     if actor:
@@ -88,6 +102,10 @@ def describe_exit(action, actor, reason):
     )
 
 
+# Son bir dakikadaki bot vakasını, yoksa Discord denetim kaydını arar. İkisinde de iz yoksa üyenin
+# kendi ayrıldığını, okuma başarısızsa nedeninin bilinmediğini döndürür.
+# Çağıran: cogs.safety.Safety.on_raw_member_remove.
+# Kullandığı: describe_exit.
 async def exit_reason(bot, guild, user_id, attempts=3, delay=1.0):
     """Ayrılmanın atma, yasak veya üyenin kendi kararı olduğunu belirle.
 
@@ -123,12 +141,19 @@ async def exit_reason(bot, guild, user_id, attempts=3, delay=1.0):
     return "Kendi ayrıldı"
 
 
+# Saniyeyi gün, saat ve dakika olarak kısa metne çevirir. Bir dakikanın altındaki süre boş
+# görünmesin diye ayrıca yazılır.
+# Çağıran: member_report.
 def span(seconds):
     d, rest = divmod(max(0, seconds), 86400)
     h, m = rest // 3600, rest // 60 % 60
     return " ".join(f"{n} {u}" for n, u in ((d, "gün"), (h, "sa"), (m, "dk")) if n) or "1 dk'dan az"
 
 
+# Katılma ve ayrılma log kartının başlığını, rengini, metnini ve alanlarını üretir. Yeni açılmış
+# hesabı uyarıyla belirtir ve gereksiz boş alanları eklemez.
+# Çağıran: cogs.safety.Safety.on_member_join, cogs.safety.Safety.on_raw_member_remove.
+# Kullandığı: database.logbook.member_stats, span, person, when, registration ve 1 yer daha.
 def member_report(store, g, user, joined, now, source, inviter, leaving=False, reason=None):
     """Kartı üç sütuna diz: önce kişi ve zaman, sonra kayıt ve davet bilgisi."""
     created = int(user.created_at.timestamp())
@@ -186,6 +211,10 @@ def member_report(store, g, user, joined, now, source, inviter, leaving=False, r
     }
 
 
+# Eski ve yeni takma adı, değiştireni ve gerekçeyi log kartına dönüştürür. Üyenin kendi değişikliği
+# ile yetkilinin değişikliğini farklı cümleyle anlatır.
+# Çağıran: cogs.safety.Safety.on_audit_log_entry_create, cogs.safety.Safety.on_member_update.
+# Kullandığı: person, core.audit_details.clean.
 def nick_report(user, before, after, actor=None, reason=None):
     """Takma ad değişikliğini iki olay kaynağı için de aynı kartla göster."""
     name = getattr(user, "name", None)

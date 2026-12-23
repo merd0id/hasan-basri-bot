@@ -10,6 +10,8 @@ from services import games
 from services.casino_art import animation
 
 
+# Zar sonuçlarının dengeli olduğunu, görsel ve ödemenin aynı sonuca ait olduğunu sınar.
+# Kullandığı: services.games.instant.
 def test_corners(monkeypatch):
     assert len(set(games.CORNERS)) == 8
     assert sum(sum(f) % 2 for f in games.CORNERS) == 4
@@ -20,6 +22,9 @@ def test_corners(monkeypatch):
         assert turn.payout == 40 * (sum(faces) % 2)
 
 
+# Rulet sayılarını, bütün bahis ödemelerini ve düğmelerin Discord sınırını doğrular.
+# Kullandığı: services.games.roulette, services.games.color, services.casino_art.animation,
+# services.games.instant.
 def test_wheel():
     assert sorted(games.WHEEL) == list(range(37))
     for pick in (*games.COLORS, *games.OUTSIDE, *games.RANGES, "0", "36"):
@@ -29,6 +34,9 @@ def test_wheel():
     with Image.open(animation(games.instant("rulet", "0", 5))) as image:
         assert image.n_frames > 20
 
+    # Rulet masasında bütün bahislerin bulunduğunu ve satırlara sığdığını denetler.
+    # Çağıran: test_wheel.
+    # Kullandığı: cogs.casino.Table, services.games.roulette.
     async def check():
         buttons = Table(5, "rulet").children
         assert {b.label for b in buttons} >= set(games.OUTSIDE)
@@ -38,6 +46,10 @@ def test_wheel():
     asyncio.run(check())
 
 
+# Yirmi bir elinde bahsin bir kez alındığını, gizli kartın saklandığını ve eski hamlenin
+# reddedildiğini sınar.
+# Kullandığı: database.store.Store, database.modules.balance, database.store.Denied,
+# services.games.play, services.casino_art.animation ve 1 yer daha.
 def test_hand(monkeypatch):
     db = Store(":memory:").db
     balance(db, 1, 2, True)
@@ -71,6 +83,7 @@ def test_hand(monkeypatch):
     db.close()
 
 
+# Para animasyonunun tekrar etmeden doğru yüzde durduğunu sınar.
 def test_coin_landing():
 
     from cogs.casino import DICE
@@ -87,6 +100,8 @@ def test_coin_landing():
             assert (gif.convert("L").getpixel((180, 141)) < 135) == (key == "Y")
 
 
+# Oyun seçimine göre yalnızca geçerli tahminlerin önerildiğini doğrular.
+# Kullandığı: cogs.casino.Casino.predictions, cogs.casino.Casino.
 def test_coin_choices():
     from types import SimpleNamespace
 
@@ -97,6 +112,8 @@ def test_coin_choices():
         assert [c.value for c in asyncio.run(Casino().predictions(i, ""))] == expected
 
 
+# Animasyondan sonra aynı sonucun sabit görselinin gösterildiğini sınar.
+# Kullandığı: services.games.Turn, database.store.Store, cogs.casino.show.
 @pytest.mark.parametrize("asset", ["coin-Y", "coin-T", "die-1", "wheel-17"])
 def test_result_replaces_spin(monkeypatch, asset):
     from types import SimpleNamespace
@@ -107,6 +124,8 @@ def test_result_replaces_spin(monkeypatch, asset):
     monkeypatch.setattr(asyncio, "sleep", AsyncMock())
     edits = []
 
+    # Gösterilen dosyaları kaydeder, test animasyon ve sonuç sırasını buradan okur.
+    # Çağıran: test_result_replaces_spin.
     async def edit(*, embed, attachments, view):
         (file,) = attachments
         edits.append((embed.image.url, file.fp.read()))
@@ -141,6 +160,8 @@ def test_result_replaces_spin(monkeypatch, asset):
     ]
 
 
+# Varsayılan bahsi ve tekrar düğmesinin yalnızca bir kez oynattığını sınar.
+# Kullandığı: database.store.Store, database.modules.balance.
 def test_default_and_replay(monkeypatch):
     from types import SimpleNamespace
     from unittest.mock import AsyncMock
@@ -159,6 +180,10 @@ def test_default_and_replay(monkeypatch):
         edit_original_response=AsyncMock(return_value=SimpleNamespace(id=101)),
     )
 
+    # Oyunu açıp tekrar ve tahmin değiştirme düğmelerini sırayla kullanır.
+    # Çağıran: test_default_and_replay.
+    # Kullandığı: cogs.casino.Casino.casino, cogs.casino.Casino, database.modules.balance,
+    # database.store.Denied.
     async def run():
         assert not casino.Casino.casino.parameters[1].required
         await casino.Casino.casino.callback(casino.Casino(), i, oyun="zar", tahmin="tek")
@@ -179,6 +204,8 @@ def test_default_and_replay(monkeypatch):
     db.close()
 
 
+# Süresi dolan elin kaybının geçmişe tek kez yazıldığını doğrular.
+# Kullandığı: database.store.Store, database.modules.balance, services.games.play.
 def test_expired_hand_once():
     db = Store(":memory:").db
     balance(db, 1, 2, True)
@@ -189,6 +216,8 @@ def test_expired_hand_once():
     assert db.execute("SELECT net FROM casino_history").fetchall() == [(-5,)]
 
 
+# Her rulet sayısında topun çarktaki doğru yuvada durduğunu sınar.
+# Kullandığı: services.wheel_render.render_spin.
 def test_all_pockets(monkeypatch):
     import math
 
@@ -196,7 +225,10 @@ def test_all_pockets(monkeypatch):
 
     positions = []
 
+    # Gerçek kare çizmeden çark ve top konumlarını kaydeder, testi hızlandırır.
+    # Kullanan: test_all_pockets.
     class Probe:
+        # Verilen açı ve top konumunu saklayıp küçük boş kare döndürür.
         def frame(self, angle, ball):
             positions.append((angle, ball))
             return Image.new("RGB", (4, 4), "white")
@@ -210,6 +242,7 @@ def test_all_pockets(monkeypatch):
             assert radius == pytest.approx(0.55) and height == 0
 
 
+# Rulet masasının ilk açılışta ve düzenlemede görselle geldiğini doğrular.
 def test_table_preview(monkeypatch):
     from types import SimpleNamespace
 
@@ -217,6 +250,8 @@ def test_table_preview(monkeypatch):
 
     calls = []
 
+    # Ekrana gönderilen dosyanın geçerli masa görseli olduğunu denetler.
+    # Çağıran: test_table_preview.
     async def capture(i, **data):
         calls.append(data)
         assert data["embed"].image.url == "attachment://rulet.png"
@@ -226,6 +261,9 @@ def test_table_preview(monkeypatch):
     monkeypatch.setattr(casino, "personal", capture)
     i = SimpleNamespace(app_permissions=SimpleNamespace(attach_files=True))
 
+    # Masayı önce yeni ekran, sonra düzenleme olarak açar.
+    # Çağıran: test_table_preview.
+    # Kullandığı: cogs.casino.open_table.
     async def run():
         await casino.open_table(i, 5, "rulet", 50)
         await casino.open_table(i, 5, "rulet", 50, edit=True)

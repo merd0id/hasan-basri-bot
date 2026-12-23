@@ -30,6 +30,10 @@ BUTTONS = {
 BUSY = set()
 
 
+# Bildirimi veritabanından yeniden okur ve yetkiliyi sınar. Kendi mesajı hakkındaki bildirimi
+# kapatmayı ve ikinci kez sonuçlandırmayı engeller.
+# Çağıran: punish, remove, finish, ReportAction.callback.
+# Kullandığı: core.permissions.access, database.store.Denied.
 def find(i, number, closed=False):
     """Yetkiyi ve bildirimin güncel durumunu denetle."""
     guild, owner, _ = access(i)
@@ -46,6 +50,9 @@ def find(i, number, closed=False):
     return row
 
 
+# Mesajı işlem süresince meşgul listesine koyar. with bloğu hatayla bitse bile kilidi kaldırır.
+# Çağıran: punish, remove, finish.
+# Kullandığı: database.store.Denied.
 @contextmanager
 def hold(row):
     key = (row.guild, row.message)
@@ -58,6 +65,10 @@ def hold(row):
         BUSY.discard(key)
 
 
+# Bildirimin durumuna uyan düğmeleri üretir. İlk kart gönderimi ve sonradan güncelleme aynı kuralı
+# kullanır.
+# Çağıran: cogs.context_menus.ReportForm.on_submit, mark_cards.
+# Kullandığı: ReportAction.
 def controls(number, *, is_open=True, deleted=False):
     """Duruma göre kalan düğmeler. Kapanan bildirimin mesajı yine de silinebilir."""
     kinds = [
@@ -68,6 +79,10 @@ def controls(number, *, is_open=True, deleted=False):
     return [ReportAction(kind, number) for kind in kinds]
 
 
+# Aynı mesaja ait bütün log kartlarına sonuç alanı ekler. Bir kart silinmişse diğerlerini
+# güncellemeyi sürdürür.
+# Çağıran: settle, remove.
+# Kullandığı: controls, core.log_buttons.add_actions.
 async def mark_cards(bot, g, rows, name, value, color=None):
     """Aynı mesajın bütün bildirim kartlarına sonucu yaz ve düğmelerini yenile."""
     from core.log_buttons import add_actions
@@ -102,6 +117,10 @@ async def mark_cards(bot, g, rows, name, value, color=None):
             log.warning("Bildirim kartı güncellenemedi • %s", row.id)
 
 
+# Aynı mesajın açık bildirimlerini birlikte kapatır ve bildirenlere sonucu iletir. Üyeye verilen
+# cezanın ayrıntısı bildirene söylenmez.
+# Çağıran: punish, finish.
+# Kullandığı: mark_cards.
 async def settle(i, row, punished=False):
     """Mesajın açık bildirimlerini kapat, kartları güncelle ve bildirenlere haber ver."""
     db, g = i.client.store.db, i.guild
@@ -146,6 +165,11 @@ async def settle(i, row, punished=False):
     return state
 
 
+# Mesaj yazarına uyarı veya susturma uygular, başarılı olursa bildirimi kapatır. Ceza kuralları
+# moderasyon işlevlerinde kalır.
+# Çağıran: cogs.mod_forms.WarnForm.run, cogs.mod_forms.TimeoutForm.run,
+# services.live_panel.report_act.
+# Kullandığı: find, database.store.Denied, hold, services.moderation.perform, settle.
 async def punish(i, number, action, reason, duration=None):
     """Mesajın yazarını uyar veya sustur, ardından bildirimi kapat."""
     row = find(i, number)
@@ -161,6 +185,11 @@ async def punish(i, number, action, reason, duration=None):
         await settle(i, row, punished=True)
 
 
+# Bildirilen mesajı siler ve bütün kartlarına not düşer. Mesaj zaten silinmişse işlemi başarısız
+# saymadan durumu kaydeder.
+# Çağıran: services.live_panel.report_act, ReportAction.callback.
+# Kullandığı: find, core.permissions.access, database.store.Denied, core.permissions.check_target,
+# hold ve 3 yer daha.
 async def remove(i, number):
     """Bildirilen mesajı sil. Bildirim açık kalır, yetkili ayrıca ceza verebilir."""
     row = find(i, number, closed=True)
@@ -207,6 +236,9 @@ async def remove(i, number):
     return note
 
 
+# Bildirimi ceza vermeden kapatıp sonuç metnini döndürür. Düğme ve web paneli bu işlevi paylaşır.
+# Çağıran: services.live_panel.report_act, ReportAction.callback.
+# Kullandığı: find, hold, settle.
 async def finish(i, number):
     """Ceza vermeden kapat. Mesaj silindiyse sonuç işlem yapıldı sayılır."""
     row = find(i, number)
@@ -214,12 +246,17 @@ async def finish(i, number):
         return OUTCOMES[await settle(i, row)]
 
 
+# Bildirim numarasını düğme kimliğinde taşır. Bot yeniden başlayınca eski log kartındaki düğmeler
+# de çalışır.
+# Kullanan: core.bot.Bot.setup_hook, controls.
+# Temel sınıf: discord.ui.DynamicItem[discord.ui.Button].
 class ReportAction(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"hb:report:(warn|mute|delete|close):([0-9]{1,18})",
 ):
     """Log kartındaki kalıcı düğme. Her tıklamada yetki ve bildirim yeniden okunur."""
 
+    # BUTTONS tablosundan düğmenin yazısını alır ve kalıcı kimliğini kurar.
     def __init__(self, kind, number):
         self.kind, self.number = kind, number
         label, emoji = BUTTONS[kind]
@@ -229,10 +266,17 @@ class ReportAction(
             )
         )
 
+    # Discord'dan gelen kimlikteki işlem ve numarayı çözüp düğme nesnesini yeniden kurar.
+    # Çağıran: kalıcı düğmeye basılınca discord.py.
     @classmethod
     async def from_custom_id(cls, interaction, item, match):
         return cls(match[1], int(match[2]))
 
+    # Uyarı ve susturmada formu açar, silme ve kapatmada işlemi doğrudan yapar. Beklenen hataları
+    # kişisel yanıt olarak gösterir.
+    # Çağıran: tıklama veya seçim gelince discord.py.
+    # Kullandığı: find, database.store.Denied, cogs.mod_forms.WarnForm, cogs.mod_forms.TimeoutForm,
+    # cogs.mod_forms.open_form ve 4 yer daha.
     async def callback(self, i):
         from cogs.mod_forms import TimeoutForm, WarnForm, open_form
 

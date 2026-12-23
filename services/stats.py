@@ -27,17 +27,25 @@ MENTION = re.compile(r"<[@#][!&]?\d+>")
 VOICE_COLUMNS = ("seconds", "alone", "muted", "deaf", "stream", "video", "afk")
 
 
+# Sunucuda ayrıntılı istatistiğin açık olup olmadığını okur. Kapalıyken hiçbir yeni sayı eklenmez.
+# Çağıran: Recorder.message, Recorder.reaction, Recorder.command, Recorder.server ve 1 yer daha.
 def recording(store, gid):
     """Kurucu panelden kapatmadıysa kayıt açıktır."""
     return store.get(gid, "stats", "1") == "1"
 
 
+# Zamanı veritabanında kullanılan gün ve saat anahtarlarına çevirir. Bütün sayaçlar Türkiye
+# saatinde aynı dilime düşer.
+# Çağıran: Recorder.bump, Recorder.message, Recorder.server, Recorder.credit.
 def slot(stamp):
     """Zamanı Türkiye saatindeki gün ve saate çevir."""
     local = datetime.fromtimestamp(stamp, LOCAL)
     return local.date().isoformat(), local.hour
 
 
+# Mesajdaki standart ve özel emojileri sayar. En çok yirmi türü alarak kalabalık bir mesajın
+# tabloyu şişirmesini önler.
+# Çağıran: Recorder.message.
 def emojis(text):
     """Metindeki emojileri say. Özel emoji <:ad:kimlik> biçiminde kalır."""
     found = Counter(m.group(0) for m in CUSTOM.finditer(text))
@@ -45,6 +53,8 @@ def emojis(text):
     return dict(found.most_common(20))
 
 
+# Mesajın kelime ve karakter sayısını hesaplar. Metni saklamaz, yalnızca iki sayıyı döndürür.
+# Çağıran: Recorder.message.
 def measure(text):
     """Kelime ve karakter sayısını bağlantı, emoji ve etiketleri çıkararak bul."""
     clean = MENTION.sub(" ", CUSTOM.sub(" ", LINK.sub(" ", text)))
@@ -52,7 +62,12 @@ def measure(text):
     return len(words), sum(map(len, words))
 
 
+# Discord olaylarını toplu istatistik satırlarına yazar. Stats bileşeni sahiplik eder, raporlar
+# aynı tabloları okur.
+# Kullanan: cogs.stats.Stats.
 class Recorder:
+    # Ses örneklerini, kanal adlarını ve yakın tepkileri bellekte açar. Bu geçici bilgiler gereksiz
+    # veritabanı yazımını azaltır.
     def __init__(self, store):
         """Son ses örneklerini bellekte, toplamları SQLite üzerinde tut."""
         self.store = store
@@ -61,6 +76,10 @@ class Recorder:
         self.names = {}
         self.reactions = OrderedDict()
 
+    # Emoji, komut, tepki veya kişi gibi adlandırılmış sayacı artırır. İşlemi çağıran açtığı için
+    # birden çok sayaç birlikte kaydedilebilir.
+    # Çağıran: Recorder.message, Recorder.reaction, Recorder.command.
+    # Kullandığı: slot.
     def bump(self, gid, uid, kind, item="", n=1, now=None):
         """Günlük sayacı artır. Çağıran işlem açmalıdır."""
         day, _ = slot(time.time() if now is None else now)
@@ -70,6 +89,8 @@ class Recorder:
             (gid, day, uid, kind, str(item)[:80], n),
         )
 
+    # Kanalın son adını ve türünü saklar. Ad değişmediyse bellekteki kayda bakıp yazmayı atlar.
+    # Çağıran: Recorder.message, Recorder.credit.
     def channel(self, gid, cid, name, kind):
         """Kanal silinse de raporda adı kalsın. Özel odalar türünü korur."""
         if self.names.get((gid, cid)) == (name, kind):
@@ -81,10 +102,16 @@ class Recorder:
         )
         self.names[gid, cid] = (name, kind)
 
+    # Kanalın geçici özel oda olup olmadığını bulur. Raporda açılıp kapanan odalar tek başlık
+    # altında toplanır.
+    # Çağıran: Recorder.message, Recorder.credit.
     def kind_of(self, gid, cid, default):
         """Üyelere açılan geçici odaları ortak bir başlıkta toplamak için ayır."""
         return "room" if self.store.get(gid, f"room:{cid}") else default
 
+    # Mesajın sayı, uzunluk, ek, yanıt ve etiket bilgilerini kaydeder. Filtrelenen, sistem veya
+    # webhook mesajları rapora girmez.
+    # Kullandığı: recording, slot, measure, Recorder.channel, Recorder.kind_of ve 2 yer daha.
     def message(self, message, now=None):
         """Filtrelerden geçen üye mesajının sayılarını ekle."""
         guild = message.guild
@@ -130,6 +157,10 @@ class Recorder:
                 if member.id in message.raw_mentions and not member.bot and member.id != uid:
                     self.bump(gid, uid, "mention", member.id, now=now)
 
+    # Tepkiyi veren ve alan üyeye sayar. Son tepkileri bellekte tutarak ekleyip kaldırmayla sayının
+    # büyütülmesini önler.
+    # Çağıran: cogs.stats.Stats.on_raw_reaction_add.
+    # Kullandığı: recording, Recorder.bump.
     def reaction(self, gid, uid, mid, emoji, author=None, now=None):
         """Tepkiyi say. Aynı tepkiyi kaldırıp yeniden eklemek sayıyı artırmaz."""
         key = mid, uid, emoji
@@ -143,12 +174,17 @@ class Recorder:
             if author and author != uid:
                 self.bump(gid, author, "loved", emoji, now=now)
 
+    # Tamamlanan komutu üyenin sayacına ekler. Metin ve slash komutları aynı işlevi kullanır.
+    # Kullandığı: recording, Recorder.bump.
     def command(self, gid, uid, name):
         """Başarılı komutu say."""
         if recording(self.store, gid):
             with self.db:
                 self.bump(gid, uid, "command", name)
 
+    # Günlük giriş, çıkış, üye ve eş zamanlı ses sayılarını günceller. Ses için gün içindeki en
+    # yüksek değer korunur.
+    # Kullandığı: recording, slot.
     def server(self, gid, column, members, voice=0):
         """Günlük giriş, çıkış, üye ve eş zamanlı ses rekorunu güncelle."""
         if not recording(self.store, gid):
@@ -163,6 +199,8 @@ class Recorder:
                 (gid, day, members or 0, joins, leaves, voice),
             )
 
+    # O anda seste bulunanların oda, mikrofon, yayın ve kamera durumunu okur. Bir sonraki örneğe
+    # kadar geçen süre buna göre yazılır.
     def snapshot(self, guild):
         """Seste bulunan üyelerin oda ve mikrofon durumunu oku."""
         people = {}
@@ -182,6 +220,9 @@ class Recorder:
                 )
         return people
 
+    # Son iki örnek arasındaki süreyi credit ile kaydeder ve yeni durumu tutar. Uzun kesintide süre
+    # eklemez.
+    # Kullandığı: recording, Recorder.credit.
     def voice(self, gid, people, now=None):
         """Önceki örnekten bu yana geçen süreyi o andaki odaya ve duruma yaz."""
         now = int(time.time()) if now is None else now
@@ -194,6 +235,10 @@ class Recorder:
                 self.credit(gid, previous, since, now)
         self.active[gid] = (now, people)
 
+    # Ses süresini saat dilimlerine, birlikte geçirilen zamana ve oturuma dağıtır. Kısa bağlantı
+    # kopması mevcut oturumu sürdürür.
+    # Çağıran: Recorder.voice.
+    # Kullandığı: Recorder.channel, Recorder.kind_of, slot.
     def credit(self, gid, people, since, now):
         """Süreyi saat sınırlarında bölerek ekle."""
         rooms = {}

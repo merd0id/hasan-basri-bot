@@ -23,6 +23,9 @@ from database.store import Denied, Store
 from services.registration import remind
 
 
+# Kayıt modülünü, sunucuyu ve istenen üyenin etkileşimini hazır verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, cogs.registration.Registration.
 @pytest.fixture
 def world():
     store = Store(":memory:")
@@ -34,6 +37,8 @@ def world():
     roles = {20: Obj(id=20, name="Valorant"), 5: Obj(id=5, name="Üye", mention="<@&5>")}
     guild = Obj(id=1, owner_id=10, name="Test", icon=None, get_role=roles.get)
 
+    # Verilen üye adına sahte Discord etkileşimi üretir.
+    # Çağıran: world.
     def interaction(uid=12):
         return Obj(
             client=bot,
@@ -50,6 +55,9 @@ def world():
     store.db.close()
 
 
+# Form alanlarına Discord'un gönderimde yazdığı değerleri yerleştirir.
+# Çağıran: test_invalid_form_reopens_with_answers.run, test_preview_edit_keeps_color.run,
+# test_invalid_correction_reopens_with_answers.run, test_quick_start_for_members.run.
 def fill(form, **values):
     """Discord'un form gönderiminde yazdığı değerleri taklit et."""
     for key, value in values.items():
@@ -69,11 +77,18 @@ BAD = {
 }
 
 
+# Menüde önceden seçili gelen değerleri verir.
+# Çağıran: test_invalid_form_reopens_with_answers.run.
 def chosen(select):
     return {option.value for option in select.options if option.default}
 
 
+# Hatalı başvurunun üyenin yanıtları silinmeden yeniden açıldığını sınar.
 def test_invalid_form_reopens_with_answers(world):
+    # Formu iki kez hatalı, sonra doğru yaşla gönderir.
+    # Çağıran: test_invalid_form_reopens_with_answers.
+    # Kullandığı: cogs.registration.ApplicationForm, fill, cogs.registration.RetryForm,
+    # cogs.registration.RetryForm.fix, chosen ve 1 yer daha.
     async def run():
         first = world.i()
         form = ApplicationForm()
@@ -118,7 +133,11 @@ def test_invalid_form_reopens_with_answers(world):
     asyncio.run(run())
 
 
+# Başvuru önizlemede düzenlenince seçilen rengin korunduğunu doğrular.
 def test_preview_edit_keeps_color(world):
+    # Rengi seçilmiş önizlemede yaşı değiştirir.
+    # Çağıran: test_preview_edit_keeps_color.
+    # Kullandığı: cogs.registration.ApplicationPreview, fill.
     async def run():
         preview = ApplicationPreview(world.i(), "Basri", 24, "Erkek", "Rust", "")
         preview.color = "Mavi"
@@ -134,7 +153,12 @@ def test_preview_edit_keeps_color(world):
     asyncio.run(run())
 
 
+# Yetkilinin istediği düzeltmenin de hatada yanıtları koruduğunu sınar.
 def test_invalid_correction_reopens_with_answers(world):
+    # Düzeltme formunu önce hatalı, sonra doğru yaşla gönderir.
+    # Çağıran: test_invalid_correction_reopens_with_answers.
+    # Kullandığı: database.registration.Applications.annotate, cogs.registration.Correction,
+    # cogs.registration.Correction.correct, fill, cogs.registration.RetryForm.fix.
     async def run():
         requests = world.cog.requests
         row = requests.submit(1, 12, "Basri", "Rust", age=24, gender="Erkek")
@@ -156,6 +180,9 @@ def test_invalid_correction_reopens_with_answers(world):
     asyncio.run(run())
 
 
+# Üyenin sıradaki yerini ve olağan bekleme süresini gördüğünü, yetkilinin kimliğini görmediğini
+# sınar.
+# Kullandığı: database.registration.Applications.typical.
 def test_status_shows_progress(world):
     requests = world.cog.requests
     for uid in range(100, 103):
@@ -176,6 +203,9 @@ def test_status_shows_progress(world):
     assert "inceliyor" in text and "11" not in text
 
 
+# Geciken başvuru hatırlatmasının bir kez gittiğini, düzeltme bekleyeni saymadığını sınar.
+# Kullandığı: database.registration.Applications.annotate,
+# database.registration.Applications.revise, database.registration.Applications.overdue.
 def test_reminder_is_sent_once(world):
     requests = world.cog.requests
     late = requests.submit(1, 12, "Basri", "")
@@ -186,6 +216,9 @@ def test_reminder_is_sent_once(world):
     requests.submit(1, 14, "Yeni", "")
     channel = Obj(id=101, send=AsyncMock())
 
+    # Hatırlatmayı kapalı, acil durumda, izinsiz ve açıkken çalıştırır.
+    # Çağıran: test_reminder_is_sent_once.
+    # Kullandığı: services.registration.remind.
     async def run():
         with patch("services.registration.private_channel", return_value=channel):
             await remind(world.bot, world.guild)
@@ -216,7 +249,12 @@ def test_reminder_is_sent_once(world):
         assert waiting.id in [row.id for row in requests.overdue(1, 2)]
 
 
+# Onaylı üyeye yalnızca kullanabileceği hızlı başlangıç düğmelerinin gösterildiğini sınar.
 def test_quick_start_for_members(world):
+    # Renk, oyun rolü ve ekip bulma kısayollarını farklı ayarlarla dener.
+    # Çağıran: test_quick_start_for_members.
+    # Kullandığı: cogs.registration.QuickStart, database.store.Denied, cogs.registration.PartyForm,
+    # cogs.registration.RolePicker, fill.
     async def run():
         store, i = world.store, world.i()
         i.user.get_role = lambda key: key == 5
@@ -258,6 +296,8 @@ def test_quick_start_for_members(world):
     asyncio.run(run())
 
 
+# Kapanan başvurunun bekleme sırasından düştüğünü doğrular.
+# Kullandığı: database.registration.Applications.
 def test_position_ignores_closed(world):
     requests = Applications(world.store)
     first, second = (requests.submit(1, uid, "Ali", "") for uid in (30, 31))

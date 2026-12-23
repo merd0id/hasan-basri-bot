@@ -21,10 +21,19 @@ from services.registration_cards import reminder_card
 DEFAULT_NICK = "∮ {adı} {yaş}"
 
 
+# Sunucunun takma ad biçimini okur, yoksa varsayılanı verir. Onay ve ayar ekranı aynı değeri
+# kullanır.
+# Çağıran: cogs.registration.ApplicationPreview.nickname, cogs.registration.Decision.card,
+# cogs.registration_setup.NickEditor, cogs.registration_setup.SetupWizard ve 2 yer daha.
 def nick_template(store, gid):
     return store.get(gid, "registration_nick") or DEFAULT_NICK
 
 
+# Ad ve yaşı şablona yerleştirip Discord'un 32 karakter sınırına uydurur. Geçersiz şablonu onay
+# sırasında değil, kaydederken yakalamayı sağlar.
+# Çağıran: cogs.registration.ApplicationPreview.nickname, cogs.registration.Decision.card,
+# cogs.registration_setup.NickEditor.on_submit, cogs.registration_setup.SetupWizard ve 3 yer daha.
+# Kullandığı: database.store.Denied.
 def registration_nick(template, alias, age):
     """Sadece adı kısaltarak şablonun kalanını koru."""
     if (
@@ -42,6 +51,9 @@ def registration_nick(template, alias, age):
     return pattern.replace("{adı}", name).strip()
 
 
+# Kayıt sisteminin dört kanalını ve iki rolünü adlandırılmış alanlarda taşır. Virgülle saklanan
+# ayarın sıra numarasıyla okunmasını önler.
+# Kullanan: services.previews.signup, config.
 @dataclass(frozen=True)
 class Setup:
     public: int
@@ -52,6 +64,11 @@ class Setup:
     visitor: int
 
 
+# Etkin sunucunun kayıt ayarını Setup nesnesine çevirir. Kurulum yoksa bütün kayıt akışları aynı
+# anlaşılır hatayı verir.
+# Çağıran: cogs.dashboard.Dashboard.perform, cogs.registration.module,
+# cogs.registration.Entry.rules, cogs.registration.Decision.card ve 10 yer daha.
+# Kullandığı: database.store.Denied, Setup.
 def config(bot, guild):
     """Sunucuya özgü kayıt ayarlarını oku."""
     if not guild or guild.id not in bot.allowed:
@@ -62,6 +79,11 @@ def config(bot, guild):
     return Setup(*map(int, raw.split(",")))
 
 
+# Kurucu, moderatör, yönetici veya kayıt yetkilisi olup olmadığını denetler. Acil durumda kararı
+# yalnızca kurucuya bırakır.
+# Çağıran: cogs.registration.ResultCard.load, cogs.registration.Review.review,
+# cogs.registration.Decision.check, cogs.registration.Decision.save ve 8 yer daha.
+# Kullandığı: config, database.store.Denied, core.permissions.staff_level.
 def staff_access(bot, guild, actor):
     """Kayıt yetkilisinin erişimini doğrula."""
     cfg = config(bot, guild)
@@ -79,6 +101,12 @@ def staff_access(bot, guild, actor):
     return roles
 
 
+# Başvuru veya sonuç kanalını göndermeden önce gizlilik ve bot izinleri açısından inceler. Kişisel
+# yanıtların herkese açık kanala gitmesini önler.
+# Çağıran: cogs.controls.Controls.setup_registration, cogs.registration.Registration.check_new,
+# cogs.registration.Registration.edit_card, cogs.registration.Registration.refresh_archive ve 4 yer
+# daha.
+# Kullandığı: config, database.store.Denied, core.permissions.admin_role.
 def private_channel(bot, guild, key):
     """İnceleme kanalının gizlilik koşullarını denetle."""
     cfg = config(bot, guild)
@@ -109,6 +137,11 @@ def private_channel(bot, guild, key):
     return channel
 
 
+# Üye, kayıtsız ve kayıt yetkilisi rollerinin varlığını, sırasını ve güvenliğini doğrular. Rol
+# sırası bozuksa onay başlamaz.
+# Çağıran: cogs.controls.Controls.setup_registration, cogs.dashboard.Dashboard.perform,
+# cogs.registration.Registration.check_new, cogs.registration.Registration.status ve 6 yer daha.
+# Kullandığı: config, database.store.Denied, core.permissions.safe_role.
 def registration_roles(bot, guild):
     """Kayıtta kullanılacak rolleri çözümle."""
     cfg = config(bot, guild)
@@ -132,6 +165,10 @@ def registration_roles(bot, guild):
     return member, visitor, staff
 
 
+# Botların, kayıtlı üyelerin ve yetkili hesapların başvurmasını engeller. Form açılırken ve
+# gönderilirken kullanılır.
+# Çağıran: cogs.registration.Registration.check_new.
+# Kullandığı: database.store.Denied.
 def validate_applicant(guild, user, member, staff):
     """Başvuru sahibinin kayıt koşullarını denetle."""
     if user.bot or user.id == guild.owner_id or user.get_role(member.id):
@@ -140,6 +177,9 @@ def validate_applicant(guild, user, member, staff):
         raise Denied("Yetkili hesaplar bu formu kullanamaz.")
 
 
+# Formdaki doğum tarihinin yalnızca ay ve gününü ayırır. Tarih geçersizse boş döner ve onay işlemi
+# etkilenmez.
+# Çağıran: Registry.decide.
 def birthday_key(text):
     """Başvurudaki GG.AA.YYYY tarihini doğum günü sisteminin AA-GG anahtarına çevir."""
     try:
@@ -148,13 +188,22 @@ def birthday_key(text):
         return None
 
 
+# Veritabanındaki başvuru ile Discord'daki rol değişikliğini aynı karar altında yürütür.
+# Registration bileşeni ve web paneli bu nesneyi paylaşır.
+# Kullanan: cogs.registration.Registration.
 class Registry:
+    # Başvuru deposunu ve üye başına kilitleri hazırlar. Aynı üyeye ait kararlar sırayla işlenir.
+    # Kullandığı: database.registration.Applications.
     def __init__(self, bot):
         """Başvuru kayıtlarını ve Discord rol işlemlerini birleştir."""
         self.bot = bot
         self.requests = Applications(bot.store)
         self.locks = defaultdict(asyncio.Lock)
 
+    # Onay veya reddin bütün güvenlik denetimlerini, rol değişikliğini, vakasını ve logunu yürütür.
+    # Rol işlemi başarısızsa başvuruyu kapatmaz, yetkili yeniden deneyebilir.
+    # Kullandığı: staff_access, database.registration.Applications.latest, database.store.Denied,
+    # core.permissions.staff_level, registration_roles ve 8 yer daha.
     async def decide(self, interaction, number, approve, reason="", manual=None, *, expected=None):
         """Yetkili kararını rol ve başvuru kayıtlarına uygula."""
         guild = interaction.guild
@@ -294,6 +343,11 @@ class Registry:
         return target, request, text
 
 
+# Ayarlanan süreyi aşan başvuruları kayıt ekibine toplu bildirir. Mesaj gittikten sonra işaretler,
+# böylece her başvuru bir kez hatırlatılır.
+# Çağıran: cogs.automation.Automation.pending_applications.
+# Kullandığı: database.registration.Applications.overdue, private_channel, config,
+# services.registration_cards.reminder_card, database.store.Denied.
 async def remind(bot, guild):
     """Süresi dolan başvuruları kayıt ekibine bir kez hatırlat."""
     store = bot.store

@@ -15,6 +15,10 @@ AUTH = re.compile(
 TOKEN = re.compile(r"(?<![\w-])[\w-]{20,64}\.[\w-]{5,16}\.[\w-]{20,128}")
 
 
+# Ortamdaki sırları, webhook adreslerini ve belirteç kalıplarını yer tutucuyla değiştirir. Log
+# kartları ve günlük dosyası yayımlanmadan önce buradan geçer.
+# Çağıran: cogs.community.Community.profile, core.audit.audit_event, core.audit_details.clean,
+# core.log_cache.masked ve 3 yer daha.
 def redact(text: str) -> str:
     """Yalnızca çıktı üzerinde çalış. Kimlik bilgilerini değiştirme."""
     for key in ("DISCORD_TOKEN", "DISCORD_OAUTH_SECRET", "TWITCH_CLIENT_SECRET"):
@@ -26,12 +30,22 @@ def redact(text: str) -> str:
     return TOKEN.sub("[gizli]", text)
 
 
+# Python günlük biçimleyicisinin maskeleyen sürümü. run_locked bütün günlük çıkışlarına bunu
+# bağlar.
+# Kullanan: core.bot.run_locked.
+# Temel sınıf: logging.Formatter.
 class SafeFormatter(logging.Formatter):
+    # Önce normal satırı üretir, sonra tamamını redact ile temizler. Hata dökümünde geçen sırlar da
+    # böylece dosyaya yazılmaz.
+    # Kullandığı: redact.
     def format(self, record: logging.LogRecord) -> str:
         # Traceback ve HTTP hatasının içindeki URL dahil, son metni temizle.
         return redact(super().format(record))
 
 
+# Botun izinlerini ve Discord uygulama ayarlarını önbellekten okuyup riskli olanları uyarı olarak
+# yazar. Yönetici izni gibi gereğinden geniş yetkileri kurucuya göstermek için vardır.
+# Çağıran: core.audit.SettingsView.inspect_permissions, services.inspection.inspection_card.
 def permissions_card(client: discord.Client, guild: discord.Guild) -> discord.Embed:
     """Önbellekten oku. Discord rolü, kanal veya uygulama ayarı değiştirme."""
     app = client.application

@@ -10,6 +10,9 @@ BOT_NAME = "Hasan Basri Bot"
 VERSION = "12.18.0"
 
 
+# Virgülle ayrılmış kimlikleri uzunluk ve aralık olarak doğrular. Yanlış kimlikle açılan bot
+# komutlarını hiçbir yere kaydedemez, bu yüzden başlangıçta durur.
+# Çağıran: settings.
 def guild_ids(raw: str, *, multiple: bool = False) -> set[int]:
     """Tek sunucuyu varsay. Eski çoklu kurulumlar açıkça etkinleştirilebilir."""
     values = [value.strip() for value in raw.split(",")]
@@ -24,6 +27,10 @@ def guild_ids(raw: str, *, multiple: bool = False) -> set[int]:
     return ids
 
 
+# .env dosyasını yükler, eksik bilgide SystemExit ile durur ve veri dizinini oluşturur. Hata botun
+# ortasında değil açılışta görünür.
+# Çağıran: core.bot.run, deploy.offline.main, deploy.provision_logs.main.
+# Kullandığı: guild_ids.
 def settings():
     """Botun çalışma ayarlarını ortamdan oku ve doğrula.
 

@@ -26,6 +26,9 @@ SOCKET = Path("/run/hb-monitor/control.sock")
 SIGNALS = Path("/run/hb-signals/counts.json")
 
 
+# Kaynak kullanımının uyarı düzeyini üç ardışık ölçümle değiştirir. Kısa dalgalanmalar tekrar
+# tekrar bildirim üretmez.
+# Çağıran: observe, Monitor.network.
 def alarm(state: dict, key: str, value: float, limits: list[int], now: int) -> str:
     """Üç ardışık örnek, beş puan histerezis ve aynı uyarı için 15 dk bekleme."""
     row = state.setdefault(key, {"level": 0})
@@ -47,9 +50,15 @@ def alarm(state: dict, key: str, value: float, limits: list[int], now: int) -> s
     return ["🟢 Normal", "🟠 Uyarı", "🔴 Kritik"][level]
 
 
+# Yeni kaynak, servis ve hata ölçümlerini önceki durumla karşılaştırır. Yalnızca haber verilmesi
+# gereken değişiklikleri döndürür.
+# Çağıran: Monitor.tick.
+# Kullandığı: alarm, services.health_history.status.
 def observe(state: dict, metrics: dict, service: dict, boot: str, signals: dict, now: int) -> list:
     events = []
 
+    # Tek uyarıyı hedefi, başlığı, açıklaması ve zamanıyla olay listesine ekler.
+    # Çağıran: observe.
     def add(key, title, body):
         events.append([key, title, body, now])
 
@@ -106,6 +115,9 @@ def observe(state: dict, metrics: dict, service: dict, boot: str, signals: dict,
     return events
 
 
+# Yeni başarısız servisleri ve bellek yetersizliğinden kapanan süreçleri bulur. İlk ölçümde geçmiş
+# olayları bildirmez.
+# Çağıran: Monitor.tick.
 def host(state: dict, failed: list[str], kills: int | None, boot: str, now: int) -> list:
     """Yeni başarısız servisler ve çekirdeğin bellek yetersizliğinde kapattığı süreçler."""
     events = []
@@ -129,6 +141,9 @@ def host(state: dict, failed: list[str], kills: int | None, boot: str, now: int)
     return events
 
 
+# Servis komutunu beş saniye sınırıyla çalıştırır. Yanıt vermezse süreci kapatıp hatayı çağırana
+# bildirir.
+# Çağıran: unit, failures.
 async def systemctl(*args: str) -> str:
     process = await asyncio.create_subprocess_exec(
         "systemctl", *args, stdout=asyncio.subprocess.PIPE
@@ -144,6 +159,9 @@ async def systemctl(*args: str) -> str:
     return out.decode()
 
 
+# Tek servisin durumunu ve son sonucunu sözlük olarak okur.
+# Çağıran: Monitor.tick.
+# Kullandığı: systemctl.
 async def unit(name: str) -> dict:
     out = await systemctl(
         "show",
@@ -154,16 +172,26 @@ async def unit(name: str) -> dict:
     return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
 
 
+# Başarısız durumdaki systemd birimlerinin adlarını listeler.
+# Çağıran: Monitor.tick.
+# Kullandığı: systemctl.
 async def failures() -> list[str]:
     out = await systemctl("list-units", "--state=failed", "--plain", "--no-legend", "--no-pager")
     return [line.split()[0] for line in out.splitlines() if line.strip()]
 
 
+# Çekirdeğin bellek yetersizliğinde kapattığı süreç sayacını okur.
+# Çağıran: Monitor.tick.
+# Kullandığı: services.system_health.lines.
 def oom_kills() -> int | None:
     rows = [s.split() for s in lines("/proc/vmstat") if s.startswith("oom_kill ")]
     return int(rows[0][1]) if rows else None
 
 
+# CPU, RAM, disk, açılış kimliği ve hata sayaçlarını toplar. Dosya okumaları izleme döngüsünü
+# bekletmesin diye ayrı iş parçacığında çağrılır.
+# Çağıran: Monitor.tick.
+# Kullandığı: services.system_health.sample.
 def collect() -> tuple:
     report = sample(Path("/var/lib"), float("nan"), [])
     cpu = [v for _, v, _ in report["cpu"] if v is not None]
@@ -185,13 +213,19 @@ def collect() -> tuple:
     )
 
 
+# İzleme durumunu geçici dosya üzerinden kaydeder. Yazma yarıda kalsa da önceki sağlam dosya durur.
+# Çağıran: Monitor.command, Monitor.network, Monitor.tick, Monitor.deliver ve 1 yer daha.
 def write(state: dict) -> None:
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state))
     tmp.replace(STATE)
 
 
+# Bot kapalıyken de sunucu durumunu izleyen servistir. Uyarıları webhook ile yollar, bot
+# komutlarına yerel bağlantıdan yanıt verir.
+# Kullanan: main.
 class Monitor:
+    # Kaydedilmiş durumu, webhook hedeflerini ve dış sinyal göndericisini bağlar.
     def __init__(
         self,
         state: dict,
@@ -209,6 +243,11 @@ class Monitor:
         for key, target in hooks.targets.items():
             target.enabled = state.get("enabled", {}).get(key, target.enabled)
 
+    # Kurucunun eşik, açma-kapama, test ve durum isteklerini uygular. Panele webhook adreslerini
+    # vermez.
+    # Çağıran: Monitor.handle.
+    # Kullandığı: cogs.rooms.RoomControls.blocked, write, services.health_history.forecast,
+    # services.health_history.chart, services.network_health.summary.
     async def command(self, data: dict) -> dict:
         action = data["action"]
         key = data.get("key")
@@ -269,6 +308,10 @@ class Monitor:
             "reboot": self.state.get("reboot", False),
         }
 
+    # Yerel bağlantıdan tek isteği okuyup command sonucunu döndürür. Hatalı istek servisi
+    # durdurmaz.
+    # Çağıran: Monitor.run.
+    # Kullandığı: Monitor.command.
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         try:
             try:
@@ -281,6 +324,8 @@ class Monitor:
         finally:
             writer.close()
 
+    # Uyarıları yalnızca açık hedefler için gönderim kuyruğuna alır.
+    # Çağıran: Monitor.network, Monitor.tick.
     def publish(self, events: list, now: int) -> None:
         """Yalnızca açık hedefler için kuyruğa al. Kuyruk 24 saat ve 200 kayıtla sınırlı."""
         for entry in events:
@@ -289,10 +334,16 @@ class Monitor:
                 self.pending.append(entry)
         self.pending[:] = [r for r in self.pending if now - r[3] < 86400][-200:]
 
+    # Paneldeki olay geçmişine kısa kayıt ekler ve yalnızca son kırkını tutar.
+    # Çağıran: Monitor.network, Monitor.tick.
     def remember(self, title: str, body: str, now: int) -> None:
         """Son 40 olayı sakla. Webhook adreslerini kaydetme."""
         self.state["timeline"] = (self.state.get("timeline", []) + [[now, title, body]])[-40:]
 
+    # Site, DNS, Discord ve TCP kaybını ölçer, sorun değişince uyarı üretir.
+    # Çağıran: Monitor.watch_network.
+    # Kullandığı: services.network_health.probe, services.network_health.counters,
+    # services.network_health.flow, services.network_health.judge, Monitor.remember ve 4 yer daha.
     async def network(self) -> None:
         """Yavaş bir yoklama disk ve servis ölçümünü geciktirmesin diye ayrı döngüde çalışır."""
         results = await probe(self.urls)
@@ -318,6 +369,9 @@ class Monitor:
         self.publish([["system", title, body, now] for title, body in found], now)
         write(self.state)
 
+    # Ağ yoklamasını dakikada bir çalıştırır. Yavaş bağlantı disk ve servis izlemesini geciktirmez.
+    # Çağıran: Monitor.run.
+    # Kullandığı: Monitor.network.
     async def watch_network(self) -> None:
         while True:
             try:
@@ -326,6 +380,10 @@ class Monitor:
                 logging.getLogger(__name__).warning("Ağ ölçülemedi • %s", type(exc).__name__)
             await asyncio.sleep(60)
 
+    # Kaynak, servis ve yedek durumunu ölçüp geçmişe yazar. Yeni olayları ve günlük raporu kuyruğa
+    # verir.
+    # Çağıran: Monitor.run.
+    # Kullandığı: collect, unit, services.health_history.record, observe, host ve 9 yer daha.
     async def tick(self) -> None:
         free, total, metrics, boot, signals = await asyncio.to_thread(collect)
         service = await unit("hasan-basri-bot.service")
@@ -389,6 +447,9 @@ class Monitor:
         self.publish(events, now)
         write(s)
 
+    # Bekleyen uyarıları Discord'a yollar. Geçici hata alanları sonraki deneme için kuyrukta tutar.
+    # Çağıran: Monitor.run.
+    # Kullandığı: services.webhooks.Event, services.health_history.status, write.
     async def deliver(self) -> None:
         while True:
             for row in list(self.pending):
@@ -404,6 +465,10 @@ class Monitor:
                     write(self.state)
             await asyncio.sleep(30)
 
+    # Dış izleme hizmetine düzenli yaşam sinyali yollar. Discord kesintisinden ayrı çalıştığı için
+    # o sırada da haber verir.
+    # Çağıran: Monitor.run.
+    # Kullandığı: services.healthchecks.Pinger.beat, write.
     async def ping(self) -> None:
         """Discord kuyruğundan bağımsız çalışır. Discord kesintisi bu sinyalleri durdurmaz."""
         while True:
@@ -418,6 +483,9 @@ class Monitor:
                 )
             await asyncio.sleep(INTERVAL)
 
+    # Yerel bağlantıyı açıp ölçüm, teslim ve ağ döngülerini birlikte yürütür.
+    # Kullandığı: Monitor.handle, Monitor.deliver, Monitor.watch_network, Monitor.ping,
+    # Monitor.tick.
     async def run(self) -> None:
         SOCKET.unlink(missing_ok=True)
         server = await asyncio.start_unix_server(self.handle, path=SOCKET, limit=1024)
@@ -435,6 +503,11 @@ class Monitor:
                 await asyncio.sleep(30)
 
 
+# Ortam değişkenlerinden hedefleri okuyup Monitor servisini başlatır. Hatalı site adresi diğer
+# izlemeleri kapatmaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.network_health.targets, services.webhooks.Target,
+# services.healthchecks.addresses, services.healthchecks.Pinger, Monitor ve 1 yer daha.
 async def main() -> None:
     logging.basicConfig(level=logging.INFO)
     try:

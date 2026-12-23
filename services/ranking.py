@@ -25,11 +25,19 @@ PERIODS = {"day": "Gün", "week": "Hafta", "month": "Ay", "year": "Yıl", "all":
 METRICS = {"xp": "XP", "messages": "Puanlı mesaj", "seconds": "Ses süresi", "days": "Aktif gün"}
 
 
+# Sunucunun UTC saatinden bağımsız olarak Türkiye gününü verir. Günlük puan, görev ve seriler aynı
+# gece yarısında değişir.
+# Çağıran: cogs.arcade.market_card, cogs.arcade.checkout, cogs.arcade.Arcade.products,
+# cogs.community.Community.birthday ve 19 yer daha.
 def today():
     """Botun yerel saat dilimindeki günü döndür."""
     return datetime.now(LOCAL).date()
 
 
+# Gün, hafta, ay veya yılın ilk günü ile bitişten sonraki günü verir. Sorgular bitişi dışarıda
+# bıraktığı için dönemler üst üste binmez.
+# Çağıran: cogs.profile.pages, cogs.ranks.period_label, database.community.close_month,
+# Ranking.scores ve 1 yer daha.
 def bounds(period, anchor):
     """Dönem ve referans tarihten sorgu aralığını hesapla."""
     if period == "day":
@@ -45,6 +53,10 @@ def bounds(period, anchor):
     return date.min, date.max
 
 
+# Ses süresini kartlarda kullanılacak kısa metne çevirir. Bir saatin altında dakika ve saniye
+# gösterir.
+# Çağıran: cogs.community.Community.user_info, cogs.profile.pages, cogs.ranks.readable,
+# cogs.ranks.summary_pages ve 3 yer daha.
 def duration(seconds):
     """Saniyeyi saat ve dakika metnine çevir."""
     return (
@@ -54,6 +66,10 @@ def duration(seconds):
     )
 
 
+# XP toplamını seviyeye çevirir. Tam sayı hesabı kullandığı için sınır puanlarında ondalık
+# yuvarlama hatası olmaz.
+# Çağıran: cogs.automation.Automation.members, cogs.community.Community.user_info,
+# cogs.ranks.progress, cogs.ranks.Ranks.profile ve 5 yer daha.
 def level(xp):
     """Tam sayı kareköküyle toplam XP’den seviyeyi bul.
 
@@ -62,6 +78,11 @@ def level(xp):
     return isqrt(xp // 100) + 1
 
 
+# Seviye çubuğunun dolu ve toplam kısmını hesaplar. Profil, seviye kartı ve web paneli aynı değeri
+# gösterir.
+# Çağıran: cogs.community.Community.user_info, services.cards.profile_card,
+# services.member_panel.card, services.social_cards.rank_card ve 1 yer daha.
+# Kullandığı: level.
 def level_progress(xp):
     """Mevcut seviyede kazanılan XP ve bu seviyeyi tamamlamak için gereken XP."""
     current = level(xp)
@@ -69,6 +90,9 @@ def level_progress(xp):
     return xp - base, 100 * current**2 - base
 
 
+# Gün listesindeki en uzun ardışık diziyi bulur. Yıl özeti üyenin en uzun etkinlik serisini buradan
+# alır.
+# Çağıran: cogs.ranks.summary_pages, services.cards.render, services.stats_report.member.
 def streak(days):
     """Aktif günlerdeki en uzun kesintisiz seriyi döndür."""
     best = current = 0
@@ -80,6 +104,9 @@ def streak(days):
     return best
 
 
+# Üyenin seçilen dönemdeki sayılarını taşır. XP ayrıca saklanmaz, parçalarından hesaplanır.
+# Kullanan: cogs.automation.Automation.members, cogs.community.Community.user_info,
+# cogs.profile.pages.period, cogs.ranks.Leaderboard ve 4 yer daha.
 @dataclass
 class Score:
     user: int
@@ -89,12 +116,20 @@ class Score:
     adjustment: int = 0
     bonus: int = 0
 
+    # Mesaj, ses, düzeltme ve bonusu ortak puana çevirir. Sıralama ve kartlar bu özelliği okuduğu
+    # için formül tek yerdedir.
+    # Çağıran: cogs.automation.Automation.members, cogs.community.Community.user_info,
+    # cogs.profile.pages, cogs.ranks.progress ve 9 yer daha.
     @property
     def xp(self):
         """Mesaj, düzeltme, bonus ve ses puanlarını topla."""
         return self.messages * 10 + self.adjustment + self.bonus + self.seconds // 30
 
 
+# Kaç kişinin daha yüksek değeri olduğunu sayıp sırayı verir. Eşit puanlılar aynı sırada görünür,
+# puanı olmayan sıraya girmez.
+# Çağıran: cogs.community.Community.user_info, cogs.profile.pages, cogs.ranks.board_page,
+# cogs.ranks.Leaderboard ve 4 yer daha.
 def placement(scores, score, metric="xp"):
     """Seçilen ölçüte göre sıralamadaki yeri hesapla."""
     value = getattr(score, metric)
@@ -103,7 +138,12 @@ def placement(scores, score, metric="xp"):
     return "#" + str(1 + sum(getattr(other, metric) > value for other in scores))
 
 
+# Mesaj ve ses etkinliğini günlük satırlara işler ve dönem sıralamasını okur. Ranks bileşeni bu
+# nesnenin tek sahibidir.
+# Kullanan: cogs.ranks.Ranks.
 class Ranking:
+    # Puan tablolarını kurar, eski tabloya eksik sütunları ekler. Seste bulunanların son örneğini
+    # bellekte tutar.
     def __init__(self, store):
         """Günlük puan tablolarını hazırla ve etkin ses takibini başlat."""
         self.store = store
@@ -130,6 +170,8 @@ class Ranking:
                 )
         self.active = {}
 
+    # En az 45 saniye arayla gelen mesajı puanlar. Sorgudaki koşul, hızlı mesaj yağmurunun ve
+    # yinelenen olayın XP kazandırmasını önler.
     def message(self, guild, user, message, now=None):
         """Mesajın puan koşullarını denetleyip günlük sayacı güncelle."""
         now = int(time.time()) if now is None else now
@@ -149,6 +191,9 @@ class Ranking:
                 )
         return bool(changed)
 
+    # İki kısa örnek arasındaki süreyi önceki katılımcılara yazar. Gece yarısını böler ve uzun
+    # kesintiyi saymaz.
+    # Çağıran: cogs.ranks.Ranks.refresh.
     def update_voice(self, guild, users, now=None):
         """Önceki ses örneğinden bu yana kazanılan süreyi işle."""
         now = int(time.time()) if now is None else now
@@ -173,6 +218,10 @@ class Ranking:
                     previous = end
         self.active[guild] = (now, set(users))
 
+    # Dönem içindeki satırları üye başına toplar. Tek üye istenirse aynı sorguya kişi koşulu ekler.
+    # Çağıran: cogs.automation.Automation.members, cogs.community.Community.user_info,
+    # cogs.profile.pages.period, cogs.profile.pages ve 9 yer daha.
+    # Kullandığı: bounds, today, Score.
     def scores(self, guild, period="all", anchor=None, *, user=None):
         """Sunucunun dönem puanlarını getir."""
         start, end = bounds(period, anchor or today())
@@ -185,6 +234,9 @@ class Ranking:
         )
         return [Score(*row) for row in rows]
 
+    # Yılın etkin günlerini tarih anahtarlı Score nesneleri olarak verir. Yıl özeti ve etkinlik
+    # takvimi bunu kullanır.
+    # Kullandığı: Score.
     def calendar(self, guild, user, year):
         """Üyenin yıl içindeki günlük etkinliklerini getir."""
         rows = self.db.execute(
