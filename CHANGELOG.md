@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.18.1
+
+- **Ses logu** · 12.18.0 ile gönderilmeyen ses oturumu kartları yeniden çalışıyor. Kart üyenin adı ve resmiyle açılır.
+
 ## 12.18.0
 
 Log kartları kısaldı ve hepsi aynı düzene geçti.
