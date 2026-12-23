@@ -11,6 +11,7 @@ import aiohttp
 
 from services.health_history import chart, daily, forecast, status
 from services.health_history import record as record_sample
+from services.healthchecks import Pinger, addresses
 from services.network_health import API, DNS, LOSS, counters, flow, judge, probe, summary, targets
 from services.network_health import record as record_network
 from services.system_health import lines, sample
@@ -191,9 +192,16 @@ def write(state: dict) -> None:
 
 
 class Monitor:
-    def __init__(self, state: dict, hooks: WebhookManager, urls: dict[str, str] | None = None):
+    def __init__(
+        self,
+        state: dict,
+        hooks: WebhookManager,
+        urls: dict[str, str] | None = None,
+        pinger: Pinger | None = None,
+    ):
         self.state = state
         self.urls = urls or {}
+        self.pinger = pinger
         self.links = None
         self.hooks = hooks
         self.tests = {}
@@ -355,6 +363,9 @@ class Monitor:
         if stamp != "0" and s.get("backup") != [boot, stamp]:
             s["backup"] = [boot, stamp]
             s["backup_status"] = backup["Result"]
+            if self.pinger and "backup" in self.pinger.urls:
+                # İletilene kadar durum dosyasında kalır.
+                s["backup_ping"] = backup["Result"]
             if backup["Result"] == "success":
                 s["success"] = int(now - time.monotonic() + int(stamp) / 1e6)
                 s.pop("stale", None)
@@ -393,6 +404,20 @@ class Monitor:
                     write(self.state)
             await asyncio.sleep(30)
 
+    async def ping(self) -> None:
+        """Discord kuyruğundan bağımsız çalışır. Discord kesintisi bu sinyalleri durdurmaz."""
+        while True:
+            # Site kontrolü yalnızca ilk adresi izler. Panel botla birlikte kapanır.
+            site = next(iter(self.urls), None)
+            try:
+                if await self.pinger.beat(self.state, site, int(time.time())):
+                    write(self.state)
+            except OSError as exc:
+                logging.getLogger(__name__).warning(
+                    "Sinyal durumu yazılamadı • %s", type(exc).__name__
+                )
+            await asyncio.sleep(60)
+
     async def run(self) -> None:
         SOCKET.unlink(missing_ok=True)
         server = await asyncio.start_unix_server(self.handle, path=SOCKET, limit=1024)
@@ -400,6 +425,8 @@ class Monitor:
         async with server, asyncio.TaskGroup() as group:
             group.create_task(self.deliver())
             group.create_task(self.watch_network())
+            if self.pinger:
+                group.create_task(self.ping())
             while True:
                 try:
                     await self.tick()
@@ -428,9 +455,16 @@ async def main() -> None:
                 os.getenv(prefix + "_AVATAR", ""),
                 os.getenv(prefix + "_ENABLED") == "1",
             )
+    pings = addresses(os.environ)
+    if "site" in pings and not urls:
+        logging.getLogger(__name__).error("HB_PING_SITE için HB_PROBE_URLS gerekli.")
+        del pings["site"]
+    if pings:
+        logging.getLogger(__name__).info("Healthchecks açık • %s", ", ".join(pings))
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     async with aiohttp.ClientSession() as session:
-        await Monitor(state, WebhookManager(session, hooks), urls).run()
+        pinger = Pinger(session, pings) if pings else None
+        await Monitor(state, WebhookManager(session, hooks), urls, pinger).run()
 
 
 if __name__ == "__main__":
