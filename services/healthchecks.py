@@ -14,6 +14,9 @@ INTERVAL = 30
 log = logging.getLogger(__name__)
 
 
+# Ortam değişkenlerindeki sinyal adreslerini biçimlerine göre doğrular. Yanlış yazılmış adres
+# nedeniyle bilginin başka bir sunucuya gitmesini engeller.
+# Çağıran: deploy.monitor.main.
 def addresses(env) -> dict[str, str]:
     """HB_PING_* adreslerini oku. Hatalı adres yalnızca kendi kontrolünü kapatır."""
     result = {}
@@ -30,6 +33,9 @@ def addresses(env) -> dict[str, str]:
     return result
 
 
+# VPS, bot ve site için taze ölçüme dayalı sağlıklı ya da değil sonucu üretir. Pinger yalnızca
+# sağlıklı olanlara sinyal yollar, sessizlik alarm anlamına gelir.
+# Çağıran: Pinger.beat.
 def healthy(state: dict, site: str | None, now: int) -> dict[str, bool]:
     """Eski ölçüm sağlıklı sayılmaz. Takılan bir döngü sinyali de keser."""
     perf = state.get("performance", {})
@@ -48,12 +54,19 @@ def healthy(state: dict, site: str | None, now: int) -> dict[str, bool]:
     }
 
 
+# healthchecks.io'ya sinyal gönderen küçük istemcidir. Hangi kontrolün başarısız olduğunu hatırlar,
+# böylece süren bir ağ sorunu günlüğü doldurmaz.
+# Kullanan: deploy.monitor.Monitor, deploy.monitor.main.
 class Pinger:
+    # Ortak HTTP oturumunu ve doğrulanmış adresleri saklar. Başarısız kontroller kümesi boş başlar.
     def __init__(self, session: aiohttp.ClientSession, urls: dict[str, str]):
         self.session = session
         self.urls = urls
         self.failed = set()
 
+    # Tek kontrole başarı veya hata sinyali yollar ve yanıtın gövdesini denetler. Ağ hatasını
+    # dışarı atmaz, sonucu doğru ya da yanlış olarak bildirir.
+    # Çağıran: Pinger.beat.
     async def send(self, key: str, ok: bool = True) -> bool:
         """Teslim edildiyse True. Günlüğe yalnızca durum değişince yaz."""
         reason = ""
@@ -77,6 +90,10 @@ class Pinger:
             log.info("Healthchecks sinyali yeniden iletiliyor • %s", key)
         return not reason
 
+    # Sağlıklı kontrollerin sinyallerini ve bekleyen yedek sonucunu aynı anda yollar. Yedek sonucu
+    # teslim edilmezse state içinde kalır ve sonraki turda yeniden denenir.
+    # Çağıran: deploy.monitor.Monitor.ping.
+    # Kullandığı: healthy, Pinger.send.
     async def beat(self, state: dict, site: str | None, now: int) -> bool:
         """Sağlıklı kontrolleri bildir. Yedek sonucu teslim edildiyse True döner."""
         good = healthy(state, site, now)

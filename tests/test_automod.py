@@ -10,6 +10,9 @@ from database.store import Denied, Store
 from services import automod
 
 
+# İzinli davetlerin elle yazılmış kuralları silmeden eklendiğini ve hatalı muafiyetlerin
+# reddedildiğini sınar.
+# Kullandığı: services.automod.invite_patterns, services.automod.exemptions, database.store.Denied.
 def test_invites_and_exemptions():
     keep = ["manuel"]
     items, managed = automod.invite_patterns(["Ab-c"], keep, [])
@@ -23,7 +26,12 @@ def test_invites_and_exemptions():
             automod.exemptions(g, bad)
 
 
+# AutoMod ihlalinde önce uyarı, sonra susturma verildiğini ve içeriğin saklanmadığını sınar.
 def test_automod_flow():
+    # Aynı üyeye art arda ihlal göndererek ceza basamaklarını yürütür.
+    # Çağıran: test_automod_flow.
+    # Kullandığı: database.store.Store, services.automod.trigger, cogs.automod.AutoModerator,
+    # cogs.automod.AutoModerator.on_automod_action, cogs.automod.respond.
     async def exercise():
         store = Store(":memory:")
         member = Obj(

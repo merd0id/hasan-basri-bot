@@ -7,6 +7,10 @@ from statistics import median
 from database.store import Denied
 
 
+# applications tablosundaki bir satırın değiştirilemez kopyasıdır. Kararlardan önce eski ve yeni
+# kopya karşılaştırılarak arada değişiklik olup olmadığı anlaşılır.
+# Kullanan: Applications.latest, Applications.get, Applications.outdated, Applications.open ve 2
+# yer daha.
 @dataclass(frozen=True)
 class Application:
     id: int
@@ -26,6 +30,9 @@ class Application:
     favorite: str = ""
 
 
+# Üstlenen, verilen rol, renk ve yetkili notu gibi işlem ayrıntılarını taşır. Form yanıtları
+# silindikten sonra da sonuç kartı bu bilgiyle çizilir.
+# Kullanan: modül düzeyi, Applications.archive.
 @dataclass(frozen=True)
 class Archive:
     """Kişisel form yanıtlarından ayrı tutulan işlem bilgileri. None, kaydı olmayan eski veridir."""
@@ -43,6 +50,9 @@ class Archive:
     updated_at: int | None = None
 
 
+# Başvurunun geçmişindeki tek adımdır: kim, ne, ne zaman. Zaman çizelgesi bu kayıtların listesinden
+# oluşur.
+# Kullanan: Applications.events.
 @dataclass(frozen=True)
 class Event:
     actor: int | None
@@ -64,7 +74,12 @@ ANSWERS = {
 }
 
 
+# Başvuru tablolarına yapılan bütün okuma ve yazmaları toplar. Discord kartları ve web paneli aynı
+# kuralları kullansın diye SQL yalnızca burada durur.
+# Kullanan: services.registration.Registry.
 class Applications:
+    # Tabloları kurar ve eski veritabanında eksik olan form sütunlarını ekler. Üye başına tek açık
+    # başvuruyu benzersiz indeksle garanti eder.
     def __init__(self, store):
         """Başvuru sorgularını verilen veritabanına bağla."""
         self.db = store.db
@@ -91,6 +106,11 @@ class Applications:
                 kind = "INTEGER" if key == "age" else "TEXT DEFAULT ''"
                 self.db.execute(f"ALTER TABLE applications ADD COLUMN {key} {kind}")
 
+    # Üyenin en yeni kaydını durumuna bakmadan döndürür. Yeni başvuru izni ve üyenin durum ekranı
+    # bu sonuca göre belirlenir.
+    # Çağıran: cogs.registration.Registration.check_new, cogs.registration.Registration.status,
+    # cogs.registration.Registration.on_member_remove, Applications.submit ve 1 yer daha.
+    # Kullandığı: Application.
     def latest(self, guild, user):
         """Üyenin son başvurusunu getir."""
         row = self.db.execute(
@@ -99,6 +119,10 @@ class Applications:
         ).fetchone()
         return Application(*row) if row else None
 
+    # Numarayla başvuruyu bulur, yoksa anlaşılır hata verir. Sonuçlanmış kayıtların da açıldığı
+    # geçmiş ekranları için kullanılır.
+    # Çağıran: Applications.from_message.
+    # Kullandığı: database.store.Denied, Application.
     def get(self, guild, number):
         """Başvuruyu durumundan bağımsız getir."""
         row = self.db.execute(
@@ -108,6 +132,11 @@ class Applications:
             raise Denied("Başvuru kaydı bulunamadı.")
         return Application(*row)
 
+    # Başvuruya ait işlem satırını Archive nesnesine çevirir. Kayıt yoksa boş nesne döndüğü için
+    # çağıran taraf ayrıca denetim yapmaz.
+    # Çağıran: cogs.registration.ResultCard.load, cogs.registration.Decision.refresh,
+    # cogs.registration.Decision.card, cogs.registration.Decision.note ve 9 yer daha.
+    # Kullandığı: Archive.
     def archive(self, request):
         """Başvurunun işlem bilgilerini getir."""
         row = self.db.execute(
@@ -116,6 +145,9 @@ class Applications:
         ).fetchone()
         return Archive(*row) if row else Archive(request.id)
 
+    # Geçmiş adımlarını sırayla döndürür. Geçmiş tablosu eklenmeden önceki başvurularda gönderim ve
+    # sonuç adımını ana satırdan üretir.
+    # Kullandığı: Event.
     def events(self, request):
         """İşlem geçmişini getir. Eski başvuruların bilinen adımlarını ana kayıttan tamamla."""
         items = [
@@ -133,6 +165,10 @@ class Applications:
             items.append(Event(request.reviewer, request.state, request.resolved))
         return items
 
+    # Geçmiş tablosuna adım ekler ama işlemi kendisi açmaz. Böylece durum değişikliği ile kaydı
+    # aynı veritabanı işleminde kalır.
+    # Çağıran: Applications._claim, Applications.log, Applications.claim, Applications.annotate ve
+    # 3 yer daha.
     def _log(self, request, actor, event, details=""):
         self.db.execute(
             """INSERT INTO application_events(application_id,guild,actor,event,created,details)
@@ -140,6 +176,10 @@ class Applications:
             (request.id, request.guild, actor, event, int(time.time()), details),
         )
 
+    # Arşiv satırını gerekirse oluşturup verilen alanları günceller. Açık bir işlem içinde
+    # çağrılmak üzere yazılmıştır.
+    # Çağıran: Applications._claim, Applications.record, Applications.claim, Applications.annotate
+    # ve 2 yer daha.
     def _store(self, request, **values):
         self.db.execute(
             "INSERT OR IGNORE INTO application_archive(application_id,guild) VALUES(?,?)",
@@ -152,22 +192,36 @@ class Applications:
             (*values.values(), request.guild, request.id),
         )
 
+    # Üstlenen yoksa yetkiliyi yazar, varsa dokunmaz. Not veya düzenleme yapan yetkili ayrıca
+    # "üstlen" düğmesine basmak zorunda kalmaz.
+    # Çağıran: Applications.claim, Applications.annotate, Applications.revise.
+    # Kullandığı: Applications.archive, Applications._store, Applications._log.
     def _claim(self, request, actor):
         """İlk işlemi yapan yetkiliyi üstlenen olarak yaz."""
         if self.archive(request).claimed_by is None:
             self._store(request, claimed_by=actor, claimed_at=int(time.time()))
             self._log(request, actor, "claimed")
 
+    # _log işlevini kendi veritabanı işlemiyle saran dış sürümdür. Karar dışındaki bağımsız adımlar
+    # bununla kaydedilir.
+    # Kullandığı: Applications._log.
     def log(self, request, actor, event, details=""):
         """Başvuru geçmişine tek bir adım ekle."""
         with self.db:
             self._log(request, actor, event, details)
 
+    # _store işlevini kendi işlemiyle çağırır. Rol ve takma ad gibi sonuçlar Discord isteği
+    # bittikten sonra buradan arşive geçer.
+    # Kullandığı: Applications._store.
     def record(self, request, **values):
         """Karar sonrasında kesinleşen işlem sonucunu arşive yaz."""
         with self.db:
             self._store(request, **values)
 
+    # Yazma kilidi alıp başvuruyu yetkiliye bağlar. Devralmada önceki yetkiliyi geçmişe yazar, iki
+    # kişinin aynı anda üstlenmesini önler.
+    # Kullandığı: Applications.open, Applications.archive, database.store.Denied,
+    # Applications._claim, Applications._store ve 1 yer daha.
     def claim(self, request, actor):
         """Başvuruyu üstlen veya başka bir yetkiliden devral."""
         with self.db:
@@ -183,6 +237,11 @@ class Applications:
                 self._store(request, claimed_by=actor)
                 self._log(request, actor, "transferred", f"Önceki yetkili <@{previous}>")
 
+    # Not, sesli teyit veya düzeltme isteğini açık başvuruya işler ve geçmişe ekler. Sonuçlanan
+    # başvuru open tarafından reddedilir.
+    # Çağıran: cogs.registration.Decision.step, services.live_panel.application_act.
+    # Kullandığı: Applications.open, Applications.confirmed, database.store.Denied,
+    # Applications._claim, Applications._store ve 1 yer daha.
     def annotate(self, request, actor, event, text=""):
         """Yetkili notunu, sesli teyidi veya düzeltme isteğini kaydet."""
         with self.db:
@@ -199,6 +258,10 @@ class Applications:
                 raise ValueError(event)
             self._log(request, actor, event)
 
+    # Geçmişte sesli teyit adımı arar. Yetkili kartı aynı düğmeyi ikinci kez sunmamak için sonucu
+    # kullanır.
+    # Çağıran: cogs.registration.Decision.refresh, Applications.annotate,
+    # services.live_panel.applications.
     def confirmed(self, request):
         """Sesli teyidin kaydedilip kaydedilmediğini bildir."""
         return bool(
@@ -208,6 +271,10 @@ class Applications:
             ).fetchone()
         )
 
+    # Kart biçimi eski kalan sonuçlanmış başvuruları listeler. Bot açılışında bu kartlar yeni
+    # düzene geçirilir.
+    # Çağıran: cogs.registration.Queue, cogs.registration.Registration.refresh_archive.
+    # Kullandığı: Application.
     def outdated(self, guild):
         """Yeni düzene geçirilmemiş sonuç kartlarını bul."""
         rows = self.db.execute(
@@ -219,6 +286,11 @@ class Applications:
         )
         return [Application(*row) for row in rows]
 
+    # Yalnızca bekleyen başvuruyu döndürür, sonuçlananda hata verir. Karar veren her yol önce
+    # buradan geçtiği için çift karar engellenir.
+    # Çağıran: Applications.claim, Applications.annotate, Applications.submit, Applications.revise
+    # ve 1 yer daha.
+    # Kullandığı: database.store.Denied, Application.
     def open(self, guild, number):
         """Açık başvuruyu bul."""
         row = self.db.execute(
@@ -228,6 +300,9 @@ class Applications:
             raise Denied("Bu başvuru sonuçlandı veya geri çekildi. Listeyi yenile.")
         return Application(*row)
 
+    # Açık başvuru ve beş dakikalık bekleme kuralını denetleyip yeni satırı ekler. Yazma kilidi
+    # çift gönderimde iki başvuru oluşmasını önler.
+    # Kullandığı: Applications.latest, database.store.Denied, Applications._log, Applications.open.
     def submit(self, guild, user, alias, games, *, age=None, gender="", birthday="", favorite=""):
         """Yeni başvuruyu kaydet."""
         now = int(time.time())
@@ -246,6 +321,11 @@ class Applications:
             self._log(self.open(guild, number), user, "submitted")
         return self.open(guild, number)
 
+    # Eski ve yeni yanıtları karşılaştırıp yalnızca değişen alanların adını geçmişe yazar. Yetkili
+    # ile üyenin düzeltmesini ayrı kurallarla işler.
+    # Çağıran: cogs.registration.Correction.save, cogs.registration.Decision.save.
+    # Kullandığı: database.store.Denied, Applications.open, cogs.registration.Decision.correction,
+    # Applications.archive, cogs.registration.ColorPicker.favorite ve 3 yer daha.
     def revise(self, previous, updated, actor):
         """Yanıtları güncelle. Üyenin kendi düzeltmesi yalnızca istek açıkken kabul edilir."""
         own = actor == previous.user
@@ -292,6 +372,8 @@ class Applications:
                 )
         return self.open(previous.guild, previous.id)
 
+    # Gönderilen inceleme kartının mesaj kimliğini başvuruya yazar. Kart sonradan bu kimlikle
+    # güncellenir.
     def link(self, request, message):
         """Başvuruya inceleme mesajının kimliğini bağla."""
         with self.db:
@@ -300,6 +382,9 @@ class Applications:
                 (message, request.id, request.guild),
             )
 
+    # Düğmenin bulunduğu karttan ilgili başvuruyu bulur. Bot yeniden başladıktan sonra da eski
+    # düğmeler doğru kayda ulaşır.
+    # Kullandığı: database.store.Denied, Applications.get, Applications.open.
     def from_message(self, guild, message, archived=False):
         """İnceleme mesajından başvuruyu bul."""
         row = self.db.execute(
@@ -309,6 +394,8 @@ class Applications:
             raise Denied("Başvuruyu /kayıtlar listesinden aç.")
         return self.get(guild, row[0]) if archived else self.open(guild, row[0])
 
+    # Kendisinden önce bekleyenleri sayarak sıra numarasını verir. Üyeye başvurusunun kaçıncı
+    # olduğu gösterilir.
     def position(self, request):
         """Başvurunun kuyruktaki sırasını getir. En eski başvuru birinci sıradadır."""
         return self.db.execute(
@@ -316,6 +403,9 @@ class Applications:
             (request.guild, request.id),
         ).fetchone()[0]
 
+    # Son kararların ne kadar sürdüğünden tipik bekleme süresini çıkarır. Örnek azsa tahmin vermez,
+    # üyeyi yanıltmaz.
+    # Çağıran: cogs.registration.Registration.progress.
     def typical(self, guild):
         """Son 30 günde karara bağlanan son 20 başvurunun ortanca süresi. Üçten azsa None."""
         rows = self.db.execute(
@@ -326,6 +416,10 @@ class Applications:
         ).fetchall()
         return median(row[0] for row in rows) if len(rows) >= 3 else None
 
+    # Verilen saatten uzun bekleyen başvuruları bulur. Hatırlatma döngüsü yetkilileri aynı başvuru
+    # için bir kez uyarsın diye önceki hatırlatmaya bakar.
+    # Çağıran: services.registration.remind.
+    # Kullandığı: Application.
     def overdue(self, guild, hours):
         """Süresi dolan ve henüz hatırlatılmayan başvuruları bul.
 
@@ -344,6 +438,10 @@ class Applications:
         )
         return [Application(*row) for row in rows]
 
+    # Onay, ret, geri çekme ve ayrılmanın ortak kapanışıdır. Yarışan iki karardan yalnızca ilki
+    # satırı değiştirebilir, ikincisi hata alır.
+    # Kullandığı: database.store.Denied, Applications._store,
+    # cogs.registration.ColorPicker.favorite, Applications._log.
     def finish(self, request, state, actor, reason="", *, details="", **result):
         """Başvuruyu nihai duruma geçir. Kişisel yanıtları sil, işlem bilgisini arşivle."""
         if state not in FINAL:
@@ -359,6 +457,10 @@ class Applications:
             self._store(request, color=request.favorite or "", correction="", **result)
             self._log(request, actor, state, details)
 
+    # Bekleyenleri onarlı sayfalarla ve toplam sayıyla döndürür. İstenen sayfa artık yoksa geçerli
+    # son sayfaya çekilir.
+    # Çağıran: cogs.registration.Queue.
+    # Kullandığı: Application.
     def queue(self, guild, page=0):
         """Bekleyen başvuruları sırayla getir."""
         count = self.db.execute(

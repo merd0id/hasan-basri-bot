@@ -6,6 +6,8 @@ import pytest
 from deploy import release
 
 
+# Yayının her başarısız adımında önceki sürüme dönüldüğünü sınar.
+# Kullandığı: deploy.release.activate.
 @pytest.mark.skipif(__import__("os").name == "nt", reason="systemd symlink")
 @pytest.mark.parametrize("outcome", ["success", "backup", "rehearsal", "health", "rollback"])
 def test_release_rollback(monkeypatch, tmp_path, outcome):
@@ -14,6 +16,8 @@ def test_release_rollback(monkeypatch, tmp_path, outcome):
     link = tmp_path / "current"
     link.symlink_to(old)
 
+    # Servis komutunu taklit eder ve seçilen adımda hata verir.
+    # Çağıran: test_release_rollback.
     def call(action, unit=""):
         if (outcome == "backup" and "backup" in unit) or (
             outcome == "rehearsal" and "rehearse" in unit
@@ -37,6 +41,8 @@ def test_release_rollback(monkeypatch, tmp_path, outcome):
         assert link.readlink() == old
 
 
+# Eski sürecin hazır dosyasının yeni sürüm için kabul edilmediğini doğrular.
+# Kullandığı: deploy.release.ready.
 def test_stale_health(monkeypatch, tmp_path):
     marker = tmp_path / "ready"
     marker.write_text("old")

@@ -19,6 +19,9 @@ POOL = {
 }
 
 
+# Sunucu, üye ve günden rastgelelik tohumu üretip üç görev seçer. Üye ekranı yenileyerek daha kolay
+# görev alamaz.
+# Çağıran: settle.
 def pick(gid, uid, day, ranked=True):
     """Günün görevlerini seç. Aynı gün hep aynı sonuç döner, kayıt gerekmez."""
     rng = random.Random(f"{gid}:{uid}:{day}")
@@ -30,10 +33,16 @@ def pick(gid, uid, day, ranked=True):
     return [(kind, *rng.choice(POOL[kind][1])) for kind in chosen]
 
 
+# Türkiye saatine göre sonraki gece yarısını verir. Görev ekranı yenilenme zamanını bununla yazar.
+# Çağıran: cogs.arcade.Arcade.quest.
+# Kullandığı: services.ranking.today.
 def tomorrow():
     return int(datetime.combine(today() + timedelta(days=1), time(), LOCAL).timestamp())
 
 
+# Mesaj, ses, ödül, çalışma ve sosyal katılımı ilgili tablolardan okur. Ayrı ilerleme sayacı
+# gerekmediği için kayıtlar birbirinden kopmaz.
+# Çağıran: settle.
 def counts(db, gid, uid, day):
     """Bugünkü ilerlemeyi mevcut kayıtlardan topla."""
     start = int(datetime.combine(day, time(), LOCAL).timestamp())
@@ -66,6 +75,10 @@ def counts(db, gid, uid, day):
     return result
 
 
+# Görevlerin ilerlemesini hesaplar, bitenleri öder ve gösterilecek satırları hazırlar. Yazma kilidi
+# eşzamanlı iki komutun çift ödeme yapmasını önler.
+# Çağıran: cogs.arcade.Arcade.quest.
+# Kullandığı: services.ranking.today, pick, counts.
 def settle(db, gid, uid, ranked=True, day=None):
     """Biten görevleri bir kez öde. Satırları ve bu çağrıda kazanılan toplamı döndür."""
     day = day or today()
@@ -75,6 +88,10 @@ def settle(db, gid, uid, ranked=True, day=None):
         db.execute("BEGIN IMMEDIATE")
         have = counts(db, gid, uid, day)
 
+        # Görev hakkını ekleyebilirse coin verir, daha önce alınmışsa sıfır döner. Üç görev bonusu
+        # da aynı yolu kullanır.
+        # Çağıran: settle.
+        # Kullandığı: database.release.credit.
         def claim(quest, coins, reason):
             """Hak kaydı ve ödeme aynı işlemde. Çakışan hak ödenmez."""
             if db.execute(
@@ -94,6 +111,10 @@ def settle(db, gid, uid, ranked=True, day=None):
     return rows, paid
 
 
+# Üyenin ekip veya etkinlik katılımını günün sosyal sayacına ekler. Mesaj kimliği sayesinde çıkıp
+# yeniden katılmak ilerleme kazandırmaz.
+# Çağıran: cogs.board.Ballot.click, cogs.lobby.LobbyView.press.
+# Kullandığı: services.ranking.today.
 def mark(db, gid, uid, ref):
     """Ekip veya etkinlik katılımını say. Aynı mesaj ikinci kez sayılmaz."""
     with db:

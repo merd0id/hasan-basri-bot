@@ -28,6 +28,11 @@ from services.presence import KINDS
 from services.ranking import Score, duration, level, level_progress, placement, today
 
 
+# Komutun izinli bir sunucuda çalıştığını doğrulayıp veri deposunu verir. Üyelere açık komutların
+# ortak giriş denetimidir.
+# Çağıran: cogs.board.star, cogs.board.Ballot.click, cogs.board.Board.board, Community.ping ve 22
+# yer daha.
+# Kullandığı: database.store.Denied.
 def public(interaction):
     """İzin verilen sunucunun veri deposunu döndür."""
     if not interaction.guild or interaction.guild_id not in interaction.client.allowed:
@@ -35,6 +40,10 @@ def public(interaction):
     return interaction.client.store
 
 
+# Etkinliğin zamanını, ses kanalını ve ayrıntılarını karta dizer. Etkinlik komutu ve panel
+# önizlemesi aynı görünümü kullanır.
+# Çağıran: Community.event, services.previews.event.
+# Kullandığı: core.presentation.command_card.
 def event_card(interaction, title, start, details=None, voice=None):
     """Etkinlik duyurusunun kartı."""
     body = f"Başlangıç • <t:{start}:F> (<t:{start}:R>)"
@@ -47,6 +56,10 @@ def event_card(interaction, title, start, details=None, voice=None):
     return card
 
 
+# İsim rengi için üretilen rollerin rol panelinden alınmasını engeller. Bu rolleri yalnızca renk
+# menüsü yönetir.
+# Çağıran: Community.allow_role, Community.toggle.
+# Kullandığı: database.store.Denied.
 def reject_palette_role(store, guild_id, role_id):
     """Eski izin listelerinde kalan palet rollerini de renk menüsüne yönlendir."""
     if store.db.execute(
@@ -56,7 +69,14 @@ def reject_palette_role(store, guild_id, role_id):
         raise Denied("İsim renkleri için /renk kullan.")
 
 
+# Yardım, profil, afk, oylama, etkinlik ve rol seçimi gibi herkese açık komutları toplar.
+# Kullanan: cogs.automation.validate, cogs.automation.Roles.pick, cogs.hub.QuickSetup.apply,
+# core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Community(commands.Cog):
+    # Botun Discord bağlantı gecikmesini latency_text ile gösterir.
+    # Çağıran: Discord'da /ping komutu.
+    # Kullandığı: public, core.shortcuts.latency_text, core.ui.reply.
     @ac.command(name="ping", description="Discord bağlantısının gecikmesini gösterir.")
     async def ping(self, interaction):
         """Discord bağlantısının gecikmesini gösterir."""
@@ -66,6 +86,9 @@ class Community(commands.Cog):
         body = latency_text(interaction.client)
         await reply(interaction, "Discord gecikmesi", body)
 
+    # Üyenin yetkisine göre hazırlanan StartView yardım menüsünü açar.
+    # Çağıran: Discord'da /yardım komutu.
+    # Kullandığı: public, core.start_panel.StartView, core.screens.personal.
     @ac.command(
         name="yardım", description="Yetkine uygun komutları ve kullanım örneklerini gösterir."
     )
@@ -75,6 +98,11 @@ class Community(commands.Cog):
         view = StartView(interaction)
         await personal(interaction, embed=view.card(), view=view, seconds=MENU)
 
+    # Sürümü ve çalışma süresini gösterir. Kurucu metin yazarsa durumu hemen değiştirir, düzenleme
+    # isterse profil düzenleyicisini açar.
+    # Çağıran: Discord'da /botbilgi komutu.
+    # Kullandığı: public, cogs.bot_profile.quick_set, cogs.bot_profile.open_editor,
+    # core.presentation.command_card, cogs.bot_profile.permitted ve 2 yer daha.
     @ac.command(name="botbilgi", description="Sürümü ve çalışma süresini gösterir.")
     @ac.rename(edit="düzenle", kind="tür", text="metin")
     @ac.describe(
@@ -130,6 +158,9 @@ class Community(commands.Cog):
         )
         await personal(interaction, embed=card, view=view, seconds=INFO)
 
+    # Sunucunun üye, kanal ve rol sayılarını tek kartta gösterir.
+    # Çağıran: Discord'da /sunucubilgi komutu.
+    # Kullandığı: public, core.presentation.command_card, core.screens.personal.
     @ac.command(
         name="sunucubilgi",
         description="Üye, kanal ve rol sayısını, sunucunun kuruluş tarihini gösterir.",
@@ -152,6 +183,11 @@ class Community(commands.Cog):
             card.add_field(name=label, value=str(value))
         await personal(interaction, embed=card, seconds=INFO)
 
+    # Üyenin profil açıklamasını ve kart zeminini kaydedip profilini açar. Bağlantı, etiket ve
+    # uygunsuz sözleri açıklamaya kabul etmez.
+    # Çağıran: Discord'da /profil komutu.
+    # Kullandığı: public, core.permissions.policy_allows, database.store.Denied,
+    # core.security.redact, Community.user_info.
     @ac.command(
         name="profil", description="Kendi profilini aç veya sunucudaki profil açıklamanı değiştir."
     )
@@ -191,6 +227,11 @@ class Community(commands.Cog):
             store.put(interaction.guild_id, f"background:{interaction.user.id}", zemin)
         return await self.user_info.callback(self, interaction)
 
+    # Seviye, coin, rozet ve üyelik bilgilerini toplayıp profil kartını gönderir. Görsel
+    # hazırlanamazsa aynı bilgiler metin kartında kalır.
+    # Çağıran: Discord'da /kullanıcıbilgi komutu, Community.profile.
+    # Kullandığı: public, core.presentation.command_card, services.ranking.Ranking.scores,
+    # services.ranking.Score, services.ranking.level_progress ve 11 yer daha.
     @ac.command(
         name="kullanıcıbilgi",
         description="Profil kartını, avatarı ve sunucudaki ilerlemeyi gösterir.",
@@ -335,6 +376,10 @@ class Community(commands.Cog):
                 return
         await personal(interaction, embed=card, view=view, seconds=INFO)
 
+    # Üyenin uzakta notunu kaydeder veya boş metinle siler. Mesaj olayları bu kaydı okuyup
+    # etiketleyen kişiye haber verir.
+    # Çağıran: Discord'da /afk komutu.
+    # Kullandığı: public, core.ui.reply.
     @ac.command(name="afk", description="Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.")
     @ac.rename(reason="sebep")
     @ac.describe(reason="Diğer üyelere gösterilecek durum")
@@ -343,6 +388,10 @@ class Community(commands.Cog):
         public(interaction).put(interaction.guild_id, f"afk:{interaction.user.id}", reason)
         await reply(interaction, "Uzakta", reason or "Durum kaldırıldı.")
 
+    # Ekip arama ilanını Lobbies bileşenine yayımlatır. Arka arkaya ilan açılmasını bir dakikalık
+    # bekleme sınırlar.
+    # Çağıran: Discord'da /oyuncuara komutu.
+    # Kullandığı: public.
     @ac.command(name="oyuncuara", description="30 dakika boyunca katılım düğmeli ekip ilanı açar.")
     @ac.rename(game="oyun", size="kişi")
     @ac.describe(game="Oyun adı", size="Sen dahil toplam oyuncu sayısı")
@@ -363,6 +412,10 @@ class Community(commands.Cog):
         public(interaction)
         await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod, rol)
 
+    # Verilen seçeneklerle Discord'un kendi oylamasını açar. Oyları Discord saydığı için botta ayrı
+    # kayıt tutulmaz.
+    # Çağıran: Discord'da /oylama komutu.
+    # Kullandığı: public.
     @ac.command(name="oylama", description="İki ile altı seçenekli, süreli bir oylama başlatır.")
     @ac.rename(question="soru", first="birinci", second="ikinci")
     @ac.describe(
@@ -398,6 +451,11 @@ class Community(commands.Cog):
                 poll.add_answer(text=text)
         await interaction.response.send_message(poll=poll)
 
+    # Etkinlik kartını yayımlar, hatırlatmasını kaydeder ve Discord Etkinlikler'e ekler. Yakın
+    # etkinlikte uyarıyı başlangıç anına bırakır.
+    # Çağıran: Discord'da /etkinlik komutu.
+    # Kullandığı: core.permissions.access, event_card, cogs.board.Ballot,
+    # services.schedule.publish, core.ui.reply.
     @ac.command(
         name="etkinlik",
         description="Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
@@ -448,6 +506,10 @@ class Community(commands.Cog):
         note = await publish(interaction, title, start, süre, açıklama, ses, haftalık)
         await reply(interaction, "Etkinlik", note)
 
+    # Üyenin gün ve ayını kaydeder, siler veya bugün doğanları listeler. Yıl sorulmaz, bu yüzden
+    # yaş bilgisi saklanmaz.
+    # Çağıran: Discord'da /doğumgünü komutu.
+    # Kullandığı: public, core.ui.reply, database.store.Denied, services.ranking.today.
     @ac.command(
         name="doğumgünü",
         description="Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.",
@@ -479,6 +541,11 @@ class Community(commands.Cog):
             or "Bugün kayıtlı doğum günü yok.",
         )
 
+    # Kurucunun seçilebilir rol listesini düzenler veya rol panelini gönderir. Kabul etmeden önce
+    # rolün ek yetki taşımadığını sınar.
+    # Çağıran: Discord'da /roltanımla komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, reject_palette_role,
+    # Community.validate, core.ui.reply.
     @ac.command(
         name="roltanımla",
         description="Kurucu, seçilebilir rolleri düzenler veya rol panelini yayınlar.",
@@ -512,6 +579,11 @@ class Community(commands.Cog):
         interaction.client.store.put(guild.id, f"role:{role.id}", "1" if enabled else None)
         await reply(interaction, "Rol seçimi", "Liste güncellendi.")
 
+    # Rolün hiyerarşisini, izinlerini ve kanal özel izinlerini denetler. Üyelerin rol seçerek gizli
+    # kanala erişmesini önler.
+    # Çağıran: cogs.automation.validate, Community.allow_role, Community.toggle,
+    # cogs.hub.QuickSetup.apply.
+    # Kullandığı: core.permissions.safe_role, database.store.Denied.
     @staticmethod
     def validate(guild, role, roles):
         """Rolün üyeye güvenle verilebildiğini doğrula."""
@@ -526,6 +598,11 @@ class Community(commands.Cog):
         ):
             raise Denied("Üye rolünün altında, ek izin taşımayan bir rol seç.")
 
+    # Üyenin izinli rolü almasını veya bırakmasını sağlar. Rol ayarı sonradan değişmiş olabileceği
+    # için güvenlik denetimini her seferinde yineler.
+    # Çağıran: Discord'da /rol komutu, cogs.automation.Roles.pick.
+    # Kullandığı: public, reject_palette_role, database.store.Denied, Community.validate,
+    # core.ui.reply.
     @ac.command(
         name="rol",
         description="İzin verilen oyun veya topluluk rolünü alır ya da bırakır.",

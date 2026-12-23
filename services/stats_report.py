@@ -59,6 +59,10 @@ COUNTS = {
 ROOMS = "Özel odalar"
 
 
+# Süreyi saat ve dakika, diğer değerleri binlik ayraçla yazar. Panel ve kart metinleri birimi bu
+# işlevle seçer.
+# Çağıran: cogs.stats.where, cogs.stats.Stats.server_card, cogs.stats.Stats.member_card.
+# Kullandığı: services.canvas.grouped.
 def show(value, unit):
     """Değeri birimine göre yaz."""
     if unit != "time":
@@ -67,6 +71,9 @@ def show(value, unit):
     return f"{grouped(hours)} sa {minutes} dk" if hours else f"{minutes} dk"
 
 
+# Rapor döneminin sorgu sınırlarını, başlığını ve önceki sonraki tarihlerini taşır. Rapor işlevleri
+# tarih hesabını yeniden yapmaz.
+# Kullanan: window.
 @dataclass
 class Window:
     period: str
@@ -79,6 +86,10 @@ class Window:
     compare: tuple | None
 
 
+# Panelden gelen dönem ve tarihi doğrulayıp Window kurar. Süren ayı önceki ayın aynı gün sayısıyla
+# karşılaştırır.
+# Çağıran: cogs.stats.Stats.stats, panel.
+# Kullandığı: database.store.Denied, services.ranking.today, services.ranking.bounds, Window.
 def window(data):
     """İstekteki dönem ve tarihi doğrulayıp sorgu aralığına çevir."""
     period, raw = data.get("period", "month"), data.get("date")
@@ -114,16 +125,24 @@ def window(data):
     )
 
 
+# Açık veritabanının dosya yolunu sorar. Testteki bellek veritabanı ayrı bağlantıyla açılamadığı
+# için boş değer döner.
+# Çağıran: cogs.stats.Stats.stats, panel.
 def location(db):
     """Veritabanı dosyasının yolunu bul. Bellekteki veritabanında boş döner."""
     return db.execute("PRAGMA database_list").fetchone()[2]
 
 
+# Rapor sorgularını ayrı iş parçacığında ve salt okunur bağlantıda çalıştırır. Büyük geçmişte bile
+# bot olaylara yanıt verebilir.
+# Çağıran: cogs.stats.Stats.stats, panel.
 async def run(db, path, report, *args):
     """Uzun raporu ayrı bir salt okunur bağlantıda üret. Botun olay döngüsü beklemesin."""
     if not path:
         return report(db, *args)
 
+    # İş parçacığının kendi SQLite bağlantısını açıp raporu üretir. Bağlantı rapor bitince kapanır.
+    # Çağıran: run.
     def work():
         with closing(sqlite3.connect(Path(path).as_uri() + "?mode=ro", uri=True)) as reader:
             return report(reader, *args)
@@ -131,6 +150,9 @@ async def run(db, path, report, *args):
     return await asyncio.to_thread(work)
 
 
+# Yazı, ses, oturum, sayaç ve XP tablolarını üye başına birleştirir. Sıralama ve üye raporu aynı
+# tam ölçüm listesini kullanır.
+# Çağıran: server, member.
 def table(db, gid, start, end):
     """Üye başına bütün ölçütleri tek sözlükte topla."""
     people = defaultdict(lambda: dict.fromkeys(METRICS, 0))
@@ -182,12 +204,17 @@ def table(db, gid, start, end):
     return dict(people)
 
 
+# Seçilen ölçütün ilk sıralarını döndürür. Eşit değerlerde sabit sıra vererek sayfanın her
+# yenilemede değişmesini önler.
+# Çağıran: cogs.stats.Stats.server_card.
 def leaders(people, key, limit=10):
     """Ölçütün sıfırdan büyük değerlerini sırala. Eşitlikte küçük kimlik öndedir."""
     rows = [(uid, row[key]) for uid, row in people.items() if row[key]]
     return sorted(rows, key=lambda r: (-r[1], r[0]))[:limit]
 
 
+# Üye satırlarından sunucu toplamını hesaplar. Önceki dönem karşılaştırması aynı alanları kullanır.
+# Çağıran: server.
 def totals(people):
     """Dönemin sunucu toplamları."""
     keys = ("messages", "voice", "sessions", "words", "reactGiven", "commands")
@@ -196,6 +223,9 @@ def totals(people):
     return result
 
 
+# Yazı veya ses kanallarını toplam, kişi ve birinci üyeyle listeler. Silinen kanalın kayıtlı adını
+# kullanır.
+# Çağıran: server, member.
 def channels(db, gid, start, end, source, user=None):
     """Kanal toplamları ve her kanalın birincisi. Geçici odalar tek satırda birleşir."""
     name, column = ("stat_voice", "seconds") if source == "voice" else ("stat_text", "messages")
@@ -225,6 +255,8 @@ def channels(db, gid, start, end, source, user=None):
     return sorted(rows, key=lambda r: (-r["value"], r["id"]))[:100]
 
 
+# Etkinliği yedi gün ve 24 saatlik tabloya yerleştirir. Panel yoğun saatleri bu iki tablodan çizer.
+# Çağıran: server, member.
 def heat(db, gid, start, end, user=None):
     """Haftanın günü ve saatine göre mesaj ve ses. İlk satır pazartesidir."""
     result = {}
@@ -243,6 +275,10 @@ def heat(db, gid, start, end, user=None):
     return result
 
 
+# Dönemi uygun aralıklara bölüp mesaj ve ses değerlerini sıralar. Kayıt olmayan gün veya ay sıfırla
+# doldurulur.
+# Çağıran: server, member.
+# Kullandığı: services.ranking.today.
 def trend(db, gid, span, first, user=None):
     """Seçilen dönemin çizgisi. Gün saatlere, yıl aylara, diğerleri günlere bölünür."""
     bucket = {"day": "hour", "year": "substr(day,1,7)", "all": "substr(day,1,7)"}.get(
@@ -277,6 +313,9 @@ def trend(db, gid, span, first, user=None):
     return rows
 
 
+# Emoji, tepki, oyun veya komut sayaçlarının en yükseklerini getirir. Üye verilirse yalnızca onun
+# değerlerini toplar.
+# Çağıran: server, member.
 def items(db, gid, start, end, kinds, user=None, limit=15):
     """Emoji, tepki veya komut gibi adlandırılmış sayaçların birincileri."""
     marks = ",".join("?" * len(kinds))
@@ -291,6 +330,8 @@ def items(db, gid, start, end, kinds, user=None, limit=15):
     ]
 
 
+# Ayrıntılı kaydın başladığı günü bulur. Rapor daha eski dönemi eksik veriyle karşılaştırmaz.
+# Çağıran: server, member.
 def since(db, gid):
     """Ayrıntılı kaydın ilk günü."""
     return db.execute(
@@ -300,6 +341,9 @@ def since(db, gid):
     ).fetchone()[0]
 
 
+# Sunucu sayfasının bütün toplam, kanal, ısı haritası, grafik ve yakınlık verilerini üretir.
+# Çağıran: cogs.stats.Stats.stats, panel.
+# Kullandığı: since, table, totals, channels, heat ve 2 yer daha.
 def server(db, gid, span):
     """Sunucunun dönem raporu."""
     first = since(db, gid)
@@ -339,6 +383,10 @@ def server(db, gid, span):
     }
 
 
+# Tek üyenin değerlerini, sıralarını, yoğun saatini, serisini ve sık konuştuğu kişileri hazırlar.
+# Sıra için aynı dönemin bütün üyelerini hesaplar.
+# Çağıran: cogs.stats.Stats.stats, panel.
+# Kullandığı: since, table, heat, channels, trend ve 2 yer daha.
 def member(db, gid, span, uid):
     """Üyenin dönem raporu. Sıralamalar aynı dönemdeki bütün üyelere göredir."""
     first = since(db, gid)
@@ -397,6 +445,10 @@ def member(db, gid, span, uid):
     }
 
 
+# İstenen sunucu veya üye raporunu çalıştırıp kimlikleri tarayıcıya uygun hale getirir. Discord
+# adlarını ana iş parçacığında ekler.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: window, location, services.panel_fields.snowflake, run, member ve 1 yer daha.
 async def panel(bot, g, data):
     """Web paneli isteğini yanıtla. Üye adları güncel sunucu listesinden eklenir."""
     span = window(data)
@@ -404,12 +456,19 @@ async def panel(bot, g, data):
     path = location(db)
     names = {}
 
+    # Hesabın adını names sözlüğüne koyar ve kimliği metin olarak verir. Aynı üyenin adı yanıtta
+    # tek kez taşınır.
+    # Çağıran: panel.rooms, panel.
     def name(uid):
         """Yanıtta geçen hesabın görünen adını ekle ve kimliğini metin olarak döndür."""
         found = g.get_member(int(uid))
         names[str(uid)] = found.display_name if found else "Ayrılmış üye"
         return str(uid)
 
+    # Kanal satırlarına Discord'daki güncel adı yazar. Kanal silinmişse istatistikte saklanan adı
+    # korur.
+    # Çağıran: panel.
+    # Kullandığı: panel.name.
     def rooms(rows):
         for row in rows:
             channel = g.get_channel(int(row["id"]))

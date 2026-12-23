@@ -19,6 +19,8 @@ _token = ["", 0.0]
 LIMIT = 20
 
 
+# feeds tablosunu yoksa oluşturur. Aynı hesap bir sunucuda yalnızca bir kez takip edilir.
+# Çağıran: cogs.streams.Streams.
 def install(db):
     """Takip edilen kanalların tablosunu hazırla."""
     db.executescript("""
@@ -28,6 +30,10 @@ def install(db):
     """)
 
 
+# Üyenin girdiği bağlantıdan yalnızca kanal kimliğini veya kullanıcı adını çıkarır. Twitch anahtarı
+# eksikse sorunu ağ isteğinden önce bildirir.
+# Çağıran: follow.
+# Kullandığı: database.store.Denied, credentials.
 def parse_target(platform, value):
     """Kanal bağlantısını veya kimliğini doğrula."""
     value = value.strip()
@@ -48,6 +54,9 @@ def parse_target(platform, value):
     return found[1]
 
 
+# Twitch uygulama bilgilerini ortam değişkenlerinden okur. Ayar her seferinde okunduğu için modül
+# yüklenirken zorunlu değildir.
+# Çağıran: cogs.streams.Streams.poll, parse_target, bearer, helix.
 def credentials():
     return (
         os.getenv("TWITCH_CLIENT_ID", "").strip(),
@@ -55,10 +64,16 @@ def credentials():
     )
 
 
+# On saniye sınırı olan HTTP oturumu açar. Yanıt vermeyen dış servis bot döngüsünü bekletmesin diye
+# ortak kullanılır.
+# Çağıran: cogs.streams.Streams.poll, resolve.
 def session():
     return ClientSession(timeout=ClientTimeout(total=10))
 
 
+# YouTube RSS kaydını zaman, kimlik ve başlık listesine çevirir. Ağdan ayrı olduğu için örnek
+# metinle sınanabilir.
+# Çağıran: youtube.
 def parse_videos(raw):
     """RSS içeriğinden kanal adını ve en yeniden eskiye videoları çıkar."""
     root = ElementTree.fromstring(raw)
@@ -70,6 +85,10 @@ def parse_videos(raw):
     return root.findtext(ATOM + "title") or "YouTube", sorted(videos, reverse=True)
 
 
+# Kanalın RSS adresini okur ve parse_videos ile çözer. Yanıt boyutunu sınırlar, API anahtarı
+# gerektirmez.
+# Çağıran: cogs.streams.Streams.poll, resolve.
+# Kullandığı: parse_videos.
 async def youtube(http, target):
     """Kanalın son videolarını getir. Kanal yoksa None döndür."""
     async with http.get(
@@ -82,6 +101,10 @@ async def youtube(http, target):
     return parse_videos(raw)
 
 
+# Geçerli Twitch erişim anahtarını döndürür, gerekiyorsa yenisini ister. Bitişten beş dakika önce
+# yenileyerek istek ortasında süresinin dolmasını önler.
+# Çağıran: helix.
+# Kullandığı: credentials.
 async def bearer(http):
     """Twitch uygulama anahtarını süresi dolana kadar bellekte tut."""
     if _token[1] > time.time():
@@ -97,6 +120,10 @@ async def bearer(http):
     return _token[0]
 
 
+# Twitch Helix adresine anahtar ekleyerek istek yapar ve data alanını verir. Yetki hatasında
+# anahtarı yenileyip yalnızca bir kez daha dener.
+# Çağıran: twitch, resolve.
+# Kullandığı: credentials, bearer.
 async def helix(http, path, params):
     """Helix isteği gönder. İptal edilmiş anahtarı bir kez yenile."""
     for attempt in range(2):
@@ -111,12 +138,19 @@ async def helix(http, path, params):
             return (await response.json())["data"]
 
 
+# Birden çok yayıncının canlı durumunu tek istekte sorar. Sonuçta olmayan ad yayında değildir.
+# Çağıran: cogs.streams.Streams.poll, resolve.
+# Kullandığı: helix.
 async def twitch(http, logins):
     """Canlı kanalları kullanıcı adına göre döndür."""
     streams = await helix(http, "streams", [("user_login", name) for name in logins])
     return {s["user_login"].lower(): s for s in streams}
 
 
+# Takip edilecek hesabın gerçekten bulunduğunu doğrular ve şu anki son yayını işaretler. Takip
+# başlar başlamaz eski video duyurusu gitmez.
+# Çağıran: follow.
+# Kullandığı: session, youtube, database.store.Denied, helix, twitch.
 async def resolve(platform, target):
     """Yeni takipte kanal adını ve mevcut son yayını al. Eski yayınlar duyurulmaz."""
     async with session() as http:
@@ -133,6 +167,10 @@ async def resolve(platform, target):
         return users[0]["display_name"], live["id"] if live else ""
 
 
+# Komut ve web panelinin ortak takip kaydıdır. Kanal ve rol izinlerini, hesap sınırını denetler;
+# varsa kaydın kanalını ve rolünü günceller.
+# Çağıran: cogs.streams.Streams.follow, services.systems_panel.update.
+# Kullandığı: parse_target, database.store.Denied, resolve.
 async def follow(db, guild, platform, account, channel, role=None):
     """Hesabı ve kanal izinlerini doğrulayıp takibi kaydet. Hesap adını döndür."""
     target = parse_target(platform, account)

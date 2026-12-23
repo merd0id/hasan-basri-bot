@@ -21,6 +21,8 @@ OUT = ROOT / "services/site/gallery"
 MASCOT = ROOT / "docs/assets/hasan-basri.png"
 
 
+# Kart görselini WebP olarak yazar, hareketli kartın bütün karelerini korur.
+# Çağıran: main.
 def save(name, source, width=None):
     """Kartı WebP olarak yaz. Hareketli kartların bütün kareleri korunur."""
     with Image.open(BytesIO(source) if isinstance(source, bytes) else source) as image:
@@ -35,6 +37,8 @@ def save(name, source, width=None):
         image.save(OUT / f"{name}.webp", quality=84, method=6)
 
 
+# Maskotun mor zeminini saydamlaştırır ve kenarlardaki mor izi temizler.
+# Çağıran: main.
 def cutout(source, width=1000):
     """Maskotun düz mor zeminini saydamlaştır, kenarlara karışan moru geri çıkar."""
     ground = np.array([74, 42, 92], float)
@@ -46,11 +50,17 @@ def cutout(source, width=1000):
     return Image.fromarray(data, "RGBA").resize((width, width), Image.Resampling.LANCZOS)
 
 
+# Çizim işlevinden gelen bayt veya bellek dosyasını tek türe çevirir.
+# Çağıran: main.
 def raw(buffer):
     """Kart üreticileri bayt veya bellek dosyası döndürebilir."""
     return buffer if isinstance(buffer, bytes) else buffer.getvalue()
 
 
+# Sitedeki maskot, para ve örnek kart görsellerini botun gerçek çizimleriyle üretir.
+# Çağıran: modül düzeyi.
+# Kullandığı: cutout, tools.render_coin.make_face, services.cards.profile_card, save, raw ve 7 yer
+# daha.
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     photo = MASCOT.read_bytes()

@@ -31,6 +31,9 @@ FREE = ("gece", "orman", "okyanus", "günbatımı")
 PAID = ("kutup", "lav", "galaksi")
 
 
+# Üyenin kullanabileceği temaları ve unvanları envanterden ayırır. Menü çizilirken ve seçim
+# uygulanırken ayrı ayrı çağrılarak sahiplik doğrulanır.
+# Çağıran: Wardrobe, Wardrobe.apply.
 def wardrobe_items(db, gid, uid):
     items = [
         item
@@ -44,6 +47,10 @@ def wardrobe_items(db, gid, uid):
     }
 
 
+# Günün indirimli ürünlerini ve sunucunun özel ürünlerini tek karta dizer. Market komutu ve panel
+# önizlemesi aynı kartı paylaşır.
+# Çağıran: Arcade.shop, services.previews.market.
+# Kullandığı: database.community.prices, services.ranking.today, services.shop.describe.
 def market_card(db, gid, uid, special):
     """/market kartı, hazır ürünler ve üyenin sahip oldukları."""
     catalog, sale = prices(today())
@@ -71,9 +78,15 @@ def market_card(db, gid, uid, special):
     return card, catalog, owned
 
 
+# Envanter komutundaki tema ve unvan menülerini taşır. Üye satın aldığı ürünü buradan
+# etkinleştirir.
+# Kullanan: Arcade.inventory.
+# Temel sınıf: View.
 class Wardrobe(View):
     """Yalnızca menüyü açan üyenin hâlâ sahip olduğu öğeleri uygula."""
 
+    # Üyenin sahip olduğu öğelerden iki seçim menüsü kurar ve hesabı menüye bağlar.
+    # Kullandığı: wardrobe_items, Wardrobe.apply.
     def __init__(self, i):
         super().__init__(timeout=180)
         self.actor = i.user.id
@@ -89,6 +102,11 @@ class Wardrobe(View):
             menu.callback = self.apply
             self.add_item(menu)
 
+    # Seçilen tema veya unvanı kaydeder. Menü açıldıktan sonra değişmiş olabilecek sahipliği ve
+    # komut iznini yeniden sınar.
+    # Çağıran: Wardrobe.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied, cogs.hub.module,
+    # wardrobe_items, core.ui.reply.
     async def apply(self, i):
         if i.user.id != self.actor or not all(policy_allows(i, n) for n in ("kart", "envanter")):
             raise Denied("Kendi /envanter menünü aç ve komut izinlerini kontrol et.")
@@ -105,6 +123,11 @@ class Wardrobe(View):
         )
 
 
+# Hazır ve özel ürünlerin ortak satın alma yoludur. Onaydan sonra fiyatı yeniden okur, böylece gün
+# değişince üye eski fiyattan ödeme yapmaz.
+# Çağıran: Counter.pick, Arcade.buy.
+# Kullandığı: cogs.hub.module, database.store.Denied, database.logbook.fold,
+# database.community.prices, services.ranking.today ve 6 yer daha.
 async def checkout(i, name, target):
     """Onay al, fiyatı yeniden doğrula ve ürünü teslim et."""
     db = module(i, "games").db
@@ -135,7 +158,11 @@ async def checkout(i, name, target):
     await reply(i, "Ürün teslim edildi", f"{target.mention} • {own} • {text}")
 
 
+# Market kartındaki ürün seçme menüsüdür. Üyenin ürün adını komutla yazmasına gerek bırakmaz.
+# Kullanan: Arcade.shop.
+# Temel sınıf: View.
 class Counter(View):
+    # Satın alınabilir ürün adlarından menüyü kurar ve seçimi pick işlevine bağlar.
     def __init__(self, names):
         """Market kartındaki satın alma menüsü."""
         super().__init__(timeout=INFO)
@@ -144,6 +171,10 @@ class Counter(View):
             options=[discord.SelectOption(label=n) for n in names],
         )
 
+        # Satın alma komutunun kanal ve rol iznini denetleyip checkout işlemini başlatır. Menü,
+        # komut sınırını aşmak için kullanılamaz.
+        # Çağıran: Counter.
+        # Kullandığı: core.permissions.policy_allows, database.store.Denied, checkout.
         async def pick(i):
             if not policy_allows(i, "satınal"):
                 raise Denied("Bu kanalda satın alma kapalı.")
@@ -153,7 +184,16 @@ class Counter(View):
         self.add_item(menu)
 
 
+# Cüzdan, günlük ödül, market, envanter ve görev komutlarını toplar. Para işlemleri database
+# katmanında kalır.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Arcade(commands.Cog):
+    # Bakiye, banka ve günlük ödül zamanını kartta gösterir. Görsel çizilemez veya gönderilemezse
+    # aynı bilgiler metin olarak iletilir.
+    # Çağıran: Discord'da /bakiye komutu.
+    # Kullandığı: cogs.hub.module, database.modules.balance, database.modules.daily_deadline,
+    # core.ui.remaining, database.community.funds ve 3 yer daha.
     @ac.command(
         name="bakiye",
         description="Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur.",
@@ -199,6 +239,11 @@ class Arcade(commands.Cog):
         card.description = summary
         await personal(i, embed=card, view=view, attachments=[], mode="original", seconds=INFO)
 
+    # Günlük ödülü balance ile alır ve seriyi gösterir. Erken istekte hata yerine kalan süreyi
+    # gösteren geri sayım açar.
+    # Çağıran: Discord'da /günlük komutu.
+    # Kullandığı: database.modules.balance, cogs.hub.module, database.modules.DailyCooldown,
+    # core.ui.countdown, database.rewards.series ve 1 yer daha.
     @ac.command(name="günlük", description="Her 24 saatte bir 50 Basri Coin al.")
     async def daily(self, i):
         """Her 24 saatte bir 50 Basri Coin al."""
@@ -225,6 +270,10 @@ class Arcade(commands.Cog):
             "günlük",
         )
 
+    # Başka üyeye coin gönderir. Bot hesaplarını reddeder, bakiye denetimini transfer işlevine
+    # bırakır.
+    # Çağıran: Discord'da /transfer komutu.
+    # Kullandığı: database.store.Denied, database.modules.transfer, cogs.hub.module, core.ui.reply.
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")
     @ac.describe(üye="İşlem yapılacak sunucu üyesi", miktar="Gönderilecek Basri Coin miktarı")
     async def send(self, i, üye: discord.Member, miktar: ac.Range[int, 1, 100000]):
@@ -234,6 +283,10 @@ class Arcade(commands.Cog):
         transfer(module(i, "games").db, i.guild_id, i.user.id, üye.id, miktar)
         await reply(i, "Transfer", f"{üye.mention} • {miktar} Basri Coin")
 
+    # Toplam varlık veya dönem kazancına göre ilk on üyeyi listeler. Kazanç hesabından transfer,
+    # iade ve banka hareketlerini çıkarır.
+    # Çağıran: Discord'da /zenginler komutu.
+    # Kullandığı: cogs.hub.module, core.ui.reply.
     @ac.command(
         name="zenginler",
         description="En zengin on üyeyi veya haftanın ve ayın en çok kazananlarını gösterir.",
@@ -265,6 +318,10 @@ class Arcade(commands.Cog):
             or "Henüz kayıt yok.",
         )
 
+    # Saatte bir 15 coin verir. Bekleme ve ödeme aynı işlemde olduğu için art arda komut fazladan
+    # ödül üretmez.
+    # Çağıran: Discord'da /çalış komutu.
+    # Kullandığı: cogs.hub.module, database.release.credit, core.ui.countdown, core.ui.reply.
     @ac.command(name="çalış", description="Saatte bir 15 Basri Coin kazan.")
     async def work(self, i):
         """Saatte bir 15 Basri Coin kazan."""
@@ -287,6 +344,10 @@ class Arcade(commands.Cog):
             )
         await reply(i, "Çalışma tamamlandı", "+15 Basri Coin")
 
+    # Market kartını ve henüz alınmamış ürünlerin menüsünü gösterir.
+    # Çağıran: Discord'da /market komutu.
+    # Kullandığı: cogs.hub.module, services.shop.listing, market_card, core.screens.personal,
+    # Counter.
     @ac.command(
         name="market",
         description="Kart temalarını, unvanları, sunucuya özel ürünleri ve günün indirimini gösterir.",
@@ -301,12 +362,20 @@ class Arcade(commands.Cog):
         ]
         await personal(i, embed=card, view=Counter(names[:25]) if names else None, seconds=INFO)
 
+    # Yazılan ürünü üyeye veya seçilen alıcıya satın almak için checkout işlevini çağırır.
+    # Çağıran: Discord'da /satınal komutu.
+    # Kullandığı: checkout.
     @ac.command(name="satınal", description="Marketten kendine ürün al veya bir üyeye hediye et.")
     @ac.describe(tema="Marketteki ürünün adı", alıcı="Hediye edilecek üye, boşsa kendine alırsın")
     async def buy(self, i, tema: ac.Range[str, 1, 40], alıcı: discord.Member | None = None):
         """Marketten kendine ürün al veya bir üyeye hediye et."""
         await checkout(i, tema, alıcı or i.user)
 
+    # Satın alma komutunda yazılan harflere uyan ürün adlarını önerir. Tükenen özel ürünler
+    # önerilmez.
+    # Çağıran: komut yazılırken otomatik tamamlama.
+    # Kullandığı: database.community.prices, services.ranking.today, services.shop.listing,
+    # database.logbook.fold.
     @buy.autocomplete("tema")
     async def products(self, i, current):
         """Hazır temaları ve sunucunun kendi ürünlerini öner."""
@@ -318,6 +387,10 @@ class Arcade(commands.Cog):
         ]
         return [ac.Choice(name=n, value=n) for n in names if fold(current.strip()) in fold(n)][:25]
 
+    # Sahip olunan öğeleri, etkin görünümü ve son hareketleri gösterir. Yanına Wardrobe menüsünü
+    # ekler.
+    # Çağıran: Discord'da /envanter komutu.
+    # Kullandığı: cogs.hub.module, core.presentation.command_card, core.screens.personal, Wardrobe.
     @ac.command(
         name="envanter", description="Temalarını ve unvanlarını, son on bakiye işlemini görüntüler."
     )
@@ -352,6 +425,11 @@ class Arcade(commands.Cog):
             seconds=INFO,
         )
 
+    # Günlük görevleri ve haftalık sandığı sonuçlandırıp ilerlemeyi gösterir. Biten görevlerin
+    # ödülü komut açıldığında otomatik verilir.
+    # Çağıran: Discord'da /görev komutu.
+    # Kullandığı: cogs.hub.module, services.quests.settle, cogs.hub.enabled,
+    # database.rewards.weekly, database.rewards.badges ve 2 yer daha.
     @ac.command(
         name="görev", description="Günün üç görevini, haftalık sandığı ve rozetlerini gösterir."
     )

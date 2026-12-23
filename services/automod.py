@@ -15,6 +15,10 @@ PREFIX = "Hasan Basri · "
 INVITES = ["*discord.gg/*", "*discord.com/invite/*", "*discordapp.com/invite/*"]
 
 
+# Panelden gelen ayarı Discord AutoMod tetikleyicisine çevirir. Etiket sınırı ve kelime listesi
+# burada doğrulanır, böylece Discord'a geçersiz kural gitmez.
+# Çağıran: create, panel.
+# Kullandığı: database.store.Denied.
 def trigger(key, data):
     kind = RULES[key][1]
     if key == "mentions":
@@ -37,6 +41,10 @@ def trigger(key, data):
     return discord.AutoModTrigger(type=kind, keyword_filter=words)
 
 
+# Kural listesinde bu botun oluşturduğu eşleşen kuralı arar. Oluşturan, ad ve tür birlikte
+# bakıldığı için başka uygulamanın kuralı değiştirilmez.
+# Çağıran: cogs.automod.AutoModerator.refresh, cogs.automod.AutoModerator.on_automod_action, setup,
+# panel.
 def find(g, rules, key):
     title, kind = RULES[key]
     return next(
@@ -49,11 +57,18 @@ def find(g, rules, key):
     )
 
 
+# Aynı türden kural sayısının Discord kotasına ulaşıp ulaşmadığını söyler. Yeni kural denemeden
+# önce anlaşılır bir hata vermek için kullanılır.
+# Çağıran: setup, panel.
 def blocked(rules, key):
     kind = RULES[key][1]
     return sum(r.trigger.type == kind for r in rules) >= (6 if kind == Kind.keyword else 1)
 
 
+# Panelde seçilen rol ve kanalları doğrulayıp AutoMod istisnalarına çevirir. Alan hiç
+# gönderilmediyse boş döner ve var olan istisnalar korunur.
+# Çağıran: create, panel.
+# Kullandığı: database.store.Denied.
 def exemptions(g, data):
     if "roles" not in data and "channels" not in data:
         return {}
@@ -81,6 +96,10 @@ def exemptions(g, data):
     return options
 
 
+# Seçilen türde mesaj engelleyen yeni AutoMod kuralı oluşturur. İlk kurulum ve panel aynı ad ile
+# ayarları kullansın diye ortaktır.
+# Çağıran: setup, panel.
+# Kullandığı: trigger, exemptions.
 async def create(g, key, data):
     return await g.create_automod_rule(
         name=PREFIX + RULES[key][0],
@@ -93,6 +112,10 @@ async def create(g, key, data):
     )
 
 
+# Sunucuda davet filtresi yoksa bir kez, kapalı durumda oluşturur. Yaptığını ayara yazar; kurucu
+# kuralı silerse bot onu geri getirmez.
+# Çağıran: core.bot.Bot.on_ready.
+# Kullandığı: find, blocked, create.
 async def setup(g, store):
     marker = "automod:initial"
     if store.get(g.id, marker) or not g.me.guild_permissions.manage_guild:
@@ -103,6 +126,10 @@ async def setup(g, store):
     store.put(g.id, marker, "1")
 
 
+# Kuralları listeler ve autoSave isteğinde seçilen kuralı oluşturur ya da günceller. Kimlik
+# uyuşmazlığını reddederek sayfadaki eski bilgiyle değişiklik yapılmasını önler.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: database.store.Denied, find, blocked, create, exemptions ve 1 yer daha.
 async def panel(g, data, owner):
     if not g.me.guild_permissions.manage_guild:
         raise Denied("Bota Sunucuyu Yönet izni ver ve yenile.")
@@ -151,6 +178,9 @@ async def panel(g, data, owner):
     return cards
 
 
+# Geçerli davet kodları için izin verilen bağlantı kalıplarını hesaplar. 100 kayıt sınırına uyar ve
+# bota ait olanları ayrı döndürür ki sonradan yalnızca onlar silinsin.
+# Çağıran: sync_invites.
 def invite_patterns(codes, existing, managed):
     """Elle girilen istisnaları koru ve her kod için üç bağlantıyı birlikte ekle."""
     items = [s for s in existing if s not in managed]
@@ -167,6 +197,10 @@ def invite_patterns(codes, existing, managed):
     return items, own
 
 
+# Sunucunun kendi davetlerini davet filtresinin izin listesine işler. Böylece filtre açıkken üyeler
+# kendi sunucularının bağlantısını paylaşabilir.
+# Çağıran: cogs.automod.AutoModerator.refresh.
+# Kullandığı: invite_patterns.
 async def sync_invites(g, store, rule):
     import json
 
@@ -199,6 +233,10 @@ async def sync_invites(g, store, rule):
     return len(own)
 
 
+# Son yedi günün AutoMod olaylarını, toplamlarını ve ayarlarını panele hazırlar. Saklama süresi
+# geçmiş ya da görülmesi uygun olmayan mesaj metnini çıkarır.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: core.log_cache.permitted, core.audit.usable.
 def summary(bot, g):
     from core.audit import usable
     from core.log_cache import permitted

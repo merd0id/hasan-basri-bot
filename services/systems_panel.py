@@ -8,6 +8,9 @@ from services import banter, feeds, shop, warnings
 from services import tournament as cups
 
 
+# Botun kart gönderebildiği metin kanallarını seçim listesine çevirir. İzni yetersiz kanal hiç
+# gösterilmez.
+# Çağıran: overview, channel_of, update.
 def rooms(g):
     """Botun mesaj ve bağlantı gönderebildiği metin kanalları."""
     result = []
@@ -18,6 +21,10 @@ def rooms(g):
     return result
 
 
+# Markette satılması güvenli rolleri verir. Yetki taşıyan veya botun yönetemediği rol listeye
+# girmez.
+# Çağıran: overview.
+# Kullandığı: cogs.automation.validate, database.store.Denied.
 def sellable(bot, g):
     """Markette satılabilecek kozmetik roller."""
     from cogs.automation import validate
@@ -32,6 +39,11 @@ def sellable(bot, g):
     return result
 
 
+# Sistemler sayfasındaki bütün modüllerin güncel ayarını toplar. Turnuva yoksa sayfanın kalanı yine
+# açılır.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: services.tournament.active, database.store.Denied, services.tournament.entries,
+# services.tournament.waiting, services.warnings.label ve 8 yer daha.
 def overview(bot, g):
     """Sayfadaki güncel ayarları derle. Kimlikler tarayıcı için metne çevrilir."""
     store = bot.store
@@ -81,6 +93,10 @@ def overview(bot, g):
     }
 
 
+# Market ürününün açıklamasındaki Discord tarih etiketini normal tarihe çevirir. Web sayfası
+# Discord biçimini göstermediği için gerekir.
+# Çağıran: overview.
+# Kullandığı: services.shop.describe.
 def plain(p):
     """Ürün özetini Discord zaman etiketi olmadan yaz."""
     from datetime import datetime
@@ -95,6 +111,10 @@ def plain(p):
     return text
 
 
+# Sistem formundaki tam sayıyı sınırlarıyla doğrular. update içindeki bütün işlemler aynı hata
+# metnini kullanır.
+# Çağıran: update.
+# Kullandığı: database.store.Denied.
 def number(data, key, low, high):
     value = data.get(key)
     if type(value) is not int or not low <= value <= high:
@@ -102,12 +122,20 @@ def number(data, key, low, high):
     return value
 
 
+# Açma kapama değerinin gerçekten doğru veya yanlış olduğunu denetler. Metin olarak gelen değer
+# yanlışlıkla açık sayılmaz.
+# Çağıran: update.
+# Kullandığı: database.store.Denied.
 def flag(data, key):
     if type(data.get(key)) is not bool:
         raise Denied("Durum seç.")
     return data[key]
 
 
+# Seçim kutusundan gelen Discord kimliğini güvenle sayıya çevirir. Beklenmeyen metni arama yapmadan
+# reddeder.
+# Çağıran: channel_of, update.
+# Kullandığı: database.store.Denied.
 def snowflake(data, key):
     value = data.get(key)
     if (
@@ -120,6 +148,10 @@ def snowflake(data, key):
     return int(value)
 
 
+# Seçilen kanalın sunucuda bulunduğunu ve gönderime uygun olduğunu doğrular. Liste açıldıktan sonra
+# izin değişmiş olabilir.
+# Çağıran: update.
+# Kullandığı: snowflake, rooms, database.store.Denied.
 def channel_of(g, data):
     channel = g.get_channel(snowflake(data, "channel"))
     if not channel or str(channel.id) not in dict(rooms(g)):
@@ -127,6 +159,11 @@ def channel_of(g, data):
     return channel
 
 
+# Sistemler sayfasındaki tek işlemi doğrular ve ilgili servise uygular. Dönen metin panel
+# geçmişinde özet olur.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: flag, database.store.Denied, number, services.warnings.configure,
+# services.warnings.label ve 17 yer daha.
 async def update(bot, g, data):
     """Tek bir ayarı doğrula ve uygula. İşlem geçmişine yazılacak özeti döndür."""
     from cogs.hub import enabled

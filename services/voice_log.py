@@ -12,12 +12,18 @@ from core.theme import ACCENT
 PREFIX = "voice_session:"
 
 
+# Discord ses oturum numarasının özetini üretir. Yeniden başlatmada aynı oturumun sürdüğü, ham
+# değer saklanmadan anlaşılır.
+# Çağıran: restore, activity, transition.
 def session_key(state):
     """Yeniden bağlantıyı karşılaştırabilmek için Discord oturum değerinin özetini tut."""
     value = getattr(state, "session_id", None)
     return hashlib.sha256(value.encode()).hexdigest() if value else None
 
 
+# Yeni ses oturumunun başlangıç sözlüğünü kurar. partial, gerçek giriş anının görülmediğini
+# belirtir.
+# Çağıran: restore, activity, transition.
 def start(channel, stamp, identity, partial=False):
     """İlk giriş ve mevcut odanın başlangıcı ayrı tutulur."""
     return {
@@ -31,6 +37,10 @@ def start(channel, stamp, identity, partial=False):
     }
 
 
+# Bot açılırken kayıtlı oturumları şu an seste olanlarla karşılaştırır. Süreni sürdürür, biteni
+# siler, görülmeyen aralığı toplamdan ayırır.
+# Çağıran: cogs.guard.Guard.on_ready.
+# Kullandığı: session_key, record, start.
 def restore(store, guild):
     """Bot açıldığında devam eden oturumu koru, çevrimdışıyken bitenleri temizle."""
     active = {}
@@ -71,6 +81,10 @@ def restore(store, guild):
         store.put(guild.id, PREFIX + str(uid), json.dumps(start(channel, now, identity, True)))
 
 
+# Mikrofon, kulaklık, yayın ve kamera değişikliklerini oturuma ekler. Çıkış kartı son beş hareketi
+# buradan gösterir.
+# Çağıran: cogs.guard.Guard.on_voice_state_update.
+# Kullandığı: start, session_key.
 def activity(store, uid, gid, before, after):
     changes = []
     for attr, label in [
@@ -93,6 +107,10 @@ def activity(store, uid, gid, before, after):
         store.put(gid, key, json.dumps(state))
 
 
+# Odada geçen süreyi kanalın ve üyenin günlük toplamına yazar. Üye için gece yarısından önceki
+# bölümü bugünün toplamına katmaz.
+# Çağıran: restore, transition.
+# Kullandığı: database.logbook.day_start.
 def record(store, gid, uid, cid, since, now):
     elapsed = max(0, now - since)
     from datetime import datetime
@@ -118,6 +136,10 @@ def record(store, gid, uid, cid, since, now):
     return day
 
 
+# Oda değişince eski odanın süresini kapatır ve oturumu yeni odayla sürdürür. Üye tamamen çıkınca
+# özet kart verisini döndürür.
+# Çağıran: cogs.guard.Guard.on_voice_state_update.
+# Kullandığı: start, session_key, record, summary, clock.
 def transition(store, uid, gid, before, after):
     """Oda değişiminde süreyi biriktir. Yalnızca sesten tamamen çıkıldığında özet döndür."""
     old, new = before.channel, after.channel
@@ -155,6 +177,8 @@ def transition(store, uid, gid, before, after):
     return None
 
 
+# Saniyeyi saat, dakika ve saniye olarak yazar. Çıkış kartı ve günlük toplam aynı biçimi kullanır.
+# Çağıran: transition, summary.
 def clock(seconds):
     """Uzun oturumları da 24 saatte sıfırlamadan göster."""
     hours, rest = divmod(seconds, 3600)
@@ -162,6 +186,10 @@ def clock(seconds):
     return f"{hours:02}:{minutes:02}:{seconds:02}"
 
 
+# Oda sürelerini uzunluğa göre sıralayıp çıkış kartının metnini ve alanlarını kurar. Eksik izlenen
+# süreyi açıkça belirtir.
+# Çağıran: transition.
+# Kullandığı: core.audit.profile, clock.
 def summary(uid, state, end):
     """Silinmiş geçici kanallar için oda adını koru. Discord kart boyutunu aşma."""
     rooms = state["rooms"]

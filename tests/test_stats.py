@@ -18,6 +18,9 @@ from services.ranking import LOCAL, Ranking
 from services.stats import Recorder, emojis, measure
 
 
+# Boş veritabanında istatistik kaydedici hazırlar ve sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, services.ranking.Ranking, services.stats.Recorder.
 @pytest.fixture
 def data():
     store = Store(":memory:")
@@ -26,19 +29,32 @@ def data():
     store.db.close()
 
 
+# Türkiye saatindeki tarihi zaman damgasına çevirir.
+# Çağıran: test_messages, test_voice_splits_hours_and_years, test_voice_gaps_and_sessions,
+# test_temporary_rooms_merge.
 def at(*parts):
     return int(datetime(*parts, tzinfo=LOCAL).timestamp())
 
 
+# Üyenin ses odasındaki konumunu ve durumunu kısa biçimde üretir.
+# Çağıran: test_voice_splits_hours_and_years, test_voice_gaps_and_sessions,
+# test_temporary_rooms_merge, test_switch_off.
 def seat(cid, name="Oyun", afk=False, alone=False, muted=False):
     return (cid, name, afk, alone, muted, False, False, False)
 
 
+# Sabit bugüne göre rapor dönemini hesaplar.
+# Çağıran: test_messages, test_voice_splits_hours_and_years, test_voice_gaps_and_sessions,
+# test_temporary_rooms_merge ve 1 yer daha.
+# Kullandığı: services.stats_report.window.
 def span(period="year", day="2026-12-31"):
     with patch("services.stats_report.today", return_value=date(2027, 1, 20)):
         return report.window({"period": period, "date": day})
 
 
+# Sayılacak sahte Discord mesajını istenen değişikliklerle üretir.
+# Çağıran: test_messages, test_switch_off, test_file_reader_and_panel.run,
+# test_command_hides_private_channels.run.
 def message(uid=5, text="Selam ekip 🎉", cid=11, **changes):
     values = {
         "guild": Obj(id=1),
@@ -57,6 +73,8 @@ def message(uid=5, text="Selam ekip 🎉", cid=11, **changes):
     return Obj(**values | changes)
 
 
+# Kelime, harf ve emoji sayımının etiket ile bağlantıları ayırdığını sınar.
+# Kullandığı: services.stats.measure, services.stats.emojis.
 def test_text_measures():
     assert measure("Selam <@123> <:kedi:123456789012345678> https://a.com/x dünya!") == (2, 11)
     assert emojis("🎉🎉 <a:kedi:123456789012345678> 👨‍👩‍👧 🇹🇷 1 #") == {
@@ -67,6 +85,8 @@ def test_text_measures():
     }
 
 
+# Mesaj özelliklerinin sayıldığını ve mesaj metninin saklanmadığını sınar.
+# Kullandığı: at, message, services.stats_report.member, span.
 def test_messages(data):
     now = at(2026, 12, 31, 2, 5)
     other = Obj(id=6, bot=False)
@@ -96,6 +116,8 @@ def test_messages(data):
     assert "Selam" not in "\n".join(data.db.iterdump())
 
 
+# Ses süresinin saat ve yıl sınırında bölündüğünü, AFK'nin ayrı sayıldığını sınar.
+# Kullandığı: at, seat, services.stats_report.member, span, services.stats_report.server.
 def test_voice_splits_hours_and_years(data):
     start = at(2026, 12, 31, 23, 59, 40)
     data.voice(1, {5: seat(20), 6: seat(20, muted=True), 7: seat(30, "AFK", afk=True)}, start)
@@ -115,6 +137,8 @@ def test_voice_splits_hours_and_years(data):
     assert people[7]["afk"] == 20 and people[7]["voice"] == 0 and people[7]["sessions"] == 0
 
 
+# Kısa kesintinin aynı oturumda kaldığını ve kesinti süresinin sayılmadığını doğrular.
+# Kullandığı: at, seat, services.stats_report.member, span.
 def test_voice_gaps_and_sessions(data):
     start = at(2026, 5, 4, 12)
     data.voice(1, {5: seat(20)}, start)
@@ -128,6 +152,8 @@ def test_voice_gaps_and_sessions(data):
     assert (values["voice"], values["sessions"], values["longest"]) == (100, 2, 90)
 
 
+# Kişisel odaların istatistikte tek satırda toplandığını sınar.
+# Kullandığı: at, seat, services.stats_report.member, span.
 def test_temporary_rooms_merge(data):
     start = at(2026, 5, 4, 12)
     for n, cid in enumerate((41, 42)):
@@ -143,6 +169,8 @@ def test_temporary_rooms_merge(data):
     assert [(r["id"], r["name"], r["value"]) for r in rooms] == [("0", report.ROOMS, 90)]
 
 
+# İstatistik kapalıyken hiçbir hareketin kaydedilmediğini doğrular.
+# Kullandığı: message, seat, services.stats.Recorder.reaction, database.modules.balance.
 def test_switch_off(data):
     data.store.put(1, "stats", "0")
     data.message(message())
@@ -156,6 +184,9 @@ def test_switch_off(data):
         assert not data.db.execute(f"SELECT * FROM stat_{name}").fetchall()
 
 
+# Tepki, komut, oyun, coin ve üye sayaçlarının doğru toplandığını sınar.
+# Kullandığı: services.stats.Recorder.reaction, database.modules.balance,
+# database.release.finish_game, database.release.prune, services.stats_report.server ve 1 yer daha.
 def test_reactions_and_counters(data):
     for _ in range(3):
         data.reaction(1, 5, 9, "⭐", 6)
@@ -180,6 +211,9 @@ def test_reactions_and_counters(data):
     assert result["games"] == [["zar", 2]] and result["growth"]["peakOnline"] == 12
 
 
+# Rapor dönemlerinin eşit uzunlukta karşılaştırıldığını ve hatalı tarihin reddedildiğini sınar.
+# Kullandığı: span, database.store.Denied, services.stats_report.window,
+# services.stats_report.server.
 def test_windows(data):
     assert span("month", "2026-12-05").compare == ("2026-11-01", "2026-12-01")
     # Süren dönem, önceki dönemin yalnızca aynı uzunluktaki bölümüyle karşılaştırılır.
@@ -198,7 +232,12 @@ def test_windows(data):
         report.server(data.db, 1, report.window({"period": period}))
 
 
+# Panelin dosyadaki istatistikleri okuyup sunucu ve üye raporu verdiğini sınar.
 def test_file_reader_and_panel(tmp_path):
+    # Kayıtlı mesajla sunucu ve üye raporlarını ister.
+    # Çağıran: test_file_reader_and_panel.
+    # Kullandığı: database.store.Store, services.stats.Recorder, message,
+    # services.stats_report.panel, database.store.Denied.
     async def run():
         store = Store(tmp_path / "x y?.sqlite3")
         recorder = Recorder(store)
@@ -224,13 +263,19 @@ def test_file_reader_and_panel(tmp_path):
     asyncio.run(run())
 
 
+# İstatistik komutunun gizli kanalın adını veya kimliğini göstermediğini sınar.
 def test_command_hides_private_channels(data):
+    # Komutu sunucu, üye ve bot hedefiyle çalıştırır.
+    # Çağıran: test_command_hides_private_channels.
+    # Kullandığı: message, cogs.stats.Stats, database.store.Denied.
     async def run():
         store = data.store
         data.message(message(cid=11))
         data.message(message(cid=12, channel=Obj(id=12, name="gizli")))
         cog = Stats(Obj(store=store, allowed={1}, is_ready=lambda: True))
 
+        # Yalnızca tek kanalı herkese görünür yapan sahte kanal üretir.
+        # Çağıran: test_command_hides_private_channels.run.
         def channel(cid):
             return Obj(permissions_for=lambda who: Obj(view_channel=cid == 11))
 
@@ -252,7 +297,10 @@ def test_command_hides_private_channels(data):
     asyncio.run(run())
 
 
+# Ses kaydının yalnızlık, susturma ve AFK durumunu alıp botları saymadığını sınar.
 def test_snapshot(data):
+    # Ses durumu istenen özellikleri taşıyan sahte üye üretir.
+    # Çağıran: test_snapshot.
     def person(uid, bot=False, **state):
         flags = dict.fromkeys(
             ("self_mute", "mute", "self_deaf", "deaf", "self_stream", "self_video"), False

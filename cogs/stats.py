@@ -15,9 +15,14 @@ from services.stats import Recorder
 periods = [ac.Choice(name=name, value=key) for key, name in PERIODS.items()]
 
 
+# Kullanıcının göremediği kanalları istatistikten çıkarır. Gizli kanal adları ve yoğunluğu sızmaz.
+# Çağıran: Stats.server_card, Stats.member_card.
 def visible(i, channels):
     """Komutu kullanan kişinin göremediği kanalların adını ve süresini gizle."""
 
+    # Tek kanal satırının kullanıcıya görünür olup olmadığını denetler. Geçici odaların ortak
+    # toplamına izin verir.
+    # Çağıran: visible.
     def allowed(row):
         if row["id"] == "0":
             return True
@@ -27,6 +32,8 @@ def visible(i, channels):
     return [row for row in channels if allowed(row)]
 
 
+# En çok on satırı sıra numarası veya madalyayla yazar.
+# Çağıran: Stats.server_card, Stats.member_card.
 def lines(rows, text):
     """En fazla on satırı madalyalı liste olarak yaz."""
     places = ["🥇", "🥈", "🥉"]
@@ -35,33 +42,52 @@ def lines(rows, text):
     )
 
 
+# Kanal adını ve değerini birimiyle yazar. Silinen geçici odaları ortak adla gösterir.
+# Çağıran: Stats.server_card, Stats.member_card.
+# Kullandığı: services.stats_report.show.
 def where(row, unit):
     """Kanal satırı. Geçici odaların toplamı ortak adla görünür."""
     name = row["name"] if row["id"] == "0" else f"<#{row['id']}>"
     return f"{name} · **{report.show(row['value'], unit)}**"
 
 
+# Ayrıntılı ses, mesaj, tepki ve komut istatistiklerini toplar ve gösterir. Kalıcı kayıt işini
+# Recorder yapar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Stats(commands.Cog):
+    # Recorder nesnesini botun veritabanına bağlar.
+    # Kullandığı: services.stats.Recorder.
     def __init__(self, bot):
         """Kayıt nesnesini botun veri deposuna bağla."""
         self.bot = bot
         self.data = Recorder(bot.store)
 
+    # Bileşen kaldırılırken ses örneklemesini durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Stats.tick.
     def cog_unload(self):
         """Modül kaldırılırken ses örneklemesini durdur."""
         self.tick.cancel()
 
+    # Ses örnekleme döngüsünü bir kez başlatır.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Stats.tick.
     @commands.Cog.listener()
     async def on_ready(self):
         """Ses örneklemesini bağlantı hazırken başlat."""
         if not self.tick.is_running():
             self.tick.start()
 
+    # Etkin ses kayıtlarını temizler, bağlantının koptuğu süre üyelere yazılmaz.
+    # Çağıran: Discord olayı on_disconnect.
     @commands.Cog.listener()
     async def on_disconnect(self):
         """Görülmeyen süreyi kimseye yazma."""
         self.data.active.clear()
 
+    # Seste bulunanların o ana kadarki süresini kaydeder ve bot olmayan kişi sayısını verir.
+    # Çağıran: Stats.tick, Stats.on_voice_state_update, Stats.stats.
     def sample(self, guild):
         """Ses süresini güncelle ve seste bulunan kişi sayısını döndür."""
         if guild.id not in self.bot.allowed or guild.unavailable:
@@ -71,6 +97,10 @@ class Stats(commands.Cog):
         self.data.voice(guild.id, people)
         return sum(not row[2] for row in people.values())
 
+    # Ses sürelerini ve sunucu büyüklüğünü yirmi saniyede bir yazar. Ani kapanmada kaybı bu süreyle
+    # sınırlar.
+    # Çağıran: zamanlayıcı (seconds=20), Stats.cog_unload, Stats.on_ready.
+    # Kullandığı: Stats.sample.
     @tasks.loop(seconds=20)
     @resilient
     async def tick(self):
@@ -81,12 +111,18 @@ class Stats(commands.Cog):
                 if size is not None:
                     self.data.server(guild.id, None, guild.member_count, size)
 
+    # Oda, mikrofon veya yayın değişince önceki durumun süresini hemen kapatır.
+    # Çağıran: Discord olayı on_voice_state_update.
+    # Kullandığı: Stats.sample.
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         """Oda, mikrofon veya yayın değişince önceki durumun süresini kapat."""
         if self.bot.is_ready():
             self.sample(member.guild)
 
+    # Tepkiyi verene ve mesaj yazarına sayar, bot hesaplarını atlar.
+    # Çağıran: Discord olayı on_raw_reaction_add.
+    # Kullandığı: services.stats.Recorder.reaction.
     @commands.Cog.listener()
     async def on_raw_reaction_add(self, payload):
         """Üyelerin verdiği ve aldığı tepkileri say."""
@@ -102,18 +138,24 @@ class Stats(commands.Cog):
             author.id if author and not author.bot else None,
         )
 
+    # Başarıyla tamamlanan komutları üye bazında sayar.
+    # Çağıran: Discord olayı on_app_command_completion.
     @commands.Cog.listener()
     async def on_app_command_completion(self, interaction, command):
         """Başarılı komutları üye bazında say."""
         if interaction.guild_id in self.bot.allowed and not interaction.user.bot:
             self.data.command(interaction.guild_id, interaction.user.id, command.qualified_name)
 
+    # Günlük katılım sayısını artırır.
+    # Çağıran: Discord olayı on_member_join.
     @commands.Cog.listener()
     async def on_member_join(self, member):
         """Günlük katılımı say."""
         if member.guild.id in self.bot.allowed and not member.bot:
             self.data.server(member.guild.id, "joins", member.guild.member_count)
 
+    # Günlük ayrılma sayısını artırır.
+    # Çağıran: Discord olayı on_raw_member_remove.
     @commands.Cog.listener()
     async def on_raw_member_remove(self, payload):
         """Günlük ayrılmayı say."""
@@ -121,6 +163,11 @@ class Stats(commands.Cog):
         if guild and guild.id in self.bot.allowed and not payload.user.bot:
             self.data.server(guild.id, "leaves", guild.member_count)
 
+    # Sunucu liderlerini veya seçilen üyenin ayrıntılarını gösterir. Uzun sorguyu ayrı bağlantıda
+    # çalıştırır, bot beklemez.
+    # Çağıran: Discord'da /istatistik komutu.
+    # Kullandığı: database.store.Denied, Stats.sample, services.stats_report.window,
+    # services.stats_report.location, services.stats_report.run ve 5 yer daha.
     @ac.command(
         name="istatistik",
         description="Ses ve mesaj liderlerini, kanal sürelerini veya bir üyenin ayrıntılarını gösterir.",
@@ -155,6 +202,10 @@ class Stats(commands.Cog):
         card.set_footer(text=f"{span.label}  •  Ayrıntılı kayıt başlangıcı {started}")
         await personal(i, embed=card, mode="followup", seconds=INFO)
 
+    # Toplamları, liderleri ve görünür kanalları tek kartta gösterir.
+    # Çağıran: Stats.stats.
+    # Kullandığı: core.presentation.command_card, services.stats_report.show,
+    # services.stats_report.leaders, lines, visible ve 1 yer daha.
     def server_card(self, i, data):
         """Dönemin ses, mesaj ve kanal liderleri."""
         card = command_card(i, "Sunucu istatistikleri", "")
@@ -186,6 +237,11 @@ class Stats(commands.Cog):
                 )
         return card
 
+    # Üyenin süre, mesaj, kanal ve saat bilgilerini gösterir. Kiminle vakit geçirdiğini yalnızca
+    # üyenin kendisine açar.
+    # Çağıran: Stats.stats.
+    # Kullandığı: core.presentation.command_card, services.stats_report.show, visible, lines,
+    # where.
     def member_card(self, i, member, data):
         """Üyenin kanal kanal süresi ve alışkanlıkları."""
         card = command_card(i, member.display_name, "")

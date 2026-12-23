@@ -8,10 +8,18 @@ WEEK = 7 * 86400
 LIMIT = 100_000
 
 
+# Türkçe büyük-küçük harf farkını kaldırır. SQLite bunu bilmediği için install içinde hb_fold
+# adıyla sorgulara eklenir.
+# Çağıran: cogs.arcade.checkout, cogs.arcade.Arcade.products, install, services.shop.find ve 1 yer
+# daha.
 def fold(value):
     return value.translate(str.maketrans("İIı", "iii")).casefold()
 
 
+# Arama işlevini, log ve istatistik tablolarını, sayaçları güncel tutan tetikleyicileri kurar.
+# log_size sayacı, her kayıtta tüm tabloyu saymayı gereksiz kılar.
+# Çağıran: database.store.Store.
+# Kullandığı: fold.
 def install(db):
     db.create_function("hb_fold", 1, fold, deterministic=True)
     db.executescript("""
@@ -75,6 +83,9 @@ def install(db):
     """)
 
 
+# Önbellek veya metin ayarı kapatıldığında saklanmış metinleri siler. Ayarı kapatmak yalnızca yeni
+# kaydı durdurmaz, eskisini de yok eder. store.put içinde çağrılır.
+# Çağıran: database.store.Store.put.
 def purge(db, gid, key, value):
     if key in ("log_cache", "log_preview", "log:message", "log") and (
         not value or str(value) == "0"
@@ -99,6 +110,9 @@ def purge(db, gid, key, value):
         db.execute("DELETE FROM log_body WHERE guild=? AND source=?", (gid, key.split(":")[-1]))
 
 
+# Her tabloyu kendi saklama süresine göre temizler. Süreler gizlilik sözüyle ilgilidir: metinler en
+# çok 7 gün, istatistikler 31 gün, ceza kartı eşlemeleri 90 gün kalır.
+# Çağıran: core.log_center.tick, services.operations.update.
 def cleanup(db):
     with db:
         for table, unit, period in (
@@ -138,6 +152,8 @@ def cleanup(db):
         db.execute("DELETE FROM log_voice WHERE day < date('now','+3 hours')")
 
 
+# Bir mesajın son 7 gündeki en çok 20 sürümünü yeniden eskiye döndürür.
+# Çağıran: core.log_cache.history.
 def versions(db, gid, cid, mid):
     return db.execute(
         """SELECT author,body,created,nsfw FROM log_body
@@ -147,6 +163,9 @@ def versions(db, gid, cid, mid):
     ).fetchall()
 
 
+# Metin son sürümle aynıysa yazmaz. Sunucu LIMIT sınırını aşarsa en eski kaydı siler, veritabanı
+# sınırsız büyümez.
+# Çağıran: core.log_cache.remember.
 def save(db, gid, cid, mid, author, body, nsfw):
     with db:
         last = db.execute(
@@ -166,6 +185,9 @@ def save(db, gid, cid, mid, author, body, nsfw):
             )
 
 
+# Kartın kimliğiyle sonradan eklenen mesajları eşler. INSERT OR IGNORE sayesinde aynı mesaj iki kez
+# sayılmaz.
+# Çağıran: cogs.guard.Guard.on_raw_message_delete.render.
 def merge(db, gid, card, originals):
     """Karta sonradan eklenen mesajları kaydet. Arama ve günlük sayım bunları da kapsar."""
     with db:
@@ -175,6 +197,9 @@ def merge(db, gid, card, originals):
         )
 
 
+# Giriş sayısını veya ayrılırken geçirilen süreyi toplar ve güncel toplamı döndürür. Üye logundaki
+# "kaçıncı katılım" bilgisi buradan gelir.
+# Çağıran: services.member_log.member_report.
 def member_stats(db, gid, uid, joined, now, leaving):
     elapsed = max(0, now - joined) if leaving and joined else 0
     with db:
@@ -188,10 +213,17 @@ def member_stats(db, gid, uid, joined, now, leaving):
         ).fetchone()
 
 
+# Türkiye saatine göre günün başlangıcını verir. Sunucu başka bir saat diliminde olsa da günlük
+# sayılar aynı kalır.
+# Çağıran: core.audit.dashboard, core.audit.SettingsView.stats, core.log_center.tick,
+# services.previews.reports ve 1 yer daha.
 def day_start(now=None):
     return (now or datetime.now(TR)).replace(hour=0, minute=0, second=0, microsecond=0)
 
 
+# Yalnızca verilen (tür, kanal) çiftlerinde arar, çünkü çağıran üyenin göremediği kanalları listeye
+# koymaz. Değerler parametre olarak bağlanır. Sayfa sınırını anlamak için altı satır döndürür.
+# Çağıran: core.log_center.Results.card.
 def search(
     db,
     gid,

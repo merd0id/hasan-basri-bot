@@ -13,6 +13,9 @@ from database import logbook
 from database.store import Denied, Store
 
 
+# Diskte tutulan veritabanı ve sahte log kanalıyla mesaj kaydı testlerini hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def env(tmp_path, monkeypatch):
     path = tmp_path / "test.sqlite"
@@ -51,9 +54,14 @@ def env(tmp_path, monkeypatch):
     bot.store.db.close()
 
 
+# Mesajın eski hâlinin yeniden başlatmadan sonra da düzenleme ve silme kartına geldiğini sınar.
 def test_restart_edit_delete(env):
     bot, _g, target, msg, path = env
 
+    # Mesaj, düzenleme ve silme arasında veritabanını kapatıp açar.
+    # Çağıran: test_restart_edit_delete.
+    # Kullandığı: cogs.guard.Guard, database.store.Store, cogs.guard.Guard.on_raw_message_edit,
+    # database.logbook.search.
     async def run():
         guard = Guard(bot)
         guard.content_guard.check = AsyncMock(return_value=True)
@@ -87,6 +95,8 @@ def test_restart_edit_delete(env):
     asyncio.run(run())
 
 
+# Kayıt veya kanal kapatılınca saklanan mesaj metninin silindiğini doğrular.
+# Kullandığı: core.log_cache.remember, database.logbook.versions, core.log_cache.history.
 @pytest.mark.parametrize(
     "key,value",
     [
@@ -109,6 +119,8 @@ def test_forget(env, key, value):
     assert not logbook.versions(bot.store.db, 1, 30, 55)
 
 
+# Mesaj sürümlerinin sayı ve süre sınırını sınar.
+# Kullandığı: database.logbook.save, database.logbook.versions, database.logbook.cleanup.
 def test_capacity_and_expiry(env, monkeypatch):
     bot, *_ = env
     db = bot.store.db
@@ -122,9 +134,13 @@ def test_capacity_and_expiry(env, monkeypatch):
     assert not db.execute("SELECT 1 FROM log_body").fetchone()
 
 
+# Günlük özetin seçilen saatte yalnızca bir kez gönderildiğini doğrular.
 def test_daily_once(env):
     bot, _g, target, *_ = env
 
+    # Özet döngüsünü farklı ve aynı saatlerde çağırır.
+    # Çağıran: test_daily_once.
+    # Kullandığı: core.log_center.tick.
     async def run():
         bot.store.put(1, "log_hour", 21)
         for hour in (20, 21, 21, 22):
@@ -135,9 +151,14 @@ def test_daily_once(env):
     asyncio.run(run())
 
 
+# Log araması sayfalarının ve yetki kontrolünün doğru çalıştığını sınar.
 def test_pages_and_access(env):
     bot, g, target, *_ = env
 
+    # Yedi kaydı sayfalayıp kanal iznini ve kullanıcıyı değiştirir.
+    # Çağıran: test_pages_and_access.
+    # Kullandığı: core.log_center.Results, database.store.Denied, core.log_buttons.Action,
+    # core.log_buttons.Reason.
     async def run():
         i = Obj(user=Obj(id=42), guild=g, guild_id=1, client=bot)
         for n in range(7):
@@ -159,6 +180,7 @@ def test_pages_and_access(env):
     asyncio.run(run())
 
 
+# Silinen mesajın medya önizlemelerinin yeniden başlatmadan sonra gönderilip temizlendiğini sınar.
 def test_deleted_media_restart(env):
     bot, g, target, msg, path = env
     g.me = Obj(id=71)
@@ -176,6 +198,9 @@ def test_deleted_media_restart(env):
         )
     ]
 
+    # Üç medya kaydedip botu yeniden açar ve mesajı siler.
+    # Çağıran: test_deleted_media_restart.
+    # Kullandığı: cogs.guard.Guard, database.store.Store.
     async def run():
         guard = Guard(bot)
         guard.content_guard.check = AsyncMock(return_value=True)
@@ -195,6 +220,7 @@ def test_deleted_media_restart(env):
     asyncio.run(run())
 
 
+# Medya kanalında yazılı veya boş mesajın silindiğini, düz medyanın kaldığını sınar.
 def test_media_filter(env):
     from services.message_media import enforce
 
@@ -203,6 +229,9 @@ def test_media_filter(env):
     msg.delete = AsyncMock()
     msg.attachments = [Obj(filename="sample.mp4", content_type="video/mp4")]
 
+    # Medya kuralını farklı mesaj ve kanallarla dener.
+    # Çağıran: test_media_filter.
+    # Kullandığı: services.message_media.enforce.
     async def run():
         assert await enforce(bot, msg)
         msg.content = ""
@@ -217,6 +246,7 @@ def test_media_filter(env):
     asyncio.run(run())
 
 
+# Önizleme ayarı kapanınca saklanan medyanın da silindiğini doğrular.
 def test_media_purge(env):
     bot, _g, _target, msg, _path = env
     msg.attachments = [
@@ -229,6 +259,9 @@ def test_media_purge(env):
         )
     ]
 
+    # Önizleme kaydı oluşturup ayarı kapatır.
+    # Çağıran: test_media_purge.
+    # Kullandığı: cogs.guard.Guard.
     async def run():
         guard = Guard(bot)
         guard.content_guard.check = AsyncMock(return_value=True)
@@ -241,6 +274,7 @@ def test_media_purge(env):
     asyncio.run(run())
 
 
+# Medya indirilemese de mesaj metninin log kartında kaldığını sınar.
 def test_unavailable_media_keeps_message(env):
     bot, g, target, msg, _path = env
     g.me = Obj(id=71)
@@ -255,6 +289,9 @@ def test_unavailable_media_keeps_message(env):
         )
     ]
 
+    # Dosyası okunamayan mesajı siler ve kartı inceler.
+    # Çağıran: test_unavailable_media_keeps_message.
+    # Kullandığı: cogs.guard.Guard.
     async def run():
         guard = Guard(bot)
         await guard.on_raw_message_delete(
@@ -266,6 +303,7 @@ def test_unavailable_media_keeps_message(env):
     asyncio.run(run())
 
 
+# Silme ile denetim kaydı hangi sırayla gelirse gelsin tek kart gittiğini sınar.
 @pytest.mark.parametrize("reverse", [False, True])
 def test_single_delete_card(env, monkeypatch, reverse):
     from cogs.safety import Safety
@@ -281,6 +319,10 @@ def test_single_delete_card(env, monkeypatch, reverse):
         extra=Obj(count=1, channel=msg.channel),
     )
 
+    # İki olayı birlikte işleyip kartın bütün bilgilerini denetler.
+    # Çağıran: test_single_delete_card.
+    # Kullandığı: cogs.guard.Guard, cogs.safety.Safety.on_audit_log_entry_create,
+    # cogs.safety.Safety.
     async def run():
         events = [
             Guard(bot).on_raw_message_delete(payload),
@@ -294,6 +336,7 @@ def test_single_delete_card(env, monkeypatch, reverse):
     asyncio.run(run())
 
 
+# Tek kayıt iki silmeye uyuyorsa yetkilinin tahmin edilmediğini doğrular.
 def test_ambiguous_deletion(monkeypatch):
     from services.delete_match import match
 
@@ -301,6 +344,9 @@ def test_ambiguous_deletion(monkeypatch):
     bot = Obj()
     entry = Obj(user_id=93, extra=Obj(count=1))
 
+    # İki silme ile tek denetim kaydını aynı anda eşleştirir.
+    # Çağıran: test_ambiguous_deletion.
+    # Kullandığı: services.delete_match.match.
     async def run():
         assert (
             await asyncio.gather(
@@ -312,6 +358,7 @@ def test_ambiguous_deletion(monkeypatch):
     asyncio.run(run())
 
 
+# Metni bilinmeyen mesajda da yazar ve silen yetkilinin gösterildiğini sınar.
 @pytest.mark.parametrize("reverse", [False, True])
 def test_uncached_delete_card(env, monkeypatch, reverse):
     from cogs.safety import Safety
@@ -327,6 +374,10 @@ def test_uncached_delete_card(env, monkeypatch, reverse):
         extra=Obj(count=1, channel=msg.channel),
     )
 
+    # Önbellekte olmayan silme ile denetim olayını birlikte işler.
+    # Çağıran: test_uncached_delete_card.
+    # Kullandığı: cogs.guard.Guard, cogs.safety.Safety.on_audit_log_entry_create,
+    # cogs.safety.Safety.
     async def run():
         events = [
             Guard(bot).on_raw_message_delete(payload),
@@ -345,12 +396,16 @@ def test_uncached_delete_card(env, monkeypatch, reverse):
     asyncio.run(run())
 
 
+# Yazarı bilinmeyen ikinci silme varken yanlış yetkili yazılmadığını sınar.
 def test_uncached_deletion_stays_ambiguous(monkeypatch):
     from services.delete_match import match
 
     monkeypatch.setattr("services.delete_match.WINDOW", 0.02)
     entry = Obj(user_id=93, extra=Obj(count=1))
 
+    # Aynı, farklı ve gecikmiş silmeleri eşleştirir.
+    # Çağıran: test_uncached_deletion_stays_ambiguous.
+    # Kullandığı: services.delete_match.match.
     async def run():
         bot = Obj()
         # Aynı kanalda yazarı bilinen ve bilinmeyen iki silme tek kayda uyuyor.

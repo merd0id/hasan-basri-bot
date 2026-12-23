@@ -12,6 +12,9 @@ from database.store import Denied, Store
 from services import welcome_center as wc
 
 
+# Karşılama ayarları için bot, sunucu ve kanal hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def context():
     store = Store(":memory:")
@@ -37,6 +40,9 @@ def context():
     store.db.close()
 
 
+# Eski karşılama ayarının yeni biçime geçtiğini ve hatalı kaydın reddedildiğini sınar.
+# Kullandığı: services.welcome_center.snapshot, services.welcome_center.save,
+# database.store.Denied, services.welcome_center.normalize.
 def test_transition(context):
     bot, g, _ch = context
     bot.store.put(1, "greet", json.dumps([32, "Hey {üye}", True]))
@@ -52,7 +58,13 @@ def test_transition(context):
         wc.normalize(b"not a picture")
 
 
+# Karşılama formlarının sınırları ile tanıtım mesajının yerinde güncellendiğini sınar.
 def test_forms_and_posts(context):
+    # Bütün formları kurar ve tanıtımı iki farklı görünümle yayımlar.
+    # Çağıran: test_forms_and_posts.
+    # Kullandığı: cogs.welcome_editor.Center, cogs.welcome_editor.Edit,
+    # services.welcome_center.settings, services.welcome_center.save,
+    # services.welcome_center.publish.
     async def run():
         bot, g, ch = context
         i = Obj(client=bot, guild_id=1)
@@ -76,7 +88,12 @@ def test_forms_and_posts(context):
     asyncio.run(run())
 
 
+# Karşılamada üyenin etiketlendiğini, vedada yalnızca adının yazıldığını sınar.
 def test_leave_and_mention(context):
+    # Üyeye karşılama ve veda, bota veda göndermeyi dener.
+    # Çağıran: test_leave_and_mention.
+    # Kullandığı: services.welcome_center.settings, services.welcome_center.save,
+    # services.welcome_center.send_event.
     async def run():
         bot, g, ch = context
         user = Obj(id=3, display_name="Ece", mention="<@3>", bot=False)
@@ -100,11 +117,17 @@ def test_leave_and_mention(context):
     asyncio.run(run())
 
 
+# Sayaç kanallarının tekrar kurulumda çoğalmadığını ve bilgi kategorisinde açıldığını sınar.
 def test_counter_setup(context):
+    # Sayaç kurulumunu iki kez çalıştırır.
+    # Çağıran: test_counter_setup.
+    # Kullandığı: services.welcome_center.install_counters.
     async def run():
         bot, g, _ch = context
         channels = {}
 
+        # Discord'un ses kanalı oluşturmasını taklit eder ve bağlanma iznini denetler.
+        # Çağıran: test_counter_setup.run.
         async def create(name, overwrites, reason, category):
             assert overwrites[g.default_role].connect is False
             assert category.name == "Sunucu Bilgileri"
@@ -126,21 +149,29 @@ def test_counter_setup(context):
     asyncio.run(run())
 
 
+# İzin düzenlemelerinin sayısını tutan sahte kanaldır.
+# Kullanan: rooms.
 class Room:
     """Overwrite kopyası döndüren sahte kanal. discord.py de her okumada kopya verir."""
 
+    # Kanalın kimliğini ve başlangıç izinlerini ayarlar.
     def __init__(self, cid, rules):
         self.id, self.rules, self.mention, self.edits = cid, rules, f"<#{cid}>", 0
 
+    # İzinleri Discord gibi kopya olarak verir, böylece yerinde değişiklik kaydedilmez.
     @property
     def overwrites(self):
         return {k: discord.PermissionOverwrite.from_pair(*v.pair()) for k, v in self.rules.items()}
 
+    # Yeni izinleri uygular ve istek sayısını artırır.
     async def edit(self, overwrites, reason):
         self.rules = overwrites
         self.edits += 1
 
 
+# Karşılama ve veda kanallarıyla kayıt rollerini hazır verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, Room.
 @pytest.fixture
 def rooms():
     store = Store(":memory:")
@@ -159,6 +190,8 @@ def rooms():
     store.db.close()
 
 
+# Karşılamanın herkese, vedanın yalnızca üyelere açıldığını ve gereksiz istek atılmadığını sınar.
+# Kullandığı: services.welcome_center.set_visibility.
 def test_visibility(rooms):
     bot, g, channels, roles = rooms
     channels[33].rules[roles[3]] = discord.PermissionOverwrite(send_messages=False)
@@ -175,6 +208,8 @@ def test_visibility(rooms):
     assert channels[32].edits == channels[33].edits == 1
 
 
+# Log veya kayıt kanalının yanlışlıkla görünür yapılmadığını doğrular.
+# Kullandığı: database.store.Denied, services.welcome_center.set_visibility.
 @pytest.mark.parametrize(
     "key,value",
     [

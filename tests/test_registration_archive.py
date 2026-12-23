@@ -30,6 +30,9 @@ PROFILE = {
 SECRETS = ("01.02.2002", "Erkek", "GizliOyun", "GizliAd")
 
 
+# Kayıt ayarı bulunan geçici veritabanını verir.
+# Çağıran: pytest, adını parametre olarak alan testler, test_birthday_joins_calendar_on_approval.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     db = Store(":memory:")
@@ -39,6 +42,9 @@ def store():
     db.db.close()
 
 
+# Başvuru kartının gönderimini ve düzenlenmesini izleyen sahte kayıt ortamını kurar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: tests.test_registration.make_context, cogs.registration.Registration.
 @pytest.fixture
 def world(store):
     """Kartların düzenlendiği kanalı izleyen kayıt modülü."""
@@ -65,20 +71,32 @@ def world(store):
         yield Obj(ctx=ctx, target=target, cog=cog, message=message, channel=channel, color=color)
 
 
+# Gizli bilgiler içeren örnek başvuru açıp mesajına bağlar.
+# Çağıran: test_approved_card, test_failures_are_reported, test_role_failure_stays_open,
+# test_rejected_left_and_withdrawn_cards ve 5 yer daha.
 def apply(cog, user=12, message=42):
     row = cog.requests.submit(1, user, "GizliAd", "GizliOyun", **PROFILE)
     cog.requests.link(row, message)
     return cog.requests.open(1, row.id)
 
 
+# Kartın bütün içeriğini aranabilir metne çevirir.
+# Çağıran: test_old_database_upgrade, test_stage_cards.expect, test_approved_card,
+# test_failures_are_reported ve 3 yer daha.
 def text(embed):
     return str(embed.to_dict())
 
 
+# Başvurunun geçmişindeki olay adlarını sırayla verir.
+# Çağıran: test_history_and_privacy, test_role_failure_stays_open,
+# test_steps_recheck_staff_access.run.
 def names(requests, row):
     return [item.event for item in requests.events(requests.get(1, row.id))]
 
 
+# Eski başvuruların yeni arşiv tablosu eklenince değişmeden kaldığını sınar.
+# Kullandığı: database.registration.Applications, text, services.registration_cards.result_card,
+# database.registration.Applications.archive, database.registration.Applications.outdated.
 def test_old_database_upgrade(store):
     # Yayındaki şema ve sonuçlanmış bir başvuru. Yeni tablolar mevcut satırı değiştirmez.
     store.db.executescript("""
@@ -102,6 +120,10 @@ def test_old_database_upgrade(store):
     assert [r.id for r in data.outdated(1)] == [2] and not data.outdated(2)
 
 
+# Başvuru geçmişinin adımları tuttuğunu ama kişisel yanıtları saklamadığını sınar.
+# Kullandığı: database.registration.Applications, database.registration.Applications.revise,
+# database.registration.Applications.annotate, database.store.Denied,
+# database.registration.Applications.archive ve 1 yer daha.
 def test_history_and_privacy(store):
     data = Applications(store)
     row = data.submit(1, 12, "GizliAd", "GizliOyun", **PROFILE)
@@ -147,11 +169,18 @@ def test_history_and_privacy(store):
         data.get(2, row.id)
 
 
+# Bekleme, inceleme ve düzeltme aşamalarının kart başlığını ve rengini doğrular.
+# Kullandığı: database.registration.Applications, database.registration.Applications.annotate,
+# database.registration.Applications.revise.
 def test_stage_cards(store):
     data = Applications(store)
     guild = Obj(id=1, name="Test", icon=None, get_member=lambda uid: None)
     row = data.submit(1, 12, "GizliAd", "GizliOyun", **PROFILE)
 
+    # Kartın verilen aşamayı gösterdiğini ve gizli yanıt içermediğini denetler.
+    # Çağıran: test_stage_cards.
+    # Kullandığı: services.registration_cards.queue_card,
+    # database.registration.Applications.archive, text.
     def expect(stage):
         card = queue_card(guild, row, data.archive(row))
         assert STAGES[stage][1] in card.title and card.color.value == STAGES[stage][2]
@@ -167,6 +196,8 @@ def test_stage_cards(store):
     assert len({color for _, _, color in STAGES.values()}) == len(STAGES)
 
 
+# Başvurunun bekleme süresinin okunur Türkçe metne çevrildiğini sınar.
+# Kullandığı: services.registration_cards.duration.
 @pytest.mark.parametrize(
     "seconds,expected",
     [
@@ -180,6 +211,10 @@ def test_duration(seconds, expected):
     assert duration(seconds) == expected
 
 
+# Onay kartının yetkiliyi, rolleri ve renk sonucunu gösterip kişisel yanıtları gizlediğini sınar.
+# Kullandığı: apply, database.registration.Applications.annotate, text,
+# database.registration.Applications.outdated, database.registration.Applications.archive ve 1 yer
+# daha.
 @pytest.mark.parametrize("blocker,label", [(None, "uygulandı"), (object(), "üstteki rol")])
 def test_approved_card(world, blocker, label):
     world.color.return_value = blocker
@@ -203,6 +238,8 @@ def test_approved_card(world, blocker, label):
     assert Applications(world.ctx.client.store).archive(row).nickname == "∮ GizliAd 24"
 
 
+# Takma ad veya renk hatasının sonuç kartında belirtildiğini doğrular.
+# Kullandığı: apply, text.
 def test_failures_are_reported(world):
     failure = discord.Forbidden(Obj(status=403, reason="Forbidden"), "")
     world.target.edit.side_effect = failure
@@ -213,6 +250,8 @@ def test_failures_are_reported(world):
     assert "Uygulanmadı" in card and "uygulanamadı" in card
 
 
+# Rol verilemezse başvurunun açık kaldığını ve hatanın geçmişe yazıldığını sınar.
+# Kullandığı: apply, database.store.Denied, names.
 def test_role_failure_stays_open(world):
     world.target.add_roles.side_effect = discord.Forbidden(Obj(status=403, reason="x"), "")
     row = apply(world.cog)
@@ -223,6 +262,8 @@ def test_role_failure_stays_open(world):
     world.message.edit.assert_not_awaited()
 
 
+# Reddedilen ve sunucudan ayrılan üyenin başvuru kartının doğru kapandığını sınar.
+# Kullandığı: apply, text, cogs.registration.Registration.on_member_remove, database.store.Denied.
 def test_rejected_left_and_withdrawn_cards(world):
     row = apply(world.cog)
     asyncio.run(world.cog.resolve(world.ctx, row.id, False, "Yaşını düzelt"))
@@ -249,7 +290,12 @@ def test_rejected_left_and_withdrawn_cards(world):
     world.ctx.guild.fetch_member = fetch
 
 
+# Sonuç kartı düğmelerinin yeniden başlatmadan sonra çalıştığını ve yetkiyi yeniden denetlediğini
+# sınar.
 def test_result_buttons_survive_restart_and_check_access(world):
+    # Detay ve geçmiş düğmelerini yetkili ve yetkisiz olarak kullanır.
+    # Çağıran: test_result_buttons_survive_restart_and_check_access.
+    # Kullandığı: cogs.registration.ResultCard, apply, text, database.store.Denied.
     async def run():
         views = [call.args[0] for call in world.ctx.client.add_view.call_args_list]
         assert any(isinstance(view, ResultCard) for view in views)
@@ -274,7 +320,12 @@ def test_result_buttons_survive_restart_and_check_access(world):
     asyncio.run(run())
 
 
+# Üstlenme, not ve düzeltme adımlarını ve üyenin yanıtını bir kez düzeltebildiğini sınar.
 def test_staff_steps_and_member_correction(world):
+    # Yetkili ve üyenin inceleme adımlarını sırayla uygular.
+    # Çağıran: test_staff_steps_and_member_correction.
+    # Kullandığı: apply, cogs.registration.Registration.show_review,
+    # database.registration.Applications.archive, text, cogs.registration.Correction ve 3 yer daha.
     async def run():
         ctx, cog, requests = world.ctx, world.cog, world.cog.requests
         row = apply(cog)
@@ -321,7 +372,11 @@ def test_staff_steps_and_member_correction(world):
     asyncio.run(run())
 
 
+# Ekran açıkken yetkisini kaybeden kişinin işlem yapamadığını doğrular.
 def test_steps_recheck_staff_access(world):
+    # Yetki rolünü kaldırıp bütün inceleme adımlarını dener.
+    # Çağıran: test_steps_recheck_staff_access.
+    # Kullandığı: apply, cogs.registration.Registration.show_review, database.store.Denied, names.
     async def run():
         row = apply(world.cog)
         await world.cog.show_review(world.ctx, row)
@@ -335,7 +390,12 @@ def test_steps_recheck_staff_access(world):
     asyncio.run(run())
 
 
+# Eski kart yenilemenin yalnızca kurucuya açıldığını ve başarısız kartı sonraya bıraktığını sınar.
 def test_old_cards_need_owner(world):
+    # Üç eski kartı başarılı, silinmiş ve izinsiz sonuçlarla yeniler.
+    # Çağıran: test_old_cards_need_owner.
+    # Kullandığı: apply, cogs.registration.Queue.old_cards, cogs.registration.Queue,
+    # database.store.Denied, cogs.registration.RefreshCards.confirm ve 2 yer daha.
     async def run():
         cog, ctx, requests = world.cog, world.ctx, world.cog.requests
         for user in (12, 13, 14):
@@ -358,6 +418,10 @@ def test_old_cards_need_owner(world):
     asyncio.run(run())
 
 
+# Çok uzun başvuru geçmişinin Discord kart sınırına sığdığını sınar.
+# Kullandığı: database.registration.Applications, database.registration.Applications.annotate,
+# database.registration.Applications.revise, database.registration.Applications.archive,
+# services.registration_cards.details_card ve 1 yer daha.
 def test_card_limits(store):
     data = Applications(store)
     guild = Obj(id=1, name="T" * 100, icon=None, get_member=lambda uid: Obj(display_name="_" * 32))
@@ -374,6 +438,8 @@ def test_card_limits(store):
         assert all(len(field.value) <= 1024 for field in card.fields)
 
 
+# Doğum gününün yalnızca onaydan sonra ve yıl olmadan takvime eklendiğini doğrular.
+# Kullandığı: apply, store.
 def test_birthday_joins_calendar_on_approval(world):
     store = world.ctx.client.store
     row = apply(world.cog)

@@ -25,11 +25,17 @@ from services.ranking import Score, today
 from services.social_cards import leaderboard_card, rank_card
 
 
+# Üretilen kartın istenen noktasındaki rengi okur.
+# Çağıran: test_rank_bar_follows_progress, test_photo_and_broken_photo,
+# test_cards_share_the_same_frame.
 def pixel(card, point):
     with Image.open(card) as image:
         return image.convert("RGB").getpixel(point)
 
 
+# Dosya gönderme izni değiştirilebilen sahte üye etkileşimi üretir.
+# Çağıran: test_level_reply.exercise, test_leaderboard_picture.exercise,
+# test_leaderboard_command.exercise.
 def interaction(store, attach=True):
     member = Obj(id=1, display_name="Gökçe 🎮", mention="<@1>")
     guild = Obj(id=1, get_member={1: member}.get)
@@ -48,6 +54,9 @@ def interaction(store, attach=True):
     )
 
 
+# Boş bellek veritabanı verir ve test sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     value = Store(":memory:")
@@ -55,6 +64,8 @@ def store():
     value.db.close()
 
 
+# Seviye çubuğunun puan oranı kadar dolduğunu ve özel rengi kullandığını sınar.
+# Kullandığı: pixel, services.social_cards.rank_card.
 def test_rank_bar_follows_progress():
     # İkinci seviye 100 ile 400 XP arasındadır. 250 XP çubuğu yarıya kadar doldurur.
     assert pixel(rank_card("Ada", 250, "#1"), (400, 214)) == ImageColor.getrgb(ACCENT)
@@ -64,6 +75,8 @@ def test_rank_bar_follows_progress():
     assert pixel(rim, (560, 194)) == (255, 0, 255)
 
 
+# Profil fotoğrafının çizildiğini, bozuk dosyada kartın yine üretildiğini sınar.
+# Kullandığı: pixel, services.social_cards.rank_card.
 def test_photo_and_broken_photo():
     source = BytesIO()
     Image.new("RGB", (128, 128), "#FF0000").save(source, "PNG")
@@ -71,6 +84,8 @@ def test_photo_and_broken_photo():
     assert pixel(rank_card("🎮", 5, "—", b"bozuk"), (60, 141)) == ImageColor.getrgb(TRACK)
 
 
+# Uzun ad ve büyük sayılarda kartların boyutunu koruduğunu doğrular.
+# Kullandığı: services.social_cards.rank_card, services.social_cards.leaderboard_card.
 @pytest.mark.parametrize("theme", [None, "lav", "yok"])
 def test_extreme_values(theme):
     with Image.open(rank_card("W" * 32, 10**12, "#123456", theme=theme)) as image:
@@ -80,6 +95,8 @@ def test_extreme_values(theme):
         assert image.size == (934, 880)
 
 
+# Kısaltılan sayının gerçek değerden büyük gösterilmediğini sınar.
+# Kullandığı: services.canvas.number.
 def test_number_never_rounds_up():
     assert [number(v) for v in (0, 9999, 10000, 12399, 999999, 1500000)] == [
         "0",
@@ -91,8 +108,12 @@ def test_number_never_rounds_up():
     ]
 
 
+# Görsel izni yoksa seviye komutunun metin kartı gönderdiğini sınar.
 @pytest.mark.parametrize("attach", [True, False])
 def test_level_reply(store, attach):
+    # Seviye komutunu çalıştırıp dosya veya metin yanıtını inceler.
+    # Çağıran: test_level_reply.
+    # Kullandığı: interaction, cogs.ranks.Ranks, cogs.ranks.Ranks.profile.
     async def exercise():
         i = interaction(store, attach)
         ranks = Ranks(Obj(store=store, allowed={1}))
@@ -106,8 +127,13 @@ def test_level_reply(store, attach):
     asyncio.run(exercise())
 
 
+# Sıralama görseli üretilemezse listenin metinle gösterildiğini sınar.
 @pytest.mark.parametrize("failure", [False, True])
 def test_leaderboard_picture(store, monkeypatch, failure):
+    # Sıralamanın ikinci sayfasını görsel başarılı veya hatalıyken açar.
+    # Çağıran: test_leaderboard_picture.
+    # Kullandığı: interaction, cogs.ranks.Leaderboard, services.ranking.Score,
+    # services.ranking.today.
     async def exercise():
         i = interaction(store)
         if failure:
@@ -126,8 +152,13 @@ def test_leaderboard_picture(store, monkeypatch, failure):
     asyncio.run(exercise())
 
 
+# Sıralama komutunun görsel iznine göre dosya veya metin seçtiğini doğrular.
 @pytest.mark.parametrize("attach", [True, False])
 def test_leaderboard_command(store, attach):
+    # Sıralama komutunu tek üyeyle çalıştırır.
+    # Çağıran: test_leaderboard_command.
+    # Kullandığı: interaction, cogs.ranks.Ranks, services.ranking.Score,
+    # cogs.ranks.Ranks.leaderboard.
     async def exercise():
         i = interaction(store, attach)
         ranks = Ranks(Obj(store=store, allowed={1}))
@@ -142,6 +173,11 @@ def test_leaderboard_command(store, attach):
     asyncio.run(exercise())
 
 
+# Botun bütün görsellerinin aynı dış zemini kullandığını, temanın yalnızca rengi değiştirdiğini
+# sınar.
+# Kullandığı: services.ranking.Score, services.social_cards.rank_card,
+# services.social_cards.leaderboard_card, services.social_cards.promotion_card,
+# services.social_cards.arrival_png ve 9 yer daha.
 def test_cards_share_the_same_frame():
     """Her görsel aynı dış zemini kullanmalı. Üyenin seçtiği tema yalnızca rengi değiştirir."""
     from datetime import date
@@ -175,6 +211,9 @@ def test_cards_share_the_same_frame():
             assert pixel(card, (3, 3)) == ImageColor.getrgb(outer)
 
 
+# Yazı tipinin Türkçe harfleri çizdiğini ve eksik simgede metni kaybetmediğini doğrular.
+# Kullandığı: services.canvas.font, services.canvas.has_glyph, services.canvas.runs,
+# services.canvas.Canvas.
 def test_bundled_font_draws_turkish_and_falls_back():
     assert font(20).getname()[0] == "Inter"
     assert all(has_glyph(c) for c in "ığüşöçİĞÜŞÖÇ→·…")
@@ -184,6 +223,8 @@ def test_bundled_font_draws_turkish_and_falls_back():
     assert card.text(0, 40, "Uzun bir üye adı", 30, WHITE, limit=120) <= 120
 
 
+# Ses grafiğinde saniye yerine okunur süre yazıldığını sınar.
+# Kullandığı: services.canvas.Canvas, services.cards.activity_chart, services.ranking.duration.
 def test_voice_chart_uses_readable_durations(monkeypatch):
     from datetime import date
 

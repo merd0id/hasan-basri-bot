@@ -28,6 +28,11 @@ from services.ranking import MONTHS, duration, level, level_progress, streak
 SOFT = 0.42  # Grafikte en yüksek değer dışındaki sütunların vurgu oranı.
 
 
+# Yıl özetindeki toplam, aylık grafik ve en iyi gün bölümlerini tek karta yerleştirir. Verisini
+# sıralama servisi hazırlar, burası yalnızca çizer.
+# Çağıran: cogs.ranks.Ranks.send_recap.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.fit, services.canvas.grouped,
+# services.ranking.Score.xp, services.ranking.duration ve 6 yer daha.
 def render(name, score, rank, year, days, theme=None, colors=None, photo=None):
     """960 x 1280 piksellik yıl özeti kartını çiz."""
     colors = colors or {}
@@ -82,6 +87,9 @@ def render(name, score, rank, year, days, theme=None, colors=None, photo=None):
     return card.png()
 
 
+# Günlük kayıtları on iki aya toplar ve sese ait saniyeleri XP'ye çevirir. render bu listeyi grafik
+# sütunlarında kullanır.
+# Çağıran: cogs.ranks.summary_pages, render.
 def monthly_scores(days):
     """Aylık puanları kart için derle."""
     messages = [0] * 12
@@ -92,6 +100,11 @@ def monthly_scores(days):
     return [m + s // 30 for m, s in zip(messages, seconds)]
 
 
+# Doğum günü duyurusunun görselini üretir. Fotoğraf alınamazsa Canvas.avatar baş harfe döner,
+# kutlama yine gönderilir.
+# Çağıran: cogs.automation.Automation.members, services.previews.birthday.
+# Kullandığı: services.canvas.Canvas, cogs.bot_profile.Editor.draw, shine, services.canvas.mix,
+# services.canvas.Canvas.fit.
 def birthday_card(name, photo=None):
     """Doğum günü kutlamasını avatar ve balonlarla çiz."""
     card = Canvas(900, 320)
@@ -115,6 +128,9 @@ def birthday_card(name, photo=None):
     return card.png()
 
 
+# Verilen noktaya iç içe dairelerle Basri Coin çizer. Ayrı bir görsel dosyası gerekmediği için
+# boyutu serbestçe değişir.
+# Çağıran: wallet_card.
 def coin(card, x, y, radius):
     """Basri Coin'i cüzdan kartına çiz."""
     dark, light = "#A85D24", "#FFE59A"
@@ -135,6 +151,12 @@ def coin(card, x, y, radius):
     card.text(x, y, "B", size, "#844115", anchor="mm")
 
 
+# Bakiye, oyun ve galibiyet sayılarını cüzdan kartına dizer. Hiç oyun yoksa sıfıra bölmek yerine
+# çizgi gösterir.
+# Çağıran: cogs.arcade.Arcade.wallet, services.previews.wallet, tools.render_guide.main,
+# tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.fit, services.canvas.grouped, coin,
+# services.canvas.Canvas.tile.
 def wallet_card(coins, total, wins):
     """Cüzdan bakiyesini ve oyun özetini çiz. Hesap verisini diske yazma."""
     card = Canvas(1000, 442)
@@ -154,6 +176,10 @@ def wallet_card(coins, total, wins):
     return card.png()
 
 
+# Yedi günde her sütunu, daha uzun dönemde aralıklı tarihleri etiketler. unit işlevi sayesinde aynı
+# grafik mesaj ve süre için kullanılabilir.
+# Çağıran: cogs.ranks.Ranks.graph, tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, services.canvas.mix, services.canvas.Canvas.box.
 def activity_chart(days, values, label, unit=grouped):
     """Günlük etkinliği sütun grafik olarak çiz. unit, değerin yazılış biçimidir."""
     card = Canvas(1000, 490)
@@ -202,6 +228,11 @@ def activity_chart(days, values, label, unit=grouped):
     return card.png()
 
 
+# Günlük log raporunun 24 sütunlu grafiğini çizer. Önceki günle ortak ölçek kullandığı için iki gün
+# doğru karşılaştırılır.
+# Çağıran: core.log_center.digest.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.box, services.canvas.mix,
+# services.canvas.grouped.
 def hourly_chart(day, values, before):
     """Log yoğunluğunu saat saat çiz. İnce çizgiler önceki günün aynı saatini gösterir."""
     card = Canvas(1000, 420)
@@ -236,6 +267,10 @@ def hourly_chart(day, values, before):
     return card.png()
 
 
+# Dalga, ızgara veya halka desenini ayrı katmanda çizip maskeyle panele yapıştırır. profile_card
+# içeriğinden önce çağrılır.
+# Çağıran: profile_card.
+# Kullandığı: services.canvas.Canvas.
 def pattern(card, style, color):
     """Paneli, üyenin seçtiği zemin desenini soluk biçimde taşıyarak çiz."""
     layer = Canvas(*card.size, PANEL)
@@ -262,6 +297,12 @@ def pattern(card, style, color):
     card.image.paste(layer.image, (0, 0), mask)
 
 
+# Seviye, XP, coin, seri ve rozetleri üyenin görünüm seçimiyle birleştirir. Komutlar aynı işlevi
+# hem durağan hem hareketli kart için kullanır.
+# Çağıran: cogs.community.Community.user_info, services.previews.profile, tools.render_guide.main,
+# tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, pattern, services.canvas.mix, services.canvas.Canvas.box,
+# services.ranking.level ve 6 yer daha.
 def profile_card(
     name,
     xp,
@@ -310,6 +351,10 @@ def profile_card(
     return shine(card, clip) if animated else card.png()
 
 
+# Tek kartı 17 karelik döngüye dönüştürür. Işık yalnızca verilen maskenin içinde gezer, yazılar ve
+# arka plan sabit kalır.
+# Çağıran: birthday_card, profile_card.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.bar.
 def shine(card, clip):
     """Çubuğun dolu kısmından geçen ışıkla döngülü GIF üret."""
     image = card.finish()

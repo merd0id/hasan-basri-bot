@@ -50,6 +50,9 @@ _locks = defaultdict(asyncio.Lock)
 # Yetki alma
 
 
+# Rolün kendi izinlerine ve kanal bazlı izinlerine bakar. contain, saldırganın elinde yönetim yolu
+# bırakmamak için bu rolleri toplar.
+# Çağıran: contain.
 def risky(guild, role, moderator):
     """Rol, sunucu veya kanal düzeyinde yönetim izni veriyor mu?"""
     return (
@@ -59,6 +62,10 @@ def risky(guild, role, moderator):
     )
 
 
+# Silme veya yasaklama sınırını aşan yetkilinin rollerini alır ve olayı kaydeder. Kurucuya ve bota
+# dokunmaz; alınamayan yetkileri bildirimde açıkça sayar.
+# Çağıran: cogs.safety.Safety.stop_attack.
+# Kullandığı: risky, notify.
 async def contain(bot, guild, uid, reason):
     """Yetkili rollerini al, kaydı sakla ve kurucuya karar düğmeleri gönder.
 
@@ -116,6 +123,10 @@ async def contain(bot, guild, uid, reason):
     return case
 
 
+# Olay kartını hazırlayıp kurucunun özel mesajına ve moderasyon loguna yollar. Biri iletilmezse
+# diğeri yine denenir.
+# Çağıran: contain.
+# Kullandığı: core.audit.profile, core.audit.destination, verdicts.
 async def notify(bot, guild, case, uid, reason, roles, problems, member):
     """Kartı kurucuya ve özel moderasyon loguna gönder."""
     stopped = bool(roles) and not problems
@@ -147,6 +158,10 @@ async def notify(bot, guild, case, uid, reason, roles, problems, member):
             log.warning("Koruma bildirimi iletilemedi • %s", guild.id)
 
 
+# Olay numarasına bağlı üç karar düğmesini süresiz görünüme ekler. Bot yeniden başlasa da düğmeler
+# numaradan tanınır.
+# Çağıran: notify.
+# Kullandığı: Verdict.
 def verdicts(case):
     view = discord.ui.View(timeout=None)
     for action in LABELS:
@@ -154,12 +169,18 @@ def verdicts(case):
     return view
 
 
+# Olay numarasını düğme kimliğinde taşıyan kalıcı düğmedir. Bot açılışta bu sınıfı kaydettiği için
+# eski kartlar da çalışır.
+# Kullanan: core.bot.Bot.setup_hook, verdicts.
+# Temel sınıf: discord.ui.DynamicItem[discord.ui.Button].
 class Verdict(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"hb:contain:(restore|ban|rebuild):([0-9]{1,18})",
 ):
     """Kurucunun özel mesajda da çalışan karar düğmeleri."""
 
+    # İşleme göre yazı, simge ve rengi LABELS tablosundan alır. Kimliğe işlemi ve olay numarasını
+    # yazar.
     def __init__(self, action, case):
         self.action, self.case = action, case
         label, emoji, style = LABELS[action]
@@ -169,10 +190,17 @@ class Verdict(
             )
         )
 
+    # Discord'dan gelen düğme kimliğini yeniden Verdict nesnesine çevirir. Kalıcı düğmelerin
+    # yeniden başlatma sonrasında çalışmasını sağlar.
+    # Çağıran: kalıcı düğmeye basılınca discord.py.
     @classmethod
     async def from_custom_id(cls, interaction, item, match):
         return cls(match[1], int(match[2]))
 
+    # Düğmeye basılınca decide işlevini çalıştırır. Dinamik düğmede genel hata yakalayıcı devreye
+    # girmediği için beklenen hataları burada yanıtlar.
+    # Çağıran: tıklama veya seçim gelince discord.py.
+    # Kullandığı: Verdict.decide, database.store.Denied, core.errors.error.
     async def callback(self, i):
         from core.errors import error
 
@@ -181,6 +209,10 @@ class Verdict(
         except (Denied, discord.HTTPException) as exc:
             await error(i, exc)
 
+    # Kayıttan sunucuyu, hesabı ve durumu okur; basan kişinin hâlâ kurucu olduğunu doğrular. decide
+    # bunu onay öncesi ve sonrası iki kez çağırır.
+    # Çağıran: Verdict.decide.
+    # Kullandığı: database.store.Denied.
     def authorize(self, i):
         """Özel mesajda i.guild boştur. Sunucuyu kayıttan bul ve kurucuyu yeniden doğrula."""
         row = i.client.store.db.execute(
@@ -191,6 +223,11 @@ class Verdict(
             raise Denied("Bu kararı yalnızca sunucu sahibi verebilir.")
         return guild, row[1], row[2]
 
+    # Kurucudan onay alır, sonra geri verme, yasaklama veya yeniden kurma işlemini yürütür. Sonucu
+    # kurucuya ve moderasyon loguna yazar.
+    # Çağıran: Verdict.callback.
+    # Kullandığı: Verdict.authorize, database.store.Denied, core.ui.confirm, rebuild, Verdict.close
+    # ve 3 yer daha.
     async def decide(self, i):
         guild, uid, state = self.authorize(i)
         if self.action != "rebuild" and state != "active":
@@ -228,11 +265,17 @@ class Verdict(
             subject_id=uid,
         )
 
+    # Olay kaydının durumunu değiştirir. Aynı olay için ikinci bir karar verilmesini durdurur.
+    # Çağıran: Verdict.decide.
     def close(self, db, state):
         with db:
             db.execute("UPDATE containments SET state=? WHERE id=?", (state, self.case))
 
 
+# contain sırasında kaydedilen rolleri ve bot izinlerini geri yükler. Artık bulunmayan rol sayısını
+# söyleyerek önce yeniden kurmayı önerir.
+# Çağıran: Verdict.decide.
+# Kullandığı: database.store.Denied.
 async def restore(bot, guild, case):
     """Alınan rolleri ve sıfırlanan bot izinlerini geri ver."""
     db = bot.store.db
@@ -261,10 +304,17 @@ async def restore(bot, guild, case):
 # Silinenleri geri kurma
 
 
+# İzin nesnesinin izin ve engel kısmını iki sayıya çevirir. Kanal ve rol ayarları bu sayede JSON
+# olarak saklanabilir.
+# Çağıran: channel_data, role_data.
 def pair(overwrite):
     return [p.value for p in overwrite.pair()]
 
 
+# Silinen kanalın türünü, yerini, izinlerini ve ayarlarını kaydedilecek biçime getirir. Sonradan
+# create_channel bu veriden aynı kanalı kurar.
+# Çağıran: cogs.safety.Safety.on_guild_channel_delete.
+# Kullandığı: pair.
 def channel_data(channel):
     """Kanalı yeniden oluşturmaya yetecek ayarları topla. Mesaj içeriği alınmaz."""
     data = {
@@ -289,6 +339,10 @@ def channel_data(channel):
     return channel.id, "channel", channel.name, data
 
 
+# Silinen rolün iznini, rengini, üyelerini ve kanal kurallarını toplar. create_role geri kurarken
+# bu paketi okur.
+# Çağıran: cogs.safety.Safety.on_guild_role_delete.
+# Kullandığı: pair.
 def role_data(role):
     channels = {c.id: pair(c.overwrites_for(role)) for c in role.guild.channels}
     return (
@@ -308,6 +362,9 @@ def role_data(role):
     )
 
 
+# Silinen öğenin ayarlarını deleted_items tablosuna yazar. Silen kişiyi içeren satır önce gelmişse
+# o bilgiyi korur.
+# Çağıran: cogs.safety.Safety.on_guild_channel_delete, cogs.safety.Safety.on_guild_role_delete.
 def remember(db, gid, record):
     """Silme olayı ile denetim kaydı farklı sırada gelebilir. Birinin yazdığını diğeri ezmesin."""
     item, kind, name, data = record
@@ -319,6 +376,8 @@ def remember(db, gid, record):
         )
 
 
+# Silme kaydına işlemi yapan hesabı ekler. rebuild yalnızca bu hesabın sildiklerini geri kurabilir.
+# Çağıran: cogs.safety.Safety.stop_attack.
 def blame(db, gid, item, uid):
     with db:
         db.execute(
@@ -328,6 +387,9 @@ def blame(db, gid, item, uid):
         )
 
 
+# Yeniden kurulan kanal veya rolün yeni kimliğini bot ayarlarına işler. Yoksa log, kayıt ve rol
+# bağlantıları silinen kimlikte takılı kalırdı.
+# Çağıran: rebuild.
 def remap(db, gid, old, new):
     """Silinen kimliğe bağlı bot ayarlarını yeni kimliğe taşı."""
     with db:
@@ -344,6 +406,10 @@ def remap(db, gid, old, new):
             )
 
 
+# Kaydedilen öğeleri sırayla kurar, başarısız olanları atlayıp raporlar. Rol ve kategori önce gelir
+# çünkü kanal izinleri onlara bağlıdır.
+# Çağıran: Verdict.decide.
+# Kullandığı: database.store.Denied, create_role, create_channel, remap.
 async def rebuild(bot, guild, uid):
     """Kişinin sildiği rolleri, kategorileri ve kanalları bu sırayla yeniden oluştur."""
     db = bot.store.db
@@ -394,6 +460,10 @@ async def rebuild(bot, guild, uid):
     return text
 
 
+# Rolü izin, renk, sıra ve üyeleriyle geri getirir. Botun sahip olmadığı izinleri vermez ve rolü
+# saldırgana dağıtmaz.
+# Çağıran: rebuild.
+# Kullandığı: overwrite.
 async def create_role(guild, name, data, ids, uid):
     me = guild.me
     allowed = discord.Permissions(data["permissions"])
@@ -429,10 +499,17 @@ async def create_role(guild, name, data, ids, uid):
     return role
 
 
+# pair ile saklanan iki sayıyı yeniden Discord izin nesnesine çevirir. Rol ve kanal kurulumunda
+# ortak kullanılır.
+# Çağıran: create_role, create_channel.
 def overwrite(values):
     return discord.PermissionOverwrite.from_pair(*(discord.Permissions(v) for v in values))
 
 
+# Kanalı türüne uygun Discord isteğiyle ve eski izinleriyle kurar. İzinler tam uygulanamazsa gizli
+# kanal kazara herkese açılmasın diye yalnızca bota açar.
+# Çağıran: rebuild.
+# Kullandığı: overwrite, private.
 async def create_channel(guild, name, data, ids, uid):
     rules, incomplete = {}, False
     for target, is_role, *values in data["overwrites"]:
@@ -481,6 +558,9 @@ async def create_channel(guild, name, data, ids, uid):
     return channel
 
 
+# Yalnızca botun görebildiği kanal izinlerini üretir. create_channel güvenli yedek seçenek olarak
+# kullanır.
+# Çağıran: create_channel.
 def private(guild):
     return {
         guild.default_role: discord.PermissionOverwrite(view_channel=False),
@@ -491,12 +571,18 @@ def private(guild):
 # Toplu giriş
 
 
+# Sunucunun son girişlerini ve susturma sırasını bot nesnesinde tutar. Veritabanına yazılmaz çünkü
+# birkaç dakikalık bilgidir.
+# Çağıran: arrived, raid, restrict.
 def _state(bot, gid):
     if not hasattr(bot, "_raids"):
         bot._raids = {}
     return bot._raids.setdefault(gid, {"seen": deque(maxlen=200), "until": 0, "queue": []})
 
 
+# Her yeni üyeyi zamanıyla kaydeder. Baskın süresi açıksa üyeyi restrict için sıraya koyar.
+# Çağıran: cogs.guard.Guard.on_member_join.
+# Kullandığı: _state.
 def arrived(bot, member):
     """Son katılanları tut. Baskın sürerken gelenleri doğrudan sıraya al."""
     state, now = _state(bot, member.guild.id), time.monotonic()
@@ -506,6 +592,10 @@ def arrived(bot, member):
         state["seen"].append((now, member))
 
 
+# Toplu giriş algılandığında izleme süresini başlatır. Eşikten hemen önce girenleri de sıraya alır,
+# ilk gelenler kaçmaz.
+# Çağıran: cogs.guard.Guard.on_member_join.
+# Kullandığı: _state.
 def raid(bot, guild, window):
     """Eşik aşıldığında penceredeki hesapları sıraya al, 10 dakika izlemeyi sürdür."""
     state, now = _state(bot, guild.id), time.monotonic()
@@ -514,6 +604,10 @@ def raid(bot, guild, window):
     state["seen"].clear()
 
 
+# Sıradaki yedi günden genç hesaplara vaka açıp zaman aşımı uygular. Sonuç sayısını loga yazar; bot
+# kapanırsa vaka durumu belirsiz kalmaz.
+# Çağıran: cogs.guard.Guard.on_member_join.
+# Kullandığı: _state, database.store.Store.reserve, core.audit.audit_event.
 async def restrict(bot, guild):
     """Sıradaki yeni hesapları sustur. Eski hesaplara dokunma."""
     state = _state(bot, guild.id)

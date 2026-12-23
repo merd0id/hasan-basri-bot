@@ -16,16 +16,26 @@ VERBS = {
 }
 
 
+# Durum verisine güvenilip güvenilmeyeceğini söyler. Güvenilmezse sayfa yanlış bir "herkes
+# çevrimdışı" listesi yerine verinin olmadığını gösterir.
+# Çağıran: tally, overview, services.member_panel.search.
 def known(bot, g):
     """Durum izni kapalıyken veya üyeler yüklenmeden herkes çevrimdışı görünür."""
     return bot.intents.presences is True and getattr(g, "chunked", True)
 
 
+# Üyenin Discord durumunu dört bilinen değerden birine indirger. Beklenmeyen veya eksik değer
+# sayımı bozmasın diye çevrimdışı kabul edilir.
+# Çağıran: tally, platforms, person, overview ve 1 yer daha.
 def state(member):
     value = str(getattr(member, "status", "offline"))
     return value if value in STATES else "offline"
 
 
+# Her durum için kaç üye olduğunu sayar. Panel rozetleri ve canlı durum sayfası aynı sayıyı
+# göstersin diye ortak kullanılır.
+# Çağıran: services.live_panel.counts, overview.
+# Kullandığı: known, state.
 def tally(bot, g):
     """Bot olmayan üyelerin durum sayıları. Bilinmiyorsa None döner."""
     if not known(bot, g):
@@ -37,6 +47,9 @@ def tally(bot, g):
     return counts
 
 
+# Üyenin etkinliklerinden ilk tanınanı simgesiyle alır ve 80 karakterde keser. Spotify için
+# uygulama adı yerine şarkı adı yazılır.
+# Çağıran: person, overview.
 def activity(member):
     """Oyun, müzik veya yayın bilgisini tek satıra indir. Özel durum metni alınmaz."""
     for item in getattr(member, "activities", None) or ():
@@ -48,6 +61,10 @@ def activity(member):
     return ""
 
 
+# Telefon, bilgisayar ve tarayıcı durumlarına bakıp bağlı olanların simgelerini birleştirir.
+# Çevrimdışı üyede boş metin döner.
+# Çağıran: person.
+# Kullandığı: state.
 def platforms(member):
     """Üyenin bağlı olduğu cihazlar."""
     if state(member) == "offline":
@@ -58,6 +75,10 @@ def platforms(member):
     )
 
 
+# Kimlik, ad ve avatarı hazırlar; durum verisi güvenilirse etkinlik ve cihazı da ekler. Hem ses
+# odalarında hem çevrimiçi listelerinde aynı satır biçimi kullanılır.
+# Çağıran: rooms, overview.
+# Kullandığı: services.member_panel.avatar, state, activity, platforms.
 def person(member, visible):
     """Listede gösterilecek üye özeti."""
     row = {
@@ -71,6 +92,9 @@ def person(member, visible):
     return row
 
 
+# Açık ses oturumlarının başlangıç anını istatistik tablosundan okur. Son 90 saniyede
+# güncellenmeyen oturum yarım kalmış sayılıp atlanır.
+# Çağıran: rooms.
 def started(db, gid):
     """Süren ses oturumlarının başlangıcı. Ayrıntılı istatistik kapalıysa boş kalır."""
     return dict(
@@ -81,6 +105,10 @@ def started(db, gid):
     )
 
 
+# Ses ve sahne kanallarını, içindekilerin mikrofon, kulaklık, yayın ve kamera durumuyla döndürür.
+# Süre bilgisi started sonucundan gelir.
+# Çağıran: overview.
+# Kullandığı: started, person.
 def rooms(bot, g, visible):
     """Tüm ses ve sahne kanallarını içindeki üyelerle, dolu olanlar üstte olacak biçimde ver."""
     since = started(bot.store.db, g.id)
@@ -114,6 +142,10 @@ def rooms(bot, g, visible):
     return result
 
 
+# Durum sayılarını, listeleri ve ses odalarını tek yanıtta birleştirir. Etkinliği olan üyeleri öne
+# alır ve büyük sunucuda her listeyi SHOWN sınırında keser.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: known, state, person, activity, tally ve 1 yer daha.
 def overview(bot, g):
     """Canlı durum sayfasının tamamı."""
     visible = known(bot, g)

@@ -24,16 +24,25 @@ from services.bracket_card import bracket_card
 log = logging.getLogger(__name__)
 
 
+# Oyuncu veya takım adını tabloya sığacak ve biçimi bozmayacak hâle getirir.
+# Çağıran: card, Tournaments.open_rooms, Tournaments.report, Tournaments.cup.
 def label(names, uid):
     """Üye veya takım adını tabloda göster."""
     return discord.utils.escape_markdown(names.get(uid, "?"))[:40]
 
 
+# Turdaki maç sayısını final, yarı final gibi okunur ada çevirir.
+# Çağıran: card, Tournaments.open_rooms.
 def stage(size):
     """Tur adını maç sayısından belirle."""
     return {1: "Final", 2: "Yarı final", 4: "Çeyrek final"}.get(size, f"Son {size * 2}")
 
 
+# Turnuvanın kayıt listesini veya maç tablosunu gösterir. Görsel eklendiyse aynı turları metinde
+# yinelemez.
+# Çağıran: Tournaments.enroll, Tournaments.refresh, Tournaments.launch, Tournaments.cup ve 9 yer
+# daha.
+# Kullandığı: label, stage.
 def card(cup, names, champion=None, teams=None, image=False):
     """Kayıt listesini veya eşleşme tablosunu çiz. Görsel varsa yalnızca süren tur yazılır."""
     embed = discord.Embed(title="🏆 " + cup["title"], color=GOLD)
@@ -80,22 +89,38 @@ def card(cup, names, champion=None, teams=None, image=False):
     return embed.set_footer(text=" · ".join(facts))
 
 
+# Takımlı turnuvada kaptanın takım adını yazdığı formdur.
+# Kullanan: Entry.join.
+# Temel sınıf: discord.ui.Modal.
 class TeamForm(discord.ui.Modal, title="Takım kaydı"):
     name = discord.ui.TextInput(label="Takım adı", min_length=2, max_length=30)
 
+    # Form hatasını üyeye gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         await error(i, exc)
 
+    # Takım adını temizleyip Tournaments.enroll ile kaydeder.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: Tournaments.enroll.
     async def on_submit(self, i):
         """Formu gönderen üye takımın kaptanı olur."""
         await i.client.get_cog("Tournaments").enroll(i, " ".join(self.name.value.split()))
 
 
+# Turnuva kartındaki katılma, kadro ve ayrılma düğmelerini taşır.
+# Kullanan: Tournaments, Tournaments.refresh, Tournaments.launch, Tournaments.cup ve 2 yer daha.
+# Temel sınıf: View.
 class Entry(View):
+    # Düğmeleri süresiz kurar, kayıtlar bot yeniden başlasa da sürer.
     def __init__(self):
         """Yeniden başlatmadan sonra da çalışan kayıt düğmeleri."""
         super().__init__(timeout=None)
 
+    # Bireysel turnuvada üyeyi hemen kaydeder, takımlı turnuvada ad formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.tournament.active, cogs.community.public, TeamForm, Tournaments.enroll.
     @discord.ui.button(
         label="Katıl", emoji="🙋", style=discord.ButtonStyle.success, custom_id="hb:cup:join"
     )
@@ -105,6 +130,10 @@ class Entry(View):
             return await i.response.send_modal(TeamForm())
         await i.client.get_cog("Tournaments").enroll(i, i.user.display_name)
 
+    # Kayıtlı kaptana takım arkadaşlarını seçeceği kişisel ekranı açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.tournament.active, cogs.community.public, services.tournament.entries,
+    # database.store.Denied, core.screens.personal ve 1 yer daha.
     @discord.ui.button(label="Kadro", emoji="👥", custom_id="hb:cup:roster")
     async def roster(self, i, button):
         """Kaptana takım arkadaşlarını seçtir."""
@@ -118,16 +147,27 @@ class Entry(View):
             seconds=INFO,
         )
 
+    # Üyeyi veya kaptanın takımını kayıttan çıkarır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Tournaments.enroll.
     @discord.ui.button(label="Ayrıl", custom_id="hb:cup:leave")
     async def leave(self, i, button):
         await i.client.get_cog("Tournaments").enroll(i, None)
 
 
+# Kaptanın takım üyelerini seçtiği menüdür.
+# Kullanan: Entry.roster.
+# Temel sınıf: View.
 class Roster(View):
+    # Seçimin ait olduğu turnuva mesajını saklar.
     def __init__(self, message):
         super().__init__(timeout=INFO)
         self.message = message
 
+    # Botları ve kaptanı eleyip kadroyu kaydeder, kayıt kartını yeniler.
+    # Çağıran: menüden seçim.
+    # Kullandığı: database.store.Denied, cogs.community.public, services.tournament.set_roster,
+    # core.ui.reply, services.tournament.active.
     @discord.ui.select(
         cls=discord.ui.UserSelect, placeholder="Kendin hariç en fazla 9 kişi", max_values=9
     )
@@ -142,11 +182,17 @@ class Roster(View):
         await i.client.get_cog("Tournaments").refresh(i.guild, cups.active(db, i.guild_id))
 
 
+# Maç odasında sonucu bildirme ve yetkili çağırma düğmeleridir.
+# Kullanan: Tournaments, Tournaments.open_rooms.
+# Temel sınıf: View.
 class MatchRoom(View):
+    # Düğmeleri süresiz kurar, süren maçlar yeniden başlatmadan sonra bitirilebilir.
     def __init__(self):
         """Maç odasında yeniden başlatmadan sonra da çalışan sonuç düğmeleri."""
         super().__init__(timeout=None)
 
+    # Basan tarafın kazandığını report işlevine bildirir.
+    # Çağıran: düğmeye basılması.
     @discord.ui.button(
         label="Biz kazandık",
         emoji="🏆",
@@ -156,16 +202,27 @@ class MatchRoom(View):
     async def won(self, i, button):
         await i.client.get_cog("Tournaments").report(i, True)
 
+    # Rakibin kazandığını report işlevine bildirir.
+    # Çağıran: düğmeye basılması.
     @discord.ui.button(label="Rakip kazandı", emoji="🤝", custom_id="hb:cup:lost")
     async def lost(self, i, button):
         await i.client.get_cog("Tournaments").report(i, False)
 
+    # Maç için summon üzerinden yetkili çağırır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Tournaments.summon.
     @discord.ui.button(label="Yetkili çağır", emoji="🛎️", custom_id="hb:cup:help")
     async def call(self, i, button):
         await i.client.get_cog("Tournaments").summon(i)
 
 
+# Turnuva komutlarını, maç odalarını ve Discord mesajlarını yönetir. Tablo ve sonuç kuralları
+# services.tournament içindedir.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Tournaments(commands.Cog):
+    # Turnuva tablolarını ve kalıcı düğmeleri hazırlar, eşzamanlı güncelleme için kilit tutar.
+    # Kullandığı: services.tournament.install, Entry, MatchRoom.
     def __init__(self, bot):
         self.bot = bot
         self.db = bot.store.db
@@ -175,6 +232,10 @@ class Tournaments(commands.Cog):
         bot.add_view(MatchRoom())
         self.calls = {}
 
+    # Kaydı ekler veya ad boşsa siler, ardından bütün katılanları kartta gösterir.
+    # Çağıran: TeamForm.on_submit, Entry.join, Entry.leave.
+    # Kullandığı: cogs.community.public, services.tournament.leave, database.store.Denied,
+    # services.tournament.join, services.tournament.active ve 3 yer daha.
     async def enroll(self, i, name):
         """Kaydı ekle veya name None ise kaldır, ardından kartı yenile."""
         public(i)
@@ -189,6 +250,11 @@ class Tournaments(commands.Cog):
             embed=card(cup, cups.entries(self.db, cup["id"]), teams=cups.roster(self.db, cup["id"]))
         )
 
+    # Turnuva mesajını güncel görselle düzenler. Mesaj silindiyse sonucu kaybetmeden hatayı
+    # bildirir.
+    # Çağıran: Tournaments.sync.
+    # Kullandığı: services.tournament.entries, Tournaments.picture, card,
+    # services.tournament.roster, Entry.
     async def refresh(self, guild, cup, champion=None):
         """Tablo mesajını yenile. Silindiyse kaydı kaybetmeden devam et."""
         channel = guild.get_channel_or_thread(cup["channel"])
@@ -208,6 +274,10 @@ class Tournaments(commands.Cog):
             return False
         return True
 
+    # Eşleşme tablosunu ayrı iş parçacığında çizer. Dosya izni veya çizim yoksa metin tablosuna
+    # dönülür.
+    # Çağıran: Tournaments.refresh.
+    # Kullandığı: services.bracket_card.bracket_card.
     async def picture(self, guild, channel, cup, names):
         """Eşleşme tablosunu çiz. İzin yoksa veya çizim başarısızsa metin tablosu kalır."""
         if not cup["rounds"] or not channel.permissions_for(guild.me).attach_files:
@@ -221,6 +291,11 @@ class Tournaments(commands.Cog):
             return None
         return discord.File(image, filename="turnuva.png", description=cup["title"])
 
+    # Sonuçtan sonra tabloyu, biten odaları ve yeni maçları sırayla günceller. Kilit, eski tablonun
+    # yenisini ezmesini önler.
+    # Çağıran: Tournaments.report, Tournaments.cup.
+    # Kullandığı: services.tournament.load, Tournaments.refresh, Tournaments.close_rooms,
+    # Tournaments.open_rooms.
     async def sync(self, guild, cid, champion=None):
         """Tabloyu yenile, biten maç odalarını kapat ve sıradaki maçları duyur."""
         async with self.lock:
@@ -232,6 +307,9 @@ class Tournaments(commands.Cog):
                 await self.open_rooms(guild, cup)
         return cup, shown
 
+    # Artık beklenmeyen maçların düğmelerini kaldırır ve özel başlıklarını kapatır.
+    # Çağıran: Tournaments.sync.
+    # Kullandığı: services.tournament.waiting.
     async def close_rooms(self, guild, cup):
         live = {frozenset(m[:2]) for m in cups.waiting(cup)} if cup["state"] == "sürüyor" else set()
         for a, b, cid, mid in self.db.execute(
@@ -251,6 +329,11 @@ class Tournaments(commands.Cog):
             except discord.HTTPException:
                 log.warning("Maç odası kapatılamadı • %s", cid)
 
+    # Yeni maçın oyuncularını etiketler ve özel başlık açar. İzin yoksa ana kanalda duyurur, aynı
+    # maçı iki kez açmaz.
+    # Çağıran: Tournaments.sync.
+    # Kullandığı: services.tournament.entries, services.tournament.roster,
+    # services.tournament.waiting, stage, label ve 1 yer daha.
     async def open_rooms(self, guild, cup):
         """Her yeni maç için oyuncuları etiketle. Özel oda açılamazsa ana kanalda duyur."""
         channel = guild.get_channel_or_thread(cup["channel"])
@@ -302,6 +385,10 @@ class Tournaments(commands.Cog):
                     (cup["id"], a, b, place.id, message.id),
                 )
 
+    # Oyuncunun sonuç bildirimini rakibin yanıtıyla eşleştirir. Taraflar anlaşırsa turu ilerletir,
+    # anlaşmazlıkta yetkili çağırır.
+    # Kullandığı: cogs.community.public, core.ui.confirm, services.tournament.active,
+    # services.tournament.claim, Tournaments.alert ve 5 yer daha.
     async def report(self, i, own):
         """Oyuncunun bildirdiği sonucu işle."""
         public(i)
@@ -333,6 +420,10 @@ class Tournaments(commands.Cog):
             self.bot, i.guild, f"Turnuva • {cup['title']} • {text}", "server", actor_id=i.user.id
         )
 
+    # Çağıranın bu maçın oyuncusu olduğunu doğrulayıp yetkililere haber verir.
+    # Çağıran: MatchRoom.call.
+    # Kullandığı: cogs.community.public, services.tournament.active, database.store.Denied,
+    # Tournaments.alert, core.ui.reply.
     async def summon(self, i):
         """Maçtaki oyuncunun yetkili çağrısını beş dakikada bir ilet."""
         public(i)
@@ -346,6 +437,9 @@ class Tournaments(commands.Cog):
         await self.alert(i, cup, "Yetkili çağrısı")
         await reply(i, "Yetkili çağrıldı", "Moderatörlere haber verildi.")
 
+    # Maç başına beş dakikada en çok bir moderatör etiketi ve log gönderir.
+    # Çağıran: Tournaments.report, Tournaments.summon.
+    # Kullandığı: core.audit.audit_event.
     async def alert(self, i, cup, title):
         now = monotonic()
         if self.calls.get(i.message.id, 0) > now:
@@ -366,6 +460,11 @@ class Tournaments(commands.Cog):
             actor_id=i.user.id,
         )
 
+    # Panelden istenen turnuvayı kurup kayıt kartını yollar. Kart gönderilemezse etkin turnuva
+    # kaydını iptal eder.
+    # Çağıran: services.systems_panel.update.
+    # Kullandığı: services.tournament.create, card, services.tournament.active, Entry,
+    # services.tournament.cancel.
     async def launch(self, channel, title, teams, capacity, prize, third, rooms):
         """Web panelinden seçilen kanalda kayıt aç."""
         gid = channel.guild.id
@@ -378,6 +477,11 @@ class Tournaments(commands.Cog):
         with self.db:
             self.db.execute("UPDATE cups SET message=? WHERE id=?", (message.id, cid))
 
+    # Turnuva komutunun oluşturma, başlatma, sonuç, düzeltme, tablo ve iptal seçeneklerini yürütür.
+    # Ödülü yalnızca kurucu belirler.
+    # Çağıran: Discord'da /turnuva komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, cogs.hub.module,
+    # services.tournament.create, card ve 15 yer daha.
     @ac.command(
         name="turnuva", description="Kayıtlı, eşleşme tablolu ve ödüllü bir turnuva yönetir."
     )

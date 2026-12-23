@@ -9,6 +9,9 @@ from services import notebook as n
 from services import workflows as w
 
 
+# Kurucu notunun sınırlı geçmişini, gizliliğini ve eski ekranın üzerine yazamadığını sınar.
+# Kullandığı: database.store.Store, services.notebook.notes, database.store.Denied,
+# services.notebook.history.
 def test_versions(tmp_path):
     db = Store(str(tmp_path / "test.db")).db
     data = {"action": "noteSave", "body": "gizli metin"}
@@ -26,6 +29,9 @@ def test_versions(tmp_path):
     assert all(b"gizli" not in r[0] for r in db.execute("SELECT body FROM owner_versions"))
 
 
+# Otomatik olay kurallarının yalnızca eşikte çalıştığını, beklemeye ve sunucuya uyduğunu sınar.
+# Kullandığı: database.store.Store, services.workflows.update, services.workflows.rules,
+# database.store.Denied, services.workflows.fire.
 def test_rules():
     bot = Obj(store=Store(":memory:"), allowed={7})
     g = Obj(id=7, name="Test", owner=Obj(send=AsyncMock()))
@@ -54,6 +60,8 @@ def test_rules():
     assert int(bot.store.get(7, "emergency")) == 1
 
 
+# Veri olmayan sunucuda özet sayılarının sıfır geldiğini doğrular.
+# Kullandığı: database.store.Store, services.workflows.overview.
 def test_overview():
     bot = Obj(store=Store(":memory:"))
     g = Obj(

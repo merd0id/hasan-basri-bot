@@ -13,6 +13,9 @@ TAG_BONUSES = {
 }
 
 
+# Hangi etiket ödüllerinin alındığını küme olarak verir. Ödül ekranı ve rozetler tekrar ödeme
+# yapmadan durumu buradan öğrenir.
+# Çağıran: cogs.profile.pages, badges.
 def tag_claims(db, gid, uid):
     """Üyenin daha önce aldığı etiket ödülü türlerini döndür."""
     return {
@@ -23,6 +26,10 @@ def tag_claims(db, gid, uid):
     }
 
 
+# Uygun her etiket için bir kerelik coin ve XP verir. Hak satırı benzersiz olduğu için etiket
+# çıkarılıp takılsa da ödül yinelenmez.
+# Çağıran: cogs.automation.Automation.grant.
+# Kullandığı: services.ranking.today, database.release.credit.
 def award_tags(db, gid, uid, kinds):
     """Hak kaydı, cüzdan, işlem geçmişi ve XP birlikte yazılır veya birlikte geri alınır.
 
@@ -48,6 +55,8 @@ def award_tags(db, gid, uid, kinds):
             )
 
 
+# Etiket hakkı ve günlük seri tablolarını kurar. modules.install tarafından çağrılır.
+# Çağıran: database.modules.install.
 def install(db):
     """Seri ve tek seferlik hak tablolarını hazırla."""
     db.execute("""CREATE TABLE IF NOT EXISTS tag_claims(
@@ -59,6 +68,10 @@ def install(db):
     opened TEXT, PRIMARY KEY(guild,user))""")
 
 
+# Günlük ödülden sonra seriyi bir artırır ya da ara uzunsa baştan başlatır. Her yedinci günde seri
+# bonusunu öder.
+# Çağıran: database.modules.balance.
+# Kullandığı: series, database.release.credit.
 def advance(db, gid, uid, now):
     # Son talebin üzerinden 48 saat geçmeden alınan ödüller seriyi sürdürür.
     """Son talep zamanına göre ödül serisini ilerlet."""
@@ -73,6 +86,10 @@ def advance(db, gid, uid, now):
         credit(db, gid, uid, 50, "Seri bonusu")
 
 
+# Üyenin şimdiki serisini ve en iyisini okur. Arası açılan seri veritabanında dururken bile ekranda
+# sıfır görünür.
+# Çağıran: cogs.arcade.Arcade.daily, cogs.community.Community.user_info, advance, badges ve 1 yer
+# daha.
 def series(db, gid, uid):
     """Güncel seri ve rekoru döndür."""
     return db.execute(
@@ -81,6 +98,10 @@ def series(db, gid, uid):
     ).fetchone() or (0, 0)
 
 
+# Oyun, seri, koleksiyon ve sezon kayıtlarından kazanılan rozetleri hesaplar. Rozetler ayrıca
+# saklanmaz, kaynak veriler değişince kendiliğinden güncellenir.
+# Çağıran: cogs.arcade.Arcade.quest, cogs.community.Community.user_info, services.previews.profile.
+# Kullandığı: series, tag_claims.
 def badges(db, gid, uid):
     """Üyenin kazanmış olduğu rozetleri derle."""
     _, best = series(db, gid, uid)
@@ -113,6 +134,10 @@ def badges(db, gid, uid):
     ]
 
 
+# Haftalık hedefleri sayar, tamamlandıysa sandığı açar ve durum metni döndürür. Hafta işareti ile
+# ödeme aynı işlemde olduğundan sandık iki kez açılmaz.
+# Çağıran: cogs.arcade.Arcade.quest.
+# Kullandığı: database.release.credit.
 def weekly(db, gid, uid, games):
     """Haftalık sandığın tekrar açılmasını önleyerek ödülü işle."""
     now = datetime.now(LOCAL)

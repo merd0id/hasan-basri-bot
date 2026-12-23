@@ -18,6 +18,9 @@ from services.publishing import publish_due, schedule
 from services.ranking import Ranking, today
 
 
+# Boş bellek veritabanı verir ve test sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     s = Store(":memory:")
@@ -25,6 +28,9 @@ def store():
     s.db.close()
 
 
+# Banka işlemlerinin parayı eksiltmeden aktardığını ve hatalı miktarı reddettiğini sınar.
+# Kullandığı: database.release.credit, database.community.bank, database.store.Denied,
+# database.community.funds.
 def test_funds_atomic(store):
     db = store.db
     with db:
@@ -39,6 +45,9 @@ def test_funds_atomic(store):
     assert db.execute("SELECT sum(delta) FROM ledger").fetchone()[0] == 100
 
 
+# Hediye alımında para ile envanterin birlikte değiştiğini, ikinci hediyenin reddedildiğini sınar.
+# Kullandığı: database.community.prices, services.ranking.today, database.store.Denied,
+# database.community.gift, database.release.credit ve 1 yer daha.
 def test_gift_atomic(store):
     db = store.db
     price = prices(today())[0]["lav"]
@@ -54,6 +63,8 @@ def test_gift_atomic(store):
     assert db.execute("SELECT * FROM inventory").fetchall() == [(1, 2, "lav")]
 
 
+# Ay derecelerinin yalnızca kendi ayını saydığını ve ödülü bir kez verdiğini sınar.
+# Kullandığı: services.ranking.Ranking, database.community.close_month.
 def test_podium_boundary(store):
     data = Ranking(store)
     with store.db:
@@ -74,6 +85,8 @@ def test_podium_boundary(store):
     ]
 
 
+# Ekip kadrosunun hazır olma, yedek ve ayrılma kurallarını sınar.
+# Kullandığı: cogs.lobby.change, cogs.lobby.card, database.store.Denied, cogs.lobby.LobbyView.
 def test_lobby_waiting():
     s = {"players": [1], "size": 2, "ready": [], "game": "A", "mode": "B", "end": 1}
     for uid in range(2, 8):
@@ -90,6 +103,7 @@ def test_lobby_waiting():
     assert LobbyView().is_persistent()
 
 
+# Ekip durumunun yeni görünümden devam ettiğini ve süresi dolunca kapandığını sınar.
 def test_lobby_restart(store):
     import json
 
@@ -104,6 +118,9 @@ def test_lobby_restart(store):
     with store.db:
         store.db.execute("INSERT INTO lobby VALUES(1,5,6,1,?,?)", (s["end"], json.dumps(s)))
 
+    # Üyeyi ekibe sokar, hazır yapar ve ilanın süresini geçirir.
+    # Çağıran: test_lobby_restart.
+    # Kullandığı: cogs.lobby.LobbyView.press, cogs.lobby.LobbyView, database.store.Denied.
     async def exercise():
         bot = Obj(store=store, allowed={1}, get_cog=lambda name: Obj(lock=asyncio.Lock()))
         i = Obj(
@@ -129,12 +146,16 @@ def test_lobby_restart(store):
     asyncio.run(exercise())
 
 
+# Animasyonlu profil kartının farklı puanlarda birden çok kare ürettiğini doğrular.
+# Kullandığı: services.cards.profile_card.
 @pytest.mark.parametrize("xp", [0, 187, 399])
 def test_gif(xp):
     with Image.open(profile_card("Üye", xp, 1, [], "lav", "neon", 99, animated=True)) as im:
         assert im.n_frames > 1 and im.size == (960, 340)
 
 
+# Log özetinin yalnızca kendi sunucusunu gösterdiğini ve eski kaydı sildiğini sınar.
+# Kullandığı: services.ranking.Ranking, services.insights.insights, database.release.prune.
 def test_index_scoped(store):
     Ranking(store)
     with store.db:
@@ -151,6 +172,8 @@ def test_index_scoped(store):
     assert store.db.execute("SELECT count(*) FROM audit_index").fetchone()[0] == 0
 
 
+# Zamanlanmış duyurunun bir kez gittiğini, sahip değişirse gönderilmediğini sınar.
+# Kullandığı: services.publishing.schedule, services.publishing.publish_due.
 @pytest.mark.parametrize("changed", [False, True])
 def test_announcement(store, monkeypatch, changed):
     monkeypatch.setattr("services.publishing.audit_event", AsyncMock())
@@ -176,6 +199,8 @@ def test_announcement(store, monkeypatch, changed):
         assert ch.send.await_args.kwargs["allowed_mentions"].everyone is False
 
 
+# Mesaj önizlemesinin izinle açıldığını ve gizli değer ile yaş sınırlı kanalı koruduğunu sınar.
+# Kullandığı: cogs.guard.excerpts.
 def test_preview_is_opt_in_and_skips_restricted_channels(store):
     from unittest.mock import Mock
 
@@ -210,6 +235,9 @@ def test_preview_is_opt_in_and_skips_restricted_channels(store):
     assert not excerpts(bot, g, message)
 
 
+# Günlük oyun sınırının banka hareketlerini saymadığını doğrular.
+# Kullandığı: database.release.credit, services.games.play, database.community.funds,
+# database.store.Denied.
 def test_reward_limit_excludes_bank(store):
     from services.games import play
 
@@ -226,6 +254,9 @@ def test_reward_limit_excludes_bank(store):
     assert funds(store.db, 1, 1) == before
 
 
+# Mesaj trafiğinin sunucuya göre tutulduğunu ve süresi dolunca silindiğini sınar.
+# Kullandığı: cogs.guard.register, services.insights.record_health, services.insights.trends,
+# database.release.prune.
 def test_traffic_retention(store):
     from cogs.guard import register
     from services.insights import record_health, trends

@@ -12,10 +12,16 @@ from core.config import settings
 from services.webhooks import ROUTES, Target
 
 
+# Kanal izinlerini sıradan bağımsız karşılaştırılabilir hâle getirir.
+# Çağıran: shared_permissions, plan, provision.inspect.
 def signature(rows: list) -> list:
     return sorted((int(o["id"]), int(o["type"]), int(o["allow"]), int(o["deny"])) for o in rows)
 
 
+# Kategori ve ana log kanallarının aynı özel izinleri taşıdığını doğrular. Yeni kanallar bu
+# izinlerle oluşturulur.
+# Çağıran: provision, provision.inspect.
+# Kullandığı: signature.
 def shared_permissions(channels: list, gid: int, category: int) -> list:
     """Kategorinin yedi ana logla birebir eşleşmesini zorunlu tut."""
     (cat,) = [c for c in channels if int(c["id"]) == category and c["type"] == 4]
@@ -36,6 +42,10 @@ def shared_permissions(channels: list, gid: int, category: int) -> list:
     return rows
 
 
+# Var olan log kanallarını ve webhook'ları sahipliğiyle eşleştirir. Bota ait olmayan bir kanalı
+# benzer adı yüzünden kullanmaz.
+# Çağıran: provision.inspect.
+# Kullandığı: signature.
 def plan(
     channels: list,
     hooks: list,
@@ -104,6 +114,8 @@ def plan(
     return result
 
 
+# Dosyayı geçici ad üzerinden yazar, eşzamanlı ikinci yazma varsa durur.
+# Çağıran: provision.
 def save(path: Path, text: str) -> None:
     tmp = path.with_suffix(".new")
     with tmp.open("x") as f:
@@ -111,6 +123,10 @@ def save(path: Path, text: str) -> None:
     tmp.replace(path)
 
 
+# Eksik operasyon kanallarını ve webhook'ları hazırlar. Uygulama seçilmediyse yalnızca eksikleri
+# gösterir.
+# Çağıran: main.
+# Kullandığı: shared_permissions, save, services.webhooks.Target.
 async def provision(
     client: discord.Client,
     gid: int,
@@ -130,6 +146,10 @@ async def provision(
         else None
     )
 
+    # Kanalları her adımda yeniden okuyup planı doğrular, arada değişen izinlerin üzerine yazmayı
+    # önler.
+    # Çağıran: provision.
+    # Kullandığı: signature, shared_permissions, plan.
     async def inspect():
         channels = await http.get_all_guild_channels(gid)
         if template is not None and signature(template) != signature(
@@ -190,6 +210,9 @@ async def provision(
     save(folder / "github.key", secrets["development"])
 
 
+# Komut seçeneklerini, özel klasör izinlerini ve kilidi denetleyip provision işlemini başlatır.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.config.settings, provision.
 async def main() -> None:
     import fcntl
 

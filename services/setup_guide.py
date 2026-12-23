@@ -6,6 +6,8 @@ from core.audit import destination
 from services import welcome_center as wc
 
 
+# Kurulum listesindeki tek adımın metnini, komutunu, panel sayfasını ve tamamlanma durumunu taşır.
+# Kullanan: steps.
 @dataclass(frozen=True)
 class Step:
     icon: str
@@ -17,13 +19,22 @@ class Step:
     done: bool
 
 
+# Kayıtlı ayarlara ve sunucudaki gerçek kanallara bakarak eksik adımları belirler. Kurucuyu
+# yalnızca açık modüller için yönlendirir.
+# Çağıran: core.start_panel.setup_text, services.live_panel.counts.
+# Kullandığı: Step, core.audit.destination, services.welcome_center.settings.
 def steps(bot, g):
     """Adımları kurulum sırasıyla getir. Kapatılan modüller listeye girmez."""
     store = bot.store
 
+    # Modülün sunucuda açık olup olmadığını okur. Ayar hiç yazılmamışsa modül açık kabul edilir.
+    # Çağıran: steps.
     def active(module):
         return store.get(g.id, "module:" + module, "1") == "1"
 
+    # Kayıtlı kimliğin sunucuda hâlâ bir kanal veya role karşılık geldiğini doğrular. Silinmiş
+    # hedef tamamlanmış görünmez.
+    # Çağıran: steps.
     def exists(find, value):
         return bool(value and str(value).isdigit() and find(int(value)))
 
@@ -90,5 +101,7 @@ def steps(bot, g):
     return items
 
 
+# Tamamlanan adımların yüzdesini hesaplar. Kurulum kartındaki ilerleme çubuğu bunu kullanır.
+# Çağıran: core.start_panel.setup_text.
 def percent(items):
     return round(100 * sum(step.done for step in items) / len(items))

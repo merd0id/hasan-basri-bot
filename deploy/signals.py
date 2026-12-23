@@ -6,6 +6,8 @@ import time
 from pathlib import Path
 
 
+# Servisin son beş dakikalık günlük satırlarını sınırlı sayıda okur.
+# Çağıran: modül düzeyi.
 def recent(unit: str, *args: str) -> list[str]:
     rows = subprocess.check_output(
         [
@@ -28,6 +30,9 @@ def recent(unit: str, *args: str) -> list[str]:
     return rows.splitlines()
 
 
+# SSH, veritabanı ve uygulama hatalarını sayar. Günlük metni dışarı çıkmaz, monitor.py yalnızca
+# sayıları okur.
+# Çağıran: modül düzeyi.
 def counts(ssh: list[str], bot: list[str]) -> dict[str, int]:
     return {
         "ssh": sum("Failed password" in s or "Failed publickey" in s for s in ssh),

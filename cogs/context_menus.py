@@ -17,6 +17,10 @@ from services import reports
 REPORTS_PER_HOUR = 5
 
 
+# Seçilen kişinin hâlâ sunucuda olduğunu doğrular. Ayrılmış kişide uyarı ve susturma uygulanamadığı
+# için anlaşılır yanıt verir.
+# Çağıran: show_profile, warn, mute.
+# Kullandığı: database.store.Denied.
 def present(member):
     """Discord, sunucudan ayrılmış kişiler için Member yerine User gönderir."""
     if not isinstance(member, discord.Member):
@@ -24,6 +28,10 @@ def present(member):
     return member
 
 
+# Bildirimin hedefini, log kanalını, tekrarı ve saatlik sınırı denetler. Form açılırken ve
+# gönderilirken ayrı ayrı çağrılır.
+# Çağıran: ReportForm.on_submit, report.
+# Kullandığı: cogs.community.public, database.store.Denied, core.audit.destination.
 def reportable(i, message):
     """Bildirimi kaydetmeden önce hedefi, log kanalını ve tekrarları denetle."""
     db = public(i).db
@@ -47,6 +55,9 @@ def reportable(i, message):
     return db
 
 
+# Bildirim kartına girecek kısa mesaj metnini hazırlar. Yaş sınırlı kanalda, log ayarı izin
+# vermiyorsa içeriği yazmaz.
+# Çağıran: ReportForm.on_submit.
 def excerpt(i, message):
     """Bildirilen metni hazırla. Yaş sınırlı kanallarda log tercihini koru."""
     channel = message.channel
@@ -60,7 +71,12 @@ def excerpt(i, message):
     return "\n".join(parts) or "Metin yok."
 
 
+# Üyenin mesajı yetkililere bildirirken gerekçe yazdığı formdur.
+# Kullanan: report.
+# Temel sınıf: Form.
 class ReportForm(Form):
+    # Bildirilen mesajı saklar ve hangi bilgilerin yetkililere gideceğini alan ipucunda söyler.
+    # Kullandığı: cogs.mod_forms.reason_field.
     def __init__(self, message):
         super().__init__(title="Yetkiliye bildir")
         self.message = message
@@ -68,6 +84,11 @@ class ReportForm(Form):
         self.reason.placeholder = "Adın, sebebin ve mesajın içeriği yetkililere iletilir."
         self.add_item(self.reason)
 
+    # Bildirimi kaydedip moderasyon loguna düğmeli kart gönderir. Kart iletilemezse kaydı geri
+    # alır, üye yeniden deneyebilir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: database.store.Denied, reportable, database.report_store.add,
+    # core.audit.audit_event, services.reports.controls ve 4 yer daha.
     async def on_submit(self, i):
         """Mesajı moderasyon loguna gönder. Gönderilemezse tekrar denenebilsin."""
         message = self.message
@@ -123,6 +144,10 @@ class ReportForm(Form):
         )
 
 
+# Sağ tık menüsünden profil komutunu çalıştırır. Kısa yol adı kaydedildiği için komutun kanal
+# kuralları burada da geçerlidir.
+# Çağıran: ContextMenus.
+# Kullandığı: cogs.community.public, present.
 async def show_profile(i: discord.Interaction, member: discord.Member):
     """Seçilen üyenin /kullanıcıbilgi kartını aç."""
     public(i)
@@ -132,6 +157,10 @@ async def show_profile(i: discord.Interaction, member: discord.Member):
     await command.callback(command.binding, i, member)
 
 
+# Sağ tık menüsünden kişinin sicilini açar. Kimlikle aradığı için sunucudan ayrılanlarda da sonuç
+# verir.
+# Çağıran: ContextMenus.
+# Kullandığı: core.permissions.access.
 async def show_record(i: discord.Interaction, user: discord.User):
     """Son işlemleri göster. Sunucudan ayrılmış kişilerde de çalışır."""
     access(i)
@@ -140,24 +169,37 @@ async def show_record(i: discord.Interaction, user: discord.User):
     await command.callback(command.binding, i, member_id=str(user.id))
 
 
+# Yetkiyi denetleyip seçilen üye için uyarı formunu açar.
+# Çağıran: ContextMenus.
+# Kullandığı: core.permissions.access, cogs.mod_forms.open_form, cogs.mod_forms.WarnForm, present.
 async def warn(i: discord.Interaction, member: discord.Member):
     """Uyarı formunu aç."""
     access(i)
     await open_form(i, WarnForm(present(member)))
 
 
+# Yetkiyi denetleyip seçilen üye için süreli susturma formunu açar.
+# Çağıran: ContextMenus.
+# Kullandığı: core.permissions.access, cogs.mod_forms.open_form, cogs.mod_forms.TimeoutForm,
+# present.
 async def mute(i: discord.Interaction, member: discord.Member):
     """Süre ve sebep soran susturma formunu aç."""
     access(i)
     await open_form(i, TimeoutForm(present(member)))
 
 
+# Mesaj bildirilebiliyorsa gerekçe formunu gösterir. Geçersiz bildirimde üye boşuna form doldurmaz.
+# Çağıran: ContextMenus.
+# Kullandığı: reportable, ReportForm.
 async def report(i: discord.Interaction, message: discord.Message):
     """Bildirim formunu aç."""
     reportable(i, message)
     await i.response.send_modal(ReportForm(message))
 
 
+# Mesaja yıldız verir veya yıldızı geri alır, toplam sayıyı gösterir.
+# Çağıran: ContextMenus.
+# Kullandığı: cogs.board.star, core.ui.reply.
 async def give_star(i: discord.Interaction, message: discord.Message):
     """Mesaja yıldız ver veya yıldızı geri al."""
     given, total = star(i, message)
@@ -168,6 +210,9 @@ async def give_star(i: discord.Interaction, message: discord.Message):
     )
 
 
+# Etkinlik kartına yanıt verenleri yetkiliye listeler. Mesaj sınırı için ilk seksen kişiyi yazar.
+# Çağıran: ContextMenus.
+# Kullandığı: cogs.board.answers, core.ui.reply.
 async def show_answers(i: discord.Interaction, message: discord.Message):
     """Etkinliğe katılacakları listele."""
     rows = answers(i, message)
@@ -177,7 +222,13 @@ async def show_answers(i: discord.Interaction, message: discord.Message):
     await reply(i, f"Etkinlik yanıtları • {len(rows)} kişi", "\n".join(lines) or "Henüz yanıt yok.")
 
 
+# Üye ve mesaj sağ tık menülerini komut ağacına bağlar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class ContextMenus(commands.Cog):
+    # Menü adlarını işlevlerle eşler. Sayılar uyuşmazsa bot açılırken hata verir, yanlış işlev
+    # bağlanmaz.
+    # Kullandığı: show_profile, show_record, warn, mute, report ve 2 yer daha.
     def __init__(self, bot):
         self.bot = bot
         self.menus = [
@@ -189,11 +240,16 @@ class ContextMenus(commands.Cog):
             )
         ]
 
+    # Bileşen yüklenince menüleri komut ağacına ekler. discord.py bu menüleri kendiliğinden
+    # kaydetmez.
+    # Çağıran: modül yüklenince discord.py.
     async def cog_load(self):
         """Menüleri komut ağacına ekle."""
         for menu in self.menus:
             self.bot.tree.add_command(menu)
 
+    # Bileşen kaldırılınca menüleri ağaçtan siler. Yeniden yüklemede aynı ad çakışmaz.
+    # Çağıran: modül kaldırılınca discord.py.
     async def cog_unload(self):
         """Modül kaldırıldığında menüleri de kaldır."""
         for menu in self.menus:

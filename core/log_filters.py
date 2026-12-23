@@ -14,10 +14,15 @@ LABELS = {
 COUNTER = "counter_log_visible"
 
 
+# "mute:<tür>:<kanal>" ayarı 1 ise True döner. audit_event ve önbellek bu kanalı böyle atlar.
+# Çağıran: core.audit.audit_event, core.log_cache.permitted.
 def muted(store, gid, kind, cid):
     return store.get(gid, f"mute:{kind}:{cid}") == "1"
 
 
+# Kayıtlı susturma anahtarlarını (tür, kanal) çiftlerine böler. Tanınmayan veya bozuk anahtarlar
+# listeye alınmaz.
+# Çağıran: core.audit.dashboard, Filters.
 def rules(store, gid):
     return [
         (kind, int(cid))
@@ -30,10 +35,17 @@ def rules(store, gid):
     ]
 
 
+# İzinli sunucuda olduğunu ve kullanıcının kurucu olduğunu doğrular. Filtre bir olayı görünmez
+# kıldığı için yalnızca kurucu değiştirebilir.
+# Çağıran: change, MuteButton.callback, Filters.interaction_check.
 def owner(i):
     return i.guild_id in i.client.allowed and i.guild and i.user.id == i.guild.owner_id
 
 
+# Kurucuyu onaydan önce ve sonra denetler, ayarı yazar ve değişikliği bot loguna bildirir.
+# Metindeki gelecek zaman, işlem bitince geçmiş zamana çevrilir.
+# Çağıran: MuteButton.callback, Filters.restore, Filters.toggle.
+# Kullandığı: owner, core.screens.personal, core.ui.confirm, core.audit.audit_event.
 async def change(i, key, value, detail):
     from core.audit import audit_event
 
@@ -60,12 +72,18 @@ async def change(i, key, value, detail):
     )
 
 
+# Log kartının altındaki "Logu sustur" düğmesi. Kanal kimliği custom_id içinde olduğu için eski
+# kartlarda da çalışır.
+# Kullanan: core.audit.audit_event, core.bot.Bot.setup_hook.
+# Temel sınıf: discord.ui.DynamicItem[discord.ui.Button].
 class MuteButton(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"hb:mute:(message|server|invite|counter):([0-9]{1,20})",
 ):
     """Kartın kaynak kanalını yeniden başlatmadan sonra da koru."""
 
+    # Türü ve kaynak kanalı saklar. counter türü tek bir kanalı değil bütün sayaç loglarını
+    # susturur.
     def __init__(self, kind, cid):
         self.kind, self.cid = kind, cid
         super().__init__(
@@ -76,10 +94,15 @@ class MuteButton(
             )
         )
 
+    # Mesajdaki düğme kimliğinden nesneyi yeniden kurar.
+    # Çağıran: kalıcı düğmeye basılınca discord.py.
     @classmethod
     async def from_custom_id(cls, interaction, item, match):
         return cls(match[1], int(match[2]))
 
+    # Kurucuyu ve kanalın varlığını denetler, ardından onaylı değişikliği change ile yapar.
+    # Çağıran: tıklama veya seçim gelince discord.py.
+    # Kullandığı: owner, core.screens.personal, change.
     async def callback(self, i):
         if not owner(i) or not i.guild.get_channel_or_thread(self.cid):
             return await personal(
@@ -95,7 +118,14 @@ class MuteButton(
         )
 
 
+# Susturulmuş kaynakları listeleyen ve yeniden açan ekran. /ayarlar içindeki "Log filtreleri"
+# düğmesinden açılır.
+# Kullanan: core.audit.SettingsView.filters, Filters.navigate, Filters.refresh.
+# Temel sınıf: discord.ui.View.
 class Filters(discord.ui.View):
+    # Kuralları onarlı sayfalara böler, kartı ve menüyü birlikte kurar. Kart da burada hazırlanır,
+    # çünkü menü seçenekleriyle aynı satırları kullanır.
+    # Kullandığı: rules.
     def __init__(self, i, page=0):
         super().__init__(timeout=300)
         store = i.client.store
@@ -136,6 +166,9 @@ class Filters(discord.ui.View):
                 placeholder="Yeniden açılacak kaydı seç", options=options, row=0
             )
 
+            # Menüde seçilen kuralı None yazarak siler ve ekranı yeniler.
+            # Çağıran: Filters.
+            # Kullandığı: change, Filters.refresh.
             async def restore(j):
                 kind, cid = menu.values[0].split(":")
                 await change(
@@ -155,6 +188,10 @@ class Filters(discord.ui.View):
         ]:
             button = discord.ui.Button(label=label, disabled=disabled, row=1)
 
+            # target varsayılan değerle bağlanır. Böyle yapılmazsa döngüdeki bütün düğmeler son
+            # sayfayı açardı.
+            # Çağıran: Filters.
+            # Kullandığı: Filters, core.screens.personal.
             async def navigate(j, target=index):
                 view = Filters(j, target)
                 await personal(j, embed=view.card, view=view, mode="edit", seconds=SETTINGS)
@@ -164,6 +201,10 @@ class Filters(discord.ui.View):
             self.add_item(button)
         counter = discord.ui.Button(label="Sayaç logunu " + ("sustur" if visible else "aç"), row=2)
 
+        # Otomatik sayaç loglarını açar veya kapatır. Sayaç kanalları sık güncellendiği için
+        # varsayılan durum sessizdir.
+        # Çağıran: Filters.
+        # Kullandığı: change, Filters.refresh.
         async def toggle(j):
             await change(
                 j,
@@ -176,9 +217,15 @@ class Filters(discord.ui.View):
         counter.callback = toggle
         self.add_item(counter)
 
+    # Kurucu olmayanların tıklamalarını durdurur.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: owner.
     async def interaction_check(self, i):
         return bool(owner(i))
 
+    # Değişiklikten sonra ilk mesajı güncel listeyle düzenler ve eski görünümü kapatır.
+    # Çağıran: Filters.restore, Filters.toggle.
+    # Kullandığı: core.screens.personal.
     async def refresh(self, i, page):
         view = Filters(i, page)
         await personal(i, embed=view.card, view=view, mode="original", seconds=SETTINGS)

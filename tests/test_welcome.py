@@ -10,7 +10,12 @@ from cogs.welcome import Welcome
 from database.store import Denied, Store
 
 
+# Hatırlatıcının yeniden başlatmada kaldığını, bir kez gittiğini ve başkasınca silinemediğini
+# sınar.
 def test_reminder_restart_and_scope(tmp_path):
+    # Hatırlatıcı kurar, veritabanını yeniden açar ve teslim zamanını getirir.
+    # Çağıran: test_reminder_restart_and_scope.
+    # Kullandığı: database.store.Store, cogs.welcome.Welcome, database.store.Denied.
     async def run():
         path = tmp_path / "r.sqlite"
         store = Store(path)
@@ -45,7 +50,11 @@ def test_reminder_restart_and_scope(tmp_path):
     asyncio.run(run())
 
 
+# Karşılamanın botlara ve acil durumda gönderilmediğini doğrular.
 def test_join_skips_bots_and_emergency():
+    # Bot, acil durum ve olağan üye katılımını sırayla dener.
+    # Çağıran: test_join_skips_bots_and_emergency.
+    # Kullandığı: database.store.Store, cogs.welcome.Welcome, cogs.welcome.Welcome.welcome_member.
     async def run():
         store = Store(":memory:")
         channel = Obj(send=AsyncMock())
@@ -67,11 +76,15 @@ def test_join_skips_bots_and_emergency():
     asyncio.run(run())
 
 
+# Baskında acil durumun katılım rolünden önce açıldığını sınar.
 def test_raid_stops_welcome_before_join_role(monkeypatch):
     import discord
 
     from cogs.guard import Guard
 
+    # Sınırı dolduran yeni üyeyi sunucuya sokar.
+    # Çağıran: test_raid_stops_welcome_before_join_role.
+    # Kullandığı: database.store.Store, cogs.welcome.Welcome, cogs.guard.Guard.
     async def run():
         store = Store(":memory:")
         store.put(1, "raid", "[2,30,true]")

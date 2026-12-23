@@ -19,6 +19,9 @@ LOSS = [10, 25]
 MIN_SEGMENTS = 500
 
 
+# Yoklanacak adresleri ortam ayarından okuyup sıkı biçimde doğrular. İzleme servisi yanlış ayarla
+# rastgele adreslere istek göndermesin diye vardır.
+# Çağıran: deploy.monitor.main.
 def targets(text: str) -> dict[str, str]:
     """HB_PROBE_URLS içindeki en fazla beş HTTPS adresi. Etiket adres ve yoldur."""
     result = {}
@@ -38,6 +41,9 @@ def targets(text: str) -> dict[str, str]:
     return result
 
 
+# Alan adını çözmeyi dener ve süresini ölçer. probe önce bunu çağırır, çünkü DNS bozuksa diğer
+# sonuçlar anlamsızdır.
+# Çağıran: probe.
 async def resolve(host: str) -> dict:
     start = time.monotonic()
     try:
@@ -50,6 +56,9 @@ async def resolve(host: str) -> dict:
     return {"ok": True, "ms": round((time.monotonic() - start) * 1000)}
 
 
+# HTTPS bağlantısını elle kurup yalnızca ilk yanıt satırını okur. Süreyi, durum kodunu ve
+# sertifikanın kalan gününü aynı sonuçta döndürür.
+# Çağıran: probe.
 async def fetch(url: str, limit: int = 400, context: ssl.SSLContext | None = None) -> dict:
     """Her seferinde yeni bağlantı kur. Süre TCP, TLS ve ilk yanıt satırını kapsar."""
     parts = urlsplit(url)
@@ -93,6 +102,10 @@ async def fetch(url: str, limit: int = 400, context: ssl.SSLContext | None = Non
             writer.transport.abort()
 
 
+# DNS, Discord ve ayarlı adresleri birlikte yoklar. İzleme servisi her turda bu sonucu judge ve
+# record işlevlerine verir.
+# Çağıran: deploy.monitor.Monitor.network.
+# Kullandığı: resolve, fetch.
 async def probe(urls: dict[str, str]) -> dict[str, dict]:
     """DNS çalışmıyorsa diğer hedefler ayrı arıza sayılmaz."""
     dns = await resolve("discord.com")
@@ -103,6 +116,10 @@ async def probe(urls: dict[str, str]) -> dict[str, dict]:
     return {DNS: dns, **dict(zip([API, *urls], rows, strict=True))}
 
 
+# Linux ağ sayaçlarını okur. Başka işletim sisteminde veya dosya eksikse boş döner, izleme
+# çalışmayı sürdürür.
+# Çağıran: deploy.monitor.Monitor.network.
+# Kullandığı: services.system_health.lines, services.system_health.traffic.
 def counters() -> dict | None:
     """Açılıştan beri artan bağlantı sayaçları."""
     tcp = [s.split()[1:] for s in lines("/proc/net/snmp") if s.startswith("Tcp:")]
@@ -119,6 +136,9 @@ def counters() -> dict | None:
     }
 
 
+# İki okuma arasındaki farktan hız ve yeniden gönderim oranı hesaplar. Az trafikte oran yanıltıcı
+# olacağı için kayıp alanı boş kalır.
+# Çağıran: deploy.monitor.Monitor.network.
 def flow(before: dict | None, after: dict | None, seconds: float) -> dict:
     """İki sayaç arasındaki hız ve kayıp. Sayaç sıfırlandıysa bu aralığı atla."""
     if not before or not after or seconds <= 0 or any(after[k] < before[k] for k in after):
@@ -135,12 +155,18 @@ def flow(before: dict | None, after: dict | None, seconds: float) -> dict:
     return result
 
 
+# Kesinti süresini dakika veya saat olarak yazar. judge geri dönüş bildiriminde kullanır.
+# Çağıran: judge.
 def length(seconds: int) -> str:
     minutes = max(1, round(seconds / 60))
     hours, minutes = divmod(minutes, 60)
     return f"{hours} sa {minutes} dk" if hours else f"{minutes} dk"
 
 
+# Yoklama sonuçlarını önceki durumla karşılaştırıp bildirim listesi üretir. Tek seferlik aksama
+# kanalda alarm oluşturmaz.
+# Çağıran: deploy.monitor.Monitor.network.
+# Kullandığı: length.
 def judge(net: dict, results: dict[str, dict], names: list[str], now: int) -> list[list]:
     """Üç ardışık hatada bir uyarı, iki ardışık başarıda süreyle birlikte dönüş bildirimi."""
     events = []
@@ -180,6 +206,9 @@ def judge(net: dict, results: dict[str, dict], names: list[str], now: int) -> li
     return events
 
 
+# Sonuçları beş dakikalık satırlarda toplar ve 24 saatten eskisini atar. Panel grafiği her ölçümü
+# ayrı saklamadan çizilir.
+# Çağıran: deploy.monitor.Monitor.network.
 def record(net: dict, now: int, results: dict[str, dict], rates: dict) -> None:
     """Son 24 saat için beş dakikalık toplamlar. Süre yalnızca başarılı API yanıtından alınır."""
     slot = now // 300
@@ -202,6 +231,9 @@ def record(net: dict, now: int, results: dict[str, dict], rates: dict) -> None:
     history[:] = [v for v in history if v[0] > slot - 288]
 
 
+# Hedeflerin durumunu, çalışma oranını ve grafik noktalarını hazırlar. Web paneli ve Discord aynı
+# hesaplanmış veriyi gösterir.
+# Çağıran: deploy.monitor.Monitor.command, deploy.monitor.Monitor.tick, brief.
 def summary(net: dict) -> dict:
     """Panel ve Discord kartının ortak görünümü."""
     history = net.get("history", [])
@@ -233,6 +265,10 @@ def summary(net: dict) -> dict:
     }
 
 
+# Ağın başarı oranını ve API süresini tek satıra indirir. Günlük sistem özeti ölçüm varsa bu satırı
+# ekler.
+# Çağıran: services.health_history.daily.
+# Kullandığı: summary.
 def brief(net: dict) -> str:
     """Günlük özetin ağ satırı."""
     data = summary(net)

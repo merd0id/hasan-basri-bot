@@ -11,6 +11,11 @@ from database.store import Denied
 ChatChannel = discord.TextChannel | discord.VoiceChannel | discord.StageChannel
 
 
+# Önce access ile kurucuyu, sonra kanal türünü denetler. Forum veya konu gibi yerlerde kilit ve
+# yavaş mod çalışmadığı için kabul edilmez.
+# Çağıran: cogs.admin.Admin.lock, cogs.admin.Admin.unlock, cogs.admin.Admin.slowmode,
+# cogs.cleanup.verify.
+# Kullandığı: access, database.store.Denied.
 def owner_channel(interaction):
     """Kurucunun mesajları yönetebileceği sunucu sohbetini doğrula."""
     access(interaction, True)
@@ -19,6 +24,10 @@ def owner_channel(interaction):
     return interaction.channel
 
 
+# Seçili rolü moderatör rolünün sırasıyla karşılaştırır. Sıra bozulduysa None döner, böylece altta
+# kalan bir rol yönetici yetkisi vermez.
+# Çağıran: cogs.ticket_views.Request.on_submit, core.audit.usable, staff_level,
+# services.live_panel.tickets ve 4 yer daha.
 def admin_role(store, guild):
     """Kurucunun seçtiği yönetici rolü. Moderatör rolünün altına inerse geçersiz sayılır."""
     roles = store.roles(guild.id)
@@ -28,6 +37,11 @@ def admin_role(store, guild):
     return role if moderator and role > moderator else None
 
 
+# Kurucu, yönetici, moderatör sırasıyla bakar ve ilk eşleşeni döndürür. Komutlar, panel ve destek
+# aynı sıralamayı buradan alır.
+# Çağıran: cogs.automod.respond, cogs.content_guard.review, cogs.events.Events.ticket,
+# cogs.events.Events.on_message ve 12 yer daha.
+# Kullandığı: admin_role.
 def staff_level(store, guild, member):
     """Üyenin yetki düzeyi: "owner", "admin", "mod" veya None. Acil durumu çağıran denetler."""
     if member.id == guild.owner_id:
@@ -40,6 +54,12 @@ def staff_level(store, guild, member):
     return None
 
 
+# Yetkili komutların ilk satırında çağrılır. Sunucuyu, düzeyi ve acil durumu sınar, uygun değilse
+# Denied yükseltir. Acil durumda yetkililerin de durması, ele geçirilmiş bir yetkili hesabın
+# zararını sınırlar.
+# Çağıran: cogs.admin.Admin.logs, cogs.admin.Admin.search_logs, cogs.admin.Admin.settings,
+# cogs.admin.Admin.emergency ve 75 yer daha.
+# Kullandığı: database.store.Denied, staff_level.
 def access(interaction, owner_only=False, *, admin=False):
     """Sunucu, kurucu ve rol bilgilerini yetki denetiminden sonra döndür.
 
@@ -62,6 +82,11 @@ def access(interaction, owner_only=False, *, admin=False):
     return guild, owner, roles
 
 
+# Rolün genel ve kanala özel izinlerini güvenli izin listesiyle karşılaştırır. Botun dağıttığı bir
+# rol yanlışlıkla yönetim yetkisi taşırsa herkes yetkili olabilirdi.
+# Çağıran: cogs.community.Community.validate, cogs.registration_setup.check_roles,
+# cogs.registration_setup.check_guest, configure_roles ve 2 yer daha.
+# Kullandığı: database.store.Denied.
 def safe_role(guild, role, *, moderator=False, registration=False):
     """Yönetilecek rolün güvenli olduğunu doğrula."""
     if not role or role.is_default() or role.managed:
@@ -99,6 +124,10 @@ def safe_role(guild, role, *, moderator=False, registration=False):
             )
 
 
+# İki rolü safe_role ile sınar ve bot > moderatör > üye sırasını ister. Bot, kendi üstündeki rolü
+# Discord kuralı gereği yönetemez.
+# Çağıran: cogs.moderation.Moderation.setup, initial_setup, services.setup_panel.roles_save.
+# Kullandığı: safe_role, database.store.Denied.
 def configure_roles(guild, store, moderator, member):
     """Moderatör ve üye rollerini doğrulayıp kaydet."""
     safe_role(guild, moderator, moderator=True)
@@ -108,6 +137,10 @@ def configure_roles(guild, store, moderator, member):
     store.setup(guild.id, moderator.id, member.id)
 
 
+# Roller zaten kayıtlıysa dokunmaz, değilse ortamdan gelen kimliklerle kurar. Kurucunun sonradan
+# yaptığı seçimi ezmemek için yalnızca bir kez çalışır.
+# Çağıran: core.bot.Bot.check_setup.
+# Kullandığı: configure_roles.
 def initial_setup(guild, store, role_ids):
     """İlk kurulum ayarlarını uygula."""
     if not role_ids or store.roles(guild.id):
@@ -117,6 +150,11 @@ def initial_setup(guild, store, role_ids):
     return True
 
 
+# Kurucuya, bota, kendine ve üst roldekilere işlemi reddeder. Yetkililerin birbirine ceza vermesi
+# de burada engellenir. Ret durumunda Denied yükselir.
+# Çağıran: cogs.policy.target, services.moderation.perform, services.registration.Registry.decide,
+# services.reports.remove ve 1 yer daha.
+# Kullandığı: database.store.Denied.
 def check_target(guild, actor, target, owner, moderator_id):
     """İşlem hedefini rol hiyerarşisine göre denetle."""
     if target.bot or target.id in (guild.owner_id, actor.id):
@@ -131,6 +169,10 @@ def check_target(guild, actor, target, owner, moderator_id):
         raise Denied("Yetkililere veya eşit ve üst rollere işlem yapamazsın.")
 
 
+# /komutayar ile kaydedilen rol ve kanal sınırını okur. Sınır yoksa True döner. Yalnızca erişimi
+# daraltır, tek başına yetki vermez.
+# Çağıran: cogs.arcade.Wardrobe.apply, cogs.arcade.Counter.pick, cogs.cleanup.verify,
+# cogs.community.Community.profile ve 22 yer daha.
 def policy_allows(i, name):
     """Komuta özgü rol ve kanal koşullarını değerlendir."""
     import json
@@ -159,7 +201,15 @@ MENUS = {
 }
 
 
+# Discord komutlarının tümünü çalışmadan önce karşılayan ağaç. create_bot tarafından tree_cls
+# olarak verilir.
+# Kullanan: core.bot.create_bot.
+# Temel sınıf: discord.app_commands.CommandTree.
 class PolicyTree(discord.app_commands.CommandTree):
+    # Süre ölçümünü başlatır, sonra komutun veya sağ tık menüsünün karşılık geldiği komutların
+    # sınırına bakar. Uygun değilse kişisel uyarı yollar ve False döner, komut hiç çalışmaz.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: policy_allows, core.screens.personal.
     async def interaction_check(self, interaction):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         if interaction.type != discord.InteractionType.application_command:

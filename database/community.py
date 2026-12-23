@@ -7,6 +7,9 @@ from database.store import Denied
 from services.ranking import bounds, today
 
 
+# Tabloları yoksa oluşturur, varsa dokunmaz. Her açılışta çalışır, bu yüzden yeni sürüm ayrı bir
+# geçiş komutu istemez. Tetikleyici, silinen duyurunun etkinlik kaydını da temizler.
+# Çağıran: database.modules.install.
 def install(db):
     """Topluluk tablolarını hazırla."""
     db.executescript("""
@@ -30,6 +33,9 @@ def install(db):
     """)
 
 
+# İki tutarı tek sorguda (cüzdan, banka) olarak döndürür. Hiç kaydı olmayan üyede coalesce sıfır
+# verir.
+# Çağıran: cogs.arcade.Arcade.wallet, bank.
 def funds(db, gid, uid):
     """Cüzdan ve banka tutarlarını sorgula."""
     return db.execute(
@@ -38,6 +44,10 @@ def funds(db, gid, uid):
     ).fetchone()
 
 
+# Kaynaktan düşme ve hedefe ekleme aynı işlem içindedir, biri başarısız olursa ikisi de geri
+# alınır. UPDATE içindeki bakiye koşulu eşzamanlı iki çekimde eksiye düşmeyi önler.
+# Çağıran: cogs.bank.Amount.on_submit.
+# Kullandığı: database.store.Denied, database.release.record, database.release.credit, funds.
 def bank(db, gid, uid, amount, deposit):
     """Para yatırma veya çekme işlemini uygula."""
     if type(amount) is not int or not 1 <= amount <= 1000000:
@@ -64,6 +74,10 @@ def bank(db, gid, uid, amount, deposit):
     return funds(db, gid, uid)
 
 
+# Günün sıra numarasına göre üç temadan birine yüzde 20 indirim uygular. Fiyat tarihten
+# hesaplandığı için kaydedilmesi gerekmez.
+# Çağıran: cogs.arcade.market_card, cogs.arcade.checkout, cogs.arcade.Arcade.products, gift ve 1
+# yer daha.
 def prices(day):
     """Tarihe göre indirimli ürünün fiyatını hesapla."""
     items = {"kutup": 50, "lav": 75, "galaksi": 100}
@@ -73,6 +87,10 @@ def prices(day):
     return items, sale
 
 
+# Ürünü alıcının envanterine ekler ve göndericiden ücretini düşer. Fiyat yeniden karşılaştırılır,
+# çünkü gece yarısı indirim değişmiş olabilir. Para yetmezse ekleme de geri alınır.
+# Çağıran: cogs.arcade.checkout.
+# Kullandığı: prices, services.ranking.today, database.store.Denied, database.release.record.
 def gift(db, gid, uid, target, item, cost):
     """Hediyeyi üyeler arasında aktar."""
     if target == uid or item not in prices(today())[0] or cost != prices(today())[0][item]:
@@ -90,6 +108,10 @@ def gift(db, gid, uid, target, item, cost):
         record(db, gid, uid, -cost, "Hediye • " + item)
 
 
+# Biten ayın ilk üç üyesini podium tablosuna yazar. Ay zaten arşivlenmişse döner, günlük görev
+# tekrar çalışsa da kayıt ikilenmez.
+# Çağıran: cogs.ranks.Ranks.tick.
+# Kullandığı: services.ranking.bounds, services.ranking.Ranking.scores, services.ranking.Score.xp.
 def close_month(data, gid, anchor):
     """Dönem sıralamasını arşivle."""
     db = data.db

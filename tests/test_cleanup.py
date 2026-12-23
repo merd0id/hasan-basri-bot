@@ -11,6 +11,8 @@ from cogs.cleanup import SCOPES, Cleanup, interval
 from database.store import Denied
 
 
+# Aylık temizlik aralığının kısa aylarda ve artık yılda doğru güne düştüğünü sınar.
+# Kullandığı: cogs.cleanup.interval.
 @pytest.mark.parametrize("scope,days", [("1m", 29), ("3m", 31), ("6m", 30), ("12m", 31)])
 def test_calendar(scope, days):
     end = datetime(2024, 3, 31, 8, tzinfo=UTC)
@@ -19,6 +21,8 @@ def test_calendar(scope, days):
     assert interval(datetime(2024, 2, 29, 8, tzinfo=UTC), "12m")[1].day == 28
 
 
+# Dakika, saat, gün ve hafta seçeneklerinin doğru süreye çevrildiğini doğrular.
+# Kullandığı: cogs.cleanup.interval.
 @pytest.mark.parametrize(
     "scope,seconds", [("30min", 1800), ("1h", 3600), ("1d", 86400), ("1w", 604800)]
 )
@@ -27,6 +31,9 @@ def test_windows(scope, seconds):
     assert interval(now, scope) == (None, now - timedelta(seconds=seconds))
 
 
+# Kurucuyu, sahte kanalı ve temizlik komutunu üç kanal türü için hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: cogs.admin.Admin.
 @pytest.fixture(params=[discord.TextChannel, discord.VoiceChannel, discord.StageChannel])
 def context(monkeypatch, request):
     admin = Admin()
@@ -50,6 +57,9 @@ def context(monkeypatch, request):
     return admin, i
 
 
+# Verilen yaşlarda mesaj üretir ve Discord okuma işlevlerinin yerine koyar.
+# Çağıran: test_snapshot, test_double_confirmation_and_single_job, test_stop_partial,
+# test_cleanup_83_without_message_reads ve 3 yer daha.
 def history(i, ages):
     messages = [
         Obj(
@@ -61,11 +71,15 @@ def history(i, ages):
         for index, age in enumerate(ages)
     ]
 
+    # Mesaj geçmişini istenen sınıra kadar sırayla verir ve okuma seçeneklerini denetler.
+    # Çağıran: history.
     async def rows(**options):
         assert options["before"] == i.created_at and not options["oldest_first"]
         for m in messages[: options["limit"]]:
             yield m
 
+    # Yalnızca sabitlenmiş sahte mesajları verir.
+    # Çağıran: history.
     async def pins(limit):
         assert limit is None
         for m in messages:
@@ -81,6 +95,8 @@ def history(i, ages):
     return messages
 
 
+# Seçenek verilmeden çağrılan komutun menü açtığını ve hiçbir şey silmediğini sınar.
+# Kullandığı: cogs.admin.Admin.purge, cogs.admin.Admin.
 def test_menu(context):
     admin, i = context
     asyncio.run(Admin.purge.callback(admin, i))
@@ -90,14 +106,22 @@ def test_menu(context):
     i.channel.delete_messages.assert_not_called()
 
 
+# Onaydan sonra sabitlenen mesajların korunduğunu, yeni ve eski mesajların doğru yolla silindiğini
+# sınar.
+# Kullandığı: history.
 def test_snapshot(context):
     _, i = context
     messages = history(i, [1] * 103 + [20, 21])
     messages[1].pinned = True
 
+    # Yüzden çok mesajla temizlik işini çalıştırıp sayıları doğrular.
+    # Çağıran: test_snapshot.
+    # Kullandığı: cogs.cleanup.Cleanup.
     async def check():
         job = Cleanup(i, "all")
 
+        # Onay verir ve tam o sırada iki mesajı sabitler.
+        # Çağıran: test_snapshot.check.
         async def yes(*args):
             messages[2].pinned = True
             messages[-1].pinned = True
@@ -113,10 +137,15 @@ def test_snapshot(context):
     asyncio.run(check())
 
 
+# Tüm onaylar verilmeden silme olmadığını ve kanalda ikinci işin başlamadığını sınar.
+# Kullandığı: history.
 def test_double_confirmation_and_single_job(context):
     admin, i = context
     messages = history(i, [1] * 12)
 
+    # Temizliği başlatıp ilk onayı verir, son adımda iptal eder.
+    # Çağıran: test_double_confirmation_and_single_job.
+    # Kullandığı: cogs.admin.Admin.purge, cogs.admin.Admin.
     async def check():
         async with asyncio.timeout(3):
             task = asyncio.create_task(Admin.purge.callback(admin, i, scope="5"))
@@ -139,6 +168,8 @@ def test_double_confirmation_and_single_job(context):
     asyncio.run(check())
 
 
+# Kurucu olmayan kişinin temizlik başlatamadığını doğrular.
+# Kullandığı: database.store.Denied, cogs.admin.Admin.purge, cogs.admin.Admin.
 def test_not_owner(context):
     admin, i = context
     i.user.id = 9
@@ -147,6 +178,8 @@ def test_not_owner(context):
     i.channel.delete_messages.assert_not_called()
 
 
+# Durdurma isteğinden sonra kalan mesajların silinmediğini sınar.
+# Kullandığı: history, cogs.cleanup.Cleanup.
 def test_stop_partial(context):
     _, i = context
     messages = history(i, [18, 19])
@@ -158,6 +191,8 @@ def test_stop_partial(context):
     messages[1].delete.assert_not_called()
 
 
+# Temizliğin mesajları tek tek okumadan toplu veya tekli silmeyi seçtiğini doğrular.
+# Kullandığı: history, cogs.cleanup.Cleanup.
 @pytest.mark.parametrize("age,bulk,single", [(1, 83, 0), (21, 0, 83)])
 def test_cleanup_83_without_message_reads(context, age, bulk, single):
     _, i = context
@@ -176,12 +211,17 @@ def test_cleanup_83_without_message_reads(context, age, bulk, single):
     assert all(name in footer for name in ("Tarama", "Onay", "Silme"))
 
 
+# Silme sürerken sabitlenen eski mesajın korunduğunu sınar.
+# Kullandığı: history, cogs.cleanup.Cleanup.
 def test_pin_update_during_old_deletes(context):
     admin, i = context
     messages = history(i, [20, 21, 22])
     job = admin.cleanups[i.channel_id] = Cleanup(i, "all")
     job.ask = AsyncMock(return_value=True)
 
+    # İlk silmenin ardından sıradaki mesajı sabitler ve olayı bota bildirir.
+    # Çağıran: test_pin_update_during_old_deletes.
+    # Kullandığı: cogs.admin.Admin.on_guild_channel_pins_update.
     async def pin_next():
         messages[1].pinned = True
         await admin.on_guild_channel_pins_update(i.channel, None)
@@ -192,6 +232,8 @@ def test_pin_update_during_old_deletes(context):
     messages[1].delete.assert_not_called()
 
 
+# Başkasının sildiği mesajın temizliği durdurmadığını doğrular.
+# Kullandığı: history, cogs.cleanup.Cleanup.
 def test_missing_old_message_does_not_abort(context):
     _, i = context
     messages = history(i, [17, 18])
@@ -204,6 +246,8 @@ def test_missing_old_message_does_not_abort(context):
     assert job.missing == job.deleted == 1
 
 
+# Sabitlenenler okunamazsa hiçbir mesajın silinmediğini sınar.
+# Kullandığı: history, database.store.Denied, cogs.cleanup.Cleanup.
 def test_pins_failure_stops_before_deletion(context):
     _, i = context
     messages = history(i, [20, 21])
@@ -215,9 +259,13 @@ def test_pins_failure_stops_before_deletion(context):
     assert job.phase == "error" and not any(m.delete.called for m in messages)
 
 
+# Discord ekranının süresi dolan uzun işin sonucuna yeniden ulaşılabildiğini doğrular.
 def test_long_cleanup_reopens_final_result(context):
     _, i = context
 
+    # On üç dakikalık temizliği taklit edip sonuç düğmesini kullanır.
+    # Çağıran: test_long_cleanup_reopens_final_result.
+    # Kullandığı: cogs.cleanup.Cleanup.
     async def check():
         job = Cleanup(i, "all")
         job.title = "Mesajlar siliniyor"
@@ -241,6 +289,8 @@ def test_long_cleanup_reopens_final_result(context):
     asyncio.run(check())
 
 
+# Mesajları yönetme izni yoksa komutun silmeden durduğunu sınar.
+# Kullandığı: database.store.Denied, cogs.admin.Admin.purge, cogs.admin.Admin.
 def test_chat_permissions(context):
     admin, i = context
     i.channel.permissions_for.return_value = discord.Permissions.all()
@@ -250,6 +300,7 @@ def test_chat_permissions(context):
     i.channel.delete_messages.assert_not_called()
 
 
+# Kilit, kilit açma ve yavaş mod komutlarının diğer kanal izinlerini koruduğunu sınar.
 def test_chat_controls(context, monkeypatch):
     admin, i = context
     monkeypatch.setattr("cogs.admin.audit_event", AsyncMock())
@@ -261,6 +312,10 @@ def test_chat_controls(context, monkeypatch):
     overwrite = discord.PermissionOverwrite(connect=True, speak=False)
     i.channel.overwrites_for.return_value = overwrite
 
+    # Üç kanal komutunu sırayla çalıştırıp son izinleri doğrular.
+    # Çağıran: test_chat_controls.
+    # Kullandığı: cogs.admin.Admin.lock, cogs.admin.Admin, cogs.admin.Admin.unlock,
+    # cogs.admin.Admin.slowmode.
     async def run():
         await Admin.lock.callback(admin, i)
         assert overwrite.send_messages is False

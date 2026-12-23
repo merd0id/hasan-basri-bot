@@ -35,6 +35,9 @@ DAY = "date('now','+3 hours')"
 ON = """coalesce((SELECT value FROM preferences WHERE guild=NEW.guild AND key='stats'),'1')='1'"""
 
 
+# Kayan coin, oyun ve galibiyet tetikleyicilerinin ortak INSERT parçasını üretir. Aynı SQL'in üç
+# kez elle yazılmasını önler.
+# Çağıran: modül düzeyi.
 def _count(user, kind, item, amount):
     """Tetikleyici içinde günlük sayacı artıran SQL."""
     return f"""INSERT INTO stat_count(guild,day,user,kind,item,n)
@@ -62,6 +65,9 @@ END;
 """
 
 
+# İstatistik tablolarını ve tetikleyicileri kurar. Tetikleyiciler başka tabloları izlediği için
+# Store bunu en son çağırır.
+# Çağıran: database.store.Store.
 def install(db):
     """Tabloları ve biriktiricileri hazırla. Diğer modüllerin tabloları önce kurulmalıdır."""
     db.executescript(TABLES + TRIGGERS)

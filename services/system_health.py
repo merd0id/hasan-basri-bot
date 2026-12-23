@@ -10,6 +10,10 @@ import time
 from pathlib import Path
 
 
+# Sistem dosyasını satırlara böler. Dosya yoksa boş liste vererek Linux dışındaki ortamlarda da
+# ölçümü sürdürür.
+# Çağıran: deploy.monitor.oom_kills, services.network_health.counters, traffic, counters ve 1 yer
+# daha.
 def lines(path):
     try:
         return Path(path).read_text().splitlines()
@@ -21,6 +25,10 @@ def lines(path):
 VIRTUAL = ("lo", "veth", "docker", "br-", "virbr")
 
 
+# Gerçek ağ kartlarının sayaçlarını okur. Konteyner arayüzlerini ayıklayarak trafiğin iki kez
+# sayılmasını önler.
+# Çağıran: services.network_health.counters, counters.
+# Kullandığı: lines.
 def traffic():
     """Fiziksel arayüzlerin /proc/net/dev sütunları."""
     rows = (s.split(":", 1) for s in lines("/proc/net/dev") if ":" in s)
@@ -31,6 +39,10 @@ def traffic():
     ]
 
 
+# İşlemci çekirdeklerinin çalışma süresini ve ağ toplamını birlikte okur. sample iki okuma
+# arasındaki farktan anlık değeri çıkarır.
+# Çağıran: sample.
+# Kullandığı: lines, traffic.
 def counters():
     cores = {}
     for line in lines("/proc/stat"):
@@ -42,6 +54,9 @@ def counters():
     return cores, [sum(s[i] for s in net) for i in (0, 8)] if net else []
 
 
+# Verilen kalıba uyan dosyaların sayısını, boyutunu ve son tarihini bulur. Klasöre erişim yoksa
+# durumu bilinmiyor diye boş bırakır.
+# Çağıran: sample.
 def storage(folder, pattern):
     try:
         files = [p.stat() for p in folder.glob(pattern) if not p.is_symlink() and p.is_file()]
@@ -54,6 +69,10 @@ def storage(folder, pattern):
         return None
 
 
+# Disk, bellek, işlemci, ağ, yedek ve veritabanı süresini tek sözlükte toplar. Kısa bekleme
+# içerdiği için olay döngüsünün dışında çağrılmalıdır.
+# Çağıran: cogs.dashboard.Dashboard.perform, deploy.monitor.collect.
+# Kullandığı: counters, lines, storage.
 def sample(folder, latency, timings):
     disk = shutil.disk_usage(folder)
     inode = None
@@ -101,6 +120,9 @@ def sample(folder, latency, timings):
     }
 
 
+# Sunucudaki bakım servisine sabit yerel soket üzerinden kod gönderir ve yanıtı okur. Bot sürecinin
+# sistem yetkisi almasına gerek kalmaz.
+# Çağıran: cogs.dashboard.Dashboard.perform.
 async def maintenance(code):
     """Sabit Unix socket dışına istek yapılmaz."""
     async with asyncio.timeout(35):

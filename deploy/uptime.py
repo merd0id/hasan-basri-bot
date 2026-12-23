@@ -8,6 +8,9 @@ import aiohttp
 from services.webhooks import Event, Target, WebhookManager
 
 
+# Site veya VPS erişim sonucunu Türkçe uyarı kartına çevirir.
+# Çağıran: main.
+# Kullandığı: services.webhooks.Event.
 def message(state: str, reason: str) -> Event:
     if state == "success":
         return Event("VPS yeniden erişilebilir", "GitHub üzerinden kontroller başarılı.", 0x26BD96)
@@ -24,6 +27,10 @@ def message(state: str, reason: str) -> Event:
     )
 
 
+# Actions kontrolünün sonucunu geliştirme webhook'una gönderir. VPS kapalıyken haber bu yolla
+# ulaşır.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.webhooks.Target, message, services.webhooks.WebhookManager.
 async def main():
     target = Target(os.environ["HB_DEVELOPMENT_WEBHOOK"], "Hasan Basri • İzleme", enabled=True)
     event = message(os.environ["STATE"], os.getenv("REASON", ""))

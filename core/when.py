@@ -23,6 +23,8 @@ CLOCK = r"(?:saat )?(\d{1,2})(?:[:.](\d{2}))?"
 EXAMPLES = "Örnek • 30 dakika, 2 saat, yarın 20:00, cuma 19:30 veya 25.12 18:00"
 
 
+# Harfleri sadeleştirir, boşlukları teke indirir. "Yarın", "yarin" ve "YARIN" aynı sonucu verir.
+# Çağıran: core.suggest.matching, minutes_of, parse_when.
 def fold(text):
     """Büyük harfleri ve Türkçe harf farklarını yok say."""
     text = unicodedata.normalize("NFKD", text.replace("ı", "i").replace("İ", "i").casefold())
@@ -30,6 +32,9 @@ def fold(text):
     return " ".join(text.split())
 
 
+# "yarım", "bir" ve "buçuk" sözcüklerini sayıya çevirip birimleri toplar. Tanınmayan bir sözcük
+# kalırsa None döner, metin tarih olarak denenir.
+# Çağıran: minutes_of, parse_when.
 def span(text):
     """“1 saat 30 dakika” gibi bir süreyi saniyeye çevir. Süre değilse None döndür."""
     text = re.sub(r"\byarim\b", "0,5", text)
@@ -44,6 +49,10 @@ def span(text):
     )
 
 
+# Süreyi span ile çözer, anlaşılmazsa örnek veren bir Denied yükseltir. Ceza süreleri dakika
+# tuttuğu için sonuç dakikadır.
+# Çağıran: cogs.moderation.Moderation.timeout, core.suggest.lengths.row, core.suggest.lengths.
+# Kullandığı: span, fold, database.store.Denied.
 def minutes_of(text):
     """“2 saat” gibi bir süreyi dakikaya çevir. Yalnızca sayı dakika sayılır."""
     seconds = span(fold(str(text)))
@@ -54,6 +63,10 @@ def minutes_of(text):
     return seconds // 60
 
 
+# Sırayla saat, gün.ay ve gün adı biçimlerini dener. Saati geçmiş bir ifade bir sonraki güne,
+# haftaya veya yıla taşınır.
+# Çağıran: parse_when.
+# Kullandığı: database.store.Denied, word_label.
 def moment(text, now):
     """Gün veya saat belirten metni tarihe çevir. Tanınmıyorsa None döndür."""
     # “20:00’de” gibi ekleri at.
@@ -87,10 +100,17 @@ def moment(text, now):
     return due
 
 
+# Sadeleştirilmiş gün adını yazım kurallarına uygun biçime döndürür. Yalnızca hata metninde
+# kullanılır.
+# Çağıran: moment.
 def word_label(word):
     return {"bugun": "bugün", "yarin": "yarın"}.get(word) or DAY_NAMES[DAYS.index(word)].lower()
 
 
+# Metni önce süre, olmazsa tarih olarak çözer ve sınırları denetler. Hatırlatıcı, duyuru ve çekiliş
+# zamanları aynı yazım kurallarını paylaşsın diye tek yerdedir.
+# Çağıran: cogs.welcome.Welcome.remind, core.suggest.times.
+# Kullandığı: fold, span, moment, database.store.Denied.
 def parse_when(text, now):
     """Metnin gösterdiği anı saniye olarak döndür. En erken 1 dakika, en geç 30 gün."""
     clean = fold(text)
@@ -115,6 +135,9 @@ def parse_when(text, now):
     return due
 
 
+# Saniyeyi gün, ay, gün adı ve saat olarak yazar. Öneri listesi Discord zaman işaretini
+# göstermediği için metin gerekir.
+# Çağıran: core.suggest.times, core.suggest.lengths.row, core.suggest.reminders.
 def label(due):
     """Seçim listesinde kesin zamanı göster."""
     day = datetime.fromtimestamp(due, TR)

@@ -7,6 +7,9 @@ from aiohttp import ClientSession, ClientTimeout
 API = "https://discord.com/api/v10"
 
 
+# Discord giriş sayfasının adresini kurar. Yalnızca kimlik izni istenir ve state değeri dönen
+# yanıtın aynı tarayıcıya ait olduğunu sınar.
+# Çağıran: cogs.dashboard.Dashboard.begin_login, cogs.dashboard.Dashboard.api.
 def authorize(client, redirect, state):
     """Durum değeriyle Discord yetkilendirme adresi oluştur."""
     return "https://discord.com/oauth2/authorize?" + urlencode(
@@ -20,6 +23,9 @@ def authorize(client, redirect, state):
     )
 
 
+# Discord'dan dönen kodu kısa ömürlü anahtarla değiştirip hesap kimliğini okur. Anahtarı saklamadan
+# bırakır, başarısızlıkta boş döner.
+# Çağıran: cogs.dashboard.Dashboard.finish_login, cogs.dashboard.Dashboard.api.
 async def identity(client, secret, redirect, code):
     """Yetkilendirme koduyla Discord hesap kimliğini al."""
     async with ClientSession(timeout=ClientTimeout(total=10)) as http:

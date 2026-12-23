@@ -12,6 +12,9 @@ from database.store import Denied, Store
 from services import content_filter as cf
 
 
+# İçerik koruması için sahte bot, bağlantılı mesaj ve log ortamı kurar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def setup(monkeypatch):
     store = Store(":memory:")
@@ -40,6 +43,8 @@ def setup(monkeypatch):
     store.db.close()
 
 
+# Alan adı engelinin gizlenmiş yazımı yakaladığını, benzer güvenli adresleri bıraktığını sınar.
+# Kullandığı: services.content_filter.blocked, services.content_filter.age_restricted.
 def test_domains_and_threads():
     for s in [
         "https://sub.blocked.example:80/page",
@@ -60,6 +65,8 @@ def test_domains_and_threads():
     assert not cf.age_restricted(Obj(name="nsfw", nsfw=False))
 
 
+# Hazır listenin zararlı siteleri yakaladığını ve olağan sohbeti engellemediğini doğrular.
+# Kullandığı: services.content_filter.blocked.
 def test_adult_and_illegal_sites():
     for s, why in {
         "https://tr.pornhub.com/x": "Yetişkin",
@@ -89,6 +96,8 @@ def test_adult_and_illegal_sites():
         assert not cf.blocked(s), s
 
 
+# Bağlantı denetiminin görsel ve video dosyalarını indirmediğini sınar.
+# Kullandığı: cogs.content_guard.ContentGuard.
 def test_media_ignored(setup):
     bot, m, audit = setup
     bot.store.put(3, "nsfw", "kaldır")
@@ -101,10 +110,16 @@ def test_media_ignored(setup):
     m.delete.assert_not_awaited()
 
 
+# Mesaj düzenlenince engellendiğini, tek bildirim gittiğini ve itirazın bir kez işlendiğini sınar.
 def test_edits_dm_and_review(setup):
     bot, m, audit = setup
     db = bot.store.db
 
+    # İhlal, düzenleme, itiraz ve yetkili kararını sırayla yürütür.
+    # Çağıran: test_edits_dm_and_review.
+    # Kullandığı: cogs.guard.Guard, cogs.guard.Guard.on_raw_message_edit,
+    # database.content_cases.appeal, cogs.content_guard.Appeal, cogs.content_guard.Appeal.appeal ve
+    # 3 yer daha.
     async def run():
         guard = Guard(bot)
         await guard.on_message(m)
@@ -143,15 +158,21 @@ def test_edits_dm_and_review(setup):
     asyncio.run(run())
 
 
+# Özel log kanalı yoksa içerik korumasının açılamadığını doğrular.
+# Kullandığı: database.store.Denied, cogs.content_guard.require_log.
 def test_private_destination_required(setup):
     bot, m, _ = setup
     with pytest.raises(Denied):
         require_log(bot, m.guild)
 
 
+# İzleme modunda silme olmadığını ve silinemeyen mesajın ihlal sayılmadığını sınar.
 def test_watch_and_missing_permissions(setup):
     bot, m, audit = setup
 
+    # Aynı mesajı izleme ve silme modlarında dener.
+    # Çağıran: test_watch_and_missing_permissions.
+    # Kullandığı: cogs.content_guard.ContentGuard, database.content_cases.count.
     async def run():
         guard = ContentGuard(bot)
         bot.store.put(3, "nsfw", "izle")
@@ -168,6 +189,8 @@ def test_watch_and_missing_permissions(setup):
     asyncio.run(run())
 
 
+# İletilen mesajın kendi içeriğine göre denetlendiğini sınar.
+# Kullandığı: cogs.content_guard.ContentGuard.
 def test_forwarded_channel(setup):
     bot, m, _ = setup
     m.content = ""
@@ -181,6 +204,9 @@ def test_forwarded_channel(setup):
     m.delete.assert_awaited_once()
 
 
+# Moderatörün uzun susturma için iki doğrulanmış ihlal aradığını doğrular.
+# Kullandığı: database.content_cases.flag, database.store.Denied,
+# cogs.moderation.Moderation.timeout, cogs.moderation.Moderation, database.content_cases.decide.
 def test_extended_timeout_requires_two_verified_cases(setup, monkeypatch):
     from cogs.moderation import Moderation
 
@@ -200,6 +226,7 @@ def test_extended_timeout_requires_two_verified_cases(setup, monkeypatch):
     apply.assert_awaited_once()
 
 
+# Filtre ekranını açmanın ayar değiştirmediğini ve tek ayarın diğerlerini koruduğunu sınar.
 def test_filter_panel_read_only_and_partial_change(setup, monkeypatch):
     from cogs.filter_panel import Settings, update
 
@@ -212,6 +239,9 @@ def test_filter_panel_read_only_and_partial_change(setup, monkeypatch):
     bot.store.put(3, "protect", 1)
     monkeypatch.setattr("cogs.filter_panel.audit_event", AsyncMock())
 
+    # Paneli açar, tek ayarı değiştirir ve sahip değişince erişimi dener.
+    # Çağıran: test_filter_panel_read_only_and_partial_change.
+    # Kullandığı: cogs.filter_panel.update, cogs.filter_panel.Settings, database.store.Denied.
     async def check():
         await update(m, {})
         kwargs = m.response.send_message.await_args.kwargs

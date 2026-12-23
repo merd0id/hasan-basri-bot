@@ -8,6 +8,8 @@ from deploy.maintenance import MODULES, ROOT_FILES, execute
 from services.system_health import sample
 
 
+# Temizliğin güncel ve şüpheli paketleri koruduğunu, plan değişince durduğunu sınar.
+# Kullandığı: deploy.maintenance.execute.
 @pytest.mark.skipif(not shutil.rmtree.avoids_symlink_attacks, reason="Linux yardımcısı")
 def test_packages(tmp_path, monkeypatch):
     folders = []
@@ -36,12 +38,17 @@ def test_packages(tmp_path, monkeypatch):
     assert [i for i, p in enumerate(folders) if not p.exists()] == [4, 5]
 
 
+# Yanıt sürelerinin ortanca ve üst sınır değerlerini, veri yokluğunu doğrular.
+# Kullandığı: services.system_health.sample.
 def test_metrics(tmp_path):
     report = sample(tmp_path, 0.054, [1, 3, 2, 9, 5])
     assert report["median"] == 3 and report["p95"] == 9 and report["ping"] == 54
     assert sample(tmp_path, float("nan"), [])["median"] is None
 
 
+# Haftalık profil verisinin yalnızca istenen üyeye ait olduğunu sınar.
+# Kullandığı: services.ranking.Ranking, database.store.Store, services.ranking.today,
+# services.ranking.Ranking.scores.
 def test_profile_week_is_scoped():
     from database.store import Store
     from services.ranking import Ranking, today
@@ -56,12 +63,16 @@ def test_profile_week_is_scoped():
     assert ranking.scores(7, "week", user=3) == []
 
 
+# Aynı profil fotoğrafının bir kez, değişenin yeniden indirildiğini sınar.
 def test_profile_photo_cache(monkeypatch):
     import asyncio
     from unittest.mock import AsyncMock, Mock
 
     from services import avatars
 
+    # Aynı ve yeni adresli profil fotoğrafını sırayla ister.
+    # Çağıran: test_profile_photo_cache.
+    # Kullandığı: services.avatars.profile_photo.
     async def run():
         monkeypatch.setattr(avatars, "_photos", {})
         avatar = Mock()

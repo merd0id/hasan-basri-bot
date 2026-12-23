@@ -41,9 +41,14 @@ SAMPLES = {
 }
 
 
+# Bir önizleme isteğinin ortak çalışma alanıdır. Üretici işlevler kanala göndermek yerine add ile
+# buraya mesaj bırakır.
+# Kullanan: show.
 class Sheet:
     """Tek bir önizlemenin örnek üyesini, form değerlerini ve çıkan mesajlarını tut."""
 
+    # Form değerlerini ve örnek üyeyi hazırlar. Üye seçilmemişse kurucuyu örnek olarak kullanır.
+    # Kullandığı: services.panel_fields.snowflake, database.store.Denied.
     def __init__(self, bot, g, actor, data):
         self.bot, self.g, self.actor, self.data = bot, g, actor, data
         self.store, self.db = bot.store, bot.store.db
@@ -57,6 +62,10 @@ class Sheet:
             raise Denied("Örnek üye bulunamadı. Listeden başka bir üye seç.")
         self.messages, self.problem, self.note = [], "", ""
 
+    # Form yarım yazılmışken de önizleme çıkabilsin diye hatalı alanlara örnek değer koyar. İlk
+    # gerçek hatayı kullanıcıya göstermek üzere saklar.
+    # Çağıran: Sheet.text.
+    # Kullandığı: services.panel_fields.parse, database.store.Denied.
     def fill(self, fields, samples=None):
         """Alanları doğrula. Yazılmamış alana örnek koy, hatalı alanın uyarısını sakla."""
         result, samples = {}, SAMPLES | (samples or {})
@@ -78,17 +87,23 @@ class Sheet:
             }.get(field.kind)
         return result
 
+    # Tek metin alanı olan önizlemelerde Field tanımını tekrar yazmadan fill çağırır.
+    # Kullandığı: services.panel_fields.Field, Sheet.fill.
     def text(self, key, limit, sample=None):
         """Tek metin alanını okuyan kısa yol."""
         field = Field(key, "Metin", "area", 1, limit, required=True)
         return self.fill((field,), {key: sample} if sample else None)[key]
 
+    # Kanal kimliğini önizleme başlığında gösterilecek ada çevirir. Kanal seçilmemişse bunu açıkça
+    # yazar.
     def room(self, value=None):
         """Mesajın gideceği kanalın adı."""
         value = value or self.data.get("channel") or 0
         channel = self.g.get_channel(int(value)) if str(value).isdecimal() else None
         return "#" + channel.name if channel else "Kanal seçilmedi"
 
+    # Embed, düğme, görsel ve oylamayı JSON'a uygun biçime getirir. Tarayıcı Discord mesajını bu
+    # veriden çizer.
     def add(self, to, content=None, embed=None, view=None, file=None, poll=None, **_):
         """Discord’a gidecek mesajı tarayıcının çizebileceği veriye çevir."""
         message = {"to": to, "content": content or ""}
@@ -104,6 +119,8 @@ class Sheet:
             message["poll"] = poll
         self.messages.append(message)
 
+    # Pillow çizimini ayrı iş parçacığında çalıştırır. Çizim başarısızsa metin önizlemesi kalır ve
+    # not eklenir.
     async def picture(self, draw, *args):
         """Kart görselini ana döngüyü bekletmeden çiz."""
         try:
@@ -111,6 +128,9 @@ class Sheet:
         except (OSError, ValueError):
             self.note = "Görsel çizilemedi. Discord’da yalnızca metin görünür."
 
+    # Kullanılan üye, rol ve kanal etiketlerinin adlarını bulup yanıtı tamamlar. Tarayıcı ham
+    # kimlik yerine okunur ad gösterir.
+    # Kullandığı: services.member_panel.avatar.
     def result(self):
         """Metinlerdeki etiketlerin adlarını ekleyip yanıtı hazırla."""
         names = {}
@@ -133,11 +153,18 @@ class Sheet:
 # Yazdıkça güncellenen form önizlemeleri
 
 
+# Kanal mesajı formunu gerçek gönderimdeki live_panel.message işleviyle önizler.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.live_panel.message.
 def send(p):
     v = p.fill(live_panel.SEND)
     p.add(p.room(), **live_panel.message(v))
 
 
+# Oylama sorusunu ve seçeneklerini hazırlar. Seçenek sayısı hatalı olsa da yazılanları göstermeyi
+# sürdürür.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.live_panel.poll_answers, database.store.Denied.
 def poll(p):
     v = p.fill(live_panel.POLL)
     try:
@@ -148,6 +175,10 @@ def poll(p):
     p.add(p.room(), poll=v | {"answers": answers})
 
 
+# Etkinlik komutunun gerçek kartını ve katılım düğmelerini örnek değerlerle üretir.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.panel_actor.PanelInteraction, cogs.community.event_card, cogs.tournament.card,
+# cogs.board.Ballot.
 def event(p):
     from cogs.board import Ballot
     from cogs.community import event_card
@@ -159,6 +190,10 @@ def event(p):
     p.add(p.room(), embed=card, view=Ballot(True))
 
 
+# Yeni çekiliş kartını Events içindeki aynı çizim işleviyle gösterir. Kapasite kazanandan azsa
+# uyarı ekler.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.events.drawing, cogs.tournament.card, cogs.events.Join.
 def draw(p):
     from cogs.events import Join, drawing
 
@@ -170,6 +205,10 @@ def draw(p):
     p.add(p.room(), embed=card, view=Join())
 
 
+# Var olan çekilişin değişmeyen değerlerini veritabanından alıp düzenleme sonrası halini gösterir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.snowflake, database.store.Denied, cogs.events.drawing,
+# cogs.events.Join.
 def draw_edit(p):
     from cogs.events import Join, drawing
 
@@ -185,6 +224,9 @@ def draw_edit(p):
     p.add(p.room(row[0]), embed=drawing(v["prize"], end, *row[2:], role, v["xp"]), view=Join())
 
 
+# Çekilişin ek şart duyurusunu gösterir. Bütün şartlar boşsa mesaj gönderilmeyeceğini not eder.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.snowflake, cogs.controls.rules_text.
 def draw_rules(p):
     from cogs.controls import rules_text
 
@@ -201,6 +243,10 @@ def draw_rules(p):
         p.note = "Şartlar kaldırılır. Kanala mesaj gitmez."
 
 
+# Planlı duyuruyu ve varsa etkinlik başlangıcını önizler. Tarih geçersizken yazı görünmeye devam
+# etsin diye geçici saat kullanır.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.publishing.announcement.
 def announce(p):
     from services.publishing import announcement
 
@@ -211,25 +257,41 @@ def announce(p):
     p.add(p.room(), **announcement(body, due + lead * 60 if lead else None))
 
 
+# Talebe yazılacak kurucu yanıtını gerçek biçimiyle gösterir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.live_panel.owner_reply.
 def reply(p):
     p.add(p.room(), live_panel.owner_reply(p.actor, p.text("body", 1500)))
 
 
+# Üyeye gidecek özel mesaj kartını gösterir. Gönderimde kullanılan direct_card işlevini çağırır.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.member_panel.direct_card.
 def direct(p):
     p.add(DM, embed=direct_card(p.g, p.text("body", 1500)))
 
 
+# Uyarı özel mesajını sıradaki tahmini vaka numarasıyla gösterir. Gerçek vaka açmaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.presentation.warning_card.
 def warn(p):
     last = p.db.execute("SELECT coalesce(max(id),0) FROM cases").fetchone()[0]
     p.add(DM, embed=warning_card(p.g, last + 1, p.text("reason", 180)))
 
 
+# Başvuruda düzeltme isteyen özel mesaj kartını gerekçe metniyle gösterir.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.registration.correction_card.
 def correction(p):
     from cogs.registration import correction_card
 
     p.add(DM, embed=correction_card(p.g, p.text("text", 500)))
 
 
+# Kayıt reddi özel mesajını yazılan gerekçeyle gösterir. Yetkili metni göndermeden kontrol
+# edebilir.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.registration.rejection_card.
 def rejection(p):
     from cogs.registration import rejection_card
 
@@ -239,7 +301,14 @@ def rejection(p):
 # Kayıtlı mesajlar ve kurulum formları
 
 
+# Karşılama, uğurlama ve onay gibi türler için üretici işlev döndürür. Her tür için aynı kodun
+# kopyalanmasını önler.
+# Çağıran: modül düzeyi.
 def arrival(kind):
+    # Seçilen türün kayıtlı ayarını okuyup gerçek mesajı oluşturur. Mesaj kapalıysa bunu not olarak
+    # gösterir.
+    # Çağıran: arrival.
+    # Kullandığı: services.welcome_center.settings, services.welcome_center.payload.
     async def build(p):
         item = wc.settings(p.store, p.g.id, kind)
         if not item["enabled"]:
@@ -250,6 +319,10 @@ def arrival(kind):
     return build
 
 
+# Kayıtlı kurulum değerlerini formda yazılanlarla birleştirir. Üretici işlevler kaydedilmiş ve
+# taslak durumu aynı kodla işler.
+# Çağıran: signup, promotion, birthday, reports.
+# Kullandığı: services.setup_panel.Context, services.setup_panel.resolve.
 def saved(p, group):
     """Kurulum grubunun kayıtlı değerlerini formdaki taslakla birleştir."""
     c = setup_panel.Context(p.bot, p.g, p.actor)
@@ -258,6 +331,10 @@ def saved(p, group):
     return p.fill(setup_panel.resolve(item.fields, c), {"text": item.values(c).get("text", "")})
 
 
+# Kayıt panelini ve onay sonrası takma adı örnekler. Kurallar kanalı eksikse nedenini açıklar.
+# Çağıran: modül düzeyi.
+# Kullandığı: saved, services.registration.Setup, cogs.registration.welcome, cogs.tournament.Entry,
+# services.registration.registration_nick ve 1 yer daha.
 def signup(p):
     from cogs.registration import Entry, welcome
     from services.registration import Setup, registration_nick
@@ -281,6 +358,12 @@ def signup(p):
         p.problem = p.problem or str(exc)
 
 
+# Destek panelini konu menüsüyle gösterir. Yazılan konular hatalıysa kayıtlı konularla devam eder
+# ve sorunu bildirir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.setup_panel.Context, cogs.ticket_views.topics,
+# services.setup_panel.support_topics, database.store.Denied, cogs.events.support_text ve 1 yer
+# daha.
 def support(p):
     from cogs.events import support_text
     from cogs.ticket_views import Open, topics
@@ -300,6 +383,10 @@ def support(p):
     p.add(to, support_text(title or "Destek merkezi", hours), view=Open(names))
 
 
+# Seçilebilir rollerin panelini gösterir. Eklenmek üzere seçilen rolü kaydetmeden listeye katar.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.setup_panel.Context, services.setup_panel.Context.keyed,
+# cogs.automation.roles_text, cogs.automation.Roles.
 def role_menu(p):
     from cogs.automation import Roles, roles_text
 
@@ -313,6 +400,11 @@ def role_menu(p):
     p.add(p.room(), roles_text(ids), view=Roles())
 
 
+# Seviye atlama duyurusunu örnek üyenin gerçek XP değeriyle çizer. Kanal seçilmemişse duyurunun
+# gönderilmeyeceğini söyler.
+# Çağıran: modül düzeyi.
+# Kullandığı: saved, services.ranking.Score.xp, services.member_panel.score_of,
+# services.ranking.level, services.avatars.member_photo ve 3 yer daha.
 async def promotion(p):
     from cogs.automation import level_text
 
@@ -328,6 +420,10 @@ async def promotion(p):
     p.add(to, level_text(v["text"], p.member, now), file=card)
 
 
+# Doğum günü metnini ve kartını örnek üyeyle oluşturur. Kutlama kanalı eksikse not ekler.
+# Çağıran: modül düzeyi.
+# Kullandığı: saved, services.avatars.member_photo, services.cards.birthday_card,
+# cogs.tournament.card.
 async def birthday(p):
     v = saved(p, "birthday")
     photo = await member_photo(p.member, 256)
@@ -338,6 +434,11 @@ async def birthday(p):
     p.add(to, v["text"].replace("{üye}", p.member.mention), file=card)
 
 
+# Günlük log özetini ve kurucu raporunu dünkü gerçek veriden üretir. Kapalı olan raporu da örnek
+# olarak gösterir.
+# Çağıran: modül düzeyi.
+# Kullandığı: saved, database.logbook.day_start, core.log_center.digest,
+# core.log_center.digest_text.
 async def reports(p):
     from core import log_center
 
@@ -354,9 +455,18 @@ async def reports(p):
     )
 
 
+# Sayaç kanallarının alacağı adları hesaplar. Var olan sayaçları ya da eklenmek istenen tek sayacı
+# gösterir.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.automation.count_titles, services.setup_panel.Context,
+# services.setup_panel.Context.keyed.
 def counter(p):
     from cogs.automation import active_title, count_titles, counter_title
 
+    # Tek sayacın adını türüne göre üretir. Çevrimiçi bilgisi alınamıyorsa boş döner ve üst işlev
+    # açıklama ekler.
+    # Çağıran: counter.
+    # Kullandığı: cogs.automation.active_title, cogs.automation.counter_title.
     def show(kind, rid, label=None):
         if kind == "aktif-toplam":
             return active_title(p.g) if p.bot.intents.presences else None
@@ -384,6 +494,11 @@ def counter(p):
 # Kart görselleri ve sunucu sistemleri
 
 
+# Örnek üyenin gerçek puanı ve kart tercihleriyle seviye kartını çizer.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.ranking.Ranking.scores, services.member_panel.score_of,
+# services.social_cards.rank_card, services.ranking.Score.xp, services.ranking.placement ve 2 yer
+# daha.
 async def rank(p):
     scores = p.bot.get_cog("Ranks").data.scores(p.g.id)
     score = score_of(p.db, p.g.id, p.member.id)
@@ -400,6 +515,10 @@ async def rank(p):
     p.add("/seviye yanıtı", file=card)
 
 
+# Üyenin rozet, seri, coin ve görünüm tercihlerini toplayıp profil kartını çizer.
+# Çağıran: modül düzeyi.
+# Kullandığı: database.rewards.badges, services.cards.profile_card, services.ranking.Score.xp,
+# services.member_panel.score_of, database.rewards.series ve 2 yer daha.
 async def profile(p):
     from database.rewards import badges, series
 
@@ -407,6 +526,9 @@ async def profile(p):
     medals = badges(p.db, gid, uid)
     row = p.db.execute("SELECT balance FROM wallet WHERE guild=? AND user=?", (gid, uid)).fetchone()
 
+    # Örnek üyeye ait kart tercihini ortak anahtar biçimiyle okur. Tema, çerçeve ve zemin için
+    # tekrar eden kodu azaltır.
+    # Çağıran: profile.
     def own(key, default=None):
         return p.store.get(gid, f"{key}:{uid}", default)
 
@@ -428,6 +550,10 @@ async def profile(p):
     p.add("/profil yanıtı", file=card)
 
 
+# Örnek üyenin bakiyesini ve oyun özetini cüzdan kartında gösterir. Cüzdanı yoksa sıfır değerleri
+# kullanır.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.cards.wallet_card.
 async def wallet(p):
     row = p.db.execute(
         "SELECT balance,played,won FROM wallet WHERE guild=? AND user=?", (p.g.id, p.member.id)
@@ -435,6 +561,11 @@ async def wallet(p):
     p.add("/bakiye yanıtı", file=await p.picture(wallet_card, *(row or (0, 0, 0))))
 
 
+# Market kartını gerçek ürünlerle, taslak varsa yeni ürünle birlikte gösterir. Ürün veritabanına
+# yazılmaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.shop.listing, services.panel_fields.Field, services.shop.Product,
+# cogs.arcade.market_card.
 def market(p):
     from cogs.arcade import market_card
 
@@ -459,6 +590,11 @@ def market(p):
     p.add("/market yanıtı", embed=market_card(p.db, p.g.id, p.member.id, products)[0])
 
 
+# Etkin turnuvanın kartını ya da formdaki taslağı çizer. Açık turnuva yoksa örnek kayıt kartı
+# üretir.
+# Çağıran: modül düzeyi.
+# Kullandığı: database.store.Denied, services.tournament.active, services.tournament.entries,
+# services.tournament.roster, services.panel_fields.Field ve 2 yer daha.
 def cup(p):
     from cogs.tournament import Entry, card
     from services import tournament as cups
@@ -486,6 +622,10 @@ def cup(p):
     p.add(to, embed=card(current, names, teams=teams), view=view)
 
 
+# Twitch ve YouTube bildirimlerini örnek başlıkla gösterir. Dış servislere istek göndermeden kart
+# biçimini sınar.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.streams.feed_card, cogs.tournament.card.
 def feed(p):
     from cogs.streams import feed_card
 
@@ -514,6 +654,11 @@ def feed(p):
     p.add(p.room(), role.mention if role else None, embed=card)
 
 
+# Yıldız panosu kartını örnek mesajla gösterir. Gereken yıldız sayısı formdan veya kayıtlı ayardan
+# gelir.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.starboard.settings, database.store.Denied, cogs.starboard.star_card,
+# cogs.starboard.star_text, cogs.tournament.card.
 def star(p):
     from cogs.starboard import settings as board
     from cogs.starboard import star_card, star_text
@@ -596,6 +741,9 @@ GALLERY = {
 KINDS = FORMS | {key: row[-1] for rows in GALLERY.values() for key, row in rows.items()}
 
 
+# Önizleme bölümlerini işlevleri çıkararak düz listeye çevirir. Tarayıcı menüyü bu listeden
+# oluşturur.
+# Çağıran: cogs.dashboard.Dashboard.manage.
 def gallery():
     """Önizleme sayfasındaki listeyi tarayıcı için derle."""
     return [
@@ -604,6 +752,10 @@ def gallery():
     ]
 
 
+# Önizleme türünü bulur, Sheet kurar ve eşzamanlı ya da eşzamansız üreticiyi çalıştırır. Panel
+# sunucusunun tek giriş noktasıdır.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: database.store.Denied, Sheet.
 async def show(bot, g, actor, data):
     """İstenen mesajı örnek üyeyle üret."""
     kind = data.get("kind")

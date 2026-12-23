@@ -1,6 +1,10 @@
 from services.health_history import GIB, chart, daily, forecast, meter, record
 
 
+# Kaynak geçmişinin sınırlı tutulduğunu, disk tahminini ve günlük raporun bir kez üretildiğini
+# sınar.
+# Kullandığı: services.health_history.record, services.health_history.forecast,
+# services.health_history.chart, services.health_history.daily, services.health_history.meter.
 def test_history():
     s = {"unit": {"ActiveState": "active"}}
     for i in range(2017):

@@ -39,6 +39,9 @@ from services.social_cards import promotion_card
 logger = logging.getLogger(__name__)
 
 
+# Aktif üye sayacının kanal adını üretir. Sayaç önizlemesi de aynı biçimi kullanır.
+# Çağıran: Automation.counters, services.previews.counter.show.
+# Kullandığı: active_counts.
 def active_title(g):
     # Üye listesi eksikken kanal adını düşük bir sayıyla değiştirme.
     """Tüm üyeler yüklenince aktif üye sayısını biçimlendir.
@@ -50,6 +53,9 @@ def active_title(g):
         return f"🟢 Aktif Üye: {counts[0]}"
 
 
+# Çevrimiçi, boşta ve meşgul üyeleri sayar, toplam üye sayısıyla döndürür. Üye listesi eksikse
+# yanlış düşük sayı vermemek için boş kalır.
+# Çağıran: active_title, Automation.active_counter.
 def active_counts(g):
     if not g.chunked:
         return None
@@ -61,6 +67,10 @@ def active_counts(g):
     return active, len(members)
 
 
+# Sayaç kanallarının ihtiyaç duyduğu bütün değerleri tek turda hesaplar. Her kanal için üyeler
+# yeniden sayılmaz.
+# Çağıran: Automation.counters, services.previews.counter.
+# Kullandığı: tagged.
 def count_titles(bot, g, tag):
     """Sayaç türlerinin o andaki değerleri. Durum izni yoksa çevrimiçi sayıları verilmez."""
     counts = {
@@ -77,6 +87,9 @@ def count_titles(bot, g, tag):
     return counts
 
 
+# Sayaç türünü, isteğe bağlı rolü ve etiketi kanal adına çevirir. Gerçek güncelleme ve önizleme
+# aynı adı üretir.
+# Çağıran: Automation.counters, services.previews.counter.show.
 def counter_title(counts, kind, role=None, label=None):
     """Sayaç kanalının adı. Değer bilinmiyorsa None döner."""
     count = len(role.members) if kind == "rol" and role else counts.get(kind)
@@ -86,6 +99,9 @@ def counter_title(counts, kind, role=None, label=None):
     return f"{label} • {count}"[:100]
 
 
+# Rol seçim mesajının açıklamasını ve rol etiketlerini hazırlar. Mesaj sınırı aşılmasın diye en çok
+# altmış rol yazar.
+# Çağıran: Automation.panel, services.previews.role_menu.
 def roles_text(ids):
     """Rol seçim panelinin metni."""
     return (
@@ -94,11 +110,19 @@ def roles_text(ids):
     )
 
 
+# Kurucunun duyuru şablonuna üye etiketini ve seviyeyi yerleştirir. Ranks duyurusu ve önizleme bunu
+# kullanır.
+# Çağıran: Automation.members, services.previews.promotion.
 def level_text(template, member, level):
     """Seviye duyurusunun metni."""
     return template.replace("{üye}", member.mention).replace("{seviye}", str(level))
 
 
+# Rolün ek yetki taşımadığını ve bot tarafından yönetilebildiğini doğrular. Ödül, market ve süreli
+# rol işlemleri vermeden önce bunu çağırır.
+# Çağıran: Automation.manage, Automation.tag, Automation.birthday, Automation.reward ve 12 yer
+# daha.
+# Kullandığı: cogs.community.Community.validate, cogs.community.Community, database.store.Denied.
 def validate(store, g, role):
     """Panel rolünün güvenli ve bot rolünün altında olduğunu doğrula."""
     Community.validate(g, role, store.roles(g.id))
@@ -106,11 +130,17 @@ def validate(store, g, role):
         raise Denied("Botun rolü seçtiğin rolden yukarıda olmalı.")
 
 
+# Üyenin kullanıcı adında ayarlanan etiketi büyük küçük harf ayırmadan arar. Bot hesapları etiket
+# rolü almaz.
+# Çağıran: count_titles, Automation.tag_list, Automation.members.
 def tagged(member, tag):
     """Kozmetik rol için kullanıcı adındaki etiketi ara."""
     return bool(tag and not member.bot and tag.casefold() in member.name.casefold())
 
 
+# Üyenin sunucu etiketi veya simge ödülüne uygun olup olmadığını bulur. Dönen türler award_tags ile
+# bir kez ödenir.
+# Çağıran: Automation.grant.
 def tag_matches(member, gid):
     """Sunucu simgesini metinden değil Discord kimliğinden doğrula."""
     if member.bot:
@@ -124,11 +154,20 @@ def tag_matches(member, gid):
     return matches
 
 
+# Rol seçme menüsü ve isim rengi düğmesini taşıyan kalıcı görünümdür. Bot yeniden başlasa da eski
+# panel mesajı çalışır.
+# Kullanan: Automation, Automation.panel, services.previews.role_menu.
+# Temel sınıf: View.
 class Roles(View):
+    # Görünümü süresiz kurar. Kalıcı menü kimliklerinin çalışması için süre sınırı kaldırılır.
     def __init__(self):
         """Kalıcı rol seçim menüsünü hazırla."""
         super().__init__(timeout=None)
 
+    # Üyeye kişisel renk seçme ekranını açar. Renk kuralları kayıt bileşenindeki ortak işlevde
+    # kalır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: cogs.hub.module, cogs.registration.show_palette.
     @discord.ui.button(label="İsim rengi", emoji="🎨", custom_id="hb:roles:color", row=1)
     async def color(self, i, button):
         from cogs.registration import show_palette
@@ -136,6 +175,10 @@ class Roles(View):
         module(i, "roles")
         await show_palette(i)
 
+    # Seçilen rolün panelde hâlâ açık olduğunu doğrulayıp Community üzerinden ekler veya kaldırır.
+    # Çağıran: menüden seçim.
+    # Kullandığı: cogs.hub.module, database.store.Denied, cogs.community.Community.toggle,
+    # cogs.community.Community.
     @discord.ui.select(
         cls=discord.ui.RoleSelect, placeholder="Oyun veya topluluk rolü seç", custom_id="hb:roles"
     )
@@ -148,7 +191,13 @@ class Roles(View):
         await Community.toggle.callback(i.client.get_cog("Community"), i, role)
 
 
+# Roller, sayaçlar, doğum günleri ve kart ayarları komutlarını yürütür. Dönemsel döngüsü de süresi
+# gelen işleri uygular.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Automation(commands.Cog):
+    # Bot ve veri deposunu bağlar, kalıcı rol menüsünü kaydeder.
+    # Kullandığı: Roles.
     def __init__(self, bot):
         """Dönemsel işlemler için bot ve veri deposunu bağla."""
         self.bot = bot
@@ -156,12 +205,20 @@ class Automation(commands.Cog):
         self.db = self.s.db
         bot.add_view(Roles())
 
+    # Bot hazır olduğunda dönemsel döngüyü başlatır. Yeniden bağlanmada ikinci bir döngü açılmasını
+    # önler.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Automation.tick.
     @commands.Cog.listener()
     async def on_ready(self):
         """Bağlantı hazır olduğunda otomasyon döngüsünü başlat."""
         if not self.tick.is_running():
             self.tick.start()
 
+    # Etiket ödülünün gerektirdiği üye olayı, etiket, oyun ve seviye modüllerini birlikte sınar.
+    # Çağıran: Automation.on_member_join, Automation.on_member_update, Automation.on_user_update,
+    # Automation.members.
+    # Kullandığı: cogs.hub.enabled.
     def bonuses_enabled(self, g):
         """Etiket ödülü için gereken modülleri birlikte denetle."""
         return (
@@ -170,11 +227,20 @@ class Automation(commands.Cog):
             and all(enabled(self.s, g.id, k) for k in ("tag", "games", "rank"))
         )
 
+    # Üyenin etiket eşleşmelerini ödül katmanına iletir. Aynı ödülün tekrar verilmemesini
+    # veritabanı sağlar.
+    # Çağıran: Automation.on_member_join, Automation.on_member_update, Automation.on_user_update,
+    # Automation.members.
+    # Kullandığı: tag_matches, database.rewards.award_tags.
     def grant(self, g, member):
         """Üyenin uygun olduğu ödülleri tek seferlik ödeme katmanına ilet."""
         if kinds := tag_matches(member, g.id):
             award_tags(self.db, g.id, member.id, kinds)
 
+    # Yeni üyede hesap yaşı kuralını ve etiket ödülünü değerlendirir. Kurucu otomasyonu genç
+    # hesapları buradan öğrenir.
+    # Çağıran: Discord olayı on_member_join.
+    # Kullandığı: services.workflows.fire, Automation.bonuses_enabled, Automation.grant.
     @commands.Cog.listener()
     async def on_member_join(self, member):
         """Üye katıldığında etiket ve isim ödüllerini denetle."""
@@ -195,12 +261,20 @@ class Automation(commands.Cog):
         if self.bonuses_enabled(member.guild):
             self.grant(member.guild, member)
 
+    # Takma ad değiştiğinde etiket ödülünü yeniden denetler. Diğer üye değişikliklerinde gereksiz
+    # iş yapmaz.
+    # Çağıran: Discord olayı on_member_update.
+    # Kullandığı: Automation.bonuses_enabled, Automation.grant.
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
         """Sunucuya özgü üye değişikliklerinde ödül koşullarını yeniden denetle."""
         if before.nick != after.nick and self.bonuses_enabled(after.guild):
             self.grant(after.guild, after)
 
+    # Kullanıcı adı veya sunucu etiketi değişince ortak sunucularda ödül hakkını denetler. Bu olay
+    # sunucuya bağlı gelmediği için bütün sunucular taranır.
+    # Çağıran: Discord olayı on_user_update.
+    # Kullandığı: Automation.bonuses_enabled, Automation.grant.
     @commands.Cog.listener()
     async def on_user_update(self, before, after):
         """Hesap değişikliğinde ortak sunuculardaki üyelikleri denetle."""
@@ -210,10 +284,18 @@ class Automation(commands.Cog):
             if self.bonuses_enabled(g) and (member := g.get_member(after.id)):
                 self.grant(g, member)
 
+    # Bileşen kapanırken döngüyü durdurur. Yeniden yüklemede iki döngünün aynı anda çalışmasını
+    # önler.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Automation.tick.
     def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.tick.cancel()
 
+    # Kurucunun izin verdiği rollerle seçim mesajını gönderir. Community komutu ve web paneli bu
+    # işlevi çağırır.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied, roles_text,
+    # Roles.
     async def panel(self, i):
         """İzin verilen oyun rolleri ve isim renkleri için kalıcı bir panel gönderir."""
         access(i, True)
@@ -230,6 +312,9 @@ class Automation(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
+    # Rolün temel bilgilerini ve açık izinlerini gösterir.
+    # Çağıran: Discord'da /rolbilgi komutu.
+    # Kullandığı: cogs.hub.module, core.ui.reply.
     @ac.command(
         name="rolbilgi",
         description="Rolün rengini, kimliğini, üye sayısını ve yetkilerini gösterir.",
@@ -245,6 +330,11 @@ class Automation(commands.Cog):
             f"{rol.id} • {rol.colour} • {len(rol.members)} üye\n<t:{int(rol.created_at.timestamp())}:D>\n{perms or 'Ek izin yok'}",
         )
 
+    # Tek üyeye, rastgele seçilenlere veya gruba kozmetik rol uygular. Süreyi rolden önce kaydeder,
+    # böylece kesinti rolün süresiz kalmasına neden olmaz.
+    # Çağıran: Discord'da /rolyönet komutu.
+    # Kullandığı: core.permissions.access, validate, cogs.hub.module, database.store.Denied,
+    # core.ui.confirm ve 2 yer daha.
     @ac.command(
         name="rolyönet",
         description="Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye.",
@@ -322,6 +412,10 @@ class Automation(commands.Cog):
         )
         await reply(i, "Rol yönetimi", f"{done} işlem tamamlandı.")
 
+    # Kullanıcı adında aranacak metni ve verilecek rolü ayarlar. Eşleşen üyeler dönemsel döngüde
+    # güncellenir.
+    # Çağıran: Discord'da /tag komutu.
+    # Kullandığı: core.permissions.access, validate, core.ui.reply.
     @ac.command(
         name="tag",
         description="Kullanıcı adında belirli metin olanlara kozmetik rol verir. Boş göndererek kapat.",
@@ -340,6 +434,9 @@ class Automation(commands.Cog):
             i, "Tag", "Kullanıcı adı eşleşmeleri otomatik güncellenecek." if metin else "Kapatıldı."
         )
 
+    # Etiketi taşıyan üyeleri yirmi beşerli sayfalarla gösterir.
+    # Çağıran: Discord'da /taglılar komutu.
+    # Kullandığı: cogs.hub.module, tagged, core.ui.reply.
     @ac.command(name="taglılar", description="Tag kullanan üyeleri sayfa halinde listeler.")
     @ac.describe(sayfa="Birden başlayan sayfa numarası")
     async def tag_list(self, i, sayfa: ac.Range[int, 1, 10000] = 1):
@@ -352,6 +449,9 @@ class Automation(commands.Cog):
             " ".join(names[(sayfa - 1) * 25 : sayfa * 25]) or "Liste boş.",
         )
 
+    # Kutlama kanalını, geçici rolü ve metni kaydeder. Kanal verilmezse kutlamayı kapatır.
+    # Çağıran: Discord'da /kutlama komutu.
+    # Kullandığı: core.permissions.access, validate, core.ui.reply.
     @ac.command(
         name="kutlama", description="Kutlama kanalı ve geçici rol ayarlar. Kanal vermeden kapat."
     )
@@ -374,6 +474,9 @@ class Automation(commands.Cog):
         )
         await reply(i, "Doğum günü", kanal.mention if kanal else "Kapatıldı.")
 
+    # Kayıtlı doğum günlerini bugünden uzaklığına göre sıralar ve ilk on beşini gösterir.
+    # Çağıran: Discord'da /takvim komutu.
+    # Kullandığı: cogs.hub.module, core.ui.reply.
     @ac.command(name="takvim", description="Yaklaşan 15 doğum gününü gösterir.")
     async def calendar(self, i):
         """Yaklaşan 15 doğum gününü gösterir."""
@@ -391,6 +494,11 @@ class Automation(commands.Cog):
             or "Kayıt yok.",
         )
 
+    # Ses kanalını seçilen sayaç türüne bağlar veya bağlantıyı kaldırır. Çevrimiçi sayılarda durum
+    # izninin açık olmasını şart koşar.
+    # Çağıran: Discord'da /sayaç komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, Automation.active_counter,
+    # core.ui.reply.
     @ac.command(
         name="sayaç",
         description="Otomatik adlandırılacak ses kanalını seç. Kaldır ile güncellemeyi durdur.",
@@ -440,6 +548,10 @@ class Automation(commands.Cog):
             f"{kanal.mention} • {tür} • Güncelleme aralığı {5 if tür == 'aktif-toplam' else 10} dakika.",
         )
 
+    # Üyenin kart tema, renk, unvan, çerçeve ve hareket seçimlerini kaydeder. Ücretli tema ve
+    # unvanda envanter sahipliğini doğrular.
+    # Çağıran: Discord'da /kart komutu.
+    # Kullandığı: database.store.Denied, cogs.hub.module, core.ui.reply.
     @ac.command(
         name="kart",
         description="Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.",
@@ -511,6 +623,10 @@ class Automation(commands.Cog):
 
     card.autocomplete("unvan")(suggest.honors)
 
+    # Seviye, mesaj, ses, boost veya sezon koşuluna bağlı ödül rolü tanımlar. Rolü dönemsel
+    # sıralama işlemi dağıtır.
+    # Çağıran: Discord'da /seviyeödül komutu.
+    # Kullandığı: core.permissions.access, validate, database.store.Denied, core.ui.reply.
     @ac.command(
         name="seviyeödül",
         description="Seviye, mesaj, ses, boost veya sezon için kozmetik rol tanımlar. 0 kaldırır.",
@@ -536,6 +652,10 @@ class Automation(commands.Cog):
         self.s.put(g.id, f"reward:{rol.id}", f"{ölçüt}:{eşik}" if eşik else None)
         await reply(i, "Otomatik rol", f"{rol.mention} • {ölçüt} • {eşik}")
 
+    # Süresi biten rolleri üyelerden alır ve kaydını siler. İzin sorunu varsa bir saat sonra
+    # yeniden dener, günlüğü tekrar tekrar doldurmaz.
+    # Çağıran: Automation.tick.
+    # Kullandığı: validate, database.store.Denied.
     async def expire(self, g):
         """Süresi dolan geçici rolleri kaldır."""
         for uid, rid in self.db.execute(
@@ -578,6 +698,10 @@ class Automation(commands.Cog):
                     "DELETE FROM timed_roles WHERE guild=? AND user=? AND role=?", (g.id, uid, rid)
                 )
 
+    # Aktif üye kanalının adını yeniler ve beş dakikalık anonim ölçümü saklar. İlk hatada log
+    # yazar, sorun sürerken aynı uyarıyı her turda göndermez.
+    # Çağıran: Automation.counter, Automation.tick.
+    # Kullandığı: cogs.hub.enabled, active_counts, core.audit.audit_event.
     async def active_counter(self, g):
         """Aktif üye kanalını güncelle."""
         if not enabled(self.s, g.id, "counter") or not self.bot.intents.presences:
@@ -628,6 +752,10 @@ class Automation(commands.Cog):
                     continue
                 self.s.put(g.id, error_key, None)
 
+    # Üye, rol ve etiket gibi diğer sayaç kanallarını yeniler. Ad aynıysa istek göndermez, çünkü
+    # Discord kanal adı değişikliğini sıkı sınırlar.
+    # Çağıran: Automation.tick.
+    # Kullandığı: cogs.hub.enabled, count_titles, active_title, counter_title.
     async def counters(self, g):
         """Yapılandırılmış sayaçları yenile."""
         if not enabled(self.s, g.id, "counter"):
@@ -658,6 +786,10 @@ class Automation(commands.Cog):
             if title and channel.name != title:
                 await channel.edit(name=title)
 
+    # Üyenin otomatik rolünü olması gereken duruma getirir. Verdiği rolü kaydeder, bu yüzden elle
+    # verilmiş rolleri geri almaz.
+    # Çağıran: Automation.members, cogs.controls.invite_rewards.
+    # Kullandığı: validate, core.audit.audit_event.
     async def sync_role(self, g, m, role, key, wanted):
         """Üyenin rolünü istenen durumla eşitle."""
         prior = int(self.s.get(g.id, key, 0))
@@ -674,18 +806,33 @@ class Automation(commands.Cog):
             self.s.put(g.id, key, role.id)
             await audit_event(self.bot, g, f"Otomatik rol verildi • {m.id} • {role.id}", "role")
 
+    # Davet ödüllerini invite_rewards ile işler. Ayrı işlev olması hata çıkarsa diğer dönemsel
+    # işlerin sürmesini sağlar.
+    # Çağıran: Automation.tick.
+    # Kullandığı: cogs.controls.invite_rewards.
     async def invites(self, g):
         """Davet ödüllerini işle."""
         await invite_rewards(self, g)
 
+    # On dakikada bir sunucu sağlık ölçümü kaydeder. Paneldeki geçmiş grafikleri bu kayıtlardan
+    # çizilir.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.insights.record_health.
     async def sample(self, g):
         """Panel için sunucu sağlık ölçümü kaydet."""
         record_health(self.bot, g)
 
+    # Zamanı gelen planlı duyuruları publish_due ile yayımlar.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.publishing.publish_due.
     async def announce(self, g):
         """Zamanı gelen duyuruları yayınla."""
         await publish_due(self.bot, g)
 
+    # Pazartesi 09.00'dan sonra önceki haftanın özetini log kanalına yollar. Gönderilen günü
+    # kaydederek aynı raporu ikinci kez üretmez.
+    # Çağıran: Automation.tick, cogs.ranks.Ranks.credit_message.
+    # Kullandığı: core.audit.audit_event.
     async def digest(self, g):
         """Açık sunucularda pazartesi raporunu hazırla."""
         if self.s.get(g.id, "weekly_report") != "1":
@@ -724,6 +871,10 @@ class Automation(commands.Cog):
         ):
             self.s.put(g.id, "report_sent", day)
 
+    # Disk doluluğu yeni bir eşiği geçince yetkililere uyarı yollar. Sunucudaki ayrı disk izleyici
+    # çalışıyorsa yüzde uyarısını ona bırakır.
+    # Çağıran: Automation.tick.
+    # Kullandığı: core.audit.audit_event.
     async def storage(self, g):
         """Disk doluluğunu denetle."""
         disk = shutil.disk_usage(
@@ -746,6 +897,10 @@ class Automation(commands.Cog):
         ):
             self.s.put(g.id, "disk_alert", threshold)
 
+    # Bugün en az 50 XP toplayan üyelere etkinlik ödülünü işler. Tekrar ödemeyi activity_reward
+    # önler.
+    # Çağıran: Automation.tick.
+    # Kullandığı: cogs.hub.enabled, database.release.activity_reward.
     async def coins(self, g):
         """Günlük etkinlikten doğan ödemeleri işle."""
         if not enabled(self.s, g.id, "games"):
@@ -758,6 +913,11 @@ class Automation(commands.Cog):
             if xp >= 50:
                 activity_reward(self.db, g.id, uid, day, xp)
 
+    # Üyeleri tarayıp etiket, doğum günü, seviye ve ödül rollerini tek turda işler. İlgili
+    # ayarların tamamı kapalıysa üye listesini boşuna dolaşmaz.
+    # Çağıran: Automation.tick.
+    # Kullandığı: Automation.bonuses_enabled, Automation.grant, cogs.hub.enabled,
+    # services.ranking.Ranking.scores, Automation.sync_role ve 8 yer daha.
     async def members(self, g):
         """Mevcut üyeleri ödül ve rol koşulları için tara."""
         if not self.bot.intents.members:
@@ -876,12 +1036,24 @@ class Automation(commands.Cog):
                         current == int(n) if metric == "sezon" else current >= int(n),
                     )
 
+    # Yanıt bekleyen destek taleplerini workflows üzerinden denetler ve gereken hatırlatmayı
+    # gönderir.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.workflows.waiting.
     async def pending_tickets(self, g):
         await workflows.waiting(self.bot, g)
 
+    # Bekleyen başvurular için yetkililere hatırlatma gönderme işini remind işlevine verir.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.registration.remind.
     async def pending_applications(self, g):
         await remind(self.bot, g)
 
+    # Her dakika sunucuların sırası gelen işlerini çalıştırır. Seyrek işler tur sayısına göre
+    # seçilir ve birinin hatası diğerlerini durdurmaz.
+    # Çağıran: zamanlayıcı (minutes=1), Automation.on_ready, Automation.cog_unload.
+    # Kullandığı: database.release.prune, Automation.expire, Automation.announce,
+    # Automation.pending_tickets, Automation.pending_applications ve 8 yer daha.
     @tasks.loop(minutes=1)
     @resilient
     async def tick(self):

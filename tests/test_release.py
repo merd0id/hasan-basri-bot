@@ -17,6 +17,9 @@ from deploy.preflight import check
 from services.ranking import Ranking
 
 
+# Boş bellek veritabanı verir ve test sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler, test_preflight_never_changes_source.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def store():
     s = Store(":memory:")
@@ -24,6 +27,9 @@ def store():
     s.db.close()
 
 
+# Coin aktarımı ile satın almanın defterle tutarlı kaldığını ve yinelenmediğini sınar.
+# Kullandığı: database.modules.balance, database.modules.transfer, database.release.purchase,
+# database.store.Denied.
 def test_atomic_inventory(store):
     db = store.db
     balance(db, 1, 2, True)
@@ -39,6 +45,8 @@ def test_atomic_inventory(store):
         purchase(db, 2, 2, "lav", 75)
 
 
+# Etkinlikten kazanılan coinin günlük sınırı aşmadığını doğrular.
+# Kullandığı: database.release.activity_reward, database.modules.balance.
 def test_activity_is_capped(store):
     db = store.db
     for xp in (50, 50, 500, 25000, 50000):
@@ -49,6 +57,9 @@ def test_activity_is_capped(store):
     assert balance(db, 2, 1)[0] == 0
 
 
+# Biten çekilişin arşivlendiğini ve yeniden çekilişte eski kazananın seçilmediğini sınar.
+# Kullandığı: database.modules.enter, database.modules.draw, database.release.archive,
+# database.store.Denied, database.release.reroll ve 1 yer daha.
 def test_archive(store):
     db = store.db
     db.execute("INSERT INTO giveaways VALUES(1,2,3,'test',unixepoch()+3600,1,0,0,0,NULL)")
@@ -67,6 +78,8 @@ def test_archive(store):
     assert not db.execute("SELECT * FROM draw_archive").fetchall()
 
 
+# Çekilişin tag, üyelik günü ve mesaj şartlarını doğru uyguladığını sınar.
+# Kullandığı: services.ranking.Ranking, database.store.Denied, cogs.controls.conditions.
 def test_draw_conditions(store):
     Ranking(store)
     i = Obj(guild_id=1, message=Obj(id=5), user=Obj(name="abc", id=4, joined_at=None))
@@ -80,7 +93,12 @@ def test_draw_conditions(store):
         conditions(store, i)
 
 
+# Oda panelinin Discord sınırına sığdığını ve yalnızca oda sahibinin kullandığını sınar.
 def test_controls(store):
+    # Oda sahibini kaydetmeden önce ve sonra erişimi dener.
+    # Çağıran: test_controls.
+    # Kullandığı: core.bot.create_bot, core.bot.Bot.load_modules, cogs.hub.Panel,
+    # database.store.Denied, cogs.rooms.current_room ve 1 yer daha.
     async def run():
         bot = create_bot(store, {1})
         await bot.load_modules()
@@ -101,6 +119,8 @@ def test_controls(store):
     asyncio.run(run())
 
 
+# Toplu etiket ve tekrarlanan mesajın koruma tarafından yakalandığını doğrular.
+# Kullandığı: cogs.guard.violation.
 def test_shield():
     from collections import deque
 
@@ -110,6 +130,8 @@ def test_shield():
     assert violation(h, 2, "test", 0, 5, 2) == "Tekrarlanan mesaj"
 
 
+# Yayın öncesi denetimin canlı veritabanı dosyasını değiştirmediğini sınar.
+# Kullandığı: database.store.Store, store, deploy.preflight.check.
 def test_preflight_never_changes_source(tmp_path):
     p = tmp_path / "production.sqlite3"
     store = Store(p)
@@ -121,7 +143,11 @@ def test_preflight_never_changes_source(tmp_path):
     assert before == p.read_bytes()
 
 
+# Destek puanının yalnızca kapanmış talebe ve bir kez verildiğini sınar.
 def test_ticket_rating(store):
+    # Destek komutuna taleple, talepsiz ve ikinci kez puan verir.
+    # Çağıran: test_ticket_rating.
+    # Kullandığı: core.bot.create_bot, core.bot.Bot.load_modules, database.store.Denied.
     async def run():
         bot = create_bot(store, {1})
         await bot.load_modules()
@@ -145,9 +171,13 @@ def test_ticket_rating(store):
     asyncio.run(run())
 
 
+# Kanal silme sınırının kurucuyu ve botu saymadan acil durumu açtığını sınar.
 def test_guard_emergency(store, monkeypatch):
     from cogs import safety
 
+    # Kurucu, bot ve yetkili adına art arda silme kaydı gönderir.
+    # Çağıran: test_guard_emergency.
+    # Kullandığı: cogs.safety.Safety, cogs.safety.Safety.on_audit_log_entry_create.
     async def run():
         bot = Obj(allowed={1}, store=store, user=Obj(id=88))
         handler = safety.Safety(bot)
@@ -166,7 +196,11 @@ def test_guard_emergency(store, monkeypatch):
     asyncio.run(run())
 
 
+# Komut eşitlemesi eksikse botun kendini hazır saymadığını doğrular.
 def test_release_heartbeat(store):
+    # Discord'dan boş komut listesi dönen açılışı dener.
+    # Çağıran: test_release_heartbeat.
+    # Kullandığı: core.bot.create_bot.
     async def run():
         bot = create_bot(store, {1})
         bot.tree.sync = AsyncMock(return_value=[])
@@ -177,9 +211,14 @@ def test_release_heartbeat(store):
     asyncio.run(run())
 
 
+# Disk uyarısının eşik başına bir kez gittiğini ve normale dönüşü bildirdiğini sınar.
 def test_storage_threshold(store, monkeypatch):
     from cogs import automation
 
+    # Farklı doluluk oranlarıyla disk denetimini çalıştırır.
+    # Çağıran: test_storage_threshold.
+    # Kullandığı: core.bot.create_bot, cogs.automation.Automation,
+    # cogs.automation.Automation.storage.
     async def run():
         bot = create_bot(store, {1})
         c = automation.Automation(bot)
@@ -198,6 +237,8 @@ def test_storage_threshold(store, monkeypatch):
     asyncio.run(run())
 
 
+# Türkçe harfli doğum günü görselinin beklenen boyutta çizildiğini doğrular.
+# Kullandığı: services.cards.birthday_card.
 def test_birthday_picture():
     from PIL import Image
 

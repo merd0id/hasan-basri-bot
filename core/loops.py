@@ -4,6 +4,10 @@ import functools
 import logging
 
 
+# Döngü gövdesini try bloğuna alan bir sarmalayıcı döndürür. Tek bir ağ hatası görevi kalıcı
+# durdurmasın diye bütün dönemsel görevlerde kullanılır.
+# Çağıran: cogs.automation.Automation, cogs.automod.AutoModerator, cogs.events.Events,
+# cogs.lobby.Lobbies ve 5 yer daha.
 def resilient(func):
     """Beklenmeyen hatayı günlüğe yaz ve döngünün sonraki turda sürmesine izin ver.
 
@@ -12,6 +16,9 @@ def resilient(func):
     Exception sınıfından türemediği için kapanış akışını engellemez.
     """
 
+    # Asıl işlevi çalıştırır, hatayı görevin adıyla günlüğe yazar. functools.wraps özgün adı korur,
+    # günlükte hangi görevin bozulduğu görünür.
+    # Çağıran: resilient.
     @functools.wraps(func)
     async def wrapper(*args, **kwargs):
         try:

@@ -10,7 +10,13 @@ from database.store import Denied
 from services import welcome_center as wc
 
 
+# Karşılama mesajını, kanalını veya kart tasarımını düzenleyen formdur.
+# Kullanan: Center.body, Center.design.
+# Temel sınıf: discord.ui.Modal.
 class Edit(discord.ui.Modal):
+    # Seçilen bölüme göre alanları mevcut ayarlarla kurar. Discord form sınırı nedeniyle tasarımı
+    # ayrı sayfada açar.
+    # Kullandığı: services.welcome_center.settings.
     def __init__(self, i, kind, design=False):
         super().__init__(title=wc.LABELS[kind], timeout=300)
         self.kind = kind
@@ -18,6 +24,8 @@ class Edit(discord.ui.Modal):
         self.original = wc.settings(i.client.store, self.gid, kind)
         self.fields = {}
 
+        # Aynı biçimde etiketli metin alanı ekler ve kaydederken okunması için saklar.
+        # Çağıran: Edit.
         def field(key, label, limit, required=True):
             comp = discord.ui.TextInput(
                 default=self.original[key],
@@ -76,9 +84,17 @@ class Edit(discord.ui.Modal):
             self.clear = discord.ui.Checkbox()
             self.add_item(discord.ui.Label(text="Özel fonu kaldır", component=self.clear))
 
+    # Form hatasını kurucuya gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         await error(i, exc)
 
+    # Görseli ve ayarları doğrulayıp kaydeder. Form açıldıktan sonra değişen ayarın üzerine yazmaz.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.permissions.access, database.store.Denied,
+    # services.welcome_center.normalize, services.welcome_center.settings,
+    # services.welcome_center.save.
     async def on_submit(self, i):
         g = access(i, True)[0]
         if g.id != self.gid:
@@ -120,16 +136,27 @@ class Edit(discord.ui.Modal):
         )
 
 
+# Karşılama, veda, onay ve tanıtım mesajlarının kurucu ekranıdır.
+# Kullanan: cogs.registration_setup.SetupWizard.welcome_center, cogs.welcome.Welcome.greet.
+# Temel sınıf: discord.ui.View.
 class Center(discord.ui.View):
     kind = "join"
 
+    # Her düğmede sunucu sahibi olma şartını denetler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: core.permissions.access.
     async def interaction_check(self, i):
         access(i, True)
         return True
 
+    # Düğme hatasını kurucuya gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         await error(i, exc)
 
+    # Düzenlenecek mesaj türünü seçer.
+    # Çağıran: menüden seçim.
     @discord.ui.select(
         options=[discord.SelectOption(label=v, value=k) for k, v in wc.LABELS.items()],
         placeholder="Karşılama",
@@ -141,14 +168,23 @@ class Center(discord.ui.View):
             o.default = o.value == self.kind
         await i.response.edit_message(view=self)
 
+    # Seçilen türün mesaj ve kanal formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Edit.
     @discord.ui.button(label="Mesaj ve kanal", style=discord.ButtonStyle.primary)
     async def body(self, i, b):
         await i.response.send_modal(Edit(i, self.kind))
 
+    # Seçilen türün kart tasarımı formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Edit.
     @discord.ui.button(label="Kart tasarımı")
     async def design(self, i, b):
         await i.response.send_modal(Edit(i, self.kind, True))
 
+    # Kayıtlı tasarımın sonucunu yalnızca kurucuya gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.welcome_center.payload, services.welcome_center.settings.
     @discord.ui.button(label="Önizleme")
     async def preview(self, i, b):
         kind = self.kind
@@ -158,12 +194,18 @@ class Center(discord.ui.View):
         )
         await i.followup.send(ephemeral=True, **data)
 
+    # Sunucu tanıtım mesajını ayarlanan kanalda yayımlar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.welcome_center.publish.
     @discord.ui.button(label="Tanıtımı yayımla", row=2)
     async def intro(self, i, b):
         await i.response.defer(ephemeral=True, thinking=True)
         await wc.publish(i.client, i.guild)
         await i.followup.send("Tanıtım yayımlandı.", ephemeral=True)
 
+    # Sunucu istatistiği kanallarını kurar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.welcome_center.install_counters.
     @discord.ui.button(label="İstatistik kanallarını kur", row=2)
     async def counters(self, i, b):
         await i.response.defer(ephemeral=True, thinking=True)
@@ -172,6 +214,10 @@ class Center(discord.ui.View):
             "Sayaçlar hazır. Değerler 10 dakika içinde yenilenir.", ephemeral=True
         )
 
+    # Karşılama ve veda kanallarını kimin göreceğini açıklayıp onaydan sonra izinleri değiştirir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.welcome_center.visibility_plan, core.ui.confirm,
+    # core.permissions.access, core.screens.personal, services.welcome_center.set_visibility.
     @discord.ui.button(label="Kanal izinlerini ayarla", emoji="👁️", row=3)
     async def visibility(self, i, b):
         plan = wc.visibility_plan(i.client, i.guild)
@@ -185,6 +231,9 @@ class Center(discord.ui.View):
         g = access(i, True)[0]
         await personal(i, await wc.set_visibility(i.client, g), mode="followup", seconds=0)
 
+    # Üyelerin yazamadığı sunucu tanıtım kanalını kurar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.welcome_center.intro_channel.
     @discord.ui.button(label="Tanıtım kanalı kur", row=3)
     async def create_intro(self, i, b):
         await i.response.defer(ephemeral=True, thinking=True)

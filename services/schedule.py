@@ -6,6 +6,9 @@ import discord
 from discord.http import Route
 
 
+# Etkinliğin ad, zaman, yer ve tekrar bilgisini Discord API biçiminde hazırlar. Ağ isteğinden ayrı
+# olduğu için kolayca sınanır.
+# Çağıran: publish.
 def payload(title, start, minutes, details, voice, weekly, place):
     """Etkinlik isteğini hazırla. discord.py tekrar kuralını desteklemediği için ham gövde kullanılır."""
     begin = datetime.fromtimestamp(start, UTC)
@@ -32,6 +35,10 @@ def payload(title, start, minutes, details, voice, weekly, place):
     return data
 
 
+# Duyurudan sonra Discord'un Etkinlikler bölümüne kayıt açar. Bu adım başarısız olsa da duyuru
+# kalır ve yetkili nedenini görür.
+# Çağıran: cogs.community.Community.event.
+# Kullandığı: payload.
 async def publish(i, title, start, minutes, details, voice, weekly):
     """Etkinliği oluştur ve yetkiliye gösterilecek sonucu döndür. Kart zaten yayımlandı."""
     perms = i.app_permissions

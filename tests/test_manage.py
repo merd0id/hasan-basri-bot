@@ -25,7 +25,10 @@ OWNER, STAFF, MEMBER, GUEST = 10, 11, 50, 51
 PLAIN = discord.Permissions(view_channel=True, send_messages=True, read_message_history=True)
 
 
+# Rol sırasını ve izinlerini gerçek Discord rolü gibi karşılaştırabilen sahte roldür.
+# Kullanan: server, tests.test_staff_panel.g.
 class Role:
+    # Rolün adını, sırasını, üyelerini ve izinlerini ayarlar.
     def __init__(self, rid, name, position, members=(), perms=0):
         self.id, self.name, self.position = rid, name, position
         self.members, self.managed = list(members), False
@@ -34,22 +37,29 @@ class Role:
         self.mention = f"<@&{rid}>"
         self.tags, self.mentionable = None, False
 
+    # En alttaki rolün herkes rolü olduğunu bildirir.
     def is_default(self):
         return self.position == 0
 
+    # Rolün daha aşağıda olup olmadığını sırasıyla karşılaştırır.
     def __lt__(self, other):
         return self.position < other.position
 
+    # Rolün daha yukarıda olup olmadığını sırasıyla karşılaştırır.
     def __gt__(self, other):
         return self.position > other.position
 
+    # Rolün aynı veya daha yukarıda olduğunu denetler.
     def __ge__(self, other):
         return self.position >= other.position
 
+    # Rolün aynı veya daha aşağıda olduğunu denetler.
     def __le__(self, other):
         return self.position <= other.position
 
 
+# Panel testlerinin kullanacağı rolleri ve profili belirli üyeyi kurar.
+# Çağıran: server, tests.test_staff_panel.g.
 def person(uid, name, roles, top):
     member = MagicMock(spec=discord.Member)
     member.id, member.name, member.display_name = uid, name.lower(), name
@@ -66,12 +76,16 @@ def person(uid, name, roles, top):
     return member
 
 
+# Yazı veya ses kanalını, istenirse özel izinlerle kurar.
+# Çağıran: tests.test_live.test_busy_rooms_first, server.
 def room(cid, name, kind=discord.TextChannel, private=False):
     channel = MagicMock(spec=kind)
     channel.id, channel.name, channel.mention = cid, name, f"<#{cid}>"
     channel.category, channel.slowmode_delay, channel.user_limit = None, 0, 0
     channel.members, channel.overwrites = [], {}
 
+    # Kanalı görmesi gereken kişi veya role izin verir, diğerlerinden gizler.
+    # Çağıran: room.
     def permissions(who):
         if who.id in (2, 99):
             return discord.Permissions.all()
@@ -84,6 +98,9 @@ def room(cid, name, kind=discord.TextChannel, private=False):
     return channel
 
 
+# Kurucu, yetkili, üye ve ziyaretçi bulunan küçük sunucuyu hazırlar.
+# Çağıran: g, tests.test_panel_home.setup_values, tests.test_staff_panel.g.
+# Kullandığı: Role, person, room.
 def server():
     """Roller, dört kanal ve dört üyeyle küçük bir sunucu kur."""
     everyone, member = Role(1, "@everyone", 0), Role(4, "Üye", 5)
@@ -123,6 +140,8 @@ def server():
     me = person(2, "Bot", [boss], boss)
     me.guild_permissions = discord.Permissions.all()
 
+    # Panelde aranacak tek yasaklı hesabı verir.
+    # Çağıran: server.
     async def bans(limit):
         yield Obj(user=Obj(id=77, name="yasakli", global_name=None), reason="spam")
 
@@ -158,6 +177,8 @@ def server():
         kick=AsyncMock(),
     )
 
+    # Üyeyi hazır listeden Discord isteği gibi getirir.
+    # Çağıran: server.
     async def fetch(uid):
         return guild.get_member(uid)
 
@@ -169,6 +190,10 @@ def server():
     return guild
 
 
+# Bütün modülleri yüklü test botu verir ve sonunda veritabanını kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler, tests.test_live.test_status_counts,
+# tests.test_live.test_busy_rooms_first, tests.test_live.test_status_unknown ve 8 yer daha.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.bot.Bot.load_modules.
 @pytest.fixture
 def bot():
     store = Store(":memory:")
@@ -179,12 +204,22 @@ def bot():
     store.db.close()
 
 
+# Her teste değişiklikleri birbirine karışmayan yeni sunucu verir.
+# Çağıran: pytest, adını parametre olarak alan testler, tests.test_live.test_status_counts,
+# tests.test_live.test_busy_rooms_first, tests.test_live.test_status_unknown ve 8 yer daha.
+# Kullandığı: server.
 @pytest.fixture
 def g():
     return server()
 
 
+# Panelden çalıştırılan komutun kişisel yanıtının Discord'a gitmediğini, herkese açık yanıtın
+# gittiğini sınar.
+# Kullandığı: core.panel_actor.plain.
 def test_actor_collects_replies(bot, g):
+    # Aynı komut yanıtını kişisel ve herkese açık olarak gönderir.
+    # Çağıran: test_actor_collects_replies.
+    # Kullandığı: core.panel_actor.PanelInteraction.
     async def run():
         i = PanelInteraction(bot, g, OWNER, g.text_channels[0])
         await i.response.defer(ephemeral=True)
@@ -198,6 +233,8 @@ def test_actor_collects_replies(bot, g):
     assert plain(g, "**Kanal** <#12>") == "Kanal #genel"
 
 
+# Panel formunun yanlış tür, sınır ve hedefleri reddettiğini sınar.
+# Kullandığı: database.store.Denied, services.panel_fields.parse.
 @pytest.mark.parametrize(
     ("field", "value"),
     [
@@ -220,10 +257,17 @@ def test_fields_reject(g, field, value):
         parse(g, field, value)
 
 
+# Üye aramasının ad, kimlik ve durum süzgeçlerini doğrular.
 def test_member_search(bot, g):
+    # Verilen aramada bulunan üyelerin adlarını döndürür.
+    # Çağıran: test_member_search.run.
+    # Kullandığı: services.member_panel.search.
     async def names(**data):
         return [r["name"] for r in (await member_panel.search(bot, g, data))["rows"]]
 
+    # Bütün arama süzgeçlerini sırayla dener.
+    # Çağıran: test_member_search.
+    # Kullandığı: test_member_search.names, database.store.Denied.
     async def run():
         assert await names(q="ada") == ["Ada"]
         assert await names(q="51") == ["Misafir"]
@@ -237,10 +281,17 @@ def test_member_search(bot, g):
     asyncio.run(run())
 
 
+# Üye kartının işlemlerden sonra güncellendiğini ve korunan üyeye ceza verilmediğini sınar.
 def test_member_card_and_acts(bot, g):
+    # Panelden seçilen üyeye tek işlem uygular.
+    # Çağıran: test_member_card_and_acts.run.
+    # Kullandığı: services.member_panel.act.
     async def act(op, uid=MEMBER, **data):
         return await member_panel.act(bot, g, OWNER, {"op": op, "member": str(uid), **data})
 
+    # Uyarı, puan, para, ad ve geçersiz işlemleri sırayla dener.
+    # Çağıran: test_member_card_and_acts.
+    # Kullandığı: test_member_card_and_acts.act, services.member_panel.card, database.store.Denied.
     async def run():
         ada = g.get_member(MEMBER)
         ada.send = AsyncMock()
@@ -277,13 +328,20 @@ def test_member_card_and_acts(bot, g):
     asyncio.run(run())
 
 
+# Kurulum ekranından adı verilen ayar grubunu bulur.
+# Çağıran: test_setup_round_trip.run, test_setup_saves.values, test_setup_saves.run,
+# tests.test_panel_home.setup_values ve 1 yer daha.
 def group_of(view, key):
     return next(x for x in view["groups"] if x["id"] == key)
 
 
+# Panelde değiştirilmeden kaydedilen ayarların aynen kaldığını sınar.
 def test_setup_round_trip(bot, g):
     """Okunan değerler değişmeden kaydedilebilmeli. Kaydetmek ayarı bozmamalı."""
 
+    # Her ayar grubunu okuyup aynı değerlerle geri kaydeder.
+    # Çağıran: test_setup_round_trip.
+    # Kullandığı: group_of, services.setup_panel.overview, services.setup_panel.update.
     async def run():
         with patch("services.setup_panel.audit_event", AsyncMock()):
             for key in setup_panel.GROUPS:
@@ -298,13 +356,24 @@ def test_setup_round_trip(bot, g):
     asyncio.run(run())
 
 
+# Panel ayarlarının doğru kayda yazıldığını ve hatalı işlemin eskisini bozmadığını sınar.
 def test_setup_saves(bot, g):
+    # Verilen ayar grubuna kurucu adına işlem gönderir.
+    # Çağıran: test_setup_saves.run.
+    # Kullandığı: services.setup_panel.update.
     async def send(group, op="save", **data):
         return await setup_panel.update(bot, g, OWNER, {"group": group, "op": op, **data})
 
+    # Güncel ayarları okuyup yalnızca verilen alanları değiştirir.
+    # Çağıran: test_setup_saves.run.
+    # Kullandığı: group_of, services.setup_panel.overview.
     def values(key, **changes):
         return group_of(setup_panel.overview(bot, g), key)["values"] | changes
 
+    # Log, güvenlik, seviye, destek ve komut ayarlarını sırayla kaydeder.
+    # Çağıran: test_setup_saves.
+    # Kullandığı: test_setup_saves.send, test_setup_saves.values, database.store.Denied, group_of,
+    # services.setup_panel.overview ve 1 yer daha.
     async def run():
         get = lambda key: bot.store.get(1, key)
         await send("log", values=values("log", log="13", hour="9", digest="Haftalık"))
@@ -354,6 +423,9 @@ def test_setup_saves(bot, g):
         asyncio.run(run())
 
 
+# Canlı ekran testleri için açık destek talebi ve çekiliş ekler.
+# Çağıran: tests.test_live.test_previews_never_send_or_write, test_live_pages.run,
+# tests.test_panel_home.test_attention_and_trends, tests.test_reports.test_ticket_buttons.
 def seed(bot):
     now = int(time.time())
     with bot.store.db as db:
@@ -368,7 +440,12 @@ def seed(bot):
         db.execute("INSERT INTO entries(message,user) VALUES(500,50)")
 
 
+# Canlı ekran sayılarının ve yönetim işlemlerinin doğru kayıtlara ulaştığını sınar.
 def test_live_pages(bot, g):
+    # Canlı sayfaları okuyup kanal, talep ve çekiliş işlemlerini dener.
+    # Çağıran: test_live_pages.
+    # Kullandığı: seed, services.live_panel.counts, services.live_panel.desk,
+    # services.live_panel.entrants, database.store.Denied.
     async def run():
         seed(bot)
         live = live_panel.counts(bot, g)
@@ -381,6 +458,9 @@ def test_live_pages(bot, g):
         with pytest.raises(Denied):
             live_panel.desk(bot, g, "x")
 
+        # Seçilen canlı sayfada kurucu adına tek işlem yapar.
+        # Çağıran: test_live_pages.run.
+        # Kullandığı: services.live_panel.act.
         async def act(view, op, **data):
             return await live_panel.act(bot, g, OWNER, {"view": view, "op": op, **data})
 
@@ -408,6 +488,8 @@ def test_live_pages(bot, g):
     asyncio.run(run())
 
 
+# Canlı formların yalnızca zorunlu alanlar doldurulduğunda geçerli kaldığını doğrular.
+# Kullandığı: services.panel_fields.read.
 def test_forms_accept_defaults(g):
     """Yalnızca zorunlu alanları doldurulan formlar geçerli olmalı."""
     for fields in live_panel.FORMS.values():
@@ -420,7 +502,11 @@ def test_forms_accept_defaults(g):
         read(g, fields, values)
 
 
+# Panel isteklerinin yetkisini, hatalarını ve oturum süresinin uzamasını sınar.
 def test_api(bot, g, monkeypatch):
+    # Test sunucusunda yönetici, süresi dolan ve salt okunur oturumları kullanır.
+    # Çağıran: test_api.
+    # Kullandığı: cogs.dashboard.Dashboard, cogs.dashboard.Dashboard.issue.
     async def run():
         now = [1000]
         monkeypatch.setattr("cogs.dashboard.monotonic", lambda: now[0])
@@ -428,7 +514,8 @@ def test_api(bot, g, monkeypatch):
         host = {"Host": "127.0.0.1:8765", "Origin": ORIGIN}
         bot.get_guild, bot.is_ready = lambda gid: g, lambda: True
         async with TestClient(TestServer(panel.app())) as client:
-
+            # Verilen oturumla panel API'sine tek istek gönderir.
+            # Çağıran: test_api.run.
             async def call(token, action, **data):
                 return await client.post(
                     "/api",
@@ -489,6 +576,8 @@ def test_api(bot, g, monkeypatch):
     asyncio.run(run())
 
 
+# JavaScript'in aradığı alanların HTML içinde bulunduğunu ve güvensiz HTML yazımı olmadığını
+# denetler.
 def test_manage_ids():
     """Yönetim ekranının kullandığı her alan sayfada bulunmalı."""
     root = Path("services/panel")

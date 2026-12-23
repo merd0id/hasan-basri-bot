@@ -12,6 +12,9 @@ from core.permissions import access, policy_allows
 from database.store import Denied, Store
 
 
+# Komut kuralındaki rol ve kanalın normal yetkinin yerine geçmediğini, ona eklendiğini sınar.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.permissions.policy_allows,
+# database.store.Denied, core.permissions.access.
 def test_role_and_channel_are_additional_restrictions():
     store = Store(":memory:")
     store.setup(1, 8, 5)
@@ -40,6 +43,8 @@ def test_role_and_channel_are_additional_restrictions():
     store.db.close()
 
 
+# Hızlı katılım sınırının süre penceresinde çalıştığını ve uyarıdan sonra sıfırlandığını doğrular.
+# Kullandığı: cogs.guard.join_limit.
 def test_window_and_reset():
     q = deque()
     assert not join_limit(q, 1, 3, 10)

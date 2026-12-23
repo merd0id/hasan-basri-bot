@@ -12,6 +12,10 @@ INK = "#17191C"
 SUIT = "#D0364A"
 
 
+# Oyun mesajındaki masa ve oyuncu satırlarından kart dağıtma karelerini üretir. Yalnızca mesajda
+# görünen kartları çizer, krupiyenin kapalı kartı soru işareti olarak kalır.
+# Çağıran: animation.
+# Kullandığı: services.canvas.symbols, services.canvas.font.
 def cards(message):
     lines = message.splitlines()
     face = symbols(19)
@@ -46,6 +50,10 @@ def cards(message):
         yield image
 
 
+# Çark, slot ve poker sonucunu 30 karelik harekete çevirir. Sonuç turn.asset içinden gelir;
+# animasyon yeni sonuç üretmez, yalnızca belli olanı gösterir.
+# Çağıran: animation.
+# Kullandığı: services.canvas.symbols, services.canvas.font.
 def specials(turn):
     from services.games import PRIZES
 
@@ -108,6 +116,10 @@ def specials(turn):
         yield image
 
 
+# Oyun türüne uygun kareleri seçip tek GIF belleğinde birleştirir. Rulet hazır çark çizicisini,
+# blackjack cards işlevini, diğerleri specials işlevini kullanır.
+# Çağıran: cogs.casino.show.
+# Kullandığı: services.wheel_render.render_spin, specials, cards.
 def animation(turn):
     if turn.kind == "rulet":
         return BytesIO(render_spin(int(turn.asset.split("-")[1]))[0])

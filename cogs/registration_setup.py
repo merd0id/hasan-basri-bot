@@ -26,8 +26,14 @@ CHANNELS = ("kayıt-talep", "kayıt-işlemleri", "kayıt-bildirim", "kurallar")
 REASON = "Kurucu onaylı kayıt kurulumu"
 
 
+# Rol veya kanalı baştaki simgeleri gözetmeden adıyla bulur. Aynı ad birden çoksa tahmin etmek
+# yerine kurucudan ayırmasını ister.
+# Çağıran: discover.
+# Kullandığı: database.store.Denied.
 def find(items, name):
     # Emoji ile başlayan kanal adlarını da bul, benzer isimlerde tahmin yürütme.
+    # Karşılaştırılacak adı küçük harfe çevirir ve baştaki emoji ile işaretleri atar.
+    # Çağıran: find.
     def key(text):
         return re.sub(r"^[\W_]+", "", text.lower().replace("̇", ""))
 
@@ -37,6 +43,10 @@ def find(items, name):
     return next(iter(matches), None)
 
 
+# Kayıtlı ayarları ve sunucudaki adları kullanarak dört rol ile dört kanalı bulur. Eksikleri boş
+# bırakır, sihirbaz bunları oluşturulacak diye gösterir.
+# Çağıran: SetupWizard, SetupWizard.run, services.setup_panel.registration_auto.
+# Kullandığı: services.registration.config, find, database.store.Denied.
 def discover(bot, g):
     store = bot.store
     mod, member = store.roles(g.id) or (0, 0)
@@ -60,6 +70,10 @@ def discover(bot, g):
     return roles, channels, category
 
 
+# Bot, moderatör, kayıt yetkilisi, üye ve kayıtsız rol sırasını doğrular. Yanlış sırada botun rol
+# verememesi önlenir.
+# Çağıran: inspect, prepare_roles.
+# Kullandığı: database.store.Denied, core.permissions.safe_role.
 def check_roles(g, roles):
     prev = g.me.top_role
     for index, role in enumerate(roles):
@@ -72,6 +86,10 @@ def check_roles(g, roles):
         prev = role
 
 
+# Her kayıt kanalı için gereken izinleri mevcutlarla birleştirir. Özel kanalda beklenmeyen erişim
+# varsa bunu sessizce korumaz, kurulumu durdurur.
+# Çağıran: inspect, apply, SetupWizard.
+# Kullandığı: database.store.Denied.
 def permissions(g, roles, index, channel=None):
     """Mevcut ek izinleri silme. Özel kanalda beklenmeyen erişim varsa dur."""
     mod, staff, member, guest = roles
@@ -113,6 +131,10 @@ def permissions(g, roles, index, channel=None):
     return overwrites
 
 
+# Kurulumu uygulamadan denetler ve o anki durumun özetini alır. Aynı özet kurma anında
+# karşılaştırılır.
+# Çağıran: SetupWizard, SetupWizard.run, services.setup_panel.registration_auto.
+# Kullandığı: check_roles, database.store.Denied, permissions.
 def inspect(bot, g, roles, channels):
     check_roles(g, roles)
     if not g.me.guild_permissions.manage_roles or not g.me.guild_permissions.manage_channels:
@@ -130,6 +152,10 @@ def inspect(bot, g, roles, channels):
     )
 
 
+# Eksik rolleri izinsiz oluşturup doğru sıraya yerleştirir. Var olan rollerin birbirine göre
+# sırasını değiştirmez.
+# Çağıran: apply.
+# Kullandığı: database.store.Denied, check_roles.
 async def prepare_roles(g, roles):
     # Sadece yeni rolleri konumlandır. Mevcut rollerin birbirine göre sırası değişmez.
     for idx, role in enumerate(roles):
@@ -152,6 +178,11 @@ async def prepare_roles(g, roles):
     check_roles(g, roles)
 
 
+# Rolleri, kanalları ve izinleri kurar, Discord güncellemesini doğruladıktan sonra ayarları tek
+# işlemde kaydeder.
+# Çağıran: SetupWizard.run, services.setup_panel.registration_auto.
+# Kullandığı: check_guest, prepare_roles, permissions, database.store.Denied,
+# services.registration.registration_roles ve 1 yer daha.
 async def apply(bot, g, roles, channels, category, auto):
     if auto and roles[-1]:
         check_guest(g, roles[-1], {ch.id for ch in (channels[0], channels[3]) if ch})
@@ -194,7 +225,12 @@ async def apply(bot, g, roles, channels, category, auto):
             private_channel(bot, g, key)
 
 
+# Onay sonrası takma ad şablonunun formudur.
+# Kullanan: SetupWizard.edit_nick.
+# Temel sınıf: Form.
 class NickEditor(Form, title="Kayıt · Sunucu takma adı"):
+    # Kayıtlı şablonu alana yazar ve önizlemesi yenilenecek sihirbazı saklar.
+    # Kullandığı: services.registration.nick_template.
     def __init__(self, i, wizard):
         super().__init__(timeout=300)
         self.wizard = wizard
@@ -209,6 +245,10 @@ class NickEditor(Form, title="Kayıt · Sunucu takma adı"):
             )
         )
 
+    # Şablonu örnek üyeyle sınayıp kaydeder ve sihirbaz kartındaki önizlemeyi günceller.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied,
+    # services.registration.registration_nick.
     async def on_submit(self, i):
         access(i, True)
         module(i, "registration")
@@ -226,7 +266,11 @@ class NickEditor(Form, title="Kayıt · Sunucu takma adı"):
         await i.response.edit_message(embed=self.wizard.card, view=self.wizard)
 
 
+# Üyelik onayında gidecek özel mesajın formudur.
+# Kullanan: SetupWizard.edit_dm.
+# Temel sınıf: Form.
 class WelcomeDM(Form, title="Üyelik onayı · Özel mesaj"):
+    # Kayıtlı metni veya varsayılanı alana yazar.
     def __init__(self, i):
         super().__init__(timeout=300)
         self.gid = i.guild_id
@@ -244,6 +288,9 @@ class WelcomeDM(Form, title="Üyelik onayı · Özel mesaj"):
             )
         )
 
+    # Yeni metni kaydeder, boş bırakılırsa varsayılana döner.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied.
     async def on_submit(self, i):
         access(i, True)
         module(i, "registration")
@@ -253,7 +300,11 @@ class WelcomeDM(Form, title="Üyelik onayı · Özel mesaj"):
         await i.response.send_message("Onay mesajı kaydedildi.", ephemeral=True)
 
 
+# Bekleyen başvurunun kaç saat sonra hatırlatılacağını ayarlayan formdur.
+# Kullanan: SetupWizard.reminder.
+# Temel sınıf: Form.
 class ReminderForm(Form, title="Bekleyen başvuru hatırlatması"):
+    # Kayıtlı saati alana yazar.
     def __init__(self, i):
         super().__init__(timeout=300)
         self.hours = discord.ui.TextInput(
@@ -267,6 +318,9 @@ class ReminderForm(Form, title="Bekleyen başvuru hatırlatması"):
             )
         )
 
+    # Süreyi en çok bir hafta olacak biçimde doğrular, sıfırda hatırlatmayı kapatır.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied.
     async def on_submit(self, i):
         access(i, True)
         module(i, "registration")
@@ -283,7 +337,14 @@ class ReminderForm(Form, title="Bekleyen başvuru hatırlatması"):
         )
 
 
+# Kayıt için yapılacak değişiklikleri önce gösteren, onayla uygulayan kurulum ekranıdır.
+# Kullanan: cogs.controls.Controls.setup_registration.
+# Temel sınıf: View.
 class SetupWizard(View):
+    # Rol, kanal ve izinleri inceleyip hazır, eksik ve sorunlu kısımları kartta listeler. Sorun
+    # varken kurma düğmesini kapatır.
+    # Kullandığı: discover, SetupWizard.cards, services.registration.nick_template,
+    # services.registration.registration_nick, permissions ve 6 yer daha.
     def __init__(self, i):
         super().__init__(timeout=180)
         g = i.guild
@@ -369,27 +430,47 @@ class SetupWizard(View):
         self.card.set_author(name=heading("Kayıt", "/kayıtkur"))
         self.card.set_footer(text="Yalnız sunucu sahibi · Paneli yayımlamak ayrı bir adımdır.")
 
+    # Otomatik kayıtsız rolü düğmesinin yazısını günceller.
+    # Çağıran: SetupWizard, SetupWizard.toggle.
+    # Kullandığı: SetupWizard.toggle.
     def label(self):
         self.toggle.label = "Yeni gelenlere Kayıtsız · " + ("Açık" if self.auto else "Kapalı")
 
+    # Her düğmede kurucu yetkisini, modülü ve sunucuyu denetler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: core.permissions.access, cogs.hub.module.
     async def interaction_check(self, i):
         access(i, True)
         module(i, "registration")
         return i.guild_id == self.gid
 
+    # Takma ad şablonu formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.permissions.access, NickEditor.
     @discord.ui.button(label="Takma adı düzenle", emoji="🏷️", row=1)
     async def edit_nick(self, i, button):
         access(i, True)
         await i.response.send_modal(NickEditor(i, self))
 
+    # Onay özel mesajı formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: WelcomeDM.
     @discord.ui.button(label="Onay DM’si", emoji="✉️", row=1)
     async def edit_dm(self, i, button):
         await i.response.send_modal(WelcomeDM(i))
 
+    # Başvuru hatırlatma süresi formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: ReminderForm.
     @discord.ui.button(label="Hatırlatma", emoji="⏰", row=1)
     async def reminder(self, i, button):
         await i.response.send_modal(ReminderForm(i))
 
+    # Giriş ve çıkış kartı kanalını bağlar, yoksa özel kanal oluşturur. Kapatınca kanalı ve eski
+    # kayıtları silmez.
+    # Çağıran: düğmeye basılması, cogs.profile.ProfileView.select, SetupWizard.
+    # Kullandığı: core.permissions.access, database.store.Denied, core.audit.destination,
+    # core.audit.usable.
     @discord.ui.button(label="Giriş-çıkış logunu aç", emoji="📸", row=1)
     async def cards(self, i, button):
         await i.response.defer()
@@ -442,6 +523,9 @@ class SetupWizard(View):
             await i.followup.send(text, ephemeral=True)
             await i.edit_original_response(view=self)
 
+    # Video kanalında yalnızca medya paylaşma kuralını message_media.configure ile kurar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: services.message_media.configure.
     @discord.ui.button(label="🤪 editli-videolar · Medya kuralını kur", row=2)
     async def media_rule(self, i, button):
         from services.message_media import configure
@@ -453,6 +537,9 @@ class SetupWizard(View):
             ephemeral=True,
         )
 
+    # Karşılama ve veda düzenleyicisini açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: cogs.welcome_editor.Center.
     @discord.ui.button(label="👋 Karşılama merkezi", row=2)
     async def welcome_center(self, i, button):
         from cogs.welcome_editor import Center
@@ -461,12 +548,20 @@ class SetupWizard(View):
             "Karşılama ve Veda Merkezi", view=Center(timeout=300), ephemeral=True
         )
 
+    # Yeni gelene kayıtsız rolü verme seçimini değiştirir, kaydı kurma anına bırakır.
+    # Çağıran: düğmeye basılması, SetupWizard, SetupWizard.label, SetupWizard.run.
+    # Kullandığı: SetupWizard.label.
     @discord.ui.button(emoji="🏷️", label="Otomatik rol")
     async def toggle(self, i, button):
         self.auto = not self.auto
         self.label()
         await i.response.edit_message(view=self)
 
+    # Durumun kart gösterildiğinden beri değişmediğini doğrulayıp kurulumu uygular. Ardından panel
+    # yayımlama düğmesini gösterir.
+    # Çağıran: düğmeye basılması, SetupWizard.
+    # Kullandığı: core.permissions.access, cogs.hub.module, discover, inspect,
+    # database.store.Denied ve 4 yer daha.
     @discord.ui.button(emoji="🛠️", label="Kur / Onar", style=discord.ButtonStyle.success)
     async def run(self, i, button):
         await i.response.defer(ephemeral=True)
@@ -493,7 +588,13 @@ class SetupWizard(View):
         )
 
 
+# Kurulumdan sonraki ayrı yayımlama adımıdır. Kurucu önce kurallarını yazabilir.
+# Kullanan: SetupWizard.run.
+# Temel sınıf: View.
 class PublishView(View):
+    # Kayıt panelini yayımlar ve kanaldaki bağlantısını verir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.permissions.access, cogs.hub.module, cogs.registration.publish_panel.
     @discord.ui.button(
         emoji="📣", label="Kayıt panelini yayımla", style=discord.ButtonStyle.primary
     )
@@ -508,6 +609,10 @@ class PublishView(View):
         )
 
 
+# Kayıtsız rolünün başka kanalları açmadığını doğrular. Rol herkese kendiliğinden verildiği için bu
+# denetim zorunludur.
+# Çağıran: cogs.dashboard.Dashboard.perform, apply, assign_guest.
+# Kullandığı: core.permissions.safe_role, database.store.Denied.
 def check_guest(g, role, public_ids):
     """Otomatik verilen rol başka özel kanalları açmamalı."""
     safe_role(g, role)
@@ -517,6 +622,11 @@ def check_guest(g, role, public_ids):
         raise Denied("Otomatik Kayıtsız için ek izin taşımayan bir rol kullan veya seçeneği kapat.")
 
 
+# Yeni katılan üyeye kayıtsız rolünü verir. Onaylı üyeye ve yetkiliye dokunmaz, sorun olursa loga
+# bildirir.
+# Çağıran: cogs.welcome.Welcome.welcome_member.
+# Kullandığı: cogs.hub.enabled, services.registration.config,
+# services.registration.registration_roles, check_guest, database.store.Denied ve 1 yer daha.
 async def assign_guest(bot, member):
     from cogs.hub import enabled
 

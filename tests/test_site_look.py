@@ -14,14 +14,23 @@ from tests.test_manage import OWNER, bot, g  # noqa: F401
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# İlk site görünümünün yalnızca verilen alanları değişmiş kopyasını verir.
+# Çağıran: test_palettes_are_readable, test_texts_are_escaped, test_bad_looks_are_refused,
+# test_publish_and_undo ve 5 yer daha.
+# Kullandığı: services.site_look.fresh.
 def look(**changes):
     return {**site_look.fresh(), **changes}
 
 
+# Görünüm işlemini kurucu adına çalıştırır.
+# Çağıran: test_publish_and_undo, test_history_is_limited, test_multiple_guilds_do_not_touch_site.
+# Kullandığı: services.site_look.act.
 def act(bot, g, op, value=None):  # noqa: F811
     return asyncio.run(site_look.act(bot, g, OWNER, {"op": op, "look": value}))
 
 
+# Hazır stil dosyasının varsayılan renklerle aynı kaldığını doğrular.
+# Kullandığı: services.site_look.site_css, services.site_look.fresh.
 def test_stylesheet_matches_default_palette():
     """Bağlantı kurulmamış site de ilk paleti kullanır."""
     css = (site_look.SITE / "site.css").read_text(encoding="utf8")
@@ -29,6 +38,9 @@ def test_stylesheet_matches_default_palette():
     assert "color-scheme:light dark" in css
 
 
+# Her hazır palette yazıların açık ve koyu temada okunabildiğini sınar.
+# Kullandığı: services.site_look.check, look, services.site_look.contrast, services.site_look.ink,
+# services.site_look.tones.
 @pytest.mark.parametrize("key", site_look.PALETTES)
 def test_palettes_are_readable(key):
     colors = dict(zip(site_look.COLORS, site_look.PALETTES[key][1:], strict=True))
@@ -40,6 +52,9 @@ def test_palettes_are_readable(key):
             assert site_look.contrast(found[name], found["deck"]) >= 4.5, (dark, name)
 
 
+# Sayfadaki her yazının panelde karşılığı olduğunu ve ilk metinlerin sayfayı bozmadığını sınar.
+# Kullandığı: services.site_look.defaults, services.site_look.template,
+# services.site_look.faq_html, services.site_look.slot, services.site_look.markup.
 def test_every_text_is_editable():
     texts, faq = site_look.defaults()
     assert set(texts) == set(site_look.FIELDS) and all(texts.values()) and len(faq) == 7
@@ -54,6 +69,8 @@ def test_every_text_is_editable():
             assert site_look.slot(key).search(page)[3] == site_look.markup(value)
 
 
+# Yazılara eklenen HTML ve güvensiz bağlantının sayfada çalışmadığını doğrular.
+# Kullandığı: services.site_look.page, services.site_look.check, look.
 def test_texts_are_escaped():
     text = '<script>x</script> `kod` [Site](https://a.b/?q=1) [x](javascript:alert) "'
     done = site_look.page(
@@ -67,6 +84,8 @@ def test_texts_are_escaped():
     assert "&quot;" in head and "&lt;script&gt;" in head
 
 
+# Hatalı renk, tema, metin ve bölüm ayarlarının reddedildiğini sınar.
+# Kullandığı: services.site_look.fresh, look, database.store.Denied, services.site_look.check.
 def test_bad_looks_are_refused():
     colors = site_look.fresh()["colors"]
     for bad in (
@@ -89,6 +108,9 @@ def test_bad_looks_are_refused():
             site_look.check(bad)
 
 
+# Görünümün siteye yayımlandığını, geri alındığını ve değişmeyen dosyaya dokunulmadığını sınar.
+# Kullandığı: look, act, services.site_look.overview, services.site_look.load,
+# services.site_look.fresh ve 1 yer daha.
 def test_publish_and_undo(bot, g, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setenv("HB_SITE_DIR", str(tmp_path))
     colors = dict(zip(site_look.COLORS, site_look.PALETTES["altin"][1:], strict=True))
@@ -113,6 +135,9 @@ def test_publish_and_undo(bot, g, tmp_path, monkeypatch):  # noqa: F811
         act(bot, g, "undo")
 
 
+# Görünüm geçmişinin sınırlı kaldığını ve bozuk kaydın varsayılana döndüğünü doğrular.
+# Kullandığı: act, look, services.site_look.past, services.site_look.load,
+# services.site_look.fresh.
 def test_history_is_limited(bot, g, monkeypatch):  # noqa: F811
     monkeypatch.delenv("HB_SITE_DIR", raising=False)
     for n in range(8):
@@ -128,6 +153,8 @@ def test_history_is_limited(bot, g, monkeypatch):  # noqa: F811
     assert site_look.load(bot.store, 1) == site_look.fresh()
 
 
+# Birden çok sunucuda ortak sitenin değiştirilmediğini sınar.
+# Kullandığı: act, look, services.site_look.overview.
 def test_multiple_guilds_do_not_touch_site(bot, g, tmp_path, monkeypatch):  # noqa: F811
     monkeypatch.setenv("HB_SITE_DIR", str(tmp_path))
     bot.allowed = {1, 2}
@@ -135,6 +162,8 @@ def test_multiple_guilds_do_not_touch_site(bot, g, tmp_path, monkeypatch):  # no
     assert not list(tmp_path.iterdir()) and not site_look.overview(bot, g)["linked"]
 
 
+# Site önizlemesinin veritabanına yazmadığını ve dış dosyaya bağlanmadığını sınar.
+# Kullandığı: services.site_look.mock, look, database.store.Denied.
 def test_preview_does_not_save(bot, g):  # noqa: F811
     before = list(bot.store.db.iterdump())
     found = site_look.mock({"look": look(hide=["sss"]), "mode": "light", "page": True})
@@ -147,6 +176,9 @@ def test_preview_does_not_save(bot, g):  # noqa: F811
         site_look.mock({"look": look(), "mode": "system"})
 
 
+# Panelin site renklerini yalnızca seçilince ve okunur biçimde kullandığını doğrular.
+# Kullandığı: services.site_look.panel_css, services.site_look.fresh, look,
+# services.site_look.contrast.
 def test_panel_colors():
     assert site_look.panel_css(site_look.fresh()) == ""
     assert "color-scheme:dark" in site_look.panel_css(look(panelMode="dark"))
@@ -159,6 +191,8 @@ def test_panel_colors():
         assert site_look.contrast(blue, "#ffffff") >= 4.5
 
 
+# Dönen renklerin ara tonlarında da yazıların okunabildiğini sınar.
+# Kullandığı: services.site_look.tones, services.site_look.mix, services.site_look.contrast.
 def test_rgb_stays_readable():
     """Dönen renklerin ara tonlarında da düğme ve yazılar okunur."""
     row = site_look.RAINBOW
@@ -173,6 +207,9 @@ def test_rgb_stays_readable():
             assert site_look.contrast(site_look.mix("#000000", led, 0.45), "#ffffff") >= 4.5
 
 
+# Renk geçişinin yalnızca açılınca eklendiğini ve eski kaydın çalıştığını doğrular.
+# Kullandığı: services.site_look.site_css, look, services.site_look.panel_css,
+# services.site_look.check.
 def test_rgb_is_optional():
     assert "@keyframes" not in site_look.site_css(look())
     on = look(rgb=True)
@@ -186,6 +223,7 @@ def test_rgb_is_optional():
     assert site_look.check(old)["rgb"] is False
 
 
+# Kurulum betiği ile Caddy ayarının aynı canlı site klasörünü kullandığını denetler.
 def test_setup_script_links_site():
     script = (ROOT / "deploy/setup-site.sh").read_text(encoding="utf8")
     assert "HB_SITE_DIR=%s" in script and "ReadWritePaths=-%s" in script

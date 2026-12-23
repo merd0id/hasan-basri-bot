@@ -10,10 +10,17 @@ STYLE = ("Resmî", "Samimi", "Eğlenceli")
 DEFAULTS = {"casino_cap": 100000, "log_days": 7, "tone": "Resmî", "security_dm": 0}
 
 
+# Dört işletme ayarını varsayılanlarının türüne çevirerek okur. Veritabanı her değeri metin tuttuğu
+# için dönüşüm burada yapılır.
+# Çağıran: update, summary.
 def settings(store, gid):
     return {k: type(v)(store.get(gid, k, v)) for k, v in DEFAULTS.items()}
 
 
+# Panel ayarlarını birlikte doğrular ve yazar, değişenleri geçmişe ekler. Log süresi kısaldıysa
+# eski içeriği beklemeden temizler.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: database.store.Denied, settings, database.logbook.cleanup.
 def update(store, gid, actor, values):
     if (
         not isinstance(values, dict)
@@ -45,6 +52,9 @@ def update(store, gid, actor, values):
         cleanup(db)
 
 
+# Kanal adlarını kayıtlı görüntüyle karşılaştırır. Kurucu panelde hangi kanalın adının değiştiğini
+# görür.
+# Çağıran: cogs.dashboard.Dashboard.perform, summary.
 def differences(store, g):
     snapshot = json.loads(store.get(g.id, "ops_channels", "{}"))
     return [
@@ -54,13 +64,22 @@ def differences(store, g):
     ]
 
 
+# İşletme sayfasındaki rapor, log hedefi, talep, vaka, oyun ve hata verilerini toplar. Panel bu
+# geniş sayfayı tek istekle açar.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: core.audit.usable, report, permission_diff, role_changes, differences ve 1 yer daha.
 def summary(store, g):
     db = store.db
     gid = g.id
 
+    # Sorguyu sunucu kimliğiyle çalıştırıp bütün satırları verir. Çok sayıdaki özet sorgusunun kısa
+    # yazılmasını sağlar.
+    # Çağıran: summary.
     def rows(sql):
         return db.execute(sql, (gid,)).fetchall()
 
+    # Kimliği görünen ada çevirir. Kişi ayrılmışsa kimlik, hiç atanmamışsa "Atanmadı" yazar.
+    # Çağıran: summary.
     def label(uid):
         user = g.get_member(uid) if uid else None
         return user.display_name if user else str(uid or "Atanmadı")
@@ -130,6 +149,9 @@ def summary(store, g):
     }
 
 
+# Rol ve kanal yapısını dışa aktarılacak düz veriye çevirir. Mesaj veya üye bilgisi içermez,
+# yalnızca düzen ve izinler yer alır.
+# Çağıran: cogs.dashboard.Dashboard.perform.
 def structure(g):
     return {
         "guild": str(g.id),
@@ -152,6 +174,10 @@ def structure(g):
     }
 
 
+# Mesajı saatlik ve günlük sayaçlara, giriş çıkışı akış tablosuna işler. Raporlar tek tek mesaj
+# saklamadan bu sayılardan üretilir.
+# Çağıran: cogs.events.Events.on_message, cogs.safety.Safety.on_member_join,
+# cogs.safety.Safety.on_raw_member_remove.
 def activity(db, gid, uid, channel=None, *, joined=False, stamp=None):
     hour = (int(time.time() if stamp is None else stamp) + 10800) // 3600
     day = hour // 24
@@ -169,11 +195,18 @@ def activity(db, gid, uid, channel=None, *, joined=False, stamp=None):
             )
 
 
+# Verilen gün sayısı için etkinlik, kanal, yetkili ve talep özetini toplar. Haftalık rapor ile
+# panel aynı hesabı kullanır.
+# Çağıran: cogs.hub.Hub.panel, core.log_center.digest_text, summary.
+# Kullandığı: supply.
 def report(store, g, days=7):
     db = store.db
     today = (int(time.time()) + 10800) // 86400
     start = today - days + 1
 
+    # Sorguya sunucu ve başlangıç gününü ekler. Rapordaki bütün sayımların aynı tarih aralığını
+    # kullanmasını sağlar.
+    # Çağıran: report.
     def rows(sql):
         return db.execute(sql, (g.id, start)).fetchall()
 
@@ -216,6 +249,9 @@ def report(store, g, days=7):
     }
 
 
+# Sunucudaki cüzdan ve banka toplamını günün satırına yazar. Ekonomi grafiği coin miktarının
+# zamanla değişimini buradan alır.
+# Çağıran: cogs.events.Events.timer, report.
 def supply(db, gid):
     with db:
         db.execute(
@@ -225,6 +261,9 @@ def supply(db, gid):
         )
 
 
+# Botun yönetebildiği rollerin adlarını ve kanal izinlerini yakalar. Sonraki karşılaştırma için
+# temel görüntüyü üretir.
+# Çağıran: cogs.dashboard.Dashboard.perform, role_changes.
 def role_snapshot(g):
     import discord
 
@@ -241,6 +280,10 @@ def role_snapshot(g):
     return {"roles": roles, "permissions": permissions}
 
 
+# Kayıtlı rol görüntüsüyle bugünkü durum arasındaki farkları bulur. Yalnızca iki tarafta da bulunan
+# kayıtları karşılaştırır.
+# Çağıran: cogs.dashboard.Dashboard.perform, summary.
+# Kullandığı: role_snapshot.
 def role_changes(store, g):
     raw = store.get(g.id, "ops_roles")
     if not raw:
@@ -255,6 +298,9 @@ def role_changes(store, g):
     ]
 
 
+# Ham izin sayılarındaki farkı okunur metne çevirir. Kurucu geri alma yapmadan önce hangi iznin
+# değişeceğini görür.
+# Çağıran: cogs.dashboard.Dashboard.perform, summary.
 def permission_diff(change):
     import discord
 
@@ -262,6 +308,9 @@ def permission_diff(change):
     if kind == "roles":
         return f"{current} → {old}"
 
+    # Sayı çiftini Discord izin adlarını içeren sözlüğe açar. Eski ve yeni durum ad ad
+    # karşılaştırılabilir.
+    # Çağıran: permission_diff.
     def flags(pair):
         obj = discord.PermissionOverwrite.from_pair(*(discord.Permissions(int(v)) for v in pair))
         return dict(obj)

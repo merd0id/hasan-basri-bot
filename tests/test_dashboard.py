@@ -11,7 +11,12 @@ from database.store import Store
 from services.ranking import Ranking
 
 
+# Panel girişinin süre, yetki, sunucu ve işlem sınırlarını uçtan uca sınar.
 def test_dashboard_scoped_and_expiring(monkeypatch):
+    # Test sunucusunda giriş, ayar, oturum ve salt okunur erişim akışlarını yürütür.
+    # Çağıran: test_dashboard_scoped_and_expiring.
+    # Kullandığı: database.store.Store, services.ranking.Ranking,
+    # database.registration.Applications, cogs.dashboard.Dashboard, cogs.dashboard.Dashboard.issue.
     async def exercise():
         store = Store(":memory:")
         Ranking(store)
@@ -32,7 +37,9 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
         monkeypatch.setattr("cogs.dashboard.monotonic", lambda: now[0])
         host = {"Host": "127.0.0.1:8765"}
         async with TestClient(TestServer(panel.app())) as client:
-
+            # Oturum koduyla panele tek işlem isteği gönderir.
+            # Çağıran: test_dashboard_scoped_and_expiring.exercise,
+            # test_dashboard_scoped_and_expiring.exercise.begin.
             async def call(code, action="login", origin=ORIGIN, **kwargs):
                 return await client.post(
                     "/api",
@@ -96,6 +103,10 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
             panel.secret = "test-only"
             bot.application_id = 123
 
+            # Discord giriş akışını başlatıp doğrulama bilgilerini alır.
+            # Çağıran: test_dashboard_scoped_and_expiring.exercise.
+            # Kullandığı: test_dashboard_scoped_and_expiring.exercise.call,
+            # cogs.dashboard.Dashboard.issue.
             async def begin():
                 res = await call(panel.issue(guild))
                 data = await res.json()
@@ -104,6 +115,8 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
                 assert url.hostname == "discord.com"
                 return parse_qs(url.query)["state"][0], res.cookies["hb_bind"].value
 
+            # Giriş dönüşünü verilen durum ve çerezle tamamlamayı dener.
+            # Çağıran: test_dashboard_scoped_and_expiring.exercise.
             async def finish(state, cookie):
                 client.session.cookie_jar.clear()
                 return await client.post(
@@ -174,12 +187,16 @@ def test_dashboard_scoped_and_expiring(monkeypatch):
     asyncio.run(exercise())
 
 
+# Web panelinin yalnızca güncel sunucu sahibine açıldığını ve eski oturumu kapattığını sınar.
 @pytest.mark.parametrize("suffix", ["", "?renk=1"])
 def test_public_owner_login(monkeypatch, suffix):
     from urllib.parse import parse_qs, urlsplit
 
     from cogs.dashboard import BIND, CALLBACK, COOKIE, DOMAIN, PUBLIC
 
+    # Discord girişini, çıkışı ve sunucu devrini test istemcisiyle yürütür.
+    # Çağıran: test_public_owner_login.
+    # Kullandığı: cogs.dashboard.Dashboard.
     async def run():
         guild = Obj(id=7, owner_id=6, unavailable=False)
         bot = Obj(
@@ -197,10 +214,14 @@ def test_public_owner_login(monkeypatch, suffix):
         monkeypatch.setattr("cogs.dashboard.identity", identify)
         h = {"Host": DOMAIN}
         async with TestClient(TestServer(panel.app(public=True))) as c:
-
+            # Panel adresini yönlendirmeyi izlemeden ister.
+            # Çağıran: test_public_owner_login.run.start, test_public_owner_login.run.
             async def get(path, cookies=None):
                 return await c.get(path, headers=h, cookies=cookies, allow_redirects=False)
 
+            # Giriş adresini açıp Discord dönüş bağlantısını ve çerezini hazırlar.
+            # Çağıran: test_public_owner_login.run.
+            # Kullandığı: test_public_owner_login.run.get.
             async def start():
                 response = await get("/auth/login" + suffix)
                 query = parse_qs(urlsplit(response.headers["Location"]).query)
@@ -223,6 +244,8 @@ def test_public_owner_login(monkeypatch, suffix):
             assert token["secure"] and token["httponly"]
             assert (await get(path, cookies)).headers["Location"] == "/?login=expired"
 
+            # Oturum çerezi ve seçilen kaynakla panel işlemi gönderir.
+            # Çağıran: test_public_owner_login.run.
             async def api(action, origin=PUBLIC):
                 return await c.post(
                     "/api",

@@ -14,6 +14,8 @@ from deploy.preflight import check
 BACKUPS = Path("/var/backups/hasan-basri-bot")
 
 
+# Tamamlanmış yedeklerin en yenisini seçer, bağlantıları ve yarım dosyaları atlar.
+# Çağıran: modül düzeyi.
 def newest(folder: Path) -> Path:
     """Yalnızca yedek servisinin tamamlanmış, normal dosyalarını seç."""
     files = [
@@ -26,6 +28,9 @@ def newest(folder: Path) -> Path:
     return max(files)
 
 
+# Yedeği salt okunur açıp bütünlüğünü, temel tablolarını ve bakiyeleri denetler. Boş dosyanın
+# geçerli yedek sayılmasını önler.
+# Çağıran: rehearse.
 def verify(source: Path, target: Path) -> None:
     """Boş veya ilgisiz SQLite veritabanının şema kurulumu ile geçerli görünmesini engelle."""
     if source.is_symlink() or not source.is_file() or not source.stat().st_size:
@@ -58,6 +63,10 @@ def verify(source: Path, target: Path) -> None:
             raise ValueError("Geçersiz cüzdan bakiyesi.")
 
 
+# Doğrulanan kopyada preflight.check çalıştırır. Yedeğin yeni sürümle açılabildiğini canlı veriye
+# dokunmadan kanıtlar.
+# Çağıran: modül düzeyi.
+# Kullandığı: verify, deploy.preflight.check.
 async def rehearse(source: Path) -> None:
     """Gerçek botu başlatmadan geçiş ve komut kaydı provasını çalıştır."""
     with TemporaryDirectory(prefix="hb-restore-") as folder:

@@ -1,6 +1,9 @@
 """12.0.0 ile gelen koruma, görev, market, turnuva ve etkinlik tabloları."""
 
 
+# Koruma, görev, market, etkinlik ve lobi tablolarını yoksa oluşturur. Bot açılışında şema
+# kurulurken çalışır, tekrar çalışması güvenlidir.
+# Çağıran: database.modules.install.
 def install(db):
     """Yeni tabloları ekle. Var olan kayıtlara dokunmaz."""
     db.executescript("""
@@ -29,6 +32,9 @@ def install(db):
     """)
 
 
+# Silinen öğe, karantina, görev ve eski lobi kayıtlarını kendi saklama sürelerine göre siler. Bu
+# tablolar süresiz büyümesin diye dönemsel bakımda çağrılır.
+# Çağıran: database.release.prune.
 def prune(db):
     """Kısa ömürlü kayıtları temizle. Çağıran işlem açar."""
     db.execute("DELETE FROM deleted_items WHERE created<unixepoch()-604800")

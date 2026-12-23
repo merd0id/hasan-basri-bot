@@ -22,6 +22,8 @@ UP = {"ok": True, "ms": 40}
 DOWN = {"ok": False, "ms": None, "why": "Zaman aşımı"}
 
 
+# İzlenecek site adreslerinin güvenli biçimde doğrulandığını sınar.
+# Kullandığı: services.network_health.targets.
 def test_probe_urls():
     found = nh.targets("https://example.com/ https://example.com/panel")
     assert list(found) == ["example.com", "example.com/panel"]
@@ -38,9 +40,14 @@ def test_probe_urls():
             nh.targets(bad)
 
 
+# Kesintinin üç hatadan sonra bir kez ve dönüşte doğru süreyle bildirildiğini sınar.
+# Kullandığı: services.network_health.judge.
 def test_outage_is_reported_once_with_duration():
     net, names = {}, [nh.DNS, "example.com"]
 
+    # Aynı siteye verilen sonucu istenen saatte değerlendirir.
+    # Çağıran: test_outage_is_reported_once_with_duration.
+    # Kullandığı: services.network_health.judge.
     def run(result, now):
         return nh.judge(net, {nh.DNS: UP, "example.com": result}, names, now)
 
@@ -59,6 +66,9 @@ def test_outage_is_reported_once_with_duration():
     assert list(net["targets"]) == [nh.DNS]
 
 
+# DNS arızasında her site için ayrı yanlış alarm üretilmediğini sınar.
+# Kullandığı: services.network_health.probe, services.network_health.judge,
+# cogs.integrations.network_lines, services.network_health.summary.
 def test_dns_failure_hides_other_targets(monkeypatch):
     monkeypatch.setattr(nh, "resolve", AsyncMock(return_value=DOWN))
     monkeypatch.setattr(nh, "fetch", AsyncMock(side_effect=AssertionError))
@@ -71,6 +81,8 @@ def test_dns_failure_hides_other_targets(monkeypatch):
     assert "🔴 DNS" in text and "⚪ Discord API · DNS bekleniyor" in text
 
 
+# Sertifika uyarılarının yalnızca önem düzeyi artınca gönderildiğini doğrular.
+# Kullandığı: services.network_health.judge.
 def test_certificate_warnings():
     net = {}
     titles = []
@@ -80,6 +92,8 @@ def test_certificate_warnings():
     assert titles == ["", "🟠", "", "🔴", "", "", "🟠"]
 
 
+# Ağ hızının ve veri kaybının sayaç farklarından doğru hesaplandığını sınar.
+# Kullandığı: services.network_health.flow.
 def test_flow():
     old = {"rx": 1000, "tx": 500, "faults": 2, "sent": 100, "again": 1}
     new = {"rx": 7000, "tx": 3500, "faults": 5, "sent": 1100, "again": 51}
@@ -88,6 +102,8 @@ def test_flow():
     assert nh.flow(new, old, 60) == {} and nh.flow(None, new, 60) == {}
 
 
+# Sanal ağ kartlarının trafik toplamına karışmadığını doğrular.
+# Kullandığı: services.network_health.counters.
 def test_counters_skip_virtual_links(monkeypatch):
     row = " ".join(str(n) for n in range(1, 17))
     files = {
@@ -102,6 +118,9 @@ def test_counters_skip_virtual_links(monkeypatch):
     assert nh.counters() is None
 
 
+# Ağ geçmişinin sınırlı kaldığını ve erişilebilirlik oranını doğru hesapladığını sınar.
+# Kullandığı: services.network_health.record, services.network_health.summary,
+# services.network_health.brief.
 def test_history_is_bounded():
     net = {}
     for i in range(300 * 5):
@@ -115,6 +134,8 @@ def test_history_is_bounded():
     assert nh.brief({}) == "" and nh.summary({})["targets"] == []
 
 
+# Yeni servis ve bellek hatalarının eskiler tekrarlanmadan bildirildiğini doğrular.
+# Kullandığı: deploy.monitor.host.
 def test_host_events():
     s = {}
     assert not host(s, ["hasan-basri-bot.service"], 4, "a", 10)
@@ -126,6 +147,7 @@ def test_host_events():
     assert len(host(s, ["caddy.service"], None, "b", 50)) == 1
 
 
+# Ağ hatalarının izleme durumuna ve bildirim kuyruğuna ulaştığını sınar.
 def test_monitor_queues_network_events(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "STATE", tmp_path / "state")
     monkeypatch.setattr(module, "probe", AsyncMock(return_value={nh.DNS: UP, nh.API: DOWN}))
@@ -134,6 +156,10 @@ def test_monitor_queues_network_events(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(module, "counters", lambda: next(samples))
 
+    # Dört ağ ölçümü yapıp yönetim durumunu okur.
+    # Çağıran: test_monitor_queues_network_events.
+    # Kullandığı: deploy.monitor.Monitor, services.webhooks.WebhookManager,
+    # services.webhooks.Target, deploy.monitor.Monitor.network.
     async def run():
         watch = Monitor({}, WebhookManager(Mock(), {"system": Target(ENDPOINT, "t", enabled=True)}))
         for _ in range(4):
@@ -148,12 +174,15 @@ def test_monitor_queues_network_events(tmp_path, monkeypatch):
     assert json.loads((tmp_path / "state").read_text())["net"]["targets"]
 
 
+# Site ve VPS hatalarının farklı başlıklarla anlatıldığını sınar.
+# Kullandığı: deploy.uptime.message.
 def test_external_messages():
     assert "Site" in message("failure", "site").title
     assert "VPS" in message("failure", "ssh").title
     assert "yeniden" in message("success", "").title
 
 
+# Site yoklamasının geçerli sertifika, hata ve kapalı bağlantıyı ayırdığını gerçek TLS ile sınar.
 @pytest.mark.skipif(not shutil.which("openssl"), reason="openssl yok")
 def test_fetch_over_tls(tmp_path):
     key, crt = tmp_path / "k", tmp_path / "c"
@@ -169,7 +198,12 @@ def test_fetch_over_tls(tmp_path):
     trusted = ssl.create_default_context(cafile=crt)
     replies = [b"HTTP/1.1 302 Found\r\n", b"HTTP/1.1 502 Bad Gateway\r\n", b"SSH-2.0\r\n", b""]
 
+    # Yerel TLS sunucusuna farklı yanıtlar verdirip hepsini yoklar.
+    # Çağıran: test_fetch_over_tls.
+    # Kullandığı: services.network_health.fetch.
     async def run():
+        # Bağlanan istemciye sıradaki hazır yanıtı gönderir.
+        # Çağıran: test_fetch_over_tls.run.
         async def serve(reader, writer):
             await reader.readline()
             writer.write(replies.pop(0))

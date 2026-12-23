@@ -22,10 +22,15 @@ from tests.test_context_menus import bot, interaction, member, message  # noqa: 
 NOW = datetime(2026, 12, 23, 14, 30, 20, tzinfo=TR).timestamp()
 
 
+# Zaman yazısını sabit saate göre okuyup karşılaştırılacak tarihe çevirir.
+# Çağıran: test_when.
+# Kullandığı: core.when.parse_when.
 def shown(text):
     return f"{datetime.fromtimestamp(parse_when(text, NOW), TR):%d.%m.%Y %H:%M}"
 
 
+# Türkçe zaman yazımlarının beklenen tarihe çevrildiğini sınar.
+# Kullandığı: shown.
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
@@ -59,6 +64,8 @@ def test_when(text, expected):
     assert shown(text) == expected
 
 
+# Geçersiz veya geçmiş zamanlarda anlaşılır hata verildiğini doğrular.
+# Kullandığı: database.store.Denied, core.when.parse_when.
 @pytest.mark.parametrize(
     ("text", "hint"),
     [
@@ -81,6 +88,10 @@ def test_when_rejects(text, hint):
         parse_when(text, NOW)
 
 
+# Belirli komutta öneri isteyen sahte kullanıcı etkileşimi kurar.
+# Çağıran: test_time_suggestions.run, test_reminder_flow.run, test_private_lists_follow_access.run,
+# test_topic_and_title_suggestions.run.
+# Kullandığı: tests.test_context_menus.interaction.
 def asking(bot, user, name, **fields):  # noqa: F811
     i = interaction(bot, user)
     i.command, i.namespace = Obj(name=name), Obj(**fields)
@@ -88,11 +99,18 @@ def asking(bot, user, name, **fields):  # noqa: F811
     return i
 
 
+# Öneri işlevini çağırıp yalnızca seçenek değerlerini döndürür.
+# Çağıran: test_time_suggestions.run, test_reminder_flow.run, test_private_lists_follow_access.run,
+# test_topic_and_title_suggestions.run.
 async def values(call, i, current=""):
     return [c.value for c in await call(None, i, current)]
 
 
+# Zaman önerilerinin yazılanı tamamladığını ve komut iznine uyduğunu sınar.
 def test_time_suggestions(bot):  # noqa: F811
+    # Geçerli, yarım ve izin verilmeyen aramaları sırayla dener.
+    # Çağıran: test_time_suggestions.
+    # Kullandığı: asking, tests.test_context_menus.member, core.suggest.times, values.
     async def run():
         i = asking(bot, member(12), "hatırlat")
         (choice,) = await suggest.times(None, i, "2 saat")
@@ -106,7 +124,12 @@ def test_time_suggestions(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Hatırlatıcının kurulduğunu, yalnızca sahibine önerildiğini ve iptal edildiğini sınar.
 def test_reminder_flow(bot):  # noqa: F811
+    # Hatırlatma komutunun bütün adımlarını gerçek kayıtla yürütür.
+    # Çağıran: test_reminder_flow.
+    # Kullandığı: core.bot.Bot.load_modules, asking, tests.test_context_menus.member, values,
+    # core.suggest.reminders ve 1 yer daha.
     async def run():
         await bot.load_modules()
         command = bot.tree.get_command("hatırlat")
@@ -124,9 +147,14 @@ def test_reminder_flow(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Alan önerilerinin yetkisiz üyeye ceza veya çekiliş kaydı göstermediğini sınar.
 def test_private_lists_follow_access(bot):  # noqa: F811
     """Öneri isteği komut denetiminden geçmez. Yetkisiz üye kayıtları görmemeli."""
 
+    # Aynı önerileri üye, moderatör ve kurucu olarak ister.
+    # Çağıran: test_private_lists_follow_access.
+    # Kullandığı: database.store.Store.reserve, tests.test_context_menus.member,
+    # core.suggest.draws, core.suggest.warnings, core.suggest.bans ve 3 yer daha.
     async def run():
         store, db = bot.store, bot.store.db
         for action in ("warn", "ban"):
@@ -159,7 +187,12 @@ def test_private_lists_follow_access(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Destek konusu ve sahip olunan unvan önerilerini doğrular.
 def test_topic_and_title_suggestions(bot):  # noqa: F811
+    # Türkçe harfsiz aramayla konu ve unvan seçeneklerini okur.
+    # Çağıran: test_topic_and_title_suggestions.
+    # Kullandığı: asking, tests.test_context_menus.member, values, core.suggest.support_topics,
+    # core.suggest.honors.
     async def run():
         bot.store.put(1, "topics", "Teknik,Öneri")
         i = asking(bot, member(12), "destek")
@@ -173,6 +206,8 @@ def test_topic_and_title_suggestions(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Öneri verilen komut alanlarının Discord'a bağlı kaldığını denetler.
+# Kullandığı: core.bot.Bot.load_modules.
 def test_registered_suggestions(bot):  # noqa: F811
     asyncio.run(bot.load_modules())
     for name, field in (
@@ -190,7 +225,12 @@ def test_registered_suggestions(bot):  # noqa: F811
         assert fields[field].autocomplete, (name, field)
 
 
+# Yıldız menüsünün verip geri aldığını, kendi mesajına izin vermediğini sınar.
 def test_star_menu_toggles(bot):  # noqa: F811
+    # Aynı mesaja iki kez yıldız verir, ardından kendi mesajını dener.
+    # Çağıran: test_star_menu_toggles.
+    # Kullandığı: tests.test_context_menus.interaction, tests.test_context_menus.member,
+    # tests.test_context_menus.message, cogs.context_menus.give_star, database.store.Denied.
     async def run():
         i, target = interaction(bot, member(12)), message(member(13))
         await menus.give_star(i, target)
@@ -205,7 +245,12 @@ def test_star_menu_toggles(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Etkinlik yanıtlarını yalnızca yetkilinin ve doğru mesajda görebildiğini sınar.
 def test_answers_menu(bot):  # noqa: F811
+    # Üye ve moderatör olarak aynı duyurunun yanıtlarını açar.
+    # Çağıran: test_answers_menu.
+    # Kullandığı: tests.test_context_menus.message, tests.test_context_menus.member,
+    # database.store.Denied, cogs.context_menus.show_answers, tests.test_context_menus.interaction.
     async def run():
         with bot.store.db as db:
             db.execute(
@@ -224,12 +269,18 @@ def test_answers_menu(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Onay ekranına beklemeden istenen cevabı veren etkileşim kurar.
+# Çağıran: test_result_replaces_confirmation.run, test_closed_confirmation_still_gets_result.run.
+# Kullandığı: tests.test_context_menus.interaction, tests.test_context_menus.member,
+# core.ui.Confirmation.
 def confirming(bot, accept):  # noqa: F811
     i = interaction(bot, member(12))
     i.response.is_done = Mock(return_value=True)
     i.edit_original_response = AsyncMock(return_value=Obj(id=5))
     i.delete_original_response = AsyncMock()
 
+    # Kullanıcının seçimini önceden belirlenen değerle taklit eder.
+    # Çağıran: confirming.
     async def wait(view):
         view.accepted = accept
         return False
@@ -237,7 +288,11 @@ def confirming(bot, accept):  # noqa: F811
     return i, patch.object(Confirmation, "wait", wait)
 
 
+# İşlem sonucunun onay ekranının yerine geçtiğini ve ikinci cevabın onu silmediğini sınar.
 def test_result_replaces_confirmation(bot):  # noqa: F811
+    # Onayın ardından kart ve düz metin sonuçları gönderir.
+    # Çağıran: test_result_replaces_confirmation.
+    # Kullandığı: confirming, core.ui.confirm, core.ui.reply, core.screens.personal.
     async def run():
         i, waiting = confirming(bot, True)
         with waiting:
@@ -264,7 +319,11 @@ def test_result_replaces_confirmation(bot):  # noqa: F811
     asyncio.run(run())
 
 
+# Onay ekranı kapanmışsa sonucun yeni mesajla ulaştığını doğrular.
 def test_closed_confirmation_still_gets_result(bot):  # noqa: F811
+    # Kapanmış ve reddedilmiş iki onayı dener.
+    # Çağıran: test_closed_confirmation_still_gets_result.
+    # Kullandığı: confirming, core.ui.confirm, core.ui.reply.
     async def run():
         i, waiting = confirming(bot, True)
         i.edit_original_response.side_effect = discord.NotFound(MagicMock(status=404), "yok")

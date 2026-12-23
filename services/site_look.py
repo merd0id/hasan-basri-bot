@@ -124,16 +124,26 @@ FAQ = re.compile(r"(<!--faq-->).*?(<!--/faq-->)", re.DOTALL)
 log = logging.getLogger(__name__)
 
 
+# HEX rengi kırmızı, yeşil ve mavi sayılarına ayırır. Karıştırma ve parlaklık hesapları bunun
+# üzerine kurulur.
+# Çağıran: mix, light.
 def rgb(color):
     return tuple(int(color[i : i + 2], 16) for i in (1, 3, 5))
 
 
+# İki renk arasındaki ara tonu verir. Beş temel renkten çizgi, yüzey ve yazı tonları böyle
+# üretilir.
+# Çağıran: readable, tones, panel_css.
+# Kullandığı: rgb, pairs.
 def mix(a, b, amount):
     """a renginden b rengine amount kadar yaklaş."""
     pairs = zip(rgb(a), rgb(b), strict=True)
     return "#" + "".join(f"{round(x + (y - x) * amount):02x}" for x, y in pairs)
 
 
+# Rengin insan gözüne göre parlaklığını hesaplar. contrast ve zemin denetimi bu değeri kullanır.
+# Çağıran: contrast, readable, check.
+# Kullandığı: rgb.
 def light(color):
     """WCAG göreli parlaklığı."""
     parts = [c / 255 for c in rgb(color)]
@@ -141,11 +151,19 @@ def light(color):
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
 
 
+# İki rengin okunabilirlik oranını hesaplar. Sonuç, erişilebilirlikte kullanılan 4,5 sınırıyla
+# karşılaştırılır.
+# Çağıran: readable, ink.
+# Kullandığı: light.
 def contrast(a, b):
     high, low = sorted((light(a), light(b)), reverse=True)
     return (high + 0.05) / (low + 0.05)
 
 
+# Rengi yeterli karşıtlığa ulaşana kadar zemine göre açar veya koyultur. Kurucu açık bir renk seçse
+# de yazılar okunur.
+# Çağıran: tones, panel_css.
+# Kullandığı: light, mix, contrast.
 def readable(color, base, target=4.5):
     """Rengi zeminde okunana kadar koyult veya aç."""
     end = "#000000" if light(base) > 0.18 else "#ffffff"
@@ -156,11 +174,19 @@ def readable(color, base, target=4.5):
     return end
 
 
+# Renkli düğmenin üstüne koyu mu beyaz mı yazılacağını seçer. İki seçenekten karşıtlığı yüksek olan
+# kullanılır.
+# Çağıran: site_css.
+# Kullandığı: contrast.
 def ink(color):
     """Dolu düğmenin üstünde en iyi okunan yazı rengi."""
     return max(("#041016", "#ffffff"), key=lambda c: contrast(c, color))
 
 
+# Temel renklerden koyu veya açık temanın bütün tonlarını hesaplar. Site, panel ve uyarı notları
+# aynı sonucu paylaşır.
+# Çağıran: site_css, panel_css, notes.
+# Kullandığı: mix, readable.
 def tones(colors, dark):
     """Beş temel renkten sitenin bütün yüzey ve yazı renklerini türet."""
     base, led = colors["dark" if dark else "light"], colors["led"]
@@ -186,14 +212,23 @@ def tones(colors, dark):
     }
 
 
+# Kayıtlı tema seçimini CSS renk düzeni değerine çevirir. Cihaza uy seçeneği iki temayı da açık
+# bırakır.
+# Çağıran: site_css.
 def scheme(mode):
     return "light dark" if mode == "system" else mode
 
 
+# Koyu ve açık tonları tek CSS değişkeninde birleştirir. Tarayıcı kullanılan temaya uygun değeri
+# kendisi seçer.
+# Çağıran: mix, site_css, panel_css.
 def pairs(dark, bright):
     return "".join(f"--{k}:light-dark({bright[k]},{dark[k]});" for k in dark)
 
 
+# Dönen ana renk için CSS animasyonunu üretir. Site ve panelin RGB seçeneği aynı animasyonu
+# kullanır.
+# Çağıran: site_css, panel_css.
 def rgb_css(rules):
     """Ana ve karşı rengi döndür.
 
@@ -217,6 +252,9 @@ def rgb_css(rules):
     )
 
 
+# Dönen renge bağlı okunur yazı tonunu CSS içinde tanımlar. Sunucu her animasyon adımı için ayrı
+# renk hesaplamaz.
+# Çağıran: site_css, panel_css.
 def follow(name):
     """Dönen rengin zeminde okunan yazı karşılığı."""
     return (
@@ -225,6 +263,10 @@ def follow(name):
     )
 
 
+# Seçilen renklerden sitenin palet bölümünü ve gizli bölüm kurallarını oluşturur. files bunu
+# site.css içindeki işaretli alana koyar.
+# Çağıran: files, mock.
+# Kullandığı: rgb_css, follow, scheme, ink, pairs ve 1 yer daha.
 def site_css(look, mode=None):
     """site.css içindeki palet bölümü."""
     colors = look["colors"]
@@ -240,6 +282,10 @@ def site_css(look, mode=None):
     )
 
 
+# Kurucu paletini panelin renk değişkenlerine uyarlar. Kapalıysa panelin kendi renkleri değişmeden
+# kalır.
+# Çağıran: cogs.dashboard.Dashboard.colors.
+# Kullandığı: tones, mix, readable, pairs, rgb_css ve 1 yer daha.
 def panel_css(look):
     """Panelin CSS sonuna eklenen tercihler. Varsayılan görünümde boş döner."""
     css = ""
@@ -280,6 +326,9 @@ def panel_css(look):
     return css
 
 
+# Kurucunun yazısını önce etkisizleştirir, sonra izinli biçimleri HTML'e çevirir. Panelden siteye
+# betik eklenmesini önler.
+# Çağıran: faq_html, page, mock.
 def markup(text):
     """Güvenli HTML üret. Yalnızca `kod`, [yazı](https://adres) ve satır sonu işlenir."""
     text = html.escape(text.strip())
@@ -290,6 +339,8 @@ def markup(text):
     return text.replace("\n", "<br>")
 
 
+# Şablondaki sınırlı HTML'i düzenlenebilir metne çevirir. markup işleminin tersidir.
+# Çağıran: defaults.
 def plain(source):
     """Sayfadaki HTML'i panelde düzenlenen yazıya çevir."""
     source = re.sub(r"<code>(.*?)</code>", r"`\1`", source)
@@ -297,14 +348,24 @@ def plain(source):
     return html.unescape(source.replace("<br>", "\n"))
 
 
+# Verilen anahtara ait düzenlenebilir HTML öğesini bulan kalıbı üretir. Okuma ve yerine koyma aynı
+# kalıbı kullanır.
+# Çağıran: defaults, page.
 def slot(key):
     return re.compile(rf'(<(\w+)[^>]*\bdata-t="{key}"[^>]*>)(.*?)(</\2>)', re.DOTALL)
 
 
+# Deponun site ana sayfasını okur. Yazı düzenleme bu özgün dosya üzerinde çalışır, dosyanın kendisi
+# değişmez.
+# Çağıran: defaults, page.
 def template():
     return (SITE / "index.html").read_text(encoding="utf8")
 
 
+# Hazır site yazılarını ve sorularını HTML'den çıkarır. Aynı metinlerin Python içinde ikinci kez
+# saklanması gerekmez.
+# Çağıran: check, overview, mock.
+# Kullandığı: template, slot, plain.
 def defaults(page=None):
     """Sayfanın kendi yazıları ve soruları."""
     page = page or template()
@@ -321,12 +382,18 @@ def defaults(page=None):
     return texts, [[plain(q), plain(a)] for q, a in rows]
 
 
+# Soru ve yanıtları açılır HTML bölümlerine çevirir. Gerçek site ve önizleme aynı çıktıyı alır.
+# Çağıran: page, mock.
+# Kullandığı: markup.
 def faq_html(rows):
     return "\n".join(
         f"<details><summary>{markup(q)}</summary><p>{markup(a)}</p></details>" for q, a in rows
     )
 
 
+# Hiç değişiklik yapılmamış görünüm kaydını döndürür. İlk açılış, bozuk kayıt ve sıfırlama bunu
+# kullanır.
+# Çağıran: load, check, act.
 def fresh():
     """İlk görünüm."""
     return {
@@ -342,6 +409,10 @@ def fresh():
     }
 
 
+# Kaydı okuyup check ile yeniden doğrular. Eski veya bozuk ayar siteyi yayımlamayı engellemez.
+# Çağıran: cogs.dashboard.Dashboard.colors, services.panel_history.presence_read,
+# services.panel_history.site_read, publish ve 2 yer daha.
+# Kullandığı: check, database.store.Denied, fresh.
 def load(store, gid):
     """Kayıtlı görünümü oku. Bozuk kayıtta ilk görünüme dön."""
     try:
@@ -351,6 +422,10 @@ def load(store, gid):
         return fresh()
 
 
+# Paletten gelen bütün renk, tema, yazı, soru ve bölüm seçimlerini sınar. Yalnızca varsayılandan
+# farklı yazıları tutarak güncel metinlerin gelmesini sağlar.
+# Çağıran: load, mock, act.
+# Kullandığı: database.store.Denied, fresh, light, defaults, clean.
 def check(data):
     """Panelden gelen görünümü doğrula. Yalnızca değişen yazılar saklanır."""
     if not isinstance(data, dict):
@@ -415,6 +490,10 @@ def check(data):
     return look
 
 
+# Tek yazının türünü, satırlarını ve uzunluğunu düzenler. Yazı alanları ile sorular aynı kuralı
+# kullanır.
+# Çağıran: check.
+# Kullandığı: database.store.Denied.
 def clean(value, label, limit, many):
     if not isinstance(value, str):
         raise Denied(f"{label} yazı olmalı.")
@@ -426,6 +505,10 @@ def clean(value, label, limit, many):
     return value
 
 
+# Seçilen yazı, soru ve renkleri ana sayfa şablonuna yerleştirir. Sayfa adresine CSS özeti
+# ekleyerek tarayıcının eski rengi kullanmasını önler.
+# Çağıran: files, mock.
+# Kullandığı: template, markup, slot, faq_html.
 def page(look, css_tag=""):
     """Yazıları ve sekme rengini yerleştirilmiş ana sayfa."""
     source = template()
@@ -461,6 +544,10 @@ def page(look, css_tag=""):
     return source.replace(f"/site.css?v={VERSION}", f"/site.css?v={VERSION}{css_tag}")
 
 
+# Yayına gidecek bütün dosyaları bellekte üretir. Ana sayfa sona konur ki ziyaretçi eksik dosyaya
+# yönlenmesin.
+# Çağıran: write.
+# Kullandığı: site_css, page.
 def files(look):
     """Yayınlanacak dosyalar. Ana sayfa en son yazılır, çünkü diğerlerini çağırır."""
     css = BLOCK.sub(lambda _: site_css(look), (SITE / "site.css").read_text(encoding="utf8"))
@@ -473,12 +560,18 @@ def files(look):
     return result
 
 
+# Yayın klasörünü ortam ayarından bulur ve yazılabildiğini denetler. Klasör yoksa özellik ayarı
+# saklar ama dosya yazmaz.
+# Çağıran: write, overview.
 def folder():
     """Caddy'nin okuduğu klasör. Kurulum yapılmadıysa None döner."""
     path = os.getenv("HB_SITE_DIR", "").strip()
     return Path(path) if path and Path(path).is_dir() and os.access(path, os.W_OK) else None
 
 
+# Yalnızca değişen dosyaları geçici adla yazıp yerine taşır. Ziyaretçi yarım yazılmış sayfa görmez.
+# Çağıran: publish.
+# Kullandığı: folder, files.
 def write(look):
     """Değişen dosyaları tek tek ve yarım kalmadan değiştir."""
     target = folder()
@@ -498,6 +591,10 @@ def write(look):
     return True
 
 
+# Kayıtlı görünümü okuyup dosya yazmayı ayrı iş parçacığında yapar. Bot açılışı ve panel kaydı bunu
+# çağırır.
+# Çağıran: cogs.dashboard.Dashboard.on_ready, act.
+# Kullandığı: load, write.
 async def publish(bot):
     """Kayıtlı görünümü siteye yaz. Birden çok sunuculu kurulumda siteye dokunma."""
     if len(bot.allowed) != 1:
@@ -506,6 +603,8 @@ async def publish(bot):
     return await asyncio.to_thread(write, look)
 
 
+# Son görünüm kayıtlarını okur. Kayıt bozuksa boş liste verir, düzenleme sayfası yine açılır.
+# Çağıran: overview, act.
 def past(store, gid):
     try:
         rows = json.loads(store.get(gid, PAST) or "[]")
@@ -514,6 +613,9 @@ def past(store, gid):
         return []
 
 
+# Site düzenleyicisinin kayıtlı görünümünü, seçeneklerini, hazır yazılarını ve geçmişini toplar.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: defaults, load, folder, past.
 def overview(bot, g):
     """Düzenleme sayfasının ihtiyaç duyduğu her şey."""
     texts, rows = defaults()
@@ -536,6 +638,10 @@ def overview(bot, g):
     }
 
 
+# Okunabilirlik için otomatik değiştirilen renkleri kurucuya açıklar. Seçilen renk ile görünen
+# yazının neden farklı olduğu anlaşılır.
+# Çağıran: mock.
+# Kullandığı: tones.
 def notes(colors):
     """Yazı olarak okunmayan renklerin nasıl değiştirildiğini açıkla."""
     found = []
@@ -550,6 +656,10 @@ def notes(colors):
     return found
 
 
+# Taslağı doğrulayıp CSS, yazı ve isteğe bağlı tam sayfa üretir. Hiçbir ayar veya site dosyası
+# değiştirmez.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: check, database.store.Denied, defaults, site_css, markup ve 3 yer daha.
 def mock(data):
     """Kaydetmeden önizleme üret."""
     look = check(data.get("look"))
@@ -572,6 +682,9 @@ def mock(data):
     return result
 
 
+# Kaydetme, geri alma ve sıfırlama isteklerini işler. Siteye yazılamasa da seçimi saklar ve
+# açılışta yeniden denenmesini sağlar.
+# Kullandığı: load, past, check, database.store.Denied, fresh ve 1 yer daha.
 async def act(bot, g, actor, data):
     """Görünümü kaydet, geri al veya ilk haline döndür."""
     store, op = bot.store, data.get("op")

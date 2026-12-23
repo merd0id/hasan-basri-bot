@@ -28,6 +28,10 @@ from services.moderation import ACTION_LABELS, STATUS_LABELS, log_action, perfor
 Reason = ac.Range[str, 1, 180]
 
 
+# Üyenin geçerli uyarılarını ve tamamlanan cezalarını sayar. Listede yalnızca son sekiz kayıt
+# göründüğünden toplamı ayrıca verir.
+# Çağıran: Moderation.record.
+# Kullandığı: services.warnings.count.
 def record_summary(store, gid, uid, member):
     """Sicilin başındaki özet. Son sekiz kaydın dışında kalanları da sayar."""
     counts = dict(
@@ -53,11 +57,18 @@ def record_summary(store, gid, uid, member):
     return "\n".join(lines)
 
 
+# Üyenin geçerli uyarılarından birini seçip itiraz talebi açmasını sağlar.
+# Kullanan: Moderation.own.
+# Temel sınıf: discord.ui.View.
 class Appeal(discord.ui.View):
     """Seçilen uyarının numarasıyla ceza itirazı talebi açar."""
 
     TOPIC = "Ceza itirazı"
 
+    # İtiraz menüsünü yalnızca destek sistemi kuruluysa ve konu açıksa üretir. Üyeye çalışmayacak
+    # menü gösterilmez.
+    # Çağıran: Moderation.own.
+    # Kullandığı: cogs.hub.enabled, core.permissions.policy_allows, cogs.ticket_views.topics.
     @classmethod
     def offer(cls, i, rows):
         """Üyenin gerçekten talep açabildiği durumda menüyü döndür."""
@@ -81,9 +92,16 @@ class Appeal(discord.ui.View):
         ]
         return view
 
+    # Menü hatasını üyeye açıklar.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         await error(i, exc)
 
+    # Seçilen uyarı numarasıyla doldurulmuş destek formunu açar.
+    # Çağıran: menüden seçim.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied, cogs.ticket_views.Request,
+    # core.screens.screen_modal.
     @discord.ui.select(placeholder="İtiraz etmek istediğin uyarıyı seç")
     async def choose(self, i, select):
         from cogs.ticket_views import Request
@@ -94,7 +112,15 @@ class Appeal(discord.ui.View):
         await i.response.send_modal(screen_modal(self, form))
 
 
+# Uyarı, susturma, atma, yasak ve sicil komutlarını toplar. Uygulama ve kayıt kuralları
+# services.moderation içindedir.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Moderation(commands.Cog):
+    # Moderatör ve üye rollerini configure_roles denetimiyle kaydeder. Diğer yetki denetimlerinin
+    # temelini oluşturur.
+    # Çağıran: Discord'da /kurulum komutu.
+    # Kullandığı: core.permissions.access, core.permissions.configure_roles, core.ui.reply.
     @ac.command(
         name="kurulum", description="Sunucu sahibi moderatör ve onaylı üye rollerini belirler."
     )
@@ -110,6 +136,9 @@ class Moderation(commands.Cog):
         configure_roles(guild, interaction.client.store, moderator, member)
         await reply(interaction, "Roller kaydedildi", f"{moderator.mention}  ·  {member.mention}")
 
+    # Kayıt sistemi kuruluysa başvuru akışıyla, değilse doğrudan üye rolüyle onaylar.
+    # Çağıran: Discord'da /onayla komutu.
+    # Kullandığı: core.permissions.access, services.moderation.perform.
     @ac.command(name="onayla", description="Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.")
     @ac.rename(member="üye")
     @ac.describe(member="Onaylanacak üye")
@@ -124,6 +153,9 @@ class Moderation(commands.Cog):
             )
         await perform(interaction, member, "approve", "Üye onayı")
 
+    # Üyeyi perform üzerinden uyarır, vaka ve varsa otomatik ceza kademesi orada işlenir.
+    # Çağıran: Discord'da /uyar komutu.
+    # Kullandığı: services.moderation.perform.
     @ac.command(name="uyar", description="Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.")
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Uyarılacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
@@ -131,6 +163,11 @@ class Moderation(commands.Cog):
         """Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener."""
         await perform(interaction, member, "warn", reason)
 
+    # Yazılan süreyi çözer ve yetki düzeyine göre sınırlar. İstenirse kısıtlama süresince boş
+    # Karantina rolünü de ekler.
+    # Çağıran: Discord'da /sustur komutu.
+    # Kullandığı: core.permissions.access, core.when.minutes_of, core.permissions.staff_level,
+    # database.store.Denied, database.content_cases.count ve 2 yer daha.
     @ac.command(
         name="sustur",
         description="Üyeyi kısıtlar. Doğrulanmış tekrarlı içerik ihlalinde 7 gün seçilebilir.",
@@ -184,6 +221,9 @@ class Moderation(commands.Cog):
 
     timeout.autocomplete("duration")(suggest.lengths)
 
+    # Üyeyi sunucudan çıkarma işlemini perform ile başlatır.
+    # Çağıran: Discord'da /at komutu.
+    # Kullandığı: services.moderation.perform.
     @ac.command(name="at", description="Üyeyi sunucudan çıkarır.")
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(
@@ -193,6 +233,9 @@ class Moderation(commands.Cog):
         """Üyeyi sunucudan çıkarır."""
         await perform(interaction, member, "kick", reason)
 
+    # Üyeyi eski mesajlarını silmeden yasaklama işlemini perform ile başlatır.
+    # Çağıran: Discord'da /yasakla komutu.
+    # Kullandığı: services.moderation.perform.
     @ac.command(name="yasakla", description="Üyeyi mesajlarını silmeden yasaklar.")
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Yasaklanacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
@@ -200,6 +243,9 @@ class Moderation(commands.Cog):
         """Üyeyi mesajlarını silmeden yasaklar."""
         await perform(interaction, member, "ban", reason)
 
+    # Üyenin iletişim kısıtlamasını kaldırır ve vakayı kaydeder.
+    # Çağıran: Discord'da /susturmakaldır komutu.
+    # Kullandığı: services.moderation.perform.
     @ac.command(name="susturmakaldır", description="Üyenin iletişim kısıtlamasını kaldırır.")
     @ac.rename(member="üye", reason="sebep")
     @ac.describe(member="Kısıtlaması kaldırılacak üye", reason="İşlemin gerekçesi")
@@ -207,6 +253,9 @@ class Moderation(commands.Cog):
         """Üyenin iletişim kısıtlamasını kaldırır."""
         await perform(interaction, member, "untimeout", reason)
 
+    # Üyenin siciline cezasız yetkili notu ekler.
+    # Çağıran: Discord'da /notekle komutu.
+    # Kullandığı: services.moderation.perform.
     @ac.command(
         name="notekle",
         description="Üyenin siciline sadece yetkililerin görebileceği bir not ekler.",
@@ -217,6 +266,11 @@ class Moderation(commands.Cog):
         """Üyenin siciline sadece yetkililerin görebileceği bir not ekler."""
         await perform(interaction, member, "note", reason)
 
+    # Kimliği verilen kişinin yasağını kaldırır, sonucu vakaya yazar ve eski yasak kartını kapatır.
+    # Discord yanıtı belirsizse vaka da belirsiz kalır.
+    # Çağıran: Discord'da /yasakkaldır komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, database.store.Store.reserve,
+    # services.moderation.log_action, core.audit_details.clean ve 3 yer daha.
     @ac.command(
         name="yasakkaldır", description="Kurucu veya yönetici bir kullanıcının yasağını kaldırır."
     )
@@ -252,6 +306,11 @@ class Moderation(commands.Cog):
 
     unban.autocomplete("member_id")(suggest.bans)
 
+    # Uyarıyı silmeden iptal edildi olarak işaretler. Yetkililerin birbirinin uyarısını silmesini
+    # yalnızca kurucuya bırakır.
+    # Çağıran: Discord'da /uyarısil komutu.
+    # Kullandığı: core.permissions.access, core.permissions.staff_level, database.store.Denied,
+    # services.moderation.log_action, core.log_cards.settle ve 1 yer daha.
     @ac.command(
         name="uyarısil",
         description="Kurucu veya yönetici bir uyarıyı geçmişi koruyarak iptal eder.",
@@ -283,6 +342,11 @@ class Moderation(commands.Cog):
 
     revoke.autocomplete("case")(suggest.warnings)
 
+    # Son işlemleri gösterir veya içerik incelemesine karar verir. Kimlik alanı sayesinde sunucudan
+    # ayrılanlar da aranabilir.
+    # Çağıran: Discord'da /sicil komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, cogs.content_guard.review,
+    # core.ui.reply, record_summary ve 3 yer daha.
     @ac.command(
         name="sicil",
         description="Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.",
@@ -342,6 +406,11 @@ class Moderation(commands.Cog):
             seconds=MENU,
         )
 
+    # Üyeye kendi uyarılarını ve geçerlilik süresini gösterir. Uyarıyı veren yetkiliyi ve özel
+    # notları göstermez.
+    # Çağıran: Discord'da /uyarılarım komutu.
+    # Kullandığı: cogs.community.public, core.ui.reply, services.warnings.valid_days,
+    # services.warnings.count, Appeal.offer ve 3 yer daha.
     @ac.command(
         name="uyarılarım", description="Aldığın uyarıları gösterir, itiraz etmeni kolaylaştırır."
     )
@@ -374,6 +443,10 @@ class Moderation(commands.Cog):
             **({"view": view} if view else {}),
         )
 
+    # Süren cezaları listeler, kurucu için uyarı kademelerini ve geçerlilik süresini kaydeder.
+    # Çağıran: Discord'da /cezalar komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, services.warnings.configure,
+    # services.warnings.summary, core.ui.reply ve 1 yer daha.
     @ac.command(
         name="cezalar",
         description="Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar.",

@@ -14,11 +14,18 @@ from core.ui import confirm, reply
 from database.store import Denied
 
 
+# Yalnızca üye ve moderatör komutlarına ek sınır konmasına izin verir. Kurucu komutları ve yardım
+# kilitlenemez.
+# Çağıran: Policy.policy, Policy.names, services.setup_panel.policy_fields.
 def editable(name):
     """Değiştirilebilir komutları belirle."""
     return name in CATEGORY and CATEGORY[name] != "owner" and name != "yardım"
 
 
+# Hedef üyenin rolünü işlem yapan yetkiliyle karşılaştırır. Üst rütbeye işlem yapılmasını önler.
+# Çağıran: cogs.mod_forms.open_form, Policy.nickname, Policy.voice.verify,
+# services.member_panel.act.
+# Kullandığı: core.permissions.access, database.store.Denied, core.permissions.check_target.
 def target(i, member):
     """Hedef üyeye işlem yapılabileceğini denetle."""
     guild, owner, roles = access(i)
@@ -27,7 +34,15 @@ def target(i, member):
     check_target(guild, i.user, member, owner, roles[0])
 
 
+# Komut sınırı, baskın ayarı, takma ad ve ses yönetimi komutlarını toplar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Policy(commands.Cog):
+    # Seçilen komuta gerekli rol veya kanal kaydeder. policy_allows bu kaydı komut ve düğmelerde
+    # uygular.
+    # Çağıran: Discord'da /komutayar komutu.
+    # Kullandığı: core.permissions.access, editable, database.store.Denied, core.ui.reply,
+    # core.audit.audit_event.
     @ac.command(
         name="komutayar", description="Slash komutuna ek rol veya kanal sınırı koy. Kurucu muaftır."
     )
@@ -69,6 +84,9 @@ class Policy(commands.Cog):
         if işlem != "göster":
             await audit_event(i.client, g, f"/{name} • {info}", "server", actor_id=i.user.id)
 
+    # Sınırlandırılabilecek komut adlarını yazılan harflere göre önerir.
+    # Çağıran: komut yazılırken otomatik tamamlama.
+    # Kullandığı: editable.
     @policy.autocomplete("komut")
     async def names(self, i, current):
         """Seçenek adlarını hazırla."""
@@ -78,6 +96,10 @@ class Policy(commands.Cog):
             if editable(n) and current.strip("/").casefold() in n
         ][:25]
 
+    # Toplu giriş eşiğini ve verilecek tepkiyi kaydeder. Eski katılım sayacını silerek yeni ayarı
+    # temiz başlatır.
+    # Çağıran: Discord'da /baskın komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, core.ui.reply.
     @ac.command(
         name="baskın",
         description="Toplu giriş eşiğini, acil durumu ve yeni hesap susturmasını ayarla.",
@@ -110,6 +132,10 @@ class Policy(commands.Cog):
             + (f" • Yeni hesaplar {sustur} dk susturulur" if sustur else ""),
         )
 
+    # Yetkilinin üyenin takma adını onayla değiştirmesini sağlar. Onay beklerken rol sırası
+    # değişebileceği için hedefi yeniden denetler.
+    # Çağıran: Discord'da /isimdeğiştir komutu.
+    # Kullandığı: target, database.store.Denied, core.ui.confirm, core.ui.reply.
     @ac.command(
         name="isimdeğiştir", description="Üyenin bu sunucudaki takma adını onayla değiştir."
     )
@@ -126,6 +152,10 @@ class Policy(commands.Cog):
             await üye.edit(nick=isim.strip(), reason=f"{i.user.id} • {sebep}")
             await reply(i, "Takma ad güncellendi", üye.mention)
 
+    # Üyeyi başka ses kanalına taşır veya bağlantısını keser. Onaydan önceki kanal değiştiyse
+    # işlemi durdurur.
+    # Çağıran: Discord'da /sesyönet komutu.
+    # Kullandığı: database.store.Denied, core.ui.confirm, core.ui.reply.
     @ac.command(name="sesyönet", description="Ses kanalındaki üyeyi taşı veya bağlantısını kes.")
     @ac.describe(
         üye="Ses kanalında bulunan üye", işlem="Ses işlemi", sebep="Gerekçe", kanal="Taşıma hedefi"
@@ -142,6 +172,10 @@ class Policy(commands.Cog):
         if (işlem == "taşı") != bool(kanal):
             raise Denied("Sadece taşıma işleminde hedef kanal seç.")
 
+        # Hedefi, bulunduğu kanalı ve iki kişinin yeni kanala girebildiğini denetler. Onaydan önce
+        # ve sonra çağrılır.
+        # Çağıran: Policy.voice.
+        # Kullandığı: target, database.store.Denied.
         def verify():
             """Taşıma öncesi hedefi ve kaynak kanalı tekrar doğrula."""
             target(i, üye)

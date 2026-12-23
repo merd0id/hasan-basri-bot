@@ -50,12 +50,18 @@ STATUS_LABELS = {
 }
 
 
+# Cezanın süresini log cümlesinde okunur biçimde yazar. Sıfır olan birimleri atlar.
+# Çağıran: log_action.
 def length(minutes):
     """Dakikayı en büyük birimlerle yaz: 90 → 1 saat 30 dakika."""
     parts = [(minutes // 1440, "gün"), (minutes // 60 % 24, "saat"), (minutes % 60, "dakika")]
     return " ".join(f"{n} {unit}" for n, unit in parts if n)
 
 
+# LOG_CARDS şablonuyla moderasyon kartını hazırlar ve audit_event işlevine verir. Komut, panel ve
+# otomatik cezalar aynı görünümü paylaşır.
+# Çağıran: cogs.moderation.Moderation.unban, cogs.moderation.Moderation.revoke, perform.
+# Kullandığı: length, core.audit.audit_event.
 async def log_action(bot, guild, actor, target, action, case, reason, *, minutes=None, **card):
     """Ceza ve kaldırma işlemlerini aynı düzende logla."""
     heading, sentence, color = LOG_CARDS[action]
@@ -77,6 +83,12 @@ async def log_action(bot, guild, actor, target, action, case, reason, *, minutes
     )
 
 
+# Uyarı, susturma, atma, yasak ve onayın ortak yoludur. Yetkiyi onay sonrasında yeniden sınar,
+# vakayı önce açar ve Discord hatasını vakaya işler.
+# Çağıran: cogs.mod_forms.WarnForm.run, cogs.mod_forms.NoteForm.run,
+# cogs.moderation.Moderation.approve, cogs.moderation.Moderation.warn ve 6 yer daha.
+# Kullandığı: core.permissions.access, database.store.Denied, core.permissions.staff_level,
+# core.permissions.admin_role, core.ui.confirm ve 14 yer daha.
 async def perform(interaction, member, action, reason, minutes=None, *, quarantine=None):
     """Yetki ve hedefi denetle, vakayı açıp Discord işleminin sonucunu kaydet."""
     guild, owner, roles = access(interaction)

@@ -35,6 +35,9 @@ from database.store import Denied
 log = logging.getLogger(__name__)
 
 
+# Çekilişin ödül, süre ve katılım bilgilerini karta dizer. Açma, düzenleme ve panel önizlemesi aynı
+# görünümü kullanır.
+# Çağıran: Events.start_draw, Events.manage, services.previews.draw, services.previews.draw_edit.
 def drawing(prize, deadline, winners, cap, role, xp):
     """Çekiliş bilgilerini karta dönüştür."""
     return discord.Embed(
@@ -45,11 +48,16 @@ def drawing(prize, deadline, winners, cap, role, xp):
     )
 
 
+# Destek panelinin üst metnini hazırlar. Üye talep açmadan önce kanalı kimin okuyabileceğini ve ne
+# zaman silineceğini görür.
+# Çağıran: Events.setup_support, services.previews.support.
 def support_text(title, hours):
     """Destek panelinin üst metni."""
     return f"🎫 **{title}**\nTalebini moderatörler ve kategori yetkilileri görür. Yetkililer son 500 mesajı dışa aktarabilir. Kanal {hours} saat sonra silinir."
 
 
+# Saniyeyi saat ve dakika olarak yazar. Destek raporundaki yanıt süreleri bununla okunur olur.
+# Çağıran: Events.report.
 def span(seconds):
     """Saniyeyi okunur süreye çevir."""
     if seconds is None:
@@ -61,12 +69,17 @@ def span(seconds):
     return f"{hours} sa {minutes} dk" if hours else f"{minutes} dk"
 
 
+# Kapanan talep için özel mesajda gönderilen yıldız düğmesidir. Talep bilgisi düğme kimliğinde
+# durduğu için bot yeniden başlasa da çalışır.
+# Kullanan: Events.ask_rating, core.bot.Bot.setup_hook.
+# Temel sınıf: discord.ui.DynamicItem[discord.ui.Button].
 class Rating(
     discord.ui.DynamicItem[discord.ui.Button],
     template=r"hb:rate:([0-9]{1,20}):([0-9]{1,20}):([1-5])",
 ):
     """Özel mesajdaki yıldız düğmesi. Yalnızca talebi açan üye bir kez kullanabilir."""
 
+    # Sunucu, talep ve yıldız sayısını saklayıp bunları taşıyan düğmeyi kurar.
     def __init__(self, gid, cid, stars):
         self.gid, self.cid, self.stars = gid, cid, stars
         super().__init__(
@@ -75,10 +88,16 @@ class Rating(
             )
         )
 
+    # Eski mesajdaki düğme kimliğinden Rating nesnesini yeniden üretir. discord.py kalıcı düğmeye
+    # basılınca çağırır.
+    # Çağıran: kalıcı düğmeye basılınca discord.py.
     @classmethod
     async def from_custom_id(cls, interaction, item, match):
         return cls(*map(int, match.groups()))
 
+    # Puanı yalnızca talep sahibi için ve bir kez kaydeder. Otuz günü geçmiş taleplerde düğmeyi
+    # kapatır.
+    # Çağıran: tıklama veya seçim gelince discord.py.
     async def callback(self, i):
         db = i.client.store.db
         with db:
@@ -97,11 +116,18 @@ class Rating(
         await i.response.edit_message(embed=discord.Embed(description=text, color=GREEN), view=None)
 
 
+# Çekiliş mesajındaki kalıcı katılım düğmesidir.
+# Kullanan: Events, Events.start_draw, services.previews.draw, services.previews.draw_edit.
+# Temel sınıf: View.
 class Join(View):
+    # Görünümü süresiz kurar, açık çekilişler bot yeniden başlayınca da katılım alır.
     def __init__(self):
         """Kalıcı çekiliş katılım düğmesini kur."""
         super().__init__(timeout=None)
 
+    # Şartları conditions ile denetler, kaydı enter ile yapar ve katılımcı sayısını gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: cogs.hub.module, cogs.controls.conditions, database.modules.enter, core.ui.reply.
     @discord.ui.button(
         emoji="🙋", label="Katıl", style=discord.ButtonStyle.success, custom_id="hb:join"
     )
@@ -117,7 +143,12 @@ class Join(View):
         await reply(i, "Katıldın", f"Katılımcı sayısı • {count}")
 
 
+# Çekiliş ve destek komutlarını, talep yaşam döngüsünü ve süreli işleri yürütür.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Events(commands.Cog):
+    # Kilitleri kurar ve kalıcı çekiliş ile destek düğmelerini kaydeder.
+    # Kullandığı: Join, cogs.ticket_views.Open, cogs.ticket_views.Close.
     def __init__(self, bot):
         """Çekiliş sonuçlandırma kilidini ve bot bağlantısını hazırla."""
         self.bot = bot
@@ -127,16 +158,26 @@ class Events(commands.Cog):
         for view in (Join(), Open(), Close()):
             bot.add_view(view)
 
+    # Bot hazır olunca süreli iş döngüsünü başlatır. Yeniden bağlanmada ikinci döngü açılmaz.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Events.timer.
     @commands.Cog.listener()
     async def on_ready(self):
         """Bağlantı hazırken olay takibini başlat."""
         if not self.timer.is_running():
             self.timer.start()
 
+    # Bileşen kaldırılırken süreli iş döngüsünü durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Events.timer.
     def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.timer.cancel()
 
+    # Çekiliş mesajını yayımlar ve bilgilerini kaydeder. Bitirme işini timer döngüsü üstlenir.
+    # Çağıran: Discord'da /çekiliş komutu, cogs.hub.DrawForm.on_submit,
+    # services.live_panel.draw_act.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied, drawing, Join.
     @ac.command(
         name="çekiliş", description="Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar."
     )
@@ -172,6 +213,11 @@ class Events(commands.Cog):
                 (i.guild_id, msg.id, i.channel_id, *args),
             )
 
+    # Çekilişi listeler, düzenler, bitirir, iptal eder veya yeni kazanan seçer. Arşivdeki çekiliş
+    # yalnızca yapıldığı kanalda yeniden çekilir.
+    # Çağıran: Discord'da /çekilişyönet komutu.
+    # Kullandığı: core.permissions.access, database.store.Denied, cogs.hub.module, core.ui.confirm,
+    # database.release.reroll ve 6 yer daha.
     @ac.command(
         name="çekilişyönet",
         description="Çekilişleri listeler, düzenler, bitirir veya katılımcıları gösterir.",
@@ -284,6 +330,10 @@ class Events(commands.Cog):
             await self.finish(i.guild, mid, işlem == "iptal")
         await reply(i, "Çekiliş", "İşlem tamamlandı.")
 
+    # Çekilişi bir kez sonuçlandırır, mesajını günceller ve arşive alır. Mesaj silinmiş veya izin
+    # kapanmışsa sonucu loga yazıp yine kapatır.
+    # Çağıran: Events.manage, Events.timer.
+    # Kullandığı: database.modules.draw, core.audit.audit_event, database.release.archive.
     async def finish(self, g, mid, cancel=False):
         """Aynı çekilişin iki kez sonuçlanmasını kilitle önle."""
         async with self.draw_lock:
@@ -321,6 +371,10 @@ class Events(commands.Cog):
 
     manage.autocomplete("kimlik")(suggest.draws)
 
+    # Destek panelini yayımlar, konu listesini ve kapanış süresini kaydeder.
+    # Çağıran: Discord'da /destekkur komutu, cogs.hub.Panel.quick.
+    # Kullandığı: core.permissions.access, cogs.hub.module, cogs.ticket_views.topics, support_text,
+    # cogs.ticket_views.Open.
     @ac.command(
         name="destekkur",
         description="Bu kanala destek paneli kurar. Süre bitiminde talep kanalı silinir.",
@@ -349,6 +403,11 @@ class Events(commands.Cog):
         store.put(i.guild_id, "support_hours", saat)
         store.put(i.guild_id, "topics", ",".join(choices))
 
+    # Bir destek konusuna ek yetkili rolü bağlar. Açık talep varken değiştirmez, eski konuşmalar
+    # yeni role görünmez.
+    # Çağıran: cogs.controls.Controls.support_config, services.setup_panel.support_save.
+    # Kullandığı: core.permissions.access, cogs.hub.module, cogs.ticket_views.topics,
+    # database.store.Denied, core.ui.confirm.
     async def assign_staff(self, i, kategori, rol):
         """/destekayar: yeni taleplere ek kategori yetkilisi tanımla. Vazgeçilirse False döner."""
         access(i, True)
@@ -376,6 +435,11 @@ class Events(commands.Cog):
         store.put(i.guild_id, "staff:" + kategori, rol.id if rol else None)
         return True
 
+    # Üyenin talep formunu açar veya son kapanan talebini puanlar. Yeniden açmada eski kaydı bulup
+    # yeni talebe bağlar.
+    # Çağıran: Discord'da /destek komutu.
+    # Kullandığı: cogs.hub.module, database.store.Denied, Events.rate, cogs.ticket_views.topics,
+    # cogs.ticket_views.Request.
     @ac.command(
         name="destek", description="Özel destek talebi açar veya son kapanan talebini puanlar."
     )
@@ -414,6 +478,12 @@ class Events(commands.Cog):
 
     support.autocomplete("konu")(suggest.support_topics)
 
+    # Destek kanalında üstlenme, aktarma, kilit, not, döküm ve ses işlemlerini yapar. Yetki isteyen
+    # adımları ayrı denetler ve sonucu loglar.
+    # Çağıran: Discord'da /talep komutu, cogs.ticket_views.Close.run,
+    # services.live_panel.ticket_act.
+    # Kullandığı: cogs.ticket_views.close_request, cogs.ticket_views.ticket_access,
+    # database.store.Denied, core.permissions.access, core.log_cache.masked ve 8 yer daha.
     @ac.command(name="talep", description="Bu destek kanalını yönetir. Kapatma kanalı siler.")
     @ac.describe(
         işlem="Yapılacak işlemi seç",
@@ -637,6 +707,9 @@ class Events(commands.Cog):
             ),
         )
 
+    # Kanalın son 500 mesajını metne çevirir. Parola ve belirteçleri dosyaya girmeden gizler.
+    # Çağıran: Events.ticket, Events.keep_transcript.
+    # Kullandığı: core.log_cache.masked.
     async def transcript(self, channel):
         """Son 500 mesajı, parola ve belirteçleri gizleyerek metne dönüştür."""
         from core.log_cache import masked
@@ -650,6 +723,10 @@ class Events(commands.Cog):
             lines.append(f"{msg.created_at.isoformat()} • {msg.author.id} • {part} {embeds}"[:2500])
         return masked("\n".join(reversed(lines)))
 
+    # Kanal silinmeden dökümü özel destek loguna yollar. Başarısız olsa da kapanışı durdurmaz,
+    # yalnızca durumunu bildirir.
+    # Çağıran: Events.end_ticket.
+    # Kullandığı: core.audit.destination, Events.transcript.
     async def keep_transcript(self, g, channel, owner):
         """Kanal silinmeden önce dökümü özel destek loguna gönder. Durum metni döndür.
 
@@ -676,6 +753,10 @@ class Events(commands.Cog):
             return "Kaydedilemedi"
         return "Kaydedildi"
 
+    # Talebi kapanan üyeye yıldız düğmelerini özel mesajla yollar. Özel mesajı kapalıysa üye
+    # komutla puan verebilir.
+    # Çağıran: Events.end_ticket.
+    # Kullandığı: Rating.
     async def ask_rating(self, g, cid, uid):
         """Üyeye özel mesajla beş yıldızlı puanlama gönder."""
         user = self.bot.get_user(uid)
@@ -697,6 +778,11 @@ class Events(commands.Cog):
             # Özel mesajı kapalı üye /destek puan: ile puan verebilir.
             log.info("Puanlama mesajı iletilemedi • %s", cid)
 
+    # Dökümü alıp destek kanalını siler, talebi geçmişe taşır ve puan ister. Süre uzatıldıysa eski
+    # zamanlayıcı kapatmaz.
+    # Çağıran: Events.timer, cogs.ticket_views.close_request.
+    # Kullandığı: Events.clear_voice, Events.keep_transcript, core.audit.audit_event,
+    # core.audit.profile, Events.ask_rating.
     async def end_ticket(self, g, cid, actor):
         """Destek talebini kapat."""
         if (
@@ -754,6 +840,10 @@ class Events(commands.Cog):
         )
         await self.ask_rating(g, cid, row[0])
 
+    # Üyenin son kapanan talebine komutla puan yazar. Koşul sorgunun içinde olduğu için aynı talep
+    # iki kez puanlanamaz.
+    # Çağıran: Events.support.
+    # Kullandığı: database.store.Denied, core.ui.reply.
     async def rate(self, i, puan):
         """Üyenin son 30 gündeki son kapalı talebine bir kez puan ver."""
         with self.db:
@@ -767,6 +857,10 @@ class Events(commands.Cog):
 
     ticket.autocomplete("kategori")(suggest.support_topics)
 
+    # Yetkili başına kapanan talebi, ortalama puanı ve ilk yanıt süresini gösterir. Süreleri span
+    # ile yazar.
+    # Çağıran: Discord'da /destekraporu komutu.
+    # Kullandığı: core.permissions.access, core.ui.reply, span.
     @ac.command(
         name="destekraporu",
         description="Son 30 günün taleplerini, ilk yanıt süresini ve ortalama puanı gösterir.",
@@ -797,6 +891,9 @@ class Events(commands.Cog):
             ),
         )
 
+    # Talebe bağlı ses kanalını ve kaydını siler. Aktarma, kapatma ve kanal silinmesi bunu ortak
+    # kullanır.
+    # Çağıran: Events.ticket, Events.end_ticket, Events.on_guild_channel_delete.
     async def clear_voice(self, g, cid):
         """Talebe bağlı ses kanalını temizle."""
         key = f"support_voice:{cid}"
@@ -807,6 +904,10 @@ class Events(commands.Cog):
                 await voice.delete(reason="Destek kapandı")
             self.bot.store.put(g.id, key, None)
 
+    # Elle silinen kanaldaki talep ve çekiliş kayıtlarını temizler. Süreli döngü olmayan kanalda
+    # işlem denemez.
+    # Çağıran: Discord olayı on_guild_channel_delete.
+    # Kullandığı: Events.clear_voice.
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
         """Silinen kanalın ilişkili kayıtlarını güncelle."""
@@ -821,6 +922,11 @@ class Events(commands.Cog):
                 self.db.execute("DELETE FROM entries WHERE message=?", (mid,))
             self.db.execute("DELETE FROM giveaways WHERE channel=?", (channel.id,))
 
+    # Mesaj etkinliğini anonim sayaca ekler ve yetkilinin talebe ilk yanıt zamanını yazar. Destek
+    # raporu bu zamanı kullanır.
+    # Çağıran: Discord olayı on_message.
+    # Kullandığı: services.operations.activity, cogs.ticket_views.staff_role,
+    # core.permissions.staff_level.
     @commands.Cog.listener()
     async def on_message(self, message):
         if not message.guild or message.guild.id not in self.bot.allowed or message.author.bot:
@@ -845,6 +951,9 @@ class Events(commands.Cog):
                     (gid, message.channel.id),
                 )
 
+    # Etkinliğe katılacağını söyleyen üyeleri başlangıca yakın bir kez etiketler. Seksen kişilik
+    # parçalar mesaj sınırını korur.
+    # Çağıran: Events.timer.
     async def remind(self):
         """Zamanı gelen etkinlikler için "Katılacağım" diyenleri bir kez etiketle."""
         rows = self.db.execute(
@@ -884,6 +993,11 @@ class Events(commands.Cog):
                     log.warning("Etkinlik hatırlatması gönderilemedi • %s", mid)
                     break
 
+    # Yirmi saniyede bir süresi dolan talep, çekiliş, üstlenme ve hatırlatmaları işler. Log
+    # bakımını da daha seyrek çalıştırır.
+    # Çağıran: zamanlayıcı (seconds=20), Events.on_ready, Events.cog_unload.
+    # Kullandığı: Events.remind, services.operations.supply, core.log_center.tick,
+    # Events.end_ticket, Events.finish.
     @tasks.loop(seconds=20)
     @resilient
     async def timer(self):

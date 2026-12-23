@@ -28,6 +28,9 @@ console.log(JSON.stringify({
 """
 
 
+# Sitedeki oyun kurallarının botla aynı sonucu verdiğini binlerce elde sınar.
+# Kullandığı: services.games.deal, services.games.hand, services.games.color,
+# services.games.roulette, services.games.poker.
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js kurulu değil")
 def test_rules_match_bot():
     rng = random.Random(5)
@@ -86,6 +89,7 @@ move(node, [{transform: "rotateX(0deg)"}, {transform: "rotateX(1980deg)"}], {dur
 """
 
 
+# Safari'de zar animasyonunun son karede kaldığını doğrular.
 @pytest.mark.skipif(not shutil.which("node"), reason="Node.js kurulu değil")
 def test_animation_keeps_last_frame_without_commit_styles():
     """Safari commitStyles sonucunu uygulamaz. Son kare yine de kalmalı."""
@@ -99,6 +103,7 @@ def test_animation_keeps_last_frame_without_commit_styles():
     assert result.stdout.strip() == "rotateX(1980deg)"
 
 
+# Site sürümünün, dosyalarının ve renklerinin botla uyuştuğunu, satır içi kod olmadığını sınar.
 def test_page_files_and_version():
     html = (SITE / "index.html").read_text(encoding="utf8")
     script = (SITE / "site.js").read_text(encoding="utf8")
@@ -114,6 +119,7 @@ def test_page_files_and_version():
     assert colors == {name: f"#{code:06x}" for name, code in PALETTE.items()}
 
 
+# İndirilen WordPress paketinin sitenin son dosyalarını içerdiğini doğrular.
 def test_packages_are_current():
     with ZipFile(ROOT / "docs/downloads/hasan-basri-wordpress.zip") as package:
         names = set(package.namelist())

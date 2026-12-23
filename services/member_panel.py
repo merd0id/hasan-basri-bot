@@ -20,15 +20,25 @@ REASON = Field("reason", "Sebep", "text", 1, 180, required=True)
 FILTERS = ("all", "online", "offline", "timeout", "voice", "new", "guest", "staff", "banned")
 
 
+# Kurucunun panelden yazdığı metni sunucu adıyla kart yapar. Gönderim ve önizleme aynı işlevi
+# kullandığı için üyeye giden mesaj panelde görülenle aynıdır.
+# Çağıran: act, services.previews.direct.
 def direct_card(g, body):
     """Panelden üyeye giden özel mesaj kartı."""
     return discord.Embed(title=f"📩  {g.name}", description=body)
 
 
+# Discord tarihini saniye cinsinden sayıya çevirir. Tarih yoksa boş bırakır, tarayıcı da o alanı
+# göstermez.
+# Çağıran: limited, brief, search, card.
 def stamp(value):
     return int(value.timestamp()) if value else None
 
 
+# Üyenin profil resmini 128 piksellik adrese çevirir. Uzun listelerde sayfanın gereksiz büyük resim
+# indirmesini önler.
+# Çağıran: cogs.dashboard.Dashboard.access_view, services.live_panel.applications,
+# services.live_panel.tickets, services.live_panel.channels ve 11 yer daha.
 def avatar(user):
     """Tarayıcının indireceği küçük profil görselinin adresi."""
     image = getattr(user, "display_avatar", None)
@@ -37,17 +47,28 @@ def avatar(user):
     return str(image.replace(size=128, static_format="png").url)
 
 
+# Kimlikten görünen adı bulur. Ayrılan üyede kimliği, hiç değer yoksa çizgi yazar.
+# Çağıran: cogs.dashboard.Dashboard.access_view, cogs.dashboard.Dashboard.manage,
+# cogs.dashboard.Dashboard.staff, services.live_panel.applications ve 9 yer daha.
 def name_of(g, uid):
     member = g.get_member(uid) if uid else None
     return member.display_name if member else str(uid or "—")
 
 
+# Susturmanın hâlâ geçerli olup olmadığına bakar. Discord süresi geçmiş tarihi de döndürebildiği
+# için şimdiki zamanla karşılaştırır.
+# Çağıran: brief, search, card.
+# Kullandığı: stamp.
 def limited(member):
     """Kısıtlama sürüyorsa bitiş zamanını döndür."""
     until = getattr(member, "timed_out_until", None)
     return stamp(until) if until and until > discord.utils.utcnow() else None
 
 
+# Üye nesnesinden listede gereken az sayıda alanı alır. search her sonucu bu biçimde tarayıcıya
+# yollar.
+# Çağıran: search.
+# Kullandığı: avatar, stamp, limited.
 def brief(member, state=None):
     """Liste satırında gösterilecek üye özeti. state bilinmiyorsa durum noktası çizilmez."""
     voice = getattr(member, "voice", None)
@@ -64,6 +85,11 @@ def brief(member, state=None):
     }
 
 
+# Metni ve seçilen süzgeci birlikte uygular. Yasaklıları Discord'dan, diğerlerini bellekteki üye
+# listesinden arar ve en çok LIMIT sonuç gönderir.
+# Çağıran: cogs.dashboard.Dashboard.manage, services.staff_panel.members.
+# Kullandığı: database.store.Denied, avatar, services.live_status.known,
+# services.live_status.state, limited ve 3 yer daha.
 async def search(bot, g, data):
     """Üyeleri ada, kimliğe ve duruma göre bul."""
     query, kind = data.get("q", ""), data.get("filter", "all")
@@ -118,6 +144,10 @@ async def search(bot, g, data):
     return {"rows": rows, "total": len(found)}
 
 
+# Üyenin tüm zamanlardaki etkinliğini Score nesnesi olarak toplar. Üye kartı ve XP düzenleme aynı
+# hesabı kullanır.
+# Çağıran: card, act, services.previews.promotion, services.previews.rank ve 1 yer daha.
+# Kullandığı: services.ranking.Score.
 def score_of(db, gid, uid):
     row = db.execute(
         """SELECT user,coalesce(sum(messages),0),coalesce(sum(seconds),0),
@@ -128,6 +158,10 @@ def score_of(db, gid, uid):
     return Score(uid, *row[1:])
 
 
+# Rolleri tek tek automation.validate ile sınar ve geçenleri verir. Panelde yetki kazandıran rol
+# hiç seçenek olarak görünmez.
+# Çağıran: card.
+# Kullandığı: cogs.automation.validate, database.store.Denied.
 def assignable(bot, g):
     """Panelden verilebilen, ek izni olmayan roller."""
     from cogs.automation import validate
@@ -142,6 +176,9 @@ def assignable(bot, g):
     return result
 
 
+# Cüzdan ve banka tutarını okur, kayıt yoksa sıfır verir. Üye kartının ekonomi bölümünde
+# kullanılır.
+# Çağıran: card.
 def money(db, gid, uid):
     one = "SELECT coalesce((SELECT {} FROM {} WHERE guild=? AND user=?),0)"
     return [
@@ -150,6 +187,11 @@ def money(db, gid, uid):
     ]
 
 
+# Üye ayrıntı penceresinin tüm verisini toplar. Sunucudan ayrılmış kişide yasak bilgisi ve geçmiş
+# gösterilir, rol gibi canlı alanlar atlanır.
+# Çağıran: cogs.dashboard.Dashboard.manage, services.staff_panel.member_card.
+# Kullandığı: database.store.Denied, score_of, services.ranking.level_progress,
+# services.ranking.Score.xp, money ve 9 yer daha.
 async def card(bot, g, uid):
     """Üyenin durumunu, etkinliğini ve sicilini derle. Ayrılan üyeler için kayıtlar açılır."""
     store, db, gid = bot.store, bot.store.db, g.id
@@ -247,10 +289,19 @@ async def card(bot, g, uid):
     return result
 
 
+# İstekteki sayıyı verilen sınırlar içinde doğrular. act, vaka, süre, coin ve XP alanlarında aynı
+# kuralı kullanır.
+# Çağıran: act.
+# Kullandığı: services.panel_fields.parse, services.panel_fields.Field.
 def whole(data, key, low, high):
     return parse(None, Field(key, "Miktar", "int", low, high, required=True), data.get(key))
 
 
+# Üye penceresindeki düğmeleri ilgili komutun işlevine bağlar. Discord komutu ile panel aynı yetki,
+# vaka ve log kurallarından geçsin diye işlem yeniden yazılmaz.
+# Çağıran: services.staff_panel.member_act.
+# Kullandığı: core.panel_actor.PanelInteraction, whole, services.panel_fields.snowflake,
+# services.panel_fields.parse, database.store.Denied ve 9 yer daha.
 async def act(bot, g, actor, data):
     """Üyeye tek bir işlem uygula ve sonuç metnini döndür."""
     op = data.get("op")

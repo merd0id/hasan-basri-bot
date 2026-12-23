@@ -42,6 +42,10 @@ LOG_NAMES = {
 }
 
 
+# LOG_NAMES içindeki adları "Loglar" kategorisindeki kanallarla eşler. Aynı adda iki kanal varsa
+# veya kanal güvenli değilse önermez, çünkü yanlış kanala log gitmesi özel bilgiyi açığa çıkarır.
+# Çağıran: SettingsView.connect_logs.
+# Kullandığı: usable.
 def missing_routes(bot, guild):
     """Sadece benzersiz, özel ve henüz ayarlanmamış hedefleri öner."""
     found = {}
@@ -62,6 +66,12 @@ def missing_routes(bot, guild):
     return found
 
 
+# Botun yazma izinlerine bakar, sonra kanalı @everyone'ın, tekil üyelerin veya yetkisiz rollerin
+# görüp görmediğini denetler. Loglarda silinen mesajlar ve kimlikler bulunduğu için herkese açık
+# kanal reddedilir.
+# Çağıran: cogs.admin.Admin.settings, cogs.automod.ensure_log,
+# cogs.automod.AutoModerator.on_automod_action, cogs.dashboard.Dashboard.perform ve 11 yer daha.
+# Kullandığı: core.permissions.admin_role.
 def usable(channel, guild, store, *, member=None):
     """Kanalın log için kullanılabilirliğini denetle."""
     member = member or guild.me
@@ -92,6 +102,11 @@ def usable(channel, guild, store, *, member=None):
     return True
 
 
+# Önce türe özel "log:<tür>" ayarını, yoksa ortak "log" ayarını okur. (kanal, durum metni) döner.
+# İzinler her gönderimde yeniden denetlenir, çünkü kanal ayarı sonradan değişmiş olabilir.
+# Çağıran: cogs.admin.Admin.logs, cogs.automod.ensure_log, cogs.content_guard.require_log,
+# cogs.context_menus.reportable ve 22 yer daha.
+# Kullandığı: usable.
 def destination(bot, guild, kind):
     """Kayıt türüne göre hedef kanalı seç."""
     value = bot.store.get(guild.id, f"log:{kind}")
@@ -107,6 +122,10 @@ def destination(bot, guild, kind):
     return channel, channel.mention
 
 
+# Kimliği Discord etiketi ve kopyalanabilir numarayla birlikte yazar. Üye ayrılınca etiket
+# çözülmeyebilir, numara bu yüzden de verilir.
+# Çağıran: cogs.events.Events.ticket, cogs.events.Events.end_ticket, cogs.registration.color_log,
+# cogs.safety.Safety.voice_audit ve 6 yer daha.
 def profile(user_id):
     """Kimliği tek satırda göster. Profil, karttaki Profil düğmesinden açılır."""
     if not user_id:
@@ -114,11 +133,18 @@ def profile(user_id):
     return f"<@{user_id}> · `{user_id}`"
 
 
+# Uzunluğa ve satır sayısına bakar. Sonuç, log kartındaki alanın yan yana mı yoksa tam satır mı
+# çizileceğini belirler.
+# Çağıran: audit_event.
 def short(value):
     """Yan yana dizilecek kadar kısa mı: üç sütunlu düzende okunaklı kalsın."""
     return len(value) <= 90 and value.count("\n") <= 2
 
 
+# replace verilmişse eski mesajı düzenler, mesaj silinmişse dosyaları başa sarıp yeni kart
+# gönderir. Art arda gelen silmeler böylece tek kartta toplanır. Etiketler kapalıdır, log kimseye
+# bildirim göndermez.
+# Çağıran: audit_event.
 async def deliver(channel, replace, embed, options):
     """Kartı güncelle. Kart silinmişse veya hedef kanal değişmişse yenisini gönder."""
     quiet = discord.AllowedMentions.none()
@@ -135,6 +161,14 @@ async def deliver(channel, replace, embed, options):
     return await channel.send(embed=embed, allowed_mentions=quiet, **options)
 
 
+# Bütün log kartlarının tek çıkış noktasıdır. Susturma filtresine ve hedef kanala bakar, gizli
+# bilgileri maskeler, Discord sınırlarına göre alanları kısaltır, gönderir ve audit_index ile
+# log_detail tablolarına yazar. Tek yerde toplandığı için her modül aynı güvenlik ve düzen
+# kurallarına uyar.
+# Çağıran: cogs.admin.Admin.logs, cogs.admin.Admin.settings, cogs.admin.Admin.lock,
+# cogs.admin.Admin.unlock ve 71 yer daha.
+# Kullandığı: core.log_filters.muted, core.log_filters.MuteButton, destination,
+# core.log_cache.history, core.log_buttons.add_actions ve 9 yer daha.
 async def audit_event(
     bot,
     guild,
@@ -417,6 +451,12 @@ async def audit_event(
     return sent
 
 
+# Her log türünün hedefini destination ile sınar ve bağlı, kapalı veya sorunlu olarak işaretler.
+# kind verilirse o türün ayrıntısını, verilmezse bütün log merkezini gösterir.
+# Çağıran: cogs.admin.Admin.logs, cogs.admin.Admin.settings, cogs.hub.Panel.logs,
+# SettingsView.toggle_preview ve 1 yer daha.
+# Kullandığı: destination, core.presentation.heading, core.log_filters.rules,
+# database.logbook.day_start, core.presentation.progress.
 def dashboard(bot, guild, kind=None):
     """Log ayarlarını özetleyen kartı hazırla."""
     store = bot.store
@@ -509,7 +549,16 @@ def dashboard(bot, guild, kind=None):
     return panel
 
 
+# /ayarlar komutunun düğme ve menülerini taşır. Kurucu log kanallarını buradan seçer, sınar ve
+# kapatır.
+# Kullanan: cogs.admin.Admin.logs, cogs.admin.Admin.settings, cogs.hub.Panel.logs,
+# SettingsView.toggle_preview ve 1 yer daha.
+# Temel sınıf: discord.ui.View.
 class SettingsView(discord.ui.View):
+    # Seçili türe göre yalnızca işe yarayan düğmeleri ekler. Örneğin mesaj metni düğmesi sadece
+    # "message" türünde görünür, ilk ve son türde ileri veya geri düğmesi kapanır.
+    # Kullandığı: cogs.integrations.display, SettingsView.toggle_preview, SettingsView.toggle_nsfw,
+    # SettingsView.create_color_log, SettingsView.previous ve 4 yer daha.
     def __init__(self, kind=None):
         """Seçili log türüyle ayar panelini aç."""
         super().__init__(timeout=300)
@@ -525,6 +574,10 @@ class SettingsView(discord.ui.View):
             ],
         )
 
+        # Menüde seçilen değeri redraw işlevine verir. __init__ içinde tanımlıdır, çünkü menü
+        # nesnesine buradan erişir.
+        # Çağıran: SettingsView.
+        # Kullandığı: SettingsView.redraw.
         async def select(interaction):
             """Seçilen kayıt türüne geç."""
             await self.redraw(interaction, menu.values[0])
@@ -538,6 +591,10 @@ class SettingsView(discord.ui.View):
                 channel_types=[discord.ChannelType.text],
             )
 
+            # Seçilen kanalı kaydetmeden önce usable ile denetler. Güvenli olmayan kanal baştan
+            # reddedilir ki loglar açık bir kanala bağlanmasın.
+            # Çağıran: SettingsView.
+            # Kullandığı: usable, core.screens.personal, SettingsView.save.
             async def assign(interaction):
                 """Seçilen kanalı log hedefine ata."""
                 channel = interaction.guild.get_channel(picker.values[0].id)
@@ -577,6 +634,10 @@ class SettingsView(discord.ui.View):
         self.disable_route.disabled = not kind
         self.test_route.disabled = not kind
 
+    # Kullanıcı kurucu değilse False döner ve hiçbir düğme çalışmaz. Panel açıldıktan sonra
+    # sahiplik değişmiş olabileceği için her tıklamada yinelenir.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: core.screens.personal.
     async def interaction_check(self, interaction):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         if (
@@ -587,6 +648,9 @@ class SettingsView(discord.ui.View):
             return False
         return True
 
+    # Bugünün başlangıcından itibaren özet kartını digest ile üretip kişisel yanıt olarak gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.personal, core.log_center.digest, database.logbook.day_start.
     @discord.ui.button(label="İstatistikler", emoji="📊", row=4)
     async def stats(self, i, button):
         from core.log_center import digest
@@ -594,6 +658,10 @@ class SettingsView(discord.ui.View):
 
         await personal(i, **await digest(i.client, i.guild, day_start()), seconds=SETTINGS)
 
+    # Susturulmuş kanalların listesini ayrı bir ekranda açar. Filtreler hedef kanal ayarından
+    # bağımsız olduğu için ayrı tutulur.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.log_filters.Filters, core.screens.personal.
     @discord.ui.button(label="Log filtreleri", emoji="🔎", row=3)
     async def filters(self, i, button):
         from core.log_filters import Filters
@@ -601,10 +669,17 @@ class SettingsView(discord.ui.View):
         view = Filters(i)
         await personal(i, embed=view.card, view=view, seconds=SETTINGS)
 
+    # Rol logunun izinlerini ve kategorisini kopyalayarak #renk-log açar. Onay beklenirken ayarlar
+    # değişmiş olabileceğinden koşullar onaydan sonra yeniden denetlenir.
+    # Çağıran: SettingsView.
+    # Kullandığı: core.screens.personal, destination, core.ui.confirm, usable, audit_event.
     async def create_color_log(self, i):
         bot, g = i.client, i.guild
         name = LOG_NAMES["color"]
 
+        # Aynı adda kanal olup olmadığını söyler. Onaydan önce ve sonra iki kez çağrılır, böylece
+        # ikinci bir kanal açılmaz.
+        # Çağıran: SettingsView.create_color_log.
         def exists():
             return any(ch.name == name for ch in g.text_channels)
 
@@ -661,9 +736,17 @@ class SettingsView(discord.ui.View):
         )
         await audit_event(bot, g, "Renk kayıtları etkinleştirildi.", "color", actor_id=i.user.id)
 
+    # toggle_preview işlevini nsfw=True ile çağırır. İki düğme aynı denetim ve onay akışını
+    # paylaşır.
+    # Çağıran: SettingsView.
+    # Kullandığı: SettingsView.toggle_preview.
     async def toggle_nsfw(self, i):
         await self.toggle_preview(i, nsfw=True)
 
+    # Silinen mesajların metninin loga yazılmasını açar veya kapatır. Üyelerin yazdıkları
+    # saklanacağı için önce koşullara bakar, sonra kurucudan açık onay alır.
+    # Çağıran: SettingsView, SettingsView.toggle_nsfw.
+    # Kullandığı: core.screens.personal, destination, core.ui.confirm, dashboard, audit_event.
     async def toggle_preview(self, i, *, nsfw=False):
         bot, g = i.client, i.guild
         key = "log_preview_nsfw" if nsfw else "log_preview"
@@ -703,20 +786,35 @@ class SettingsView(discord.ui.View):
             actor_id=i.user.id,
         )
 
+    # ROUTES sırasında bir önceki türe geçer. max(0, ...) listenin başından taşmayı önler.
+    # Çağıran: düğmeye basılması, SettingsView.
+    # Kullandığı: SettingsView.redraw.
     @discord.ui.button(label="Önceki", emoji="◀️", row=4)
     async def previous(self, i, button):
         keys = list(ROUTES)
         await self.redraw(i, keys[max(0, keys.index(self.kind) - 1)] if self.kind else None)
 
+    # Tür seçimini kaldırıp bütün logların göründüğü ana ekrana döner.
+    # Çağıran: düğmeye basılması, SettingsView.
+    # Kullandığı: SettingsView.redraw.
     @discord.ui.button(label="Tüm loglar", emoji="📋", row=4)
     async def overview(self, i, button):
         await self.redraw(i, None)
 
+    # Sonraki türe geçer. Listenin başındaki None ana ekranı temsil eder, bu yüzden ana ekrandan
+    # ilk türe de geçilebilir.
+    # Çağıran: düğmeye basılması, SettingsView.
+    # Kullandığı: SettingsView.redraw.
     @discord.ui.button(label="Sonraki", emoji="▶️", row=4)
     async def forward(self, i, button):
         keys = [None, *ROUTES]
         await self.redraw(i, keys[min(len(keys) - 1, keys.index(self.kind) + 1)])
 
+    # Kartı ve görünümü yeniden kurup mesajı düzenler, eski görünümü durdurur. Yeni görünüm
+    # kurulur, çünkü hangi düğmelerin görüneceği seçilen türe bağlıdır.
+    # Çağıran: SettingsView.select, SettingsView.previous, SettingsView.overview,
+    # SettingsView.forward ve 2 yer daha.
+    # Kullandığı: core.screens.personal, dashboard.
     async def redraw(self, interaction, kind):
         """Güncel yönlendirmeleri panelde göster."""
         await personal(
@@ -728,6 +826,10 @@ class SettingsView(discord.ui.View):
         )
         self.stop()
 
+    # Seçilen türün hedefini yazar, ekranı yeniler ve değişikliği bot loguna bildirir. Sıfır değeri
+    # türün bilerek kapatıldığını anlatır.
+    # Çağıran: SettingsView.assign, SettingsView.disable_route.
+    # Kullandığı: SettingsView.redraw, audit_event.
     async def save(self, interaction, value):
         """Log hedefini sunucu ayarlarına yaz."""
         interaction.client.store.put(interaction.guild_id, f"log:{self.kind}", value)
@@ -740,6 +842,10 @@ class SettingsView(discord.ui.View):
             actor_id=interaction.user.id,
         )
 
+    # save işlevine 0 verir. Ayarı silmek yerine 0 yazılır, çünkü silinirse ortak "log" kanalı
+    # yeniden devreye girer.
+    # Çağıran: düğmeye basılması, SettingsView.
+    # Kullandığı: SettingsView.save.
     @discord.ui.button(
         label="Bu kaydı kapat", emoji="⏸️", row=2, style=discord.ButtonStyle.secondary
     )
@@ -748,6 +854,10 @@ class SettingsView(discord.ui.View):
         if self.kind:
             await self.save(interaction, 0)
 
+    # Gerçek audit_event akışından bir deneme kartı yollar. Böylece yalnızca ayar değil izinler ve
+    # gönderim de sınanmış olur.
+    # Çağıran: düğmeye basılması, SettingsView.
+    # Kullandığı: destination, core.screens.personal, audit_event.
     @discord.ui.button(label="Test gönder", emoji="📨", row=2, style=discord.ButtonStyle.success)
     async def test_route(self, interaction, button):
         """Hedef kanala test kaydı gönder."""
@@ -773,6 +883,10 @@ class SettingsView(discord.ui.View):
             seconds=SUCCESS if sent else ERROR,
         )
 
+    # missing_routes önerilerini gösterir, onay alır ve hepsini tek veritabanı işlemiyle yazar.
+    # Onaydan sonra öneri değişmişse durur, kurucu görmediği bir kanalı bağlamış olmaz.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: missing_routes, core.screens.personal, core.ui.confirm, audit_event.
     @discord.ui.button(label="Eksik logları bağla", row=2, style=discord.ButtonStyle.secondary)
     async def connect_logs(self, interaction, button):
         """Log kanallarını yönlendirmelere bağla."""
@@ -821,6 +935,10 @@ class SettingsView(discord.ui.View):
             actor_id=interaction.user.id,
         )
 
+    # Botun sunucu genelindeki izinlerini permissions_card ile listeler. Log veya ceza
+    # çalışmadığında eksik izni bulmak için vardır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.personal, core.security.permissions_card.
     @discord.ui.button(
         label="Yetki denetimi", emoji="🛡️", row=2, style=discord.ButtonStyle.secondary
     )
@@ -834,6 +952,10 @@ class SettingsView(discord.ui.View):
             seconds=SETTINGS,
         )
 
+    # Ana ekranı güncel ayarlarla yeniden çizer. Kanal izinleri Discord tarafında değiştiyse durum
+    # işaretleri de güncellenir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: SettingsView.redraw.
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):
         """Log panelinin ana görünümünü yenile."""

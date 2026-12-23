@@ -32,6 +32,9 @@ EXTENSIONS = {
 }
 
 
+# Hazırlık paketinin beklenen dosyalardan oluştuğunu ve sahibini doğrular, özetini çıkarır. Şüpheli
+# paketi silinecekler dışında bırakır.
+# Çağıran: plan, execute.
 def inspect_package(folder):
     """Beklenmeyen, gizli, bağlı veya farklı kullanıcıya ait dosya varsa tüm paketi koru."""
     if not HASH.fullmatch(folder.name) or folder.is_symlink() or not folder.is_dir():
@@ -67,6 +70,10 @@ def inspect_package(folder):
     return stamp, folder, size, digest.hexdigest()
 
 
+# Silinebilecek eski paketleri ve boyutlarını hesaplar. En yeni üç paketi, çalışan sürümü ve son
+# bir saati korur.
+# Çağıran: execute.
+# Kullandığı: inspect_package.
 def plan(root, current):
     """En yeni üç paket, çalışan sürüm ve son bir saat kapsam dışıdır."""
     if root.is_symlink() or not HASH.fullmatch(current):
@@ -84,6 +91,10 @@ def plan(root, current):
     }, selected
 
 
+# Önce planı gösterir, onay özeti aynıysa paketleri siler. Önizlemeden sonra değişen dosya varsa
+# durur.
+# Çağıran: main.
+# Kullandığı: plan, inspect_package.
 def execute(root, current, approved=None):
     """Önizlemeden sonra bir dosya değiştiyse yeniden onay iste."""
     result, selected = plan(root, current)
@@ -98,6 +109,10 @@ def execute(root, current, approved=None):
     return result
 
 
+# Komut satırı veya yerel bağlantı isteğini aynı güvenli plana yönlendirir. Root ile çalışmayı ve
+# eşzamanlı temizliği reddeder.
+# Çağıran: modül düzeyi.
+# Kullandığı: execute.
 def main():
     """CLI ve yerel socket aynı planı uygular. İstemciden dosya yolu kabul edilmez."""
     import fcntl

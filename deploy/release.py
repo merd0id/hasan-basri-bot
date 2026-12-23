@@ -15,14 +15,23 @@ READY = Path("/run/hb-ready/invocation")
 SHA = re.compile("[0-9a-f]{40}")
 
 
+# Dış komutu süre sınırıyla çalıştırıp çıktısını verir. Hata kodu yayını durdurur.
+# Çağıran: system, ready, publish.
 def run(*args: str, cwd: Path = BASE, timeout: int = 180) -> str:
     return subprocess.check_output(args, cwd=cwd, timeout=timeout, text=True).strip()
 
 
+# Servis işlemini parola sormadan systemctl ile yürütür.
+# Çağıran: activate.
+# Kullandığı: run.
 def system(action: str, unit: str = BOT) -> None:
     run("systemctl", "--no-ask-password", action, unit, timeout=360)
 
 
+# Yeni bot sürecinin Discord bağlantısını tamamladığını bekler. Eski süreçten kalan hazır dosyasını
+# başarı saymaz.
+# Çağıran: activate.
+# Kullandığı: run.
 def ready() -> bool:
     """Önceki süreçten kalan dosya yeni yayın için başarı sayılmasın."""
     for _ in range(45):
@@ -36,12 +45,17 @@ def ready() -> bool:
     return False
 
 
+# Etkin sürüm bağlantısını tek adımda değiştirir, bağlantının olmadığı bir an bırakmaz.
+# Çağıran: activate.
 def switch(link: Path, destination: Path) -> None:
     temp = link.with_name(f".next-{os.getpid()}")
     temp.symlink_to(destination)
     temp.replace(link)
 
 
+# Yedek alıp yeni sürümü dener ve başlatır. Hazır olmazsa önceki sürüme döner.
+# Çağıran: publish.
+# Kullandığı: system, switch, ready.
 def activate(link: Path, release: Path) -> None:
     """Kopyada şema kontrolü başarısızsa da önceki servisi geri getir."""
     previous = link.readlink()
@@ -61,6 +75,10 @@ def activate(link: Path, release: Path) -> None:
         raise RuntimeError("Yayın reddedildi. Önceki sürüm tekrar hazır.") from None
 
 
+# Onaylı commit'i sabit depodan indirir, kurar ve denetler. main arada değiştiyse yayını durdurur
+# ve eski kopyaları sınırlı tutar.
+# Çağıran: modül düzeyi.
+# Kullandığı: run, activate.
 def publish(sha: str) -> None:
     import fcntl
     import pwd

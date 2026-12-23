@@ -15,6 +15,11 @@ from services.member_colors import palette_png
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Komut tanımlarını okuyup sitedeki rehberi ve belge görsellerini yeniler. Komut değişince rehberin
+# eski kalmaması için kullanılır.
+# Çağıran: modül düzeyi.
+# Kullandığı: database.store.Store, core.bot.create_bot, core.bot.Bot.load_modules,
+# core.help_panel.summary, core.help_panel.option_lines ve 3 yer daha.
 async def main():
     store = Store(":memory:")
     bot = create_bot(store, {1})

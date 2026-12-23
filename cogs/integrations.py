@@ -18,6 +18,9 @@ LABEL = {"cpu": "CPU", "ram": "RAM", "disk": "Disk"}
 STATUS = {"on": "🟢 Açık", "off": "⚪ Kapalı", "blocked": "🔴 Hedef reddetti"}
 
 
+# Makine izleme ekranını yalnızca VPS yöneticisine açar. Çok sunuculu kurulumda yönetici kimliği
+# açıkça ayarlanmış olmalıdır.
+# Çağıran: Controls.interaction_check, display.
 def allowed(i: discord.Interaction) -> bool:
     admin = os.getenv("HOST_ADMIN_ID", "").strip()
     return bool(
@@ -28,6 +31,9 @@ def allowed(i: discord.Interaction) -> bool:
     )
 
 
+# Sunucudaki izleyici servise yerel soket üzerinden tek istek gönderir. Bot, yönetici yetkisi
+# olmadan izin verilen işlemleri yaptırır.
+# Çağıran: cogs.dashboard.Dashboard.perform, display.
 async def control(**request) -> dict:
     async with asyncio.timeout(70):
         if not Path("/run/hb-monitor/control.sock").is_socket():
@@ -45,16 +51,23 @@ async def control(**request) -> dict:
             await writer.wait_closed()
 
 
+# İşlemci, bellek veya disk uyarı yüzdelerini değiştiren formdur.
+# Kullanan: Controls.edit.
+# Temel sınıf: discord.ui.Modal.
 class Threshold(discord.ui.Modal, title="Bildirim eşikleri"):
     warning = discord.ui.TextInput(label="Uyarı yüzdesi", max_length=2)
     critical = discord.ui.TextInput(label="Kritik yüzde", max_length=3)
 
+    # Seçilen ölçümü saklar ve alanları güncel eşiklerle doldurur.
     def __init__(self, key: str, values: list[int]):
         super().__init__(timeout=180)
         self.key = key
         self.warning.default = str(values[0])
         self.critical.default = str(values[1])
 
+    # Uyarı eşiğinin kritik eşikten küçük olduğunu doğrulayıp izleyiciye gönderir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.screens.personal, display.
     async def on_submit(self, i: discord.Interaction) -> None:
         low, high = self.warning.value, self.critical.value
         if not low.isdecimal() or not high.isdecimal() or not 0 < int(low) < int(high) <= 100:
@@ -64,12 +77,20 @@ class Threshold(discord.ui.Modal, title="Bildirim eşikleri"):
         await display(i, "threshold", key=self.key, warn=int(low), critical=int(high))
 
 
+# Eşik, bildirim hedefi ve test düğmelerini taşıyan ekrandır.
+# Kullanan: display.
+# Temel sınıf: discord.ui.View.
 class Controls(discord.ui.View):
+    # İzleyicinin bildirdiği ölçüm ve hedeflere göre düğmeleri kurar. Kapalı hedefin test düğmesini
+    # kapatır.
     def __init__(self, data: dict):
         super().__init__(timeout=180)
         for key, label in LABEL.items():
             button = discord.ui.Button(label=label + " eşikleri", row=0)
 
+            # Seçilen ölçümün eşik formunu açar. Döngüdeki anahtarı kendi parametresinde tutar.
+            # Çağıran: Controls.
+            # Kullandığı: core.screens.screen_modal, Threshold.
             async def edit(i, k=key):
                 await i.response.send_modal(screen_modal(self, Threshold(k, data["limits"][k])))
 
@@ -91,6 +112,9 @@ class Controls(discord.ui.View):
                     else discord.ButtonStyle.secondary,
                 )
 
+                # Seçilen bildirim hedefini açar, kapatır veya test eder.
+                # Çağıran: Controls.
+                # Kullandığı: display.
                 async def send(i, k=key, a=action, enabled=value != "on"):
                     await display(i, a, key=k, enabled=enabled)
 
@@ -106,10 +130,15 @@ class Controls(discord.ui.View):
                     discord.ui.Button(label=title, url=f"https://github.com/{repo}/{url}", row=4)
                 )
 
+    # Her etkileşimde allowed denetimini yineler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: allowed.
     async def interaction_check(self, i: discord.Interaction) -> bool:
         return allowed(i)
 
 
+# Ağ denetimlerinin süresini, hatasını ve sertifika ömrünü satırlara çevirir.
+# Çağıran: display.
 def network_lines(net: dict) -> str:
     rows = [
         ("⚪ " if ok is None else "🟢 " if ok else "🔴 ")
@@ -124,6 +153,11 @@ def network_lines(net: dict) -> str:
     return "\n".join(rows)[:1024]
 
 
+# İzleyiciden durum alır veya istenen değişikliği yaptırır, sonucu sağlık kartında gösterir.
+# Değişiklikleri log kanalına da yazar.
+# Çağıran: Threshold.on_submit, Controls.send, core.audit.SettingsView.
+# Kullandığı: allowed, core.screens.personal, control, core.audit.audit_event,
+# services.health_history.status ve 3 yer daha.
 async def display(i: discord.Interaction, action: str = "status", **kwargs) -> None:
     if not allowed(i):
         return await personal(i, "Bu işlem VPS yöneticisine ayrılmıştır.", seconds=ERROR)

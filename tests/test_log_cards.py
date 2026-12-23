@@ -17,21 +17,30 @@ from services.moderation import LOG_CARDS, log_action
 BASE = discord.utils.time_snowflake(discord.utils.utcnow() - timedelta(minutes=5))
 
 
+# Kanala giden ve sonradan düzenlenebilen log mesajını taklit eder.
+# Kullanan: world.send.
 class Card:
     """Kanala gönderilen ve sonradan düzenlenen sahte mesaj."""
 
+    # Mesajın kanalını, kimliğini ve ilk içeriğini saklar.
     def __init__(self, room, mid, **sent):
         self.channel, self.id, self.gone = room, mid, False
         self.sent, self.edits = sent, 0
 
+    # Kartın güncel embed içeriğini verir.
+    # Çağıran: Card.embeds.
     @property
     def embed(self):
         return self.sent["embed"]
 
+    # Discord mesajındaki gibi embed listesini verir.
+    # Kullandığı: Card.embed.
     @property
     def embeds(self):
         return [self.embed]
 
+    # Kart içeriğini değiştirir ve düzenleme sayısını artırır. Silinmiş kartta Discord hatası
+    # verir.
     async def edit(self, **changes):
         if self.gone:
             raise discord.NotFound(Obj(status=404, reason="Not Found"), "")
@@ -41,17 +50,25 @@ class Card:
         return self
 
 
+# Log kartı testleri için sunucu, özel kanal ve gönderilen kart listesini kurar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store.
 @pytest.fixture
 def world(monkeypatch):
     store = Store(":memory:")
     cards = []
     room = Obj(id=99, permissions_for=lambda _: discord.Permissions.all())
 
+    # Gönderilen kartı listeye ekler.
+    # Çağıran: world.
+    # Kullandığı: Card.
     async def send(**kwargs):
         await asyncio.sleep(0)
         cards.append(Card(room, 500 + len(cards), **kwargs))
         return cards[-1]
 
+    # Kimliği verilen eski kartı bulur.
+    # Çağıran: world.
     async def fetch(mid):
         return next(c for c in cards if c.id == mid)
 
@@ -83,6 +100,10 @@ def world(monkeypatch):
     store.db.close()
 
 
+# Kaydı tutulmuş bir mesajın silinme olayını üretir.
+# Çağıran: test_consecutive_deletions_share_one_card.run, test_deletion_group_limits.run,
+# test_long_group_moves_to_file.run.
+# Kullandığı: database.logbook.save.
 def removal(world, n, text, author=7, **extra):
     avatar = Obj(url="https://example.org/a.png")
     message = Obj(
@@ -97,7 +118,12 @@ def removal(world, n, text, author=7, **extra):
     return Obj(guild_id=1, channel_id=30, message_id=mid, cached_message=message)
 
 
+# Aynı yazarın yakın silmelerinin tek kartta toplandığını ve aramada kaybolmadığını sınar.
 def test_consecutive_deletions_share_one_card(world):
+    # Aynı ve farklı yazarların mesajlarını kısa arayla siler.
+    # Çağıran: test_consecutive_deletions_share_one_card.
+    # Kullandığı: cogs.guard.Guard, removal, cogs.registration_setup.SetupWizard.cards,
+    # database.logbook.search, database.logbook.day_start ve 1 yer daha.
     async def run():
         guard = Guard(world.bot)
         await guard.on_raw_message_delete(removal(world, 1, "birinci"))
@@ -125,7 +151,12 @@ def test_consecutive_deletions_share_one_card(world):
     asyncio.run(run())
 
 
+# Kart başına on mesaj sınırını ve silinen kartın yeniden kurulduğunu doğrular.
 def test_deletion_group_limits(world):
+    # Sınırı aşan, kartı silinen ve sürümü bulunan mesajları dener.
+    # Çağıran: test_deletion_group_limits.
+    # Kullandığı: cogs.guard.Guard, removal, cogs.registration_setup.SetupWizard.cards,
+    # database.logbook.save, labels.
     async def run():
         guard = Guard(world.bot)
         for n in range(11):
@@ -146,7 +177,11 @@ def test_deletion_group_limits(world):
     asyncio.run(run())
 
 
+# Karta sığmayan silinmiş metinlerin dosyada eksiksiz kaldığını sınar.
 def test_long_group_moves_to_file(world):
+    # Dört uzun mesajı art arda silip eklenen dosyayı okur.
+    # Çağıran: test_long_group_moves_to_file.
+    # Kullandığı: cogs.guard.Guard, removal, cogs.registration_setup.SetupWizard.cards.
     async def run():
         guard = Guard(world.bot)
         for n in range(4):
@@ -159,10 +194,15 @@ def test_long_group_moves_to_file(world):
     asyncio.run(run())
 
 
+# Kartın düğme adlarını sırayla verir.
+# Çağıran: test_deletion_group_limits.run, test_penalty_card_closes_when_lifted.run.
 def labels(card):
     return [getattr(c, "label", None) or c.item.label for c in card.sent["view"].children]
 
 
+# Tamamlanmış ve isteğe bağlı süreli ceza kaydı oluşturur.
+# Çağıran: test_penalty_card_closes_when_lifted.run, test_expired_timeout_is_not_active.
+# Kullandığı: database.store.Store.reserve.
 def penalty(world, action, minutes=None, target=7):
     case = world.store.reserve(1, 42, target, action, "Reklam", True)
     world.store.finish(case, "completed")
@@ -171,7 +211,12 @@ def penalty(world, action, minutes=None, target=7):
     return case
 
 
+# Ceza kaldırılınca log kartının kapandığını ve düğmesinin gittiğini sınar.
 def test_penalty_card_closes_when_lifted(world):
+    # Susturma kartı gönderir ve cezayı iki kez sonuçlandırır.
+    # Çağıran: test_penalty_card_closes_when_lifted.
+    # Kullandığı: penalty, services.moderation.log_action,
+    # cogs.registration_setup.SetupWizard.cards, labels, core.log_cards.active ve 1 yer daha.
     async def run():
         target = Obj(id=7, display_name="Üye", display_avatar=None)
         case = penalty(world, "timeout", 90)
@@ -195,6 +240,8 @@ def test_penalty_card_closes_when_lifted(world):
     asyncio.run(run())
 
 
+# Süresi biten susturmanın hâlâ etkin görünmediğini doğrular.
+# Kullandığı: penalty, core.log_cards.active.
 def test_expired_timeout_is_not_active(world):
     case = penalty(world, "timeout", 10)
     world.db.execute("UPDATE expiry SET until=1 WHERE id=?", (case,))
@@ -202,6 +249,7 @@ def test_expired_timeout_is_not_active(world):
     assert log_cards.active(world.db, 1, 7, "ban") is None
 
 
+# Kart renklerinin cezanın ağırlığıyla uyumlu kaldığını sınar.
 def test_card_colors_follow_severity():
     colors = {action: row[2] for action, row in LOG_CARDS.items()}
     assert colors["ban"] == colors["kick"] == RED
@@ -209,7 +257,11 @@ def test_card_colors_follow_severity():
     assert colors["unban"] == colors["untimeout"] == colors["approve"] == GREEN
 
 
+# Eski düz log metninin başlık ve açıklamaya ayrıldığını doğrular.
 def test_plain_text_becomes_title(world):
+    # Başlıklı ve kanal etiketiyle başlayan iki metni gönderir.
+    # Çağıran: test_plain_text_becomes_title.
+    # Kullandığı: core.audit.audit_event, cogs.registration_setup.SetupWizard.cards.
     async def run():
         await audit_event(world.bot, world.guild, "Yayın takibi • twitch • ad", "server")
         await audit_event(world.bot, world.guild, "<#30> • Kapalı", "server")
@@ -220,6 +272,8 @@ def test_plain_text_becomes_title(world):
     asyncio.run(run())
 
 
+# Günlük log özetinin saatleri, önceki günü ve grafiği doğru kullandığını sınar.
+# Kullandığı: database.logbook.day_start, core.log_center.hourly.
 def test_digest_compares_and_draws(world):
     start = logbook.day_start(datetime(2026, 12, 20, 12, tzinfo=logbook.TR))
     stamp = int(start.timestamp())
@@ -231,6 +285,9 @@ def test_digest_compares_and_draws(world):
     values = log_center.hourly(world.db, 1, start)
     assert values[1] == 2 and values[23] == 1 and sum(values) == 3
 
+    # Kaydı bulunan ve boş iki gün için özet üretir.
+    # Çağıran: test_digest_compares_and_draws.
+    # Kullandığı: core.log_center.digest.
     async def run():
         sent = await log_center.digest(world.bot, world.guild, start)
         assert "**3** ▲2" in sent["embed"].description

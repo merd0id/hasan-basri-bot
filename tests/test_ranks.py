@@ -13,6 +13,9 @@ from services.cards import render
 from services.ranking import LOCAL, Ranking, Score, bounds, level, placement, streak
 
 
+# Boş veritabanında puan sistemini hazırlar ve test sonunda kapatır.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, services.ranking.Ranking.
 @pytest.fixture
 def data():
     store = Store(":memory:")
@@ -20,6 +23,9 @@ def data():
     store.db.close()
 
 
+# Ses süresinin gece yarısında güne bölündüğünü, kesintideki sürenin sayılmadığını sınar.
+# Kullandığı: services.ranking.Ranking.update_voice, services.ranking.Ranking.scores,
+# services.ranking.Score.xp.
 def test_midnight_and_outage(data):
     now = int(datetime(2026, 12, 31, 23, 59, 30, tzinfo=LOCAL).timestamp())
     data.update_voice(1, {1, 2}, now)
@@ -31,12 +37,16 @@ def test_midnight_and_outage(data):
     assert data.scores(1)[0].seconds == 60
 
 
+# Hafta ve ay sınırlarını, artık yılı ve en uzun günlük seriyi doğrular.
+# Kullandığı: services.ranking.bounds, services.ranking.streak.
 def test_calendar():
     assert bounds("week", date(2027, 1, 1)) == (date(2026, 12, 28), date(2027, 1, 4))
     assert bounds("month", date(2024, 2, 29)) == (date(2024, 2, 1), date(2024, 3, 1))
     assert streak([date(2024, 2, 28), date(2024, 2, 29), date(2024, 3, 1), date(2024, 3, 5)]) == 3
 
 
+# Mesaj puanı beklemesinin yeniden başlatmada sıfırlanmadığını sınar.
+# Kullandığı: services.ranking.Ranking, services.ranking.Score.xp, services.ranking.Ranking.scores.
 def test_restart_and_message_limit(data):
     assert data.message(1, 5, 10, 100)
     other = Ranking(data.store)
@@ -47,6 +57,9 @@ def test_restart_and_message_limit(data):
     assert not other.scores(2)
 
 
+# Eşit puanların aynı sırayı paylaştığını ve seviye sınırlarını doğrular.
+# Kullandığı: services.ranking.Score, services.ranking.placement, services.ranking.level,
+# cogs.ranks.board.
 def test_ties_and_level():
     scores = [Score(1, 10), Score(2, 10), Score(3, 5)]
     assert [placement(scores, s) for s in scores] == ["#1", "#1", "#3"]
@@ -54,7 +67,11 @@ def test_ties_and_level():
     assert board(scores, "xp").count("#1") == 2
 
 
+# Ses puanı için odada en az iki uygun insan gerektiğini sınar.
+# Kullandığı: cogs.ranks.eligible.
 def test_eligible():
+    # Sesi açık ve AFK olmayan sahte üye üretir.
+    # Çağıran: test_eligible.
     def human(uid):
         return Obj(
             id=uid, bot=False, voice=Obj(afk=False, suppress=False, deaf=False, self_deaf=False)
@@ -67,6 +84,9 @@ def test_eligible():
     assert not eligible(room)
 
 
+# Tekrarlanan metin, yalın bağlantı ve kapalı kanalın puan kazandırmadığını sınar.
+# Kullandığı: cogs.ranks.Ranks, cogs.ranks.Ranks.credit_message, services.ranking.Score.xp,
+# services.ranking.Ranking.scores.
 def test_repeated_text_and_channel(data):
     ranks = Ranks(Obj(store=data.store))
     message = Obj(
@@ -93,6 +113,8 @@ def test_repeated_text_and_channel(data):
     assert data.scores(1)[0].xp == 10
 
 
+# Yıllık özet sayfalarının ve görselinin doğru üretildiğini doğrular.
+# Kullandığı: services.ranking.Score, cogs.ranks.summary_pages, services.cards.render.
 def test_summary():
     days = {date(2026, 12, 18): Score(123, 10, 90, 1)}
     score = next(iter(days.values()))
@@ -101,6 +123,9 @@ def test_summary():
     assert Image.open(render("Gökçe", score, "#1", 2026, days)).size == (960, 1280)
 
 
+# Yalnızca denetim kaydı okuyabilen rolün moderatör olabildiğini, atma izninin reddedildiğini
+# sınar.
+# Kullandığı: core.permissions.safe_role, database.store.Denied.
 def test_audit_read_only_moderator():
     role = Obj(
         is_default=lambda: False,
@@ -116,6 +141,8 @@ def test_audit_read_only_moderator():
         safe_role(guild, role, moderator=True)
 
 
+# Etkinlik grafiğinin yedi ve otuz günde aynı boyutta çizildiğini doğrular.
+# Kullandığı: services.cards.activity_chart.
 def test_palette_and_activity_graph():
     from datetime import timedelta
 

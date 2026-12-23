@@ -31,12 +31,19 @@ SCALE = 2
 FONTS = Path(__file__).parent / "assets/fonts"
 
 
+# Depodaki Inter dosyasını istenen boyutta açar. Aynı boyut tekrar istenince dosya okunmasın diye
+# sonuç önbellekte kalır.
+# Çağıran: symbols, has_glyph, Canvas.width, Canvas.text ve 4 yer daha.
 @lru_cache(maxsize=80)
 def font(size, bold=True):
     """Her platformda aynı görünen, depoyla gelen Inter yazı tipini yükle."""
     return ImageFont.truetype(str(FONTS / f"Inter-{'Bold' if bold else 'Medium'}.otf"), size)
 
 
+# Kart işaretleri gibi simgeler için Linux, Windows ve macOS yazı tiplerini sırayla arar. Hiçbiri
+# yoksa çizim durmaz, Inter ile sürer.
+# Çağıran: has_glyph, Canvas.width, Canvas.text, services.casino_art.cards ve 1 yer daha.
+# Kullandığı: font.
 @lru_cache(maxsize=80)
 def symbols(size, bold=True):
     """Inter'de bulunmayan simgeler için sistem yazı tipini, yoksa Inter'i döndür."""
@@ -48,6 +55,10 @@ def symbols(size, bold=True):
     return ImageFont.truetype(str(mac), size) if mac.exists() else font(size, bold)
 
 
+# Karakterin çizimini, kesin olarak bulunmayan bir karakterin çizimiyle karşılaştırır. Aynıysa yazı
+# tipinde karşılığı yoktur.
+# Çağıran: runs, Canvas.name.
+# Kullandığı: symbols, font.
 @lru_cache(maxsize=4096)
 def has_glyph(char, fallback=False):
     """Yazı tipinin simgeyi boş kutu yerine gerçekten çizebildiğini doğrula."""
@@ -55,6 +66,10 @@ def has_glyph(char, fallback=False):
     return char == " " or bytes(face.getmask(char)) != bytes(face.getmask(chr(0x10FFFF)))
 
 
+# Ardışık karakterleri aynı yazı tipini kullanan gruplara böler. text ve width bu grupları sırayla
+# işleyerek karışık metni doğru ölçer.
+# Çağıran: Canvas.width, Canvas.text.
+# Kullandığı: has_glyph.
 def runs(text):
     """Metni Inter ve yedek yazı tipiyle çizilecek parçalara ayır."""
     parts = []
@@ -67,11 +82,18 @@ def runs(text):
     return parts
 
 
+# Sayıya Türkçe binlik noktası koyar. Kesin değer gereken bakiye ve toplamlarda kullanılır.
+# Çağıran: cogs.ranks.Ranks.graph, number, services.cards.render, services.cards.wallet_card ve 5
+# yer daha.
 def grouped(value):
     """Sayıyı kısaltmadan, binlik ayırıcıyla yaz."""
     return f"{value:,}".replace(",", ".")
 
 
+# Bin ve milyonları B ve M ile kısaltır. Dar çubuk ve grafik etiketlerinde sayı taşmasını önler.
+# Çağıran: services.cards.render, services.cards.profile_card, services.social_cards.rank_card,
+# services.social_cards.promotion_card.
+# Kullandığı: grouped.
 def number(value):
     """Büyük sayıları karta sığacak biçimde kısalt."""
     for limit, suffix in ((1_000_000, "M"), (10_000, "B")):
@@ -82,25 +104,43 @@ def number(value):
     return grouped(value)
 
 
+# İki HEX rengin ara tonunu üretir. Kartlardaki soluk sütun ve desenler saydamlık kullanmadan bu
+# renkle çizilir.
+# Çağıran: services.cards.render, services.cards.birthday_card, services.cards.activity_chart,
+# services.cards.hourly_chart ve 1 yer daha.
 def mix(color, base, amount):
     """color rengini base üzerine amount oranında karıştır."""
     pairs = zip(bytes.fromhex(color[1:]), bytes.fromhex(base[1:]), strict=True)
     return "#" + "".join(f"{round(b + (a - b) * amount):02X}" for a, b in pairs)
 
 
+# Tüm kartların çizim yüzeyidir; ölçüler gerçek piksel olarak verilir. Büyütme ve küçültmeyi
+# içeride yaptığı için çağıran kod ölçekle uğraşmaz.
+# Kullanan: services.bracket_card.bracket_card, services.cards.render,
+# services.cards.birthday_card, services.cards.wallet_card ve 11 yer daha.
 class Canvas:
     """Şekilleri iki kat büyük çizip küçülterek kenarları yumuşat."""
 
+    # Verilen boyutun iki katı büyüklükte boş görüntü açar. Pillow çizim nesnesini de aynı yerde
+    # hazırlar.
     def __init__(self, width, height, background=OUTER):
         self.size = width, height
         self.image = Image.new("RGB", (width * SCALE, height * SCALE), background)
         self.draw = ImageDraw.Draw(self.image)
 
+    # Kenardan pay bırakarak yuvarlak köşeli koyu alanı çizer. Bütün kartların aynı çerçeveye sahip
+    # olmasını sağlar.
+    # Kullandığı: Canvas.box.
     def panel(self, margin=20, radius=16):
         """Kartın içeriğini taşıyan koyu paneli çiz."""
         width, height = self.size
         self.box(margin, margin, width - 2 * margin, height - 2 * margin, radius, PANEL)
 
+    # Ölçeği uygulayıp yuvarlak köşeli dikdörtgen çizer. Panel, kutu, çubuk ve sütunların temel
+    # aracıdır.
+    # Çağıran: services.bracket_card.bracket_card.match, Canvas.panel, Canvas.tile, Canvas.avatar
+    # ve 7 yer daha.
+    # Kullandığı: cogs.bot_profile.Editor.draw.
     def box(self, x, y, width, height, radius, fill, outline=None, line=0):
         self.draw.rounded_rectangle(
             (x * SCALE, y * SCALE, (x + width) * SCALE - 1, (y + height) * SCALE - 1),
@@ -110,6 +150,9 @@ class Canvas:
             width=line * SCALE,
         )
 
+    # Merkez ve yarıçapı Pillow'un istediği köşe koordinatlarına çevirir. Coin ve profil desenleri
+    # bunu kullanır.
+    # Kullandığı: cogs.bot_profile.Editor.draw.
     def circle(self, x, y, radius, fill=None, outline=None, line=0):
         """Merkezi verilen daireyi çiz."""
         self.draw.ellipse(
@@ -119,9 +162,16 @@ class Canvas:
             width=line * SCALE,
         )
 
+    # Noktaları ölçekleyip çizgiyle birleştirir. Grafik eksenleri ve desenler aynı ölçek kuralına
+    # uyar.
+    # Kullandığı: cogs.bot_profile.Editor.draw.
     def line(self, points, fill, width=1):
         self.draw.line([(x * SCALE, y * SCALE) for x, y in points], fill=fill, width=width * SCALE)
 
+    # Metnin gerçek piksel genişliğini yedek yazı tiplerini de hesaba katarak ölçer. Hizalama ve
+    # kısaltma bu ölçüye dayanır.
+    # Çağıran: Canvas.text, Canvas.fit.
+    # Kullandığı: cogs.bot_profile.Editor.draw, symbols, font, runs.
     def width(self, text, size, bold=True):
         return (
             sum(
@@ -131,6 +181,10 @@ class Canvas:
             / SCALE
         )
 
+    # Metni istenen hizada, parça parça doğru yazı tipiyle yazar. Döndürdüğü genişlik yanına başka
+    # metin yerleştirmek için kullanılır.
+    # Çağıran: Canvas.fit, Canvas.tile, Canvas.avatar.
+    # Kullandığı: Canvas.width, runs, symbols, font, cogs.bot_profile.Editor.draw.
     def text(self, x, y, text, size, color=WHITE, *, bold=True, anchor="ls", limit=None):
         """Metni yaz ve genişliğini döndür. limit aşılırsa sonunu kısalt."""
         if limit is not None and self.width(text, size, bold) > limit:
@@ -147,12 +201,21 @@ class Canvas:
             left += self.draw.textlength(part, font=face) / SCALE
         return total
 
+    # Yazıyı sığana kadar küçültür, en küçük boyda da sığmazsa kısaltır. Büyük bakiye ve uzun adlar
+    # için kullanılır.
+    # Çağıran: Canvas.tile, Canvas.avatar, services.cards.render, services.cards.birthday_card ve 4
+    # yer daha.
+    # Kullandığı: Canvas.width, Canvas.text.
     def fit(self, x, y, text, size, color=WHITE, *, limit, smallest=16, anchor="ls"):
         """Kesilmemesi gereken değeri alana sığana kadar küçült."""
         while size > smallest and self.width(text, size) > limit:
             size -= 1
         return self.text(x, y, text, size, color, anchor=anchor, limit=limit)
 
+    # İstatistik kutusunu ve içindeki iki satırı çizer. Profil, cüzdan ve özet kartlarında aynı
+    # görünüm sağlanır.
+    # Çağıran: services.cards.render, services.cards.wallet_card, services.cards.profile_card.
+    # Kullandığı: Canvas.box, Canvas.text, Canvas.fit.
     def tile(self, x, y, width, height, label, value, color=WHITE, size=30):
         """Başlığı üstte, değeri altta duran bilgi kutusunu çiz."""
         self.box(x, y, width, height, 12, TILE)
@@ -160,11 +223,17 @@ class Canvas:
         self.text(x + 20, middle - size * 0.32, label, 17, MUTED, limit=width - 40)
         self.fit(x + 20, middle + size * 0.85, str(value), size, color, limit=width - 40)
 
+    # Üye adından çizilemeyecek simgeleri çıkarır ve boşlukları düzeltir. Geriye bir şey kalmazsa
+    # "Üye" yazılır.
+    # Kullandığı: has_glyph.
     def name(self, value):
         """Hiçbir yazı tipinde bulunmayan simgeleri boş kutu olarak çizme."""
         shown = "".join(c for c in value[:64] if has_glyph(c) or has_glyph(c, True))
         return " ".join(shown.split()) or "Üye"
 
+    # Fotoğrafı daire maskesiyle yapıştırır, bozuk veya eksikse adın ilk harfini çizer. Türkçe i
+    # harflerini ayrıca ele alır.
+    # Kullandığı: Canvas.box, Canvas.fit, Canvas.text.
     def avatar(self, x, y, size, photo, name, accent, ring=0):
         """Yuvarlak avatarı, yoksa baş harfi yerleştir."""
         if ring:
@@ -189,6 +258,11 @@ class Canvas:
         initial = {"i": "İ", "ı": "I"}.get(name[0], name[0].upper())[:1]
         self.text(x + size / 2, y + size / 2, initial, max(12, size * 9 // 20), accent, anchor="mm")
 
+    # İlerleme çubuğunu taşmadan çizer. Döndürdüğü maske shine içinde ışığın yalnızca dolu bölümde
+    # görünmesini sağlar.
+    # Çağıran: services.cards.profile_card, services.cards.shine, services.social_cards.rank_card,
+    # services.social_cards.promotion_card.
+    # Kullandığı: Canvas.box.
     def bar(self, x, y, width, height, earned, required, color, rim=None):
         """XP çubuğunu çiz ve dolu alanın maskesini döndür.
 
@@ -216,10 +290,15 @@ class Canvas:
             self.image.paste(color, (0, 0, *self.image.size), clip)
         return clip
 
+    # Büyük çizimi kaliteli yöntemle küçültür. Kenarlar bu adımda pürüzsüz hale gelir.
+    # Çağıran: Canvas.png.
     def finish(self):
         """Kartı gerçek boyutuna indir."""
         return self.image.resize(self.size, Image.Resampling.LANCZOS)
 
+    # Bitmiş kartı bellekte PNG dosyasına çevirir. Diske geçici dosya yazılmadan Discord'a
+    # gönderilebilir.
+    # Kullandığı: Canvas.finish.
     def png(self):
         output = BytesIO()
         self.finish().save(output, "PNG")

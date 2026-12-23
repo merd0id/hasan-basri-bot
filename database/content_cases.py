@@ -3,6 +3,8 @@
 from database.store import Denied
 
 
+# Mesaj, vaka ve itiraz bilgisini bağlayan tabloyu açar. Mesaj metni saklanmaz.
+# Çağıran: database.modules.install.
 def install(db):
     """İnceleme tablosunu oluştur."""
     db.executescript("""
@@ -12,6 +14,8 @@ def install(db):
     """)
 
 
+# cases tablosuna "pending" vaka açar ve mesajla eşler. Mesaj daha önce işlendiyse None döner.
+# Çağıran: cogs.content_guard.ContentGuard.check.
 def flag(db, gid, actor, uid, cid, mid, reason):
     """Aynı mesajın iki kez işlenmesini önleyerek vaka aç."""
     with db:
@@ -27,6 +31,8 @@ def flag(db, gid, actor, uid, cid, mid, reason):
         return number
 
 
+# Yalnızca onaylanmış vakaları sayar. İnceleme bekleyen kayıt üyenin aleyhine kullanılmaz.
+# Çağıran: cogs.content_guard.ContentGuard.check, cogs.moderation.Moderation.timeout, decide.
 def count(db, gid, uid):
     """Üyenin tamamlanmış içerik ihlallerini say."""
     return db.execute(
@@ -35,6 +41,9 @@ def count(db, gid, uid):
     ).fetchone()[0]
 
 
+# Üyenin yanıtladığı özel mesajı vakayla eşleştirir ve itirazı bir kez kabul eder. Sunucu izinli
+# listede değilse işlem yapmaz.
+# Çağıran: cogs.content_guard.Appeal.appeal.
 def appeal(db, dm, uid, allowed):
     """Vakayla bağlantılı itirazı kaydet."""
     with db:
@@ -49,6 +58,10 @@ def appeal(db, dm, uid, allowed):
         return row
 
 
+# İptal, doğrulama ve itiraz reddi kararlarını vakanın durumuna göre uygular. Uygunsuz geçişler
+# reddedilir, kişi kendi kaydını inceleyemez. Üyenin güncel ihlal sayısını döndürür.
+# Çağıran: cogs.content_guard.review.
+# Kullandığı: database.store.Denied, count.
 def decide(db, gid, uid, number, actor, decision):
     """İnceleme sonucunu kaydet."""
     if uid == actor:

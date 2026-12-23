@@ -12,6 +12,9 @@ from core.theme import GRAY
 log = logging.getLogger(__name__)
 
 
+# Vaka numarasıyla log mesajının yerini eşler. Ceza kaldırıldığında settle bu kaydı kullanarak ilk
+# kartı bulur.
+# Çağıran: core.audit.audit_event.
 def remember(db, guild_id, case, channel_id, message_id):
     """Vakanın kartını sakla. Kart metni değil yalnızca kimlikler tutulur."""
     with db:
@@ -21,6 +24,10 @@ def remember(db, guild_id, case, channel_id, message_id):
         )
 
 
+# Belirtilen türdeki son tamamlanmış vakayı bulur. Ceza Discord üzerinden elle kaldırıldığında
+# hangi kartın kapanacağını bu belirler.
+# Çağıran: cogs.moderation.Moderation.unban, cogs.safety.Safety.on_audit_log_entry_create,
+# services.moderation.perform.
 def active(db, guild_id, target, action):
     """Üyenin yürürlükteki son cezasının numarası. Süresi dolmuş susturma sayılmaz."""
     row = db.execute(
@@ -34,6 +41,11 @@ def active(db, guild_id, target, action):
     return row[0]
 
 
+# Kartı bulup griye çevirir, düğmeleri kaldırma düğmesi olmadan yeniden kurar ve kaydı siler.
+# Geçici ağ hatasında kayıt silinmez.
+# Çağıran: cogs.moderation.Moderation.unban, cogs.moderation.Moderation.revoke,
+# cogs.safety.Safety.on_audit_log_entry_create, services.moderation.perform.
+# Kullandığı: core.log_buttons.add_actions.
 async def settle(bot, guild, case, actor):
     """Kartı griye çevir ve cezayı kaldıranı yaz. Hata asıl işlemi etkilemez."""
     db = bot.store.db

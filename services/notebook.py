@@ -14,6 +14,9 @@ TR = timezone(timedelta(hours=3))
 CYCLES = {"tek": 0, "günlük": 1, "haftalık": 7, "aylık": None}
 
 
+# Şifreli notların ve eski sürümlerinin tablolarını kurar. Notlar isteğe bağlı olduğu için her
+# kullanımda güvenle yeniden çağrılır.
+# Çağıran: cogs.welcome.Welcome, history, notes.
 def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS owner_notes(
       id INTEGER PRIMARY KEY, guild INTEGER, owner INTEGER, body BLOB,
@@ -24,6 +27,10 @@ def install(db):
       PRIMARY KEY(guild,owner,note,revision))""")
 
 
+# Notun son beş sürümünü çözüp döndürür. Yanlış anahtar varsa şifreli veri yerine anlaşılır hata
+# gösterir.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: install, vault, database.store.Denied.
 def history(db, gid, uid, nid):
     install(db)
     cipher = vault(db)
@@ -39,6 +46,10 @@ def history(db, gid, uid, nid):
         raise Denied("Not geçmişinin anahtarını kontrol et.") from exc
 
 
+# Not anahtarını veritabanının yanındaki ayrı dosyadan açar, ilk kullanımda üretir. Not varken
+# anahtar eksikse yenisini üretmez, yoksa notlar okunamaz hale gelirdi.
+# Çağıran: history, notes.
+# Kullandığı: database.store.Denied.
 def vault(db):
     filename = db.execute("PRAGMA database_list").fetchone()[2]
     if not filename:
@@ -55,6 +66,10 @@ def vault(db):
         raise Denied("Not anahtarı açılamadı.") from exc
 
 
+# Not ekleme, düzenleme, tamamlama ve listelemeyi yürütür. Sürüm numarası uyuşmazsa reddeder, iki
+# açık sekme birbirinin yazdığını silmez.
+# Çağıran: cogs.dashboard.Dashboard.perform, Entry.on_submit.
+# Kullandığı: install, vault, database.store.Denied.
 def notes(db, gid, uid, data):
     install(db)
     ids = (gid, uid)
@@ -140,6 +155,9 @@ def notes(db, gid, uid, data):
             raise Denied("Not anahtarı eşleşmiyor.") from exc
 
 
+# Tekrarlayan hatırlatmanın sıradaki zamanını bulur. Bot uzun süre kapalı kalsa da geçmiş tarihleri
+# atlar, kısa aylarda son güne çeker.
+# Çağıran: deliver.
 def next_due(due, cycle):
     if cycle == "tek":
         return None
@@ -154,6 +172,10 @@ def next_due(due, cycle):
     return int(dt.timestamp())
 
 
+# Zamanı gelen hatırlatmaları kurucuya özel mesajla bildirir. Not metnini mesaja yazmaz, gönderim
+# başarısızsa bir saat sonra yeniden dener.
+# Çağıran: cogs.welcome.Welcome.deliver.
+# Kullandığı: next_due.
 async def deliver(bot, db):
     for i, gid, uid, due, cycle, rev in db.execute(
         "SELECT id,guild,owner,due,cycle,revision FROM owner_notes WHERE done=0 AND due<=unixepoch() ORDER BY due LIMIT 10"
@@ -181,6 +203,9 @@ async def deliver(bot, db):
             )
 
 
+# Discord'da yeni not yazma penceresidir. Metin, tarih ve tekrar alanlarını toplar.
+# Kullanan: Panel.add.
+# Temel sınıf: discord.ui.Modal.
 class Entry(discord.ui.Modal, title="Basri Notes"):
     body = discord.ui.TextInput(
         label="Markdown notu", style=discord.TextStyle.paragraph, max_length=1000
@@ -188,6 +213,10 @@ class Entry(discord.ui.Modal, title="Basri Notes"):
     due = discord.ui.TextInput(label="İstanbul saati • YYYY-MM-DD HH:MM", required=False)
     cycle = discord.ui.TextInput(label="tek / günlük / haftalık / aylık", default="tek")
 
+    # Formu notes işlevine kaydetme isteği olarak verir. Yetkiyi yeniden denetler ve sonucu
+    # yalnızca kurucuya gösterir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: permitted, notes, database.store.Denied.
     async def on_submit(self, i):
         if not permitted(i):
             return await i.response.send_message("Yalnızca kurucu.", ephemeral=True)
@@ -209,6 +238,9 @@ class Entry(discord.ui.Modal, title="Basri Notes"):
         await i.response.send_message(message, ephemeral=True)
 
 
+# Kişinin kurucu olduğunu ve not kanalında bulunduğunu doğrular. Not kanalını gören yöneticiler
+# düğmeyi kullanamaz.
+# Çağıran: Entry.on_submit, Panel.add.
 def permitted(i):
     return (
         i.guild
@@ -218,10 +250,18 @@ def permitted(i):
     )
 
 
+# Not kanalındaki kalıcı düğmeyi taşır. Bot açılışında yeniden kaydedildiği için eski mesaj da
+# çalışır.
+# Kullanan: core.bot.Bot.setup_hook, setup.
+# Temel sınıf: discord.ui.View.
 class Panel(discord.ui.View):
+    # Görünümü süresiz açar. Kalıcı düğme için süre sınırı olmaması zorunludur.
     def __init__(self):
         super().__init__(timeout=None)
 
+    # Düğmeye basan kurucuya not formunu açar. Başkasına yalnızca kişisel bir ret mesajı gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: permitted, Entry.
     @discord.ui.button(
         label="Not veya hatırlatma ekle",
         emoji="📝",
@@ -234,6 +274,10 @@ class Panel(discord.ui.View):
         await i.response.send_modal(Entry())
 
 
+# Kurucuya özel not kanalını yoksa oluşturur ve paneli gönderir. Kilit, art arda basışlarda iki
+# kanal açılmasını önler.
+# Çağıran: cogs.welcome.Welcome.remind.
+# Kullandığı: database.store.Denied, Panel.
 async def setup(i):
     g = i.guild
     if not g or g.id not in i.client.allowed or i.user.id != g.owner_id:

@@ -78,10 +78,19 @@ TICKET_OPS = {
 }
 
 
+# Bekleyen başvuru, talep, çekiliş, bildirim ve sesteki üye sayılarını toplar. Panel bu yanıtı sık
+# istediği için ağır listeler yerine yalnızca sayım sorguları çalışır.
+# Çağıran: cogs.dashboard.Dashboard.wait, cogs.dashboard.Dashboard.manage.
+# Kullandığı: database.report_store.pending, services.live_status.tally,
+# services.setup_guide.steps, services.panel_home.attention, services.panel_home.notices ve 1 yer
+# daha.
 def counts(bot, g):
     """Canlı rozetlerin sayıları. Oturum süresini uzatmayan hafif istekte kullanılır."""
     db = bot.store.db
 
+    # Tek sayı döndüren sorguyu bu sunucunun kimliğiyle çalıştırır. Aynı okuma kalıbının her rozet
+    # için tekrar yazılmasını önler.
+    # Çağıran: counts.
     def one(query):
         return db.execute(query, (g.id,)).fetchone()[0]
 
@@ -115,11 +124,19 @@ def counts(bot, g):
     return {**data, "mark": panel_home.mark(data)}
 
 
+# Başvuru satırından kısa bir özet kodu üretir. Panel bu kodu kararla geri yollar; satır arada
+# değiştiyse karar reddedilir.
+# Çağıran: applications, application_act.
 def revision(row):
     """Başvurunun incelenen sürümü. Karar, ekrandaki bilgilerle aynı sürüme verilmeli."""
     return hashlib.sha256(repr(row).encode()).hexdigest()[:24]
 
 
+# Bekleyen başvuruları üye, yaş, not ve inceleme durumu ile birlikte hazırlar. Yanına son
+# sonuçlanan 30 başvuruyu da ekler ki yetkili geçmişi aynı sayfada görsün.
+# Çağıran: modül düzeyi.
+# Kullandığı: database.registration.Applications.archive, revision, services.member_panel.name_of,
+# services.member_panel.avatar, cogs.registration.ColorPicker.favorite ve 2 yer daha.
 def applications(bot, g):
     cog = bot.get_cog("Registration")
     requests = cog.requests
@@ -173,6 +190,10 @@ def applications(bot, g):
     return {"waiting": waiting, "recent": recent}
 
 
+# Süren çekilişleri şartları ve katılımcı sayısıyla, biten son 20 çekilişi kazananlarıyla döndürür.
+# Süresi dolup henüz sonuçlanmayanları ayrıca işaretler.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.member_panel.name_of.
 def draws(bot, g):
     db, now = bot.store.db, time.time()
     active = []
@@ -218,6 +239,11 @@ def draws(bot, g):
     return {"active": active, "past": past}
 
 
+# Açık talepleri öncelik sırasıyla, kapananları puanlarıyla listeler. Devretme menüsü için yetkili
+# rollerindeki üyeleri ve talep konularını da ekler.
+# Çağıran: modül düzeyi, services.staff_panel.home.
+# Kullandığı: services.member_panel.name_of, services.member_panel.avatar,
+# core.permissions.admin_role, cogs.ticket_views.topics.
 def tickets(bot, g):
     from cogs.ticket_views import TOPICS, topics
 
@@ -261,6 +287,10 @@ def tickets(bot, g):
     }
 
 
+# Botun kanal başına neler yapabildiğini izinlerden okur. Panel, yetkisi olmayan kanalda kilitleme
+# veya temizleme düğmesini bu bilgiyle kapatır; sesteki üyeler ve etkinlikler de buradan gelir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.member_panel.avatar.
 def channels(bot, g):
     rows, talking = [], []
     for channel in g.channels:
@@ -294,6 +324,11 @@ def channels(bot, g):
     return {"rows": rows, "talking": talking, "events": events}
 
 
+# Bekleyen mesaj bildirimlerini mesaj kimliğine göre gruplar ve bildirenleri aynı satıra ekler.
+# Sonuçlananları ayrı listede verir, böylece aynı mesaj için iki kez işlem yapılmaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: database.report_store.rows, services.member_panel.name_of,
+# services.member_panel.avatar.
 def report_rows(bot, g):
     """Aynı mesajın bildirimlerini tek satırda topla. Mesaj metni saklanmaz, Discord’da açılır."""
     waiting = {}
@@ -338,6 +373,10 @@ VIEWS = {
 }
 
 
+# Sayfa adını VIEWS tablosunda bulur, verisini üretir ve form tanımlarını ekler. Tanınmayan sayfa
+# adı veri okunmadan reddedilir.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: database.store.Denied, services.panel_fields.lists.
 def desk(bot, g, view):
     """Sayfanın verisini seçim listeleri ve form alanlarıyla birlikte ver."""
     if view not in VIEWS:
@@ -350,6 +389,10 @@ def desk(bot, g, view):
     }
 
 
+# Panelden gelen kanal kimliğini tickets tablosunda ve sunucuda arar. Kaydı kapanmış ya da kanalı
+# silinmiş talepte işlem yapılmasını engeller.
+# Çağıran: conversation, ticket_act, services.staff_panel.ticket_channel.
+# Kullandığı: services.panel_fields.snowflake, database.store.Denied.
 def open_ticket(bot, g, data):
     """Kayıtlı ve hâlâ özel olan talep kanalını bul."""
     cid = snowflake(data.get("channel"))
@@ -364,6 +407,11 @@ def open_ticket(bot, g, data):
     return channel, row[0]
 
 
+# Talep kanalının son mesajlarını ve yetkili notlarını panel için düzenler. Kanal herkese açılmışsa
+# veya mesaj içeriği izni yoksa okumayı reddeder, parola benzeri metinleri de maskeler.
+# Çağıran: cogs.dashboard.Dashboard.manage, services.staff_panel.read.
+# Kullandığı: open_ticket, database.store.Denied, message, services.member_panel.avatar,
+# core.panel_actor.plain ve 2 yer daha.
 async def conversation(bot, g, data):
     """Talebin son 40 mesajını parola ve belirteçleri gizleyerek getir."""
     from core.log_cache import masked
@@ -398,6 +446,11 @@ async def conversation(bot, g, data):
     }
 
 
+# Panelden gelen onay, ret, not, üstlenme ve düzeltme isteğini Registration bileşenine iletir.
+# Kilit altında satırı yeniden okur; iki yetkilinin aynı başvuruya çelişen karar vermesini önler.
+# Çağıran: modül düzeyi.
+# Kullandığı: database.store.Denied, revision, core.panel_actor.PanelInteraction,
+# services.panel_fields.parse, services.panel_fields.Field ve 3 yer daha.
 async def application_act(bot, g, actor, op, data):
     """Başvuru kararını veya inceleme adımını uygula."""
     cog = bot.get_cog("Registration")
@@ -435,6 +488,11 @@ async def application_act(bot, g, actor, op, data):
     }[op]
 
 
+# Panel formunu doğrulayıp Events bileşenindeki çekiliş komutlarını çağırır. Kurallar tek yerde
+# kalsın diye çekiliş mantığı burada yeniden yazılmaz.
+# Çağıran: modül düzeyi.
+# Kullandığı: writable, services.panel_fields.read, core.panel_actor.PanelInteraction,
+# cogs.events.Events.start_draw, core.audit.audit_event ve 2 yer daha.
 async def draw_act(bot, g, actor, op, data):
     """Çekilişi aç, düzenle, sonuçlandır veya yeniden çek."""
     cog = bot.get_cog("Events")
@@ -499,6 +557,11 @@ async def draw_act(bot, g, actor, op, data):
     }[op]
 
 
+# Süren çekilişin en çok 500 katılımcısını ad ve avatarla döndürür. Sonuçlanmış çekilişte boş liste
+# göstermek yerine sayfanın yenilenmesini ister.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: services.panel_fields.snowflake, database.store.Denied,
+# services.member_panel.name_of, services.member_panel.avatar.
 def entrants(bot, g, data):
     mid = snowflake(data.get("id"))
     if not bot.store.db.execute(
@@ -511,6 +574,11 @@ def entrants(bot, g, data):
     return [[str(u), name_of(g, u), avatar(g.get_member(u))] for (u,) in rows]
 
 
+# Paneldeki düğmeyi TICKET_OPS üzerinden komut işlemine çevirir. Gereken üye, konu veya not alanını
+# doğrular ve Events bileşenindeki talep komutunu çalıştırır.
+# Çağıran: modül düzeyi.
+# Kullandığı: open_ticket, core.panel_actor.PanelInteraction, cogs.ticket_views.close_request,
+# services.panel_fields.parse, services.panel_fields.Field ve 2 yer daha.
 async def ticket_act(bot, g, actor, op, data):
     """/talep işlemlerini seçilen talep kanalında uygula."""
     channel, _ = open_ticket(bot, g, data)
@@ -538,6 +606,12 @@ async def ticket_act(bot, g, actor, op, data):
     return "Talep güncellendi."
 
 
+# Uyarı, susturma, mesaj silme veya kapatma isteğini services.reports işlevlerine yollar. Discord
+# kartı ile panel aynı yolu kullandığı için iki taraf farklı sonuç üretmez.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.parse, services.panel_fields.Field,
+# core.panel_actor.PanelInteraction, services.reports.punish, services.reports.remove ve 2 yer
+# daha.
 async def report_act(bot, g, actor, op, data):
     """Bildirimi log kartındaki düğmelerle aynı kurallara göre sonuçlandır."""
     number = parse(g, Field("id", "Bildirim", "int", 1, 2**53, required=True), data.get("id"))
@@ -559,6 +633,9 @@ async def report_act(bot, g, actor, op, data):
     raise Denied("Geçersiz işlem.")
 
 
+# Kart seçilmediyse düz metin, seçildiyse Embed içeren gönderim ayarlarını döndürür. channel_act bu
+# sözlüğü doğrudan kanal gönderimine açar.
+# Çağıran: conversation, channel_act, services.previews.send.
 def message(v):
     """Formdaki mesajı veya kartı gönderilecek hale getir."""
     if not v["card"]:
@@ -570,6 +647,10 @@ def message(v):
     }
 
 
+# Metin kutusundaki satırları seçeneklere ayırır, boş satırları atar. Discord oylamayı reddetmeden
+# önce sayı ve uzunluk sınırını anlaşılır bir hatayla bildirir.
+# Çağıran: channel_act, services.previews.poll.
+# Kullandığı: database.store.Denied.
 def poll_answers(text):
     """Her satırdaki seçeneği ayır ve Discord sınırlarını denetle."""
     answers = [a.strip() for a in text.splitlines() if a.strip()]
@@ -578,11 +659,18 @@ def poll_answers(text):
     return answers
 
 
+# Yanıt metninin başına kurucunun etiketini koyar. Mesaj bot hesabından gittiği için kimin yazdığı
+# ancak bu satırla anlaşılır.
+# Çağıran: cogs.dashboard.Dashboard.perform, services.previews.reply.
 def owner_reply(actor, body):
     """Kurucunun destek talebine panelden yazdığı yanıt."""
     return f"**🛟 Kurucu yanıtı · <@{actor}>**\n{body.strip()}"
 
 
+# Form alanındaki kanalı çözer ve görme, yazma, bağlantı izinlerini sınar. Çekiliş, oylama ve mesaj
+# gönderimi yarıda kalmasın diye işlemden önce çağrılır.
+# Çağıran: services.designer.act, draw_act, channel_act.
+# Kullandığı: services.panel_fields.parse, services.panel_fields.Field, database.store.Denied.
 def writable(g, data):
     """Botun mesaj ve kart gönderebildiği sohbeti doğrula."""
     channel = parse(g, Field("channel", "Kanal", "chat", required=True), data.get("channel"))
@@ -592,6 +680,11 @@ def writable(g, data):
     return channel
 
 
+# Kanal sayfasındaki tüm işlemleri dallandırır; kilit ve yavaş mod Admin, oylama ve etkinlik
+# Community komutlarına gider. Temizlik toplu silme sınırında kalır ve denetim kaydı bırakır.
+# Çağıran: modül düzeyi.
+# Kullandığı: writable, services.panel_fields.read, core.panel_actor.PanelInteraction, message,
+# poll_answers ve 7 yer daha.
 async def channel_act(bot, g, actor, op, data):
     """Kanalı kilitle, yavaşlat, temizle veya kanala içerik gönder."""
     admin, community = bot.get_cog("Admin"), bot.get_cog("Community")
@@ -678,6 +771,10 @@ ACTS = {
 }
 
 
+# İstekteki sayfa adına göre ACTS tablosundan doğru işleyiciyi seçer. Web panelinin yazma işlemleri
+# bu tek kapıdan geçer, bilinmeyen sayfa burada elenir.
+# Çağıran: services.staff_panel.desk_act.
+# Kullandığı: database.store.Denied.
 async def act(bot, g, actor, data):
     """İşlemi ilgili sayfanın kurallarıyla uygula."""
     view, op = data.get("view"), data.get("op")

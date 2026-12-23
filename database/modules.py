@@ -9,6 +9,11 @@ from database.release import migrate, record
 from database.store import Denied
 
 
+# Çekiliş, talep, cüzdan, oyun, davet ve süreli rol tablolarını kurar, sonra diğer modüllerin
+# kurulumlarını sırayla çağırır. Store açılırken tek çağrı ile bütün şema hazır olur.
+# Çağıran: database.store.Store.
+# Kullandığı: database.community.install, database.rewards.install, database.content_cases.install,
+# database.systems.install, database.release.migrate ve 3 yer daha.
 def install(db):
     """Modüllerin kullandığı tabloları hazırla."""
     community.install(db)
@@ -51,6 +56,10 @@ def install(db):
     report_store.install(db)
 
 
+# Çekilişe katılma düğmesinin veritabanı kısmıdır. Kapasite dolduğunda süreyi sıfırlar, böylece
+# zamanlayıcı çekilişi beklemeden sonuçlandırır.
+# Çağıran: cogs.events.Join.join.
+# Kullandığı: database.store.Denied.
 def enter(db, guild, message, user, roles, xp):
     """Süre, kapasite, rol ve XP koşullarını denetleyerek katılımı kaydet."""
     with db:
@@ -74,6 +83,10 @@ def enter(db, guild, message, user, roles, xp):
         return count + 1
 
 
+# Uygun katılımcılardan güvenli rastgele seçimle kazananları belirler. Sonuç zaten yazılmışsa
+# aynısını döndürür; tekrar çağrılsa da kazanan değişmez.
+# Çağıran: cogs.events.Events.finish.
+# Kullandığı: database.store.Denied.
 def draw(db, guild, message, cancel=False, eligible=None):
     """Çekilişi sonuçlandır veya iptal et."""
     with db:
@@ -100,13 +113,21 @@ def draw(db, guild, message, cancel=False, eligible=None):
 DAILY_SECONDS = 24 * 60 * 60
 
 
+# Günlük ödül erken istendiğinde yükselen özel hatadır. Komut, sıradan retten ayırıp kalan süreyi
+# gösterebilsin diye Denied sınıfından türetilir.
+# Kullanan: cogs.arcade.Arcade.daily, balance.
+# Temel sınıf: Denied.
 class DailyCooldown(Denied):
+    # Son alınma anına bir gün ekler ve kullanıcıya gösterilecek kısa mesajı üst sınıfa verir.
     def __init__(self, claimed_at):
         """Bir sonraki günlük ödül zamanını hata üzerinde taşı."""
         self.available_at = claimed_at + DAILY_SECONDS
         super().__init__("Günlük ödülünü zaten aldın.")
 
 
+# Üyenin günlük ödül için bekleyeceği anı okur. Hatırlatma ve cüzdan ekranı ödülü almadan süreyi
+# gösterebilir.
+# Çağıran: cogs.arcade.Arcade.wallet, cogs.arcade.Arcade.daily.
 def daily_deadline(db, guild, user):
     """Ödül hazırsa None döndür. Hak kazanma anını ödeme ile aynı SQLite saatinden al."""
     row = db.execute(
@@ -116,6 +137,11 @@ def daily_deadline(db, guild, user):
     return row[0] + DAILY_SECONDS if row else None
 
 
+# Cüzdanı gerekirse açar ve özetini döndürür. Günlük ödül istenirse ödeme, işlem kaydı ve seri aynı
+# işlemde yazılır; çift tıklama iki ödül vermez.
+# Çağıran: cogs.arcade.Arcade.wallet, cogs.arcade.Arcade.daily, cogs.casino.Table.navigate,
+# cogs.casino.Table.history ve 2 yer daha.
+# Kullandığı: DailyCooldown, database.release.record, database.rewards.advance.
 def balance(db, guild, user, daily=False):
     """Eksik cüzdanı oluşturup bakiyeyi oku.
 
@@ -151,6 +177,10 @@ def balance(db, guild, user, daily=False):
         ).fetchone()
 
 
+# Parayı gönderenden düşüp alıcıya ekler ve iki tarafa da işlem kaydı yazar. Hepsi tek veritabanı
+# işleminde olduğu için coin yarı yolda kaybolmaz.
+# Çağıran: cogs.arcade.Arcade.send.
+# Kullandığı: database.store.Denied, database.release.record.
 def transfer(db, guild, user, target, amount):
     """Gönderenin bakiyesini denetleyip aktarımı uygula."""
     if amount <= 0 or user == target:

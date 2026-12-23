@@ -27,6 +27,10 @@ DICE = Path(__file__).resolve().parents[1] / "services" / "assets"
 CHIPS = (5, 10, 25, 50, 100)
 
 
+# Üyenin kendi bahis, günlük kayıp ve mola sınırlarını girdiği formdur. Sorumlu oyun sınırları masa
+# menüsünden açılır.
+# Kullanan: Table.open_limits.
+# Temel sınıf: discord.ui.Modal.
 class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
     stake = discord.ui.TextInput(label="En yüksek bahis · 1–100.000", max_length=6)
     loss = discord.ui.TextInput(label="Günlük toplam kayıp · 0 oyunu durdurur", max_length=8)
@@ -35,6 +39,10 @@ class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
         label="Mola süresi (saat) · Kısaltılamaz, 1–168", required=False, max_length=3
     )
 
+    # Sınırları doğrulayıp kaydeder. Molayı yalnızca uzatır, üye daha kısa süre girerek mevcut
+    # molayı bitiremez.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: database.store.Denied, cogs.hub.module, core.screens.personal.
     async def on_submit(self, i):
         if self.pause.value and (
             not self.pause.value.isdecimal() or not 1 <= int(self.pause.value) <= 168
@@ -59,32 +67,51 @@ class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
             )
         await personal(i, "Sınırların kaydedildi. Kazançlar kayıp sınırını artırmaz.")
 
+    # Form hatasını ortak kişisel hata yanıtına çevirir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         await error(i, exc)
 
 
+# Rulette tek sayı tahmini alan formdur.
+# Kullanan: Table.add.click.
+# Temel sınıf: discord.ui.Modal.
 class Number(discord.ui.Modal, title="Sayı seç · 36 kat ödeme"):
     number = discord.ui.TextInput(label="Sayı (0–36)", max_length=2)
 
+    # Formu açan masayı saklar, seçim aynı bahis ve kullanım durumuyla sürer.
     def __init__(self, table):
         super().__init__()
         self.table = table
 
+    # Yazılan sayıyı masanın choose işlevine verir. Sayının geçerliliğini oyun servisi denetler.
+    # Çağıran: form gönderilince discord.py.
     async def on_submit(self, i):
         await self.table.choose(i, "rulet", self.number.value.strip())
 
+    # Geçersiz sayı veya bakiye hatasını üyeye gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         await error(i, exc)
 
 
+# Özel bahis tutarı girilen formdur.
+# Kullanan: Table.change_stake.
+# Temel sınıf: discord.ui.Modal.
 class Stake(discord.ui.Modal, title="Bahsi değiştir"):
     amount = discord.ui.TextInput(label="Basri Coin · 1–100.000", max_length=6)
 
+    # Masayı ve oyun türünü saklar, şimdiki bahsi hazır değer yapar.
     def __init__(self, table, kind):
         super().__init__()
         self.table, self.kind = table, kind
         self.amount.default = str(table.stake)
 
+    # Tutarı doğrulayıp masayı yeni bahisle açar. Bu adım coin harcamaz.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: database.store.Denied, Table.navigate.
     async def on_submit(self, i):
         value = self.amount.value.strip()
         if not value.isdecimal() or not 1 <= int(value) <= 100000:
@@ -92,20 +119,36 @@ class Stake(discord.ui.Modal, title="Bahsi değiştir"):
         # Tutarı kaydetmek tek başına para harcamaz.
         await self.table.navigate(i, self.kind, int(value))
 
+    # Bahis formundaki hatayı üyeye iletir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         await error(i, exc)
 
 
+# Casino lobisi, masa seçimleri ve süren elin düğmelerini aynı görünümde kurar. used işareti bir
+# ekrandan iki kez harcama yapılmasını önler.
+# Kullanan: menu, show.
+# Temel sınıf: View.
 class Table(View):
+    # Oyun türüne, süren ele ve bakiyeye göre gereken düğmeleri yerleştirir. Yetersiz bakiyede
+    # oynama düğmesini kapatır.
+    # Kullandığı: Table.history.
     def __init__(self, stake, kind=None, token=None, *, replay=None, funds=None):
         super().__init__(timeout=900)
         self.stake, self.token, self.used = stake, token, False
 
+        # Oyun ve tahmin bilgisini taşıyan düğme oluşturup masaya ekler. Farklı masaların düğmeleri
+        # aynı davranışı paylaşır.
+        # Çağıran: Table.
         def add(label, game, pick="", style=discord.ButtonStyle.secondary, row=0):
             b = discord.ui.Button(label=label, style=style, row=row)
             if kind and game and not token and replay is None and funds is not None:
                 b.disabled = funds < stake
 
+            # Düğmeye göre masayı açar, sayı formunu gösterir veya oyunu başlatır.
+            # Çağıran: Table.add.
+            # Kullandığı: Table.navigate, core.screens.screen_modal, Number, Table.choose.
             async def click(i):
                 if kind is None:
                     await self.navigate(i, game, self.stake)
@@ -120,6 +163,9 @@ class Table(View):
         if not token:
             change = discord.ui.Button(label="Bahsi değiştir", row=2)
 
+            # Özel bahis formunu açar.
+            # Çağıran: Table.
+            # Kullandığı: core.screens.screen_modal, Stake.
             async def change_stake(i):
                 await i.response.send_modal(screen_modal(self, Stake(self, kind)))
 
@@ -129,6 +175,10 @@ class Table(View):
         if kind is None or replay is not None:
             limit = discord.ui.Button(label="Sınırlarım", emoji="⚖️", row=2)
 
+            # Kayıtlı kişisel sınırları doldurarak sınır formunu açar.
+            # Çağıran: Table.
+            # Kullandığı: cogs.hub.module, services.games.limits, Limits,
+            # core.screens.screen_modal.
             async def open_limits(i):
                 db = module(i, "games").db
                 cap, budget, *_ = limits(db, i.guild_id, i.user.id)
@@ -179,6 +229,9 @@ class Table(View):
                 row=1,
             )
 
+            # Pokerde seçilen kartları tek hamlede değiştirmek için choose işlevine verir.
+            # Çağıran: Table.
+            # Kullandığı: Table.choose.
             async def swap(i):
                 await self.choose(i, "poker", ",".join(select.values))
 
@@ -216,6 +269,10 @@ class Table(View):
                     row=1,
                 )
 
+                # Hazır bahis düğmesindeki tutarla lobiyi yeniler. Döngüdeki değeri kendi
+                # parametresinde tutar.
+                # Çağıran: Table.
+                # Kullandığı: Table.navigate.
                 async def select_stake(i, value=amount):
                     await self.navigate(i, None, value)
 
@@ -225,6 +282,10 @@ class Table(View):
         if kind and not token:
             add("↩ Masalara dön", None, row=2)
 
+    # Coin harcamadan başka masa veya bahis ekranına geçer. Discord isteği başarısızsa düğmeleri
+    # yeniden kullanılabilir yapar.
+    # Çağıran: Stake.on_submit, Table.add.click, Table.select_stake, Table.choose.
+    # Kullandığı: database.store.Denied, cogs.hub.module, database.modules.balance, open_table.
     async def navigate(self, i, kind, stake):
         if self.used:
             raise Denied("Bu masa yenilendi.")
@@ -238,6 +299,10 @@ class Table(View):
             self.used = False
             raise
 
+    # Süresi dolan eli kapatıp son on oyunun sonucunu ve net toplamını gösterir.
+    # Çağıran: Table.
+    # Kullandığı: cogs.hub.module, services.games.play, database.modules.balance,
+    # core.presentation.heading, core.screens.personal.
     async def history(self, i):
         db = module(i, "games").db
         gid, uid = i.guild_id, i.user.id
@@ -262,6 +327,11 @@ class Table(View):
         card.set_author(name=heading("Casino", "Geçmiş"))
         await personal(i, embed=card, seconds=MENU)
 
+    # Tahmini play ile sonuçlandırır ve show ile ekrana getirir. Hata olursa ekran yeniden
+    # denenebilir, başarıda düğmeler kapanır.
+    # Çağıran: Table.add.click, Table.swap.
+    # Kullandığı: database.store.Denied, cogs.hub.module, Table.navigate, services.games.play,
+    # show.
     async def choose(self, i, kind, pick):
         if self.used:
             raise Denied("Bu seçim işlendi. /casino ile tekrar aç.")
@@ -287,6 +357,9 @@ class Table(View):
         await show(i, turn, db, pick)
 
 
+# Lobiyi veya seçilen masayı gönderir ya da düzenler. Rulette bahis alanlarının resmini de ekler.
+# Çağıran: Table.navigate, Casino.casino.
+# Kullandığı: menu, core.screens.personal.
 async def open_table(i, stake, kind, funds, *, edit=False):
     data = menu(stake, kind, funds)
     mode = "edit" if edit else "send"
@@ -304,6 +377,10 @@ async def open_table(i, stake, kind, funds, *, edit=False):
         await personal(i, **data, **({"attachments": []} if edit else {}), mode=mode, seconds=MENU)
 
 
+# Lobi veya masa kuralları kartını ve uygun Table görünümünü üretir. Kazanılacak tutarları seçilen
+# bahse göre yazar.
+# Çağıran: open_table.
+# Kullandığı: core.presentation.heading, Table.
 def menu(stake, kind, funds):
     if kind is None:
         ready = funds >= stake
@@ -364,6 +441,11 @@ def menu(stake, kind, funds):
     return {"embed": card, "view": Table(stake, kind, funds=funds)}
 
 
+# Oyun sonucunu, güncel bakiyeyi ve sonraki düğmeleri gösterir. Animasyon gönderilemese de ödeme
+# tamamlandığı için metin sonucu mutlaka iletir.
+# Çağıran: Table.choose, Casino.casino.
+# Kullandığı: core.presentation.heading, database.modules.balance, services.games.limits, Table,
+# services.wheel_render.render_spin ve 2 yer daha.
 async def show(i, turn, db, pick):
     net = turn.payout - turn.stake if turn.payout is not None else None
     card = discord.Embed(
@@ -412,6 +494,10 @@ async def show(i, turn, db, pick):
         if funds < turn.stake:
             card.set_footer(text="Bakiye yetersiz. Bahsi azalt veya /günlük ile ödül al.")
 
+    # Animasyon veya son resmi aynı mesaja yükler. Animasyon sırasında düğme göstermez, sonuçla
+    # birlikte ekler.
+    # Çağıran: show.
+    # Kullandığı: core.screens.personal.
     async def send(embed, source, name, controls=None):
         with closing(discord.File(source, filename=name)) as file:
             embed.set_image(url="attachment://" + name)
@@ -470,7 +556,14 @@ async def show(i, turn, db, pick):
 PICKS = {"zar": ("tek", "çift"), "yazı-tura": ("yazı", "tura")}
 
 
+# Casino komutunu ve tahmin önerilerini sağlar. Oyun kuralları services.games içinde kalır.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Casino(commands.Cog):
+    # Süren el varsa onu açar, tahmin verildiyse hemen oynar, diğer durumda masayı gösterir.
+    # Çağıran: Discord'da /casino komutu.
+    # Kullandığı: cogs.hub.module, database.store.Denied, services.games.play, show, open_table ve
+    # 1 yer daha.
     @ac.command(
         name="casino",
         description="Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.",
@@ -509,6 +602,8 @@ class Casino(commands.Cog):
         else:
             await open_table(i, bahis, kind, balance(db, i.guild_id, i.user.id)[0])
 
+    # Seçilen oyuna uygun yazı, tura, tek veya çift tahminlerini önerir.
+    # Çağıran: komut yazılırken otomatik tamamlama.
     @casino.autocomplete("tahmin")
     async def predictions(self, i: discord.Interaction, current: str):
         return [

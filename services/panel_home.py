@@ -34,10 +34,16 @@ PINS = ["applications", "tickets", "roster"]
 MAX_PINS = 8
 
 
+# Kart sırasını, gizlenenleri ve sabit sayfaları kayıtlı tercihten okur. Sürümle eklenen yeni kart
+# kayıtta yoksa listenin sonunda görünür.
+# Çağıran: cogs.dashboard.Dashboard.snapshot, save.
 def layout(store, gid):
     """Kurucunun kart düzeni ve sabitlediği sayfalar."""
     saved = json.loads(store.get(gid, KEY, "{}"))
 
+    # Kayıtlı sıradaki tanınan anahtarları alır, eksikleri sona ekler. Kaldırılmış kartlar
+    # kendiliğinden düşer.
+    # Çağıran: layout.
     def sort(name, known):
         order = [key for key in saved.get(name, []) if key in known]
         return order + [key for key in known if key not in order]
@@ -50,6 +56,10 @@ def layout(store, gid):
     }
 
 
+# Sürüklenen kart sırasını veya sabitlenen sayfaları doğrulayıp saklar. Yanıt olarak güncel düzeni
+# döndürür, tarayıcı da bunu çizer.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: database.store.Denied, layout.
 def save(store, gid, data):
     """Yalnızca gönderilen bölümü değiştir. Bilinmeyen kart veya sayfayı reddet."""
     saved = json.loads(store.get(gid, KEY, "{}"))
@@ -79,10 +89,17 @@ def save(store, gid, data):
     return layout(store, gid)
 
 
+# Üç özet kartının küçük grafikleri için 14 günlük sayıları okur. Günleri sabit sırayla verdiği
+# için boş gün kaymaya neden olmaz.
+# Çağıran: cogs.dashboard.Dashboard.snapshot.
+# Kullandığı: services.ranking.today.
 def trends(db, gid):
     """Başvuru, talep ve üye sayısının son 14 günü. Ölçüm olmayan gün None kalır."""
     days = [(today() - timedelta(days=n)).isoformat() for n in reversed(range(14))]
 
+    # Sorgu sonucunu günlere eşler ve eksik güne verilen boş değeri koyar. Üye sayısında ölçüm
+    # yokluğu sıfırdan farklı görünür.
+    # Çağıran: trends.
     def series(sql, blank=0):
         found = dict(db.execute(sql, (gid, days[0])))
         return [found.get(day, blank) for day in days]
@@ -100,6 +117,10 @@ def trends(db, gid):
     }
 
 
+# Bekleyen işler, gönderilemeyen loglar ve ayar eksiklerini tek listede toplar. Kurucu panel
+# açılınca nereye bakacağını buradan görür.
+# Çağıran: services.live_panel.counts.
+# Kullandığı: database.report_store.pending, services.inspection.inspect_guild.
 def attention(bot, g):
     """Şimdi ilgilenilmesi gerekenler: [önem, simge, başlık, açıklama, sayfa, zaman]."""
     from core.audit import LOG_NAMES
@@ -165,6 +186,10 @@ def attention(bot, g):
     return rows
 
 
+# Başvuru, talep ve bildirimlerin son olaylarını zamana göre birleştirir. Tarayıcı satır kimliğiyle
+# yeni olanı ayırt eder.
+# Çağıran: services.live_panel.counts, services.staff_panel.live.
+# Kullandığı: services.member_panel.name_of.
 def notices(bot, g):
     """Zil menüsündeki son olaylar, yeniden eskiye."""
     from services.member_panel import name_of
@@ -193,6 +218,9 @@ def notices(bot, g):
     return sorted(rows, key=lambda row: -(row[1] or 0))[:12]
 
 
+# Önemli canlı sayıların kısa özetini üretir. Panel değişiklik bekleyen isteği, özet aynı kaldıkça
+# yanıtlamaz.
+# Çağıran: services.live_panel.counts.
 def mark(live):
     """Bildirim bekleyen isteğin karşılaştırdığı özet. Ses ve çevrimiçi sayıları katılmaz."""
     keys = ("pending", "tickets", "waiting", "draws", "emergency", "attention", "notices")

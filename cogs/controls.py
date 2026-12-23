@@ -19,11 +19,17 @@ from database.store import Denied
 from services.registration import private_channel, registration_roles
 
 
+# Çekiliş şartlarını tek satırlık duyuruya çevirir. Üyeler katılmadan önce koşulları aynı yazımla
+# görür.
+# Çağıran: cogs.events.Events.manage, services.previews.draw_rules.
 def rules_text(mid, tag, days, messages, voice):
     """Çekilişe eklenen şartların kanal duyurusu."""
     return f"Yeni katılımlar • {mid} • Tag {tag or '—'} • {days} gün • {messages} mesaj • {voice} dakika ses"
 
 
+# Yeni çekiliş şartlarını eskilerle birleştirip kaydeder. Yazılmayan alan korunur, bütün şartlar
+# kalkarsa kayıt silinir.
+# Çağıran: cogs.events.Events.manage.
 def merge_rules(store, gid, mid, given):
     """Yazılan ek şartları kaydet, yazılmayanları koru. Sayıda 0, tagda - şartı kaldırır."""
     key = f"rules:{mid}"
@@ -35,7 +41,13 @@ def merge_rules(store, gid, mid, given):
     return new
 
 
+# Oda, kayıt, koruma ve destek kurulum komutlarını toplar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Controls(commands.Cog):
+    # Üyenin bulunduğu özel oda için RoomControls düğmelerini açar.
+    # Çağıran: Discord'da /odapaneli komutu.
+    # Kullandığı: cogs.rooms.current_room, core.screens.personal, cogs.rooms.RoomControls.
     @ac.command(
         name="odapaneli",
         description="Özel odanın adını, kişi sınırını, davetlerini ve sahibini yönetir.",
@@ -50,6 +62,10 @@ class Controls(commands.Cog):
             seconds=SETTINGS,
         )
 
+    # Üyelerin girince kendi odasını oluşturduğu ses kanalını kurar. Aynı anda ikinci giriş kanalı
+    # açılmasına izin vermez.
+    # Çağıran: Discord'da /odakur komutu.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied, core.ui.reply.
     @ac.command(name="odakur", description="Özel oda oluşturma kanalını seçilen kategoriye kurar.")
     @ac.describe(kategori="Yeni geçici odaların oluşturulacağı kategori")
     async def lobby(self, i, kategori: discord.CategoryChannel):
@@ -74,6 +90,11 @@ class Controls(commands.Cog):
         store.put(g.id, "lobby", channel.id)
         await reply(i, "Özel oda", channel.mention)
 
+    # Seçenek verilmezse kayıt sihirbazını açar, verilirse kanal ve rolleri bağlar. Denetim
+    # başarısız olursa önceki ayarı geri yazar.
+    # Çağıran: Discord'da /kayıtkur komutu.
+    # Kullandığı: core.permissions.access, cogs.hub.module, cogs.registration_setup.SetupWizard,
+    # database.store.Denied, services.registration.registration_roles ve 3 yer daha.
     @ac.command(
         name="kayıtkur",
         description="Kayıt sihirbazını açar veya seçilen kanal ve rolleri elle bağlar.",
@@ -133,6 +154,10 @@ class Controls(commands.Cog):
             i.client, g, "Kayıt kanalları ve roller güncellendi.", "bot", actor_id=i.user.id
         )
 
+    # Mesaj sınırlarını ve yetkili korumasını değiştirir. Yazılmayan alanları korur ve otomatik
+    # acil durum açılmadan önce onay ister.
+    # Çağıran: Discord'da /korumaayar komutu.
+    # Kullandığı: core.permissions.access, cogs.hub.module, core.ui.confirm, core.ui.reply.
     @ac.command(
         name="korumaayar",
         description="Sohbet sınırlarını, yetkili korumasını ve otomatik acil durumu ayarlar.",
@@ -180,6 +205,9 @@ class Controls(commands.Cog):
         if muaf_kaldır:
             s.put(i.guild_id, "audit_exempt", None)
 
+        # Kayıtlı ayarı veya varsayılanını okur. Özet, yalnızca yazılan değerleri değil geçerli
+        # bütün sınırları gösterir.
+        # Çağıran: Controls.shield.
         def saved(key, default=None):
             return s.get(i.guild_id, key) or default
 
@@ -194,6 +222,10 @@ class Controls(commands.Cog):
             "Yazmadığın ayarlar korunur.",
         )
 
+    # Talep üstlenme süresini, açık işlemleri ve kategori yetkilisini ayarlar.
+    # Çağıran: Discord'da /destekayar komutu.
+    # Kullandığı: core.permissions.access, cogs.hub.module, database.store.Denied,
+    # cogs.events.Events.assign_staff, core.ui.reply.
     @ac.command(
         name="destekayar",
         description="Yetkili üstlenme süresi ve talep yönetim seçeneklerini düzenler.",
@@ -248,6 +280,10 @@ class Controls(commands.Cog):
     support_config.autocomplete("kategori")(suggest.staff_topics)
 
 
+# Üyenin çekiliş şartlarını karşıladığını denetler. Karşılamıyorsa bütün şartları gösteren bir ret
+# verir.
+# Çağıran: cogs.events.Join.join.
+# Kullandığı: database.store.Denied.
 def conditions(s, i):
     """Çekilişe katılım için etiket, kıdem, mesaj ve ses koşullarını denetle."""
     raw = s.get(i.guild_id, f"rules:{i.message.id}")
@@ -268,6 +304,10 @@ def conditions(s, i):
         raise Denied(f"Şartlar • {tag or '—'} • {days} gün • {messages} mesaj • {voice} dakika ses")
 
 
+# Davet hedefini geçen üyelere ödül rolünü verir, altına düşenlerden alır. Automation bunu beş
+# dakikada bir çağırır.
+# Çağıran: cogs.automation.Automation.invites.
+# Kullandığı: cogs.hub.enabled, cogs.automation.Automation.sync_role.
 async def invite_rewards(cog, g):
     """Davet hedeflerine ulaşan üyelerin ödülünü işle."""
     s = cog.s

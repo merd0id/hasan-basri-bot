@@ -39,6 +39,10 @@ WINDOWS = {
 }
 
 
+# Temizlik seçimini mesaj sayısı veya başlangıç zamanına çevirir. Ay hesabını Türkiye takvimine
+# göre yaparak ay uzunluklarını doğru kullanır.
+# Çağıran: Cleanup.
+# Kullandığı: database.store.Denied.
 def interval(end, scope):
     """Kapsamdan (adet sınırı, başlangıç zamanı) üret. None o sınırı kaldırır."""
     if scope.isdecimal() and 1 <= int(scope) <= 50:
@@ -55,6 +59,12 @@ def interval(end, scope):
     return None, local.replace(year=year, month=month + 1, day=day)
 
 
+# Kurucu yetkisini, komut sınırını ve botun silme izinlerini birlikte denetler. Her onay adımında
+# yeniden çağrılır.
+# Çağıran: cogs.admin.Admin.purge, ScopeMenu.pick, CleanupView.accept, StatusView.refresh ve 3 yer
+# daha.
+# Kullandığı: core.permissions.owner_channel, core.permissions.policy_allows,
+# database.store.Denied.
 def verify(i):
     """Silme yetkilerini ve hedef kanalı denetle."""
     ch = owner_channel(i)
@@ -67,6 +77,9 @@ def verify(i):
         )
 
 
+# Discord'un toplu silemediği iki haftalık sınır için mesaj kimliği üretir. İki dakikalık pay,
+# işlem sürerken sınırın aşılmasını önler.
+# Çağıran: Cleanup.scan, Cleanup.delete.
 def bulk_cutoff():
     """Discord’un iki haftalık sınırına yakın mesajları tekli silmeye ayır."""
     return discord.utils.time_snowflake(
@@ -74,17 +87,27 @@ def bulk_cutoff():
     )
 
 
+# Temizlenecek mesaj sayısını veya süreyi seçtiren kişisel menüdür.
+# Kullanan: cogs.admin.Admin.purge.
+# Temel sınıf: discord.ui.View.
 class ScopeMenu(discord.ui.View):
+    # Menüyü Admin bileşenine ve açan kurucuya bağlar, iki dakika sonra kapatır.
     def __init__(self, admin, owner):
         """Temizliği başlatan kurucunun kapsam seçeneklerini hazırla."""
         super().__init__(timeout=120)
         self.admin = admin
         self.owner = owner
 
+    # Menü hatasını ortak error işleviyle kullanıcıya gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
+    # Seçen kişiyi ve yetkileri denetleyip Admin.start_cleanup ile önizlemeyi başlatır.
+    # Çağıran: menüden seçim.
+    # Kullandığı: database.store.Denied, verify, cogs.admin.Admin.start_cleanup.
     @discord.ui.select(
         placeholder="Mesaj sayısı veya süre seç",
         options=[
@@ -106,7 +129,12 @@ class ScopeMenu(discord.ui.View):
         await self.admin.start_cleanup(i, scope, from_menu=True)
 
 
+# Süren temizliğin onay ve durdurma düğmelerini taşır. Görevin aşamasına göre düğme yazısı değişir.
+# Kullanan: Cleanup.show.
+# Temel sınıf: discord.ui.View.
 class CleanupView(discord.ui.View):
+    # Aşamaya göre onay düğmesini kaldırır veya kalıcı silme uyarısına çevirir.
+    # Kullandığı: CleanupView.accept, CleanupView.cancel.
     def __init__(self, job):
         """Durdurma ve onay düğmelerini çalışan temizlik görevine bağla."""
         super().__init__(timeout=None)
@@ -118,6 +146,9 @@ class CleanupView(discord.ui.View):
             self.accept.label = "Kalıcı olarak sil"
             self.accept.style = discord.ButtonStyle.danger
 
+    # Düğmeyi yalnızca temizliği başlatan kişi, aynı kanalda ve en güncel ekranda kullanabilir.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: cogs.safety.Safety.origin.
     async def interaction_check(self, i):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         return (
@@ -126,10 +157,17 @@ class CleanupView(discord.ui.View):
             and self.job.view is self
         )
 
+    # Düğme hatasını kullanıcıya kişisel yanıt olarak gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
+    # Yetkileri yeniden denetleyip görevi bir sonraki onay adımına geçirir. Güncel olmayan
+    # ekrandaki onay sayılmaz.
+    # Çağıran: düğmeye basılması, CleanupView.
+    # Kullandığı: verify.
     @discord.ui.button(emoji="🔍", label="İncele ve devam et", style=discord.ButtonStyle.primary)
     async def accept(self, i, button):
         """Geçerli onay adımını ilerlet."""
@@ -142,6 +180,9 @@ class CleanupView(discord.ui.View):
         self.job.ui = i
         self.job.approved.set()
 
+    # Görevi iptal edildi olarak işaretler ve bekleyen onayı serbest bırakır. Süren silme bir
+    # sonraki adımda durur.
+    # Çağıran: düğmeye basılması, CleanupView.
     @discord.ui.button(emoji="↩️", label="Vazgeç")
     async def cancel(self, i, button):
         """Bekleyen işlemi iptal et veya durdurma isteği ver."""
@@ -151,13 +192,22 @@ class CleanupView(discord.ui.View):
         await i.response.edit_message(embed=self.job.card("Durdurma istendi"), view=None)
 
 
+# On iki dakikayı aşan temizlikte canlı ekranın yerine geçen durum düğmesidir. Discord'un geçici
+# mesaj düzenleme süresi dolduğu için gerekir.
+# Kullanan: Cleanup.progress.
+# Temel sınıf: discord.ui.View.
 class StatusView(discord.ui.View):
     """Yeni düğme etkileşimi ile eski ekranı tekrar düzenlenebilir hale getir."""
 
+    # Düğmeyi temizlik görevine bağlar ve bir saat açık tutar.
     def __init__(self, job):
         super().__init__(timeout=3600)
         self.job = job
 
+    # Yeni etkileşimle ilerleme kartını yeniden canlı yapar veya biten işin sonucunu gösterir.
+    # Yalnızca işlemi başlatan kurucu kullanabilir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: cogs.safety.Safety.origin, core.screens.personal, verify.
     @discord.ui.button(emoji="🔄", label="Durumu yenile", style=discord.ButtonStyle.primary)
     async def refresh(self, i, button):
         job = self.job
@@ -181,11 +231,20 @@ class StatusView(discord.ui.View):
             )
         self.stop()
 
+    # Durum düğmesindeki hatayı kullanıcıya kişisel yanıt olarak gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         await error(i, exc)
 
 
+# Bir kanalın temizliğini tarama, iki onay ve silme adımlarıyla yürütür. Admin görevi izler,
+# CleanupView onayları iletir.
+# Kullanan: cogs.admin.Admin.start_cleanup.
 class Cleanup:
+    # Kapsamı ve sayaçları başlatır, bitiş zamanını komut anına sabitler. Sonradan yazılan mesajlar
+    # bu yüzden silinmez.
+    # Kullandığı: interval.
     def __init__(self, i, scope):
         """Temizlik kapsamını ve ilerleme sayaçlarını başlat."""
         self.origin = self.ui = i
@@ -207,6 +266,10 @@ class Cleanup:
         self.pin_revision = 0
         self.detached = None
 
+    # Görevin aşamasını, sayılarını ve kalan süre tahminini karta yazar. Tahmini yalnızca tek tek
+    # silme hızından hesaplar.
+    # Çağıran: Cleanup.show, Cleanup.progress.
+    # Kullandığı: core.presentation.heading, cogs.safety.Safety.origin.
     def card(self, title):
         """Kapsam ve ilerleme bilgilerini karta yerleştir."""
         e = discord.Embed(
@@ -279,6 +342,10 @@ class Cleanup:
         e.set_footer(text=footer)
         return e
 
+    # Kartı yeni aşama ve düğmelerle gösterir. Silme sırasında ekran güncellenemezse yalnızca uyarı
+    # yazar, onaylanan işlem kesilmez.
+    # Çağıran: Cleanup.ask, Cleanup.run.
+    # Kullandığı: CleanupView, Cleanup.card, core.screens.personal.
     async def show(self, title, *, buttons=True):
         """Temizlik ekranını güncelle."""
         if self.view:
@@ -302,6 +369,10 @@ class Cleanup:
                 logging.getLogger(__name__).warning("Temizlik kartı güncellenemedi")
         self.last = time.monotonic()
 
+    # Kartı en çok beş saniyede bir yeniler. Uzun işlerde ekran süresi dolmadan StatusView
+    # düğmesine geçer.
+    # Çağıran: Cleanup.scan, Cleanup.delete.
+    # Kullandığı: StatusView, Cleanup.card.
     async def progress(self):
         """Geçici mesajın düzenleme süresi dolmadan donmuş sayaçları kaldır."""
         if time.monotonic() - self.last < 5 or self.cancelled:
@@ -328,6 +399,10 @@ class Cleanup:
             # İlerleme ekranının kapanması onaylanmış silmeyi kesmemeli.
             logging.getLogger(__name__).warning("Temizlik ilerlemesi gösterilemedi")
 
+    # Kapsamdaki mesaj kimliklerini geçici dosyaya yazar. Sabitlenen ve silinemeyen mesajları
+    # atlar, böylece bellek büyük kanallarda dolmaz.
+    # Çağıran: Cleanup.run.
+    # Kullandığı: bulk_cutoff, cogs.safety.Safety.origin, Cleanup.progress.
     async def scan(self, ids):
         """Seçim anındaki geçmişi tara ve sabit mesajları koru."""
         cutoff = bulk_cutoff()
@@ -345,6 +420,9 @@ class Cleanup:
                 self.old += int(m.id <= cutoff)
             await self.progress()
 
+    # Onay ekranını gösterip doksan saniye bekler. Yanıt gelmezse silmeden iptal eder.
+    # Çağıran: Cleanup.run.
+    # Kullandığı: Cleanup.show.
     async def ask(self, phase, title):
         """Silmeden önce kapsamı onaya sun."""
         self.phase = phase
@@ -356,6 +434,11 @@ class Cleanup:
             self.cancelled = True
         return not self.cancelled
 
+    # Yeni mesajları toplu, iki haftayı aşanları tek tek siler. Her grupta yetkiyi ve sabitlenen
+    # mesajları yeniden denetler.
+    # Çağıran: Cleanup.run.
+    # Kullandığı: cogs.safety.Safety.origin, Cleanup.read_pins, bulk_cutoff, verify, Cleanup.track
+    # ve 2 yer daha.
     async def delete(self, ids):
         """Mesajları uygun silme yöntemiyle işle."""
         ch = self.origin.channel
@@ -392,6 +475,10 @@ class Cleanup:
                     await self.single(key)
                 await self.progress()
 
+    # Kanalın sabitlenen mesajlarını okur. Okuma sürerken sabitleme değişirse baştan alır, böylece
+    # yeni sabitlenen mesaj silinmez.
+    # Çağıran: Cleanup.delete.
+    # Kullandığı: cogs.safety.Safety.origin.
     async def read_pins(self):
         """Tarama sonrası sabitlenenleri koru. Okuma başarısızsa silmeye devam etme."""
         while True:
@@ -402,6 +489,10 @@ class Cleanup:
                 self.refresh_at = time.monotonic() + 5
                 return pins
 
+    # Silinecek mesajları Admin bileşenine bildirir. Log kanalı yüzlerce ayrı silme kartıyla
+    # dolmaz.
+    # Çağıran: Cleanup.delete, Cleanup.single.
+    # Kullandığı: cogs.safety.Safety.origin, cogs.admin.Admin.track_deleted.
     def track(self, messages):
         # Tek tek silinen eski mesajlar için yüzlerce ayrı kart yerine sonuç kaydı gönder.
         """Silinen iletileri log tekrarı kontrolüne bildir."""
@@ -409,6 +500,10 @@ class Cleanup:
         if admin:
             admin.track_deleted(messages)
 
+    # Eski bir mesajı yetkiyi son kez denetleyerek siler. Daha önce silinmiş mesajı hata değil
+    # bulunamayan olarak sayar.
+    # Çağıran: Cleanup.delete.
+    # Kullandığı: cogs.safety.Safety.origin, verify, Cleanup.track.
     async def single(self, key):
         """Bir mesajı tek başına sil."""
         try:
@@ -430,6 +525,10 @@ class Cleanup:
                 raise
             self.missing += 1
 
+    # Tarama, onay, silme ve sonuç kaydını sırayla yürütür. Hata olsa da sonucu gösterir ve
+    # silinenlerin özetini log kanalına gönderir.
+    # Kullandığı: Cleanup.show, Cleanup.scan, Cleanup.ask, Cleanup.delete,
+    # cogs.safety.Safety.origin ve 3 yer daha.
     async def run(self):
         """Tarama, onay ve silme adımlarını yönet."""
         with SpooledTemporaryFile(max_size=1024 * 1024) as ids:

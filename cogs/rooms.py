@@ -13,6 +13,8 @@ from database.store import Denied
 log = logging.getLogger(__name__)
 
 
+# Üyenin açık özel oda kayıtlarını bulur. Kişi başına bir oda kuralında kullanılır.
+# Çağıran: cogs.guard.Guard.update_rooms, cogs.lobby.room_for, eligible.
 def owned(store, gid, uid):
     """Üyenin sahip olduğu odayı bul."""
     return [
@@ -25,6 +27,9 @@ def owned(store, gid, uid):
     ]
 
 
+# Silinen odanın sahiplik ve davet kilidi kaydını kaldırır.
+# Çağıran: cogs.guard.Guard.on_ready, cogs.guard.Guard.on_guild_channel_delete,
+# cogs.guard.Guard.update_rooms, cogs.lobby.room_for ve 2 yer daha.
 def forget(store, gid, cid):
     """Silinen odanın sahiplik kaydını kaldır."""
     with store.db:
@@ -34,22 +39,34 @@ def forget(store, gid, cid):
         )
 
 
+# Üyenin son oda adını, sınırını ve davet listesini okur.
+# Çağıran: save, befriend, restored.
 def saved(store, gid, uid):
     """Üyenin son oda tercihlerini getir."""
     return json.loads(store.get(gid, f"roompref:{uid}", "{}"))
 
 
+# Yalnızca verilen oda tercihlerini değiştirir, diğerlerini korur.
+# Çağıran: befriend, EditRoom.on_submit, RoomControls.privacy.
+# Kullandığı: saved.
 def save(store, gid, uid, **changes):
     """Verilen tercihleri yaz, diğerlerini koru."""
     store.put(gid, f"roompref:{uid}", json.dumps(saved(store, gid, uid) | changes))
 
 
+# Davet edilen üyeyi sonraki odalar için hatırlar veya listeden çıkarır. Son yirmi kişiyi tutar.
+# Çağıran: cogs.guard.Guard.invite, RoomControls.remove.
+# Kullandığı: saved, save.
 def befriend(store, gid, uid, friend, keep):
     """Davet edilen üyeyi sonraki odalar için hatırla veya listeden çıkar."""
     friends = [f for f in saved(store, gid, uid).get("friends", []) if f != friend]
     save(store, gid, uid, friends=(friends + [friend])[-20:] if keep else friends)
 
 
+# Kayıtlı tercihleri yeni odanın ad, sınır ve izinlerine çevirir. Onaylı üyeliği biten arkadaşa
+# erişim vermez.
+# Çağıran: cogs.guard.Guard.update_rooms.
+# Kullandığı: saved.
 def restored(store, guild, member):
     """Tercihleri yeni oda ayarlarına çevir. Üyeliği biten arkadaşlar atlanır."""
     pref = saved(store, guild.id, member.id)
@@ -68,6 +85,11 @@ def restored(store, guild, member):
     return options, rules
 
 
+# İşlem yapan kişinin bulunduğu odanın sahibi olduğunu doğrular. Bütün oda düğmeleri bu denetimden
+# geçer.
+# Çağıran: cogs.controls.Controls.room, EditRoom.on_submit, RoomControls.interaction_check,
+# RoomControls.blocked ve 6 yer daha.
+# Kullandığı: cogs.hub.module, database.store.Denied.
 def current_room(i):
     """İşlem yapılan odayı ve sahipliğini doğrula."""
     s = module(i, "room")
@@ -77,6 +99,10 @@ def current_room(i):
     return room
 
 
+# Oda sahipliğini alabilecek üyeyi belirler. Onaylı, odada bulunan ve başka odası olmayan kişiyi
+# arar.
+# Çağıran: transfer_room, reconcile.
+# Kullandığı: owned.
 def eligible(store, room, user):
     """Oda yönetimine uygun üyeleri belirle."""
     roles = store.roles(room.guild.id)
@@ -90,6 +116,9 @@ def eligible(store, room, user):
     )
 
 
+# Yeni sahibin uygunluğunu denetleyip bağlantı iznini ve sahiplik kaydını verir.
+# Çağıran: reconcile, RoomControls.give.
+# Kullandığı: eligible, database.store.Denied.
 async def transfer_room(store, room, user):
     """Oda sahipliğini başka üyeye geçir."""
     if not eligible(store, room, user):
@@ -98,6 +127,11 @@ async def transfer_room(store, room, user):
     store.put(room.guild.id, f"room:{room.id}", user.id)
 
 
+# Boş odayı siler veya sahibi ayrıldıysa uygun üyeye devreder. Sayımı ses durumlarından yaparak
+# dolu odanın silinmesini önler.
+# Çağıran: cogs.guard.Guard.on_voice_state_update, cogs.guard.Guard.on_ready,
+# cogs.guard.Guard.update_rooms.
+# Kullandığı: forget, eligible, transfer_room, send_panel.
 async def reconcile(store, room):
     """Kayıtlı odalarla gerçek kanalları karşılaştır."""
     gid = room.guild.id
@@ -115,6 +149,9 @@ async def reconcile(store, room):
             await send_panel(room, successor)
 
 
+# Oda sohbetine yönetim düğmelerini gönderir. Gönderilemese de oda kullanılmaya devam eder.
+# Çağıran: cogs.guard.Guard.update_rooms, cogs.lobby.room_for, reconcile.
+# Kullandığı: RoomControls.
 async def send_panel(room, owner):
     """Oda yönetim panelini gönder."""
     try:
@@ -127,10 +164,14 @@ async def send_panel(room, owner):
         log.warning("Oda paneli gönderilemedi • %s", room.id)
 
 
+# Oda adını ve kişi sınırını değiştiren formdur.
+# Kullanan: RoomControls.edit.
+# Temel sınıf: discord.ui.Modal.
 class EditRoom(discord.ui.Modal, title="Oda ayarları"):
     name = discord.ui.TextInput(label="Oda adı", max_length=70)
     limit = discord.ui.TextInput(label="Kişi sınırı (0 sınırsız)", max_length=2)
 
+    # Odayı saklar ve alanları mevcut değerlerle doldurur.
     def __init__(self, room):
         """Odanın mevcut değerlerini düzenleme formuna yükle."""
         super().__init__()
@@ -138,10 +179,16 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
         self.name.default = room.name[:70]
         self.limit.default = str(room.user_limit)
 
+    # Form hatasını oda sahibine gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
+    # Formun hâlâ aynı odaya ait olduğunu doğrular, ayarı uygular ve sonraki odalar için hatırlar.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: current_room, database.store.Denied, save, core.ui.reply.
     async def on_submit(self, i):
         """Formdaki oda ayarlarını uygula."""
         room = current_room(i)
@@ -159,18 +206,30 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
         await reply(i, "Oda güncellendi", f"{room.mention} · Sonraki odanda da kullanılacak.")
 
 
+# Oda sahibinin düzenleme, davet, yasak ve silme düğmeleridir. Oda sohbetinde ve oda paneli
+# komutunda kullanılır.
+# Kullanan: cogs.controls.Controls.room, cogs.guard.Guard.cog_load, send_panel.
+# Temel sınıf: View.
 class RoomControls(View):
+    # Oda sohbeti için kalıcı, komut yanıtı için üç dakikalık görünüm kurar.
     def __init__(self, cid=None):
         """Kanal kimliği verilmediğinde kalıcı oda denetimlerini kur."""
         super().__init__(timeout=None if cid is None else 180)
         self.cid = cid
 
+    # Düğmenin bulunduğu panel ile sahibin odasının aynı olduğunu denetler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: current_room, database.store.Denied.
     async def interaction_check(self, i):
         """Başka bir odanın panelinden işlem yapılmasını engelle."""
         if current_room(i).id != (self.cid or i.channel_id):
             raise Denied("Bu panel başka bir odaya ait.")
         return True
 
+    # Odaya girmesi yasaklanan üyeleri listeler.
+    # Çağıran: düğmeye basılması, deploy.monitor.Monitor.command, deploy.monitor.Monitor.tick,
+    # services.webhooks.WebhookManager.send.
+    # Kullandığı: current_room, core.ui.reply.
     @discord.ui.button(emoji="🚫", label="Yasak listesi", custom_id="hb:room:list", row=0)
     async def blocked(self, i, b):
         """Bağlantısı engellenmiş hesapları listele."""
@@ -188,11 +247,17 @@ class RoomControls(View):
             " · ".join(f"<@{uid}>" for uid in ids) or "Yasaklı üye yok.",
         )
 
+    # Oda adı ve sınırı formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: EditRoom, current_room.
     @discord.ui.button(emoji="✏️", label="İsim ve limit", custom_id="hb:room:edit", row=0)
     async def edit(self, i, b):
         """Oda düzenleme formunu aç."""
         await i.response.send_modal(EditRoom(current_room(i)))
 
+    # Yeni davetleri durdurur veya açar, içerideki üyeleri etkilemez.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: current_room, core.ui.reply.
     @discord.ui.button(emoji="🔐", label="Davet kilidi", custom_id="hb:room:lock", row=0)
     async def lock(self, i, b):
         """Odaya bağlanma iznini değiştir."""
@@ -202,6 +267,10 @@ class RoomControls(View):
         s.put(i.guild_id, key, 1 if locked else None)
         await reply(i, "Davetler", "Yeni davetler durdu." if locked else "Davetler açıldı.")
 
+    # Odayı bütün onaylı üyelere açar veya yalnızca davetlilere bırakır. Seçimi sonraki oda için
+    # saklar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: current_room, database.store.Denied, save, core.ui.reply.
     @discord.ui.button(emoji="🔒", label="Açık / Özel", custom_id="hb:room:privacy", row=0)
     async def privacy(self, i, b):
         """Odanın görünürlüğünü değiştir."""
@@ -224,6 +293,10 @@ class RoomControls(View):
             "Onaylı üyelere açık." if opened else "Yalnızca davetliler bağlanabilir.",
         )
 
+    # Onay alıp odayı siler ve kaydını kaldırır. Onay beklerken başka odaya geçildiyse işlem
+    # yapmaz.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: current_room, core.ui.confirm, database.store.Denied, forget.
     @discord.ui.button(
         label="Sil", style=discord.ButtonStyle.danger, custom_id="hb:room:delete", row=0
     )
@@ -236,6 +309,8 @@ class RoomControls(View):
             await room.delete(reason="Oda sahibinin isteği")
             forget(i.client.store, i.guild_id, room.id)
 
+    # Seçilen üyeyi Guard.invite denetimleriyle odaya davet eder.
+    # Çağıran: menüden seçim.
     @discord.ui.select(
         cls=discord.ui.UserSelect, placeholder="Davet et", custom_id="hb:room:invite", row=1
     )
@@ -244,6 +319,9 @@ class RoomControls(View):
         guard = i.client.get_cog("Guard")
         await guard.invite(i, select.values[0])
 
+    # Oda sahipliğini seçilen uygun üyeye devreder.
+    # Çağıran: menüden seçim.
+    # Kullandığı: transfer_room, current_room, core.ui.reply.
     @discord.ui.select(
         cls=discord.ui.UserSelect, placeholder="Sahipliği devret", custom_id="hb:room:give", row=2
     )
@@ -252,6 +330,9 @@ class RoomControls(View):
         await transfer_room(i.client.store, current_room(i), select.values[0])
         await reply(i, "Özel oda", "Sahiplik devredildi.")
 
+    # Üyenin davetini kaldırır ve odadaysa bağlantısını keser.
+    # Çağıran: menüden seçim.
+    # Kullandığı: RoomControls.remove.
     @discord.ui.select(
         cls=discord.ui.UserSelect,
         placeholder="Çıkar ve daveti kaldır",
@@ -262,6 +343,9 @@ class RoomControls(View):
         """Üyeyi odadan çıkar."""
         await self.remove(i, select.values[0], False)
 
+    # Üyenin oda yasağını açar veya kaldırır.
+    # Çağıran: menüden seçim.
+    # Kullandığı: RoomControls.remove.
     @discord.ui.select(
         cls=discord.ui.UserSelect,
         placeholder="Oda yasağını aç / kaldır",
@@ -272,6 +356,10 @@ class RoomControls(View):
         """Üyenin odaya yeniden girmesini engelle."""
         await self.remove(i, select.values[0], True)
 
+    # Çıkarma ve yasaklama düğmelerinin ortak işlemidir. Kurucuya, yöneticiye ve oda sahibinin
+    # kendisine uygulanamaz.
+    # Çağıran: RoomControls.kick, RoomControls.ban.
+    # Kullandığı: current_room, database.store.Denied, befriend, core.ui.reply.
     async def remove(self, i, user, ban):
         """Hedefi doğrula ve gerekirse bağlantı iznini kapat."""
         room = current_room(i)

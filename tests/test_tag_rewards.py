@@ -14,11 +14,15 @@ from database.store import Store
 from services.ranking import Ranking, today
 
 
+# Sunucu tagini profilinde taşıyan sahte üye üretir.
+# Çağıran: test_distinct_tags, test_existing_member_removal_rejoin_restart.run.
 def member(gid=1):
     primary = Obj(id=gid, identity_enabled=True, tag="OTTO")
     return Obj(bot=False, id=5, name="deniz", nick=None, global_name=None, primary_guild=primary)
 
 
+# Sunucu taginin ve addaki simgenin ayrı ayrı tanındığını sınar.
+# Kullandığı: member, cogs.automation.tag_matches.
 @pytest.mark.parametrize("key", ["name", "global_name", "nick"])
 def test_distinct_tags(key):
     m = member()
@@ -33,9 +37,16 @@ def test_distinct_tags(key):
     assert not tag_matches(m, 1)
 
 
+# Tag ödülünün çıkıp girme ve yeniden başlatmada ikinci kez verilmediğini sınar.
+# Kullandığı: database.store.Store, services.ranking.Ranking, database.rewards.award_tags,
+# database.community.funds, database.rewards.tag_claims ve 3 yer daha.
 def test_existing_member_removal_rejoin_restart(tmp_path):
     path = tmp_path / "test.sqlite3"
 
+    # Üyenin taglerini takıp çıkarır ve sunucuya yeniden sokar.
+    # Çağıran: test_existing_member_removal_rejoin_restart.
+    # Kullandığı: database.store.Store, core.bot.create_bot, services.ranking.Ranking,
+    # cogs.automation.Automation, member ve 6 yer daha.
     async def run():
         s = Store(path)
         bot = create_bot(s, {1}, events=True)
@@ -80,6 +91,9 @@ def test_existing_member_removal_rejoin_restart(tmp_path):
     s.db.close()
 
 
+# Puan yazılamazsa coin ve ödül kaydının da geri alındığını sınar.
+# Kullandığı: database.store.Store, services.ranking.Ranking, database.rewards.award_tags,
+# database.rewards.tag_claims, database.community.funds.
 def test_rollback():
     s = Store(":memory:")
     Ranking(s)
@@ -97,11 +111,17 @@ def test_rollback():
     s.db.close()
 
 
+# Aynı tag ödülünün eş zamanlı isteklerde bir kez verildiğini doğrular.
+# Kullandığı: database.store.Store, services.ranking.Ranking, services.ranking.Score.xp,
+# services.ranking.Ranking.scores, database.community.funds.
 def test_concurrent_delivery(tmp_path):
     path = tmp_path / "race.db"
     s = Store(path)
     data = Ranking(s)
 
+    # Ayrı veritabanı bağlantısından aynı ödülü ister.
+    # Çağıran: test_concurrent_delivery.
+    # Kullandığı: database.rewards.award_tags.
     def claim(_):
         db = sqlite3.connect(path)
         try:

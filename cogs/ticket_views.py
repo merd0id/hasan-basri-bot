@@ -16,6 +16,11 @@ log = logging.getLogger(__name__)
 TOPICS = ["Başvuru", "Teknik destek", "Şikayet", "Ceza itirazı", "Öneri", "Diğer"]
 
 
+# Virgüllü destek konularını listeye çevirir, tekrarları kaldırır ve Discord menü sınırını
+# denetler.
+# Çağıran: cogs.events.Events.setup_support, cogs.events.Events.assign_staff,
+# cogs.events.Events.support, cogs.events.Events.ticket ve 8 yer daha.
+# Kullandığı: database.store.Denied.
 def topics(value):
     """Destek konularını yükle."""
     result = list(dict.fromkeys(p.strip() for p in value.split(",") if p.strip()))
@@ -24,6 +29,11 @@ def topics(value):
     return result
 
 
+# Destek konusunun ek yetkili rolünü bulur. Rol silinmiş veya üye düzeyine inmişse talebi yanlış
+# kişilere açmadan durur.
+# Çağıran: cogs.events.Events.ticket, cogs.events.Events.on_message, ticket_access,
+# Request.on_submit.
+# Kullandığı: database.store.Denied.
 def staff_role(g, s, category):
     """Talep için yetkili rolünü bul."""
     rid = int(s.get(g.id, "staff:" + category, 0))
@@ -43,6 +53,10 @@ def staff_role(g, s, category):
     return role
 
 
+# Moderatörü veya konunun ek yetkilisini talebe alır. Kanal izni kaldırılmış ekip üyesini reddeder.
+# Çağıran: cogs.events.Events.ticket, close_request, core.help_panel.visible_topics,
+# services.staff_panel.ticket_channel.
+# Kullandığı: core.permissions.access, database.store.Denied, cogs.hub.module, staff_role.
 def ticket_access(i):
     """Destek talebine erişimi denetle."""
     try:
@@ -62,6 +76,9 @@ def ticket_access(i):
             raise
 
 
+# Üyenin talep konusunu ve ek bilgisini yazdığı formdur.
+# Kullanan: cogs.events.Events.support, cogs.moderation.Appeal.choose, Open.choose.
+# Temel sınıf: discord.ui.Modal.
 class Request(discord.ui.Modal, title="Destek talebi"):
     subject = discord.ui.TextInput(
         label="Konuyu kısaca anlat. Parola paylaşma.",
@@ -69,6 +86,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
         max_length=1000,
     )
 
+    # Ek bilgi alanının sorusunu seçilen konuya göre belirler ve eski talep bağlantısını saklar.
     def __init__(self, category, previous=None, detail=None):
         """Destek formunu seçilen konuyla ilişkilendir."""
         super().__init__()
@@ -86,10 +104,18 @@ class Request(discord.ui.Modal, title="Destek talebi"):
         )
         self.add_item(self.detail)
 
+    # Form hatasını üyeye kişisel yanıt olarak gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
+    # Sınırları kilit içinde denetleyip özel kanal açar, talebi kaydeder ve yetkilileri haberdar
+    # eder. Kişi başına tek açık talep kuralını uygular.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: cogs.hub.module, database.store.Denied, topics, staff_role,
+    # core.permissions.admin_role ve 4 yer daha.
     async def on_submit(self, i):
         """Form yanıtıyla destek talebi oluştur."""
         store = module(i, "ticket")
@@ -176,13 +202,22 @@ class Request(discord.ui.Modal, title="Destek talebi"):
 
 
 # Eski mesajlardaki düğmeler yeniden başlatmadan sonra da aynı custom_id ile eşleşir.
+# Destek panelindeki kalıcı konu menüsüdür.
+# Kullanan: cogs.events.Events, cogs.events.Events.setup_support, services.previews.support.
+# Temel sınıf: View.
 class Open(View):
+    # Kurucunun seçtiği konuları menüye koyar, yeniden başlatmada varsayılan menü kimliğini
+    # tanıtır.
+    # Kullandığı: Open.choose.
     def __init__(self, options=None):
         """Kalıcı konu seçim menüsünü oluştur."""
         super().__init__(timeout=None)
         if options:
             self.choose.options = [discord.SelectOption(label=name) for name in options]
 
+    # Panelin güncel ve konunun geçerli olduğunu denetleyip talep formunu açar.
+    # Çağıran: menüden seçim, Open.
+    # Kullandığı: cogs.hub.module, database.store.Denied, topics, Request.
     @discord.ui.select(
         custom_id="hb:ticket",
         placeholder="Destek konusu seç",
@@ -201,11 +236,18 @@ class Open(View):
         await i.response.send_modal(Request(select.values[0]))
 
 
+# Talep kanalındaki üstlenme, öncelik, uzatma ve kapatma düğmelerini taşır.
+# Kullanan: cogs.events.Events, Request.on_submit.
+# Temel sınıf: View.
 class Close(View):
+    # Düğmeleri süresiz kurar, eski talepler yeniden başlatmadan sonra yönetilebilir.
     def __init__(self):
         """Destek kanalına kalıcı yönetim düğmeleri ekle."""
         super().__init__(timeout=None)
 
+    # Düğmeyi talep komutuna çevirir. Yetki, kayıt ve kapalı işlem denetimleri komutla aynı kalır.
+    # Çağıran: Close.claim, Close.priority, Close.extend.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied, cogs.events.Events.ticket.
     async def run(self, i, operation):
         """/talep komutunun yetki ve kayıt denetimlerini kullan."""
         if not policy_allows(i, "talep"):
@@ -214,20 +256,32 @@ class Close(View):
         i.extras["shortcut"] = "talep"
         await cog.ticket.callback(cog, i, operation)
 
+    # Talebi basan yetkiliye üstlendirir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Close.run.
     @discord.ui.button(
         emoji="🙋", label="Üstlen", custom_id="hb:claim", style=discord.ButtonStyle.primary
     )
     async def claim(self, i, button):
         await self.run(i, "üstlen")
 
+    # Talebin öncelik işaretini değiştirir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Close.run.
     @discord.ui.button(emoji="🚩", label="Öncelik", custom_id="hb:priority")
     async def priority(self, i, button):
         await self.run(i, "öncelik")
 
+    # Talebin kapanışını bir gün uzatır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Close.run.
     @discord.ui.button(emoji="⏳", label="1 gün uzat", custom_id="hb:extend")
     async def extend(self, i, button):
         await self.run(i, "uzat")
 
+    # Kapatma onayını close_request ile başlatır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: close_request.
     @discord.ui.button(
         emoji="🔒", label="Talebi kapat", custom_id="hb:close", style=discord.ButtonStyle.danger
     )
@@ -236,6 +290,9 @@ class Close(View):
         await close_request(i)
 
 
+# Konuşma dökümü yetkili kaydına gidecekse üyeyi önceden bilgilendiren metni verir.
+# Çağıran: Request.on_submit, close_request.
+# Kullandığı: core.audit.destination.
 def notice(bot, guild):
     """Döküm yetkili loguna gidecekse üyeye önceden bildir."""
     if (
@@ -247,6 +304,11 @@ def notice(bot, guild):
     return " Görüşmenin dökümü yetkililerin özel destek kaydına eklenir."
 
 
+# Talebi kapatma yetkisini onaydan önce ve sonra denetler, ardından Events.end_ticket ile kapatır.
+# Kanalın silineceğini ve dökümü önceden bildirir.
+# Çağıran: cogs.events.Events.ticket, Close.close_ticket, services.live_panel.ticket_act.
+# Kullandığı: database.store.Denied, ticket_access, core.ui.confirm, notice,
+# cogs.events.Events.end_ticket.
 async def close_request(i):
     """Destek talebinin kapanışını işle."""
     row = i.client.store.db.execute(

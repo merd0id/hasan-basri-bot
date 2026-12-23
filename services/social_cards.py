@@ -16,6 +16,11 @@ from services.canvas import (
 from services.ranking import level, level_progress
 
 
+# Seviye, sıra ve XP çubuğunu üyenin renkleriyle çizer. Seviye komutu ve panel önizlemesi aynı
+# kartı kullanır.
+# Çağıran: cogs.ranks.Ranks.profile, services.previews.rank, tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, services.ranking.level, services.ranking.level_progress,
+# services.canvas.number, services.canvas.Canvas.bar.
 def rank_card(name, xp, rank, photo=None, theme=None, colors=None):
     """Üyenin sırasını, seviyesini ve XP çubuğunu 934 x 282 karta çiz."""
     colors = colors or {}
@@ -40,6 +45,10 @@ def rank_card(name, xp, rank, photo=None, theme=None, colors=None):
     return card.png()
 
 
+# Sıralama sayfasındaki satır sayısına göre kart yüksekliğini ayarlar. İlk üç sırayı madalya
+# rengiyle, isteyen üyeyi çerçeveyle ayırır.
+# Çağıran: cogs.ranks.Leaderboard.picture, tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.box.
 def leaderboard_card(title, subtitle, rows):
     """Bir sayfalık sıralamayı çiz.
 
@@ -63,6 +72,11 @@ def leaderboard_card(title, subtitle, rows):
     return card.png()
 
 
+# Eski ve yeni seviyeyi, sonraki seviyeye kalan XP ile birlikte çizer. Ranks seviye duyurusuna
+# ekler.
+# Çağıran: cogs.automation.Automation.members, services.previews.promotion, tools.render_site.main.
+# Kullandığı: services.canvas.Canvas, services.ranking.level_progress, services.canvas.number,
+# services.canvas.Canvas.bar.
 def promotion_card(name, previous, current, xp, photo=None):
     """Seviye atlayan üyenin duyurusunu 934 x 282 karta çiz."""
     card = Canvas(934, 282, OUTER)
@@ -82,6 +96,10 @@ def promotion_card(name, previous, current, xp, photo=None):
     return card.png()
 
 
+# Katılma veya ayrılma kartını avatar, sunucu ve üye sayısıyla çizer. Renk ve metin yön bilgisine
+# göre değişir.
+# Çağıran: services.arrival_cards.post_arrival.
+# Kullandığı: services.canvas.Canvas, services.canvas.grouped.
 def arrival_png(name, server, count, avatar, leaving):
     """Katılan veya ayrılan üye için avatarı ortalanmış kart çiz."""
     accent = RED if leaving else ACCENT

@@ -45,32 +45,53 @@ MEASURES = ("seviye", "mesaj", "dakika", "boost", "sezon")
 BIRTHDAY_TEXT = "İyi ki doğdun {üye}! 🎂"
 
 
+# Değerlerden seçim kutusu çiftleri üretir ve etiketin ilk harfini büyütür. Kayıtlı değer ile
+# görünen yazının aynı olduğu listelerde tekrarı önler.
+# Çağıran: log_fields, modül düzeyi.
 def same(values):
     return tuple((v, v[:1].upper() + v[1:]) for v in values)
 
 
+# Kurulum gruplarının bot, sunucu, kurucu ve veritabanı erişimini tek nesnede toplar. Her işlevin
+# uzun parametre listesi almasını önler.
+# Kullanan: services.panel_history.setup_parts, services.previews.saved, services.previews.support,
+# services.previews.role_menu ve 3 yer daha.
 class Context:
     """Bir grubu okurken veya kaydederken gereken nesneleri taşı."""
 
+    # Verilen bot ve sunucudan sık kullanılan kısayolları hazırlar. Yalnızca okuma yapılacaksa
+    # kurucu bilgisi boş kalabilir.
     def __init__(self, bot, guild, actor=None):
         self.bot, self.g, self.actor = bot, guild, actor
         self.store, self.db, self.gid = bot.store, bot.store.db, guild.id
 
+    # Bu sunucunun kayıtlı ayarını okur. Grup işlevleri sunucu kimliğini her seferinde yazmaz.
+    # Çağıran: Context.number, Context.ident.
     def get(self, key, default=None):
         return self.store.get(self.gid, key, default)
 
+    # Birden çok ayarı ad ve değer olarak kaydeder. Boş değer ilgili ayarı kaldırır.
     def put(self, **values):
         for key, value in values.items():
             self.store.put(self.gid, key, value)
 
+    # Ayarı tam sayı olarak okur. Kayıt yoksa veya boşsa verilen varsayılanı kullanır.
+    # Kullandığı: Context.get.
     def number(self, key, default=0):
         return int(self.get(key, default) or 0)
 
+    # Kanal veya rol kimliğini form için metin olarak verir. Eski kayıtlardaki sıfır, seçim yok
+    # anlamında boşa çevrilir.
+    # Kullandığı: Context.get.
     def ident(self, key):
         """Kayıtlı kimliği seçim listesinin beklediği metin olarak ver."""
         value = self.get(key)
         return value if value and value != "0" else ""
 
+    # Aynı ön ekle saklanan kayıtları toplar. Ödül, sayaç, rol ve komut sınırı listeleri bununla
+    # okunur.
+    # Çağıran: services.previews.role_menu, services.previews.counter, xp_values, xp_save ve 5 yer
+    # daha.
     def keyed(self, prefix):
         """Ön ekle saklanan ayarları (ad, değer) olarak listele."""
         rows = self.db.execute(
@@ -79,12 +100,18 @@ class Context:
         )
         return [(key[len(prefix) :], value) for key, value in rows]
 
+    # Rol kimliğini listede gösterilecek ada çevirir. Rol silinmişse kayıt yine görünür ve
+    # kaldırılabilir.
     def role(self, rid):
         return getattr(self.g.get_role(int(rid or 0)), "name", "Silinmiş rol")
 
+    # Kanal kimliğini ada çevirir. Silinmiş kanalın eski kaydı listeden kaybolmaz.
     def room(self, cid):
         return getattr(self.g.get_channel(int(cid or 0)), "name", "Silinmiş kanal")
 
+    # Discord komutunun işlevini PanelInteraction ile çağırır. Aynı ayar için panelde ikinci bir
+    # denetim yazılmaz.
+    # Kullandığı: core.panel_actor.PanelInteraction.
     async def run(self, cog, name, *args, channel=None, **kwargs):
         """Mevcut komutun işlevini kurucu adına çağır."""
         module = self.bot.get_cog(cog)
@@ -93,6 +120,9 @@ class Context:
         return i.note
 
 
+# Kurulum sayfasındaki ekle ve kaldır listesinin tanımıdır. overview listeyi çizer, update ilgili
+# işlevi çalıştırır.
+# Kullanan: modül düzeyi.
 @dataclass
 class Item:
     """Listelenen kayıtlar: ekleme formu, okuma ve kaldırma işlevi."""
@@ -105,6 +135,8 @@ class Item:
     remove: object
 
 
+# Gruptaki yayımla veya oluştur gibi ayrı düğmenin tanımıdır. Kendi form alanları olabilir.
+# Kullanan: modül düzeyi.
 @dataclass
 class Action:
     """Kaydetmeden ayrı çalışan düğme."""
@@ -115,6 +147,9 @@ class Action:
     fields: object = ()
 
 
+# Bir kurulum bölümünün alanlarını, okuma ve kaydetme işlevlerini, listelerini ve düğmelerini
+# birleştirir. Sayfa GROUPS sözlüğündeki bu tanımlardan oluşur.
+# Kullanan: modül düzeyi.
 @dataclass
 class Group:
     title: str
@@ -129,6 +164,9 @@ class Group:
     actions: dict = field(default_factory=dict)
 
 
+# Alan tanımı işlevse sunucuya göre üretir, değilse olduğu gibi verir. Kanal ve konuya bağlı
+# seçenekler güncel kalır.
+# Çağıran: services.panel_history.compare, services.previews.saved, overview, update.
 def resolve(fields, c):
     """Seçenekleri sunucuya göre değişen grupların alanlarını üret."""
     return fields(c) if callable(fields) else fields
@@ -137,11 +175,16 @@ def resolve(fields, c):
 # Temel roller
 
 
+# Kayıtlı moderatör ve üye rolünü forma hazırlar. Kurulum yapılmamışsa iki alan boş açılır.
+# Çağıran: modül düzeyi.
 def roles_values(c):
     pair = c.store.roles(c.gid) or ("", "")
     return {"moderator": str(pair[0]), "member": str(pair[1])}
 
 
+# Seçilen temel rolleri /kurulum komutunun kullandığı denetimle kaydeder.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.permissions.configure_roles.
 async def roles_save(c, v):
     configure_roles(c.g, c.store, v["moderator"], v["member"])
 
@@ -192,6 +235,10 @@ REGISTRATION = (
 )
 
 
+# Virgülle saklanan kayıt ayarını form alanlarına dağıtır. Takma ad, giriş metni ve hatırlatma da
+# aynı forma eklenir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.registration.nick_template.
 def registration_values(c):
     from services.registration import nick_template
 
@@ -204,6 +251,10 @@ def registration_values(c):
     }
 
 
+# Takma ad şablonunu örnekle sınar, sonra kayıt kurulum komutunu çalıştırır. Şablon hatalıysa kanal
+# ayarları değişmeden durur.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.registration.registration_nick.
 async def registration_save(c, v):
     from services.registration import DEFAULT_NICK, registration_nick
 
@@ -225,6 +276,10 @@ async def registration_save(c, v):
     )
 
 
+# Kayıt panelini başvuru kanalına gönderir veya var olanı yeniler. Ayar kaydetmekten ayrıdır, çünkü
+# üyelere görünen bir işlemdir.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.registration.publish_panel.
 async def registration_publish(c, v):
     from cogs.registration import publish_panel
 
@@ -232,6 +287,11 @@ async def registration_publish(c, v):
     return "Kayıt paneli yayımlandı."
 
 
+# Eksik kayıt kanalı ve rollerini kurulum asistanıyla oluşturur. Kilit, komut ve panelin aynı anda
+# çift kanal açmasını engeller.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.registration_setup.discover, cogs.registration_setup.inspect,
+# cogs.registration_setup.apply.
 async def registration_auto(c, v):
     from cogs.registration_setup import apply, discover, inspect
 
@@ -245,6 +305,10 @@ async def registration_auto(c, v):
 # Log kanalları
 
 
+# Log hedefi seçeneklerini botun güvenle yazabildiği kanallardan üretir. Uygunluğunu kaybeden
+# kayıtlı kanalı uyarıyla listede tutar.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.audit.usable, services.panel_fields.Field, same.
 def log_fields(c):
     rooms = [(str(ch.id), "#" + ch.name) for ch in c.g.text_channels if usable(ch, c.g, c.store)]
     # Kayıtlı kanal artık uygun değilse de görünsün, yoksa kaydetmek ayarı sessizce siler.
@@ -293,6 +357,8 @@ def log_fields(c):
     )
 
 
+# Ortak ve türe özel log hedeflerini, önbelleği ve rapor saatlerini okur.
+# Çağıran: modül düzeyi.
 def log_values(c):
     return {
         "log": c.ident("log"),
@@ -303,6 +369,10 @@ def log_values(c):
     }
 
 
+# Yeni log hedeflerini gizlilik açısından denetleyip kaydeder. Rapor veya önbellek koşulu
+# sağlanmazsa önceki hedeflere döner.
+# Çağıran: modül düzeyi.
+# Kullandığı: core.audit.usable, database.store.Denied, core.audit.destination.
 async def log_save(c, v):
     keys = ["log", *("log:" + k for k in ROUTES)]
     for key in keys:
@@ -347,6 +417,9 @@ XP = (
 )
 
 
+# XP miktarını, muaf rolü, duyuruyu ve kapalı kanalları okur. Silinmiş kanalları listeden ayıklar.
+# Çağıran: modül düzeyi.
+# Kullandığı: Context.keyed.
 def xp_values(c):
     return {
         "xp": c.number("message_xp", 10),
@@ -357,6 +430,10 @@ def xp_values(c):
     }
 
 
+# Ranks komutunu çalıştırır ve boş bırakılan seçimleri ayrıca kaldırır. Kapalı kanallar değişince
+# sıralama görünümünü yeniler.
+# Çağıran: modül düzeyi.
+# Kullandığı: Context.keyed.
 async def xp_save(c, v):
     await c.run("Ranks", "xpconfig", v["xp"], v["exempt"], v["channel"], v["text"])
     # Komut yazılmayan alanı korur. Formda boş bırakılan alan ise ayarı kaldırır.
@@ -369,6 +446,9 @@ async def xp_save(c, v):
     c.bot.get_cog("Ranks").refresh(c.g)
 
 
+# Otomatik ödül rollerini rol adı ve gereken değerle listeler.
+# Çağıran: modül düzeyi.
+# Kullandığı: Context.keyed.
 def rewards(c):
     rows = []
     for rid, value in c.keyed("reward:"):
@@ -377,13 +457,22 @@ def rewards(c):
     return rows
 
 
+# Yeni ödül rolünü Automation komutuyla ekler. Rolün güvenlik denetimi komutta kalır.
+# Çağıran: modül düzeyi.
 async def reward_add(c, v):
     return await c.run("Automation", "reward", v["role"], v["measure"], v["amount"])
 
 
+# Verilen ön ek için kaldırma işlevi üretir. Rol, ödül, sayaç ve komut sınırı listeleri aynı
+# davranışı kullanır.
+# Çağıran: modül düzeyi.
 def forget(prefix, label):
     """Ön ekli kaydı, rolü veya kanalı silinmiş olsa bile kaldır."""
 
+    # İstenen kaydın gerçekten bu ön ekte bulunduğunu doğrulayıp siler. Tarayıcı böylece ilgisiz
+    # bir ayarı kaldıramaz.
+    # Çağıran: forget.
+    # Kullandığı: Context.keyed, database.store.Denied.
     async def remove(c, key):
         if key not in dict(c.keyed(prefix)):
             raise Denied("Kayıt bulunamadı. Sayfayı yenile.")
@@ -396,6 +485,10 @@ def forget(prefix, label):
 # Koruma
 
 
+# Sohbet filtreleri ve yetkili sınırları için form alanlarını üretir. Her işlem türünün sınırı
+# LIMITS listesinden gelir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.Field.
 def guard_fields(c):
     return (
         Field(
@@ -443,6 +536,9 @@ def guard_fields(c):
     )
 
 
+# Koruma ayarlarını varsayılanlarıyla okur. Kaydedilmemiş bir sınır formda sıfır, yani kapalı
+# görünür.
+# Çağıran: modül düzeyi.
 def guard_values(c):
     return {
         "protect": c.get("protect") == "1",
@@ -461,6 +557,10 @@ def guard_values(c):
     }
 
 
+# Filtre ve sınırları birlikte yazar. Yeni içerik filtresinde özel log kanalını, sohbet korumasında
+# mesaj erişimini önceden denetler.
+# Çağıran: modül düzeyi.
+# Kullandığı: cogs.content_guard.require_log, database.store.Denied, cogs.filter_panel.domains.
 async def guard_save(c, v):
     from cogs.content_guard import require_log
     from cogs.filter_panel import domains
@@ -487,12 +587,20 @@ async def guard_save(c, v):
 # Destek
 
 
+# Kayıtlı destek konularını temiz listeye çevirir. Form alanları ve yayımlanan menü aynı sırayı
+# kullanır.
+# Çağıran: services.previews.support, support_fields, support_values, support_save ve 1 yer daha.
+# Kullandığı: cogs.ticket_views.topics.
 def support_topics(c):
     from cogs.ticket_views import TOPICS, topics
 
     return topics(c.get("topics", ",".join(TOPICS)))
 
 
+# Talep sürelerini, konu yetkililerini ve açılıp kapanabilen işlemleri forma dönüştürür. Yetkili
+# alanı sayısı konu sayısına göre değişir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.Field, support_topics.
 def support_fields(c):
     return (
         Field(
@@ -513,6 +621,10 @@ def support_fields(c):
     )
 
 
+# Destek ayarlarını form anahtarlarına göre okur. İşlem kapatma kayıtlarını açık seçeneğine ters
+# çevirir.
+# Çağıran: modül düzeyi.
+# Kullandığı: support_topics.
 def support_values(c):
     return {
         "claim": c.number("claim_minutes"),
@@ -522,6 +634,9 @@ def support_values(c):
     }
 
 
+# Değişen konu yetkililerini açık taleplere de uygular, sonra süreleri ve işlem seçimlerini yazar.
+# Çağıran: modül düzeyi.
+# Kullandığı: support_topics, cogs.events.Events.assign_staff, core.panel_actor.PanelInteraction.
 async def support_save(c, v):
     events = c.bot.get_cog("Events")
     for n, topic in enumerate(support_topics(c)):
@@ -535,6 +650,9 @@ async def support_save(c, v):
     )
 
 
+# Destek panelini gönderme penceresinin kanal, konu ve başlık alanlarını hazırlar.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.Field, support_topics.
 def support_publish_fields(c):
     return (
         Field("channel", "Panelin gönderileceği kanal", "channel", required=True),
@@ -551,6 +669,10 @@ def support_publish_fields(c):
     )
 
 
+# Konuları kaydedip destek panelini seçilen kanala gönderir. Gönderim izni yoksa komuttan önce
+# durur.
+# Çağıran: modül düzeyi.
+# Kullandığı: sendable.
 async def support_publish(c, v):
     hours = c.number("support_hours", 48)
     channel = sendable(c, v["channel"])
@@ -558,6 +680,10 @@ async def support_publish(c, v):
     return "Destek paneli yayımlandı. Eski paneli kanaldan silebilirsin."
 
 
+# Botun kanalda mesaj ve kart gönderebildiğini doğrular. Destek ve rol paneli yayımlama bunu
+# paylaşır.
+# Çağıran: support_publish, role_panel.
+# Kullandığı: database.store.Denied.
 def sendable(c, channel):
     perms = channel.permissions_for(c.g.me)
     if not (perms.view_channel and perms.send_messages and perms.embed_links):
@@ -574,6 +700,8 @@ INVITES = (
 )
 
 
+# Davet takibinin durumunu, hedefini ve ödül rolünü okur.
+# Çağıran: modül düzeyi.
 def invites_values(c):
     return {
         "track": c.get("track") == "1",
@@ -582,6 +710,8 @@ def invites_values(c):
     }
 
 
+# Davet ayarını Safety komutuna aktarır. Rol boşsa eski ödülün kaldırılmasını açıkça ister.
+# Çağıran: modül düzeyi.
 async def invites_save(c, v):
     await c.run(
         "Safety",
@@ -600,6 +730,9 @@ BIRTHDAY = (
 )
 
 
+# Doğum günü kaydını kanal, rol ve metin alanlarına ayırır. Kayıt yoksa hazır kutlama metnini
+# gösterir.
+# Çağıran: modül düzeyi.
 def birthday_values(c):
     channel, role, text = json.loads(c.get("celebrate") or "null") or (0, 0, BIRTHDAY_TEXT)
     return {
@@ -609,6 +742,8 @@ def birthday_values(c):
     }
 
 
+# Kutlama seçimini Automation komutunun denetimiyle kaydeder.
+# Çağıran: modül düzeyi.
 async def birthday_save(c, v):
     await c.run("Automation", "birthday", v["channel"], v["role"], v["text"])
 
@@ -619,14 +754,20 @@ TAG = (
 )
 
 
+# Aranacak kullanıcı adı etiketini ve verilecek rolü kaydeder. Metin boşsa özellik kapanır.
+# Çağıran: modül düzeyi.
 async def tag_save(c, v):
     await c.run("Automation", "tag", v["text"] or None, v["role"])
 
 
+# Ses odası oluşturma kanalını değiştirir veya kaldırır. Açık özel odalara dokunmaz.
+# Çağıran: modül düzeyi.
 async def rooms_save(c, v):
     c.put(lobby=v["lobby"].id if v["lobby"] else None)
 
 
+# Seçilen kategoride yeni giriş kanalı kurmak için Controls komutunu çalıştırır.
+# Çağıran: modül düzeyi.
 async def rooms_create(c, v):
     return await c.run("Controls", "lobby", v["category"])
 
@@ -634,6 +775,10 @@ async def rooms_create(c, v):
 # Sayaçlar
 
 
+# Kayıtlı sayaç kanallarını tür ve rol adıyla listeler. Silinmiş hedefler de kaldırılabilsin diye
+# görünür.
+# Çağıran: modül düzeyi.
+# Kullandığı: Context.keyed.
 def counters(c):
     rows = []
     for cid, value in c.keyed("counter:"):
@@ -644,6 +789,8 @@ def counters(c):
     return rows
 
 
+# Ses kanalını sayaca çevirme isteğini Automation komutuna verir.
+# Çağıran: modül düzeyi.
 async def counter_add(c, v):
     return await c.run("Automation", "counter", v["channel"], v["kind"], v["role"])
 
@@ -651,21 +798,32 @@ async def counter_add(c, v):
 # Seçilebilir roller
 
 
+# Rolü üyelerin seçebileceği listeye ekler. Community komutu ek yetkili rolleri reddeder.
+# Çağıran: modül düzeyi.
 async def selectable_add(c, v):
     return await c.run("Community", "allow_role", v["role"], True)
 
 
+# Yeni üyeye verilecek rol gerçekten değiştiyse Welcome komutunu çalıştırır. Aynı değeri kaydetmek
+# gereksiz log oluşturmaz.
+# Çağıran: modül düzeyi.
 async def join_save(c, v):
     if (str(v["role"].id) if v["role"] else "") != c.ident("join_role"):
         await c.run("Welcome", "auto", v["role"])
 
 
+# Üyelerin rol seçeceği mesajı istenen kanala gönderir. Kanal izinleri önceden denetlenir.
+# Çağıran: modül düzeyi.
+# Kullandığı: sendable, core.panel_actor.PanelInteraction.
 async def role_panel(c, v):
     channel = sendable(c, v["channel"])
     await c.bot.get_cog("Automation").panel(PanelInteraction(c.bot, c.g, c.actor, channel))
     return "Rol seçim paneli gönderildi."
 
 
+# Rolü tüm onaylı üyelere veya rastgele seçilenlere verir. Kişi ve süre sınırları Automation
+# komutunda uygulanır.
+# Çağıran: modül düzeyi.
 async def bulk_role(c, v):
     mode = "toplu" if v["mode"] == "all" else "rastgele"
     await c.run("Automation", "manage", v["role"], mode, None, v["minutes"], v["count"] or 1)
@@ -675,14 +833,22 @@ async def bulk_role(c, v):
 # İsim değiştirme ve komut erişimi
 
 
+# Üyenin değiştiremeyeceği isim ön ekini kaydeder. Boş değer mevcut simgeleri koruma davranışına
+# döndürür.
+# Çağıran: modül düzeyi.
 async def nickname_save(c, v):
     c.put(nickname_symbol=v["symbol"] or None)
 
 
+# Kendi adını değiştirebilen üyeler için izinsiz rolü oluşturur veya bulur.
+# Çağıran: modül düzeyi.
 async def nickname_create(c, v):
     return await c.run("Nicknames", "setup_role", c.get("nickname_symbol"))
 
 
+# Rol veya kanala bağlanmış komutları listeler. Silinen hedefleri de anlaşılır adla gösterir.
+# Çağıran: modül düzeyi.
+# Kullandığı: Context.keyed.
 def policies(c):
     rows = []
     for name, value in c.keyed("policy:"):
@@ -692,6 +858,10 @@ def policies(c):
     return rows
 
 
+# Sınır konabilecek komutları, rolü ve kanalı seçtiren formu üretir. Kritik komutlar editable
+# tarafından dışarıda bırakılır.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.panel_fields.Field, cogs.policy.editable.
 def policy_fields(c):
     from cogs.policy import editable
     from core.presentation import CATEGORY
@@ -708,6 +878,8 @@ def policy_fields(c):
     )
 
 
+# Seçilen komut sınırını Policy komutuyla kaydeder.
+# Çağıran: modül düzeyi.
 async def policy_add(c, v):
     return await c.run("Policy", "policy", v["name"], "ayarla", v["role"], v["channel"])
 
@@ -988,6 +1160,10 @@ GROUPS = {
 }
 
 
+# Bütün grupları güncel değer, liste ve düğmeleriyle tarayıcıya hazırlar. Sayfa bu veriden
+# kurulduğu için yeni grup çoğunlukla JavaScript değişikliği istemez.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: Context, resolve, cogs.hub.enabled, services.panel_fields.lists.
 def overview(bot, g):
     """Tüm grupların alanlarını ve kayıtlı değerlerini tarayıcı için derle."""
     from cogs.hub import enabled
@@ -1032,6 +1208,10 @@ def overview(bot, g):
     return {"groups": groups, "lists": lists(g), "previews": [list(pair) for pair in SETUP]}
 
 
+# Kaydet, ekle, kaldır ve çalıştır isteklerini ilgili gruba yönlendirir. İşlem bitince sonucu bot
+# loguna yazar.
+# Kullandığı: database.store.Denied, Context, services.panel_fields.read, resolve,
+# core.audit.audit_event.
 async def update(bot, g, actor, data):
     """Tek bir grubu kaydet veya grubun bir işlemini çalıştır. Geçmişe yazılacak özeti döndür."""
     group = GROUPS.get(data.get("group") if isinstance(data.get("group"), str) else None)

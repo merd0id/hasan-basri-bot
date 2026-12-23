@@ -98,6 +98,10 @@ MONTH = 30 * 86400
 LATE = 12 * 3600
 
 
+# Kişinin panel düzeyini güncel rol ve ayarlara göre bulur. Rolü alınan veya acil durumda erişimi
+# duran yetkili eski oturumla devam edemez.
+# Çağıran: cogs.dashboard.Dashboard.level.
+# Kullandığı: core.permissions.staff_level.
 def level_of(store, g, uid):
     """Panele girebilen yetkilinin düzeyi. Her istekte yeniden hesaplanır."""
     if uid == g.owner_id:
@@ -115,10 +119,15 @@ def level_of(store, g, uid):
     return None
 
 
+# Düzeye ait işlemleri komut sınırlarına göre süzer. Tarayıcı yalnızca izinli düğmeleri gösterir,
+# sunucu da aynı listeyle karar verir.
+# Çağıran: require, state, member_card.
 def rights(bot, g, actor, level):
     """Yetkilinin o anda kullanabildiği işlemler."""
     member = g.get_member(actor)
 
+    # Komuta özel rol şartı varsa kişinin o rolü taşıdığını doğrular. Şart yoksa işlem serbesttir.
+    # Çağıran: rights.
     def free(command):
         raw = bot.store.get(g.id, f"policy:{command}") if command else None
         role = json.loads(raw)[0] if raw else None
@@ -130,11 +139,19 @@ def rights(bot, g, actor, level):
     }
 
 
+# İşlem yetkilinin güncel listesinde değilse reddeder. Tarayıcıda gizli düğmenin elle çağrılmasını
+# engeller.
+# Çağıran: reply, member_act, desk_act.
+# Kullandığı: rights, database.store.Denied.
 def require(bot, g, actor, level, area, op):
     if not isinstance(op, str) or op not in rights(bot, g, actor, level).get(area, ()):
         raise Denied("Bu işlem için yetkin yok.")
 
 
+# Yetkili paneli açılırken kişi, sayfa, işlem ve süre sınırlarını hazırlar. Kurucuya özel ayarları
+# yanıta koymaz.
+# Çağıran: cogs.dashboard.Dashboard.staff, cogs.dashboard.Dashboard.api.
+# Kullandığı: rights, services.member_panel.avatar, live.
 def state(bot, g, actor, level):
     member = g.get_member(actor)
     return {
@@ -154,10 +171,17 @@ def state(bot, g, actor, level):
     }
 
 
+# Yetkilinin rozet sayılarını ve bildirimlerini toplar. Kendi mesajı hakkındaki şikâyet, bildireni
+# açığa çıkarmasın diye ayıklanır.
+# Çağıran: cogs.dashboard.Dashboard.staff, state, home, read.
+# Kullandığı: services.panel_home.notices.
 def live(bot, g, actor, level):
     """Rozet sayıları ve zil. Yetkilinin açamadığı sayfalar hiç gönderilmez."""
     db = bot.store.db
 
+    # Sunucu kimliğini sorguya ekleyip tek sayı döndürür. Rozet sayımlarında aynı okuma kodunun
+    # yazılmasını önler.
+    # Çağıran: live.
     def one(query, *args):
         return db.execute(query, (g.id, *args)).fetchone()[0]
 
@@ -190,6 +214,10 @@ def live(bot, g, actor, level):
     return data
 
 
+# Vaka satırlarını kişi adı, Türkçe işlem ve sonuçla tarayıcı biçimine çevirir. Ana sayfa ve işlem
+# listesi bunu paylaşır.
+# Çağıran: home, activity.
+# Kullandığı: services.member_panel.name_of, core.panel_actor.plain.
 def case_rows(g, rows):
     name = member_panel.name_of
     return [
@@ -210,6 +238,11 @@ def case_rows(g, rows):
 CASES = "SELECT id,actor,target,action,reason,created,status FROM cases WHERE guild=?"
 
 
+# Yetkililerin son bir aydaki ceza, bildirim, talep ve başvuru sayılarını birleştirir. Yönetici
+# ekipteki iş dağılımını buradan görür.
+# Çağıran: home, activity.
+# Kullandığı: core.permissions.admin_role, core.permissions.staff_level,
+# services.member_panel.name_of, services.member_panel.avatar.
 def team(bot, g):
     """Yetkililerin son 30 gündeki işlem sayıları."""
     db, since, totals = bot.store.db, int(time.time()) - MONTH, {}
@@ -261,11 +294,17 @@ def team(bot, g):
     return sorted(rows, key=lambda r: -sum(r[k] for k in keys))[:50]
 
 
+# Moderatöre üstlendiği işleri, yöneticiye ekip özetini hazırlar. Böylece iki düzey aynı kurucu
+# ekranını görmez.
+# Çağıran: read.
+# Kullandığı: live, services.live_panel.tickets, case_rows, team.
 def home(bot, g, actor, level):
     """Açılış ekranı. Moderatör kendi işlerini, yönetici ekibin durumunu görür."""
     db, now = bot.store.db, int(time.time())
     data = live(bot, g, actor, level)
 
+    # Ana sayfadaki sayım sorgusuna sunucuyu ekler ve sonucu verir.
+    # Çağıran: home.
     def one(query, *args):
         return db.execute(query, (g.id, *args)).fetchone()[0]
 
@@ -326,6 +365,9 @@ def home(bot, g, actor, level):
     }
 
 
+# Son yüz işlemi listeler. Moderatörden kişi seçimi kabul edilmez, yalnızca kendi kayıtları döner.
+# Çağıran: read.
+# Kullandığı: services.panel_fields.snowflake, case_rows, team.
 def activity(bot, g, actor, level, data):
     """Moderatör yalnızca kendi işlemlerini, yönetici bütün yetkililerinkini görür."""
     who = actor
@@ -341,6 +383,9 @@ def activity(bot, g, actor, level, data):
     }
 
 
+# Yetkilinin göremediği özel ses kanalının adını gizler. Panel, Discord izinlerinden daha fazla
+# bilgi vermemiş olur.
+# Çağıran: members, member_card.
 def visible_voice(g, actor, uid, name):
     """Yetkilinin Discord’da göremediği ses odasının adı panelde de görünmez."""
     member, viewer = g.get_member(uid), g.get_member(actor)
@@ -350,6 +395,10 @@ def visible_voice(g, actor, uid, name):
     return name if voice.channel.permissions_for(viewer).view_channel else ""
 
 
+# Üye aramasını member_panel işlevine verir, sonra ses odası adlarını yetkiliye göre süzer.
+# Yasaklılar listesi yöneticiye özeldir.
+# Çağıran: read.
+# Kullandığı: database.store.Denied, services.member_panel.search, visible_voice.
 async def members(bot, g, actor, level, data):
     if data.get("filter") == "banned" and level != "admin":
         raise Denied("Bu işlem için yetkin yok.")
@@ -360,6 +409,11 @@ async def members(bot, g, actor, level, data):
     return found
 
 
+# Kurucu kartından yalnızca CARD listesindeki alanları alır ve hedef üzerindeki yetkiyi hesaplar.
+# Bakiye gibi bilgiler sızmaz.
+# Çağıran: read.
+# Kullandığı: services.member_panel.card, rights, visible_voice, core.permissions.check_target,
+# database.store.Denied ve 1 yer daha.
 async def member_card(bot, g, actor, level, uid):
     full = await member_panel.card(bot, g, uid)
     can = rights(bot, g, actor, level)["member"]
@@ -391,6 +445,10 @@ async def member_card(bot, g, actor, level, uid):
     return card
 
 
+# Bildirim, talep veya başvuru sayfasını getirir. Yetkilinin kendi mesajıyla ilgili bildirimleri
+# çıkarır.
+# Çağıran: read.
+# Kullandığı: database.store.Denied.
 def desk(bot, g, actor, level, view):
     if view not in PAGES[level] or view not in ("reports", "tickets", "applications"):
         raise Denied("Bu sayfa için yetkin yok.")
@@ -403,6 +461,11 @@ def desk(bot, g, actor, level, view):
     return {"view": view, "data": data}
 
 
+# Talebin kanalını bulur ve Discord'daki talep erişimiyle aynı denetimi yapar. Panel konu yetkisini
+# aşmak için kullanılamaz.
+# Çağıran: reply, desk_act, read.
+# Kullandığı: services.live_panel.open_ticket, cogs.ticket_views.ticket_access,
+# core.panel_actor.PanelInteraction.
 def ticket_channel(bot, g, actor, data):
     """Yetkilinin bu talebe Discord’da da erişebildiğini doğrula."""
     from cogs.ticket_views import ticket_access
@@ -412,6 +475,11 @@ def ticket_channel(bot, g, actor, data):
     return channel
 
 
+# Yetkilinin yanıtını talep kanalına gönderir ve ilk yanıt zamanını yazar. Kanal herkese açılmışsa
+# mesaj göndermeden durur.
+# Çağıran: act.
+# Kullandığı: require, ticket_channel, database.store.Denied, services.panel_fields.parse,
+# services.panel_fields.Field ve 1 yer daha.
 async def reply(bot, g, actor, level, data):
     require(bot, g, actor, level, "tickets", "reply")
     channel = ticket_channel(bot, g, actor, data)
@@ -440,6 +508,10 @@ async def reply(bot, g, actor, level, data):
     return "Yanıt gönderildi."
 
 
+# Üye işlemini yetki listesinden geçirip member_panel.act işlevine verir. Kurucuya özel alanları
+# istekten çıkarır.
+# Çağıran: act.
+# Kullandığı: require, limit, services.member_panel.act.
 async def member_act(bot, g, actor, level, data):
     op = data.get("op")
     require(bot, g, actor, level, "member", op)
@@ -450,11 +522,18 @@ async def member_act(bot, g, actor, level, data):
     return await member_panel.act(bot, g, actor, clean)
 
 
+# Susturma süresini yetkilinin düzeyine göre sınırlar. Moderatör bir, yönetici yedi gün verebilir.
+# Çağıran: member_act.
+# Kullandığı: database.store.Denied.
 def limit(level, minutes):
     if type(minutes) is not int or not 0 < minutes <= MINUTES[level]:
         raise Denied(f"En fazla {MINUTES[level] // 1440} gün susturabilirsin.")
 
 
+# Bildirim, talep ve başvuru işlemlerini denetleyip live_panel.act işlevine aktarır. Yanıt gönderme
+# ayrı istekle yapılır.
+# Çağıran: act.
+# Kullandığı: database.store.Denied, require, ticket_channel, services.live_panel.act.
 async def desk_act(bot, g, actor, level, data):
     view, op = data.get("view"), data.get("op")
     if view not in ("reports", "tickets", "applications"):
@@ -467,12 +546,20 @@ async def desk_act(bot, g, actor, level, data):
     return await live_panel.act(bot, g, actor, data)
 
 
+# Yazma isteğini üye, masa veya talep yanıtı işlevine yönlendirir. Panel sunucusu dönen kısa sonucu
+# geçmişe yazar.
+# Çağıran: cogs.dashboard.Dashboard.staff.
+# Kullandığı: member_act, desk_act, reply.
 async def act(bot, g, actor, level, data):
     """Yazan istekler. Dönen metin işlem geçmişine de yazılır."""
     run = {"memberAct": member_act, "deskAct": desk_act, "ticketReply": reply}[data["action"]]
     return await run(bot, g, actor, level, data)
 
 
+# Yalnızca okuma yapan yetkili isteklerini ilgili ekrana yönlendirir. Talep görüşmesinde kanal
+# erişimini ayrıca doğrular.
+# Çağıran: cogs.dashboard.Dashboard.staff.
+# Kullandığı: live, home, members, services.panel_fields.snowflake, member_card ve 4 yer daha.
 async def read(bot, g, actor, level, data):
     action = data["action"]
     if action == "live":
@@ -493,6 +580,9 @@ async def read(bot, g, actor, level, data):
 
 
 # Kurucunun Panel erişimi sayfası
+# Yönetici rolü olarak seçilebilecek rolleri verir. Moderatörden aşağıdaki rolün daha geniş panel
+# yetkisi almasını önler.
+# Çağıran: access_view, access_save.
 def choices(bot, g):
     """Yönetici olabilecek roller. Moderatör rolünün üstünde olmalı."""
     roles = bot.store.roles(g.id)
@@ -504,6 +594,9 @@ def choices(bot, g):
     ]
 
 
+# Rolün Discord'daki güçlü izinlerini listeler. Kurucu paneli kısıtlasa bile kişinin Discord'da
+# neler yapabildiğini görür.
+# Çağıran: access_view.side.
 def powerful(role):
     """Discord içinde sunucu ayarlarını değiştirmeye yeten izinler."""
     p = role.permissions
@@ -516,11 +609,18 @@ def powerful(role):
     return [name for name, on in names.items() if on]
 
 
+# Panel erişimi sayfasının rol, kişi, açık durum ve oturum bilgilerini toplar.
+# Çağıran: cogs.dashboard.Dashboard.access_view.
+# Kullandığı: core.permissions.admin_role, choices.
 def access_view(bot, g, ready, url, sessions):
     store = bot.store
     roles = store.roles(g.id)
     moderator, admin = g.get_role(roles[0]) if roles else None, admin_role(store, g)
 
+    # Yönetici veya moderatör sütunu için rolü taşıyan kişileri ve güçlü izinleri hazırlar. İki
+    # sütunun aynı kodu kullanmasını sağlar.
+    # Çağıran: access_view.
+    # Kullandığı: services.member_panel.avatar, powerful.
     def side(level, role):
         return {
             "on": store.get(g.id, SWITCH[level]) == "1",
@@ -544,6 +644,10 @@ def access_view(bot, g, ready, url, sessions):
     }
 
 
+# Yönetici rolünü ve panel girişlerini doğrulayıp birlikte kaydeder. Değişikliği sunucu loguna
+# işler.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: database.store.Denied, choices, core.audit.audit_event.
 async def access_save(bot, g, actor, data):
     """Yönetici rolünü ve iki girişi birlikte kaydet."""
     chosen = data.get("role")

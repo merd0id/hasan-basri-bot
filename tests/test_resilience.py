@@ -10,9 +10,13 @@ from database.store import Store
 from services.moderation import perform
 
 
+# Dönemsel görevin tek hatadan sonra durmadığını ve hatayı logladığını sınar.
+# Kullandığı: core.loops.resilient.
 def test_loop_survives_unexpected_error(caplog):
     calls = []
 
+    # İlk turda hata verir, üçüncü turda kendini durdurur.
+    # Çağıran: zamanlayıcı (seconds=0.01), test_loop_survives_unexpected_error.run.
     @tasks.loop(seconds=0.01)
     @resilient
     async def job():
@@ -22,6 +26,9 @@ def test_loop_survives_unexpected_error(caplog):
         if len(calls) == 3:
             job.stop()
 
+    # Görevi başlatıp kendiliğinden bitmesini bekler.
+    # Çağıran: test_loop_survives_unexpected_error.
+    # Kullandığı: test_loop_survives_unexpected_error.job.
     async def run():
         job.start()
         await asyncio.wait_for(job.get_task(), 2)
@@ -31,7 +38,11 @@ def test_loop_survives_unexpected_error(caplog):
     assert "Dönemsel görev başarısız" in caplog.text
 
 
+# Hata korumasının görev iptalini yutmadığını doğrular.
+# Kullandığı: core.loops.resilient.
 def test_resilient_keeps_cancellation():
+    # Görevin iptal edilmesini taklit eder.
+    # Çağıran: test_resilient_keeps_cancellation.
     @resilient
     async def job():
         raise asyncio.CancelledError
@@ -40,6 +51,9 @@ def test_resilient_keeps_cancellation():
         asyncio.run(job())
 
 
+# Bütün modül tabloları kurulu geçici veritabanı verir.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, database.modules.install.
 @pytest.fixture
 def store():
     database = Store(":memory:")
@@ -51,6 +65,9 @@ def store():
     database.db.close()
 
 
+# Üyeye karantina rolüyle birlikte susturma uygular.
+# Çağıran: test_repeat_timeout_extends_quarantine, test_manual_quarantine_role_is_left_alone.
+# Kullandığı: services.moderation.perform.
 def timeout(store, target, role, minutes):
     guild = Obj(
         name="Sunucu",
@@ -76,14 +93,20 @@ def timeout(store, target, role, minutes):
     return interaction.followup.send
 
 
+# Üyenin karantina rolünün biteceği zamanı okur.
+# Çağıran: test_repeat_timeout_extends_quarantine, test_manual_quarantine_role_is_left_alone.
 def expiry(store):
     return store.db.execute("SELECT expires FROM timed_roles WHERE user=12").fetchone()
 
 
+# Yeni susturmanın karantinayı uzatabildiğini ama kısaltmadığını sınar.
+# Kullandığı: timeout, expiry.
 def test_repeat_timeout_extends_quarantine(store):
     role = Obj(id=7)
     roles = set()
 
+    # Üyeye verilen rolü test listesine ekler.
+    # Çağıran: test_repeat_timeout_extends_quarantine.
     async def add_roles(r, reason=None):
         roles.add(r.id)
 
@@ -110,6 +133,8 @@ def test_repeat_timeout_extends_quarantine(store):
     assert expiry(store)[0] == longest
 
 
+# Elle verilmiş karantina rolünün süreye bağlanmadığını doğrular.
+# Kullandığı: timeout, expiry.
 def test_manual_quarantine_role_is_left_alone(store):
     role = Obj(id=7)
     target = Obj(

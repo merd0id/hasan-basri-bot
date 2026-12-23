@@ -55,6 +55,9 @@ DEFAULTS = {
 PREFIXES = ("!", "!.", ".", "?", "!!", "$", "-", "+", "~")
 
 
+# Ayardaki komutları COMMANDS listesiyle karşılaştırır. Sürüm güncellemesinde adı kalkan komut
+# kayıtlı ayarı geçersiz kılmasın diye vardır.
+# Çağıran: settings.
 def current(cfg):
     """Kaldırılmış komutlara kalan kısayol ayarlarını yok say."""
     cfg["disabled"] = [n for n in cfg["disabled"] if n in COMMANDS]
@@ -62,6 +65,10 @@ def current(cfg):
     return cfg
 
 
+# Kayıtlı ayarı JSON'dan okur, yoksa kapalı bir varsayılan döndürür. Varsayılan DEFAULTS kopyalanır
+# ki bir sunucunun değişikliği diğerlerine geçmesin.
+# Çağıran: core.help_panel.HelpView.card, panel, Launch.open, handle ve 2 yer daha.
+# Kullandığı: current.
 def settings(store, gid):
     raw = store.get(gid, KEY)
     return (
@@ -82,11 +89,18 @@ def settings(store, gid):
     )
 
 
+# Küçük harfe çevirir, fold açıksa Türkçe harfleri de sadeleştirir. "İ" önce elle çevrilir, çünkü
+# Python onu iki karaktere böler.
+# Çağıran: mapping, parse.
 def norm(text, cfg):
     text = text.replace("İ", "i").casefold()
     return text.translate(str.maketrans("çğıöşü", "cgiosu")) if cfg["fold"] else text
 
 
+# Komut adlarını ve kısayolları tek sözlükte toplar. Yinelenen veya geçersiz kısayolda Denied
+# yükselir, bu yüzden ayar kaydedilirken doğrulama olarak da kullanılır.
+# Çağıran: panel, parse.
+# Kullandığı: norm, database.store.Denied.
 def mapping(cfg):
     names = {norm(n, cfg): n for n in COMMANDS}
     for n, words in cfg["aliases"].items():
@@ -105,6 +119,9 @@ def mapping(cfg):
     return {k: v for k, v in names.items() if v not in cfg["disabled"]}
 
 
+# Metin, ses ve sahne kanallarını kimlik ve ad olarak verir. Kimlik metindir, çünkü tarayıcı bu
+# büyüklükteki sayıları yuvarlar.
+# Çağıran: panel.
 def rooms(g):
     return {
         str(c.id): c.name
@@ -116,6 +133,10 @@ def rooms(g):
     }
 
 
+# Web panelindeki kısayol sayfasının verisini hazırlar, shortcutsSave isteğinde yeni ayarı alan
+# alan doğrulayıp kaydeder. Tarayıcıdan gelen veriye güvenilmediği için türler de karşılaştırılır.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: settings, rooms, database.store.Denied, allowed, mapping.
 def panel(bot, g, data):
     cfg = settings(bot.store, g.id)
     channels = rooms(g)
@@ -157,6 +178,10 @@ def panel(bot, g, data):
     }
 
 
+# Ön eki ve komutu ayırır, (komut, geri kalan metin, yazım_hatası_mı) döndürür. Ad bulunamazsa
+# yakın bir adı önerir. Uzun ön ek önce denenir, yoksa "!." yazımı "!" sanılırdı.
+# Çağıran: handle.
+# Kullandığı: norm, mapping.
 def parse(content, cfg):
     prefix = next(
         (
@@ -184,6 +209,10 @@ def parse(content, cfg):
     return name, parts[1] if len(parts) > 1 else "", False
 
 
+# Ayarı, kanalı, acil durumu, Discord iznini ve /komutayar sınırını birlikte denetler. Metin
+# kısayolu slash komutunun kısıtlarını aşmanın bir yolu olmamalı.
+# Çağıran: core.help_panel.HelpView.card, panel, Launch.open, handle.
+# Kullandığı: core.permissions.policy_allows.
 def allowed(i, cfg, name):
     return (
         cfg["enabled"]
@@ -197,7 +226,14 @@ def allowed(i, cfg, name):
     )
 
 
+# Kısayol kartındaki "/komut aç" düğmesi. Metin mesajına kişisel yanıt verilemediği için komut bu
+# düğmenin etkileşimiyle açılır.
+# Kullanan: handle.
+# Temel sınıf: discord.ui.View.
 class Launch(discord.ui.View):
+    # Sahibi, komutu, parametreyi ve bitiş anını saklar, düğmenin adını ve simgesini komuta göre
+    # yazar.
+    # Kullandığı: Launch.open.
     def __init__(self, owner, name, arg, ttl):
         super().__init__(timeout=ttl)
         self.owner, self.name, self.arg = owner, name, arg
@@ -206,9 +242,17 @@ class Launch(discord.ui.View):
         self.used = False
         self.deadline = monotonic() + ttl
 
+    # Hatayı ortak error işlevine iletir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, interaction, exc, item):
         await error(interaction, exc)
 
+    # Yetkiyi tıklama anında yeniden denetler ve komutun kendi işlevini çağırır. Düğme bir kez
+    # kullanılır. Ek yetki isteyen komutlar buradan açılmaz.
+    # Çağıran: düğmeye basılması, Launch.
+    # Kullandığı: settings, allowed, database.store.Denied, core.help_panel.HelpView,
+    # core.screens.personal ve 2 yer daha.
     @discord.ui.button(style=discord.ButtonStyle.primary)
     async def open(self, i, button):
         bot = i.client
@@ -253,6 +297,10 @@ class Launch(discord.ui.View):
                 pass
 
 
+# Kısayola benzeyen mesajı işler, koşullar uygunsa kartı gönderir. True dönmesi mesajın ele
+# alındığını anlatır. Üye başına bekleme süresi, kanalın kartlarla dolmasını önler.
+# Çağıran: cogs.guard.Guard.on_message.
+# Kullandığı: settings, parse, allowed, latency_text, Launch ve 2 yer daha.
 async def handle(bot, m):
     if (
         not m.content
@@ -329,6 +377,9 @@ async def handle(bot, m):
     return True
 
 
+# Gecikmeyi milisaniye yazar. discord.py henüz ölçüm yapmadıysa değer sayı olmadığından bekleme
+# metni döner.
+# Çağıran: cogs.community.Community.ping, handle.
 def latency_text(bot):
     ms = bot.latency * 1000
     return f"**{ms:.0f} ms**" if ms >= 0 else "Ölçülüyor…"

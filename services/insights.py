@@ -7,6 +7,11 @@ from core.audit import ROUTES
 from services.ranking import today
 
 
+# Son yedi günün logları, disk ve veritabanı boyutu, ekonomi toplamları ile üye sıralamasını tek
+# sözlükte toplar. Web panelindeki yönetim özeti her bölüm için ayrı istek atmasın diye hepsi
+# burada hazırlanır.
+# Çağıran: cogs.dashboard.Dashboard.snapshot.
+# Kullandığı: services.ranking.today, trends.
 def insights(bot, g):
     """Sunucunun yönetim özetini derle."""
     db = bot.store.db
@@ -16,6 +21,9 @@ def insights(bot, g):
     )
     latency = getattr(bot, "latency", math.nan)
 
+    # Verilen toplama sorgusunu bu sunucunun kimliğiyle çalıştırır. Tablo boşken SQL boş değer
+    # döndürdüğü için sonucu sıfıra çevirir.
+    # Çağıran: insights.
     def total(sql):
         """Sunucuya bağlı sorgunun toplamını boşsa sıfır olarak döndür."""
         return db.execute(sql, (g.id,)).fetchone()[0] or 0
@@ -84,6 +92,9 @@ def insights(bot, g):
     }
 
 
+# Çevrimiçi üye örneklerini grafik için aralıklara böler. Yakın geçmiş ayrıntılı, eskisi saatlik
+# gelir; böylece 60 günlük veri panele küçük bir yanıtla sığar.
+# Çağıran: trends.
 def presence(db, gid):
     """Son iki saati beşer dakika, daha eski örnekleri saatlik özetle döndür."""
     end = db.execute("SELECT unixepoch()/300*300").fetchone()[0]
@@ -106,6 +117,10 @@ def presence(db, gid):
     return {"end": end, "rows": rows, "latest": latest}
 
 
+# Saatlik mesaj yoğunluğunu, en hareketli kanalları, yetkili işlem sayılarını ve sağlık örneklerini
+# okur. Paneldeki eğilim grafikleri bu verilerle çizilir.
+# Çağıran: insights.
+# Kullandığı: presence.
 def trends(db, gid):
     """Etkinlik dönemlerini karşılaştır."""
     hourly = dict(
@@ -142,6 +157,9 @@ def trends(db, gid):
     }
 
 
+# Gecikme, veritabanı boyutu ve üye sayısını saat başına bir satır olarak yazar. Aynı saat içinde
+# tekrar çağrılırsa kayıt çoğalmaz.
+# Çağıran: cogs.automation.Automation.sample.
 def record_health(bot, g):
     """Sağlık ölçümünü sunucu için kaydet."""
     db = bot.store.db

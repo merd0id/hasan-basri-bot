@@ -28,6 +28,10 @@ NAMES = {
 }
 
 
+# Alanın metin olduğunu, uzunluğunu ve zorunluluğunu denetler. Bütün tasarım alanları aynı hata
+# biçimini kullansın diye ortaktır.
+# Çağıran: address, clean, act.
+# Kullandığı: database.store.Denied.
 def text(value, label, limit, required=False):
     if not isinstance(value, str) or len(value) > limit:
         raise Denied(f"{label} en fazla {limit} karakter olabilir.")
@@ -36,6 +40,10 @@ def text(value, label, limit, required=False):
     return value.strip()
 
 
+# Alan veya düğme listesinin türünü ve sayısını denetler. clean satırları güvenle okuyabilsin diye
+# önce çağrılır.
+# Çağıran: clean.
+# Kullandığı: database.store.Denied.
 def rows(value, label, limit):
     if not isinstance(value, list) or len(value) > limit:
         raise Denied(f"En fazla {limit} {label} ekleyebilirsin.")
@@ -44,6 +52,10 @@ def rows(value, label, limit):
     return value
 
 
+# Bağlantı düğmesinin adresini çözümler, boşluk ve eksik alan adını reddeder. Discord'un kabul
+# etmeyeceği adres gönderim öncesi yakalanır.
+# Çağıran: clean.
+# Kullandığı: text, database.store.Denied.
 def address(value):
     """Düğme yalnızca https adresine gider."""
     url = text(value, "Düğme bağlantısı", 512, True)
@@ -57,6 +69,10 @@ def address(value):
     return url
 
 
+# Gelen veriden yalnızca bilinen alanları alıp yeni bir sözlük kurar. Beklenmeyen alan veritabanına
+# veya mesaja geçmez, toplam metin sınırı da burada sınanır.
+# Çağıran: act.
+# Kullandığı: database.store.Denied, text, rows, address.
 def clean(data):
     """Tarayıcıdan gelen tasarımı Discord sınırlarına göre doğrula."""
     if not isinstance(data, dict):
@@ -88,6 +104,10 @@ def clean(data):
     return design
 
 
+# Base64 görseli açar, küçültür ve JPEG olarak yeniden yazar. Çok büyük resim ve zararlı dosya
+# sunucuyu yormadan reddedilir.
+# Çağıran: act.
+# Kullandığı: database.store.Denied.
 def picture(raw):
     """Görseli denetle ve yeniden kaydet. Konum gibi gizli bilgiler silinir."""
     if raw in (None, ""):
@@ -109,12 +129,18 @@ def picture(raw):
     return base64.b64encode(out.getvalue()).decode()
 
 
+# Tasarımda gönderilebilecek bir metin, kart veya görsel bulunduğunu söyler. act boş mesajı bununla
+# erken durdurur.
+# Çağıran: act.
 def visible(design, image):
     """Discord boş mesajı kabul etmez."""
     card = design["card"] and any((design["title"], design["description"], design["fields"], image))
     return bool(design["content"] or card or image)
 
 
+# Doğrulanmış tasarımdan metin, kart, dosya ve bağlantı düğmelerini hazırlar. act dönen seçenekleri
+# channel.send çağrısına verir.
+# Çağıran: act.
 def message(design, image=""):
     """Tasarımı discord.py gönderim seçeneklerine çevir."""
     options = {"content": design["content"] or None}
@@ -143,12 +169,17 @@ def message(design, image=""):
     return options
 
 
+# Şablon tablosunu yoksa oluşturur. Aynı sunucuda aynı ad iki kez kullanılamaz.
+# Çağıran: database.modules.install.
 def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS panel_designs(
       id INTEGER PRIMARY KEY,guild INTEGER,name TEXT,body TEXT,image TEXT DEFAULT '',
       updated INTEGER DEFAULT(unixepoch()),UNIQUE(guild,name))""")
 
 
+# Kayıtlı şablonları, gönderim yapılabilen kanalları ve sınırları tasarım sayfasına verir. Liste
+# küçük kalsın diye görselin kendisini göndermez.
+# Çağıran: cogs.dashboard.Dashboard.manage.
 def overview(bot, g):
     from services.live_panel import CHATS
 
@@ -173,6 +204,10 @@ def overview(bot, g):
     }
 
 
+# Şablonu yalnızca kendi sunucusunda arar ve kimliği doğrular. Kaydetme, silme ve görseli koruma
+# işlemleri bunu kullanır.
+# Çağıran: cogs.dashboard.Dashboard.manage, act.
+# Kullandığı: database.store.Denied.
 def template(db, gid, ident):
     if type(ident) is not int or not 0 < ident < 2**53:
         raise Denied("Şablonu seç.")
@@ -184,6 +219,10 @@ def template(db, gid, ident):
     return row
 
 
+# Paneldeki kaydet, sil ve gönder isteklerini işler. Resim işleme ayrı iş parçacığında yapılır, bot
+# bu sırada olaylara yanıt vermeyi sürdürür.
+# Çağıran: cogs.dashboard.Dashboard.manage.
+# Kullandığı: template, database.store.Denied, clean, picture, visible ve 4 yer daha.
 async def act(bot, g, actor, data):
     """Şablonu kaydet, sil veya tasarımı kanala gönder."""
     db, op = bot.store.db, data.get("op")

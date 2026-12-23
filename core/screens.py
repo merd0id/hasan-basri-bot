@@ -28,13 +28,21 @@ INFO_COMMANDS = {
 }
 
 
+# messages mesaj kimliğine, commands (sunucu, üye, komut) üçlüsüne göre açık ekranı tutar. Aynı
+# komut yeniden açılınca eskisini kapatabilmek için bu kayıt gerekir.
+# Kullanan: Screen, personal.
 class Screens:
     """Her botun açık mesajlarını ve son komut ekranlarını ayrı tut."""
 
+    # İki boş sözlük açar. Kayıt yalnızca bellektedir, bot yeniden başlayınca eski ekranlar zaten
+    # geçersizdir.
     def __init__(self):
         self.messages = {}
         self.commands = {}
 
+    # Kaydı bot nesnesine ilk istekte ekler ve sonra hep aynısını verir. Testlerde her sahte bot
+    # kendi kaydını alır.
+    # Çağıran: Screen, personal.
     @classmethod
     def for_interaction(cls, i):
         client = getattr(i, "client", i)
@@ -43,7 +51,13 @@ class Screens:
         return client._personal_screens
 
 
+# Tek bir kişisel mesajın süresini, sahibini ve kapanışını yönetir. personal işlevi süreli her
+# yanıt için bir tane kurar.
+# Kullanan: personal.
 class Screen:
+    # Görünümün süresini ayarlar, düğmelerin işlevlerini guard ile sarar ve sona "Kapat" düğmesi
+    # ekler. Böylece her ekran aynı kuralları kendi kodunda tekrarlamaz.
+    # Kullandığı: Screens.for_interaction, Screens, Screen.close, Screen.guard, Screen.dismiss.
     def __init__(self, i, view, seconds):
         self.view = view
         self.seconds = seconds
@@ -65,7 +79,14 @@ class Screen:
         button.callback = self.dismiss
         view.add_item(button)
 
+    # Verilen düğme işlevini denetimli bir sürümle değiştirir. Sahiplik, çift tıklama ve kapanmış
+    # ekran sınamaları burada toplanır.
+    # Çağıran: Screen, screen_modal.
     def guard(self, callback):
+        # Ekranı ve kullanıcıyı denetler, işlem sürerken busy sayacını artırır. İşlem sırasında
+        # süre dolduysa kapanışı işlem bitene kadar erteler, yanıt yarıda silinmez.
+        # Çağıran: Screen.guard.
+        # Kullandığı: database.store.Denied, Screen.use_message, Screen.close.
         @wraps(callback)
         async def run(i):
             if self.closed or i.user.id != self.owner:
@@ -88,18 +109,29 @@ class Screen:
 
         return run
 
+    # Silme işini yeni etkileşimin webhook'una bağlar. Discord etkileşim belirteci 15 dakika
+    # geçerlidir, uzun süre açık ekran eski belirteçle silinemez.
+    # Çağıran: Screen.guard.run.
     def use_message(self, webhook, message_id):
+        # Mesajı kimliğiyle siler. close bu işlevi self.delete adıyla çağırır.
+        # Çağıran: Screen.use_message.
         async def delete():
             await webhook.delete_message(message_id)
 
         self.delete = delete
 
+    # "Kapat" düğmesinin işlevi. Yalnızca ekranın sahibi basınca mesajı siler.
+    # Çağıran: Screen.
+    # Kullandığı: Screen.close.
     async def dismiss(self, i):
         if i.user.id == self.owner:
             await i.response.defer()
             self.delete = i.delete_original_response
             await self.close()
 
+    # Ekranı kapanmış sayar, kayıtlardan çıkarır ve görünümü durdurur. Mesajı silmez, çünkü yerine
+    # başka bir ekran gelmiş olabilir.
+    # Çağıran: Screen.close.
     def detach(self):
         self.closed = True
         if self.registry.commands.get(self.key) is self:
@@ -108,6 +140,10 @@ class Screen:
             del self.registry.messages[self.message_id]
         self.view.stop()
 
+    # Süre dolunca veya kullanıcı kapatınca mesajı siler. İşlem sürüyorsa yalnızca pending işareti
+    # koyar. Mesaj zaten silinmişse hata saymaz.
+    # Çağıran: Screen, Screen.guard.run, Screen.dismiss.
+    # Kullandığı: Screen.detach.
     async def close(self):
         if self.busy:
             self.pending = True
@@ -123,6 +159,11 @@ class Screen:
             logging.getLogger(__name__).warning("Kişisel ekran silinemedi.", exc_info=True)
 
 
+# Formun süresini ve gönderim işlevini ait olduğu ekrana bağlar. Ekran kapandıktan sonra gönderilen
+# form reddedilir.
+# Çağıran: cogs.bank.BankView.deposit, cogs.bank.BankView.withdraw, cogs.bot_profile.Editor.add,
+# cogs.bot_profile.Editor.edit ve 15 yer daha.
+# Kullandığı: Screen.guard.
 def screen_modal(view, modal):
     """Kapanan ekranın formunu geçersiz kıl, gönderim sırasında mesajı koru."""
     screen = getattr(view, "_personal_screen", None)
@@ -132,6 +173,12 @@ def screen_modal(view, modal):
     return modal
 
 
+# Botun bütün kişisel yanıtları buradan geçer. mode değerine göre gönderir veya düzenler, komut
+# rengini uygular, süreli ekranı kaydeder ve aynı komutun eski ekranını kapatır. Üyenin sohbetinde
+# eski yanıtlar birikmesin diye vardır.
+# Çağıran: cogs.admin.Admin.logs, cogs.admin.Admin.search_logs, cogs.admin.Admin.settings,
+# cogs.admin.Admin.purge ve 88 yer daha.
+# Kullandığı: Screens.for_interaction, Screens, core.presentation.themed_card, Screen.
 async def personal(i, *args, seconds=None, mode="send", command_name=None, **kwargs):
     """Yalnızca kişisel yanıtlar için kullan. Etkin oyunlarda süreyi sıfır ver."""
     command = getattr(i, "command", None)

@@ -12,11 +12,18 @@ from core.screens import CONFIRMED, ERROR, SUCCESS, personal
 from core.theme import ORANGE
 
 
+# Etiketin yanına numarayı ekler. Aynı adlı üyelerde ceza verilecek hesabın karışmasını önler.
+# Çağıran: services.moderation.perform.
 def target_label(member):
     """Üye etiketini Discord kimliğiyle birlikte göster."""
     return f"{member.mention} ({member.id})"
 
 
+# Metni command_card ile karta çevirir. Yanıt daha önce ertelendiyse followup, değilse ilk yanıt
+# olarak yollar, komutlar bu farkı düşünmez.
+# Çağıran: cogs.admin.Admin.lock, cogs.admin.Admin.unlock, cogs.admin.Admin.slowmode,
+# cogs.admin.Admin.emergency ve 74 yer daha.
+# Kullandığı: core.screens.personal, core.presentation.command_card.
 async def reply(interaction, title, body, *, seconds=None):
     """Etkileşimin durumuna uygun yanıtı gönder."""
     await personal(
@@ -31,6 +38,8 @@ async def reply(interaction, title, body, *, seconds=None):
 COUNTDOWNS = set()
 
 
+# Saniyeyi saat ve dakikaya böler. precise=False ödül gibi uzun beklemelerde saniyeyi gizler.
+# Çağıran: cogs.arcade.Arcade.wallet, countdown.card.
 def remaining(seconds, precise=True):
     """Kalan süreyi saat, dakika ve istenirse saniye olarak yaz."""
     minutes, sec = divmod(max(0, int(seconds)), 60)
@@ -40,9 +49,16 @@ def remaining(seconds, precise=True):
     return f"{hours} saat {minutes:02} dakika {sec:02} saniye"
 
 
+# Bekleme kartını gönderir ve bir dakika boyunca her saniye yenileyen görevi başlatır. COUNTDOWNS,
+# görev sürerken bellekten silinmesini önler.
+# Çağıran: cogs.arcade.Arcade.daily, cogs.arcade.Arcade.work.
+# Kullandığı: core.screens.personal.
 async def countdown(interaction, title, body, until, command):
     """Açık kaldığı bir dakika boyunca kalan süreyi canlı göster."""
 
+    # Kalan süreyi o anki saate göre yeniden hesaplayıp kartı üretir.
+    # Çağıran: countdown, countdown.tick.
+    # Kullandığı: remaining, core.presentation.command_card.
     def card():
         left = until - time.time()
         text = f"⏳ **{remaining(left)}**" if left > 0 else "✅ **Hazır!**"
@@ -55,6 +71,9 @@ async def countdown(interaction, title, body, until, command):
     view = discord.ui.View(timeout=ERROR)
     await personal(interaction, embed=card(), view=view, seconds=ERROR)
 
+    # Ekran kapanana veya süre dolana kadar kartı düzenler. Mesaj silinmişse sessizce biter.
+    # Çağıran: countdown.
+    # Kullandığı: countdown.card.
     async def tick():
         while not view.is_finished():
             await asyncio.sleep(1)
@@ -76,17 +95,26 @@ async def countdown(interaction, title, body, until, command):
     task.add_done_callback(COUNTDOWNS.discard)
 
 
+# Geri alınması zor işlemlerden önce gösterilen Onayla ve Vazgeç düğmeleri.
+# Kullanan: confirm.
+# Temel sınıf: discord.ui.View.
 class Confirmation(discord.ui.View):
+    # Karar gelene kadar accepted False kalır. Süre dolarsa da işlem yapılmamış olur.
     def __init__(self, actor):
         """Kararı yalnızca actor kimliğine bağla ve 35 saniye bekle."""
         super().__init__(timeout=35)
         self.actor = actor
         self.accepted = False
 
+    # Kimliği karşılaştırır, başkasının onayı sayılmaz.
+    # Çağıran: her tıklamadan önce discord.py.
     async def interaction_check(self, interaction):
         """Yalnızca onay istenen hesabın düğmeye basmasına izin ver."""
         return interaction.user.id == self.actor
 
+    # Kartı günceller, accepted değerini True yapar ve bekleyen confirm işlevini uyandırır.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.personal.
     @discord.ui.button(label="Onayla", emoji="✅", style=discord.ButtonStyle.danger)
     async def accept(self, interaction, button):
         """Onay seçimini kaydet."""
@@ -100,6 +128,9 @@ class Confirmation(discord.ui.View):
         self.accepted = True
         self.stop()
 
+    # Kartı günceller ve beklemeyi bitirir, accepted False kaldığı için işlem yapılmaz.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.personal.
     @discord.ui.button(label="Vazgeç", emoji="↩️")
     async def cancel(self, interaction, button):
         """İptal seçimini kaydet."""
@@ -109,6 +140,11 @@ class Confirmation(discord.ui.View):
         self.stop()
 
 
+# Onay kartını gösterir ve düğmeye basılmasını bekler. True dönerse çağıran, koşulları yeniden
+# denetleyip işlemi yapar. CONFIRMED işareti sonucun onay kartının yerine yazılmasını sağlar.
+# Çağıran: cogs.arcade.checkout, cogs.automation.Automation.manage, cogs.content_guard.review,
+# cogs.controls.Controls.shield ve 17 yer daha.
+# Kullandığı: core.panel_actor.PanelInteraction, Confirmation, core.screens.personal.
 async def confirm(interaction, text):
     """Kullanıcının kararını veya zaman aşımını bekle."""
     from core.panel_actor import PanelInteraction

@@ -3,11 +3,15 @@ from tools.audit_deps import ACCEPTED, review, uses
 ID = "GHSA-rr9w-vmjp-9cg9"
 
 
+# Tek Pillow açığı içeren örnek denetim raporu kurar.
+# Çağıran: test_accepted_only_while_unfixed, test_usage_revokes_exception.
 def report(**change):
     vuln = {"id": ID, "aliases": [], "fix_versions": [], **change}
     return {"dependencies": [{"name": "pillow", "version": "13.0.0", "vulns": [vuln]}]}
 
 
+# İstisnanın yalnızca düzeltmesi çıkmamış, incelenmiş açık için geçerli olduğunu sınar.
+# Kullandığı: tools.audit_deps.review, report.
 def test_accepted_only_while_unfixed():
     assert review(report())[0] == [] and len(review(report())[1]) == 1
     assert not review(report(id="CVE-1", aliases=[ID]))[0]
@@ -18,11 +22,15 @@ def test_accepted_only_while_unfixed():
     assert review(other)[0]
 
 
+# Boş veya paket atlayan denetimin yayını durdurduğunu doğrular.
+# Kullandığı: tools.audit_deps.review.
 def test_incomplete_audit_blocks():
     assert review({"dependencies": []})[0]
     assert review({"dependencies": [{"name": "x", "skip_reason": "bulunamadı"}]})[0]
 
 
+# Riskli modül farklı yollarla içe aktarılsa da istisnanın düştüğünü sınar.
+# Kullandığı: tools.audit_deps.uses, tools.audit_deps.review, report.
 def test_usage_revokes_exception(tmp_path):
     source = tmp_path / "main.py"
     for text in (
@@ -40,5 +48,7 @@ def test_usage_revokes_exception(tmp_path):
     assert not uses("ImageMath", tmp_path)
 
 
+# Botun bugünkü kodunun istisna tanınan modülleri kullanmadığını doğrular.
+# Kullandığı: tools.audit_deps.uses.
 def test_current_code():
     assert not any(uses(rule["unused"]) for rule in ACCEPTED.values())

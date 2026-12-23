@@ -16,6 +16,9 @@ from core.start_panel import StartView
 from database.store import Store
 
 
+# Kurucu kullanıcıyla Discord ekranlarını açacak test botunu ve etkileşimi hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot.
 @pytest.fixture
 def context():
     store = Store(":memory:")
@@ -35,7 +38,12 @@ def context():
     store.db.close()
 
 
+# Yardım rehberinin bütün komutları doğru yetki, alan ve sayfayla gösterdiğini sınar.
 def test_help(context):
+    # Yardım ekranında gezinir ve farklı rollerle görünen komutları karşılaştırır.
+    # Çağıran: test_help.
+    # Kullandığı: core.bot.Bot.load_modules, core.help_panel.HelpView, core.help_panel.summary,
+    # core.help_panel.option_lines, core.audit.SettingsView.
     async def exercise():
         bot = context.client
         await bot.load_modules()
@@ -122,6 +130,9 @@ def test_help(context):
         context.response.send_message.assert_awaited_once()
         context.user.get_role = lambda role: role == 25
 
+        # Kullanıcının o anda yardımda görebildiği komut adlarını verir.
+        # Çağıran: test_help.exercise.
+        # Kullandığı: core.help_panel.visible_topics.
         def visible():
             return {n for ns in visible_topics(context).values() for n in ns}
 
@@ -148,7 +159,11 @@ def test_help(context):
     asyncio.run(exercise())
 
 
+# Her log türünün ayar ekranının Discord satır sınırına uyduğunu sınar.
 def test_settings_view(context):
+    # Bütün log türlerinin ayar ekranını sırayla kurar.
+    # Çağıran: test_settings_view.
+    # Kullandığı: core.audit.SettingsView, core.audit.SettingsView.disable_route.
     async def exercise():
         view = SettingsView()
         assert view.disable_route.disabled
@@ -161,6 +176,8 @@ def test_settings_view(context):
     asyncio.run(exercise())
 
 
+# Log türlerinin kendi gizli kanalına gittiğini, sorunlu kanalın atlandığını sınar.
+# Kullandığı: core.audit.audit_event, core.audit.destination.
 def test_routing(context):
     bot = context.client
     guild = context.guild
@@ -190,7 +207,12 @@ def test_routing(context):
     assert destination(bot, guild, "member")[0] is channels[101]
 
 
+# Yardım arama, geri dönme ve süre dolma davranışını sınar.
 def test_help_search_and_navigation(context):
+    # Yardımı açıp farklı kelimeler arar ve düğmelerle gezinir.
+    # Çağıran: test_help_search_and_navigation.
+    # Kullandığı: core.bot.Bot.load_modules, core.start_panel.StartView,
+    # core.start_panel.StartView.everything, core.help_panel.HelpView.
     async def exercise():
         await context.client.load_modules()
         context.response = AsyncMock()
@@ -232,11 +254,15 @@ def test_help_search_and_navigation(context):
     asyncio.run(exercise())
 
 
+# Başvuru panelinin kural bağlantısını ve hata kartının kişisel gösterildiğini doğrular.
 def test_registration_link_and_error_card(context):
     from cogs.registration import Entry
     from core.errors import error
     from database.store import Denied
 
+    # Bağlantı düğmesini ve kurulum eksikliği hatasını üretir.
+    # Çağıran: test_registration_link_and_error_card.
+    # Kullandığı: cogs.registration.Entry, core.errors.error, database.store.Denied.
     async def exercise():
         assert Entry().rules.custom_id == "registration:rules"
         assert Entry(1, 2).children[-1].url == "https://discord.com/channels/1/2"
@@ -248,9 +274,14 @@ def test_registration_link_and_error_card(context):
     asyncio.run(exercise())
 
 
+# Kullanıcı bilgisi kartının avatar düğmesini ve bot hesabındaki farklı içeriğini sınar.
 def test_profile_and_avatar(context):
     from cogs.community import Community
 
+    # Önce üye, sonra bot hesabının bilgi kartını açar.
+    # Çağıran: test_profile_and_avatar.
+    # Kullandığı: core.bot.Bot.load_modules, cogs.community.Community.user_info,
+    # cogs.community.Community.
     async def exercise():
         await context.client.load_modules()
         avatar = Mock(url="https://example.org/avatar.png")
@@ -292,10 +323,15 @@ def test_profile_and_avatar(context):
     asyncio.run(exercise())
 
 
+# Sıralama sayfalarının, kendi yerini bulmanın ve kişisel kullanımın doğru çalıştığını sınar.
 def test_leaderboard_navigation(context):
     from cogs.ranks import Leaderboard
     from services.ranking import Score, today
 
+    # On bir üyelik sıralamada sayfa düğmelerini dener.
+    # Çağıran: test_leaderboard_navigation.
+    # Kullandığı: services.ranking.Score, cogs.ranks.Leaderboard, services.ranking.today,
+    # cogs.ranks.Leaderboard.personal.
     async def exercise():
         context.response = AsyncMock()
         context.user.id = 11
@@ -320,10 +356,15 @@ def test_leaderboard_navigation(context):
     asyncio.run(exercise())
 
 
+# Profil görseli üretilemez veya yüklenemezse metin kartının gösterildiğini sınar.
 @pytest.mark.parametrize("failure", [None, "render", "upload"])
 def test_profile_attachment(context, monkeypatch, failure):
     from cogs.community import Community
 
+    # Profil komutunu başarılı ve hatalı görsel durumlarında çalıştırır.
+    # Çağıran: test_profile_attachment.
+    # Kullandığı: core.bot.Bot.load_modules, cogs.community.Community.user_info,
+    # cogs.community.Community.
     async def exercise():
         await context.client.load_modules()
         avatar = Mock(url="https://example.org/avatar.png")
@@ -342,6 +383,8 @@ def test_profile_attachment(context, monkeypatch, failure):
         if failure == "render":
             monkeypatch.setattr("cogs.community.profile_card", Mock(side_effect=OSError()))
 
+        # Discord'un kart düzenlemesini denetler, istenirse dosyayı reddeder.
+        # Çağıran: test_profile_attachment.exercise.
         async def edit(*, embed, view, attachments):
             assert view.children[0].label == "Avatarı aç" and not view.children[0].url
             assert "0 XP" in embed.fields[2].value
@@ -374,11 +417,15 @@ def test_profile_attachment(context, monkeypatch, failure):
     asyncio.run(exercise())
 
 
+# Görsel üreten komutların gerçek PNG dosyasını kişisel yanıtla verdiğini sınar.
 @pytest.mark.parametrize(
     "name,args",
     [("seviye", ()), ("yılözeti", (2026,)), ("grafik", (30, "ses", True))],
 )
 def test_image_commands(context, name, args):
+    # Seçilen görsel komutunu çalıştırıp dosyayı okur.
+    # Çağıran: test_image_commands.
+    # Kullandığı: core.bot.Bot.load_modules.
     async def exercise():
         await context.client.load_modules()
         context.user.display_name = "Deniz"
@@ -402,9 +449,14 @@ def test_image_commands(context, name, args):
     asyncio.run(exercise())
 
 
+# Log kurulumunu ve silinen mesaj içeriğinin gizlilik ayarına uyduğunu sınar.
 def test_log_setup_and_deletions(context, monkeypatch):
     from core.audit import missing_routes
 
+    # Kanalı bağlar, sonra silme ve düzenleme olaylarını farklı izinlerle işler.
+    # Çağıran: test_log_setup_and_deletions.
+    # Kullandığı: core.bot.Bot.load_modules, core.audit.missing_routes, core.audit.SettingsView,
+    # core.audit.SettingsView.connect_logs, cogs.guard.excerpts ve 1 yer daha.
     async def exercise():
         bot = context.client
         await bot.load_modules()
@@ -503,6 +555,8 @@ def test_log_setup_and_deletions(context, monkeypatch):
     asyncio.run(exercise())
 
 
+# Silme logunda yetkili ile mesaj yazarının karışmadığını doğrular.
+# Kullandığı: cogs.safety.Safety.on_audit_log_entry_create, cogs.safety.Safety.
 @pytest.mark.parametrize("bulk", [False, True])
 def test_delete_audit_separates_moderator_and_author(monkeypatch, bulk):
     from cogs.safety import Safety
@@ -528,6 +582,8 @@ def test_delete_audit_separates_moderator_and_author(monkeypatch, bulk):
     assert sent["allowed_mentions"].users is False
 
 
+# Düzenleme kartının doğru mesaja gittiğini ve değişmeyen metni loglamadığını sınar.
+# Kullandığı: cogs.guard.Guard.on_raw_message_edit, cogs.guard.Guard.
 def test_message_edit_card(monkeypatch):
     from cogs.guard import Guard
 
@@ -558,7 +614,11 @@ def test_message_edit_card(monkeypatch):
     channel.send.assert_awaited_once()
 
 
+# Bot bilgisi ile yardımın tanıtım sitesine doğru bağlantı verdiğini sınar.
 def test_website_shortcuts(context):
+    # Bot bilgisi komutunu açıp bağlantılarını okur.
+    # Çağıran: test_website_shortcuts.
+    # Kullandığı: core.bot.Bot.load_modules, core.help_panel.HelpView.
     async def exercise():
         bot = context.client
         await bot.load_modules()
@@ -578,9 +638,13 @@ def test_website_shortcuts(context):
     asyncio.run(exercise())
 
 
+# Renk rolünün oyun rolü gibi alınamadığını ve tanımlanamadığını sınar.
 def test_color_role_separation(context):
     from database.store import Denied
 
+    # Aynı renk rolünü iki farklı rol komutunda dener.
+    # Çağıran: test_color_role_separation.
+    # Kullandığı: core.bot.Bot.load_modules, database.store.Denied.
     async def exercise():
         bot = context.client
         await bot.load_modules()
@@ -603,10 +667,15 @@ def test_color_role_separation(context):
     asyncio.run(exercise())
 
 
+# Bot profil düzenleyicisinin durumu kalıcı kaydettiğini ve yalnızca kurucuya çalıştığını sınar.
 def test_bot_profile_editor(context):
     from cogs.bot_profile import EditBio, EditScreen, open_editor
     from services.presence import load
 
+    # Durum ve biyografiyi kurucu, ardından yetkisiz üye olarak değiştirir.
+    # Çağıran: test_bot_profile_editor.
+    # Kullandığı: cogs.bot_profile.open_editor, cogs.bot_profile.EditBio,
+    # cogs.bot_profile.EditScreen, core.bot.create_bot, services.presence.load.
     async def exercise():
         bot = context.client
         context.response = AsyncMock()
@@ -642,6 +711,7 @@ def test_bot_profile_editor(context):
     asyncio.run(exercise())
 
 
+# Kayıt sistemi kurulmadan da renk menüsü ve görselinin açıldığını sınar.
 def test_palette_without_registration(context):
     from io import BytesIO
 
@@ -649,6 +719,10 @@ def test_palette_without_registration(context):
 
     from services.member_colors import PALETTE, palette_png
 
+    # Renk komutunu dosya izni varken ve yokken çalıştırır.
+    # Çağıran: test_palette_without_registration.
+    # Kullandığı: core.bot.Bot.load_modules, services.member_colors.options,
+    # services.member_colors.palette_png.
     async def exercise():
         bot = context.client
         await bot.load_modules()
@@ -676,10 +750,15 @@ def test_palette_without_registration(context):
     asyncio.run(exercise())
 
 
+# Özel renk eklemenin yalnızca kurucuya açıldığını ve seçili rengin göründüğünü sınar.
 def test_owner_palette_hex(context):
     from cogs.registration import ColorPicker, SaveColor, owner_check
     from database.store import Denied
 
+    # Kurucunun renk ekleme formunu açar, sonra üye olarak dener.
+    # Çağıran: test_owner_palette_hex.
+    # Kullandığı: cogs.registration.ColorPicker, cogs.registration.ColorPicker.render,
+    # cogs.registration.SaveColor, database.store.Denied, cogs.registration.owner_check.
     async def exercise():
         view = ColorPicker(context, {"Kobalt": 0x123456}, "Kobalt")
         assert view.create in view.children
@@ -704,6 +783,8 @@ def test_owner_palette_hex(context):
     asyncio.run(exercise())
 
 
+# Kırk sekiz rengin iki menü sayfasına kayıpsız bölündüğünü doğrular.
+# Kullandığı: cogs.registration.palette_page, services.member_colors.options.
 def test_full_palette_pages():
     from cogs.registration import palette_page
     from services.member_colors import PALETTE, options
@@ -717,6 +798,8 @@ def test_full_palette_pages():
     assert icons["Yakut"] == "❤️" and icons["Buz"] == "🧊" and icons["Altın"] == "🟡"
 
 
+# Uzun Türkçe adla seviye atlama görselinin doğru boyutta üretildiğini sınar.
+# Kullandığı: services.social_cards.promotion_card.
 def test_level_promotion_card():
     from PIL import Image
 
@@ -728,10 +811,14 @@ def test_level_promotion_card():
         card.verify()
 
 
+# Oyun masasından dönüşte bahsin korunduğunu ve panelin sınırlara sığdığını sınar.
 def test_table_back_and_panel_rows(context):
     from cogs.casino import Table
     from cogs.hub import Panel
 
+    # Üç oyun masasından salona geri döner.
+    # Çağıran: test_table_back_and_panel_rows.
+    # Kullandığı: cogs.hub.Panel, cogs.casino.Table.
     async def exercise():
         assert len(Panel().to_components()) <= 5
         for game in ("zar", "para", "rulet"):
@@ -746,9 +833,13 @@ def test_table_back_and_panel_rows(context):
     asyncio.run(exercise())
 
 
+# Oyun seçmenin coin harcamadığını ve yetersiz bakiyeyi gösterdiğini sınar.
 def test_lobby_preview(context, monkeypatch):
     from cogs import casino
 
+    # Salonda bahis ve oyun seçip başlatma düğmesini inceler.
+    # Çağıran: test_lobby_preview.
+    # Kullandığı: cogs.casino.menu, cogs.casino.Table.navigate.
     async def exercise():
         monkeypatch.setattr(casino, "balance", lambda *args: (42,))
         monkeypatch.setattr(
@@ -781,10 +872,14 @@ def test_lobby_preview(context, monkeypatch):
     asyncio.run(exercise())
 
 
+# Yönetim ekranlarının ortak görünümü ve Discord sınırlarını koruduğunu doğrular.
 def test_theme_navigation(context):
     from cogs.hub import MODULES, Panel
     from core.audit import dashboard
 
+    # Bütün modül ve log sayfalarının kartını oluşturur.
+    # Çağıran: test_theme_navigation.
+    # Kullandığı: core.bot.Bot.load_modules, cogs.hub.Panel, core.audit.dashboard.
     async def exercise():
         await context.client.load_modules()
         context.guild.name = "Deneme"
@@ -804,6 +899,7 @@ def test_theme_navigation(context):
     asyncio.run(exercise())
 
 
+# Komut simgelerinin benzersiz ve koyu temada görünür olduğunu denetler.
 def test_icons():
     """Aynı simge iki komutta kullanılmaz. Koyu temada görünmeyen simge hiç kullanılmaz."""
     from pathlib import Path

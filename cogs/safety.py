@@ -25,11 +25,17 @@ from services.arrival_cards import post_arrival
 from services.member_log import exit_reason, member_report, nick_report
 
 
+# Denetim kaydındaki hedef gerçek kullanıcı bilgisi taşıyorsa döndürür. Yalnızca kimlik varsa kart
+# avatar ve ad çizmeye çalışmaz.
+# Çağıran: Safety.on_audit_log_entry_create.
 def known_user(target):
     """Denetim kaydındaki hedef yalnızca kimlikten ibaretse adı ve resmi yoktur."""
     return target if getattr(target, "display_name", None) else None
 
 
+# Katılımdan önceki ve sonraki davet sayılarını karşılaştırır. Yalnızca tek davet bir artmışsa kişi
+# döndürür, belirsizlikte tahmin yazmaz.
+# Çağıran: Safety.origin.
 def attribution(before, after):
     """Davet listesi sabitse ve tek kod bir kez kullanılmışsa davet edeni döndür."""
     changes = [
@@ -41,6 +47,10 @@ def attribution(before, after):
         return changes[0][1]
 
 
+# Ek sohbet kurallarına göre bağlantı, büyük harf ve emoji fazlasını bulur. Muaf roldeki üyeyi
+# atlar.
+# Çağıran: cogs.guard.Guard.on_message.
+# Kullandığı: cogs.hub.enabled.
 def extra_filter(store, gid, member, text):
     """Muaf rolü ve etkin sohbet sınırlarını denetle."""
     if not enabled(store, gid, "guard") or member.get_role(int(store.get(gid, "filter_exempt", 0))):
@@ -60,7 +70,12 @@ def extra_filter(store, gid, member, text):
         return "Emoji sınırı"
 
 
+# Denetim kaydı, saldırı koruması ve davet takibini yürütür. Discord'un geç veya eksik verdiği
+# bilgileri yakın olaylarla eşleştirir.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Safety(commands.Cog):
+    # Kısa süreli olay listelerini, davet sayılarını ve sunucu kilitlerini hazırlar.
     def __init__(self, bot):
         """Davet kullanımını karşılaştırmak için önbellek oluştur."""
         self.bot = bot
@@ -71,6 +86,9 @@ class Safety(commands.Cog):
         self.locks = defaultdict(asyncio.Lock)
         self.actions = defaultdict(lambda: deque(maxlen=100))
 
+    # Filtre ayarlarını filter_panel.update ile kaydeder ve güncel ekranı gösterir.
+    # Çağıran: Discord'da /filtre komutu.
+    # Kullandığı: cogs.filter_panel.update, cogs.filter_panel.domains.
     @ac.command(
         name="filtre",
         description="Sohbet ve yetişkin içerik filtrelerini ayarlar. NSFW denetimi bağımsızdır.",
@@ -106,6 +124,10 @@ class Safety(commands.Cog):
             },
         )
 
+    # Bir yetkilinin dakikadaki işlem sınırını kaydeder. on_audit_log_entry_create sınır aşılınca
+    # uyarı üretir.
+    # Çağıran: Discord'da /güvenlik komutu.
+    # Kullandığı: core.permissions.access, core.ui.reply.
     @ac.command(
         name="güvenlik",
         description="Bir yetkilinin 60 saniyedeki aynı tür işlem sayısı için uyarı sınırı belirler.",
@@ -126,6 +148,9 @@ class Safety(commands.Cog):
             f"{tür} • {limit} • Sıfır kapatır. Denetim kaydını görüntüleme izni gerekir.",
         )
 
+    # Üye olayı ile aynı değişikliğin denetim kaydını üç saniye bekler. Kayıt gelirse ikinci log
+    # kartı gönderilmez.
+    # Çağıran: cogs.guard.Guard.on_member_update, Safety.on_member_update.
     async def audit_received(self, member, field, change):
         """İki olay farklı sırada gelebilir. Aynı değişikliği yalnızca bir kez eşleştir."""
         start = time.monotonic()
@@ -138,6 +163,8 @@ class Safety(commands.Cog):
                 return True
         return False
 
+    # Son oda geçişlerini kısa süre tutar. Denetim kaydında yazmayan kaynak oda buradan bulunur.
+    # Çağıran: Discord olayı on_voice_state_update.
     @commands.Cog.listener()
     async def on_voice_state_update(self, member, before, after):
         """Sadece kısa süreli kaynak oda eşleştirmesi için geçişleri tut."""
@@ -157,6 +184,9 @@ class Safety(commands.Cog):
             )
         )
 
+    # Yetkilinin taşıdığı veya bağlantısını kestiği üyeyi bulur. Kayıt birden çok kişiyi
+    # anlatıyorsa kimseyi tahmin etmez.
+    # Çağıran: Safety.voice_audit.
     async def voice_subject(self, entry):
         extra = entry.extra
         if int(getattr(extra, "count", 1)) != 1:
@@ -186,6 +216,10 @@ class Safety(commands.Cog):
                 return int(value)
         return None
 
+    # Yetkilinin ses işlemini üye ve oda geçişiyle loglar. Eşleşme kesin değilse kartta bunu açıkça
+    # yazar.
+    # Çağıran: Safety.on_audit_log_entry_create.
+    # Kullandığı: Safety.voice_subject, core.audit.profile, core.audit.audit_event.
     async def voice_audit(self, entry):
         g = entry.guild
         move = entry.action.name == "member_move"
@@ -228,18 +262,28 @@ class Safety(commands.Cog):
             event_time=entry.created_at,
         )
 
+    # Silinen kanalın ayarlarını saklar, kurucu saldırıdan sonra geri kurabilir.
+    # Çağıran: Discord olayı on_guild_channel_delete.
+    # Kullandığı: services.containment.remember, services.containment.channel_data.
     @commands.Cog.listener()
     async def on_guild_channel_delete(self, channel):
         """Yeniden kurulabilmesi için silinen kanalın ayarlarını sakla."""
         if channel.guild.id in self.bot.allowed:
             containment.remember(self.s.db, channel.guild.id, containment.channel_data(channel))
 
+    # Silinen rolün izinlerini ve üyelerini geri kurma için saklar.
+    # Çağıran: Discord olayı on_guild_role_delete.
+    # Kullandığı: services.containment.remember, services.containment.role_data.
     @commands.Cog.listener()
     async def on_guild_role_delete(self, role):
         """Yeniden kurulabilmesi için silinen rolün izinlerini ve üyelerini sakla."""
         if role.guild.id in self.bot.allowed:
             containment.remember(self.s.db, role.guild.id, containment.role_data(role))
 
+    # Yetkilinin yıkıcı işlemleri sınırı aşınca containment.contain ile rollerini aldırır. Olağan
+    # düzenlemeleri saldırı saymaz.
+    # Çağıran: Safety.on_audit_log_entry_create.
+    # Kullandığı: services.containment.blame, cogs.hub.enabled, services.containment.contain.
     async def stop_attack(self, entry, action, kind):
         """Limit aşıldığında kişinin yetkili rollerini al."""
         g, uid = entry.guild, entry.user_id
@@ -268,6 +312,11 @@ class Safety(commands.Cog):
             samples.clear()
             await containment.contain(self.bot, g, uid, f"60 saniyede {limit} {kind} işlemi")
 
+    # Yeni denetim kaydını türüne göre loglar, silen kişiyle eşleştirir ve güvenlik sınırlarını
+    # uygular. Saldırıyı log göndermeden önce durdurur.
+    # Çağıran: Discord olayı on_audit_log_entry_create.
+    # Kullandığı: Safety.voice_audit, services.delete_match.match, core.audit.profile,
+    # core.audit.audit_event, services.member_log.nick_report ve 7 yer daha.
     @commands.Cog.listener()
     async def on_audit_log_entry_create(self, entry):
         """Yeni denetim olayını güvenlik kurallarına göre değerlendir."""
@@ -577,6 +626,9 @@ class Safety(commands.Cog):
                     actor_id=uid,
                 )
 
+    # Takma ad değişikliğini, denetim kaydı zaten işlemediyse loglar.
+    # Çağıran: Discord olayı on_member_update.
+    # Kullandığı: Safety.audit_received, core.audit.audit_event, services.member_log.nick_report.
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
         """Değişen takma adı üye loguna bildir."""
@@ -590,6 +642,9 @@ class Safety(commands.Cog):
                 **nick_report(after, before.nick, after.nick),
             )
 
+    # Davet istatistiğinin ve ödüllerinin açık olduğunu denetler.
+    # Çağıran: Safety.track_source, Safety.on_member_join.
+    # Kullandığı: cogs.hub.enabled.
     def active(self, g):
         """Sunucunun davet takibine uygunluğunu denetle."""
         return (
@@ -598,6 +653,10 @@ class Safety(commands.Cog):
             and self.s.get(g.id, "track") == "1"
         )
 
+    # Katılım kartı için davet kaynağının izlenip izlenmeyeceğine karar verir. Kurucu takibi
+    # kapattıysa kapalı kalır.
+    # Çağıran: Safety.on_ready, Safety.origin.
+    # Kullandığı: Safety.active, cogs.hub.enabled, core.audit.destination.
     def track_source(self, g):
         # Açıkça kapatılmış davet takibine dokunma. Log amaçlı izleme ödül vermez.
         return self.active(g) or (
@@ -606,11 +665,17 @@ class Safety(commands.Cog):
             and destination(self.bot, g, "member")[0] is not None
         )
 
+    # Sunucudaki davetlerin kullanım sayısını ve sahibini okur.
+    # Çağıran: Safety.on_ready, Safety.configure, Safety.origin.
     async def snapshot(self, g):
         """Davet kullanım sayılarını karşılaştırma için al."""
         invites = await g.invites()
         return {v.code: (v.uses or 0, v.inviter.id if v.inviter else None) for v in invites}
 
+    # Davet takibinin başlangıç sayılarını yükler. Okunamazsa sonraki katılım yanlış kişiye
+    # yazılmaz.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Safety.track_source, Safety.snapshot.
     @commands.Cog.listener()
     async def on_ready(self):
         """İlk davet sayılarını yükle."""
@@ -622,6 +687,11 @@ class Safety(commands.Cog):
                     except (discord.HTTPException, TimeoutError, OSError):
                         self.cache.pop(g.id, None)
 
+    # Davet takibini, hedefi, ek bonusu ve ödül rolünü ayarlar. Rolü kaydetmeden önce ek
+    # yetkilerini denetler.
+    # Çağıran: Discord'da /davetayar komutu.
+    # Kullandığı: core.permissions.access, cogs.automation.validate, cogs.hub.module,
+    # database.store.Denied, Safety.snapshot ve 1 yer daha.
     @ac.command(
         name="davetayar", description="Davet takibini, hedefini ve üyeye ek bonusu düzenler."
     )
@@ -669,6 +739,8 @@ class Safety(commands.Cog):
             f"Etkin • {etkin} / Hedef • {hedef}\nÖdül • {f'<@&{reward}>' if reward else 'Yok'}",
         )
 
+    # Yeni daveti başlangıç sayısıyla önbelleğe ekler.
+    # Çağıran: Discord olayı on_invite_create.
     @commands.Cog.listener()
     async def on_invite_create(self, invite):
         """Yeni daveti takibe al."""
@@ -678,6 +750,8 @@ class Safety(commands.Cog):
                 invite.inviter.id if invite.inviter else None,
             )
 
+    # Karşılama bileşeninin, aynı katılım için davet eşleştirmesi bitene kadar beklemesini sağlar.
+    # Çağıran: cogs.welcome.Welcome.welcome_member.
     async def origin_recorded(self, g):
         """Aynı katılım olayındaki davet kaydının tamamlanmasını bekle."""
         # Guard önce çalışır. Safety dinleyicisinin kilidi alabilmesi için sırayı bırak.
@@ -685,6 +759,11 @@ class Safety(commands.Cog):
         async with self.locks[g.id]:
             pass
 
+    # Üyenin hangi davetle geldiğini sayı farkından bulur. Bulamazsa log kartına yazılacak nedeni
+    # döndürür.
+    # Çağıran: cogs.cleanup.CleanupView.interaction_check, cogs.cleanup.StatusView.refresh,
+    # cogs.cleanup.Cleanup.card, cogs.cleanup.Cleanup.scan ve 9 yer daha.
+    # Kullandığı: Safety.track_source, Safety.snapshot, attribution.
     async def origin(self, g, member):
         if member.bot:
             return "Bot hesabı · davet sayacı kullanılmadı", None
@@ -714,6 +793,11 @@ class Safety(commands.Cog):
             return "Sayaçlar tek bir davet edenle eşleşmedi", None
         return "Sayaç artışı yok · giriş yolu belirlenemedi", None
 
+    # Davet kaynağını ve katılımı kaydedip giriş kartlarını yollar. İki günden yeni hesapları davet
+    # ödülüne saymaz.
+    # Çağıran: Discord olayı on_member_join.
+    # Kullandığı: services.operations.activity, Safety.origin, Safety.active,
+    # services.member_log.member_report, core.audit.audit_event ve 2 yer daha.
     @commands.Cog.listener()
     async def on_member_join(self, member):
         """Aynı sunucuda davet karşılaştırmasını ve çıkış kaydını sırala."""
@@ -761,6 +845,12 @@ class Safety(commands.Cog):
                 ),
             )
 
+    # Ayrılanın süresini, davet kaynağını ve çıkış nedenini loglar. Daveti etkin sayıdan düşürür ve
+    # veda mesajını başlatır.
+    # Çağıran: Discord olayı on_raw_member_remove.
+    # Kullandığı: services.operations.activity, services.member_log.exit_reason,
+    # services.member_log.member_report, core.audit.audit_event,
+    # services.arrival_cards.post_arrival ve 1 yer daha.
     @commands.Cog.listener()
     async def on_raw_member_remove(self, payload):
         """Tek dinleyici, önbellekteki üyeyi de yalnızca bir kez işler."""
@@ -797,6 +887,11 @@ class Safety(commands.Cog):
 
         await send_event(self.bot, g, user, "leave", inviter=uid)
 
+    # Üyenin davet sayılarını ve sıralamayı gösterir. Başkasının davet ettiği kişilerin listesi
+    # yalnızca yetkililere açıktır.
+    # Çağıran: Discord'da /davetler komutu.
+    # Kullandığı: cogs.hub.module, core.permissions.access, core.ui.reply, core.audit.profile,
+    # core.screens.personal.
     @ac.command(
         name="davetler",
         description="Davet tahminlerini, ayrılanları, hedefi ve sıralamayı gösterir.",

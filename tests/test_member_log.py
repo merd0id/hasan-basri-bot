@@ -13,6 +13,8 @@ from database.store import Store
 from services.member_log import exit_reason, member_report, nick_report
 
 
+# Birden çok davet sayısı değişince davet edenin tahmin edilmediğini doğrular.
+# Kullandığı: cogs.safety.attribution.
 def test_ambiguous_invites():
     old = {"a": (0, 42), "b": (0, 43)}
     assert attribution(old, {"a": (1, 42), "b": (1, 43)}) is None
@@ -20,6 +22,8 @@ def test_ambiguous_invites():
     assert attribution(old, {"a": (1, 42)}) is None
 
 
+# Üyenin giriş ve çıkış kartında davet, kayıt ve süre bilgisinin korunduğunu sınar.
+# Kullandığı: database.store.Store, cogs.safety.Safety.
 def test_membership_cycle(monkeypatch):
     store = Store(":memory:")
     store.setup(1, 2, 3)
@@ -47,6 +51,8 @@ def test_membership_cycle(monkeypatch):
     send = AsyncMock()
     monkeypatch.setattr("cogs.safety.audit_event", send)
 
+    # Aynı üyeyi sunucuya sokar, çıkarır ve takip kapalıyken yeniden sokar.
+    # Çağıran: test_membership_cycle.
     async def run():
         await cog.on_member_join(member)
         first = send.await_args_list[0].kwargs
@@ -73,7 +79,13 @@ def test_membership_cycle(monkeypatch):
     store.db.close()
 
 
+# Hazır denetim kaydı veya hata döndüren sahte sunucu kurar.
+# Çağıran: test_exit_reason_from_audit_log,
+# test_exit_reason_prefers_bot_case_and_reports_missing_access.
 def guild_with_audit(entries, allowed=True, error=None):
+    # İstenen işlem türünün kayıtlarını verir ya da ayarlanan hatayı üretir.
+    # Çağıran: guild_with_audit.
+    # Kullandığı: entry.
     async def audit_logs(limit, action):
         if error:
             raise error
@@ -87,6 +99,8 @@ def guild_with_audit(entries, allowed=True, error=None):
     )
 
 
+# Üye, yetkili, neden ve yaş bilgisiyle denetim kaydı üretir.
+# Çağıran: guild_with_audit.audit_logs, modül düzeyi.
 def entry(target, actor, reason, age=5):
     return Obj(
         target=Obj(id=target),
@@ -96,6 +110,8 @@ def entry(target, actor, reason, age=5):
     )
 
 
+# Çıkış nedeninin yalnızca aynı üyeye ait yeni denetim kaydından alındığını sınar.
+# Kullandığı: database.store.Store, services.member_log.exit_reason, guild_with_audit.
 @pytest.mark.parametrize(
     "entries,expected",
     [
@@ -114,6 +130,9 @@ def test_exit_reason_from_audit_log(entries, expected):
     store.db.close()
 
 
+# Botun ceza kaydının öncelikli olduğunu ve okuma hatalarının açıklandığını doğrular.
+# Kullandığı: database.store.Store, guild_with_audit, services.member_log.exit_reason,
+# database.store.Store.reserve.
 def test_exit_reason_prefers_bot_case_and_reports_missing_access():
     store = Store(":memory:")
     bot = Obj(store=store)
@@ -129,6 +148,9 @@ def test_exit_reason_prefers_bot_case_and_reports_missing_access():
     store.db.close()
 
 
+# Üye raporunu gerçek log kartına çevirip aramaya yazılan başlığı da döndürür.
+# Çağıran: test_member_card_layout, test_nick_card.
+# Kullandığı: database.store.Store, core.audit.audit_event.
 def render(monkeypatch, report):
     """Raporu gerçek kart üreticisinden geçir."""
     store = Store(":memory:")
@@ -143,6 +165,8 @@ def render(monkeypatch, report):
     return send.await_args.kwargs["embed"], row
 
 
+# Giriş ve çıkış kartlarının alanlarını, rengini ve arama kaydını sınar.
+# Kullandığı: database.store.Store, services.member_log.member_report, render.
 @pytest.mark.parametrize("leaving", [False, True])
 def test_member_card_layout(monkeypatch, leaving):
     store = Store(":memory:")
@@ -182,6 +206,8 @@ def test_member_card_layout(monkeypatch, leaving):
     store.db.close()
 
 
+# Takma ad kartının eski ad, yeni ad ve değiştiren kişiyi gösterdiğini doğrular.
+# Kullandığı: render, services.member_log.nick_report.
 def test_nick_card(monkeypatch):
     user = Obj(id=7, name="tester", display_name="Yeni", display_avatar=Obj(url="https://e.org/a"))
     card, _ = render(monkeypatch, nick_report(user, None, "Yeni", 7))

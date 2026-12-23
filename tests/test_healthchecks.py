@@ -19,6 +19,9 @@ SITE = "hasanbasribot.merd0id.com"
 NOW = 10_000
 
 
+# Sağlıklı izleme durumunu üretir, test yalnızca bozacağı alanı değiştirir.
+# Çağıran: test_bot_outage_stops_only_bot_signal, test_site_outage_stops_only_site_signal,
+# test_older_bot_and_empty_state, test_signals_over_http.run.
 def state(**changes):
     return {
         "sampled": NOW - 30,
@@ -28,6 +31,8 @@ def state(**changes):
     } | changes
 
 
+# Hatalı sinyal adresinin reddedildiğini ve değerinin günlüğe yazılmadığını sınar.
+# Kullandığı: services.healthchecks.addresses.
 def test_addresses_hide_invalid_values(caplog):
     env = {"HB_PING_VPS": URL, "HB_PING_BOT": "https://example.com/gizli", "HB_PING_SITE": ""}
     assert hc.addresses(env) == {"vps": URL}
@@ -36,6 +41,8 @@ def test_addresses_hide_invalid_values(caplog):
         assert not hc.addresses({"HB_PING_VPS": bad})
 
 
+# Bot kapanınca VPS ve site sinyallerinin sürdüğünü doğrular.
+# Kullandığı: services.healthchecks.healthy, state.
 @pytest.mark.parametrize(
     "changes",
     [
@@ -50,6 +57,8 @@ def test_bot_outage_stops_only_bot_signal(changes):
     assert hc.healthy(state(**changes), SITE, NOW) == {"vps": True, "bot": False, "site": True}
 
 
+# Site hatasının bot sinyalini durdurmadığını doğrular.
+# Kullandığı: services.healthchecks.healthy, state.
 @pytest.mark.parametrize(
     "net",
     [
@@ -63,20 +72,29 @@ def test_site_outage_stops_only_site_signal(net):
     assert hc.healthy(state(net=net), SITE, NOW) == {"vps": True, "bot": True, "site": False}
 
 
+# Eski biçimli veya henüz boş durum dosyasının doğru yorumlandığını sınar.
+# Kullandığı: services.healthchecks.healthy, state.
 def test_older_bot_and_empty_state():
     assert hc.healthy(state(performance={"time": NOW}), SITE, NOW)["bot"]
     assert hc.healthy({}, None, NOW) == {"vps": True, "bot": False, "site": False}
 
 
+# Başarısız yedek sinyalinin teslim edilene kadar saklandığını sınar.
 def test_signals_over_http(caplog):
     """Gerçek HTTP yanıtları. Silinmiş kontrol 200 dönse de teslim sayılmaz."""
     seen = []
     reply = {"text": "OK"}
 
+    # Gelen sinyal adresini kaydedip seçilen yanıtı veren yerel sunucudur.
+    # Çağıran: test_signals_over_http.run.
     async def handler(request):
         seen.append(request.path)
         return web.Response(text=reply["text"])
 
+    # Sinyalleri başarılı, silinmiş ve kapalı hedefe gönderir.
+    # Çağıran: test_signals_over_http.
+    # Kullandığı: test_signals_over_http.handler, services.healthchecks.Pinger, state,
+    # services.healthchecks.Pinger.beat.
     async def run():
         app = web.Application()
         app.router.add_post("/{path:.*}", handler)
@@ -110,6 +128,8 @@ def test_signals_over_http(caplog):
     assert "127.0.0.1" not in caplog.text
 
 
+# Yedek sonucunun dış izleme açıkken gönderilmek üzere kaydedildiğini doğrular.
+# Kullandığı: services.healthchecks.Pinger.
 def test_backup_result_is_kept_for_delivery(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "STATE", tmp_path / "state")
     monkeypatch.setattr(module, "SOCKET", tmp_path / "socket")
@@ -122,6 +142,9 @@ def test_backup_result_is_kept_for_delivery(tmp_path, monkeypatch):
     }
     monkeypatch.setattr(module, "unit", AsyncMock(return_value=unit))
 
+    # Tek izleme turunu çalıştırıp yazılan durum dosyasını okur.
+    # Çağıran: test_backup_result_is_kept_for_delivery.
+    # Kullandığı: deploy.monitor.Monitor, services.webhooks.WebhookManager.
     async def run(pinger):
         watch = Monitor({}, WebhookManager(Mock(), {}), pinger=pinger)
         await watch.tick()
@@ -131,6 +154,8 @@ def test_backup_result_is_kept_for_delivery(tmp_path, monkeypatch):
     assert "backup_ping" not in asyncio.run(run(None))
 
 
+# Botun performans dosyasında Discord bağlantı durumunu doğru yazdığını sınar.
+# Kullandığı: core.bot.Bot.heartbeat, core.bot.Bot.
 @pytest.mark.parametrize("connected", [set(), {1}])
 def test_bot_reports_gateway(tmp_path, monkeypatch, connected):
     monkeypatch.setenv("RUNTIME_DIRECTORY", "/run/hb-ready")

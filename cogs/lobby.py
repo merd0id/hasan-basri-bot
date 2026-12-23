@@ -16,6 +16,10 @@ from database.store import Denied
 from services import quests
 
 
+# Oyuncunun katılma, ayrılma veya hazır durumunu kadroya işler. Dolu yedek listesi ve kadro
+# dışından hazır verme gibi durumları reddeder.
+# Çağıran: LobbyView.press.
+# Kullandığı: database.store.Denied.
 def change(s, uid, action):
     """İlanın katılım durumunu değiştir."""
     roster = s["players"]
@@ -41,6 +45,9 @@ def change(s, uid, action):
             ready.append(uid)
 
 
+# Kadroyu, yedekleri, hazır sayısını ve takımları karta dizer. Açık, kapanmış ve yenilenen ilan
+# aynı çizimi kullanır.
+# Çağıran: LobbyView.press, Lobbies.cleanup, Lobbies.publish.
 def card(s, closed=False):
     """Oyuncuları ve hazır durumunu kartta göster."""
     n = s["size"]
@@ -93,6 +100,8 @@ def card(s, closed=False):
     return e
 
 
+# Ayrılan liderin yerine başka ilanı olmayan ilk oyuncuyu geçirir. Uygun kimse yoksa ilan kapanır.
+# Çağıran: LobbyView.press.
 def succeed(db, gid, s):
     """Ayrılan liderin yerine, başka açık ilanı olmayan ilk oyuncuyu geçir."""
     s["players"].pop(0)
@@ -104,6 +113,10 @@ def succeed(db, gid, s):
     return False
 
 
+# Açık ilan kaydını siler, ekibi bir gün saklar ve yeniden çağırma düğmesini verir. Tek kişilik
+# ilan için düğme üretmez.
+# Çağıran: LobbyView.press, Lobbies.cleanup.
+# Kullandığı: Again.
 def close_row(db, gid, mid, s):
     """İlanı kapat. Ekip tekrar kurulabilsin diye kadroyu bir gün sakla."""
     db.execute("DELETE FROM lobby WHERE message=?", (mid,))
@@ -116,6 +129,11 @@ def close_row(db, gid, mid, s):
     return None
 
 
+# Hazır ekip için yalnızca kadronun girebildiği ses odası açar. Lider taşınamazsa odayı silerek boş
+# kanal bırakmaz.
+# Çağıran: LobbyView.press.
+# Kullandığı: cogs.hub.module, database.store.Denied, cogs.rooms.owned, cogs.rooms.forget,
+# cogs.rooms.send_panel.
 async def room_for(i, s):
     """İlana bağlı takım odasını yönet."""
     store = module(i, "room")
@@ -152,7 +170,12 @@ async def room_for(i, s):
     s["room"] = room.id
 
 
+# Ekip ilanının katılma, hazır olma ve lider düğmelerini taşır.
+# Kullanan: Lobbies.cog_load, Lobbies.publish.
+# Temel sınıf: View.
 class LobbyView(View):
+    # Bütün ilan düğmelerini sabit kimliklerle kurar. Süre verilmediğinde yeniden başlatmadan sonra
+    # da çalışırlar.
     def __init__(self, timeout=None):
         """Zaman aşımı verilmezse kalıcı ilan düğmelerini kullan."""
         super().__init__(timeout=timeout)
@@ -169,6 +192,10 @@ class LobbyView(View):
                 label=label, style=discord.ButtonStyle(style), custom_id="hb:party:" + key
             )
 
+            # Basılan düğmenin işlem adını press işlevine iletir. Adı parametrede sakladığı için
+            # düğmeler birbirine karışmaz.
+            # Çağıran: LobbyView.
+            # Kullandığı: LobbyView.press.
             async def handle(i, action=key):
                 """Üyenin ilan üzerindeki işlemini uygula."""
                 await self.press(i, action)
@@ -176,6 +203,11 @@ class LobbyView(View):
             b.callback = handle
             self.add_item(b)
 
+    # İlanın son durumunu kilit içinde okuyup işlemi uygular ve kartı yeniler. Aynı anda gelen iki
+    # katılım kadroyu taşıramaz.
+    # Çağıran: LobbyView.handle.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied, room_for, succeed, change
+    # ve 3 yer daha.
     async def press(self, i, action):
         """Düğme seçimini ilan işleyicisine ilet."""
         if i.guild_id not in i.client.allowed or not policy_allows(i, "oyuncuara"):
@@ -259,11 +291,19 @@ class LobbyView(View):
                 )
 
 
+# Kapanan ilandaki ekibi yeniden çağıran kalıcı düğmedir.
+# Kullanan: close_row, Lobbies.cog_load.
+# Temel sınıf: View.
 class Again(View):
+    # Düğmeyi süresiz kurar, geçerliliğini kayıt zamanı belirler.
     def __init__(self):
         """Kapanan ilanda aynı ekibi yeniden çağıran kalıcı düğme."""
         super().__init__(timeout=None)
 
+    # Eski kadrodaki bir oyuncunun aynı ayarlarla yeni ilan açmasını sağlar. Diğer oyuncuları bir
+    # kez etiketler.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.permissions.policy_allows, database.store.Denied.
     @discord.ui.button(
         label="Aynı ekiple tekrar",
         emoji="🔁",
@@ -295,18 +335,28 @@ class Again(View):
         await i.message.edit(view=None)
 
 
+# Ekip ilanlarının yayımını, kapanışını ve kilidini yönetir. Community komutu ile ilan düğmeleri
+# burada buluşur.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Lobbies(commands.Cog):
+    # İlan kilidini ve rol etiketleme zamanlarını hazırlar.
     def __init__(self, bot):
         """Oyun ilanı yönetimini bota bağla."""
         self.bot = bot
         self.lock = asyncio.Lock()
         self.called = {}
 
+    # Açık ve kapanmış ilan düğmelerini kaydeder.
+    # Çağıran: modül yüklenince discord.py.
+    # Kullandığı: LobbyView, Again.
     async def cog_load(self):
         """Kalıcı ilan kontrollerini yükle."""
         self.bot.add_view(LobbyView())
         self.bot.add_view(Again())
 
+    # Silinen ilan mesajının kayıtlarını temizler. Sahibi yeni ilan açarken eski kayda takılmaz.
+    # Çağıran: Discord olayı on_raw_message_delete.
     @commands.Cog.listener()
     async def on_raw_message_delete(self, payload):
         """Mesajı silinen ilanı temizle."""
@@ -318,16 +368,26 @@ class Lobbies(commands.Cog):
                         (payload.guild_id, payload.message_id),
                     )
 
+    # Süresi dolan ilanları kapatan döngüyü bir kez başlatır.
+    # Çağıran: Discord olayı on_ready.
+    # Kullandığı: Lobbies.cleanup.
     @commands.Cog.listener()
     async def on_ready(self):
         """Bağlantı sonrası ilan takibini başlat."""
         if not self.cleanup.is_running():
             self.cleanup.start()
 
+    # Bileşen kaldırılırken kapanış döngüsünü durdurur.
+    # Çağıran: modül kaldırılınca discord.py.
+    # Kullandığı: Lobbies.cleanup.
     def cog_unload(self):
         """Modül kaldırılırken arka plan işlerini sonlandır."""
         self.cleanup.cancel()
 
+    # Dakikada bir süresi dolan ilanları kapatıp kartlarını günceller. Silinmiş mesaj diğer
+    # ilanların kapanmasını engellemez.
+    # Çağıran: zamanlayıcı (seconds=60), Lobbies.on_ready, Lobbies.cog_unload.
+    # Kullandığı: close_row, card.
     @tasks.loop(seconds=60)
     @resilient
     async def cleanup(self):
@@ -349,6 +409,9 @@ class Lobbies(commands.Cog):
                 except discord.HTTPException:
                     continue
 
+    # Yeni ekip ilanını yayımlar ve kaydeder. Kişi başına tek ilan, rol başına on dakikada tek
+    # etiket sınırını uygular.
+    # Kullandığı: database.store.Denied, card, LobbyView.
     async def publish(self, i, game, size, mode, role=None, team=(), past=None):
         """İlanı yayınla. Oyun rolünü veya önceki ekibi bir kez etiketle."""
         store = self.bot.store

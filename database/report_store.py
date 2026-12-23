@@ -10,6 +10,9 @@ COLUMNS = ",".join(Report._fields)
 OUTCOMES = {"acted": "İşlem yapıldı", "dismissed": "İhlal bulunmadı"}
 
 
+# Bildirim tablosunu ve duruma göre arama indeksini kurar. modules.install tarafından açılışta
+# çağrılır.
+# Çağıran: database.modules.install.
 def install(db):
     db.executescript("""
     CREATE TABLE IF NOT EXISTS reports(
@@ -21,11 +24,16 @@ def install(db):
     """)
 
 
+# Doksan günden eski bildirimleri siler. release.prune içindeki ortak bakım işleminin parçasıdır.
+# Çağıran: database.release.prune.
 def prune(db):
     """Çağıran işlem açar."""
     db.execute("DELETE FROM reports WHERE created<unixepoch()-7776000")
 
 
+# Bildirilen mesajın kimliklerini ve sebebi kaydeder, bildirim numarasını döndürür. Mesaj metnini
+# özellikle saklamaz.
+# Çağıran: cogs.context_menus.ReportForm.on_submit.
 def add(db, message, gid, reporter, reason):
     with db:
         return db.execute(
@@ -34,6 +42,9 @@ def add(db, message, gid, reporter, reason):
         ).lastrowid
 
 
+# Bildirimi gönderilen log kartına bağlar. Sonuç belli olunca kartı bulup güncelleyebilmek için
+# gerekir.
+# Çağıran: cogs.context_menus.ReportForm.on_submit.
 def attach(db, number, card):
     """Sonucun işleneceği log kartını kaydet."""
     with db:
@@ -42,11 +53,17 @@ def attach(db, number, card):
         )
 
 
+# Kartı gönderilemeyen bildirimi siler. Yetkililerin göremediği bir kayıt bekleyen sayılmasın diye
+# vardır.
+# Çağıran: cogs.context_menus.ReportForm.on_submit.
 def discard(db, number):
     with db:
         db.execute("DELETE FROM reports WHERE id=?", (number,))
 
 
+# Kaç farklı mesajın beklediğini ve en eskisinin zamanını verir. Panel rozeti ve hatırlatma bu tek
+# sorguyu kullanır.
+# Çağıran: services.live_panel.counts, services.panel_home.attention.
 def pending(db, gid):
     """Bekleyen mesaj sayısı ve en eski bildirimin zamanı. Aynı mesaj bir kez sayılır."""
     return db.execute(
@@ -55,6 +72,9 @@ def pending(db, gid):
     ).fetchone()
 
 
+# Panel listesi için bildirimleri Report nesnelerine çevirir. Açık ve kapalı liste farklı
+# sıralandığı için sorgu sonu seçilerek kurulur.
+# Çağıran: services.live_panel.report_rows.
 def rows(db, gid, is_open):
     """Açık bildirimler eskiden yeniye, sonuçlananların son 30 kaydı yeniden eskiye."""
     query = f"SELECT {COLUMNS} FROM reports WHERE guild=? AND state"

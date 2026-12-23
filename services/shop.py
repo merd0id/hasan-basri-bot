@@ -19,6 +19,9 @@ KINDS = {"role": ("🎭", "Rol"), "color": ("🎨", "Özel renk"), "title": ("�
 RESERVED = ("gece", "orman", "okyanus", "günbatımı", "yok", "-")
 
 
+# Kurucunun eklediği market ürününün satırını taşır. Boş stok sınırsız, boş ends süresiz satış
+# anlamına gelir.
+# Kullanan: services.previews.market, listing.
 @dataclass
 class Product:
     id: int
@@ -31,6 +34,11 @@ class Product:
     ends: int | None
 
 
+# Süresi geçmemiş ürünleri Product nesneleri olarak getirir. Market kartı, satın alma ve panel aynı
+# listeyi kullanır.
+# Çağıran: cogs.arcade.Arcade.shop, cogs.arcade.Arcade.products, services.previews.market, find ve
+# 1 yer daha.
+# Kullandığı: Product.
 def listing(db, gid):
     """Satışta olan ürünleri getir. Süresi dolanlar gizlenir."""
     return [
@@ -42,6 +50,10 @@ def listing(db, gid):
     ]
 
 
+# Ürün adını Türkçe harf ve büyüklük farkını sadeleştirerek arar. Satıştan kalkmış ürünün
+# alınmasını önler.
+# Çağıran: cogs.arcade.checkout.
+# Kullandığı: listing, database.logbook.fold, database.store.Denied.
 def find(db, gid, name):
     product = next((p for p in listing(db, gid) if fold(p.name) == fold(name)), None)
     if not product:
@@ -49,6 +61,9 @@ def find(db, gid, name):
     return product
 
 
+# Ürünün tür, kullanım süresi, stok ve satış bilgisini kısa metne çevirir. Market kartında adın
+# altında görünür.
+# Çağıran: cogs.arcade.market_card, services.systems_panel.plain.
 def describe(p):
     """Tür, süre, stok ve satış bitişini tek satırda göster."""
     parts = [KINDS[p.kind][1]]
@@ -61,6 +76,10 @@ def describe(p):
     return " · ".join(parts)
 
 
+# Panelden gelen ürün sayısını sınırlarıyla doğrular. Stok ve satış süresi gibi isteğe bağlı
+# alanlar boş kalabilir.
+# Çağıran: add.
+# Kullandığı: database.store.Denied.
 def whole(data, key, low, high, optional=False):
     value = data.get(key)
     if value is None and optional:
@@ -70,6 +89,11 @@ def whole(data, key, low, high, optional=False):
     return value
 
 
+# Ürünü ve satılacak rolü doğrulayıp markete yazar. Özel renkte yeni rolü oluşturur ve görünmesi
+# için uygun sıraya taşımayı dener.
+# Çağıran: services.systems_panel.update.
+# Kullandığı: database.store.Denied, database.logbook.fold, database.community.prices,
+# services.ranking.today, whole ve 1 yer daha.
 async def add(store, guild, data):
     """Ürünü doğrula ve ekle. Özel renk için rolü bot oluşturur."""
     from cogs.automation import validate
@@ -134,6 +158,9 @@ async def add(store, guild, data):
     return name
 
 
+# Ürünü listeden siler ve adını döndürür. Daha önce satın alınanları geri almaz.
+# Çağıran: services.systems_panel.update.
+# Kullandığı: database.store.Denied.
 def remove(db, gid, ident):
     """Ürünü satıştan kaldır. Alınmış roller ve unvanlar üyelerde kalır."""
     with db:
@@ -145,6 +172,10 @@ def remove(db, gid, ident):
     return row[0]
 
 
+# Stok düşümü, ödeme, unvan ve işlem kaydını birlikte yapar. Adımlardan biri başarısızsa üyenin
+# parası azalmaz.
+# Çağıran: buy.
+# Kullandığı: database.store.Denied, database.release.record.
 def charge(db, gid, uid, product, target):
     """Stok, bakiye ve unvan teslimini tek işlemde uygula."""
     with db:
@@ -170,6 +201,10 @@ def charge(db, gid, uid, product, target):
         record(db, gid, uid, -product.price, "Market • " + product.name)
 
 
+# Ürünü üyeye teslim eder. Discord rol vermeyi reddederse ücreti, stoğu ve önceki rol süresini geri
+# yükler.
+# Çağıran: cogs.arcade.checkout.
+# Kullandığı: charge, database.store.Denied, cogs.automation.validate, database.release.credit.
 async def buy(store, guild, user, target, product):
     """Ödemeyi al ve ürünü ver. Rol verilemezse ücreti, stoğu ve süreyi geri al."""
     from cogs.automation import validate

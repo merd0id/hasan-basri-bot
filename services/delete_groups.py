@@ -12,6 +12,9 @@ WINDOW = 60
 LIMIT = 10
 
 
+# Log kartında gösterilecek silinmiş mesajın kimliği, zamanı ve metnidir. shown alanı aynı satırın
+# yeniden çizilmesini engeller.
+# Kullanan: cogs.guard.Guard.on_raw_message_delete.
 @dataclass(eq=False)
 class Item:
     """Silinen tek mesaj."""
@@ -22,6 +25,9 @@ class Item:
     shown: bool = False
 
 
+# Aynı kart altında birleşen silmeleri, son kabul anını ve kart mesajını tutar. Kilidi sayesinde
+# kart aynı anda iki kez güncellenmez.
+# Kullanan: post.
 @dataclass(eq=False)
 class Group:
     until: float = 0
@@ -30,6 +36,10 @@ class Group:
     card: object = None
 
 
+# Silmeyi anahtarına uygun gruba ekler ve gerekirse kartı günceller. Yetkili çok mesaj sildiğinde
+# log kanalı kart yığınıyla dolmaz.
+# Çağıran: cogs.guard.Guard.on_raw_message_delete.
+# Kullandığı: Group.
 async def post(bot, key, item, render):
     """Mesajı açık karta ekle, yoksa yeni kart başlat.
 

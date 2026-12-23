@@ -10,19 +10,32 @@ from database.community import bank
 from database.store import Denied
 
 
+# Yatırma ve çekme tutarının yazıldığı penceredir. BankView içindeki iki düğme aynı formu kullanır.
+# Kullanan: BankView.deposit, BankView.withdraw.
+# Temel sınıf: discord.ui.Modal.
 class Amount(discord.ui.Modal, title="Basri Coin"):
     amount = discord.ui.TextInput(label="Miktar", placeholder="1 – 1.000.000", max_length=7)
 
+    # İşlem yönüne göre başlığı ve formu açan hesabı saklar.
     def __init__(self, owner, deposit):
         """İşlem yönüne göre yatırma veya çekme formunu hazırla."""
         super().__init__(title="Bankaya yatır" if deposit else "Cüzdana çek")
         self.owner = owner
         self.deposit = deposit
 
+    # Formdaki hatayı ortak error işlevine verir. Üye Discord'un genel hata yazısı yerine anlaşılır
+    # yanıt görür.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
+    # Tutarı doğrular, bank ile cüzdan ve banka arasında taşır, yeni bakiyeleri aynı kartta
+    # gösterir.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: cogs.hub.module, database.store.Denied, database.community.bank,
+    # BankView.deposit, core.screens.personal ve 1 yer daha.
     async def on_submit(self, i):
         """Girilen tutarı doğrulayıp banka işlemini uygula."""
         db = module(i, "games").db
@@ -41,27 +54,45 @@ class Amount(discord.ui.Modal, title="Basri Coin"):
         )
 
 
+# Bakiye kartının yatırma, çekme ve hareket düğmelerini taşır. Yalnızca hesabın sahibi
+# kullanabilir.
+# Kullanan: cogs.arcade.Arcade.wallet, Amount.on_submit.
+# Temel sınıf: View.
 class BankView(View):
+    # Görünümü hesap sahibine bağlar ve üç dakika sonra kapanacak biçimde kurar.
     def __init__(self, uid):
         """Banka düğmelerini hesap sahibine bağla."""
         super().__init__(timeout=180)
         self.uid = uid
 
+    # Her düğmeden önce oyun modülünün açık ve basan kişinin hesap sahibi olduğunu denetler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: cogs.hub.module.
     async def interaction_check(self, i):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         module(i, "games")
         return i.user.id == self.uid
 
+    # Cüzdandan bankaya para yatırma formunu açar.
+    # Çağıran: düğmeye basılması, Amount.on_submit.
+    # Kullandığı: core.screens.screen_modal, Amount.
     @discord.ui.button(label="Yatır", emoji="↗️", style=discord.ButtonStyle.primary)
     async def deposit(self, i, b):
         """Para yatırma formunu aç."""
         await i.response.send_modal(screen_modal(self, Amount(self.uid, True)))
 
+    # Bankadan cüzdana para çekme formunu açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.screen_modal, Amount.
     @discord.ui.button(label="Çek", emoji="↙️")
     async def withdraw(self, i, b):
         """Para çekme formunu aç."""
         await i.response.send_modal(screen_modal(self, Amount(self.uid, False)))
 
+    # Son otuz günün hareketlerini CSV olarak gönderir. Formül gibi başlayan metinleri
+    # etkisizleştirir, tablo programı onları çalıştırmaz.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: cogs.hub.module, core.screens.personal.
     @discord.ui.button(label="30 günlük döküm", emoji="📥")
     async def statement(self, i, b):
         import csv
@@ -92,6 +123,9 @@ class BankView(View):
             seconds=INFO,
         )
 
+    # Son on cüzdan hareketini tutar ve sonraki bakiye ile gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: cogs.hub.module, core.screens.personal.
     @discord.ui.button(label="Hesap hareketleri", emoji="🧾")
     async def history(self, i, b):
         """Hesap hareketlerini göster."""

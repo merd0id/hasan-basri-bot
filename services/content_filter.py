@@ -76,6 +76,9 @@ LISTED = len(ADULT | PIRACY)
 URL = re.compile(r"""https?://[^\s<>()]+|(?<![\w@.-])(?:[\w-]+\.)+[a-z]{2,63}\b""", re.IGNORECASE)
 
 
+# Alan adını ve üst alanlarını hazır listeler, bahis ve oltalama kalıpları ile kurucunun listesinde
+# arar. Eşleşirse yetkiliye gösterilecek nedeni verir.
+# Çağıran: blocked.
 def classify(host, linked, extra=()):
     """Alan adının engellenme nedenini döndür."""
     labels = host.split(".")
@@ -94,6 +97,10 @@ def classify(host, linked, extra=()):
     return None
 
 
+# Metindeki adresleri bulur, görünmez karakterleri ve benzer Unicode yazımlarını düzeltir. Böylece
+# filtre basit gizleme hileleriyle aşılamaz.
+# Çağıran: inspect_message.
+# Kullandığı: classify.
 def blocked(text, extra=()):
     """Metni normalleştirip ilk engelli bağlantının nedenini döndür."""
     text = "".join(
@@ -113,6 +120,9 @@ def blocked(text, extra=()):
     return None
 
 
+# Kanalın veya konunun yetişkinlere ayrılmış olup olmadığını söyler. İçerik denetimi bu kanallarda
+# farklı davranır.
+# Çağıran: cogs.content_guard.ContentGuard.check.
 def age_restricted(channel):
     # Konu başlıkları üst kanalın yaş kısıtlamasını devralır.
     """Kanalın yaş sınırlamasını denetle."""
@@ -120,6 +130,10 @@ def age_restricted(channel):
     return bool(getattr(parent or channel, "nsfw", False))
 
 
+# Mesajın kendi metnini ve iletilmiş kopyalarını tarar. Engelli bağlantının başka kanaldan
+# iletilerek geçirilmesini önler.
+# Çağıran: cogs.content_guard.ContentGuard.check.
+# Kullandığı: blocked.
 def inspect_message(message, extra=()):
     if why := blocked(message.content, extra):
         return why

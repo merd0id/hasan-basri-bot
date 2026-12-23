@@ -7,6 +7,8 @@ pytest.importorskip("fcntl")
 from deploy.backup import backup
 
 
+# Açık durumdaki veritabanının son verisiyle yedeklendiğini sınar.
+# Kullandığı: deploy.backup.backup.
 def test_backup_live_database(tmp_path):
     source = tmp_path / "bot.sqlite3"
     with closing(sqlite3.connect(source)) as db:
@@ -19,6 +21,8 @@ def test_backup_live_database(tmp_path):
             assert saved.execute("SELECT value FROM example").fetchone() == (42,)
 
 
+# Boyut temizliğinin en yeni yedeği ve ilgisiz dosyaları koruduğunu doğrular.
+# Kullandığı: deploy.backup.prune.
 def test_budget_keeps_newest_and_unrelated_files(tmp_path):
     from deploy.backup import prune
 
@@ -36,6 +40,8 @@ def test_budget_keeps_newest_and_unrelated_files(tmp_path):
     assert newest.exists() and unrelated.exists() and not old.exists()
 
 
+# Disk yetersizse eski yedeğin kaldığını ve yarım dosya oluşmadığını sınar.
+# Kullandığı: deploy.backup.backup.
 def test_low_space_preserves_previous_backup(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
@@ -50,6 +56,8 @@ def test_low_space_preserves_previous_backup(tmp_path, monkeypatch):
     assert old.exists() and not (tmp_path / "bot.partial").exists()
 
 
+# Hatalı saklama süresinin hiçbir yedeği sildirmediğini doğrular.
+# Kullandığı: deploy.backup.backup.
 def test_invalid_retention_does_not_delete(tmp_path, monkeypatch):
     source = tmp_path / "live.sqlite3"
     old = tmp_path / "bot-1000000000000000000.sqlite3"

@@ -7,6 +7,9 @@ from database import report_store, systems
 from database.store import Denied
 
 
+# Biten eli hem günlük sınır tablosuna hem oyuncunun geçmişine yazar. Cüzdan güncellemesiyle aynı
+# işlemde çağrılır, geçmişte yalnızca son on el kalır.
+# Çağıran: expire_games, services.games.play.
 def finish_game(db, gid, uid, kind, stake, net, stamp=None):
     """Cüzdan işlemiyle aynı transaction içinde son on sonucu tut."""
     db.execute(
@@ -24,6 +27,10 @@ def finish_game(db, gid, uid, kind, stake, net, stamp=None):
     )
 
 
+# Süresi dolan yarım elleri siler ve bahsi kayıp sayar. Yeni el açılmadan önce ve düzenli bakımda
+# çalışır.
+# Çağıran: prune, services.games.play.
+# Kullandığı: finish_game.
 def expire_games(db):
     # Bahis el açılırken düşüldü. Süre dolunca yalnızca istatistiği tamamla.
     for gid, uid, raw, end in db.execute(
@@ -35,6 +42,9 @@ def expire_games(db):
             finish_game(db, gid, uid, state["kind"], state["stake"], -state["stake"], end)
 
 
+# Casino geçmişi, cüzdan hareketleri, envanter ve çekiliş arşivi tablolarını ekler. Eski veritabanı
+# bu adımla veri kaybetmeden güncel şemaya gelir.
+# Çağıran: database.modules.install.
 def migrate(db):
     """Sürümle eklenen tablo ve indeksleri hazırla."""
     db.executescript("""
@@ -62,6 +72,10 @@ def migrate(db):
     """)
 
 
+# Cüzdanın son bakiyesiyle birlikte bir hareket satırı ekler. Üye geçmiş ekranında paranın nereden
+# geldiğini bununla görür.
+# Çağıran: database.community.bank, database.community.gift, database.modules.balance,
+# database.modules.transfer ve 5 yer daha.
 def record(db, guild, user, delta, reason):
     """Bakiye değişimini gerekçesi ve son tutarla kaydet."""
     db.execute(
@@ -71,6 +85,11 @@ def record(db, guild, user, delta, reason):
     )
 
 
+# Üyeye coin ekler ve hareketi yazar, cüzdan yoksa açar. İşlemi çağıran açar; ödül ile nedeni
+# birlikte kaydolur.
+# Çağıran: cogs.arcade.Arcade.work, database.community.bank, activity_reward,
+# database.rewards.award_tags ve 6 yer daha.
+# Kullandığı: record.
 def credit(db, gid, uid, amount, reason):
     """Cüzdanı ve işlem geçmişini güncelle."""
     db.execute(
@@ -81,6 +100,10 @@ def credit(db, gid, uid, amount, reason):
     record(db, gid, uid, amount, reason)
 
 
+# Kozmetik ürünün parasını düşer ve envantere koyar. Ürün zaten varsa hata tüm işlemi geri aldırır,
+# para eksilmez.
+# Çağıran: cogs.arcade.checkout.
+# Kullandığı: database.store.Denied, record.
 def purchase(db, gid, uid, item, price):
     """Ücreti düşüp ürünü envantere ekle."""
     with db:
@@ -99,6 +122,10 @@ def purchase(db, gid, uid, item, price):
         record(db, gid, uid, -price, "Market • " + item)
 
 
+# Günlük etkinlik puanını coine çevirir ve yalnızca aradaki farkı öder. Aynı gün defalarca
+# çağrılması fazladan ödül üretmez.
+# Çağıran: cogs.automation.Automation.coins.
+# Kullandığı: credit.
 def activity_reward(db, gid, uid, day, points):
     """Günlük etkinlik ödülünü işle."""
     key = f"activity_coin:{uid}"
@@ -117,6 +144,9 @@ def activity_reward(db, gid, uid, day, points):
         )
 
 
+# Biten çekilişi katılımcı listesiyle arşive taşır ve canlı tablolardan siler. Yeniden çekim bu
+# arşivi kullanır.
+# Çağıran: cogs.events.Events.finish.
 def archive(db, gid, mid, channel, prize, result):
     """Çekiliş katılımcılarını ve sonucunu sakla."""
     with db:
@@ -130,6 +160,10 @@ def archive(db, gid, mid, channel, prize, result):
         db.execute("DELETE FROM giveaways WHERE message=? AND guild=?", (mid, gid))
 
 
+# Önceki kazananları dışarıda bırakıp uygun yeni bir kazanan seçer. Süre yedi gündür çünkü arşiv de
+# o kadar tutulur.
+# Çağıran: cogs.events.Events.manage.
+# Kullandığı: database.store.Denied.
 def reroll(db, gid, mid, eligible):
     """Arşivlenen çekilişten yeniden kazanan seç."""
     with db:
@@ -150,6 +184,10 @@ def reroll(db, gid, mid, eligible):
         return winner
 
 
+# Süresi geçen kayıtları tek işlemde siler, systems ve report_store temizliklerini de çağırır.
+# Veritabanının sürekli büyümesini önler.
+# Çağıran: cogs.automation.Automation.tick.
+# Kullandığı: expire_games, database.systems.prune, database.report_store.prune.
 def prune(db):
     """Saklama süresi dolan geçici kayıtları temizle."""
     with db:

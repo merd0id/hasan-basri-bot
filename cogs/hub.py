@@ -67,11 +67,20 @@ SWITCHES = {
 }
 
 
+# Modülün bu sunucuda açık olup olmadığını okur. Kayıt yoksa açık sayar, bu yüzden yeni kurulum ek
+# ayar istemez.
+# Çağıran: cogs.arcade.Arcade.quest, cogs.automation.Automation.bonuses_enabled,
+# cogs.automation.Automation.active_counter, cogs.automation.Automation.counters ve 23 yer daha.
 def enabled(store, gid, key):
     """Modülün sunucuda etkin olup olmadığını döndür."""
     return store.get(gid, "module:" + key, "1") == "1"
 
 
+# Modül kapalıysa anlaşılır ret verir, açıksa veri deposunu döndürür. Üye komutlarının ortak
+# girişidir.
+# Çağıran: cogs.arcade.Wardrobe.apply, cogs.arcade.checkout, cogs.arcade.Arcade.wallet,
+# cogs.arcade.Arcade.daily ve 51 yer daha.
+# Kullandığı: cogs.community.public, enabled, database.store.Denied.
 def module(i, key):
     """Modül erişimini doğrulayıp depoyu döndür."""
     store = public(i)
@@ -80,12 +89,23 @@ def module(i, key):
     return store
 
 
+# Botun birçok ekranının temelidir. Hatalar burada yakalandığı için her ekran kendi hata yanıtını
+# yazmaz.
+# Kullanan: cogs.arcade (modül düzeyi), cogs.automation (modül düzeyi), cogs.bank (modül düzeyi),
+# cogs.board (modül düzeyi) ve 8 yer daha.
+# Temel sınıf: discord.ui.View.
 class View(discord.ui.View):
+    # Düğme veya menü hatasını error işleviyle kullanıcıya açıklar.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc, item):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
 
+# Yönetim panelinden çekiliş açarken kullanılan formdur.
+# Kullanan: Panel.quick.
+# Temel sınıf: discord.ui.Modal.
 class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
     prize = discord.ui.TextInput(label="Ödül", max_length=120)
     minutes = discord.ui.TextInput(label="Dakika • 1–43200", default="60")
@@ -93,10 +113,17 @@ class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
     capacity = discord.ui.TextInput(label="Katılım sınırı • 0 sınırsız", default="0")
     minimum = discord.ui.TextInput(label="Gerekli XP", default="0")
 
+    # Formdaki hatayı kullanıcıya kişisel yanıt olarak gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
     async def on_error(self, i, exc):
         """Etkileşim hatasını kullanıcıya bildir."""
         await error(i, exc)
 
+    # Sayı alanlarını sınırlarla denetler ve çekiliş komutunun aynı işlevini çağırır. İki yolun
+    # kuralları ayrışmaz.
+    # Çağıran: form gönderilince discord.py.
+    # Kullandığı: core.permissions.access, database.store.Denied, cogs.events.Events.start_draw.
     async def on_submit(self, i):
         """Çekiliş formundaki sayı sınırlarını doğrula."""
         access(i)
@@ -117,7 +144,12 @@ class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
         )
 
 
+# Seçilen modülün tek kanal veya rolünü bağlayan küçük menüdür.
+# Kullanan: Panel.quick.
+# Temel sınıf: View.
 class QuickSetup(View):
+    # Modüle göre rol, ses kanalı veya metin kanalı seçicisini kurar.
+    # Kullandığı: QuickSetup.apply.
     def __init__(self, key):
         """Hızlı ayar menüsünü seçili modül anahtarına bağla."""
         super().__init__(timeout=120)
@@ -131,6 +163,11 @@ class QuickSetup(View):
         select.callback = self.apply
         self.add_item(select)
 
+    # Seçimi ilgili ayara kaydeder ve loglar. Rol seçiminde Community.validate ile ek yetki
+    # denetimi yapar.
+    # Çağıran: QuickSetup.
+    # Kullandığı: core.permissions.access, module, cogs.community.Community.validate,
+    # cogs.community.Community, core.screens.personal ve 1 yer daha.
     async def apply(self, i):
         """Seçilen hızlı ayarı uygula."""
         access(i, True)
@@ -168,7 +205,13 @@ ACTIONS = {
 }
 
 
+# Kurucunun modülleri açtığı, kapattığı ve incelediği Discord ekranıdır. Web paneliyle aynı
+# ayarları değiştirir.
+# Kullanan: Hub.panel.
+# Temel sınıf: View.
 class Panel(View):
+    # Modül menüsünü kurar ve genel bakışla başlar.
+    # Kullandığı: Panel.select.
     def __init__(self):
         """Modül seçilmeden açılan yönetim menüsünü hazırla."""
         super().__init__(timeout=300)
@@ -183,11 +226,19 @@ class Panel(View):
         self.menu.callback = self.select
         self.add_item(self.menu)
 
+    # Her etkileşimde kurucu yetkisini yeniden denetler.
+    # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: core.permissions.access.
     async def interaction_check(self, i):
         """Panel düğmelerini yalnızca sunucu sahibine aç."""
         access(i, True)
         return True
 
+    # Genel bakışı veya seçilen modülün durumunu ve komutlarını çizer. Uygun olmayan düğmeleri
+    # kapatır.
+    # Çağıran: Panel.select, Panel.switch, Panel.refresh, Panel.previous ve 2 yer daha.
+    # Kullandığı: Panel.previous, Panel.home, Panel.forward, Panel.quick, Panel.switch ve 4 yer
+    # daha.
     def card(self, i):
         """Seçili modülün yönetim kartını oluştur."""
         store = i.client.store
@@ -242,11 +293,17 @@ class Panel(View):
             title=f"{icon}  {label}", description=desc, color=GROUPS["owner"][2]
         ).set_author(name=heading("Yönetim", f"Sistem {position}/{len(keys)}"))
 
+    # Menüden seçilen modülü ekrana getirir.
+    # Çağıran: Panel.
+    # Kullandığı: Panel.card.
     async def select(self, i):
         """Panelde gösterilen modülü değiştir."""
         self.key = self.menu.values[0]
         await i.response.edit_message(embed=self.card(i), view=self)
 
+    # Modülün ek özelliklerini açar veya kapatır ve değişikliği loglar.
+    # Çağıran: düğmeye basılması, Panel.card.
+    # Kullandığı: database.store.Denied, enabled, Panel.card, core.audit.audit_event.
     @discord.ui.button(emoji="⚙️", label="Ek özellikler", row=1)
     async def switch(self, i, button):
         """Özelliğin açık veya kapalı durumunu değiştir."""
@@ -260,11 +317,17 @@ class Panel(View):
             i.client, i.guild, f"Panel • {self.key} • {value}", "bot", actor_id=i.user.id
         )
 
+    # Log ayarları ekranını ayrı kişisel yanıtta açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.screens.personal, core.audit.dashboard, core.audit.SettingsView.
     @discord.ui.button(emoji="📋", label="Log ayarları", row=1)
     async def logs(self, i, button):
         """Log ayarlarına geç."""
         await personal(i, embed=dashboard(i.client, i.guild), view=SettingsView(), seconds=SETTINGS)
 
+    # Modül durumlarını ve açık talep, çekiliş, süreli rol sayılarını listeler.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: enabled, core.ui.reply.
     @discord.ui.button(emoji="📊", label="Sistem durumu", row=1)
     async def status(self, i, button):
         """Modül durumunu göster."""
@@ -285,6 +348,10 @@ class Panel(View):
             lines.append(f"{label} • {count}")
         await reply(i, "Ek özellikler", "\n".join(lines))
 
+    # Modüle göre çekiliş formunu, destek kurulumunu veya QuickSetup menüsünü açar.
+    # Çağıran: düğmeye basılması, Panel.card.
+    # Kullandığı: module, DrawForm, cogs.events.Events.setup_support, core.screens.personal,
+    # QuickSetup.
     @discord.ui.button(emoji="⚡", label="Hızlı ayar", row=1, style=discord.ButtonStyle.primary)
     async def quick(self, i, button):
         """Seçilen özellik için hızlı kurulumu aç."""
@@ -300,6 +367,9 @@ class Panel(View):
                 i, "Seçim anında kaydedilir.", view=QuickSetup(self.key), seconds=SETTINGS
             )
 
+    # Modülün kayıtlı komutlarını açıklamalarıyla gösterir. Ayarı değiştirmez.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: database.store.Denied, core.ui.reply.
     @discord.ui.button(emoji="👁️", label="Önizle", row=2)
     async def preview(self, i, button):
         """Ayarın önizlemesini göster."""
@@ -313,6 +383,9 @@ class Panel(View):
                 lines.append(f"**{name}** • {cmd.description}")
         await reply(i, MODULES[self.key][1], "\n".join(lines))
 
+    # Bot loguna deneme kaydı yollar. Kurucu kanal ve izin sorununu gerçek olay beklemeden görür.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: core.audit.audit_event, core.ui.reply.
     @discord.ui.button(emoji="🧪", label="Test kaydı", row=2)
     async def test(self, i, button):
         """Bot loguna deneme olayı gönder."""
@@ -325,6 +398,10 @@ class Panel(View):
             "Gönderildi." if sent else "Bot kayıt kanalı ve izinlerini kontrol et.",
         )
 
+    # Onay alıp modül anahtarını varsayılana döndürür. Modülün kendi verisini silmez.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: database.store.Denied, core.ui.confirm, core.permissions.access,
+    # core.audit.audit_event, core.ui.reply.
     @discord.ui.button(emoji="🔄", label="Anahtarı sıfırla", row=2)
     async def reset(self, i, button):
         """Seçili özellik için varsayılanı geri yükle."""
@@ -342,23 +419,35 @@ class Panel(View):
         )
         await reply(i, "Varsayılan durum", "Açık. Paneli yenile.")
 
+    # Kartı güncel ayarlarla yeniden çizer.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: Panel.card.
     @discord.ui.button(emoji="🔄", label="Yenile", row=2)
     async def refresh(self, i, button):
         """Güncel ayarlarla paneli yenile."""
         await i.response.edit_message(embed=self.card(i), view=self)
 
+    # Menü sırasındaki önceki modüle geçer.
+    # Çağıran: düğmeye basılması, Panel.card.
+    # Kullandığı: Panel.card.
     @discord.ui.button(label="Önceki", emoji="◀️", row=3)
     async def previous(self, i, button):
         keys = [None, *MODULES]
         self.key = keys[max(0, keys.index(self.key) - 1)]
         await i.response.edit_message(embed=self.card(i), view=self)
 
+    # Menü sırasındaki sonraki modüle geçer.
+    # Çağıran: düğmeye basılması, Panel.card.
+    # Kullandığı: Panel.card.
     @discord.ui.button(label="Sonraki", emoji="▶️", row=3)
     async def forward(self, i, button):
         keys = [None, *MODULES]
         self.key = keys[min(len(keys) - 1, keys.index(self.key) + 1)]
         await i.response.edit_message(embed=self.card(i), view=self)
 
+    # Seçimi temizleyip genel bakışa döner.
+    # Çağıran: düğmeye basılması, Panel.card.
+    # Kullandığı: Panel.card.
     @discord.ui.button(emoji="🏠", label="Ana menü", row=3)
     async def home(self, i, button):
         """Panelin başlangıç görünümüne dön."""
@@ -366,7 +455,15 @@ class Panel(View):
         await i.response.edit_message(embed=self.card(i), view=self)
 
 
+# Yönetim paneli ve kayıt raporu komutlarını sağlar.
+# Kullanan: core.bot.Bot.load_modules.
+# Temel sınıf: commands.Cog.
 class Hub(commands.Cog):
+    # Panel ekranını, etkinlik raporunu veya sistem denetimini açar. Kurucuya gidecek özet
+    # sıklığını da buradan kaydeder.
+    # Çağıran: Discord'da /panel komutu.
+    # Kullandığı: core.permissions.access, core.screens.personal, services.operations.report,
+    # services.inspection.inspection_card, Panel.
     @ac.command(name="panel", description="Sunucu sahibi sistemleri ve ek özellikleri yönetir.")
     @ac.describe(denetim="Rol sırasını, izinleri ve log hedeflerini denetle")
     @ac.describe(
@@ -431,6 +528,9 @@ class Hub(commands.Cog):
         view = Panel()
         await personal(i, embed=view.card(i), view=view, seconds=SETTINGS)
 
+    # Kayıtları onaylayan yetkiliye göre sayar veya seçilen üyenin başvurularını listeler.
+    # Çağıran: Discord'da /kayıtraporu komutu.
+    # Kullandığı: core.permissions.access, module, core.ui.reply.
     @ac.command(
         name="kayıtraporu",
         description="Onaylanan kayıtları yetkiliye göre sıralar veya üye geçmişini gösterir.",

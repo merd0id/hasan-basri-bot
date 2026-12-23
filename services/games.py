@@ -74,6 +74,9 @@ OUTSIDE = {
 COLORS = ("kırmızı", "siyah", "yeşil")
 
 
+# Bir oyun adımının sonucunu, ödemesini ve çizilecek görselini taşır. payout boşsa el sürüyordur,
+# token doğru elin düğmesini doğrular.
+# Kullanan: instant, hand, draw_hand.
 @dataclass(frozen=True)
 class Turn:
     kind: str
@@ -84,10 +87,17 @@ class Turn:
     token: str = ""
 
 
+# Rulet sayısının rengini WHEEL sırasından bulur. Çark üzerindeki dizilim ile kazanma kuralı aynı
+# veriye dayanır.
+# Çağıran: roulette, instant, tools.render_table.board.
 def color(n):
     return "yeşil" if n == 0 else "kırmızı" if n in WHEEL[1::2] else "siyah"
 
 
+# Renk, dış bahis, aralık veya tek sayı tahmininin ödeme katını hesaplar. Tanınmayan sayı bahis
+# alınmadan önce hataya dönüşür.
+# Çağıran: instant.
+# Kullandığı: color, database.store.Denied.
 def roulette(pick, n):
     if pick in COLORS:
         return (36 if n == 0 else 2) if pick == color(n) else 0
@@ -103,6 +113,9 @@ def roulette(pick, n):
 PRIZES = (0, 1, 0, 2, 0, 1, 0, 4)
 
 
+# Beş kartı değerlendirip elin adını ve ödeme katını döndürür. A, 2, 3, 4, 5 dizisini de kent
+# sayar.
+# Çağıran: instant, draw_hand.
 def poker(cards):
     ranks = ["23456789TJQKA".index(c[0]) for c in cards]
     counts = sorted([ranks.count(r) for r in set(ranks)], reverse=True)
@@ -127,6 +140,10 @@ def poker(cards):
     return "Yüksek kart", 0
 
 
+# Tek hamlede biten oyunların sonucunu güvenli rastgelelikle üretir. Görsel adı sonuçtan türetilir,
+# böylece animasyon ödemeyle çelişmez.
+# Çağıran: play.
+# Kullandığı: poker, Turn, color, roulette, database.store.Denied.
 def instant(kind, pick, stake):
     if pick == "oyna" and kind in ("slot", "çark", "poker"):
         if kind == "slot":
@@ -167,6 +184,9 @@ def instant(kind, pick, stake):
     return Turn(kind, f"**{label}**\nTahminin · {pick}", stake, mult * stake, asset)
 
 
+# Blackjack elini toplar ve 21 aşılırsa asları 11 yerine 1 sayar. Oyuncu ve krupiye aynı hesabı
+# kullanır.
+# Çağıran: hand.
 def score(cards):
     total = sum(
         11 if c[:-1] == "A" else 10 if c[:-1] in ("J", "Q", "K") else int(c[:-1]) for c in cards
@@ -177,6 +197,9 @@ def score(cards):
     return total
 
 
+# Desteyi karıştırıp iki tarafa ikişer kart verir. Kalan desteyi de döndürür ki sonraki kartlar
+# veritabanındaki aynı desteden gelsin.
+# Çağıran: play.
 def deal(stake):
     deck = [
         r + s
@@ -193,6 +216,10 @@ def deal(stake):
     }
 
 
+# Kart çekme veya durma hamlesini uygular ve gerekirse krupiyeyi oynatır. Her hamlede token
+# değişir, eski düğme ikinci kez kullanılamaz.
+# Çağıran: play.
+# Kullandığı: score, Turn.
 def hand(state, action):
     player, dealer, deck = state["player"], state["dealer"], state["deck"]
     stake = state["stake"]
@@ -214,6 +241,9 @@ def hand(state, action):
     return Turn("blackjack", msg, stake, payout, "cards", state["token"])
 
 
+# Sunucu ve kişisel bahis sınırları ile bugünkü oyun özetini okur. play kuralları, casino ekranı
+# ise gösterimi bu sonuçla yapar.
+# Çağıran: cogs.casino.Table.open_limits, cogs.casino.show, play.
 def limits(db, gid, uid):
     server = db.execute(
         "SELECT value FROM preferences WHERE guild=? AND key='casino_cap'", (gid,)
@@ -231,6 +261,10 @@ def limits(db, gid, uid):
     return cap, personal[1] if personal else None, rounds, net, lost
 
 
+# Pokerde seçilen kartları bir kez değiştirip eli sonuçlandırır. Seçim yoksa yalnızca dağıtılan
+# kartları gösterir ve elin sürdüğünü bildirir.
+# Çağıran: play.
+# Kullandığı: database.store.Denied, poker, Turn.
 def draw_hand(state, pick):
     cards = state["player"]
     stake = state["stake"]
@@ -255,6 +289,11 @@ def draw_hand(state, pick):
     )
 
 
+# Bütün casino hamlelerinin veritabanı kapısıdır. Süresi dolan eli kapatır, sınırları denetler,
+# bahsi düşer ve ödemeyi tek işlemde yazar.
+# Çağıran: cogs.casino.Table.history, cogs.casino.Table.choose, cogs.casino.Casino.casino.
+# Kullandığı: database.store.Denied, database.release.expire_games, draw_hand, hand, limits ve 4
+# yer daha.
 def play(db, gid, uid, kind=None, text="", *, stake=5, token=None):
     if type(stake) is not int or not 1 <= stake <= 100000:
         raise Denied("Bahis 1–100.000 Basri Coin arasında olmalı.")

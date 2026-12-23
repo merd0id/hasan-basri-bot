@@ -13,25 +13,34 @@ from cogs.registration_setup import SetupWizard, assign_guest, discover, find, p
 from database.store import Denied, Store
 
 
+# Kurulumun gerçek Discord rolü saydığı, izinleri değiştirilebilen sahte roldür.
+# Kullanan: interaction, interaction.create_role, test_private_and_owner,
+# test_existing_registration_roles.
 class Role:
     __class__ = discord.Role
     managed = False
     mentionable = False
     tags = None
 
+    # Rolün kimliğini, adını ve boş izinlerini ayarlar.
     def __init__(self, id, name):
         self.id = id
         self.name = name
         self.permissions = discord.Permissions.none()
         self.mention = f"<@&{id}>"
 
+    # Kimliği bir olan rolü herkes rolü sayar.
     def is_default(self):
         return self.id == 1
 
+    # Rol sırasını kimlik sayısıyla karşılaştırır.
     def __gt__(self, other):
         return self.id > other.id
 
 
+# Rol ve kanal oluşturabilen boş sunucuda kurucu etkileşimi hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, Role.
 @pytest.fixture
 def interaction():
     store = Store(":memory:")
@@ -42,11 +51,16 @@ def interaction():
     g.get_role = lambda rid: next((r for r in g.roles if r.id == rid), None)
     g.get_channel = lambda cid: next((ch for ch in g.channels if ch.id == cid), None)
 
+    # Discord'da rol açmayı sunucunun bellekteki listesiyle taklit eder.
+    # Çağıran: interaction.
+    # Kullandığı: Role.
     async def create_role(name, **kwargs):
         role = Role(50 - len(g.roles), name)
         g.roles.append(role)
         return role
 
+    # İzinleri okunabilen sahte kanalı sunucu listesine ekler.
+    # Çağıran: interaction.
     async def create_channel(name, overwrites, **kwargs):
         ch = Mock(spec=discord.TextChannel, id=100 + len(g.channels), mention="#" + name)
         ch.name = name
@@ -73,11 +87,18 @@ def interaction():
     store.db.close()
 
 
+# Kayıt kurulumunun gizli kanalları doğru açtığını ve ikinci kez çalışınca yenisini açmadığını
+# sınar.
 def test_wizard(interaction, monkeypatch):
     i = interaction
     g = i.guild
     monkeypatch.setattr("cogs.registration_setup.audit_event", AsyncMock())
 
+    # Sihirbazı onaylar, yeni üyeye rol verir ve kurulumu tekrarlar.
+    # Çağıran: test_wizard.
+    # Kullandığı: cogs.controls.Controls.setup_registration, cogs.controls.Controls,
+    # cogs.registration_setup.discover, cogs.registration_setup.assign_guest,
+    # cogs.registration_setup.SetupWizard.
     async def run():
         await Controls.setup_registration.callback(Controls(), i)
         wizard = i.response.send_message.await_args.kwargs["view"]
@@ -107,6 +128,9 @@ def test_wizard(interaction, monkeypatch):
     asyncio.run(run())
 
 
+# Kurulumun yalnızca kurucuya açıldığını, herkese açık kanalı ve belirsiz adı reddettiğini sınar.
+# Kullandığı: database.store.Denied, cogs.controls.Controls.setup_registration,
+# cogs.controls.Controls, Role, cogs.registration_setup.permissions ve 1 yer daha.
 def test_private_and_owner(interaction):
     i = interaction
     i.user.id = 2
@@ -123,6 +147,9 @@ def test_private_and_owner(interaction):
         find([Obj(name="📝kayıt-talep"), Obj(name="kayıt-talep")], "kayıt-talep")
 
 
+# Zararsız izinli hazır rollerin kabul, rol yönetebilenin reddedildiğini doğrular.
+# Kullandığı: Role, cogs.registration_setup.check_roles, cogs.registration_setup.permissions,
+# database.store.Denied.
 def test_existing_registration_roles(interaction):
     from cogs.registration_setup import check_roles
 

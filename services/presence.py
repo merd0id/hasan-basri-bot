@@ -43,6 +43,10 @@ PRESETS = [
 ]
 
 
+# Durum ekranının türünü, metnini ve yayın adresini doğrular. Gizlenen alanları temizleyerek
+# geçersiz adresin kayıtta kalmasını önler.
+# Çağıran: cogs.bot_profile.quick_set, cogs.bot_profile.EditScreen.on_submit, clean.
+# Kullandığı: database.store.Denied.
 def clean_item(raw):
     """Tek ekranı doğrula ve yalnızca bilinen alanları döndür."""
     if not isinstance(raw, dict) or raw.get("kind") not in KINDS:
@@ -67,6 +71,10 @@ def clean_item(raw):
     return item
 
 
+# Ekran listesi, durum, dönüşüm ve seçim alanlarının tamamını sınar. Hem panel kaydı hem
+# veritabanından okuma bu denetimden geçer.
+# Çağıran: load, update.
+# Kullandığı: database.store.Denied, clean_item.
 def clean(raw):
     """Ekran kaydının tamamını doğrula."""
     if (
@@ -90,6 +98,11 @@ def clean(raw):
     return {"items": items, **{k: raw[k] for k in ("status", "rotate", "every", "pick")}}
 
 
+# Tek yetkili sunucunun kayıtlı ekranlarını getirir. Kayıt bozuksa bot yine açılsın diye varsayılan
+# ekrana döner.
+# Çağıran: cogs.bot_profile.Editor, cogs.bot_profile.Editor.draw, cogs.bot_profile.EditRotation,
+# core.bot.Bot.rotate_profile ve 3 yer daha.
+# Kullandığı: clean, database.store.Denied.
 def load(store, allowed):
     """Kaydı oku. Eski tek türlü, çok satırlı durum metnini ekranlara çevir."""
     blank = {"status": "online", "rotate": False, "every": 5, "pick": 0}
@@ -121,6 +134,10 @@ def load(store, allowed):
     }
 
 
+# Dönüşüm açıksa saate göre, kapalıysa seçilen ekranı verir. Saat hesabı sayesinde ayrı bir sayaç
+# tutulmaz.
+# Çağıran: cogs.bot_profile.Editor, cogs.bot_profile.Editor.draw, cogs.bot_profile.Editor.preview,
+# core.bot.Bot.rotate_profile ve 3 yer daha.
 def current(show, now=None):
     """Şu anda gösterilecek ekran. Sıra saatten hesaplanır, yeniden başlatmada kaybolmaz."""
     items = show["items"]
@@ -132,6 +149,9 @@ def current(show, now=None):
     return items[show["pick"]]
 
 
+# Metinlerde kullanılan sürüm, sunucu, üye ve ses değerlerini üretir. Panel aynı değerlerle canlı
+# önizleme çizer.
+# Çağıran: fill, panel.
 def tokens(guild):
     """Metinlerde kullanılabilen değerler."""
     values = {"sürüm": VERSION}
@@ -142,6 +162,9 @@ def tokens(guild):
     return values
 
 
+# Süslü parantezli değişkenlerin yerine gerçek değeri koyar. Son metni Discord sınırında keser.
+# Çağıran: cogs.bot_profile.Editor.preview, activity.
+# Kullandığı: tokens.
 def fill(text, guild=None):
     """Değişkenleri doldur ve Discord sınırına kısalt."""
     if "{" in text:
@@ -150,6 +173,10 @@ def fill(text, guild=None):
     return text[:TEXT]
 
 
+# Kayıtlı ekranı discord.py etkinlik nesnesine dönüştürür. Özel durum farklı bir sınıf gerektirdiği
+# için ayrılır.
+# Çağıran: core.bot.Bot.rotate_profile, core.bot.create_bot, send.
+# Kullandığı: fill.
 def activity(item, guild=None):
     """Ekranı Discord etkinliğine çevir."""
     if not item:
@@ -165,6 +192,10 @@ def activity(item, guild=None):
     )
 
 
+# Yeni durumu Discord'a yollar ve bot nesnesinde saklar. Yeniden bağlanmada eski durumun geri
+# gelmesini önler.
+# Çağıran: core.bot.Bot.rotate_profile, update.
+# Kullandığı: activity, current.
 async def send(bot, guild, show):
     """Durumu gönder. Yeni Gateway oturumunda IDENTIFY da son seçimi taşımalı."""
     status, value = discord.Status(show["status"]), activity(current(show), guild)
@@ -174,6 +205,11 @@ async def send(bot, guild, show):
     bot.shown = value and value.to_dict()
 
 
+# Kurucunun değişikliğini kilit altında uygular ve ancak Discord kabul ederse kaydeder. Discord
+# kartı ve web paneli bu ortak yolu kullanır.
+# Çağıran: cogs.bot_profile.quick_set, cogs.bot_profile.Editor.save,
+# cogs.dashboard.Dashboard.perform.
+# Kullandığı: database.store.Denied, clean, load, send.
 async def update(bot, guild, actor, change):
     """Kilit altında son kaydı değiştir, Discord'a gönder ve sakla."""
     async with bot.profile_lock:
@@ -189,6 +225,10 @@ async def update(bot, guild, actor, change):
         return show
 
 
+# Durum ayarını geçmiş satırına sığacak kısa metne çevirir. Dönüşümde ekran sayısını, tek ekranda
+# metnini yazar.
+# Çağıran: cogs.dashboard.Dashboard.perform.
+# Kullandığı: current.
 def summary(show):
     """İşlem geçmişi için kısa özet."""
     if not show["items"]:
@@ -199,6 +239,10 @@ def summary(show):
     return f"{KINDS[item['kind']][1]} · {item['text']}"
 
 
+# Durum düzenleyicisinin seçeneklerini, sınırlarını ve kayıtlı halini toplar. Tarayıcı bu değerleri
+# kendi içinde ayrıca tanımlamaz.
+# Çağıran: cogs.dashboard.Dashboard.profile.
+# Kullandığı: load, tokens.
 def panel(bot, guild):
     """Web panelindeki düzenleyicinin verisi."""
     show = load(bot.store, bot.allowed)

@@ -13,6 +13,9 @@ from database.store import Store
 from deploy.offline import deliver, pending
 
 
+# Bellek veritabanı, sabit saat ve sahte log gönderimiyle bağlantı testlerinin ortamını kurar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, core.bot.create_bot.
 @pytest.fixture
 def env(monkeypatch):
     store = Store(":memory:")
@@ -27,10 +30,14 @@ def env(monkeypatch):
         store.db.close()
 
 
+# Kopma ve geri dönüşün birer kez, doğru süreyle bildirildiğini sınar.
 def test_disconnect_resume_and_restart(env):
     bot, clock, sender = env
     guilds = [Obj(id=1), Obj(id=2)]
 
+    # İki sunucuyla aynı anda bağlantı, kopma ve yeniden başlama olaylarını çalıştırır.
+    # Çağıran: test_disconnect_resume_and_restart.
+    # Kullandığı: core.availability.read, deploy.offline.pending, core.availability.Availability.
     async def check():
         state = bot.availability
         await asyncio.gather(state.change(True, guilds), state.change(True, guilds))
@@ -54,11 +61,15 @@ def test_disconnect_resume_and_restart(env):
     asyncio.run(check())
 
 
+# Gateway olaylarının log hatasından sonra da doğru kesinti süresi verdiğini sınar.
 def test_gateway_callbacks(env, monkeypatch):
     bot, clock, sender = env
     guild = Obj(id=1, unavailable=False)
     monkeypatch.setattr(type(bot), "guilds", property(lambda self: [guild]))
 
+    # Botun bağlantı olaylarını ve kapanışını sırayla çağırır.
+    # Çağıran: test_gateway_callbacks.
+    # Kullandığı: core.bot.Bot.on_resumed, core.availability.read.
     async def check():
         await bot.on_resumed()
         sender.side_effect = OSError()
@@ -75,9 +86,13 @@ def test_gateway_callbacks(env, monkeypatch):
     asyncio.run(check())
 
 
+# Kapanış kaydı yoksa sürenin tahmini diye gösterildiğini doğrular.
 def test_power_loss_is_estimated(env):
     bot, clock, sender = env
 
+    # Son yaşam sinyalinden sonra botu kapanış bildirmeden yeniden başlatır.
+    # Çağıran: test_power_loss_is_estimated.
+    # Kullandığı: core.availability.Availability.
     async def check():
         await bot.availability.change(True, [Obj(id=1)])
         clock.now += 30
@@ -92,6 +107,9 @@ def test_power_loss_is_estimated(env):
     asyncio.run(check())
 
 
+# Duruş kartının herkese açık kanala gitmediğini sınar.
+# Kullandığı: core.availability.save, deploy.offline.pending, core.availability.read,
+# deploy.offline.deliver.
 @pytest.mark.parametrize("public", [True, False])
 def test_stop_hook_checks_private_route(env, public):
     bot, _, _ = env
@@ -124,6 +142,7 @@ def test_stop_hook_checks_private_route(env, public):
     assert not list(pending(store, {1}))
 
 
+# Kesinti süresinin veritabanı yeniden açılınca korunduğunu doğrular.
 def test_connection_cards_survive_database_reopen(tmp_path, monkeypatch):
     """İlk kaydın eksikliğini açıkla, servis tekrar açılınca gerçek süreyi göster."""
     path = tmp_path / "bot.sqlite3"
@@ -133,6 +152,9 @@ def test_connection_cards_survive_database_reopen(tmp_path, monkeypatch):
     send = AsyncMock(return_value=True)
     monkeypatch.setattr(status, "audit_event", send)
 
+    # Aynı dosyayı kapatıp açarak iki bot oturumunu taklit eder.
+    # Çağıran: test_connection_cards_survive_database_reopen.
+    # Kullandığı: database.store.Store, core.availability.Availability.
     async def run():
         store = Store(path)
         first = status.Availability(Obj(store=store, allowed={1}))
@@ -153,11 +175,15 @@ def test_connection_cards_survive_database_reopen(tmp_path, monkeypatch):
     asyncio.run(run())
 
 
+# Kısa bağlantı kopmalarının log üretmediğini, gerçek kapanışın hemen bildirildiğini sınar.
 def test_brief_gateway_flap_and_shutdown(env):
     bot, clock, sender = env
     state = bot.availability
     guilds = [Obj(id=1)]
 
+    # Farklı uzunlukta kopmaları ve kapanışı sırayla dener.
+    # Çağıran: test_brief_gateway_flap_and_shutdown.
+    # Kullandığı: core.availability.read.
     async def check():
         await state.change(True, guilds)
         for delay in (0, 14):
@@ -175,12 +201,16 @@ def test_brief_gateway_flap_and_shutdown(env):
     asyncio.run(check())
 
 
+# Bekleme süresini aşan kopmanın başlangıç saatinden bildirildiğini sınar.
 def test_sustained_gateway_loss(env, monkeypatch):
     bot, clock, sender = env
     state = bot.availability
     guilds = [Obj(id=1)]
     monkeypatch.setattr(status, "GRACE", 0)
 
+    # Kopma bekleyişinin bitmesini sağlayıp geri dönüş süresini doğrular.
+    # Çağıran: test_sustained_gateway_loss.
+    # Kullandığı: core.availability.read.
     async def check():
         await state.change(True, guilds)
         await state.change(False, guilds, gateway=True)
@@ -194,6 +224,9 @@ def test_sustained_gateway_loss(env, monkeypatch):
     asyncio.run(check())
 
 
+# Güncelleme sırasında duruşun planlı bakım, dönüşün tamamlandı diye gösterildiğini sınar.
+# Kullandığı: core.availability.save, deploy.offline.pending, core.availability.read,
+# core.availability.offline_card, core.outage.recovery.
 def test_delivery_cycle(env, monkeypatch):
     from core import outage
 
@@ -225,6 +258,8 @@ def test_delivery_cycle(env, monkeypatch):
     assert dict(card["fields"])["Kapalı kaldığı süre"].endswith("10 saniye")
 
 
+# Hata, VPS yeniden başlaması ve Gateway kopmasının farklı nedenler olarak gösterildiğini sınar.
+# Kullandığı: core.outage.stop_context, core.availability.offline_card, core.outage.recovery.
 def test_outage_sources(monkeypatch):
     from core import outage
 
@@ -239,6 +274,8 @@ def test_outage_sources(monkeypatch):
     assert "Gateway" in status.offline_card(1, {"cause": "gateway"})["title"]
 
 
+# Dağıtım durumu okunamazsa duruşun güncelleme diye yazılmadığını doğrular.
+# Kullandığı: core.outage.stop_context.
 def test_no_delivery_guess(monkeypatch):
     from core import outage
 

@@ -11,6 +11,9 @@ from database.store import Store
 from services import voice_log
 
 
+# Saati ilerletilebilen iki odalı ses kaydı testini hazırlar.
+# Çağıran: pytest, adını parametre olarak alan testler.
+# Kullandığı: database.store.Store, cogs.guard.Guard.
 @pytest.fixture
 def context(monkeypatch):
     db = Store(":memory:")
@@ -31,13 +34,21 @@ def context(monkeypatch):
         db.db.close()
 
 
+# Verilen odadaki sahte ses oturumunu üretir.
+# Çağıran: test_summary_on_exit_only.run, test_recovery, test_departed_during_restart,
+# test_many_rooms ve 2 yer daha.
 def voice(room, session="abc"):
     return Obj(channel=room, session_id=session)
 
 
+# Oda değişimlerinin tek kartta toplandığını ve yalnızca çıkışta gönderildiğini sınar.
+# Kullandığı: cogs.guard.Guard.update_rooms.
 def test_summary_on_exit_only(context):
     guard, member, clock, a, b, send = context
 
+    # Üyeyi iki oda arasında dolaştırıp sesten çıkarır.
+    # Çağıran: test_summary_on_exit_only.
+    # Kullandığı: voice.
     async def run():
         for old, new, stamp in [
             (None, a, 100),
@@ -63,6 +74,8 @@ def test_summary_on_exit_only(context):
     assert guard.bot.store.get(1, "voice_session:101") is None
 
 
+# Yeniden başlatmada aynı ses oturumunun sürdüğünü, yenisinin baştan sayıldığını sınar.
+# Kullandığı: services.voice_log.transition, voice, services.voice_log.restore.
 @pytest.mark.parametrize("same", [True, False])
 def test_recovery(context, same):
     guard, member, clock, a, _, _ = context
@@ -78,6 +91,8 @@ def test_recovery(context, same):
     assert ("Giriş" if same else "İlk gözlem") in dict(report["fields"])
 
 
+# Bot kapalıyken sesten ayrılan üyenin açık kaydının silindiğini doğrular.
+# Kullandığı: services.voice_log.transition, voice, services.voice_log.restore.
 def test_departed_during_restart(context):
     guard, member, _, a, _, _ = context
     db = guard.bot.store
@@ -86,6 +101,8 @@ def test_departed_during_restart(context):
     assert db.get(1, "voice_session:101") is None
 
 
+# Yüz oda değiştiren üyenin kartının Discord sınırına sığdığını sınar.
+# Kullandığı: voice, services.voice_log.transition.
 def test_many_rooms(context):
     guard, _, clock, _, _, _ = context
     db = guard.bot.store
@@ -101,11 +118,16 @@ def test_many_rooms(context):
     assert sum(len(value) for _, value in report["fields"]) < 5000
 
 
+# Yetkilinin taşıdığı üyenin doğru denetim kaydıyla eşleştirildiğini sınar.
 def test_exact_voice_moves(monkeypatch):
     import datetime
 
     from cogs.safety import Safety
 
+    # Üç ses hareketini kayıtlarla eşleştirir, belirsiz olanı da dener.
+    # Çağıran: test_exact_voice_moves.
+    # Kullandığı: cogs.safety.Safety, voice, cogs.safety.Safety.on_audit_log_entry_create,
+    # cogs.safety.Safety.voice_subject.
     async def run():
         send = AsyncMock()
         monkeypatch.setattr("cogs.safety.audit_event", send)
@@ -153,6 +175,8 @@ def test_exact_voice_moves(monkeypatch):
     asyncio.run(run())
 
 
+# Bot kapalıyken oda değiştiren üyenin sürelerinin son görülme anına göre ayrıldığını sınar.
+# Kullandığı: services.voice_log.transition, voice, services.voice_log.restore.
 def test_restore_moved_during_gap(context):
     guard, member, clock, a, b, _ = context
     store = guard.bot.store

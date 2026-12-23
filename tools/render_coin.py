@@ -38,6 +38,8 @@ _SERIF = [
 ]
 
 
+# Adaylardan bulunan ilk yazı tipini açar, yoksa Pillow'un kendi yazı tipine döner.
+# Çağıran: make_face.
 def font(cands, size):
     for c in cands:
         try:
@@ -48,10 +50,14 @@ def font(cands, size):
 
 
 # ---------- matris yardımcıları (satır-major 3x3) ----------
+# İki döndürme matrisini çarpar. Paranın eğimi ve dönüşü böyle birleştirilir.
+# Çağıran: modül düzeyi, mat_for.
 def mul(a, b):
     return (np.array(a).reshape(3, 3) @ np.array(b).reshape(3, 3)).ravel()
 
 
+# Verilen eksen ve açı için üç boyutlu döndürme matrisi üretir.
+# Çağıran: modül düzeyi, mat_for.
 def rot(axis, ang):
     ax = np.array(axis, float)
     x, y, z = ax / np.linalg.norm(ax)
@@ -79,11 +85,16 @@ HALF = LIGHT + np.array([0, 0, 1.0])
 HALF /= np.linalg.norm(HALF)
 
 
+# Paranın o andaki dönüşünü ve hafif yalpalamasını sabit bakış eğimiyle birleştirir.
+# Çağıran: render_flip.
+# Kullandığı: mul, rot.
 def mat_for(theta, yaw=0.0):
     return mul(TILT, mul(rot([0, 1, 0], yaw), rot([1, 0, 0], theta)))
 
 
 # ---------- doku üretimi ----------
+# Metal yüzey için merkezden kenara renk geçişi çizer.
+# Çağıran: make_face.
 def radial(size, cx, cy, rmax, stops):
     yy, xx = np.mgrid[0:size, 0:size]
     t = np.clip(np.hypot(xx - cx, yy - cy) / rmax, 0, 1)
@@ -92,12 +103,16 @@ def radial(size, cx, cy, rmax, stops):
     return Image.fromarray(np.stack(ch, -1).astype(np.uint8), "RGB")
 
 
+# Kenarları yumuşatılmış daire maskesi üretir.
+# Çağıran: make_face.
 def circle_mask(size, cx, cy, r):
     m = Image.new("L", (size * 4, size * 4), 0)
     ImageDraw.Draw(m).ellipse([(cx - r) * 4, (cy - r) * 4, (cx + r) * 4, (cy + r) * 4], fill=255)
     return m.resize((size, size), Image.LANCZOS)
 
 
+# Tek harfi verilen açıyla döndürüp paranın üzerine yerleştirir.
+# Çağıran: arc_text.
 def paste_char(img, ch, pos, angle_deg, fnt, fill):
     bb = fnt.getbbox(ch)
     tw, th = bb[2] - bb[0] + 10, bb[3] - bb[1] + 10
@@ -107,6 +122,9 @@ def paste_char(img, ch, pos, angle_deg, fnt, fill):
     img.alpha_composite(t, (int(pos[0] - t.width / 2), int(pos[1] - t.height / 2)))
 
 
+# Yazıyı paranın kenarı boyunca yay üzerinde dizer.
+# Çağıran: make_face.
+# Kullandığı: paste_char.
 def arc_text(img, text, r, fnt, fill):
     d = ImageDraw.Draw(img)
     ws = [d.textlength(c, font=fnt) + 3 for c in text]
@@ -120,6 +138,8 @@ def arc_text(img, text, r, fnt, fill):
         a += w / r
 
 
+# Beş köşeli yıldızın çizim noktalarını hesaplar.
+# Çağıran: make_face.shapes, make_face.
 def star_pts(cx, cy, r, rot_a=-math.pi / 2):
     return [
         (
@@ -130,6 +150,8 @@ def star_pts(cx, cy, r, rot_a=-math.pi / 2):
     ]
 
 
+# Döndürülmüş elipsin noktalarını hesaplar, başak taneleri bununla çizilir.
+# Çağıran: make_face.
 def ellipse_pts(cx, cy, rx, ry, ang, n=24):
     ca, sa = math.cos(ang), math.sin(ang)
     out = []
@@ -140,6 +162,10 @@ def ellipse_pts(cx, cy, rx, ry, ang, n=24):
     return out
 
 
+# Paranın yazı veya tura yüzünü metal halka ve kabartmalarla çizer. Renderer bu dokuyu her karede
+# yeniden kullanır.
+# Çağıran: Renderer, tools.render_site.main.
+# Kullandığı: radial, circle_mask, ellipse_pts, font, star_pts ve 1 yer daha.
 def make_face(kind):
     tex = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
     # gümüş dış halka (iç kısım sonra altın zeminle kaplanır)
@@ -156,6 +182,8 @@ def make_face(kind):
     d.ellipse([86, 86, 426, 426], outline=(125, 100, 16, 255), width=4)
     d.ellipse([96, 96, 416, 416], outline=(255, 246, 200, 255), width=2)
 
+    # Aynı şekli açık, koyu ve ana renkle kaydırarak kabartma görünümü verir.
+    # Çağıran: make_face.
     def emboss(fn):
         for off, c in (
             ((-2, -2), (255, 243, 184, 255)),
@@ -177,6 +205,8 @@ def make_face(kind):
                 d.polygon(pts, fill=(184, 144, 28, 255), outline=(111, 86, 12, 255))
         f1, f2, f3 = font(_SERIF, 190), font(_SERIF, 52), font(_SERIF, 30)
 
+        # Yazı yüzündeki değer ve yıl metnini tek renkte çizer.
+        # Çağıran: make_face.
         def txt(off, c):
             d.text((256 + off[0], 214 + off[1]), "1", font=f1, fill=c, anchor="mm")
             d.text((256 + off[0], 324 + off[1]), "LİRA", font=f2, fill=c, anchor="mm")
@@ -184,7 +214,9 @@ def make_face(kind):
 
         emboss(txt)
     else:
-
+        # Tura yüzündeki ay ve yıldızı tek renkte çizer.
+        # Çağıran: make_face.
+        # Kullandığı: star_pts.
         def shapes(off, c):
             ox, oy = off
             d.ellipse([212 - 78 + ox, 256 - 78 + oy, 212 + 78 + ox, 256 + 78 + oy], fill=c)
@@ -209,10 +241,16 @@ def make_face(kind):
 
 
 # ---------- kare çizimi ----------
+# Paranın iki yüzünü bir kez hazırlayıp animasyon karelerini üretir.
+# Kullanan: render_flip.
 class Renderer:
+    # Yazı ve tura dokularını oluşturur.
+    # Kullandığı: make_face.
     def __init__(self):
         self.tex = {0: make_face("yazi"), 1: make_face("tura")}
 
+    # Görünen yüzü açısına göre büker, ışık ve gölge ekleyip kareye koyar.
+    # Çağıran: Renderer.frame.
     def face(self, canvas, M, front):
         k = R / 256
         a, b = M[0], M[3]
@@ -239,6 +277,8 @@ class Renderer:
         canvas.alpha_composite(dark)
         canvas.alpha_composite(light)
 
+    # Paranın kenarını ve ön yüzünü verilen açıda çizer.
+    # Kullandığı: Renderer.face.
     def frame(self, M):
         img = Image.new("RGBA", (W * SS, H * SS), BG + (255,))
         d = ImageDraw.Draw(img)
@@ -281,6 +321,9 @@ class Renderer:
         return img.convert("RGB").resize((W, H), Image.LANCZOS)
 
 
+# Kareleri ortak renk paletiyle GIF yapar. Ortak palet renklerin kareler arasında titremesini
+# önler.
+# Çağıran: render_flip.
 def to_gif(frames, durations):
     sample = Image.new("RGB", (W, H * 6))
     step = max(1, len(frames) // 6)
@@ -295,6 +338,10 @@ def to_gif(frames, durations):
     return buf.getvalue()
 
 
+# Paranın istenen yüzde duran animasyonunu ve son karesini üretir. Oyunun kullandığı hazır
+# görseller bununla oluşturulur.
+# Çağıran: modül düzeyi.
+# Kullandığı: Renderer, mat_for, to_gif.
 def render_flip(result, start_side=0, fps=FPS, spin_sec=SPIN_SEC):
     rd = Renderer()
     TW = 2 * math.pi

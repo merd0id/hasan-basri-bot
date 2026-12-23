@@ -9,6 +9,9 @@ from core.config import ROOT, VERSION
 from core.theme import ACCENT, GREEN, ORANGE, RED
 
 
+# Linux'un her açılışta ürettiği kimliği okur. Değişmişse kesintinin nedeni sunucunun yeniden
+# başlamasıdır. Linux dışında None döner.
+# Çağıran: modül düzeyi.
 def boot_id():
     try:
         return Path("/proc/sys/kernel/random/boot_id").read_text().strip()
@@ -21,6 +24,9 @@ REVISION = ROOT.name.split(".")[0] if re.fullmatch(r"[a-f0-9]{40}\..+", ROOT.nam
 MANAGED = os.getenv("RUNTIME_DIRECTORY") == "/run/hb-ready"
 
 
+# systemd'de o anda çalışan hb-delivery birimini arar ve adındaki commit kimliğini alır. Kapanışın
+# planlı güncelleme olduğu böyle anlaşılır. Birden çok sonuçta tahmin yürütmez.
+# Çağıran: core.availability.Availability.change, stop_context.
 def deployment():
     """Kurulu yayın servisi oneshot olduğu için işlem boyunca activating durumunda."""
     if not MANAGED:
@@ -46,6 +52,10 @@ def deployment():
     return matches[0] if len(matches) == 1 else None
 
 
+# systemd'nin verdiği SERVICE_RESULT değerine bakar. Hata, güncelleme ve elle durdurma ayrımını
+# deploy/offline.py için yapar.
+# Çağıran: deploy.offline.pending.
+# Kullandığı: deployment.
 def stop_context():
     result = os.getenv("SERVICE_RESULT")
     if result and result != "success":
@@ -55,6 +65,9 @@ def stop_context():
     return {"cause": "stop"}
 
 
+# Son kayıt ile çalışan sürümü karşılaştırıp dönüş kartının başlığını, rengini ve kanıt alanlarını
+# seçer. Sıralama önemlidir: sunucunun yeniden başlaması en kesin kanıt olduğu için ilk sınanır.
+# Çağıran: core.availability.Availability.change.
 def recovery(last, current):
     """Başlangıçta eski veri biçimini de kabul et. Sürüm numarası aynı kalabilir."""
     old = last.get("revision")

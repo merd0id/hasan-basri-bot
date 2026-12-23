@@ -12,6 +12,7 @@ from database.store import Store
 from services.cards import wallet_card
 
 
+# Zar animasyonlarının tekrar etmediğini ve son karesinin sabit görselle aynı olduğunu sınar.
 def test_assets():
     for face in range(1, 9):
         with Image.open(DICE / f"die-{face}.gif") as clip:
@@ -23,6 +24,8 @@ def test_assets():
                 assert max(ImageStat.Stat(diff).mean) < 2
 
 
+# Cüzdan kartının boş ve çok büyük sayılarla çizilebildiğini doğrular.
+# Kullandığı: services.cards.wallet_card.
 @pytest.mark.parametrize("amount,games,wins", [(0, 0, 0), (1234567890123456789, 200, 199)])
 def test_wallet_image(amount, games, wins):
     with Image.open(wallet_card(amount, games, wins)) as card:
@@ -30,6 +33,8 @@ def test_wallet_image(amount, games, wins):
         card.verify()
 
 
+# Cüzdanın günlük ödül durumunu görselli ve görselsiz doğru gösterdiğini sınar.
+# Kullandığı: database.store.Store, database.modules.balance.
 @pytest.mark.parametrize("images", [True, False])
 def test_wallet_daily_status(monkeypatch, images):
     store = Store(":memory:")
@@ -43,6 +48,9 @@ def test_wallet_daily_status(monkeypatch, images):
         app_permissions=Obj(attach_files=images),
     )
 
+    # Cüzdanı açıp günlük ödül satırını döndürür.
+    # Çağıran: test_wallet_daily_status.
+    # Kullandığı: cogs.arcade.Arcade.wallet, cogs.arcade.Arcade.
     def status():
         asyncio.run(Arcade.wallet.callback(None, i))
         result = i.edit_original_response.await_args.kwargs
