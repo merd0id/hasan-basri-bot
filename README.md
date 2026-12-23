@@ -197,7 +197,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 
 | Komut örneği | Kim kullanabilir? | Sonuç |
 | --- | --- | --- |
-| `/yardım` | Herkes | Yetkine göre konu ve komutları listeler. |
+| `/yardım` | Herkes | Yapmak istediğin işi sorar, yetkine uygun komutları listeler. |
 | `/casino oyun:zar tahmin:tek bahis:20` | Casino açıkken üyeler | Üç yüzün toplamını tahmin et. |
 | `/kullanıcıbilgi` | Herkes | Kendi profilini aç. Başka bir üye için üye alanını doldur. **Avatarı aç** ile görseli Discord içinde tam boyutta gör. |
 | `/afk sebep:Moladayım` | Herkes | Uzakta durumunu açar. Kaldırmak için `/afk` yaz. |
@@ -263,7 +263,7 @@ Kişisel ekranı **❌ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar ku
 
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` günün üç görevini gösterir. `/oyuncuara` ilanında kadro dolunca lider takımları dağıtabilir.
 
-**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
+**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → Tüm komutlar → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
 
 Sunucu sahibi `/renk → Renk ekle` üzerinden ad ve HEX kodu girer. **Web renk seçici** ile tonu görerek de ekleyebilir. Palet 24 renk ile başlar, toplam 48 renk destekler. Renk rolleri kayıt yetkilisi veya moderatör sınırının altında kalır. Daha üstteki bir rol rengi engellerse kartta rolün adı görünür. Bu rolün rengini Varsayılan yapmak rolü taşıyan herkesi etkiler.
 

@@ -126,3 +126,11 @@ button.metric{display:block;text-align:left;color:inherit;width:100%}
  #setupGrid .moduleCard p{display:none}
 }
 @media(max-width:900px){.managed #toast{bottom:calc(86px + env(safe-area-inset-bottom))}}
+#setupGuide{margin:16px 0}
+#guideMeter{width:100%}
+.guideRow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.guideRow:first-child{border-top:0}
+.guideRow>div{flex:1;min-width:0}
+.guideRow small{display:block}
+.guideRow button{flex:none}
+.guideRow.ready strong{font-weight:500;color:var(--hint)}

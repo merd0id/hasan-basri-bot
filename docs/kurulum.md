@@ -89,6 +89,8 @@ Kayıtsız
 
 Sunucu sahibi olarak `/kurulum` yaz. **moderatör** alanında Moderatör, **üye** alanında Üye rolünü seç. Ardından `/ayarlar` ile yalnızca yetkililer ve bot tarafından görülebilen bir kayıt kanalı belirle.
 
+**Kalan adımlar** · Roller, kayıt, log, karşılama ve destek adımlarının durumu web panelinin genel bakışında ve `/yardım` → **Sunucuyu kur ve yönet** altında görünür.
+
 Bot ve üyeler için **Yönetici** izni verme. Botun işlem sınırlarının geçerli olması için moderatörlere doğrudan yasaklama, atma veya rol yönetimi izinleri tanımlama. Üyelik onayı zorunluysa oyun kanallarını `@everyone` rolüne kapat, onaylı üyelerin ve botun erişimini koru.
 
 <a id="windows-betikleri"></a>

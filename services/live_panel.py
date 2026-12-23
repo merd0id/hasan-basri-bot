@@ -10,7 +10,7 @@ import discord
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from database.store import Denied
-from services import live_status
+from services import live_status, setup_guide
 from services.member_panel import avatar, name_of
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
 
@@ -102,6 +102,10 @@ def counts(bot, g):
         ],
         "states": live_status.tally(bot, g),
         "emergency": bool(bot.store.get(g.id, "emergency")),
+        "setup": [
+            [step.icon, step.title, step.hint, step.target, step.done]
+            for step in setup_guide.steps(bot, g)
+        ],
     }
 
 

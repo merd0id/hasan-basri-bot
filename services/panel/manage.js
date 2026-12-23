@@ -218,6 +218,7 @@ function paintLive(next){
     node.hidden=!n;
   }
   paintStrip(next);
+  paintGuide(next.setup);
   const waiting=next.pending+next.waiting;
   document.title=(waiting?"("+waiting+") ":"")+"Hasan Basri · Yönetim";
   el("emergencyNote").hidden=!next.emergency;
@@ -229,6 +230,37 @@ function paintLive(next){
   const changed={applications:"pending",tickets:"tickets",draws:"draws"};
   for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&next[key]!==before[key])guard(loadDesk(page,true));
 }
+// Kurulum listesi. Bütün adımlar bitince veya kurucu gizleyince görünmez.
+const guideKey=()=>"hb:kurulum:"+el("dock").dataset.guild;
+let guideClosed=null;
+function guideHidden(){if(guideClosed===guideKey())return true;try{return localStorage.getItem(guideKey())==="1";}catch{return false;}}
+function paintGuide(steps){
+  const done=steps.filter(s=>s[4]).length,text=JSON.stringify(steps);
+  el("setupGuide").hidden=done===steps.length||guideHidden();
+  // Odak kaybolmasın diye liste yalnızca değişince yeniden çizilir.
+  if(el("guideRows").dataset.state===text)return;
+  el("guideRows").dataset.state=text;
+  el("guideTitle").textContent="Kurulum %"+Math.round(100*done/steps.length)+" tamam";
+  el("guideMeter").max=steps.length;el("guideMeter").value=done;
+  el("guideRows").replaceChildren(...steps.map(([icon,title,hint,target,ready])=>{
+    const row=item("div","",ready?"guideRow ready":"guideRow"),body=item("div","");
+    const mark=item("span",ready?"✅":icon);mark.setAttribute("aria-hidden","true");
+    body.append(item("strong",title),item("small",ready?"Tamamlandı":hint));
+    row.append(mark,body);
+    if(!ready){
+      const go=press("Ayarla",()=>target==="publish"?show("publish"):openSetup(target));
+      go.setAttribute("aria-label",title+" adımını ayarla");
+      row.append(go);
+    }
+    return row;
+  }));
+}
+el("guideHide").onclick=()=>{
+  guideClosed=guideKey();
+  try{localStorage.setItem(guideKey(),"1");}catch{/* Depolama kapalıysa yalnızca bu oturumda gizlenir. */}
+  el("setupGuide").hidden=true;
+  say("Kurulum listesi gizlendi. Discord’da /yardım ile yeniden görebilirsin.",6);
+};
 async function pulseLive(){
   if(!session||document.hidden)return;
   try{
@@ -261,11 +293,12 @@ function resetManage(){
   for(const id of ["ask","sheet","talk","finder"])el(id).close();
   el("askForm").onsubmit=el("talkForm").onsubmit=null;
   el("rosterQuery").value=el("finderQuery").value=el("channelQuery").value=el("talkBody").value="";
-  for(const id of ["askTitle","askText","askError","askFields","sheetBody","talkTitle","talkMeta","talkActions","talkLines","finderRows","quickActions","rosterFilters","rosterInfo","rosterRows","appWaiting","appRecent","ticketRows","ticketPast","drawRows","drawPast","talkingRows","channelRows","eventRows","setupGrid","setupHead","setupForm","setupExtra"])el(id).replaceChildren();
+  for(const id of ["askTitle","askText","askError","askFields","sheetBody","talkTitle","talkMeta","talkActions","talkLines","finderRows","quickActions","rosterFilters","rosterInfo","rosterRows","appWaiting","appRecent","ticketRows","ticketPast","drawRows","drawPast","talkingRows","channelRows","eventRows","setupGrid","setupHead","setupForm","setupExtra","guideRows"])el(id).replaceChildren();
+  delete el("guideRows").dataset.state;
   for(const node of document.querySelectorAll("[data-count]"))node.hidden=true;
   hush();
   delete el("dock").dataset.guild;
-  for(const id of ["dock","finderOpen","quickBox","emergencyNote","setupGroup"])el(id).hidden=true;
+  for(const id of ["dock","finderOpen","quickBox","emergencyNote","setupGroup","setupGuide"])el(id).hidden=true;
 }
 
 // Gezinme. Telefonun geri tuşu önce açık pencereyi, sonra önceki sayfayı kapatır.
