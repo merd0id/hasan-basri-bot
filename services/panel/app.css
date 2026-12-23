@@ -42,6 +42,7 @@ input{width:100%;display:block;margin:7px 0 14px;background:var(--bg)}
 .bar i{display:block;border-radius:6px;background:var(--accent);margin:6px auto;width:72%}
 .bar.peak i{background:var(--mint)}
 footer{margin:30px 0;padding-bottom:30px}
+#expiryLeft{font-size:32px;font-weight:700;font-variant-numeric:tabular-nums;margin:8px 0}#expiryNote:empty{display:none}
 dialog{width:min(410px,90%)}dialog::backdrop{background:#080819ba}
 .actions{justify-content:end}
 @media(max-width:760px){#metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.split{grid-template-columns:1fr}.metric,article{padding:16px}}

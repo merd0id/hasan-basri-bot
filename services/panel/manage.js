@@ -19,9 +19,8 @@ async function call(action,data={}){
     throw Error("Oturum sona erdi.");
   }
   const body=await result.json().catch(()=>({}));
-  if(!result.ok)throw Error(body.problem||"İşlem doğrulanamadı. Sayfayı yenileyip tekrar dene.");
+  if(!result.ok)throw Error(body.problem||"İşlemin tamamlandığı doğrulanamadı. Tekrarlamadan önce sonucu kontrol et.");
   if(!session)throw Error("Oturum sona erdi.");
-  if(action!=="live"&&!data.quiet)keepAlive();
   if(body.live)paintLive(body.live);
   return body;
 }

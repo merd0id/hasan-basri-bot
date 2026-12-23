@@ -2,12 +2,14 @@
 
 ## 12.10.0
 
-Kayıt akışı kolaylaştı.
+Kayıt akışı kolaylaştı, panel oturumu habersiz kapanmaz, hata mesajları sadeleşti.
 
 - **Form silinmez** · Yaş veya doğum tarihi hatalıysa **Düzelt** düğmesi formu yazdıklarınla açar. Göndermeden önce özet ekranındaki **Bilgileri düzelt** ile yanıtlarını değiştirebilirsin. Seçtiğin renk korunur.
 - **Başvuru durumu** · Bekleyen üye sırasını, başvurusunun incelenip incelenmediğini ve olağan yanıt süresini görür. Süre, son 30 günde karara bağlanan en fazla 20 başvurunun ortancasıdır. Üçten az karar varsa yazılmaz.
 - **Bekleyen başvuru hatırlatması** · Seçtiğin saat dolunca kayıt yetkilisi rolü inceleme kanalında her başvuru için bir kez etiketlenir. Üyeden düzeltme beklenirken süre işlemez. **Varsayılan olarak kapalıdır.** `/kayıtkur` → **Hatırlatma** veya web panelindeki **Kayıt sistemi** ayarından aç.
 - **İlk adımlar** · Onaylı üye `/kayıt` yazınca **Renk seç**, **Oyun rolü al** ve **Ekip bul** düğmelerini görür. Onay mesajı bu ekrana yönlendirir.
+- **Panel oturum uyarısı** · Son iki dakikada geri sayım açılır. **Devam et** oturumu 15 dakika uzatır, yazdıkların silinmez. 8 saat sınırı yaklaşınca panel bunu söyler, bu sınır uzatılamaz.
+- **Anlaşılır hatalar** · Discord hata kodları yerine sorun ve çözüm yazar. Botun izni eksikse kurucu **Yetki denetimi** düğmesini görür. Tanınmayan hatalarda destek için kod kalır.
 
 ## 12.9.0
 

@@ -169,7 +169,7 @@ Mac’te aşağıdaki adresi aç. Giriş alanına yalnızca Discord’un üretti
 http://127.0.0.1:8765/
 ~~~
 
-Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
+Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 saatte kapanır. Son iki dakikada çıkan uyarıda Devam et ile süreyi uzatabilirsin. Sayfayı yenilemek yerine paneldeki Yenile düğmesini kullan. Bitirirken Çıkış’a bas, ardından tünel penceresinde Ctrl+C tuşlarına bas.
 
 ### Güvenlik
 

@@ -424,27 +424,9 @@ class Hub(commands.Cog):
                 )
             return await personal(i, embed=card, seconds=SETTINGS)
         if denetim:
-            from core.security import permissions_card
-            from services.inspection import inspect_guild
+            from services.inspection import inspection_card
 
-            result = inspect_guild(i.client, i.guild)
-            card = permissions_card(i.client, i.guild)
-            card.add_field(
-                name="Dikkat gerektirenler",
-                value="\n".join(result["issues"])[:1024]
-                or "Kontrol edilen ayarlarda sorun bulunmadı.",
-                inline=False,
-            )
-            card.add_field(
-                name="Log hedefleri",
-                value="\n".join(f"{key} · {val}" for key, val in result["routes"].items())[:1024],
-                inline=False,
-            )
-            card.add_field(
-                name="Boş renk rolleri",
-                value=str(len(result["unused"])) if result["complete"] else "Üye listesi eksik",
-                inline=False,
-            )
+            card = inspection_card(i.client, i.guild)
             return await personal(i, embed=card, seconds=SETTINGS)
         view = Panel()
         await personal(i, embed=view.card(i), view=view, seconds=SETTINGS)

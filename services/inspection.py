@@ -1,6 +1,7 @@
 """Kurucu denetimi. Eksik önbelleği kullanılmayan rol olarak yorumlama."""
 
 from core.audit import LOG_NAMES, destination
+from core.security import permissions_card
 from services.member_colors import PALETTE, custom_colors
 
 
@@ -62,3 +63,25 @@ def inspect_guild(bot, g):
         "stale": stale,
         "complete": g.chunked,
     }
+
+
+def inspection_card(bot, g):
+    """/panel denetim ve hata ekranındaki Yetki denetimi aynı kartı gösterir."""
+    result = inspect_guild(bot, g)
+    card = permissions_card(bot, g)
+    card.add_field(
+        name="Dikkat gerektirenler",
+        value="\n".join(result["issues"])[:1024] or "Kontrol edilen ayarlarda sorun bulunmadı.",
+        inline=False,
+    )
+    card.add_field(
+        name="Log hedefleri",
+        value="\n".join(f"{key} · {val}" for key, val in result["routes"].items())[:1024],
+        inline=False,
+    )
+    card.add_field(
+        name="Boş renk rolleri",
+        value=str(len(result["unused"])) if result["complete"] else "Üye listesi eksik",
+        inline=False,
+    )
+    return card

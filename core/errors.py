@@ -6,24 +6,81 @@ import time
 import discord
 
 from core.audit import audit_event
-from core.screens import ERROR, personal
+from core.screens import ERROR, SETTINGS, personal
 from core.theme import ORANGE, RED
 from database.store import Denied
+
+# Discord hata kodları için başlık ve çözüm. Diğer kodlar destek için kartta gösterilir.
+DISCORD = {
+    10003: ("Kanal bulunamadı", "Kanal silinmiş veya bot onu göremiyor. Başka bir kanal seç."),
+    10007: ("Üye bulunamadı", "Üye sunucudan ayrılmış olabilir."),
+    10008: ("Mesaj bulunamadı", "Mesaj silinmiş. Komutu yeniden kullan."),
+    10011: ("Rol bulunamadı", "Rol silinmiş. Başka bir rol seç."),
+    10013: ("Kullanıcı bulunamadı", "Kimliği kontrol edip yeniden dene."),
+    30005: ("Rol sınırı doldu", "Sunucu en fazla 250 rol alır. Kullanılmayan bir rolü sil."),
+    30013: ("Kanal sınırı doldu", "Sunucu en fazla 500 kanal alır. Kullanılmayan bir kanalı sil."),
+    40005: ("Dosya çok büyük", "Daha küçük bir dosyayla yeniden dene."),
+    50007: (
+        "Özel mesaj gönderilemedi",
+        "Üyenin özel mesajları kapalı veya üye botu engellemiş.",
+    ),
+    50035: (
+        "Geçersiz bilgi",
+        "Discord bir alanı kabul etmedi. Yazdıklarını kısaltıp yeniden dene.",
+    ),
+    50083: ("Konu arşivlenmiş", "Konuyu yeniden açıp tekrar dene."),
+}
+
+
+def explain(cause, owner):
+    """Discord hatasını başlığa ve üyenin yapabileceği bir adıma çevir."""
+    if cause.code in DISCORD:
+        return DISCORD[cause.code]
+    if isinstance(cause, discord.Forbidden):
+        return "Botun yetkisi yetmedi", (
+            "Botun bir izni eksik veya rolü, işlem yapılacak rolün altında. "
+            "**Yetki denetimi** ile eksikleri gör."
+            if owner
+            else "Bu senden kaynaklanmıyor. Sunucu sahibine botun izinlerini kontrol etmesini söyle."
+        )
+    if cause.status == 429 or cause.status >= 500:
+        return (
+            "Discord şu anda yoğun",
+            "İşlem tamamlanmamış olabilir. Birkaç dakika sonra sonucu kontrol edip yeniden dene.",
+        )
+    return (
+        "Discord işlemi kabul etmedi",
+        f"Tekrarlamadan önce sonucu kontrol et.\n-# Destek için hata kodu · {cause.code}",
+    )
+
+
+class PermissionHelp(discord.ui.View):
+    """Kurucuyu izin hatasından doğrudan denetim kartına götürür."""
+
+    @discord.ui.button(label="Yetki denetimi", emoji="🛡️", style=discord.ButtonStyle.primary)
+    async def inspect(self, i, button):
+        from services.inspection import inspection_card
+
+        if i.user.id != i.guild.owner_id:
+            raise Denied("Yalnızca sunucu sahibi kullanabilir.")
+        await personal(i, embed=inspection_card(i.client, i.guild), seconds=SETTINGS)
+
+    async def on_error(self, i, exc, item):
+        await error(i, exc)
 
 
 async def error(interaction, exc):
     """Beklenen hataları kullanıcıya bildir ve beklenmeyenleri işle."""
     cause = getattr(exc, "original", exc)
+    guild = getattr(interaction, "guild", None)
+    owner = guild is not None and interaction.user.id == getattr(guild, "owner_id", None)
     if isinstance(cause, Denied):
-        message = str(cause)
+        title, message = "İşlem yapılamadı", str(cause)
     elif isinstance(cause, discord.app_commands.CommandOnCooldown):
+        title = "Biraz bekle"
         message = f"Tekrar denemeden önce {int(cause.retry_after) + 1} saniye bekle."
-    elif isinstance(cause, discord.Forbidden):
-        message = "Botun kanal erişimini ve rol sırasını kontrol et. Kurucu /panel denetim:True ile eksikleri görebilir."
     elif isinstance(cause, discord.HTTPException):
-        message = (
-            f"Discord hatası ({cause.code}). İşlem durumunu, izinleri ve rol sırasını kontrol et."
-        )
+        title, message = explain(cause, owner)
     else:
         if interaction.guild_id in interaction.client.allowed and interaction.guild:
             if hasattr(interaction.client, "panel_errors"):
@@ -37,23 +94,23 @@ async def error(interaction, exc):
                 "bot",
             )
         logging.getLogger(__name__).error("Komut hatası", exc_info=cause)
-        message = "İşlem doğrulanamadı. Tekrarlamadan önce geçmişi kontrol et."
-    title = "İşlem doğrulanamadı"
-    if isinstance(cause, Denied):
-        title = "İşlem yapılamadı"
-    elif isinstance(cause, discord.app_commands.CommandOnCooldown):
-        title = "Biraz bekle"
-    elif isinstance(cause, discord.HTTPException):
-        title = "Discord yanıtı"
+        title = "Beklenmeyen bir sorun oluştu"
+        message = (
+            "Hata kaydedildi. İşlem tamamlanmış olabilir, tekrarlamadan önce sonucu kontrol et."
+        )
     waiting = isinstance(cause, discord.app_commands.CommandOnCooldown)
     card = discord.Embed(
         title=("⏳  " if waiting else "❌  ") + title,
         description=message,
         color=ORANGE if waiting else RED,
     )
+    view = None
+    if owner and isinstance(cause, discord.Forbidden) and cause.code not in DISCORD:
+        view = PermissionHelp()
     await personal(
         interaction,
         embed=card,
+        view=view,
         seconds=ERROR,
         mode="followup" if interaction.response.is_done() else "send",
     )

@@ -44,6 +44,7 @@ function reset() {
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
   el("space").removeAttribute("value");
   session = "";
+  deadline=0;warned=false;el("expiry").close();
   records = people = [];
   el("studio").reset();
   loadHex("#FCBA03");
@@ -346,16 +347,60 @@ function chart(){
 }
 el("metric").onchange=el("period").onchange=chart;
 el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
-const send=(action,more,auth)=>fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
-// Sunucu oturumu her işlemde 15 dakika uzatır. Tarayıcı da aynı süreyi yeniden başlatır.
-function keepAlive(){
+const send=async(action,more,auth)=>{
+  const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
+  const left=result.headers.get("X-Session-Left");
+  if(session&&left!==null&&action!=="logout")keepAlive(Number(left));
+  return result;
+};
+// Kalan süreyi sunucu bildirir. Son iki dakikada uyar, süre dolunca ekranı temizle.
+const WARN=120;
+let deadline=0,warned=false;
+function keepAlive(left=900){
   clearTimeout(timeout);
-  timeout=setTimeout(()=>{
+  deadline=Date.now()+left*1000;
+  if(left>WARN){warned=false;el("expiry").close();}
+  watchExpiry();
+}
+function watchExpiry(){
+  clearTimeout(timeout);
+  if(!session)return;
+  const left=Math.ceil((deadline-Date.now())/1000);
+  if(left<=0){
     reset();
     if(remote)location.replace("/?login=expired");
-    else el("message").textContent="Oturum sona erdi.";
-  },900000);
+    else el("message").textContent="Oturum sona erdi. /webpanel ile yeni kod al.";
+    return;
+  }
+  if(left>WARN){timeout=setTimeout(watchExpiry,(left-WARN)*1000);return;}
+  if(!warned){
+    warned=true;
+    el("expiryNote").textContent=dirtyForm()?"Kaydedilmemiş değişikliklerin var. Süre dolarsa silinir.":"";
+    el("expiryRenew").hidden=el("expiryRenew").disabled=false;
+    el("expiry").showModal();
+    el("expiryRenew").focus();
+  }
+  el("expiryLeft").textContent=Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  timeout=setTimeout(watchExpiry,1000);
 }
+// Uyuyan sekmenin sayacı geri kalır. Görünür olunca süreyi yeniden hesapla.
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&session&&deadline)watchExpiry();});
+el("expiryBack").onclick=()=>el("expiry").close();
+el("expiryRenew").onclick=async()=>{
+  el("expiryRenew").disabled=true;
+  try{
+    await call("renew");
+    const left=Math.ceil((deadline-Date.now())/1000);
+    if(left<=WARN){
+      el("expiryRenew").hidden=true;
+      el("expiryNote").textContent="8 saatlik oturum sınırına ulaştın, süre uzatılamaz. Panele dönüp değişikliklerini kaydet.";
+    }
+    else if(left<840)say("8 saat sınırı nedeniyle oturum "+Math.floor(left/60)+" dakika sonra kapanacak.",7);
+    else say("Oturum 15 dakika uzatıldı.");
+  }catch(err){
+    if(session)el("expiryNote").textContent=err.message;
+  }finally{el("expiryRenew").disabled=false;}
+};
 // İstekleri tek noktadan gönder. Oturum bilgisini konsola yazma.
 async function request(action,more={},state="") {
   if (busy) return;
@@ -374,9 +419,8 @@ async function request(action,more={},state="") {
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
     if (["arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave","systems","systemsSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
-    if (!result.ok) throw Error("İşlem doğrulanamadı. Durumu yenile.");
+    if (!result.ok) throw Error("İşlemin tamamlandığı doğrulanamadı. Yenile düğmesine basıp sonucu kontrol et.");
     const data=await result.json();
-    if(session&&action!=="logout")keepAlive();
     saved={presenceSave:"presenceForm",bioSave:"bioForm",arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
     if(session && data.presence)drawPresence(data.presence);
     if(session && data.shortcuts)drawShortcuts(data.shortcuts);
@@ -439,7 +483,7 @@ async function request(action,more={},state="") {
   } catch (err) {
     if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
     if(action==="systemsSave")el("sysError").textContent=err.message;
-    el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. Bağlantını kontrol edip sayfayı yenile." : err.message;
+    el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. İnternetini kontrol edip yeniden dene." : err.message;
   } finally {
     saved=null;
     if (action==="logout"){reset();if(remote)location.replace("/");}

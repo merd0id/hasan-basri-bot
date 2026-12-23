@@ -465,10 +465,22 @@ def test_api(bot, g, monkeypatch):
             assert (await call(code, "setup")).status == 401
             assert not panel.births
 
+            # Panel kalan süreyi sunucudan öğrenir. Arka plan isteği süreyi bildirir ama uzatmaz.
+            code = (await (await call(panel.issue(g), "login")).json())["session"]
+            now[0] += 800
+            assert (await call(code, "live")).headers["X-Session-Left"] == "100"
+            assert (await call(code, "renew")).headers["X-Session-Left"] == "900"
+            assert (await call(code, "bilinmeyen")).headers["X-Session-Left"] == "900"
+            panel.births[code] = now[0] - 8 * 3600 + 60
+            assert (await call(code, "renew")).headers["X-Session-Left"] == "60"
+            assert "X-Session-Left" not in (await call(code, "logout")).headers
+            assert (await call(code, "renew")).status == 401
+
             # Salt okunur ziyaretçi yönetim isteklerinin hiçbirini kullanamaz.
             panel.secret = "x"
             bot.store.put(1, "reader", "1")
             panel.sessions["okur"] = (1, OWNER, STAFF, now[0] + 900)
+            assert (await call("okur", "renew")).status == 200
             assert (await call("okur", "desk", view="tickets")).status == 403
             for action in MANAGE:
                 assert (await call("okur", action)).status == 403
