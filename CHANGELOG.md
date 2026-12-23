@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 12.19.0
+
+- **Durum süreleri** · Ses kartı mikrofonun ve kulaklığın ne kadar kapalı, yayının ve kameranın ne kadar açık kaldığını yazar. Sunucu susturması ve sağırlaştırması da dahildir.
+- **Son hareketler** · Kapanan her durumun yanında ne kadar sürdüğü görünür.
+- **/istatistik** · Üye kartı seçilen dönemin mikrofon, kulaklık, yayın ve kamera sürelerini gösterir. Önceden biriken kayıtlar da sayılır.
+
 ## 12.18.1
 
 - **Ses logu** · 12.18.0 ile gönderilmeyen ses oturumu kartları yeniden çalışıyor. Kart üyenin adı ve resmiyle açılır.

@@ -10,6 +10,30 @@ from core.audit import profile
 from core.theme import ACCENT
 
 PREFIX = "voice_session:"
+# Discord alanı: açılış metni, kapanış metni, sürenin sonuna gelen söz, toplam satırının adı.
+MODES = {
+    "self_mute": ("🔇 Mikrofon kapandı", "🎙️ Mikrofon açıldı", "kapalı kaldı", "🔇 Mikrofon kapalı"),
+    "self_deaf": (
+        "🙉 Kulaklık kapandı",
+        "🎧 Kulaklık açıldı",
+        "kapalı kaldı",
+        "🙉 Kulaklık kapalı",
+    ),
+    "self_stream": ("📺 Yayın başladı", "📺 Yayın bitti", "sürdü", "📺 Yayın"),
+    "self_video": ("📷 Kamera açıldı", "📷 Kamera kapandı", "açık kaldı", "📷 Kamera"),
+    "mute": (
+        "🛡️ Sunucu susturması başladı",
+        "🛡️ Sunucu susturması bitti",
+        "sürdü",
+        "🛡️ Sunucu susturması",
+    ),
+    "deaf": (
+        "🛡️ Sunucu sağırlaştırması başladı",
+        "🛡️ Sunucu sağırlaştırması bitti",
+        "sürdü",
+        "🛡️ Sunucu sağırlaştırması",
+    ),
+}
 
 
 # Discord ses oturum numarasının özetini üretir. Yeniden başlatmada aynı oturumun sürdüğü, ham
@@ -37,10 +61,27 @@ def start(channel, stamp, identity, partial=False):
     }
 
 
+# Açılan modun başlangıcını yazar, kapananın süresini toplama ekler. voice None ise bütün açık
+# modları kapatır.
+# Çağıran: restore, activity, transition.
+def track(state, voice, now):
+    """Biten modların süresini döndür. Açık kalanlar "open" altında sürer."""
+    opened = state.setdefault("open", {})
+    totals = state.setdefault("modes", {})
+    ended = {}
+    for attr in MODES:
+        if getattr(voice, attr, False):
+            opened.setdefault(attr, now)
+        elif attr in opened:
+            ended[attr] = max(0, now - opened.pop(attr))
+            totals[attr] = totals.get(attr, 0) + ended[attr]
+    return ended
+
+
 # Bot açılırken kayıtlı oturumları şu an seste olanlarla karşılaştırır. Süreni sürdürür, biteni
 # siler, görülmeyen aralığı toplamdan ayırır.
 # Çağıran: cogs.guard.Guard.on_ready.
-# Kullandığı: session_key, record, start.
+# Kullandığı: session_key, record, start, track.
 def restore(store, guild):
     """Bot açıldığında devam eden oturumu koru, çevrimdışıyken bitenleri temizle."""
     active = {}
@@ -48,7 +89,7 @@ def restore(store, guild):
         for uid, state in channel.voice_states.items():
             member = guild.get_member(uid)
             if member and not member.bot:
-                active[uid] = (channel, session_key(state))
+                active[uid] = (channel, session_key(state), state)
     rows = store.db.execute(
         "SELECT key,value FROM preferences WHERE guild=? AND key GLOB 'voice_session:[0-9]*'",
         (guild.id,),
@@ -59,14 +100,20 @@ def restore(store, guild):
         if uid not in active:
             store.put(guild.id, key, None)
             continue
-        channel, identity = active[uid]
+        channel, identity, voice = active[uid]
         saved = json.loads(raw)
         if identity and saved.get("identity") == identity:
+            seen = min(now, int(store.get(guild.id, "voice_checkpoint", 0)))
+            # Bot kapalıyken biten modu son görülme anında kapat, sürenin fazlasını yazma.
+            for attr, since in list(saved.get("open", {}).items()):
+                if saved["channel"] != channel.id or not getattr(voice, attr, False):
+                    del saved["open"][attr]
+                    totals = saved["modes"]
+                    totals[attr] = totals.get(attr, 0) + max(0, seen - since)
+            track(saved, voice, now)
             if saved["channel"] != channel.id:
                 # Farklı oda görüldüyse gözlenmeyen aralığı hiçbir odaya yazma.
-                last = max(
-                    saved["since"], min(now, int(store.get(guild.id, "voice_checkpoint", 0)))
-                )
+                last = max(saved["since"], seen)
                 old = str(saved["channel"])
                 rooms = saved["rooms"]
                 name, elapsed = rooms.get(old, [saved.get("room_name", "Önceki oda"), 0])
@@ -77,34 +124,36 @@ def restore(store, guild):
             saved.pop("estimated", None)
             store.put(guild.id, key, json.dumps(saved))
             active.pop(uid)
-    for uid, (channel, identity) in active.items():
-        store.put(guild.id, PREFIX + str(uid), json.dumps(start(channel, now, identity, True)))
+    for uid, (channel, identity, voice) in active.items():
+        state = start(channel, now, identity, True)
+        track(state, voice, now)
+        store.put(guild.id, PREFIX + str(uid), json.dumps(state))
 
 
-# Mikrofon, kulaklık, yayın ve kamera değişikliklerini oturuma ekler. Çıkış kartı son beş hareketi
-# buradan gösterir.
+# Mikrofon, kulaklık, yayın ve kamera değişikliklerini oturuma ekler. Kapanan modun ne kadar
+# sürdüğünü de yazar, çıkış kartı son beş hareketi buradan gösterir.
 # Çağıran: cogs.guard.Guard.on_voice_state_update.
-# Kullandığı: start, session_key.
+# Kullandığı: start, session_key, track, clock.
 def activity(store, uid, gid, before, after):
+    """Değişen modları son hareketlere ekle. Başlangıcı görülmeyen modun süresini yazma."""
+    changed = [a for a in MODES if bool(getattr(before, a, None)) != bool(getattr(after, a, None))]
+    if not changed:
+        return
+    key = PREFIX + str(uid)
+    now = int(time.time())
+    state = json.loads(store.get(gid, key, "null")) or start(
+        after.channel, now, session_key(after), True
+    )
+    ended = track(state, after, now)
     changes = []
-    for attr, label in [
-        ("self_mute", "Mikrofon sessiz"),
-        ("self_deaf", "Kulaklık sessiz"),
-        ("self_stream", "Yayın"),
-        ("self_video", "Kamera"),
-        ("mute", "Sunucu susturması"),
-        ("deaf", "Sunucu sağırlaştırması"),
-    ]:
-        if getattr(before, attr, None) != getattr(after, attr, None):
-            changes.append(f"{label} · {'açık' if getattr(after, attr, False) else 'kapalı'}")
-    if changes:
-        key = PREFIX + str(uid)
-        now = int(time.time())
-        state = json.loads(store.get(gid, key, "null")) or start(
-            after.channel, now, session_key(after), True
-        )
-        state["moves"] = (state.get("moves", []) + [f"<t:{now}:T> · {', '.join(changes)}"])[-5:]
-        store.put(gid, key, json.dumps(state))
+    for attr in changed:
+        begin, finish, suffix, _ = MODES[attr]
+        if getattr(after, attr, False):
+            changes.append(begin)
+        else:
+            changes.append(finish + (f" · {clock(ended[attr])} {suffix}" if attr in ended else ""))
+    state["moves"] = (state.get("moves", []) + [f"<t:{now}:T> · {', '.join(changes)}"])[-5:]
+    store.put(gid, key, json.dumps(state))
 
 
 # Odada geçen süreyi kanalın ve üyenin günlük toplamına yazar. Üye için gece yarısından önceki
@@ -139,7 +188,7 @@ def record(store, gid, uid, cid, since, now):
 # Oda değişince eski odanın süresini kapatır ve oturumu yeni odayla sürdürür. Üye tamamen çıkınca
 # özet kart verisini döndürür.
 # Çağıran: cogs.guard.Guard.on_voice_state_update.
-# Kullandığı: start, session_key, record, summary, clock.
+# Kullandığı: start, session_key, track, record, summary, clock.
 def transition(store, uid, gid, before, after):
     """Oda değişiminde süreyi biriktir. Yalnızca sesten tamamen çıkıldığında özet döndür."""
     old, new = before.channel, after.channel
@@ -150,6 +199,7 @@ def transition(store, uid, gid, before, after):
     state = json.loads(store.get(gid, key, "null"))
     if old is None:
         state = start(new, now, session_key(after))
+        track(state, after, now)
     else:
         if not state or state["channel"] != old.id:
             state = start(old, now, session_key(before), True)
@@ -160,11 +210,21 @@ def transition(store, uid, gid, before, after):
         day = record(store, gid, uid, old.id, state["since"], now)
         if new is None:
             store.put(gid, key, None)
+            track(state, None, now)
             report = summary(uid, state, now)
             daily = store.db.execute(
                 "SELECT seconds FROM log_voice WHERE guild=? AND user=? AND day=?",
                 (gid, uid, str(day.date())),
             ).fetchone()[0]
+            total = sum(seconds for _, seconds in state["rooms"].values())
+            modes = [
+                f"{MODES[attr][3]} · **{clock(seconds)}**"
+                + (f" · %{min(100, seconds * 100 / total):.1f}" if total else "")
+                for attr, seconds in sorted(state["modes"].items(), key=lambda item: -item[1])
+                if seconds
+            ]
+            if modes:
+                report["fields"].append(("🎚️ Durum süreleri", "\n".join(modes)))
             if state.get("moves"):
                 report["fields"].append(("Son hareketler", "\n".join(state["moves"])[-1000:]))
             report["fields"].append(("Bugün · TSİ", clock(daily)))
@@ -173,6 +233,7 @@ def transition(store, uid, gid, before, after):
             -5:
         ]
         state.update(channel=new.id, room_name=new.name, since=now, identity=session_key(after))
+        track(state, after, now)
     store.put(gid, key, json.dumps(state))
     return None
 

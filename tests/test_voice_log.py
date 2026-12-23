@@ -1,6 +1,7 @@
 """Ses oturumunun tek kartta sonuçlanmasını ve kesinti senaryolarını doğrula."""
 
 import asyncio
+import json
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, create_autospec
 
@@ -45,8 +46,8 @@ def context(monkeypatch):
 # Verilen odadaki sahte ses oturumunu üretir.
 # Çağıran: test_summary_on_exit_only.run, test_recovery, test_departed_during_restart,
 # test_many_rooms ve 2 yer daha.
-def voice(room, session="abc"):
-    return Obj(channel=room, session_id=session)
+def voice(room, session="abc", **modes):
+    return Obj(channel=room, session_id=session, **modes)
 
 
 # Oda değişimlerinin tek kartta toplandığını ve yalnızca çıkışta gönderildiğini sınar.
@@ -106,6 +107,60 @@ def test_exit_card_is_sent(context, monkeypatch):
     assert "00:01:00" in card.description
     row = guard.bot.store.db.execute("SELECT title,subject FROM log_detail").fetchone()
     assert row == ("Ses oturumu sona erdi", 101)
+
+
+# Mikrofon ve kulaklık sürelerinin harekete ve toplama yazıldığını sınar. Seste kapalı girilen
+# mikrofon da sayılır.
+# Kullandığı: voice, services.voice_log.transition, services.voice_log.activity.
+def test_mode_durations(context):
+    guard, _, clock, a, b, _ = context
+    db = guard.bot.store
+    muted, deaf = voice(a, self_mute=True), voice(a, self_mute=True, self_deaf=True)
+    voice_log.transition(db, 101, 1, voice(None), muted)
+    clock.now = 110
+    voice_log.activity(db, 101, 1, muted, deaf)
+    clock.now = 130
+    voice_log.activity(db, 101, 1, deaf, voice(a))
+    clock.now = 140
+    voice_log.activity(db, 101, 1, voice(a), voice(a, self_stream=True))
+    # Yayın oda değişiminde sürer, çıkışta kapanır.
+    clock.now = 150
+    streaming = voice(b, self_stream=True)
+    voice_log.transition(db, 101, 1, voice(a, self_stream=True), streaming)
+    clock.now = 200
+    fields = dict(voice_log.transition(db, 101, 1, streaming, voice(None))["fields"])
+    moves = fields["Son hareketler"]
+    assert "Kulaklık kapandı" in moves and "Mikrofon açıldı · 00:00:30 kapalı kaldı" in moves
+    assert "Kulaklık açıldı · 00:00:20 kapalı kaldı" in moves
+    assert fields["🎚️ Durum süreleri"].splitlines() == [
+        "📺 Yayın · **00:01:00** · %60.0",
+        "🔇 Mikrofon kapalı · **00:00:30** · %30.0",
+        "🙉 Kulaklık kapalı · **00:00:20** · %20.0",
+    ]
+
+
+# Bot kapalıyken açılan mikrofonun son görülme anına kadar sayıldığını, süren kulaklığın
+# kesilmediğini sınar. Önceki sürümden kalan kayıt da hata vermez.
+# Kullandığı: voice, services.voice_log.transition, services.voice_log.restore.
+def test_modes_after_restart(context):
+    guard, member, clock, a, _, _ = context
+    db = guard.bot.store
+    voice_log.transition(db, 101, 1, voice(None), voice(a, self_mute=True, self_deaf=True))
+    db.put(1, "voice_checkpoint", 130)
+    clock.now = 160
+    a.voice_states[101] = voice(a, self_deaf=True)
+    voice_log.restore(db, member.guild)
+    clock.now = 200
+    modes = dict(voice_log.transition(db, 101, 1, voice(a), voice(None))["fields"])
+    assert "Mikrofon kapalı · **00:00:30**" in modes["🎚️ Durum süreleri"]
+    assert "Kulaklık kapalı · **00:01:40**" in modes["🎚️ Durum süreleri"]
+    old = voice_log.start(a, 200, voice_log.session_key(voice(a)))
+    db.put(1, "voice_session:101", json.dumps(old))
+    voice_log.activity(db, 101, 1, voice(a, self_mute=True), voice(a))
+    clock.now = 210
+    fields = dict(voice_log.transition(db, 101, 1, voice(a), voice(None))["fields"])
+    assert fields["Son hareketler"].endswith("Mikrofon açıldı")
+    assert "🎚️ Durum süreleri" not in fields
 
 
 # Yeniden başlatmada aynı ses oturumunun sürdüğünü, yenisinin baştan sayıldığını sınar.

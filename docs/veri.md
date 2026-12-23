@@ -186,7 +186,7 @@ voice ve online o günün eş zamanlı rekorudur.
 
 ## Geçici ses oturumları ve kesinti takibi
 
-`preferences` içinde `voice_session:<üye kimliği>` anahtarı yalnızca devam eden oturum için oda adlarını, kimliklerini, sürelerini ve oturumun karşılaştırma özetini tutar. Ses içeriği kaydedilmez. Oturum sonlanınca bu satır kaldırılır. Açılışta artık bağlı olmayan üyelerin eski oturumları temizlenir. `bot_availability` her sunucunun son bağlantı veya kesinti zamanını tutar.
+`preferences` içinde `voice_session:<üye kimliği>` anahtarı yalnızca devam eden oturum için oda adlarını, kimliklerini, sürelerini, mikrofon, kulaklık, yayın ve kamera sürelerini ve oturumun karşılaştırma özetini tutar. Ses içeriği kaydedilmez. Oturum sonlanınca bu satır kaldırılır. Açılışta artık bağlı olmayan üyelerin eski oturumları temizlenir. `bot_availability` her sunucunun son bağlantı veya kesinti zamanını tutar.
 
 ## Oda tercihleri
 

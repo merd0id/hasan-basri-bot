@@ -277,7 +277,7 @@ GUIDE = {
     ),
     "istatistik": (
         "üye:@Deniz dönem:Ay",
-        "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
+        "Üye seçmezsen sunucu liderleri gelir. Üye seçince hangi kanalda ne kadar kaldığını, mikrofon, kulaklık, yayın ve kamera sürelerini görürsün. Göremediğin kanallar listelenmez. Mesajların tamamı sayılır, XP kuralları uygulanmaz.",
     ),
     "yılözeti": ("yıl:2026", "Başka bir yıl için dört basamaklı yıl gir."),
     "xpayar": (
