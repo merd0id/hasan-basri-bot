@@ -14,6 +14,26 @@ sudo journalctl -u hb-monitor -u hb-signals -n 30 --no-pager
 
 İzleyici sabit bir sürüme bağlanır. Yeni manuel sürüme taşımak için aynı kurucuyu tekrar çalıştır. Eski sürüm otomatik disk temizliğinden korunur. Sinyal servisi systemd journal okur. Ağ erişimi sınırlıdır ve yalnızca son beş dakikanın toplu sayaçlarını aktarır. ssh.service için Failed password ve Failed publickey, bot için SQLite ve kritik hata kalıpları izlenir. Tarama her kaynakta son 1000 satırla sınırlıdır. Kayıt sayıları benzersiz olay sayıları olmayabilir.
 
+### Ağ kontrolleri
+
+İzleyici DNS’i ve Discord API’yi 60 saniyede bir dener. Kendi siteni ve panelini eklemek için VPS’te `/etc/hasan-basri-bot/monitor.env` dosyasına boşlukla ayrılmış en fazla beş HTTPS adresi yaz.
+
+```ini
+HB_PROBE_URLS="https://hasanbasribot.merd0id.com/ https://hasanbasribot.merd0id.com/panel"
+```
+
+```bash
+sudo systemctl restart hb-monitor
+```
+
+- 400 altındaki yanıtlar başarılı sayılır. Oturumsuz `/panel` isteği girişe yönlenir, bu da panelin çalıştığını gösterir. Yönlendirme izlenmez. Discord API için 500 altı yeterlidir.
+- Üç ardışık hatada Sistem kanalına uyarı, iki ardışık başarıda kesinti süresi gelir. Adreslerin sertifikası için 10 ve 3 günden az kalınca uyarı gönderilir.
+- İnternet veya Discord kesikken webhook iletilemez. Uyarılar 24 saat kuyrukta bekler ve bağlantı dönünce gider. Tam kesintiyi anında görmek için aşağıdaki dış erişim işini aç.
+- TCP yeniden gönderim oranı hattaki kaybın göstergesidir. Dakikada 500 segmentten az trafikte hesaplanmaz.
+- Adres hatalıysa site kontrolü kapanır, diğer ölçümler sürer. Hatayı `journalctl -u hb-monitor` gösterir.
+
+İzleyici ayrıca başarısız olan diğer systemd servislerini ve Linux’un bellek yetersizliğinde kapattığı süreçleri bildirir.
+
 Örnekler 30 saniyede bir alınır. CPU ve RAM uyarıları %80 ve %95, disk uyarıları %80 ve %90 seviyesinde başlar. Üç ardışık ölçüm, beş puanlık geri dönüş farkı ve yinelenen uyarılar için 15 dakika bekleme uygulanır. Kritik seviyeye geçiş bekleme süresinden muaftır. CPU kısa ölçüm aralığındaki ortalamadır. Disk örnekleri /var/lib ve ayrı bir dosya sistemindeyse /var/backups içindir. Botun 6 GiB uyarısı korunur.
 
 İzleyici bot çalışmasa bile systemd durumunu, yeniden başlamaları, VPS açılışını ve yerel yedek sonucunu takip eder. İki ölçüm arasında tamamlanmış çok kısa kesintiler kaçabilir. Sonuçlar 200 olay ve 24 saat ile sınırlıdır. 26 saat başarılı yedek gözlenmezse uyarı üretilir. Ağ kesintisinde kesin tek teslim garantisi yoktur. Makine tamamen durursa bildirim için başka bir makineden erişilebilirlik kontrolü gerekir. Harici izleme hizmeti bu kurulumun parçası değildir.
@@ -92,6 +112,6 @@ sudo systemctl enable --now offsite.timer
 
 ## Dış erişim ve günlük özet
 
-GitHub Actions için HB_UPTIME_HOST sırrına VPS adresini kaydet ve HB_UPTIME değişkenini 1 yap. VPS dış erişim işini elle de çalıştırabilirsin. GitHub yaklaşık on dakikada bir SSH portuna oturum açmadan bağlanmayı dener. Zamanlama gecikebilir. Üç deneme başarısız olduğunda ve erişim geri geldiğinde geliştirme kanalını kontrol et. SSH erişim kısıtları yanlış alarm üretebilir. Bu kontrol botun Discord durumunu ölçmez.
+GitHub Actions için HB_UPTIME_HOST sırrına VPS adresini kaydet ve HB_UPTIME değişkenini 1 yap. VPS dış erişim işini elle de çalıştırabilirsin. GitHub yaklaşık on dakikada bir SSH portuna oturum açmadan bağlanmayı dener. Zamanlama gecikebilir. Üç deneme başarısız olduğunda ve erişim geri geldiğinde geliştirme kanalını kontrol et. SSH erişim kısıtları yanlış alarm üretebilir. Bu kontrol botun Discord durumunu ölçmez. Siteyi de denemek için HB_UPTIME_URL değişkenine `https://hasanbasribot.merd0id.com/` yaz. SSH açık, site kapalıysa bildirim bunu ayrıca belirtir.
 
 Sistem hedefi açıkken izleyici her gün Türkiye saatiyle 09.00 sonrasındaki ilk geçerli ölçümde özet gönderir. İlk rapor kısmi olabilir. Beş dakikalık ortalamalar 24 saat, saatlik boş alan yedi gün tutulur. En az 49 saatlik örnek noktasından sonra günlük değişimlerin medyanı üzerinden tahmin yapılır. Yedekleme hedefleri değişmez.

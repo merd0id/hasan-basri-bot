@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.10.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.11.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.

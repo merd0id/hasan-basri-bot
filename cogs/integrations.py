@@ -110,6 +110,20 @@ class Controls(discord.ui.View):
         return allowed(i)
 
 
+def network_lines(net: dict) -> str:
+    rows = [
+        ("⚪ " if ok is None else "🟢 " if ok else "🔴 ")
+        + name
+        + " · "
+        + ("DNS bekleniyor" if ok is None else f"{ms} ms" if ok else why)
+        + (f" · Sertifika {cert} gün" if cert is not None else "")
+        for name, ok, ms, why, cert, _ in net.get("targets", [])
+    ]
+    if rows and net.get("uptime") is not None:
+        rows.append(f"Son 24 saat başarılı kontrol %{net['uptime']:.2f}")
+    return "\n".join(rows)[:1024]
+
+
 async def display(i: discord.Interaction, action: str = "status", **kwargs) -> None:
     if not allowed(i):
         return await personal(i, "Bu işlem VPS yöneticisine ayrılmıştır.", seconds=ERROR)
@@ -166,6 +180,14 @@ async def display(i: discord.Interaction, action: str = "status", **kwargs) -> N
             value=data["forecast"],
             inline=False,
         )
+    # Eski sürümde kalan izleyici ağ ve servis alanlarını göndermez.
+    if text := network_lines(data.get("network") or {}):
+        card.add_field(name="🌐 Ağ", value=text, inline=False)
+    if notes := [
+        *(f"🔴 `{name}` başarısız" for name in data.get("failed", [])[:5]),
+        *(["🟠 VPS yeniden başlatma bekliyor"] if data.get("reboot") else []),
+    ]:
+        card.add_field(name="Sistem", value="\n".join(notes), inline=False)
     if (p := data.get("performance")) and p.get("n"):
         card.add_field(
             name=f"Son {p['n']} başarılı komut",

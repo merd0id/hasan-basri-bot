@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.10.0"
+version: "12.11.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.10.0 · 93 komut · 25 konu
+v12.11.0 · 93 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -257,6 +257,8 @@ Bu komutu yalnızca VPS’te ayar değişikliğinden sonra çalıştır. Sonraki
 ### Sistem ve entegrasyonlar
 
 Kurucu olarak /ayarlar → Entegrasyonlar ile bağımsız izleyiciyi aç. CPU, RAM ve disk kartlarında kullanım ile uyarı ve kritik eşiklerini gör. İlgili eşik düğmesiyle iki yüzdeyi birlikte güncelle. Kritik değer uyarı değerinden büyük olmalı.
+
+Aynı kart DNS, Discord API ve eklediğin site adreslerinin durumunu, başarısız servisleri ve bekleyen yeniden başlatmayı da gösterir. Son 24 saatin grafiği web panelindeki Sunucu sayfasındadır.
 
 Sistem, Yedekleme ve Güvenlik için hazırlanmış hedefleri ayrı açıp kapatabilirsin. Test düğmesi gerçek mesaj gönderir. Aynı hedef için 60 saniye bekle. Kapatılan hedefin kuyruğu temizlenir. GitHub tarafını yalnızca GitHub üzerinden yönet. İzleyici bağlantı hatasında VPS üzerinde hb-monitor ve hb-signals servislerini kontrol et.
 

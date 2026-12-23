@@ -3,6 +3,8 @@
 from datetime import datetime, timedelta, timezone
 from statistics import median
 
+from services.network_health import brief
+
 TR = timezone(timedelta(hours=3))
 GIB = 1024**3
 NAMES = {
@@ -110,6 +112,12 @@ def daily(state: dict, now: int) -> str:
             + status(state.get("backup_status", "—")),
         ]
     )
+    if network := brief(state.get("net", {})):
+        lines.append(network)
+    if failed := state.get("failed"):
+        lines.append("Başarısız servis · " + ", ".join(failed[:5]))
+    if state.get("reboot"):
+        lines.append("Sistem güncellemesi için VPS yeniden başlatma bekliyor.")
     if state.get("success"):
         lines.append(f"Son başarılı yedek <t:{state['success']}:R>")
     if (p := state.get("performance")) and p.get("n"):

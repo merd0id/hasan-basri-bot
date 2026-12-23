@@ -17,6 +17,20 @@ def lines(path):
         return []
 
 
+# Konteyner köprüleri aynı trafiği fiziksel arayüzle birlikte ikinci kez sayar.
+VIRTUAL = ("lo", "veth", "docker", "br-", "virbr")
+
+
+def traffic():
+    """Fiziksel arayüzlerin /proc/net/dev sütunları."""
+    rows = (s.split(":", 1) for s in lines("/proc/net/dev") if ":" in s)
+    return [
+        list(map(int, fields.split()))
+        for name, fields in rows
+        if not name.strip().startswith(VIRTUAL)
+    ]
+
+
 def counters():
     cores = {}
     for line in lines("/proc/stat"):
@@ -24,12 +38,8 @@ def counters():
         if key.startswith("cpu") and key[3:].isdigit():
             times = list(map(int, fields[:8]))
             cores[key] = (sum(times), sum(times[3:5]))
-    net = [
-        s.split(":")[1].split()
-        for s in lines("/proc/net/dev")
-        if ":" in s and s.split(":")[0].strip() != "lo"
-    ]
-    return cores, [sum(int(s[i]) for s in net) for i in (0, 8)] if net else []
+    net = traffic()
+    return cores, [sum(s[i] for s in net) for i in (0, 8)] if net else []
 
 
 def storage(folder, pattern):
@@ -82,6 +92,7 @@ def sample(folder, latency, timings):
         "cpu": cpu,
         "mem": mem,
         "rates": rates,
+        "uptime": int(float(boot[0].split()[0])) if (boot := lines("/proc/uptime")) else None,
         "load": [round(x, 2) for x in os.getloadavg()] if hasattr(os, "getloadavg") else [],
         "ping": round(latency * 1000) if math.isfinite(latency) else None,
         "n": len(durations),

@@ -11,11 +11,15 @@ import aiohttp
 
 from services.health_history import chart, daily, forecast, status
 from services.health_history import record as record_sample
-from services.system_health import sample
+from services.network_health import API, DNS, LOSS, counters, flow, judge, probe, summary, targets
+from services.network_health import record as record_network
+from services.system_health import lines, sample
 from services.webhooks import ROUTES, Event, Target, WebhookManager
 
 DEFAULT = {"cpu": [80, 95], "ram": [80, 95], "disk": [80, 90]}
 LABEL = {"cpu": "CPU", "ram": "RAM", "disk": "Veri diski", "backup_disk": "Yedek diski"}
+# Bu servislerin sonucu ayrı izlenir. İkinci bir genel uyarı gönderme.
+WATCHED = {"hasan-basri-bot.service", "hasan-basri-backup.service"}
 STATE = Path("/var/lib/hb-monitor/state.json")
 SOCKET = Path("/run/hb-monitor/control.sock")
 SIGNALS = Path("/run/hb-signals/counts.json")
@@ -101,14 +105,32 @@ def observe(state: dict, metrics: dict, service: dict, boot: str, signals: dict,
     return events
 
 
-async def unit(name: str) -> dict:
+def host(state: dict, failed: list[str], kills: int | None, boot: str, now: int) -> list:
+    """Yeni başarısız servisler ve çekirdeğin bellek yetersizliğinde kapattığı süreçler."""
+    events = []
+    failed = sorted(set(failed) - WATCHED)
+    if new := [name for name in failed if name not in state.get("failed", [])]:
+        events.append(["system", "🔴 Servis başarısız", ", ".join(new)[:1000], now])
+    state["failed"] = failed
+    if kills is not None:
+        old = state.get("oom")
+        # Sayaç her açılışta sıfırdan başlar. İlk ölçümde geçmiş olaylar bildirilmez.
+        if old and old[0] == boot and kills > old[1]:
+            events.append(
+                [
+                    "system",
+                    "🔴 Bellek yetersiz",
+                    f"Linux {kills - old[1]} süreci kapattı. RAM kullanımını kontrol et.",
+                    now,
+                ]
+            )
+        state["oom"] = [boot, kills]
+    return events
+
+
+async def systemctl(*args: str) -> str:
     process = await asyncio.create_subprocess_exec(
-        "systemctl",
-        "show",
-        name,
-        "-p",
-        "ActiveState,Result,InvocationID,NRestarts,ExecMainExitTimestampMonotonic",
-        stdout=asyncio.subprocess.PIPE,
+        "systemctl", *args, stdout=asyncio.subprocess.PIPE
     )
     try:
         out, _ = await asyncio.wait_for(process.communicate(), 5)
@@ -118,7 +140,27 @@ async def unit(name: str) -> dict:
         raise
     if process.returncode:
         raise OSError("systemctl")
-    return dict(line.split("=", 1) for line in out.decode().splitlines() if "=" in line)
+    return out.decode()
+
+
+async def unit(name: str) -> dict:
+    out = await systemctl(
+        "show",
+        name,
+        "-p",
+        "ActiveState,Result,InvocationID,NRestarts,ExecMainExitTimestampMonotonic",
+    )
+    return dict(line.split("=", 1) for line in out.splitlines() if "=" in line)
+
+
+async def failures() -> list[str]:
+    out = await systemctl("list-units", "--state=failed", "--plain", "--no-legend", "--no-pager")
+    return [line.split()[0] for line in out.splitlines() if line.strip()]
+
+
+def oom_kills() -> int | None:
+    rows = [s.split() for s in lines("/proc/vmstat") if s.startswith("oom_kill ")]
+    return int(rows[0][1]) if rows else None
 
 
 def collect() -> tuple:
@@ -149,8 +191,10 @@ def write(state: dict) -> None:
 
 
 class Monitor:
-    def __init__(self, state: dict, hooks: WebhookManager):
+    def __init__(self, state: dict, hooks: WebhookManager, urls: dict[str, str] | None = None):
         self.state = state
+        self.urls = urls or {}
+        self.links = None
         self.hooks = hooks
         self.tests = {}
         self.pending = state.setdefault("pending", [])
@@ -212,6 +256,9 @@ class Monitor:
             "service": self.state.get("unit", {}).get("ActiveState", "—"),
             "queue": len(self.pending),
             "signals": self.state.get("signals", False),
+            "network": summary(self.state.get("net", {})),
+            "failed": self.state.get("failed", []),
+            "reboot": self.state.get("reboot", False),
         }
 
     async def handle(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
@@ -225,6 +272,51 @@ class Monitor:
             await writer.drain()
         finally:
             writer.close()
+
+    def publish(self, events: list, now: int) -> None:
+        """Yalnızca açık hedefler için kuyruğa al. Kuyruk 24 saat ve 200 kayıtla sınırlı."""
+        for entry in events:
+            target = self.hooks.targets.get(entry[0])
+            if target and target.enabled:
+                self.pending.append(entry)
+        self.pending[:] = [r for r in self.pending if now - r[3] < 86400][-200:]
+
+    def remember(self, title: str, body: str, now: int) -> None:
+        """Son 40 olayı sakla. Webhook adreslerini kaydetme."""
+        self.state["timeline"] = (self.state.get("timeline", []) + [[now, title, body]])[-40:]
+
+    async def network(self) -> None:
+        """Yavaş bir yoklama disk ve servis ölçümünü geciktirmesin diye ayrı döngüde çalışır."""
+        results = await probe(self.urls)
+        now = int(time.time())
+        links, stamp = counters(), time.monotonic()
+        rates = flow(self.links[0], links, stamp - self.links[1]) if self.links else {}
+        self.links = (links, stamp)
+        net = self.state.setdefault("net", {})
+        found = judge(net, results, [DNS, API, *self.urls], now)
+        for title, body in found:
+            self.remember(title, body, now)
+        if (loss := rates.get("loss")) is not None:
+            level = alarm(self.state.setdefault("alarms", {}), "loss", loss, LOSS, now)
+            if level:
+                found.append(
+                    [
+                        level + " · TCP yeniden gönderim",
+                        f"Oran %{loss:.1f} · Eşikler %{LOSS[0]} / %{LOSS[1]}",
+                    ]
+                )
+        record_network(net, now, results, rates)
+        net.update(flow=rates, sampled=now)
+        self.publish([["system", title, body, now] for title, body in found], now)
+        write(self.state)
+
+    async def watch_network(self) -> None:
+        while True:
+            try:
+                await self.network()
+            except (OSError, ValueError, KeyError) as exc:
+                logging.getLogger(__name__).warning("Ağ ölçülemedi • %s", type(exc).__name__)
+            await asyncio.sleep(60)
 
     async def tick(self) -> None:
         free, total, metrics, boot, signals = await asyncio.to_thread(collect)
@@ -242,6 +334,12 @@ class Monitor:
         except (OSError, ValueError, KeyError, TypeError):
             pass
         events = observe(s, metrics, service, boot, signals, now)
+        try:
+            events += host(s, await failures(), oom_kills(), boot, now)
+        except (OSError, TimeoutError) as exc:
+            # Ek denetim yanıt vermese de disk ve yedek uyarıları sürmeli.
+            logging.getLogger(__name__).warning("Servisler okunamadı • %s", type(exc).__name__)
+        s["reboot"] = Path("/run/reboot-required").exists()
         active = self.hooks.targets.get("system")
         marker = SOCKET.with_name("disk-watch")
         if (
@@ -273,15 +371,11 @@ class Monitor:
             s["stale"] = True
         if active and active.enabled and not active.blocked and (summary := daily(s, now)):
             events.append(["system", "📊 Günlük VPS raporu", summary, now])
-        # Son 40 servis ve yedek sonucunu sakla. Webhook adreslerini kaydetme.
+        kept = ("Bot servisi", "VPS yeniden", "Servis başarısız", "Bellek yetersiz")
         for category, title, body, ts in events:
-            if category == "backup" or "Bot servisi" in title or "VPS yeniden" in title:
-                s["timeline"] = (s.get("timeline", []) + [[ts, title, body]])[-40:]
-        for entry in events:
-            target = self.hooks.targets.get(entry[0])
-            if target and target.enabled:
-                self.pending.append(entry)
-        self.pending[:] = [r for r in self.pending if now - r[3] < 86400][-200:]
+            if category == "backup" or any(part in title for part in kept):
+                self.remember(title, body, ts)
+        self.publish(events, now)
         write(s)
 
     async def deliver(self) -> None:
@@ -305,6 +399,7 @@ class Monitor:
         SOCKET.chmod(0o660)
         async with server, asyncio.TaskGroup() as group:
             group.create_task(self.deliver())
+            group.create_task(self.watch_network())
             while True:
                 try:
                     await self.tick()
@@ -315,13 +410,19 @@ class Monitor:
 
 async def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    targets = {}
+    try:
+        urls = targets(os.getenv("HB_PROBE_URLS", ""))
+    except ValueError as exc:
+        # Hatalı bir adres yüzünden disk ve servis izlemesi durmamalı.
+        logging.getLogger(__name__).error("%s Site kontrolü kapalı.", exc)
+        urls = {}
+    hooks = {}
     for key, (_, label) in ROUTES.items():
         if key == "development":
             continue
         prefix = "HB_" + key.upper()
         if url := os.getenv(prefix + "_WEBHOOK"):
-            targets[key] = Target(
+            hooks[key] = Target(
                 url,
                 os.getenv(prefix + "_NAME", "Hasan Basri • " + label),
                 os.getenv(prefix + "_AVATAR", ""),
@@ -329,7 +430,7 @@ async def main() -> None:
             )
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     async with aiohttp.ClientSession() as session:
-        await Monitor(state, WebhookManager(session, targets)).run()
+        await Monitor(state, WebhookManager(session, hooks), urls).run()
 
 
 if __name__ == "__main__":
