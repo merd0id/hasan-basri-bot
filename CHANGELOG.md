@@ -4,6 +4,11 @@
 
 - **Oturum süresi** · Panelin üst çubuğunda kalan süre sürekli görünür. Üstüne basınca 15 dakikalık süre, 8 saatlik sınır ve en geç kapanış saati açılır. **Süreyi uzat** bu süreyi yeniden 15 dakikaya tamamlar. Sayaç kendi başına oturumu uzatmaz. Son iki dakikada rengi değişir, önceki uyarı penceresi de açılır.
 
+## 12.12.1
+
+- **Adıyla seslenince cevap** · “Hasan Basri nabıyon” gibi adıyla başlayan veya biten mesajlar artık etiket gibi sayılır ve şansa bırakılmaz. Adın cümle içinde geçmesi yine **Konuşkanlık** ayarına bağlıdır.
+- **Günlük konuşma** · “nabıyon”, “napıyosun”, “naptın” gibi yazımlar hal hatır sorusu olarak tanınır.
+
 ## 12.12.0
 
 Hasan Basri artık kendisine laf atanlara cevap veriyor. **Varsayılan olarak kapalıdır.** Web panelinde **Sunucu sistemleri** → **Hazır cevaplar** kartından kanalları seçip aç.

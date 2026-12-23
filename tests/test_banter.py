@@ -76,6 +76,11 @@ def form(**kw):
         ("casino komutu çalışmıyor", "yardım"),
         ("sağ ol", "teşekkür"),
         ("selam naber", "hal hatır"),
+        ("hasan basri nabıyon lan kamil", "hal hatır"),
+        ("napıyosun", "hal hatır"),
+        ("ne bileyim ben", "soru"),
+        ("nasılsınız", "hal hatır"),
+        ("ne yapıyon la", "hal hatır"),
         ("iyi geceler", "veda"),
         ("sa", "selam"),
         ("bugün yağmur yağar mı", "soru"),
@@ -130,22 +135,42 @@ def test_who_is_addressed(setup):
     assert say("hasan basri çöp <@42>", raw_mentions=[42]).reply.await_count == 0
 
 
+@pytest.mark.parametrize(
+    ("text", "direct"),
+    [
+        ("hasan basri nabıyon lan kamil", True),
+        ("Hasan Basri, bugün hava güzel", True),
+        ("lan hasan basri gel buraya", True),
+        ("gel buraya hasan basri", True),
+        ("gel buraya hasan basri abi!", True),
+        ("hasan basri'yi dün gördüm", False),
+        ("dün hasan basri buradaydı", False),
+        ("hasan basri coin kaç oldu", False),
+    ],
+)
+def test_calling_by_name(setup, text, direct):
+    # Zar en kötü değerdeyken yalnızca seslenen mesajlar cevap alır.
+    setup.talk.rng.value = 0.99
+    assert setup.say(text).reply.await_count == direct
+    assert setup.say(text + " <@42>", raw_mentions=[42]).reply.await_count == 0
+
+
 def test_chance_and_reaction(setup):
     dice = setup.talk.rng
     dice.value = 0.5
-    assert setup.say("hasan basri çöp").reply.await_count == 1
-    assert setup.say("hasan basri dün buradaydı").reply.await_count == 0
+    assert setup.say("bence hasan basri çöp").reply.await_count == 1
+    assert setup.say("dün hasan basri buradaydı").reply.await_count == 0
     dice.value = 0.99
-    assert setup.say("hasan basri çöp").reply.await_count == 0
+    assert setup.say("bence hasan basri çöp").reply.await_count == 0
     assert setup.say("<@99> dün buradaydı").reply.await_count == 1
     dice.value = 0.1
     assert (
-        setup.say("hasan basri dün buradaydı").reply.await_args.args[0] == "Adımı duydum, geldim."
+        setup.say("dün hasan basri buradaydı").reply.await_args.args[0] == "Adımı duydum, geldim."
     )
     b.save(setup.bot, setup.guild, form(level="çok"), systems_panel.rooms(setup.guild))
     # İlk zar lafa girmeyi, ikinci zar yazı yerine emojiyi seçer.
     dice.random = iter([0.3, 0.9]).__next__
-    m = setup.say("hasan basri dün buradaydı")
+    m = setup.say("dün hasan basri buradaydı")
     m.add_reaction.assert_awaited_once()
     m.reply.assert_not_awaited()
 
@@ -156,8 +181,8 @@ def test_waits(setup):
     assert say("<@99> selam", wait=3).reply.await_count == 0
     assert say("<@99> selam", user=8, wait=0).reply.await_count == 1
     assert say("<@99> selam", user=9, wait=1).reply.await_count == 0
-    assert say("hasan basri çöp", user=10, wait=10).reply.await_count == 1
-    assert say("hasan basri çöp", user=11, wait=10).reply.await_count == 0
+    assert say("bence hasan basri çöp", user=10, wait=10).reply.await_count == 1
+    assert say("bence hasan basri çöp", user=11, wait=10).reply.await_count == 0
     assert say("<@99> çöp", user=11, wait=10).reply.await_count == 1
 
 
