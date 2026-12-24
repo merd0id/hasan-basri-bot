@@ -31,6 +31,7 @@ from core.ui import confirm, reply
 from database.modules import draw, enter
 from database.release import archive, reroll
 from database.store import Denied
+from services.registration_cards import duration
 
 log = logging.getLogger(__name__)
 
@@ -465,7 +466,7 @@ class Events(commands.Cog):
             raise Denied("Önce kurucu /destekkur ile bir panel oluşturmalı.")
         names = topics(store.get(i.guild_id, "topics", ",".join(TOPICS)))
         if konu not in names:
-            raise Denied("Kategoriler • " + ", ".join(names))
+            raise Denied("Talebin için bir konu seç • " + ", ".join(names))
         previous = None
         if yeniden:
             previous = store.db.execute(
@@ -585,6 +586,10 @@ class Events(commands.Cog):
             return
         if işlem in ("ekle", "çıkar", "aktar", "devret"):
             access(i)
+        if işlem == "aktar" and kategori not in topics(
+            self.bot.store.get(i.guild_id, "topics", ",".join(TOPICS))
+        ):
+            raise Denied("Talebin taşınacağı kategoriyi seç.")
         if işlem == "aktar" and not await confirm(
             i, "Bu kanalın geçmişi yeni kategori yetkililerine açılacak."
         ):
@@ -702,7 +707,7 @@ class Events(commands.Cog):
             fields=(
                 ("Kategori", category),
                 ("Sorumlu", profile(handler) if handler else "Atanmadı"),
-                ("Öncelik", priority),
+                ("Öncelik", "Öncelikli" if priority else "Normal"),
                 ("Kapanış", f"<t:{deadline}:F>"),
             ),
         )
@@ -828,12 +833,9 @@ class Events(commands.Cog):
                 ("Açılış", f"<t:{int(discord.utils.snowflake_time(cid).timestamp())}:F>"),
                 (
                     "Açık kaldığı süre",
-                    str(
-                        discord.utils.utcnow().replace(microsecond=0)
-                        - discord.utils.snowflake_time(cid).replace(microsecond=0)
-                    )
-                    .replace("days", "gün")
-                    .replace("day", "gün"),
+                    duration(
+                        (discord.utils.utcnow() - discord.utils.snowflake_time(cid)).total_seconds()
+                    ),
                 ),
                 ("Döküm", saved),
             ),
@@ -941,7 +943,11 @@ class Events(commands.Cog):
         ).fetchone()
         if not row or row[1] == message.author.id:
             return
-        staff = staff_role(message.guild, self.bot.store, row[0])
+        try:
+            staff = staff_role(message.guild, self.bot.store, row[0])
+        except Denied:
+            # Kategori rolü silinmiş olabilir. Moderatörün ilk yanıtı yine kaydedilir.
+            staff = None
         if staff_level(self.bot.store, message.guild, message.author) or (
             staff and message.author.get_role(staff.id)
         ):

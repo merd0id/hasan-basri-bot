@@ -6,6 +6,7 @@ from cogs.hub import View, module
 from core.errors import error
 from core.screens import INFO, personal, screen_modal
 from core.theme import ACCENT, GREEN
+from core.ui import whole
 from database.community import bank
 from database.store import Denied
 
@@ -14,7 +15,7 @@ from database.store import Denied
 # Kullanan: BankView.deposit, BankView.withdraw.
 # Temel sınıf: discord.ui.Modal.
 class Amount(discord.ui.Modal, title="Basri Coin"):
-    amount = discord.ui.TextInput(label="Miktar", placeholder="1 – 1.000.000", max_length=7)
+    amount = discord.ui.TextInput(label="Miktar", placeholder="1 – 1.000.000", max_length=9)
 
     # İşlem yönüne göre başlığı ve formu açan hesabı saklar.
     def __init__(self, owner, deposit):
@@ -39,12 +40,13 @@ class Amount(discord.ui.Modal, title="Basri Coin"):
     async def on_submit(self, i):
         """Girilen tutarı doğrulayıp banka işlemini uygula."""
         db = module(i, "games").db
-        if i.user.id != self.owner or not self.amount.value.isdecimal():
-            raise Denied("Geçerli bir miktar gir.")
-        cash, saved = bank(db, i.guild_id, i.user.id, int(self.amount.value), self.deposit)
+        amount = whole(self.amount.value)
+        if i.user.id != self.owner or amount is None:
+            raise Denied("Miktarı tam sayı olarak yaz. Örnek • 1.000")
+        cash, saved = bank(db, i.guild_id, i.user.id, amount, self.deposit)
         card = discord.Embed(
             title="✓  " + self.title,
-            description=f"**{self.amount.value} Basri Coin** aktarıldı.",
+            description=f"**{amount:,} Basri Coin** aktarıldı.".replace(",", "."),
             color=GREEN,
         )
         for name, n in (("Cüzdan", cash), ("Banka", saved), ("Toplam", cash + saved)):

@@ -403,8 +403,9 @@ def test_old_cards_need_owner(world):
         assert Queue(cog, ctx.guild).old_cards not in Queue(cog, ctx.guild).children
         queue = Queue(cog, ctx.guild, owner=True)
         assert queue.old_cards in queue.children and "3" in queue.old_cards.label
-        await queue.old_cards.callback(ctx)
-        view = ctx.response.send_message.await_args.kwargs["view"]
+        with patch("cogs.registration.personal", new_callable=AsyncMock) as sent:
+            await queue.old_cards.callback(ctx)
+        view = sent.await_args.kwargs["view"]
         with pytest.raises(Denied):
             await view.confirm.callback(ctx)
         world.message.edit.assert_not_awaited()

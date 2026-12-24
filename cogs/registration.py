@@ -14,7 +14,7 @@ from discord.ext import commands
 from core.audit import audit_event, profile
 from core.errors import error
 from core.permissions import access, policy_allows
-from core.screens import MENU, SUCCESS, personal, screen_modal
+from core.screens import INFO, MENU, SETTINGS, SUCCESS, personal, screen_modal
 from core.theme import ACCENT
 from database.store import Denied
 from services.member_colors import (
@@ -408,11 +408,11 @@ class ColorPicker(View):
     # Çağıran: her tıklamadan önce discord.py.
     # Kullandığı: cogs.safety.Safety.origin, core.permissions.policy_allows.
     async def interaction_check(self, i):
-        return (
-            self.origin is not None
-            and self.origin.user.id == i.user.id
-            and policy_allows(i, "renk")
-        )
+        if self.origin is None or self.origin.user.id != i.user.id:
+            return False
+        if not policy_allows(i, "renk"):
+            raise Denied("Bu kanalda renk seçimi kullanılamıyor.")
+        return True
 
     # Renk rolünü verir ve Discord'dan yeniden okuyarak doğrular. Rengi üstte başka rol
     # belirliyorsa üyeyi uyarır.
@@ -891,10 +891,20 @@ class Entry(View):
 # Temel sınıf: View.
 class Withdraw(View):
     # Düğmeyi tek başvuru numarasına bağlar.
-    def __init__(self, number):
+    # origin, süre dolunca düğmeleri kaldırmak için ekranı açan etkileşimdir.
+    def __init__(self, number, origin=None):
         """Geri çekme düğmesini tek bir başvuruyla sınırla."""
-        super().__init__(timeout=180)
-        self.number = number
+        super().__init__(timeout=840)
+        self.number, self.origin = number, origin
+
+    # Yanıt vermeyen düğme bırakmamak için kartı koruyup düğmeleri kaldırır.
+    # Çağıran: süre dolunca discord.py.
+    async def on_timeout(self):
+        if self.origin:
+            with suppress(discord.HTTPException):
+                await self.origin.edit_original_response(
+                    content="Ekranın süresi doldu. **/kayıt** ile yeniden aç.", view=None
+                )
 
     # Başvurunun sahibini kilit içinde doğrulayıp kaydı kapatır ve yetkili kartını günceller.
     # Çağıran: düğmeye basılması.
@@ -910,6 +920,7 @@ class Withdraw(View):
             if row.user != interaction.user.id:
                 raise Denied("Bu başvuru sana ait değil.")
             cog.requests.finish(row, "cancelled", row.user)
+        self.stop()
         await interaction.response.edit_message(
             embed=panel(
                 guild, "↩️  Başvurun geri çekildi", "Beş dakika sonra tekrar başvurabilirsin."
@@ -926,8 +937,8 @@ class Correction(Withdraw):
     """Düzeltme istenen üyenin kendi yanıtlarını güncellemesini sağlar."""
 
     # Başvurunun görüldüğü sürümü saklar. Sonraki değişiklikler bununla karşılaştırılır.
-    def __init__(self, cog, row):
-        super().__init__(row.id)
+    def __init__(self, cog, row, origin=None):
+        super().__init__(row.id, origin)
         self.cog, self.snapshot = cog, row
 
     # Başvuru bilgileriyle dolu düzeltme formunu açar.
@@ -1140,6 +1151,8 @@ class EditApplication(ApplicationForm, title="Başvuru bilgilerini düzenle"):
                 raise
             view = RetryForm(i, lambda i, source: self.review.form(i, answers, source))
             await i.response.edit_message(embed=retry_card(i.guild, exc), view=view)
+            # Eski ekranın sayacı yeni ekranın düğmesini kaldırmasın.
+            self.review.stop()
         else:
             await self.review.save(i, self.snapshot, **answers)
         if self.source:
@@ -1198,14 +1211,16 @@ def game_roles(i):
 class RolePicker(View):
     # İlk yirmi beş rolü üyede bulunup bulunmadığını göstererek listeler.
     # Kullandığı: RolePicker.pick.
-    def __init__(self, member, roles):
+    # flip, az önce alınan veya bırakılan rolün kimliğidir. Etkileşimdeki üye eski rolleri taşır.
+    def __init__(self, member, roles, flip=None):
         super().__init__(timeout=MENU)
+        owned = {role.id for role in roles if bool(member.get_role(role.id)) != (role.id == flip)}
         self.pick.options = [
             discord.SelectOption(
                 label=role.name[:100],
                 value=str(role.id),
-                emoji="✅" if member.get_role(role.id) else "🎮",
-                description="Sende var. Seçersen bırakırsın." if member.get_role(role.id) else None,
+                emoji="✅" if role.id in owned else "🎮",
+                description="Sende var. Seçersen bırakırsın." if role.id in owned else None,
             )
             for role in roles[:25]
         ]
@@ -1219,7 +1234,11 @@ class RolePicker(View):
         if not role:
             raise Denied("Bu rol artık seçilemiyor. /kayıt ile yenile.")
         cog = i.client.get_cog("Community")
+        # Sonuç ayrı mesajda, güncel işaretler aynı menüde görünür.
+        await i.response.defer()
         await cog.toggle.callback(cog, i, role)
+        view = RolePicker(i.user, game_roles(i), role.id)
+        await personal(i, view=view, mode="original", seconds=MENU)
 
 
 # Yeni üyeye renk, oyun rolü ve ekip bulma düğmelerini sunar.
@@ -1544,8 +1563,9 @@ class RefreshCards(View):
     async def confirm(self, i, button):
         if i.user.id != i.guild.owner_id:
             raise Denied("Eski kartları yalnızca sunucu sahibi güncelleyebilir.")
-        self.stop()
-        await i.response.edit_message(content="Kartlar güncelleniyor…", embed=None, view=None)
+        await personal(
+            i, content="Kartlar güncelleniyor…", embed=None, view=None, mode="edit", seconds=0
+        )
         done, missing, failed, left = await self.cog.refresh_archive(i.guild)
         lines = [f"✅ {done} kart güncellendi."]
         if missing:
@@ -1554,7 +1574,15 @@ class RefreshCards(View):
             lines.append(f"⚠️ {failed} kart güncellenemedi. Bot izinlerini kontrol et.")
         if left:
             lines.append(f"{left} kart kaldı. İşlemi yeniden başlat.")
-        await i.edit_original_response(content="\n".join(lines))
+        await personal(i, content="\n".join(lines), mode="original", seconds=INFO)
+
+
+# Kayıt menüsünde başvuranın sunucudaki adını, sunucuda değilse kimliğini verir. Seçim menüsü
+# etiketleri ada çevirmediği için ayrıca bulunur.
+# Çağıran: Queue.
+def applicant(guild, uid):
+    member = guild.get_member(uid)
+    return f"{member.display_name} ({uid})" if member else str(uid)
 
 
 # Bekleyen başvuruların sayfalı kayıt masasıdır.
@@ -1595,7 +1623,11 @@ class Queue(View):
                 row=0,
                 placeholder="İncelenecek başvuruyu seç",
                 options=[
-                    discord.SelectOption(label=f"#{r.id}  •  {r.user}", value=str(r.id), emoji="📄")
+                    discord.SelectOption(
+                        label=f"#{r.id}  •  {applicant(guild, r.user)}"[:100],
+                        value=str(r.id),
+                        emoji="📄",
+                    )
                     for r in rows
                 ],
             )
@@ -1630,8 +1662,7 @@ class Queue(View):
             self.page + offset,
             interaction.user.id == interaction.guild.owner_id,
         )
-        await interaction.response.edit_message(embed=view.embed, view=view)
-        self.stop()
+        await personal(interaction, embed=view.embed, view=view, mode="edit", seconds=SETTINGS)
 
     # Önceki başvuru sayfasını açar.
     # Çağıran: düğmeye basılması, Queue.
@@ -1663,7 +1694,8 @@ class Queue(View):
     @discord.ui.button(label="Eski kartları güncelle", emoji="♻️", row=2)
     async def old_cards(self, i, button):
         """Kurucuya değişikliği açıkla ve onay iste."""
-        await i.response.send_message(
+        await personal(
+            i,
             embed=panel(
                 i.guild,
                 "♻️  Eski sonuç kartlarını güncelle",
@@ -1671,7 +1703,7 @@ class Queue(View):
                 ORANGE,
             ),
             view=RefreshCards(module(i)),
-            ephemeral=True,
+            seconds=INFO,
         )
 
 
@@ -1808,7 +1840,7 @@ class Registration(commands.Cog):
                 f"Gönderildi  ·  <t:{row.created}:R>\n{self.progress(row)}\n\nYeniden doldurman gerekmiyor.",
                 ORANGE,
             )
-            view = Withdraw(row.id)
+            view = Withdraw(row.id, interaction)
             note = self.requests.archive(row).correction
             if note:
                 embed = panel(
@@ -1817,7 +1849,7 @@ class Registration(commands.Cog):
                     f"**Kayıt ekibinin notu**\n{clean(note)}\n\n**Bilgilerimi düzelt** ile yanıtlarını güncelle. Yeni başvuru açman gerekmiyor.",
                     ORANGE,
                 )
-                view = Correction(self, row)
+                view = Correction(self, row, interaction)
         elif interaction.user.get_role(member.id):
             embed = panel(
                 guild,
@@ -2064,7 +2096,7 @@ class Registration(commands.Cog):
             interaction.guild,
             owner=interaction.user.id == interaction.guild.owner_id,
         )
-        await interaction.response.send_message(embed=view.embed, view=view, ephemeral=True)
+        await personal(interaction, embed=view.embed, view=view, seconds=SETTINGS)
 
     # Kayıt panelini yalnızca kurucuya önizler veya kayıt kanalında yayımlar.
     # Çağıran: Discord'da /kayıtpaneli komutu.

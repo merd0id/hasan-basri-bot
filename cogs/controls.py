@@ -127,7 +127,7 @@ class Controls(commands.Cog):
             from cogs.registration_setup import SetupWizard
 
             wizard = SetupWizard(i)
-            return await i.response.send_message(embed=wizard.card, view=wizard, ephemeral=True)
+            return await personal(i, embed=wizard.card, view=wizard, seconds=SETTINGS)
         if not all(values):
             raise Denied("Sihirbaz için /kayıtkur yaz. Elle kurulumda dört kanal ve iki rol seç.")
         if {başvuru.id, kurallar.id} & {inceleme.id, sonuç.id}:

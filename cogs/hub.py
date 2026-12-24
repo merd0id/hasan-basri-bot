@@ -12,7 +12,7 @@ from core.errors import error
 from core.permissions import access
 from core.screens import SETTINGS, SUCCESS, personal
 from core.theme import GREEN
-from core.ui import confirm, reply
+from core.ui import confirm, reply, whole
 from database.store import Denied
 
 MODULES = {
@@ -64,6 +64,16 @@ SWITCHES = {
     "guard",
     "room",
     "registration",
+}
+
+
+# Başvuru durumlarının raporda görünen adları.
+STATES = {
+    "pending": "🕓 İncelemede",
+    "approved": "🟢 Onaylandı",
+    "rejected": "🔴 Reddedildi",
+    "cancelled": "⚪ Geri çekildi",
+    "left": "⚫ Üye sunucudan ayrıldı",
 }
 
 
@@ -134,10 +144,10 @@ class DrawForm(discord.ui.Modal, title="Çekiliş oluştur"):
             (self.capacity, 0, 10000),
             (self.minimum, 0, 10000000),
         ]:
-            v = field.value.strip()
-            if not v.isdecimal() or len(v) > 8 or not low <= int(v) <= high:
+            v = whole(field.value)
+            if v is None or not low <= v <= high:
                 raise Denied(f"{field.label} için {low}–{high} arasında sayı gir.")
-            args.append(int(v))
+            args.append(v)
         minutes, winners, cap, xp = args
         await i.client.get_cog("Events").start_draw.callback(
             i.client.get_cog("Events"), i, self.prize.value, minutes, winners, cap, None, xp
@@ -253,6 +263,9 @@ class Panel(View):
             option.description = MODULES[option.value][2][:100]
         self.quick.disabled = self.key not in ACTIONS
         self.quick.label = ACTIONS.get(self.key, "Hızlı ayar")
+        self.preview.disabled = not self.key
+        # Açık sistem zaten varsayılan durumdadır.
+        self.reset.disabled = self.key not in SWITCHES or enabled(store, i.guild_id, self.key)
         if not self.key:
             self.switch.disabled = True
             card = discord.Embed(
@@ -370,7 +383,7 @@ class Panel(View):
     # Modülün kayıtlı komutlarını açıklamalarıyla gösterir. Ayarı değiştirmez.
     # Çağıran: düğmeye basılması.
     # Kullandığı: database.store.Denied, core.ui.reply.
-    @discord.ui.button(emoji="👁️", label="Önizle", row=2)
+    @discord.ui.button(emoji="👁️", label="Komutları göster", row=2)
     async def preview(self, i, button):
         """Ayarın önizlemesini göster."""
         if not self.key:
@@ -402,7 +415,7 @@ class Panel(View):
     # Çağıran: düğmeye basılması.
     # Kullandığı: database.store.Denied, core.ui.confirm, core.permissions.access,
     # core.audit.audit_event, core.ui.reply.
-    @discord.ui.button(emoji="🔄", label="Anahtarı sıfırla", row=2)
+    @discord.ui.button(emoji="🔄", label="Varsayılana dön", row=2)
     async def reset(self, i, button):
         """Seçili özellik için varsayılanı geri yükle."""
         key = self.key
@@ -417,7 +430,9 @@ class Panel(View):
         await audit_event(
             i.client, i.guild, f"Anahtar sıfırlandı • {key}", "bot", actor_id=i.user.id
         )
-        await reply(i, "Varsayılan durum", "Açık. Paneli yenile.")
+        await reply(
+            i, "Varsayılan durum", "Ek özellikler açıldı. Panelde **Yenile** düğmesine bas."
+        )
 
     # Kartı güncel ayarlarla yeniden çizer.
     # Çağıran: düğmeye basılması.
@@ -545,11 +560,16 @@ class Hub(commands.Cog):
                 "SELECT id,state,reviewer FROM applications WHERE guild=? AND user=? ORDER BY id DESC LIMIT 15",
                 (i.guild_id, üye.id),
             )
-            lines = [f"#{n} • {state} • {who or '—'}" for n, state, who in rows]
+            lines = [
+                f"#{n} • {STATES.get(state, state)}" + (f" • <@{who}>" if who else "")
+                for n, state, who in rows
+            ]
         else:
             rows = db.execute(
                 "SELECT reviewer,count(*) FROM applications WHERE guild=? AND state='approved' GROUP BY reviewer ORDER BY count(*) DESC LIMIT 20",
                 (i.guild_id,),
             )
-            lines = [f"<@{who}> • {count}" for who, count in rows]
+            lines = [
+                f"{f'<@{who}>' if who else 'Onaylayan bilinmiyor'} • {count}" for who, count in rows
+            ]
         await reply(i, "Kayıt raporu", "\n".join(lines) or "Kayıt yok.")

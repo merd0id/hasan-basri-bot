@@ -77,6 +77,9 @@ BODY_LIMITS = {
     "presenceSave": 32768,
     "setupSave": 32768,
     "deskAct": 16384,
+    "systemsSave": 198000,
+    "autoSave": 65536,
+    "shortcutsSave": 65536,
     "mock": 32768,
     "siteMock": 65536,
     "siteSave": 65536,
@@ -904,8 +907,13 @@ class Dashboard(commands.Cog):
         if not isinstance(data, dict):
             raise web.HTTPBadRequest()
         action = data.get("action")
-        if not isinstance(action, str) or len(await request.read()) > BODY_LIMITS.get(action, 8192):
+        if not isinstance(action, str):
             raise web.HTTPBadRequest()
+        if len(await request.read()) > BODY_LIMITS.get(action, 8192):
+            return web.json_response(
+                {"problem": "Gönderdiğin içerik çok uzun. Metinleri kısaltıp yeniden dene."},
+                status=400,
+            )
         public = request.get(PUBLIC_REQUEST, False)
         if public:
             if action in ("login", "oauth"):

@@ -4,7 +4,7 @@ import discord
 
 from core.errors import error
 from core.permissions import access
-from core.screens import personal
+from core.screens import personal, screen_modal
 from core.ui import confirm
 from database.store import Denied
 from services import welcome_center as wc
@@ -173,14 +173,14 @@ class Center(discord.ui.View):
     # Kullandığı: Edit.
     @discord.ui.button(label="Mesaj ve kanal", style=discord.ButtonStyle.primary)
     async def body(self, i, b):
-        await i.response.send_modal(Edit(i, self.kind))
+        await i.response.send_modal(screen_modal(self, Edit(i, self.kind)))
 
     # Seçilen türün kart tasarımı formunu açar.
     # Çağıran: düğmeye basılması.
     # Kullandığı: Edit.
     @discord.ui.button(label="Kart tasarımı")
     async def design(self, i, b):
-        await i.response.send_modal(Edit(i, self.kind, True))
+        await i.response.send_modal(screen_modal(self, Edit(i, self.kind, True)))
 
     # Kayıtlı tasarımın sonucunu yalnızca kurucuya gösterir.
     # Çağıran: düğmeye basılması.

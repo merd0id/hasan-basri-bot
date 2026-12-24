@@ -53,6 +53,24 @@ class Screens:
         return client._personal_screens
 
 
+# Kendi hata yakalayıcısı olmayan görünüm ve formu ortak hata yanıtına bağlar. discord.py'nin
+# varsayılanı hatayı yalnızca günlüğe yazar, üye "Etkileşim başarısız" görür ve nedenini öğrenemez.
+# Çağıran: Screen, screen_modal.
+# Kullandığı: core.errors.error.
+def catch(target, base):
+    if type(target).on_error is not base.on_error:
+        return
+
+    # View hatada düğmeyi de iletir, Modal iletmez. İkisi de aynı yanıtı kullanır.
+    # Çağıran: hata oluşunca discord.py.
+    async def on_error(i, exc, item=None):
+        from core.errors import error
+
+        await error(i, exc)
+
+    target.on_error = on_error
+
+
 # Tek bir kişisel mesajın süresini, sahibini ve kapanışını yönetir. personal işlevi süreli her
 # yanıt için bir tane kurar.
 # Kullanan: personal.
@@ -73,6 +91,7 @@ class Screen:
         self.message_id = None
         view.timeout = seconds
         view.on_timeout = self.close
+        catch(view, discord.ui.View)
         for item in view.children:
             if item.is_dispatchable():
                 item.callback = self.guard(item.callback)
@@ -170,6 +189,7 @@ def screen_modal(view, modal):
     """Kapanan ekranın formunu geçersiz kıl, gönderim sırasında mesajı koru."""
     screen = getattr(view, "_personal_screen", None)
     if screen:
+        catch(modal, discord.ui.Modal)
         modal.timeout = modal.timeout or screen.seconds
         modal.on_submit = screen.guard(modal.on_submit)
     return modal

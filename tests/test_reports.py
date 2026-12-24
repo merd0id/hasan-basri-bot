@@ -325,7 +325,9 @@ def test_own_warnings_and_appeal(bot, g):  # noqa: F811
     text = sent["embed"].description
     assert "Geçerli uyarı • **1**" in text and "Süresi doldu" in text
     # Yetkili adı, yetkili notu ve başka üyenin kaydı görünmez.
-    assert "gizli not" not in text and "Başkasının" not in text and str(STAFF) not in text
+    assert "gizli not" not in text and "Başkasının" not in text
+    # Numara zaman damgasının rakamlarında da geçebildiği için etiket ve ad aranır.
+    assert f"<@{STAFF}>" not in text and g.get_member(STAFF).display_name not in text
     assert not any(isinstance(c, discord.ui.Select) for c in sent["view"].children)
 
     bot.store.put(1, "support_panel", 5)

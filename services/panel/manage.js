@@ -1,7 +1,7 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
 const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","staffLog","banned"];
-const rosterFilters=[["all","Tümü"],["online","🟢 Aktif"],["offline","⚫ Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
+const rosterFilters=[["all","Tümü"],["online","Aktif"],["offline","Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
 
@@ -238,6 +238,7 @@ function controls(defs,values={},lists={}){
   // Bütün alanların değerini adlarına göre tek nesnede toplar.
   return {nodes:parts.map(([,part])=>part.node),read:()=>Object.fromEntries(parts.map(([key,part])=>[key,part.read()]))};
 }
+let askRun=0;
 // Onay penceresi. İşlem başarısız olursa yazılanlar korunur ve hata pencerede görünür.
 // Form, onay ve önizlemeyi birleştiren ortak pencereyi açar. Yönetim işlemlerinin çoğu buradan onay
 // alır.
@@ -245,7 +246,10 @@ function controls(defs,values={},lists={}){
 // Kullandığı: say, controls, live.js askPreview.
 function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=false,preview=null},run){
   const dialog=el("ask"),form=el("askForm"),button=el("askOk");
-  const inputs=controls(fields,values,lists);
+  const inputs=controls(fields,values,lists),turn=++askRun;
+  // Vazgeçilen işlem geç biterse sonradan açılan pencereye dokunmaz.
+  // Çağıran: ask.
+  const current=()=>turn===askRun&&dialog.open;
   el("askTitle").textContent=title;
   el("askText").textContent=text;
   el("askError").textContent="";
@@ -262,10 +266,10 @@ function ask({title,text="",fields=[],values={},lists={},ok="Onayla",danger=fals
     el("askError").textContent="";
     try{
       const note=await run(inputs.read());
-      dialog.close();
+      if(current())dialog.close();
       if(note)say(note);
-    }catch(err){el("askError").textContent=err.message;}
-    finally{button.disabled=false;}
+    }catch(err){if(current())el("askError").textContent=err.message;else failed(err);}
+    finally{if(turn===askRun)button.disabled=false;}
   };
   dialog.showModal();
   askPreview(preview,inputs.read);
@@ -418,7 +422,9 @@ function openManage(id,key){
   if(!session)return;
   setupId=id==="setup"?wantedSetup:null;
   wantedSetup=null;
-  if(!moving)history.pushState({page:id,key,setup:setupId},"","#"+id);
+  // Açık sayfaya yeniden basmak geri tuşunu boşa düşürmesin.
+  const past=history.state,same=past?.page===id&&(past.key||null)===(key||null)&&(past.setup||null)===setupId;
+  if(!moving)history[same?"replaceState":"pushState"]({page:id,key,setup:setupId},"","#"+id);
   if(id!=="setup")baselines.delete("setupForm");
   if(managePages.includes(id))loadPage(id);
 }
@@ -445,19 +451,28 @@ function currentPage(){
 // Kullandığı: guard, loadRoster, loadDesk, loadSetup, stats.js loadStats, home.js loadHistory ve 8
 // yer daha.
 function loadPage(id,quiet=false){
-  if(id==="watch")return guard(startWatch());
-  if(id==="previews")return guard(loadGallery());
-  if(id==="roster")return guard(loadRoster());
-  if(id==="setup")return guard(loadSetup());
-  if(id==="stats")return guard(loadStats());
-  if(id==="look")return guard(loadLook());
-  if(id==="designer")return guard(loadDesigner());
-  if(id==="changelog")return guard(loadHistory());
-  if(id==="access")return guard(loadAccess());
-  if(id==="staffHome")return guard(loadStaffHome());
-  if(id==="staffLog")return guard(loadStaffLog());
-  if(id==="banned")return guard(loadBanned());
-  return guard(loadDesk(id,quiet));
+  if(id==="setup"&&setupData)drawSetup();
+  return loadParts(id,quiet).catch(err=>{
+    if(session&&!quiet&&!el(id).hidden)loadFailed(err.message,()=>held()||reloadManage());
+  });
+}
+// Sayfanın verisini isteyen işlevi çalıştırır.
+// Çağıran: loadPage.
+// Kullandığı: loadRoster, loadSetup, loadDesk, live.js startWatch, live.js loadGallery ve 8 yer daha.
+function loadParts(id,quiet){
+  if(id==="watch")return startWatch();
+  if(id==="previews")return loadGallery();
+  if(id==="roster")return loadRoster();
+  if(id==="setup")return loadSetup(true);
+  if(id==="stats")return loadStats();
+  if(id==="look")return loadLook();
+  if(id==="designer")return loadDesigner();
+  if(id==="changelog")return loadHistory();
+  if(id==="access")return loadAccess();
+  if(id==="staffHome")return loadStaffHome();
+  if(id==="staffLog")return loadStaffLog();
+  if(id==="banned")return loadBanned();
+  return loadDesk(id,quiet);
 }
 // Açık yönetim sayfasını kayıtlı veriyle yeniler ve yenileme düğmesine bunu yaptığını bildirir.
 // Çağıran: app.js #refresh.onclick.
@@ -527,10 +542,16 @@ async function loadRoster(){
     button.setAttribute("aria-pressed",String(rosterKind===key));
     return button;
   }));
-  const {members}=await call("members",{q:el("rosterQuery").value.trim().slice(0,64),filter:rosterKind});
+  let members;
+  try{({members}=await call("members",{q:el("rosterQuery").value.trim().slice(0,64),filter:rosterKind}));}
+  catch(err){
+    // Önceki filtrenin üyeleri yeni filtrenin sonucu gibi görünmesin.
+    if(run===rosterRun&&session){el("rosterInfo").textContent="";el("rosterRows").replaceChildren(empty(err.message));}
+    return;
+  }
   if(run!==rosterRun)return;
   el("rosterInfo").textContent=members.total>members.rows.length?number.format(members.total)+" üyeden ilk "+members.rows.length+" kişi. Aramayla daralt.":number.format(members.total)+" kişi";
-  el("rosterRows").replaceChildren(...members.rows.map(memberRow));
+  el("rosterRows").replaceChildren(...members.rows.map(m=>memberRow(m)));
   if(!members.rows.length)el("rosterRows").replaceChildren(empty(rosterKind==="banned"?"Yasaklı hesap yok.":"Eşleşen üye yok."));
 }
 // Üyeyi resmi, durumu ve etiketleriyle satıra çizer. Tıklama işi başka ekranlarca değiştirilebilir.
@@ -692,7 +713,7 @@ function drawApplications({waiting,recent}){
     const write=(title,ok,op,high,text,danger=false,value="")=>()=>ask({title,text,fields:[{key:"text",label:op==="note"?"Not":"Üyeye iletilecek açıklama",kind:"area",low:3,high,required:true}],values:{text:value},ok,danger,preview:op!=="note"&&{kind:op}},v=>act(op,v));
     const card=item("article","","deskCard");
     const user=press("",()=>openMember(a.user),"memberRow");
-    user.append(photo(a.avatar,a.name),group("grow",item("strong",a.name),item("small","#"+a.id+" · "+ago(a.created)+(a.account?" · hesap yaşı "+Math.floor((Date.now()/1000-a.account)/86400)+" gün":" · üye bulunamadı"))));
+    user.append(photo(a.avatar,a.name),group("grow",item("strong",a.name),item("small","#"+a.id+" · "+ago(a.created)+(a.account?" · hesap "+ago(a.account)+" açıldı":" · üye bulunamadı"))));
     card.append(user);
     card.append(group("pills",a.claimed&&tag("İnceleyen "+a.claimed),a.voice&&tag("Sesli teyitli","good"),a.correction&&tag("Düzeltme bekleniyor","warn")));
     card.append(group("facts",...[["İsim",a.alias],["Yaş",a.age],["Cinsiyet",a.gender],["Doğum tarihi",a.birthday],["Renk",a.color],["Oyunlar",a.games]].filter(([,v])=>v).map(([k,v])=>group("",item("small",k),item("strong",String(v))))));
@@ -966,8 +987,10 @@ function openSetup(id){wantedSetup=id;show("setup");wantedSetup=null;}
 // Kurulum alanlarını, listelerini ve kayıtlı değerleri yükler.
 // Çağıran: loadPage, setupAct, drawSetupGroup.
 // Kullandığı: call, drawSetup.
-async function loadSetup(){
+async function loadSetup(opened=false){
   const {setup}=await call("setup");
+  // Sayfa açılırken eldeki veri hemen çizilir. Yenisi farklıysa ve form değişmediyse yerini alır.
+  if(opened&&setupData&&(el("setup").hidden||isDirty("setupForm")||JSON.stringify(setup)===JSON.stringify(setupData)))return;
   setupData=setup;
   drawSetup();
 }

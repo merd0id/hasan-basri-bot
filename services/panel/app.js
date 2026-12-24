@@ -7,6 +7,9 @@ const el = id => document.getElementById(id);
 const remote=location.pathname==="/panel";
 let session = "";
 let activity=[];
+// Ortak panel verisinin son çizildiği an. Eskiyen sayfa açılırken veri yeniden istenir.
+let painted=0;
+const statePages=["overview","community","records","settings","features","plugin","publish"];
 let busy = false;
 // Yönetici veya moderatör oturumunun yetkileri. Kurucuda boştur.
 let staff=null;
@@ -37,6 +40,7 @@ function item(tag, text, cls) {
 // Kullandığı: show, loadHex, editNote, clearPresence, manage.js resetManage.
 function reset() {
   resetManage();
+  loadFailed("");painted=0;
   baselines.clear();discards.clear();el("saveBar").hidden=true;
   mods=[];plugin=null;clearPresence();
   for(const id of ["quickList","quickCount","pluginLinks","pluginCommands","headSwitch"])el(id).replaceChildren();
@@ -348,6 +352,7 @@ window.addEventListener("beforeunload",e=>{if(session&&dirtyForm())e.preventDefa
 // Çağıran: request, manage.js toggleEmergency, manage.js drawSetupGroup, home.js undoChange.
 // Kullandığı: setting, drawModules, canFill, settle, chart, pageHeader ve 8 yer daha.
 function paint(s) {
+  painted=Date.now();
   el("hostTab").hidden=!s.canMonitor;
   el("presenceTab").hidden=!s.canProfile;
   el("sign").hidden = true;
@@ -391,7 +396,7 @@ function paint(s) {
   el("history").replaceChildren(...s.history.slice(0,8).map(([ts,actor,key,value])=>{
     const status=key in labels && !["message_xp","presence","bio"].includes(key) ? (Number(value)?"Açık":"Kapalı") : value;
     const line=item("p",(labels[key]||key)+" · "+status);
-    line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+actor));
+    line.append(item("small",new Date(ts*1000).toLocaleString("tr-TR")+" · "+nameOf(actor)));
     return line;
   }));
   if(!s.history.length) el("history").textContent="Henüz değişiklik yok.";
@@ -429,12 +434,18 @@ el("metric").onchange=el("period").onchange=chart;
 // Mesaj başına XP ayarını sayfa yenilenmeden kaydeder.
 // Kullandığı: request.
 el("xpform").onsubmit=e=>{e.preventDefault();request("set",{key:"message_xp",value:Number(el("xp").value)});};
+// Süren istek sayısı. Üstteki ilerleme çizgisi yalnızca yanıt gecikirse görünür.
+let loads=0;
 // API'ye tek istek gönderir. Yerel panelde oturumu başlıkta taşır, site üzerindeki panelde
 // tarayıcının çerezi yeterlidir.
 // Çağıran: request, manage.js call.
 // Kullandığı: syncSession.
 const send=async(action,more,auth)=>{
-  const result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});
+  const shown=!more.quiet&&!["live","wait","mock"].includes(action);
+  let result;
+  if(shown)document.body.classList.toggle("loadingPage",++loads>0);
+  try{result=await fetch("/api",{method:"POST",redirect:"error",headers:{"Content-Type":"application/json",...(remote?{}:{"Authorization":"Bearer "+auth})},body:JSON.stringify({action,...more})});}
+  finally{if(shown)document.body.classList.toggle("loadingPage",--loads>0);}
   if(session&&action!=="logout")syncSession(result);
   return result;
 };
@@ -542,20 +553,40 @@ el("expiryRenew").onclick=async()=>{
     if(session)el("expiryNote").textContent=err.message;
   }finally{el("expiryRenew").disabled=false;}
 };
+// Sayfa açan istekler ve ait oldukları sayfalar. Boş ad, birden çok sayfanın ortak verisidir.
+const READS={status:"",notes:"notebook",presence:"presence",shortcuts:"shortcuts",flows:"flows",systems:"systems",autoRules:"autoMod",ops:"ops",inspect:"inspect",system:"system"};
+const PENDING="İşlem sürüyor…";
+let writes=0;
+// İstenen verinin ait olduğu sayfanın hâlâ açık olup olmadığını bildirir.
+// Çağıran: request.
+const readOpen=action=>!READS[action]||!el(READS[action]).hidden;
+// Yüklenemeyen sayfada nedeni ve yeniden deneme düğmesini gösterir. Boş metin uyarıyı kaldırır.
+// Çağıran: reset, request, show, manage.js loadPage.
+function loadFailed(text,retry=null){
+  el("loadError").hidden=!text;
+  el("loadText").textContent=text;
+  el("loadRetry").onclick=retry&&(()=>{loadFailed("");retry();});
+}
 // İstekleri tek noktadan gönder. Oturum bilgisini konsola yazma.
-// Eski panel sayfalarının bütün işlemleri buradan geçer. Aynı anda tek istek çalışır, gelen verinin
-// türüne göre ilgili ekran yenilenir ve sonuç mesajı yazılır.
+// Eski panel sayfalarının bütün işlemleri buradan geçer. Gelen verinin türüne göre ilgili ekran
+// yenilenir ve sonuç mesajı yazılır.
 // Çağıran: setting, moduleSwitch, #xpform.onsubmit, #login.onsubmit ve 19 yer daha.
 // Kullandığı: reset, paint, send, syncSession, keepAlive, show ve 17 yer daha.
 async function request(action,more={},state="") {
-  if (busy) return;
-  busy=true;
-  clearTimeout(successTimer);
-  el("message").textContent="Bağlanılıyor…";
-  const auth=state || (action==="login" ? el("code").value.trim() : session);
-  el("code").value="";
+  // Sayfa açan istekler birbirini ve kayıtları beklemez. Aynı anda yalnızca tek değişiklik gönderilir.
+  const read=action in READS;
+  if(!read){
+    if(busy){say("Önceki işlem sürüyor. Bitince yeniden dene.");return;}
+    busy=true;writes++;
+    clearTimeout(successTimer);
+    el("message").textContent=session?PENDING:"Bağlanılıyor…";
+  }
+  const mark=writes,auth=state || (action==="login" ? el("code").value.trim() : session);
+  if(!read)el("code").value="";
   try {
     const result=await send(action,more,auth);
+    // Geç gelen eski yanıt, yeni açılan oturuma dokunmasın.
+    if(read && session!==auth)return;
     if ([401,403].includes(result.status)) {
       reset();
       if(remote){location.replace("/?login=expired");return;}
@@ -563,9 +594,14 @@ async function request(action,more={},state="") {
     }
     if(!result.ok && ["preview","clean"].includes(action)) throw Error("Bakım servisini kontrol et ve önizlemeyi yenile.");
     if (result.status===409) throw Error("Önce Discord mesaj içeriği erişimini aç.");
-    if (["arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","flows","flowSave","flowTest","notes","noteSave","noteDone","autoRules","autoSave","autoPolicy","palette","presence","presenceSave","bioSave","systems","systemsSave"].includes(action) && result.status===400) throw Error((await result.json()).problem);
-    if (!result.ok) throw Error("İşlemin tamamlandığı doğrulanamadı. Yenile düğmesine basıp sonucu kontrol et.");
-    const data=await result.json();
+    const data=await result.json().catch(()=>({}));
+    if (!result.ok) throw Error(data.problem||(read?"Sayfa yüklenemedi.":"İşlemin tamamlandığı doğrulanamadı. Yenile düğmesine basıp sonucu kontrol et."));
+    if(read){
+      if(session!==auth)return;
+      // Bu sırada kayıt yapıldıysa eldeki veri eskidir, yenisini al.
+      if(mark!==writes)return request(action,more);
+      if(!more.quiet&&readOpen(action))loadFailed("");
+    }
     saved={presenceSave:"presenceForm",bioSave:"bioForm",arrivalSave:"greet",opsSave:"opsForm",set:more.key==="message_xp"?"xpform":null}[action]||null;
     if(session && data.presence)drawPresence(data.presence);
     if(session && data.shortcuts)drawShortcuts(data.shortcuts);
@@ -573,11 +609,6 @@ async function request(action,more={},state="") {
     if(session && data.flows){
       if(action!=="flowTest")drawFlows(data.flows);
       el("flowResult").textContent=action==="flowTest"?"Deneme · "+data.trial+" (işlem uygulanmadı)":data.trial;
-    }
-    if(session && data.reviewed){
-      const line=records.find(r=>r[6]===data.reviewed[0]);
-      if(line)line[7]=data.reviewed[1];
-      filterLogs();
     }
     if(session && data.noteHistory)showVersions(data);
     if(session && data.notes){
@@ -619,21 +650,21 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    el("message").textContent=["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action) ? "Değişiklik kaydedildi." : "";
-    if (el("message").textContent) {
-      clearTimeout(successTimer);
-      successTimer=setTimeout(()=>{
-        if (el("message").textContent==="Değişiklik kaydedildi.") el("message").textContent="";
-      },3500);
-    }
+    if(["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action))say("Değişiklik kaydedildi.",3.5);
   } catch (err) {
-    if(["preview","clean"].includes(action)) el("estimate").textContent=err.message;
-    if(action==="systemsSave")el("sysError").textContent=err.message;
-    el("message").textContent=err instanceof TypeError ? "Bağlantı kesildi. İnternetini kontrol edip yeniden dene." : err.message;
+    const text=err instanceof TypeError ? "Bağlantı kesildi. İnternetini kontrol edip yeniden dene." : err.message;
+    if(["preview","clean"].includes(action)) el("estimate").textContent=text;
+    if(action==="systemsSave")el("sysError").textContent=text;
+    if(!session)el("message").textContent=text;
+    else if(!read)say(text,8);
+    else if(!more.quiet && session===auth && readOpen(action))loadFailed(text,()=>request(action,more));
   } finally {
     saved=null;
     if (action==="logout"){reset();if(remote)location.replace("/");}
-    busy=false;
+    if(!read){
+      busy=false;writes++;
+      if([PENDING,"Bağlanılıyor…"].includes(el("message").textContent))el("message").textContent="";
+    }
   }
 }
 // Discord'dan alınan tek kullanımlık kodla oturum açar.
@@ -655,6 +686,9 @@ if(!remote && location.search){
 }
 
 let records = [], people = [];
+// Kimliği verilen üyenin adını bulur. Listede yoksa kimliği döndürür.
+// Çağıran: paint, paintOps, drawFlows.
+const nameOf=id=>people.find(p=>p[0]===String(id))?.[1]||String(id);
 // Sekme seçimini ilgili içerik bölümüyle eşleştir.
 const pageHints={
   watch:"Seste ve çevrimiçi olanlar, 10 saniyede bir yenilenir",
@@ -744,6 +778,8 @@ function show(id,key=null) {
   if(staff&&!staff.pages.includes(id))id="staffHome";
   menuOpen(false);
   window.scrollTo(0,0);
+  loadFailed("");
+  if(session && !staff && painted && statePages.includes(id) && Date.now()-painted>60000)request("status",{quiet:true});
   if(id==="notebook" && session)request("notes");
   if(id==="presence" && session)request("presence");
   if(id==="shortcuts" && session)request("shortcuts");
@@ -828,15 +864,20 @@ function filterLogs() {
   // Ekrandaki logları CSV dosyası olarak indirir. Hücre başındaki işaretleri değiştirerek tablo
   // programında formül çalışmasını önler.
   // Kullandığı: downloadFile.
-  el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Üye;Kart\r\n"+rows.map(([ts,kind,id,url,title,subject])=>[new Date(ts*1000).toISOString(),kind,id||"",subject||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
+  el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Üye;Kart\r\n"+rows.map(([ts,kind,id,url,title,subject])=>[new Date(ts*1000).toISOString(),kind,id||"",subject||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
   el("logs").replaceChildren(...rows.map(([ts,kind,id,url,title,subject,mid,note])=>{
     const box=item("div","","eventLine");
     const mark=item("button",note?"İncelendi":"İncele");
     // Kayda inceleme notu ekler ya da boş bırakılınca notu kaldırır.
     // Kullandığı: review.
     mark.onclick=()=>{
-      const value=prompt("Kurucu notu · En fazla 200 karakter. İncelemeyi kaldırmak için boş bırak.",note||"");
-      if(value!==null && (value.trim()||note))review("İncelemeyi kaydet",value.trim()||"İnceleme kaldırılacak.","reviewLog",{message:mid,note:value});
+      ask({title:"Kaydı incele",text:note?"İncelemeyi kaldırmak için notu boş bırak.":"Notu yalnızca sen görürsün.",fields:[{key:"note",label:"Kurucu notu",kind:"area",low:note?0:1,high:200,required:!note}],values:{note:note||""},ok:"Kaydet"},async v=>{
+        const {reviewed}=await call("reviewLog",{message:mid,note:v.note});
+        const line=records.find(r=>r[6]===reviewed[0]);
+        if(line)line[7]=reviewed[1];
+        filterLogs();
+        return reviewed[1]?"Kayıt incelendi.":"İnceleme kaldırıldı.";
+      });
     };
     box.append(item("strong",title||kind),item("small",kind+" · "+new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})));
     const controls=item("div","","autoHead");
@@ -941,7 +982,10 @@ function review(title,detail,action,data){
 // Kullandığı: row, review, arrivalStudio.
 function publishing(s){
   const channels=new Map(s.channels || []);
+  const target=el("target").value;
   el("target").replaceChildren(new Option("Kanal seç",""),...Array.from(channels,([id,name])=>new Option("#"+name,id)));
+  // Yazılmakta olan duyurunun kanalı, veri yenilenince boşalmasın.
+  if(channels.has(target))el("target").value=target;
   arrivalStudio(s);
   // Metin değişince artık geçerli olmayan önizleme mesajını temizler.
   el("format").onchange=el("body").oninput=()=>{el("preview").textContent="";};
@@ -1059,7 +1103,7 @@ function arrivalStudio(s){
    const encoded=c.toDataURL("image/jpeg",0.75).split(",")[1];
    if(encoded.length>180000)throw Error();
    bg=encoded;await loadImage(new Blob([Uint8Array.from(atob(bg),v=>v.charCodeAt(0))]));
-  }catch{el("message").textContent="Daha küçük bir PNG, JPEG veya WebP görseli seç.";}
+  }catch{e.target.value="";say("Daha küçük bir PNG, JPEG veya WebP görseli seç.",6);}
  };
  // Arka planı kaldırır. Dosya alanı boş göründüğü için formu ayrıca değişmiş sayar.
  // Kullandığı: preview.
@@ -1209,7 +1253,7 @@ function renderHost(s){
 // Çağıran: request, sayfa açılışı.
 // Kullandığı: request.
 function refreshHost(){
-  if(session && !document.hidden && !el("system").hidden && !el("confirm").open) request("system");
+  if(session && !document.hidden && !el("system").hidden && !el("confirm").open) request("system",{quiet:true});
 }
 // Silinebilecek eski paketleri önce hesaplatır, silmez.
 // Kullandığı: request.
@@ -1538,7 +1582,7 @@ function paintOps(s){
    b.ondrop=e=>{e.preventDefault();routeTo(e.dataTransfer.getData("text/plain"),id);};return b;
  }));
  if(!s.targets.length)el("routeDrops").textContent="Uygun özel kanal bulunamadı. /log ile kurulumu kontrol et.";
- grid("opsHistory",s.history.map(([a,k,v,t])=>[clock(t),a,k,v]));
+ grid("opsHistory",s.history.map(([a,k,v,t])=>[clock(t),nameOf(a),k,v]));
  const d=s.report;
  // Seçilen ölçü ve gün sayısıyla etkinlik çubuklarını çizer.
  // Çağıran: paintOps.
@@ -1553,7 +1597,7 @@ function paintOps(s){
  };
  el("pulseKind").onchange=el("activityDays").onchange=drawPulse;drawPulse();
  el("pulseInfo").textContent="30 gün · Ortalama çözüm "+(d.avg===null?"—":Math.round(d.avg/60)+" dk")+" · Yoğun saatler (TSİ) "+d.hours.map(([h])=>h+":00").join(", ")+" · Sayaçlar v8 ile başlar.";
- grid("pulseRank",[...d.channels.map(([c,n])=>["#"+(s.names[c]||c),n+" mesaj"]),...d.voice.map(([c,n])=>["🔊 "+(s.names[c]||c),Math.round(n/60)+" kişi-dk"]),...d.staff.map(([a,n])=>[a,n+" moderasyon işlemi"])]);
+ grid("pulseRank",[...d.channels.map(([c,n])=>["#"+(s.names[c]||c),n+" mesaj"]),...d.voice.map(([c,n])=>["🔊 "+(s.names[c]||c),Math.round(n/60)+" kişi-dk"]),...d.staff.map(([a,n])=>[nameOf(a),n+" moderasyon işlemi"])]);
 
  // Ceza kayıtlarını yazılan metne göre süzer.
  // Çağıran: paintOps.
@@ -1582,9 +1626,6 @@ el("memberRole").onsubmit=e=>{
  const member=el("roleMember").value,role=el("roleValue").value,mode=el("roleMode").value;
  review(mode==="add"?"Rol ver":"Rolü kaldır","Üye "+member+" · Rol "+role,"memberRole",{member,role,mode});
 };
-// İşlemler sayfasının verisini yeniler.
-// Kullandığı: request.
-el("opsRefresh").onclick=()=>request("ops");
 // Sunucunun kanal ve rol yapısını dosya olarak ister.
 // Kullandığı: request.
 el("structure").onclick=()=>request("structure");
@@ -1737,6 +1778,15 @@ function renderAuto(cards,info){
 function noteTime(n){
   return n.due?new Date((n.due+10800)*1000).toISOString().slice(0,16):"";
 }
+// Kaydedilmemiş not varsa silmeden önce sorar, yoksa hemen devam eder.
+// Çağıran: showVersions, drawNotes, #noteNew.onclick.
+// Kullandığı: noteTime, manage.js ask.
+function leaveDraft(next){
+  const old=editing&&noteList.find(n=>n.id===editing.id),body=el("noteBody").value;
+  if(body===(old?.body||"")&&el("noteDue").value===(old?noteTime(old):"")||!editing&&!body.trim())return next();
+  // Pencere kapanırken odağı geri aldığı için geçiş ondan sonra yapılır.
+  ask({title:"Kaydedilmemiş not silinsin mi?",text:"Yazdıkların kaydedilmedi. Vazgeçersen not yerinde kalır.",ok:"Sil ve devam et",danger:true},async()=>{setTimeout(next);});
+}
 // Notu düzenleme alanına yükler, not verilmezse boş taslak açar.
 // Çağıran: reset, request, showVersions, drawNotes ve 1 yer daha.
 // Kullandığı: noteTime.
@@ -1760,7 +1810,7 @@ function showVersions(data){
     const b=item("button","Sürüm "+v.revision+" · Taslağa al");
     // Eski metni taslağa alır. Kaydedilene kadar güncel not değişmez.
     // Kullandığı: editNote.
-    b.onclick=()=>{editNote({...n,body:v.body});el("noteBody").focus();};
+    b.onclick=()=>leaveDraft(()=>{editNote({...n,body:v.body});el("noteBody").focus();});
     box.append(item("p",v.body),b);
   }
   box.scrollIntoView({block:"nearest"});
@@ -1779,7 +1829,7 @@ function drawNotes(){
     const edit=item("button","Düzenle");
     // Notu düzenleme alanında açar.
     // Kullandığı: editNote.
-    edit.onclick=()=>{editNote(n);el("noteBody").focus();};
+    edit.onclick=()=>leaveDraft(()=>{editNote(n);el("noteBody").focus();});
     const done=item("button",n.done?"Yeniden aç":"Tamamla");
     // Notu tamamlar veya yeniden açar. Sürüm numarası başka yerde yapılan değişikliğin ezilmesini
     // önler.
@@ -1791,14 +1841,14 @@ function drawNotes(){
     // Kullandığı: request.
     versions.onclick=()=>request("noteHistory",{id:n.id,revision:n.revision});
     actions.append(edit,versions,done);
-    card.append(item("small","#"+n.id+" · "+(n.done?"Tamamlandı":noteTime(n).replace("T"," ")||"Tarihsiz")+" · "+n.cycle),item("p",n.body),actions);
+    card.append(item("small","#"+n.id+" · "+(n.done?"Tamamlandı":noteTime(n).replace("T"," ")||"Tarihsiz")+(n.cycle==="tek"?"":" · "+n.cycle)),item("p",n.body),actions);
     return card;
   }));
 }
 el("noteStage").onchange=el("noteDay").oninput=el("noteFind").oninput=drawNotes;
 // Boş not taslağı açar.
 // Kullandığı: editNote.
-el("noteNew").onclick=()=>editNote(null);
+el("noteNew").onclick=()=>leaveDraft(()=>editNote(null));
 // Yeni notu ekler ya da düzenlenen notu sürüm numarasıyla kaydeder.
 // Kullandığı: request.
 el("noteSave").onclick=()=>request("noteSave",{
@@ -1880,7 +1930,7 @@ function drawFlows(data){
   showLines("flowChecks",data.checks.map(([title,ok])=>[title,ok?"Hazır":"Eksik"]));
   showLines("flowRooms",data.rooms.map(([name,n,cap])=>[name,n+(cap?" / "+cap:" kişi")]),"Şu an ses odalarında kimse yok.");
   showLines("flowCoins",[["Güncel cüzdan toplamı",number.format(data.amount[1])+" BC"],["Oynanan tur",number.format(data.rounds[0])],["Toplam bahis",number.format(data.rounds[1])+" BC"],["Oyuncuların net sonucu",number.format(data.rounds[2])+" BC"]]);
-  showLines("flowRuns",data.runs.map(([ts,title,uid,result])=>[new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+uid,result]),"Henüz tetiklenen kural yok.");
+  showLines("flowRuns",data.runs.map(([ts,title,uid,result])=>[new Date(ts*1000).toLocaleString("tr-TR")+" · "+title+" · "+nameOf(uid),result]),"Henüz tetiklenen kural yok.");
   el("flowActive").replaceChildren(...Object.entries(data.rules).map(([key,r])=>{
     const b=item("button",data.events[key][0]+" · "+r.limit+" "+data.events[key][4]+" → "+data.actions[r.mode]);
     // Etkin kuralı düzenleme formunda açar.
@@ -2181,7 +2231,7 @@ function addScreen(screen){
 // Çağıran: drawPresence.
 function insertToken(token){
   const f=lastField;
-  if(!f){el("message").textContent="Önce bir ekran metnine dokun.";clearTimeout(successTimer);successTimer=setTimeout(()=>{el("message").textContent="";},3500);return;}
+  if(!f)return say("Önce bir ekran metnine dokun.");
   if(f.value.length-(f.selectionEnd-f.selectionStart)+token.length>f.maxLength)return;
   f.setRangeText(token,f.selectionStart,f.selectionEnd,"end");
   f.oninput();f.focus();
@@ -2297,10 +2347,11 @@ function drawSystems(s,op){
   el("sysStrip").onclick=()=>s.strip?sysReview("Yetkili koruması kapatılsın mı?","Bot artık kimsenin rolünü otomatik almaz.","strip",{active:false}):sysReview("Yetkili koruması açılsın mı?","60 saniyede 3 silme, atma veya yasaklama yapan yetkilinin rolleri alınır. Sunucu sahibi ve muaf rol etkilenmez.","strip",{active:true});
   el("sysRaidState").textContent=s.raid?"Özel":"Varsayılan";
   const raid=el("sysRaid").elements;
-  if(s.raid){raid.count.value=s.raid.count;raid.seconds.value=s.raid.seconds;raid.emergency.checked=s.raid.emergency;raid.timeout.value=s.raidTimeout;}
+  // Başka bir kayıt, henüz kaydedilmemiş alanları ezmesin.
+  if(s.raid&&(!op||op==="raid")){raid.count.value=s.raid.count;raid.seconds.value=s.raid.seconds;raid.emergency.checked=s.raid.emergency;raid.timeout.value=s.raidTimeout;}
   el("sysRaidOff").hidden=!s.raid;
   sysRows("sysSteps",s.steps.map(([n,,text])=>[n+". uyarı",text,"Kaldır",()=>sysReview("Kademe kaldırılsın mı?",n+". uyarı · "+text,"warnStep",{count:n,penalty:0})]),"Henüz kademe yok.");
-  el("sysDays").elements.days.value=s.warnDays;
+  if(!op||op==="warnDays")el("sysDays").elements.days.value=s.warnDays;
   badge("sysTranscriptState",s.transcript&&s.transcriptReady);
   el("sysTranscriptNote").textContent=!s.transcriptReady?"Döküm için özel destek logunu ve mesaj içeriği erişimini ayarla.":s.transcript?"Kapanan talebin son 500 mesajı özel destek loguna eklenir. Üyeye kapatmadan önce bildirilir.":"Kapanan taleplerin mesajları kaydedilmez.";
   el("sysTranscript").textContent=s.transcript?"Kapat":"Aç";
@@ -2313,7 +2364,7 @@ function drawSystems(s,op){
   sysOptions(el("sysFeed").elements.role,s.mentions,"Etiketleme yok");
   sysRows("sysFeeds",s.feeds.map(([id,platform,name,channel])=>[name,(platform==="twitch"?"Twitch":"YouTube")+" → #"+channel,"Kaldır",()=>sysReview("Takip kaldırılsın mı?",name,"feedRemove",{id})]),"Takip edilen hesap yok.");
   badge("sysStarState",s.star);
-  if(s.star){el("sysStar").elements.channel.value=s.star[0];el("sysStar").elements.stars.value=s.star[1];}
+  if(s.star&&(!op||op==="star")){el("sysStar").elements.channel.value=s.star[0];el("sysStar").elements.stars.value=s.star[1];}
   el("sysStarOff").hidden=!s.star;
   // Başka bir kart kaydedilince yarım kalan cevap metinlerini silme.
   if(!op||op==="banter")drawBanter(s.banter);

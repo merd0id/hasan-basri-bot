@@ -59,7 +59,7 @@ def test_widgets(store):
         data = Applications(store)
         for i in range(13):
             data.submit(1, 100 + i, "Oyuncu", "Oyun")
-        guild = Obj(id=1, icon=None, name="Test")
+        guild = Obj(id=1, icon=None, name="Test", get_member=lambda _: None)
         assert Entry().is_persistent() and Review().is_persistent()
         assert len(ApplicationForm().to_components()) == 5
         assert len(ReasonForm(1).to_components()) == 1

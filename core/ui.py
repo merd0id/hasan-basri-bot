@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import time
 
 import aiohttp
@@ -32,6 +33,18 @@ async def reply(interaction, title, body, *, seconds=None):
         embed=command_card(interaction, title, body),
         seconds=seconds,
     )
+
+
+# Forma yazılan tam sayıyı okur. Bot tutarları 1.000 biçiminde gösterdiği için aynı yazım ve kenar
+# boşlukları kabul edilir. Sayı değilse None döner, sınırı çağıran denetler.
+# Çağıran: cogs.bank.Amount.on_submit, cogs.casino.Limits.on_submit, cogs.casino.Stake.on_submit,
+# cogs.hub.DrawForm.on_submit ve cogs.rooms.EditRoom.on_submit.
+def whole(text):
+    """Binlik ayırıcılı veya düz tam sayıyı oku."""
+    text = text.strip()
+    if re.fullmatch(r"[0-9]{1,3}([. ][0-9]{3})+", text):
+        text = re.sub(r"[. ]", "", text)
+    return int(text) if re.fullmatch(r"[0-9]{1,12}", text) else None
 
 
 # Çalışan geri sayımların referansını tut, yoksa Python görevi erken silebilir.

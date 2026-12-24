@@ -123,7 +123,7 @@ class Request(discord.ui.Modal, title="Destek talebi"):
         roles = store.roles(g.id)
         staff = roles and g.get_role(roles[0])
         if not staff or staff.is_default() or not store.get(g.id, "support_panel"):
-            raise Denied("Önce /kurulum ve /destekkur gerekli.")
+            raise Denied("Destek sistemi henüz hazır değil. Sunucu sahibine haber ver.")
         if store.get(g.id, "emergency"):
             raise Denied("Acil durumda yeni talep açılamaz.")
         await i.response.defer(ephemeral=True)
