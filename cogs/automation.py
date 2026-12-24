@@ -20,6 +20,7 @@ from cogs.controls import invite_rewards
 from cogs.hub import View, enabled, module
 from core import suggest
 from core.audit import audit_event
+from core.audit_details import permission_name
 from core.loops import resilient
 from core.permissions import access
 from core.theme import RED
@@ -32,11 +33,12 @@ from services.avatars import member_photo
 from services.cards import birthday_card
 from services.insights import record_health
 from services.publishing import publish_due
-from services.ranking import LEVEL_TEXT, LOCAL, Score, level
+from services.ranking import LEVEL_TEXT, LOCAL, Score, birthdays, level
 from services.registration import remind
 from services.social_cards import promotion_card
 
 logger = logging.getLogger(__name__)
+BIRTHDAY_TEXT = "İyi ki doğdun {üye}! 🎂"
 
 
 # Aktif üye sayacının kanal adını üretir. Sayaç önizlemesi de aynı biçimi kullanır.
@@ -323,7 +325,7 @@ class Automation(commands.Cog):
     async def info(self, i, rol: discord.Role):
         """Rolün rengini, kimliğini, üye sayısını ve yetkilerini gösterir."""
         module(i, "roles")
-        perms = ", ".join(p for p, v in rol.permissions if v)
+        perms = ", ".join(permission_name(p) for p, v in rol.permissions if v)
         await reply(
             i,
             rol.name,
@@ -366,18 +368,24 @@ class Automation(commands.Cog):
             ]
             if işlem == "rastgele":
                 pool = secrets.SystemRandom().sample(pool, min(len(pool), adet))
-            if not 1 <= len(pool) <= 50:
-                raise Denied("Uygun üye sayısı 1–50 olmalı.")
+            if not pool:
+                raise Denied("Bu rolü almayan onaylı üye yok.")
+            if len(pool) > 50:
+                raise Denied(
+                    f"{len(pool)} üye uygun. Tek seferde en fazla 50 üyeye verilebilir. Parça parça vermek için rastgele işlemini kullan."
+                )
             if not await confirm(i, f"{len(pool)} üyeye {rol.name} rolü verilecek."):
                 return
             access(i, True)
         elif üye and not üye.bot:
             pool = [üye]
+            if işlem == "ver" and üye.get_role(rol.id):
+                raise Denied("Üyede bu rol zaten var.")
         else:
             raise Denied("Bir üye seç.")
         if not i.response.is_done():
             await i.response.defer(ephemeral=True)
-        done = 0
+        done = failed = 0
         for m in pool:
             validate(self.s, g, rol)
             args = (g.id, m.id, rol.id)
@@ -394,13 +402,17 @@ class Automation(commands.Cog):
                         )
                 try:
                     await m.add_roles(rol)
-                except discord.HTTPException:
+                except discord.HTTPException as exc:
                     if dakika:
                         with self.db:
                             self.db.execute(
                                 "DELETE FROM timed_roles WHERE guild=? AND user=? AND role=?", args
                             )
-                    raise
+                    # İzin hatası herkeste yinelenir. Tek üyenin hatası toplu işlemi durdurmaz.
+                    if len(pool) == 1 or (isinstance(exc, discord.Forbidden) and not done):
+                        raise
+                    failed += 1
+                    continue
             if işlem == "al" or not dakika:
                 with self.db:
                     self.db.execute(
@@ -410,7 +422,12 @@ class Automation(commands.Cog):
         await audit_event(
             self.bot, g, f"Rol {rol.id} • {işlem} • {done} üye", "role", actor_id=i.user.id
         )
-        await reply(i, "Rol yönetimi", f"{done} işlem tamamlandı.")
+        await reply(
+            i,
+            "Rol yönetimi",
+            f"{rol.mention} • {done} üye{'den alındı' if işlem == 'al' else 'ye verildi'}."
+            + (f"\n{failed} üyeye verilemedi. Yeniden deneyebilirsin." if failed else ""),
+        )
 
     # Kullanıcı adında aranacak metni ve verilecek rolü ayarlar. Eşleşen üyeler dönemsel döngüde
     # güncellenir.
@@ -426,6 +443,8 @@ class Automation(commands.Cog):
     ):
         """Kullanıcı adında belirli metin olanlara kozmetik rol verir. Boş göndererek kapat."""
         g, _, _ = access(i, True)
+        if bool(metin) != bool(rol):
+            raise Denied("Metin ve rolü birlikte seç. Kapatmak için ikisini de boş bırak.")
         if metin:
             validate(self.s, g, rol)
         self.s.put(g.id, "tag", metin)
@@ -443,10 +462,13 @@ class Automation(commands.Cog):
         """Tag kullanan üyeleri sayfa halinde listeler."""
         tag = module(i, "tag").get(i.guild_id, "tag")
         names = [m.mention for m in i.guild.members if tagged(m, tag)]
+        last = max(1, -(-len(names) // 25))
+        page = min(sayfa, last)
         await reply(
             i,
             f"Tag • {len(names)} üye",
-            " ".join(names[(sayfa - 1) * 25 : sayfa * 25]) or "Liste boş.",
+            (" ".join(names[(page - 1) * 25 : page * 25]) or "Liste boş.")
+            + (f"\n\nSayfa {page}/{last}" if last > 1 else ""),
         )
 
     # Kutlama kanalını, geçici rolü ve metni kaydeder. Kanal verilmezse kutlamayı kapatır.
@@ -461,18 +483,27 @@ class Automation(commands.Cog):
         i,
         kanal: discord.TextChannel | None = None,
         rol: discord.Role | None = None,
-        mesaj: ac.Range[str, 1, 300] = "İyi ki doğdun {üye}! 🎂",
+        mesaj: ac.Range[str, 1, 300] | None = None,
     ):
         """Kutlama kanalı ve geçici rol ayarlar. Kanal vermeden kapat."""
         g, _, _ = access(i, True)
+        # Panel formu kapalıyken de metin yollar. Yalnızca rol seçilip kanal unutulursa durdur.
+        if rol and not kanal:
+            raise Denied("Kutlama kanalını da seç. Kapatmak için bütün alanları boş bırak.")
         if rol:
             validate(self.s, g, rol)
-        self.s.put(
-            g.id,
-            "celebrate",
-            json.dumps([kanal.id, rol.id if rol else 0, mesaj]) if kanal else None,
+        if not kanal:
+            self.s.put(g.id, "celebrate", None)
+            return await reply(i, "Doğum günü", "Kapatıldı.")
+        _, role, text = json.loads(self.s.get(g.id, "celebrate", "[0,0,null]"))
+        role = rol.id if rol else role
+        text = mesaj or text or BIRTHDAY_TEXT
+        self.s.put(g.id, "celebrate", json.dumps([kanal.id, role, text]))
+        await reply(
+            i,
+            "Doğum günü",
+            f"Kanal • {kanal.mention}\nGeçici rol • {f'<@&{role}>' if role else 'Yok'}\nMesaj • {text}",
         )
-        await reply(i, "Doğum günü", kanal.mention if kanal else "Kapatıldı.")
 
     # Kayıtlı doğum günlerini bugünden uzaklığına göre sıralar ve ilk on beşini gösterir.
     # Çağıran: Discord'da /takvim komutu.
@@ -485,7 +516,10 @@ class Automation(commands.Cog):
             "SELECT key,value FROM preferences WHERE guild=? AND key LIKE 'birthday:%'",
             (i.guild_id,),
         )
-        days = {(today + timedelta(days=n)).strftime("%m-%d"): n for n in reversed(range(366))}
+        days = {}
+        for n in range(366):
+            for key in birthdays(today + timedelta(days=n)):
+                days.setdefault(key, n)
         dates = sorted((days[v], k.split(":")[1]) for k, v in rows if v in days)
         await reply(
             i,
@@ -542,6 +576,12 @@ class Automation(commands.Cog):
         if tür == "aktif-toplam":
             await i.response.defer(ephemeral=True)
             await self.active_counter(i.guild)
+        if tür == "kaldır":
+            return await reply(
+                i,
+                "Sayaç",
+                f"{kanal.mention} artık güncellenmeyecek. Kanalın adı olduğu gibi kalır.",
+            )
         await reply(
             i,
             "Sayaç",
@@ -650,7 +690,13 @@ class Automation(commands.Cog):
         if ölçüt == "sezon" and eşik > 3:
             raise Denied("Sezon sırası için 1, 2 veya 3 seç.")
         self.s.put(g.id, f"reward:{rol.id}", f"{ölçüt}:{eşik}" if eşik else None)
-        await reply(i, "Otomatik rol", f"{rol.mention} • {ölçüt} • {eşik}")
+        await reply(
+            i,
+            "Otomatik rol",
+            f"{rol.mention} • {ölçüt} • {eşik}"
+            if eşik
+            else f"{rol.mention} artık otomatik verilmeyecek. Rolü almış üyelerde kalır.",
+        )
 
     # Süresi biten rolleri üyelerden alır ve kaydını siler. İzin sorunu varsa bir saat sonra
     # yeniden dener, günlüğü tekrar tekrar doldurmaz.
@@ -778,13 +824,23 @@ class Automation(commands.Cog):
                     and (name := active_title(g))
                     and channel.name != name
                 ):
-                    await channel.edit(name=name)
+                    await self.rename(channel, name)
                 continue
             kind, rid = value.split(":")
             role = g.get_role(int(rid))
             title = counter_title(counts, kind, role, self.s.get(g.id, f"stat_label:{channel.id}"))
             if title and channel.name != title:
-                await channel.edit(name=title)
+                await self.rename(channel, title)
+
+    # Sayaç kanalının adını değiştirir. Bir kanalın izni eksikse diğer sayaçlar güncellenmeye devam
+    # eder.
+    # Çağıran: Automation.counters.
+    async def rename(self, channel, name):
+        """Kanal adını yaz, Discord reddederse yalnızca günlüğe kaydet."""
+        try:
+            await channel.edit(name=name)
+        except discord.HTTPException as exc:
+            logger.warning("Sayaç güncellenemedi • %s • %s", channel.id, exc.code)
 
     # Üyenin otomatik rolünü olması gereken duruma getirir. Verdiği rolü kaydeder, bu yüzden elle
     # verilmiş rolleri geri almaz.
@@ -958,65 +1014,38 @@ class Automation(commands.Cog):
                 "SELECT user,place FROM podium WHERE guild=? AND month=?", (g.id, previous)
             )
         )
+        days = birthdays(today)
+        failed = set()
+
+        # Tek adımı çalıştırır. İzin hatası bütün üyelerde yineleneceği için o adım bu turda bırakılır,
+        # geçici hata ise yalnızca o üyeyi etkiler.
+        # Çağıran: Automation.members.
+        async def attempt(name, step, *args):
+            if name in failed:
+                return
+            try:
+                await step(*args)
+            except (Denied, discord.Forbidden) as exc:
+                failed.add(name)
+                logger.warning("Otomasyon adımı atlandı • %s • %s • %s", g.id, name, exc)
+            except discord.HTTPException as exc:
+                logger.warning("Otomasyon adımı başarısız • %s • %s • %s", g.id, name, exc.code)
+
         for m in g.members:
             if m.bot:
                 continue
             key = f"auto:tag:{m.id}"
             if tag or key in settings:
-                await self.sync_role(g, m, tagrole, key, tagged(m, tag))
-            bday = cid and celebrate and settings.get(f"birthday:{m.id}") == today.strftime("%m-%d")
+                await attempt("tag", self.sync_role, g, m, tagrole, key, tagged(m, tag))
+            bday = cid and celebrate and settings.get(f"birthday:{m.id}") in days
             key = f"auto:birth:{m.id}"
             if bday or key in settings:
-                await self.sync_role(g, m, g.get_role(rid), key, bday)
+                await attempt("doğum günü rolü", self.sync_role, g, m, g.get_role(rid), key, bday)
             if bday and self.s.get(g.id, f"wish:{m.id}") != str(today) and g.get_channel(cid):
-                channel = g.get_channel(cid)
-                extras = {}
-                if hasattr(m, "display_name") and channel.permissions_for(g.me).attach_files:
-                    picture = await asyncio.to_thread(
-                        birthday_card, m.display_name, await member_photo(m, 256)
-                    )
-                    extras["file"] = discord.File(picture, filename="kutlama.png")
-                await channel.send(
-                    text.replace("{üye}", m.mention),
-                    **extras,
-                    allowed_mentions=discord.AllowedMentions(users=[m]),
-                )
-                self.s.put(g.id, f"wish:{m.id}", today)
+                await attempt("kutlama", self.wish, g, m, g.get_channel(cid), text, today)
             score = scores.get(m.id, Score(m.id))
             if level_channel and rank_enabled:
-                key = f"last_level:{m.id}"
-                old = self.s.get(g.id, key)
-                current_level = level(score.xp)
-                if old and int(old) < current_level:
-                    msg = self.s.get(g.id, "level_text", LEVEL_TEXT)
-                    extras = {}
-                    if (
-                        hasattr(m, "display_name")
-                        and level_channel.permissions_for(g.me).attach_files
-                    ):
-                        try:
-                            picture = await asyncio.to_thread(
-                                promotion_card,
-                                m.display_name,
-                                int(old),
-                                current_level,
-                                score.xp,
-                                await member_photo(m, 256),
-                            )
-                            extras["file"] = discord.File(
-                                picture,
-                                filename="seviye.png",
-                                description=f"Seviye {current_level} · {score.xp} XP",
-                            )
-                        except (ValueError, OSError):
-                            pass  # Görsel üretilemese de duyuru metni gönderilir.
-                    await level_channel.send(
-                        level_text(msg, m, current_level),
-                        **extras,
-                        allowed_mentions=discord.AllowedMentions(users=[m]),
-                    )
-                if old != str(current_level):
-                    self.s.put(g.id, key, current_level)
+                await attempt("seviye duyurusu", self.promote, g, m, level_channel, score)
             if (rewards or level_channel) and rank_enabled:
                 for role, (metric, n) in rewards:
                     if not role:
@@ -1028,13 +1057,72 @@ class Automation(commands.Cog):
                         "boost": int(bool(m.premium_since)),
                         "sezon": places.get(m.id, 0),
                     }[metric]
-                    await self.sync_role(
+                    await attempt(
+                        f"ödül rolü {role.id}",
+                        self.sync_role,
                         g,
                         m,
                         role,
                         f"auto:rank:{m.id}:{role.id}",
                         current == int(n) if metric == "sezon" else current >= int(n),
                     )
+
+    # Doğum günü mesajını kartıyla gönderir ve aynı gün yinelenmesin diye kaydeder.
+    # Çağıran: Automation.members.
+    # Kullandığı: services.cards.birthday_card, services.avatars.member_photo.
+    async def wish(self, g, m, channel, text, today):
+        """Üyenin doğum gününü kutlama kanalında duyur."""
+        extras = {}
+        if hasattr(m, "display_name") and channel.permissions_for(g.me).attach_files:
+            try:
+                picture = await asyncio.to_thread(
+                    birthday_card, m.display_name, await member_photo(m, 256)
+                )
+                extras["file"] = discord.File(picture, filename="kutlama.png")
+            except (ValueError, OSError):
+                pass  # Görsel üretilemese de kutlama metni gönderilir.
+        await channel.send(
+            text.replace("{üye}", m.mention),
+            **extras,
+            allowed_mentions=discord.AllowedMentions(users=[m]),
+        )
+        self.s.put(g.id, f"wish:{m.id}", today)
+
+    # Seviyesi artan üyeyi duyurur ve son seviyeyi saklar. İlk ölçümde duyuru yapmaz.
+    # Çağıran: Automation.members.
+    # Kullandığı: level_text, services.social_cards.promotion_card, services.avatars.member_photo.
+    async def promote(self, g, m, channel, score):
+        """Üyenin yeni seviyesini duyuru kanalında paylaş."""
+        key = f"last_level:{m.id}"
+        old = self.s.get(g.id, key)
+        current = level(score.xp)
+        if old and int(old) < current:
+            msg = self.s.get(g.id, "level_text", LEVEL_TEXT)
+            extras = {}
+            if hasattr(m, "display_name") and channel.permissions_for(g.me).attach_files:
+                try:
+                    picture = await asyncio.to_thread(
+                        promotion_card,
+                        m.display_name,
+                        int(old),
+                        current,
+                        score.xp,
+                        await member_photo(m, 256),
+                    )
+                    extras["file"] = discord.File(
+                        picture,
+                        filename="seviye.png",
+                        description=f"Seviye {current} · {score.xp} XP",
+                    )
+                except (ValueError, OSError):
+                    pass  # Görsel üretilemese de duyuru metni gönderilir.
+            await channel.send(
+                level_text(msg, m, current),
+                **extras,
+                allowed_mentions=discord.AllowedMentions(users=[m]),
+            )
+        if old != str(current):
+            self.s.put(g.id, key, current)
 
     # Yanıt bekleyen destek taleplerini workflows üzerinden denetler ve gereken hatırlatmayı
     # gönderir.

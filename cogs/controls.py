@@ -1,6 +1,7 @@
 """Davet ödülleri ve topluluk ayarları."""
 
 import json
+import logging
 import time
 from typing import Literal
 
@@ -17,6 +18,8 @@ from core.screens import SETTINGS, personal
 from core.ui import confirm, reply
 from database.store import Denied
 from services.registration import private_channel, registration_roles
+
+log = logging.getLogger(__name__)
 
 
 # Çekiliş şartlarını tek satırlık duyuruya çevirir. Üyeler katılmadan önce koşulları aynı yazımla
@@ -123,6 +126,13 @@ class Controls(commands.Cog):
         g, _, _ = access(i, True)
         store = module(i, "registration")
         values = (başvuru, inceleme, sonuç, kurallar, yetkili, kayıtsız)
+        if karşılama and not any(values) and store.get(g.id, "registration"):
+            store.put(g.id, "welcome_text", karşılama)
+            return await reply(
+                i,
+                "Kayıt ayarları",
+                "Karşılama metni kaydedildi. Önizleme için /kayıtpaneli kullan.",
+            )
         if not any(values) and not karşılama:
             from cogs.registration_setup import SetupWizard
 
@@ -144,7 +154,9 @@ class Controls(commands.Cog):
             raise
         if store.get(g.id, "registration_guest") != str(kayıtsız.id):
             store.put(g.id, "registration_guest", None)
-        store.put(g.id, "welcome_text", karşılama)
+        # Komutta yazılmayan metin korunur. Panel, silmek için boş metin yollar.
+        if karşılama is not None:
+            store.put(g.id, "welcome_text", karşılama or None)
         await reply(
             i,
             "Kayıt ayarları",
@@ -323,4 +335,9 @@ async def invite_rewards(cog, g):
     for member in g.members:
         if not member.bot:
             value = counts.get(member.id, 0) + int(s.get(g.id, f"bonus:{member.id}", 0))
-            await cog.sync_role(g, member, role, f"auto:invite:{member.id}", value >= goal)
+            try:
+                await cog.sync_role(g, member, role, f"auto:invite:{member.id}", value >= goal)
+            except discord.Forbidden:
+                raise  # Rol izni eksik, kalan üyelerde de aynı hata çıkar.
+            except discord.HTTPException as exc:
+                log.warning("Davet ödülü verilemedi • %s • %s", g.id, exc.code)

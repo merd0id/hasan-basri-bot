@@ -25,7 +25,7 @@ from database.store import Denied
 from services.avatars import profile_photo
 from services.cards import profile_card
 from services.presence import KINDS
-from services.ranking import Score, duration, level, level_progress, placement, today
+from services.ranking import Score, birthdays, duration, level, level_progress, placement, today
 
 
 # Komutun izinli bir sunucuda çalıştığını doğrulayıp veri deposunu verir. Üyelere açık komutların
@@ -530,9 +530,10 @@ class Community(commands.Cog):
                 raise Denied("Geçerli bir gün ve ay gir.") from None
             store.put(interaction.guild_id, key, value)
             return await reply(interaction, "Doğum günü", "Gün ve ay kaydedildi.")
+        keys = birthdays(today())
         rows = store.db.execute(
-            "SELECT key FROM preferences WHERE guild=? AND key LIKE 'birthday:%' AND value=?",
-            (interaction.guild_id, today().strftime("%m-%d")),
+            "SELECT key FROM preferences WHERE guild=? AND key LIKE 'birthday:%' AND value IN (?,?)",
+            (interaction.guild_id, min(keys), max(keys)),
         )
         await reply(
             interaction,

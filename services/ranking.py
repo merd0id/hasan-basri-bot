@@ -1,6 +1,7 @@
 """Günlük puanlar, ses süresi ve seviye hesabı."""
 
 import time
+from calendar import isleap
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from math import isqrt
@@ -32,6 +33,18 @@ METRICS = {"xp": "XP", "messages": "Puanlı mesaj", "seconds": "Ses süresi", "d
 def today():
     """Botun yerel saat dilimindeki günü döndür."""
     return datetime.now(LOCAL).date()
+
+
+# O gün kutlanacak kayıtlı gün-ay değerlerini verir. 29 Şubat doğumlular artık olmayan yılda 28
+# Şubat'ta kutlanır, yoksa üç yıl boyunca atlanırlardı.
+# Çağıran: cogs.automation.Automation.members, cogs.automation.Automation.calendar,
+# cogs.community.Community.birthday.
+def birthdays(day):
+    """Verilen günde kutlanacak AA-GG değerlerini döndür."""
+    keys = {day.strftime("%m-%d")}
+    if (day.month, day.day) == (2, 28) and not isleap(day.year):
+        keys.add("02-29")
+    return keys
 
 
 # Gün, hafta, ay veya yılın ilk günü ile bitişten sonraki günü verir. Sorgular bitişi dışarıda

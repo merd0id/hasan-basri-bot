@@ -36,6 +36,71 @@ LABELS = {
     "default_auto_archive_duration": "Arşiv süresi (dk)",
 }
 
+# Discord izinlerinin Türkçe adları. Listede olmayan yeni izin ham adıyla yazılır.
+PERMISSIONS = {
+    "create_instant_invite": "Davet oluştur",
+    "kick_members": "Üyeleri at",
+    "ban_members": "Üyeleri yasakla",
+    "administrator": "Yönetici",
+    "manage_channels": "Kanalları yönet",
+    "manage_guild": "Sunucuyu yönet",
+    "add_reactions": "Tepki ekle",
+    "view_audit_log": "Denetim kaydını görüntüle",
+    "priority_speaker": "Öncelikli konuşmacı",
+    "stream": "Yayın aç",
+    "read_messages": "Kanalları görüntüle",
+    "view_channel": "Kanalları görüntüle",
+    "send_messages": "Mesaj gönder",
+    "send_tts_messages": "Sesli okunan mesaj gönder",
+    "manage_messages": "Mesajları yönet",
+    "embed_links": "Bağlantı yerleştir",
+    "attach_files": "Dosya ekle",
+    "read_message_history": "Mesaj geçmişini oku",
+    "mention_everyone": "Herkesi etiketle",
+    "external_emojis": "Harici emoji kullan",
+    "view_guild_insights": "Sunucu istatistiklerini görüntüle",
+    "connect": "Sese bağlan",
+    "speak": "Konuş",
+    "mute_members": "Üyeleri sustur",
+    "deafen_members": "Üyeleri sağırlaştır",
+    "move_members": "Üyeleri taşı",
+    "use_voice_activation": "Ses eylemini kullan",
+    "change_nickname": "Takma ad değiştir",
+    "manage_nicknames": "Takma adları yönet",
+    "manage_roles": "Rolleri yönet",
+    "manage_webhooks": "Webhookları yönet",
+    "manage_expressions": "İfadeleri yönet",
+    "use_application_commands": "Uygulama komutlarını kullan",
+    "request_to_speak": "Konuşma isteği gönder",
+    "manage_events": "Etkinlikleri yönet",
+    "manage_threads": "Alt başlıkları yönet",
+    "create_public_threads": "Herkese açık alt başlık oluştur",
+    "create_private_threads": "Özel alt başlık oluştur",
+    "external_stickers": "Harici çıkartma kullan",
+    "send_messages_in_threads": "Alt başlıklarda mesaj gönder",
+    "use_embedded_activities": "Etkinlik kullan",
+    "moderate_members": "Üyelere zaman aşımı uygula",
+    "view_creator_monetization_analytics": "Gelir analizini görüntüle",
+    "use_soundboard": "Ses panelini kullan",
+    "create_expressions": "İfade oluştur",
+    "create_events": "Etkinlik oluştur",
+    "use_external_sounds": "Harici ses kullan",
+    "send_voice_messages": "Sesli mesaj gönder",
+    "set_voice_channel_status": "Ses kanalı durumunu ayarla",
+    "send_polls": "Anket oluştur",
+    "use_external_apps": "Harici uygulama kullan",
+    "pin_messages": "Mesaj sabitle",
+    "bypass_slowmode": "Yavaş modu atla",
+}
+
+
+# İzni okunur adıyla verir. Rol kartı ve log kayıtları aynı adları kullanır.
+# Çağıran: details, cogs.automation.Automation.info,
+# cogs.safety.Safety.on_audit_log_entry_create.
+def permission_name(key):
+    """Discord izninin Türkçe adını döndür."""
+    return PERMISSIONS.get(key, key)
+
 
 # Metni tek satıra indirir, sırları maskeler, etiket ve biçim işaretlerini etkisizleştirir, 145
 # karaktere keser. Kanal adı gibi kullanıcı girdisi log kartını bozamaz.
@@ -124,7 +189,9 @@ def details(entry, action):
             right = {k for k, v in new or () if v}
             for mark, diff in [("+", right - left), ("−", left - right)]:
                 if diff:
-                    changes.append(f"**{label}** {mark} " + ", ".join(sorted(diff)))
+                    changes.append(
+                        f"**{label}** {mark} " + ", ".join(sorted(map(permission_name, diff)))
+                    )
         elif key == "roles" and action == "role_assignment":
             if old:
                 changes.append(f"**Kaldırılan** {display(key, old)}")

@@ -89,30 +89,28 @@ class Welcome(commands.Cog):
         i,
         kanal: discord.TextChannel | None = None,
         mesaj: ac.Range[str, 1, 300] | None = None,
-        dm: bool = False,
+        dm: bool | None = None,
     ):
         """Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla."""
         g = self.owner(i)
-        if not kanal and (dm or mesaj):
+        if not kanal and (dm is not None or mesaj):
             raise Denied("Karşılama için bir kanal seç.")
         if kanal and not kanal.permissions_for(g.me).send_messages:
             raise Denied("Bot bu kanala yazamıyor.")
         from cogs.welcome_editor import Center
 
         if kanal:
-            body = mesaj or wc.DEFAULTS["join"]
+            # Yazılmayan alan korunur. Eski biçimdeki DM ayarı ilk kayıttan önce okunur.
+            join = wc.settings(self.store, g.id, "join")
+            direct = wc.settings(self.store, g.id, "dm")
             wc.save(
                 self.store,
                 g,
                 "join",
-                dict(
-                    wc.settings(self.store, g.id, "join"),
-                    enabled=True,
-                    channel=str(kanal.id),
-                    body=body,
-                ),
+                dict(join, enabled=True, channel=str(kanal.id), body=mesaj or join["body"]),
             )
-            wc.save(self.store, g, "dm", dict(wc.settings(self.store, g.id, "dm"), enabled=dm))
+            if dm is not None:
+                wc.save(self.store, g, "dm", dict(direct, enabled=dm))
         await personal(
             i,
             "👋 **Karşılama ve Veda Merkezi**\nMesajı ve kanalı seç. Kapatmak için Etkin seçimini kaldır. Önizleme sadece sana görünür. Tanıtım ve sayaç düğmeleri doğrudan sunucuda işlem yapar.",
