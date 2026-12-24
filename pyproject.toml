@@ -1,6 +1,6 @@
 [project]
 name = "hasan-basri-bot"
-version = "12.22.1"
+version = "12.22.2"
 license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = [

@@ -7,7 +7,7 @@ import discord
 
 from cogs.hub import View, module
 from core.errors import error
-from core.ui import confirm, reply
+from core.ui import confirm, reply, whole
 from database.store import Denied
 
 log = logging.getLogger(__name__)
@@ -169,7 +169,7 @@ async def send_panel(room, owner):
 # Temel sınıf: discord.ui.Modal.
 class EditRoom(discord.ui.Modal, title="Oda ayarları"):
     name = discord.ui.TextInput(label="Oda adı", max_length=70)
-    limit = discord.ui.TextInput(label="Kişi sınırı (0 sınırsız)", max_length=2)
+    limit = discord.ui.TextInput(label="Kişi sınırı (0 sınırsız)", max_length=4)
 
     # Odayı saklar ve alanları mevcut değerlerle doldurur.
     def __init__(self, room):
@@ -192,16 +192,22 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
     async def on_submit(self, i):
         """Formdaki oda ayarlarını uygula."""
         room = current_room(i)
-        if room.id != self.cid or not self.limit.value.isdecimal() or not self.name.value.strip():
+        limit = whole(self.limit.value)
+        if (
+            room.id != self.cid
+            or limit is None
+            or not 0 <= limit <= 99
+            or not self.name.value.strip()
+        ):
             raise Denied("Odayı, adı ve 0–99 arasındaki sınırı kontrol et.")
         await i.response.defer(ephemeral=True, thinking=True)
-        await room.edit(name=self.name.value.strip(), user_limit=int(self.limit.value))
+        await room.edit(name=self.name.value.strip(), user_limit=limit)
         save(
             i.client.store,
             i.guild_id,
             i.user.id,
             name=self.name.value.strip(),
-            limit=int(self.limit.value),
+            limit=limit,
         )
         await reply(i, "Oda güncellendi", f"{room.mention} · Sonraki odanda da kullanılacak.")
 

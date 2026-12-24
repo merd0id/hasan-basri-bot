@@ -73,7 +73,9 @@ def card(s, closed=False):
         value="\n".join(
             ("👑 " if not idx else "") + ("🟢" if uid in s["ready"] else "⚪") + f" <@{uid}>"
             for idx, uid in enumerate(team)
-        ),
+        )
+        # Son oyuncu ayrılınca kadro boş kalır, Discord boş alanı reddeder.
+        or "—",
         inline=False,
     )
     if len(s["players"]) > n:

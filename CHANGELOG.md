@@ -1,5 +1,18 @@
 # Sürüm geçmişi
 
+## 12.22.2
+
+Discord’daki bot ekranları hatalardan arındırıldı.
+
+- **Yanıtsız düğmeler** · Kayıt masası, kayıt kurulumu ve karşılama merkezi süresi dolunca kendiliğinden kapanır. Başvuru ekranında düğmeler kalkar ve nasıl devam edileceği yazar.
+- **Hata nedeni** · Sıralama, log ayarları, log arama ve bot profili ekranları “Etkileşim başarısız” yerine nedeni yazar.
+- **Ekip ilanı** · Son oyuncu ayrılınca kapanan ilan kartı artık güncellenir.
+- **Tutar yazımı** · Banka, casino, çekiliş ve oda formları `1.000` biçimindeki sayıyı da kabul eder.
+- **Envanter ve oyun rolleri** · Seçim yapınca kart ve menü güncel durumu gösterir.
+- **Yönetim paneli** · Sonuç vermeyen düğmeler kapalı durur. Log ayarlarında “Yenile” açık olan kayıt türünde kalır.
+- **Okunur bilgiler** · Kayıt raporu durumları Türkçe yazar, kayıt masası menüsü üye adını gösterir. Destek logunda süre ve öncelik okunur biçimdedir.
+- **Destek talebi** · Kategori rolü silinmiş taleplerde moderatörün ilk yanıt süresi kaydedilir. Aktarmada kategori seçilmemişse onay istenmeden söylenir.
+
 ## 12.22.1
 
 Web panelindeki ekranlar hatalardan arındırıldı.

@@ -10,6 +10,7 @@ from cogs.registration import DEFAULT_DM, Form, publish_panel
 from core.audit import audit_event, destination, usable
 from core.permissions import access, safe_role
 from core.presentation import heading
+from core.screens import INFO, SETTINGS, personal, screen_modal
 from core.theme import ACCENT, GREEN, RED
 from database.store import Denied
 from services.registration import (
@@ -346,7 +347,7 @@ class SetupWizard(View):
     # Kullandığı: discover, SetupWizard.cards, services.registration.nick_template,
     # services.registration.registration_nick, permissions ve 6 yer daha.
     def __init__(self, i):
-        super().__init__(timeout=180)
+        super().__init__(timeout=SETTINGS)
         g = i.guild
         bot = i.client
         roles, channels, category = discover(bot, g)
@@ -450,21 +451,21 @@ class SetupWizard(View):
     @discord.ui.button(label="Takma adı düzenle", emoji="🏷️", row=1)
     async def edit_nick(self, i, button):
         access(i, True)
-        await i.response.send_modal(NickEditor(i, self))
+        await i.response.send_modal(screen_modal(self, NickEditor(i, self)))
 
     # Onay özel mesajı formunu açar.
     # Çağıran: düğmeye basılması.
     # Kullandığı: WelcomeDM.
     @discord.ui.button(label="Onay DM’si", emoji="✉️", row=1)
     async def edit_dm(self, i, button):
-        await i.response.send_modal(WelcomeDM(i))
+        await i.response.send_modal(screen_modal(self, WelcomeDM(i)))
 
     # Başvuru hatırlatma süresi formunu açar.
     # Çağıran: düğmeye basılması.
     # Kullandığı: ReminderForm.
     @discord.ui.button(label="Hatırlatma", emoji="⏰", row=1)
     async def reminder(self, i, button):
-        await i.response.send_modal(ReminderForm(i))
+        await i.response.send_modal(screen_modal(self, ReminderForm(i)))
 
     # Giriş ve çıkış kartı kanalını bağlar, yoksa özel kanal oluşturur. Kapatınca kanalı ve eski
     # kayıtları silmez.
@@ -544,9 +545,7 @@ class SetupWizard(View):
     async def welcome_center(self, i, button):
         from cogs.welcome_editor import Center
 
-        await i.response.send_message(
-            "Karşılama ve Veda Merkezi", view=Center(timeout=300), ephemeral=True
-        )
+        await personal(i, "Karşılama ve Veda Merkezi", view=Center(), seconds=SETTINGS)
 
     # Yeni gelene kayıtsız rolü verme seçimini değiştirir, kaydı kurma anına bırakır.
     # Çağıran: düğmeye basılması, SetupWizard, SetupWizard.label, SetupWizard.run.
@@ -574,8 +573,10 @@ class SetupWizard(View):
             if (inspect(bot, g, roles, channels), getattr(category, "id", None)) != self.snapshot:
                 raise Denied("Kurulum değişmiş. /kayıtkur ile yeniden denetle.")
             await apply(bot, g, roles, channels, category, self.auto)
-            self.stop()
-            await i.edit_original_response(
+            await personal(
+                i,
+                mode="original",
+                seconds=SETTINGS,
                 embed=discord.Embed(
                     title="✅ Kayıt ayarları doğrulandı",
                     description=f"Başvuru {channels[0].mention} · Kurallar {channels[3].mention}\nKuralları ekledikten sonra paneli yayımla.",
@@ -604,8 +605,12 @@ class PublishView(View):
         await i.response.defer(ephemeral=True)
         async with i.client.get_cog("Registration").registry.locks[g.id, 0]:
             message = await publish_panel(i.client, g)
-        await i.edit_original_response(
-            content=f"✅ [Kayıt paneline git]({message.jump_url})", embed=None, view=None
+        await personal(
+            i,
+            mode="original",
+            content=f"✅ [Kayıt paneline git]({message.jump_url})",
+            embed=None,
+            seconds=INFO,
         )
 
 

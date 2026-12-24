@@ -14,6 +14,7 @@ from core import suggest
 from core.audit import audit_event
 from core.loops import resilient
 from core.permissions import access
+from core.screens import SETTINGS, personal
 from core.ui import reply
 from core.when import parse_when
 from database.store import Denied
@@ -112,10 +113,11 @@ class Welcome(commands.Cog):
                 ),
             )
             wc.save(self.store, g, "dm", dict(wc.settings(self.store, g.id, "dm"), enabled=dm))
-        await i.response.send_message(
+        await personal(
+            i,
             "👋 **Karşılama ve Veda Merkezi**\nMesajı ve kanalı seç. Kapatmak için Etkin seçimini kaldır. Önizleme sadece sana görünür. Tanıtım ve sayaç düğmeleri doğrudan sunucuda işlem yapar.",
-            view=Center(timeout=300),
-            ephemeral=True,
+            view=Center(),
+            seconds=SETTINGS,
         )
 
     # Yeni üyelere verilecek yetkisiz rolü doğrulayıp kaydeder, rol yoksa özelliği kapatır.

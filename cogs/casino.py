@@ -15,6 +15,7 @@ from core.errors import error
 from core.presentation import GROUPS, heading
 from core.screens import MENU, personal, screen_modal
 from core.theme import GOLD, GREEN, ORANGE, RED
+from core.ui import whole
 from database.modules import balance
 from database.store import Denied
 from services.casino_art import animation
@@ -32,8 +33,8 @@ CHIPS = (5, 10, 25, 50, 100)
 # Kullanan: Table.open_limits.
 # Temel sınıf: discord.ui.Modal.
 class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
-    stake = discord.ui.TextInput(label="En yüksek bahis · 1–100.000", max_length=6)
-    loss = discord.ui.TextInput(label="Günlük toplam kayıp · 0 oyunu durdurur", max_length=8)
+    stake = discord.ui.TextInput(label="En yüksek bahis · 1–100.000", max_length=7)
+    loss = discord.ui.TextInput(label="Günlük toplam kayıp · 0 oyunu durdurur", max_length=10)
 
     pause = discord.ui.TextInput(
         label="Mola süresi (saat) · Kısaltılamaz, 1–168", required=False, max_length=3
@@ -44,26 +45,22 @@ class Limits(discord.ui.Modal, title="Oyun sınırların · Basri Coin"):
     # Çağıran: form gönderilince discord.py.
     # Kullandığı: database.store.Denied, cogs.hub.module, core.screens.personal.
     async def on_submit(self, i):
-        if self.pause.value and (
-            not self.pause.value.isdecimal() or not 1 <= int(self.pause.value) <= 168
-        ):
+        hours = whole(self.pause.value) if self.pause.value.strip() else 0
+        if hours is None or (self.pause.value.strip() and not 1 <= hours <= 168):
             raise Denied("Mola için 1–168 saat gir.")
         db = module(i, "games").db
-        if (
-            not self.stake.value.isdecimal()
-            or not self.loss.value.isdecimal()
-            or not 1 <= int(self.stake.value) <= 100000
-        ):
+        stake, loss = whole(self.stake.value), whole(self.loss.value)
+        if stake is None or loss is None or not 1 <= stake <= 100000:
             raise Denied("Geçerli bahis ve kayıp sınırları gir.")
         with db:
-            if self.pause.value:
+            if hours:
                 db.execute(
                     "INSERT INTO hb_pause VALUES(?,?,unixepoch()+?) ON CONFLICT(guild,user) DO UPDATE SET until=max(until,excluded.until)",
-                    (i.guild_id, i.user.id, int(self.pause.value) * 3600),
+                    (i.guild_id, i.user.id, hours * 3600),
                 )
             db.execute(
                 "INSERT OR REPLACE INTO hb_limits VALUES(?,?,?,?)",
-                (i.guild_id, i.user.id, int(self.stake.value), int(self.loss.value)),
+                (i.guild_id, i.user.id, stake, loss),
             )
         await personal(i, "Sınırların kaydedildi. Kazançlar kayıp sınırını artırmaz.")
 
@@ -101,7 +98,7 @@ class Number(discord.ui.Modal, title="Sayı seç · 36 kat ödeme"):
 # Kullanan: Table.change_stake.
 # Temel sınıf: discord.ui.Modal.
 class Stake(discord.ui.Modal, title="Bahsi değiştir"):
-    amount = discord.ui.TextInput(label="Basri Coin · 1–100.000", max_length=6)
+    amount = discord.ui.TextInput(label="Basri Coin · 1–100.000", max_length=7)
 
     # Masayı ve oyun türünü saklar, şimdiki bahsi hazır değer yapar.
     def __init__(self, table, kind):
@@ -113,11 +110,11 @@ class Stake(discord.ui.Modal, title="Bahsi değiştir"):
     # Çağıran: form gönderilince discord.py.
     # Kullandığı: database.store.Denied, Table.navigate.
     async def on_submit(self, i):
-        value = self.amount.value.strip()
-        if not value.isdecimal() or not 1 <= int(value) <= 100000:
+        value = whole(self.amount.value)
+        if value is None or not 1 <= value <= 100000:
             raise Denied("1–100.000 arasında tam sayı gir.")
         # Tutarı kaydetmek tek başına para harcamaz.
-        await self.table.navigate(i, self.kind, int(value))
+        await self.table.navigate(i, self.kind, value)
 
     # Bahis formundaki hatayı üyeye iletir.
     # Çağıran: hata oluşunca discord.py.
@@ -195,7 +192,8 @@ class Table(View):
 
         if replay is not None:
             label = f"Tekrar oyna · {stake} BC"
-            if replay:
+            # Diğer oyunların hamle adı üyeye bir şey anlatmaz, "oyna" gibi iç değerdir.
+            if replay and kind in ("zar", "para", "rulet"):
                 label += f" · {replay}"
             add(label, kind, replay, discord.ButtonStyle.primary)
             self.children[-1].disabled = funds < stake

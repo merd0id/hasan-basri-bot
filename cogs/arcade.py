@@ -90,12 +90,19 @@ class Wardrobe(View):
     def __init__(self, i):
         super().__init__(timeout=180)
         self.actor = i.user.id
-        for key, values in wardrobe_items(i.client.store.db, i.guild_id, self.actor).items():
+        store = i.client.store
+        current = {
+            "theme": store.get(i.guild_id, f"theme:{self.actor}") or "gece",
+            "honor": store.get(i.guild_id, f"honor:{self.actor}") or "-",
+        }
+        for key, values in wardrobe_items(store.db, i.guild_id, self.actor).items():
             menu = discord.ui.Select(
                 custom_id=key,
                 placeholder="Tema seç" if key == "theme" else "Unvan seç",
                 options=[
-                    discord.SelectOption(label="Unvanı kaldır" if v == "-" else v, value=v)
+                    discord.SelectOption(
+                        label="Unvan yok" if v == "-" else v, value=v, default=v == current[key]
+                    )
                     for v in values[:25]
                 ],
             )
@@ -106,7 +113,7 @@ class Wardrobe(View):
     # komut iznini yeniden sınar.
     # Çağıran: Wardrobe.
     # Kullandığı: core.permissions.policy_allows, database.store.Denied, cogs.hub.module,
-    # wardrobe_items, core.ui.reply.
+    # wardrobe_items, inventory_card, core.screens.personal.
     async def apply(self, i):
         if i.user.id != self.actor or not all(policy_allows(i, n) for n in ("kart", "envanter")):
             raise Denied("Kendi /envanter menünü aç ve komut izinlerini kontrol et.")
@@ -116,11 +123,40 @@ class Wardrobe(View):
         if value not in wardrobe_items(module(i, "games").db, i.guild_id, self.actor).get(key, ()):
             raise Denied("Envanterini yenile.")
         store.put(i.guild_id, f"{key}:{self.actor}", None if value == "-" else value)
-        await reply(
+        await personal(
             i,
-            "Profil güncellendi",
-            "Unvan kaldırıldı." if value == "-" else f"Seçimin • **{value}** · /kullanıcıbilgi",
+            mode="edit",
+            embed=inventory_card(i, "✅ Envanter güncellendi"),
+            view=Wardrobe(i),
+            seconds=INFO,
         )
+
+
+# Üyenin temasını, unvanını, öğelerini ve son on bakiye işlemini karta dizer. Komut ve seçim sonrası
+# yenileme aynı kartı kullanır.
+# Çağıran: Wardrobe.apply, Arcade.inventory.
+# Kullandığı: cogs.hub.module, core.presentation.command_card.
+def inventory_card(i, title="Envanter"):
+    db = module(i, "games").db
+    args = (i.guild_id, i.user.id)
+    items = ", ".join(
+        item for (item,) in db.execute("SELECT item FROM inventory WHERE guild=? AND user=?", args)
+    )
+    history = "\n".join(
+        f"<t:{ts}:R> • {why} • {n:+} → {total}"
+        for ts, why, n, total in db.execute(
+            "SELECT created,reason,delta,total FROM ledger WHERE guild=? AND user=? ORDER BY id DESC LIMIT 10",
+            args,
+        )
+    )
+    store = i.client.store
+    theme = store.get(i.guild_id, f"theme:{i.user.id}") or "gece"
+    honor = store.get(i.guild_id, f"honor:{i.user.id}") or "Yok"
+    return command_card(
+        i,
+        title,
+        f"**Tema** · {theme}   **Unvan** · {honor}\n{items or 'Henüz ek öğe yok'}\n\n{history}",
+    )
 
 
 # Hazır ve özel ürünlerin ortak satın alma yoludur. Onaydan sonra fiyatı yeniden okur, böylece gün
@@ -396,27 +432,7 @@ class Arcade(commands.Cog):
     )
     async def inventory(self, i):
         """Temalarını ve unvanlarını, son on bakiye işlemini görüntüler."""
-        db = module(i, "games").db
-        args = (i.guild_id, i.user.id)
-        items = ", ".join(
-            item
-            for (item,) in db.execute("SELECT item FROM inventory WHERE guild=? AND user=?", args)
-        )
-        history = "\n".join(
-            f"<t:{ts}:R> • {why} • {n:+} → {total}"
-            for ts, why, n, total in db.execute(
-                "SELECT created,reason,delta,total FROM ledger WHERE guild=? AND user=? ORDER BY id DESC LIMIT 10",
-                args,
-            )
-        )
-        store = i.client.store
-        theme = store.get(i.guild_id, f"theme:{i.user.id}") or "gece"
-        honor = store.get(i.guild_id, f"honor:{i.user.id}") or "Yok"
-        card = command_card(
-            i,
-            "Envanter",
-            f"**Tema** · {theme}   **Unvan** · {honor}\n{items or 'Henüz ek öğe yok'}\n\n{history}",
-        )
+        card = inventory_card(i)
         await personal(
             i,
             mode="followup" if i.response.is_done() else "send",

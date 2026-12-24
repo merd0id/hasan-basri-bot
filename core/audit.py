@@ -957,4 +957,4 @@ class SettingsView(discord.ui.View):
     @discord.ui.button(label="Yenile", emoji="🔄", row=2, style=discord.ButtonStyle.primary)
     async def refresh(self, interaction, button):
         """Log panelinin ana görünümünü yenile."""
-        await self.redraw(interaction, None)
+        await self.redraw(interaction, self.kind)
