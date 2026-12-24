@@ -35,7 +35,7 @@ def test_overwrite():
     )
     data = dict(details(entry, "overwrite_update"))
     assert data["İzin hedefi"] == "<@&8>"
-    assert "manage_messages" in data["Değişiklikler"]
+    assert "Mesajları yönet" in data["Değişiklikler"]
 
 
 # Renk seçeneklerinin Discord sınırına uyduğunu ve kayıt kartının doğru bilgileri istediğini sınar.

@@ -26,7 +26,8 @@ async def set_lock(channel, store, locked):
     previous = store.get(guild.id, key)
     overwrite = channel.overwrites_for(guild.default_role)
     if locked:
-        if previous or overwrite.send_messages is False:
+        # İzin Discord ayarlarından elle açıldıysa eski kayıt yeni kilidi engellemesin.
+        if overwrite.send_messages is False:
             raise Denied("Kanal zaten kilitli.")
         store.put(guild.id, key, "allow" if overwrite.send_messages else "inherit")
         overwrite.send_messages = False
@@ -217,6 +218,7 @@ class Admin(commands.Cog):
     async def lock(self, interaction):
         """Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."""
         await set_lock(owner_channel(interaction), interaction.client.store, True)
+        await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
         await audit_event(
             interaction.client,
             interaction.guild,
@@ -224,7 +226,6 @@ class Admin(commands.Cog):
             title="Kanal kilitlendi",
             actor_id=interaction.user.id,
         )
-        await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
 
     # Botun koyduğu kilidi set_lock ile kaldırır. Elle değiştirilmiş izinlere kayıt olmadan
     # dokunmaz.
@@ -236,6 +237,7 @@ class Admin(commands.Cog):
     async def unlock(self, interaction):
         """Botun değiştirdiği mesaj iznini eski durumuna döndürür."""
         await set_lock(owner_channel(interaction), interaction.client.store, False)
+        await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
         await audit_event(
             interaction.client,
             interaction.guild,
@@ -243,7 +245,6 @@ class Admin(commands.Cog):
             title="Kanal kilidi açıldı",
             actor_id=interaction.user.id,
         )
-        await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
 
     # Kanalın iki mesaj arasındaki bekleme süresini değiştirir. Kurucu yetkisi owner_channel içinde
     # denetlenir.
@@ -258,14 +259,15 @@ class Admin(commands.Cog):
     async def slowmode(self, interaction, seconds: ac.Range[int, 0, 21600]):
         """Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar."""
         await owner_channel(interaction).edit(slowmode_delay=seconds)
+        state = f"{seconds} saniye" if seconds else "Kapalı"
+        await reply(interaction, "Yavaş mod", state)
         await audit_event(
             interaction.client,
             interaction.guild,
-            interaction.channel.mention + f" · {seconds} saniye",
+            interaction.channel.mention + f" · {state}",
             title="Yavaş mod",
             actor_id=interaction.user.id,
         )
-        await reply(interaction, "Yavaş mod", f"{seconds} saniye")
 
     # Kanal başına temizlik görevlerini, son sonuçları ve yakın silmeleri tutan sözlükleri açar.
     # Bilgiler kısa ömürlü olduğu için veritabanına yazılmaz.
@@ -404,14 +406,14 @@ class Admin(commands.Cog):
         """Bot üzerinden yeni üye onayını ve moderatör işlemlerini durdurur veya açar."""
         guild, _, _ = access(interaction, True)
         interaction.client.store.put(guild.id, "emergency", "1" if enabled else None)
+        await reply(
+            interaction,
+            "Acil durum",
+            "Moderatör işlemleri durduruldu." if enabled else "Normal işleyişe dönüldü.",
+        )
         await audit_event(
             interaction.client,
             guild,
             "Acil durum açıldı." if enabled else "Acil durum kapatıldı.",
             actor_id=interaction.user.id,
-        )
-        await reply(
-            interaction,
-            "Acil durum",
-            "Moderatör işlemleri durduruldu." if enabled else "Normal işleyişe dönüldü.",
         )

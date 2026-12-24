@@ -268,7 +268,7 @@ async def registration_save(c, v):
         v["rules"],
         v["staff"],
         v["visitor"],
-        v["welcome"] or None,
+        v["welcome"] or "",
     )
     c.put(
         registration_nick=None if v["nick"] == DEFAULT_NICK else v["nick"],
@@ -745,7 +745,13 @@ def birthday_values(c):
 # Kutlama seçimini Automation komutunun denetimiyle kaydeder.
 # Çağıran: modül düzeyi.
 async def birthday_save(c, v):
-    await c.run("Automation", "birthday", v["channel"], v["role"], v["text"])
+    await c.run(
+        "Automation", "birthday", v["channel"], v["role"] if v["channel"] else None, v["text"]
+    )
+    # Komut yazılmayan rolü korur. Formda boş bırakılan rol ise kaldırılır.
+    if v["channel"] and not v["role"]:
+        channel, _, text = json.loads(c.get("celebrate"))
+        c.put(celebrate=json.dumps([channel, 0, text]))
 
 
 TAG = (
@@ -757,7 +763,7 @@ TAG = (
 # Aranacak kullanıcı adı etiketini ve verilecek rolü kaydeder. Metin boşsa özellik kapanır.
 # Çağıran: modül düzeyi.
 async def tag_save(c, v):
-    await c.run("Automation", "tag", v["text"] or None, v["role"])
+    await c.run("Automation", "tag", v["text"] or None, v["role"] if v["text"] else None)
 
 
 # Ses odası oluşturma kanalını değiştirir veya kaldırır. Açık özel odalara dokunmaz.

@@ -144,7 +144,10 @@ class Starboard(commands.Cog):
         if row:
             old = guild.get_channel(row[0])
             if old:
-                await old.get_partial_message(row[1]).edit(content=text)
+                try:
+                    await old.get_partial_message(row[1]).edit(content=text)
+                except discord.NotFound:
+                    pass  # Kart elle silinmiş. Sayı kaydedilir, her yıldızda yeniden denenmez.
             with self.db:
                 self.db.execute("UPDATE starboard SET stars=? WHERE source=?", (stars, mid))
             return

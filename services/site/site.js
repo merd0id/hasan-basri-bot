@@ -574,7 +574,7 @@ const guide = [
     "Kayıt kurulumu",
     "Karşılama ve Veda Merkezi’ni aç veya katılım kanalını ayarla.",
     "kanal:#giriş dm:True",
-    "Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.",
+    "Kanal vermeden merkezi aç. Yazmadığın mesaj ve DM ayarı korunur. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.",
     [
       [
         "#️⃣ kanal • İsteğe bağlı",
@@ -1569,7 +1569,7 @@ const guide = [
     "Davetler",
     "Davet takibini, hedefini ve üyeye ek bonusu düzenler.",
     "etkin:True hedef:5 ödül:@Davetçi",
-    "Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
+    "Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et. Yazmadığın hedef ve ödül korunur.",
     [
       [
         "🔘 etkin • Zorunlu",
@@ -1646,7 +1646,7 @@ const guide = [
     "Doğum günleri",
     "Kutlama kanalı ve geçici rol ayarlar. Kanal vermeden kapat.",
     "kanal:#kutlama rol:@Bugün mesaj:İyi ki doğdun {üye}!",
-    "Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır.",
+    "Geçici rolü botun rolünün altında tut. Kanal seçince yazmadığın rol ve mesaj korunur. Boş çalıştırmak kutlamayı kapatır. 29 Şubat doğumlular artık olmayan yılda 28 Şubat’ta kutlanır.",
     [
       [
         "#️⃣ kanal • İsteğe bağlı",

@@ -14,7 +14,7 @@ from cogs.filter_panel import domains, update
 from cogs.hub import enabled, module
 from core import log_cards
 from core.audit import audit_event, destination, profile
-from core.audit_details import details
+from core.audit_details import details, permission_name
 from core.permissions import access
 from core.screens import INFO, personal
 from core.theme import GREEN, ORANGE, RED
@@ -456,7 +456,7 @@ class Safety(commands.Cog):
             if elevated:
                 notice = (
                     f"🛡️ Rol yetkileri genişletildi · Rol {getattr(entry.target, 'id', '—')} · Yetkili {uid} · "
-                    + ", ".join(elevated)
+                    + ", ".join(map(permission_name, elevated))
                 )
                 await audit_event(
                     self.bot,
@@ -707,27 +707,34 @@ class Safety(commands.Cog):
         self,
         i,
         etkin: bool,
-        hedef: ac.Range[int, 0, 100000] = 0,
+        hedef: ac.Range[int, 0, 100000] | None = None,
         üye: discord.Member | None = None,
-        bonus: ac.Range[int, 0, 10000] = 0,
+        bonus: ac.Range[int, 0, 10000] | None = None,
         ödül: discord.Role | None = None,
         ödül_kaldır: bool = False,
     ):
         """Davet takibini, hedefini ve üyeye ek bonusu düzenler."""
         g, _, _ = access(i, True)
+        if (üye is None) != (bonus is None):
+            raise Denied("Bonus vermek için üye ve bonus alanlarını birlikte doldur.")
+        goal = int(self.s.get(g.id, "goal", 0)) if hedef is None else hedef
         if ödül:
             from cogs.automation import validate
             from cogs.hub import module
 
             validate(module(i, "invites"), g, ödül)
-            if not hedef:
+            if not goal:
                 raise Denied("Ödül için sıfırdan büyük bir hedef gir.")
         if etkin:
             if not self.bot.intents.members:
                 raise Denied("Üye olaylarını etkinleştir.")
-            self.cache[g.id] = await self.snapshot(g)
+            await i.response.defer(ephemeral=True)
+            try:
+                self.cache[g.id] = await self.snapshot(g)
+            except discord.Forbidden:
+                raise Denied("Davetleri okumak için bota Sunucuyu Yönet izni ver.") from None
         self.s.put(g.id, "track", int(etkin))
-        self.s.put(g.id, "goal", hedef)
+        self.s.put(g.id, "goal", goal)
         if üye:
             self.s.put(g.id, f"bonus:{üye.id}", bonus)
         if ödül or ödül_kaldır:
@@ -736,7 +743,10 @@ class Safety(commands.Cog):
         await reply(
             i,
             "Davet ayarları",
-            f"Etkin • {etkin} / Hedef • {hedef}\nÖdül • {f'<@&{reward}>' if reward else 'Yok'}",
+            f"Takip • {'Açık' if etkin else 'Kapalı'}\nHedef • {goal or 'Yok'}\n"
+            f"Ödül • {f'<@&{reward}>' if reward else 'Yok'}"
+            + (f"\nBonus • {üye.mention} · {bonus}" if üye else "")
+            + "\n\nYazmadığın ayarlar korunur.",
         )
 
     # Yeni daveti başlangıç sayısıyla önbelleğe ekler.

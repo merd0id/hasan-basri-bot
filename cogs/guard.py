@@ -352,9 +352,12 @@ class Guard(commands.Cog):
                 color=RED,
             )
         welcome = self.bot.get_cog("Welcome")
-        if welcome:
-            await welcome.welcome_member(member)
-        await containment.restrict(self.bot, guild)
+        try:
+            if welcome:
+                await welcome.welcome_member(member)
+        finally:
+            # Karşılama hata verse de baskındaki yeni hesaplar susturulur.
+            await containment.restrict(self.bot, guild)
 
     # Oluşturulan daveti invite_log ile kaydeder.
     # Çağıran: Discord olayı on_invite_create.

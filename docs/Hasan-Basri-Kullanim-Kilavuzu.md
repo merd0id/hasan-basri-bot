@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.22.2"
+version: "12.22.3"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.22.2 · 94 komut · 25 konu
+v12.22.3 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -695,7 +695,7 @@ Alanlar · `denetim · özet · görünüm`
 
 Alanlar · `kanal · mesaj · dm`
 
-Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.
+Kanal vermeden merkezi aç. Yazmadığın mesaj ve DM ayarı korunur. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.
 
 #### /kayıtkur
 
@@ -707,7 +707,7 @@ Alanlar · `başvuru · inceleme · sonuç · kurallar · yetkili · kayıtsız 
 
 Parametresiz aç ve listelenen kaynakları denetle. Yeni gelenlere Kayıtsız seçeneğini ayarla. **Kur / Onar** sonrasında kuralları yaz ve **Kayıt panelini yayımla** düğmesine bas.
 
-Elle kurulum için önce `/kurulum` kullan. Ardından dört kanal ve iki rol seç. Karşılama metni isteğe bağlıdır.
+Elle kurulum için önce `/kurulum` kullan. Ardından dört kanal ve iki rol seç. Karşılama metni isteğe bağlıdır. Kurulumdan sonra metni değiştirmek için yalnızca `karşılama` alanını yaz.
 
 `/kayıtkur başvuru:#kayıt-talep inceleme:#kayıt-işlemleri sonuç:#kayıt-bildirim kurallar:#kurallar yetkili:@Kayıt Yetkilisi kayıtsız:@Kayıtsız`
 
@@ -1193,7 +1193,7 @@ Mevcut ses kanalını seç. Örneğin 🟢 Aktif Üye: 12 görünür. Sayı çev
 
 Alanlar · `etkin* · hedef · üye · bonus · ödül · ödül_kaldır`
 
-Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.
+Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et. Yazmadığın hedef ve ödül korunur.
 
 #### /davetler
 
@@ -1225,7 +1225,7 @@ Alanlar · `gün · ay`
 
 Alanlar · `kanal · rol · mesaj`
 
-Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır.
+Geçici rolü botun rolünün altında tut. Kanal seçince yazmadığın rol ve mesaj korunur. Boş çalıştırmak kutlamayı kapatır. 29 Şubat doğumlular artık olmayan yılda 28 Şubat’ta kutlanır.
 
 #### /takvim
 

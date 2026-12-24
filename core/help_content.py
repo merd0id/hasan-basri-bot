@@ -111,7 +111,7 @@ GUIDE = {
     "otorol": ("rol:@Yeni", "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat."),
     "karşılama": (
         "kanal:#giriş dm:True",
-        "Kanal vermeden merkezi aç. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.",
+        "Kanal vermeden merkezi aç. Yazmadığın mesaj ve DM ayarı korunur. Mesaj ve kanal menüsünde Etkin seçimini kaldırarak kapat.",
     ),
     "yardım": (
         "",
@@ -322,7 +322,7 @@ GUIDE = {
     ),
     "davetayar": (
         "etkin:True hedef:5 ödül:@Davetçi",
-        "Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et.",
+        "Ödül rolü için sıfırdan büyük hedef gir. Davet takibi için botun sunucuyu yönetme iznini ve üye olaylarına erişimini kontrol et. Yazmadığın hedef ve ödül korunur.",
     ),
     "davetler": (
         "",
@@ -334,7 +334,7 @@ GUIDE = {
     ),
     "kutlama": (
         "kanal:#kutlama rol:@Bugün mesaj:İyi ki doğdun {üye}!",
-        "Geçici rolü botun rolünün altında tut. Kanalı boş bırakmak kutlamayı kapatır.",
+        "Geçici rolü botun rolünün altında tut. Kanal seçince yazmadığın rol ve mesaj korunur. Boş çalıştırmak kutlamayı kapatır. 29 Şubat doğumlular artık olmayan yılda 28 Şubat’ta kutlanır.",
     ),
     "takvim": ("", "Bugünkü liste için /doğumgünü kullan."),
     "çekiliş": (

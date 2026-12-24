@@ -1,5 +1,18 @@
 # Sürüm geçmişi
 
+## 12.22.3
+
+Ayar komutları ve arka plandaki otomatik işler hatalardan arındırıldı.
+
+- **Ayarlar silinmez** · `/davetayar`, `/karşılama`, `/kayıtkur` ve `/kutlama` yazmadığın alanları korur. Üyeye bonus vermek davet hedefini, kanal değiştirmek karşılama metnini sıfırlamaz.
+- **Kesintisiz otomasyon** · Bir üyede veya kanalda çıkan izin hatası diğer üyelerin rolünü, doğum günü kutlamasını, seviye duyurusunu ve sayaçları durdurmaz.
+- **29 Şubat** · Bu tarihte doğanlar takvimde görünür ve artık olmayan yıllarda 28 Şubat’ta kutlanır.
+- **Baskın koruması** · Karşılama adımı hata verse de yeni hesapların susturulması çalışır.
+- **Toplu rol** · Bir üyeye rol verilemezse işlem yarıda kalmaz. Sonuç kaç üyeye verildiğini ve verilemediğini yazar.
+- **Kanal kilidi** · Kilidi Discord ayarlarından açılmış kanal `/kilitle` ile yeniden kilitlenir.
+- **Okunur yanıtlar** · Rol kartı ve loglar izinleri Türkçe yazar. Sayaç, seviye ödülü, yavaş mod ve davet yanıtları neyin değiştiğini açıkça söyler.
+- **Yarım ayar uyarısı** · `/tag` ve `/kutlama` eksik alanla çalıştırılınca özelliği sessizce kapatmak yerine eksiği söyler.
+
 ## 12.22.2
 
 Discord’daki bot ekranları hatalardan arındırıldı.
