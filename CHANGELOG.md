@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 12.22.1
+
+Web panelindeki ekranlar hatalardan arındırıldı.
+
+- **Üye listesi** · Üyeler sayfasında satıra basınca üye kartı yeniden açılıyor.
+- **Kaydolmayan formlar** · Hazır cevaplar, otomasyon ve kısayol formları içerik uzun olduğunda da kaydedilir. Sınır aşılırsa panel nedenini yazar.
+- **Hızlı geçiş** · Bir sayfa yüklenirken başka sayfaya geçince sayfa boş kalmaz. Yüklenemeyen sayfada “Yeniden dene” düğmesi çıkar.
+- **Yazdıkların silinmez** · Sunucu sistemlerinde bir bölümü kaydetmek diğer bölümlere yazdıklarını sıfırlamaz. Kaydedilmemiş not için önce onay istenir.
+- **Uyarılar** · Eski hata mesajı sonraki sayfada asılı kalmaz. İptal edilen işlem yeni açılan pencereyi kapatmaz.
+- **Oturum süresi** · Sunucu sağlığı sayfası açık kaldığında oturum artık kendiliğinden uzamaz.
+- **Okunur geçmiş** · Ayar geçmişi ve işlem merkezi ID yerine bilinen üye, kanal ve rol adlarını yazar.
+
 ## 12.22.0
 
 - **Nasıl yapılır soruları** · “Hasan Basri birine ban nasıl atarım” gibi sorulara bot ilgili komutu ve ne yazılacağını söyler. Ceza, kayıt, oda, rol, coin, çekiliş ve destek dahil 30’dan fazla konuyu tanır, diğer komutları adından bulur.

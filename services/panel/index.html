@@ -31,6 +31,7 @@
 <small>Bot token’ını veya SSH parolanı buraya girme.</small>
 </section>
 <div id="message" role="status"></div>
+<div id="loadError" role="alert" hidden><span id="loadText"></span><button id="loadRetry" type="button">Yeniden dene</button></div>
 <!-- Oturum doğrulanınca app.js bu bölümü açar. Yetki denetimi sunucuda yapılır. -->
 <section id="dashboard" hidden>
 <nav id="tabs" aria-label="Yönetim bölümleri"><div class="server"><b id="initial"></b><div><small>Sunucu</small><strong id="guild"></strong></div></div><input id="pageSearch" type="search" placeholder="Sayfa ara" aria-label="Sayfa ara">
@@ -247,11 +248,10 @@
 </div></div>
 </section>
 <section id="ops" class="page" hidden>
-<div class="headline"><div><span class="eyebrow">KURUCU · SON 30 GÜN</span><h2>İşlem merkezi</h2></div><button id="opsRefresh">↻ Yenile</button></div>
 <div id="opsMetrics"></div>
 <section class="pulseBox">
-<div class="headline"><h3 data-icon="trend">Sunucu hareketi</h3><select id="activityDays"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
-<select id="pulseKind"><option value="1">Mesaj yazan üyeler</option><option value="2">Mesajlar</option><option value="3">Girişler</option><option value="4">Çıkışlar</option><option value="5">Dolaşımdaki BC · banka dahil</option></select>
+<div class="headline"><h3 data-icon="trend">Sunucu hareketi</h3><select id="activityDays" aria-label="Dönem"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
+<select id="pulseKind" aria-label="Ölçüt"><option value="1">Mesaj yazan üyeler</option><option value="2">Mesajlar</option><option value="3">Girişler</option><option value="4">Çıkışlar</option><option value="5">Dolaşımdaki BC · banka dahil</option></select>
 <div id="pulseBars"></div><p id="pulseInfo"></p><div id="pulseRank"></div>
 </section>
 <details><summary data-icon="clipboard">Log yönlendirme ve kayıt</summary>
@@ -362,7 +362,7 @@
 <div class="split"><article><h2>Basri Notes</h2>
 <label>Markdown notu<textarea id="noteBody" rows="7" maxlength="1000" placeholder="Başlık, #etiket veya [[bağlantı]]"></textarea></label>
 <label>Hatırlatma · İstanbul saati<input type="datetime-local" id="noteDue"></label>
-<label>Tekrar<select id="noteCycle"><option>tek</option><option>günlük</option><option>haftalık</option><option>aylık</option></select></label>
+<label>Tekrar<select id="noteCycle"><option value="tek">Tek sefer</option><option>günlük</option><option>haftalık</option><option>aylık</option></select></label>
 <button id="noteSave">Not ekle</button> <button id="noteNew">Temizle</button>
 <p>Hatırlatma için DM erişimini aç. Discord’da özel kanal oluşturmak için /hatırlat → notlarım seç.</p>
 </article><article><h2>Günlük plan</h2>
