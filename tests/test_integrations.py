@@ -94,6 +94,24 @@ def test_push_metadata():
         notification("push", data, "other", "123", "main")
 
 
+# Birleştirilen PR'ın başlığı, kaynak dalı ve sonucuyla bildirildiğini doğrular.
+# Kullandığı: deploy.notify.notification.
+def test_pull_request_metadata():
+    data = {
+        "repository": {"full_name": "a/b"},
+        "action": "closed",
+        "pull_request": {
+            "html_url": "https://github.com/a/b/pull/1",
+            "title": "Başlık",
+            "merged": True,
+            "head": {"ref": "dal"},
+        },
+    }
+    event = notification("pull_request", data, "a/b", "123", "1/merge")
+    assert event.title == "GitHub · pull_request · merged"
+    assert "Başlık" in event.body and "dal" in event.body and "1/merge" not in event.body
+
+
 # Log kanallarının ortak özel izni taşımadığında kurulumun durduğunu sınar.
 # Kullandığı: deploy.provision_logs.shared_permissions.
 def test_shared_log_template():

@@ -32,10 +32,8 @@ def notification(kind: str, data: dict, repo: str, sha: str, branch: str) -> Eve
             )
         if commit:
             url += "/commit/" + sha
-    elif kind in ("pull_request_target", "issues", "release"):
-        field = {"pull_request_target": "pull_request", "issues": "issue", "release": "release"}[
-            kind
-        ]
+    elif kind in ("pull_request", "issues", "release"):
+        field = "issue" if kind == "issues" else kind
         obj = data[field]
         kind = field
         url = obj["html_url"]
