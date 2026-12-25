@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.24.0"
+version: "12.25.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.24.0 · 94 komut · 25 konu
+v12.25.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -187,7 +187,7 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **Başvurular**, **Destek talepleri**, **Mesaj bildirimleri** ve **Çekilişler** bekleyen işleri gösterir. Yeni başvuru veya talep gelince panel kendiliğinden haber verir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
 
-**Kanallar ve mesajlar** sayfasında kanal kilitle, yavaş mod ayarla, son mesajları temizle veya mesaj, oylama ve etkinlik gönder. Temizlik sabitlenen ve 14 günden eski mesajları silmez.
+**Kanallar ve mesajlar** sayfasında kanal kilitle, yavaş mod ayarla, son mesajları temizle veya mesaj, oylama ve etkinlik gönder. Temizliği üye, tür ve geçen kelimeyle sınırlayabilirsin. Sabitlenen ve 14 günden eski mesajlar silinmez. Filtrede en çok son 2.000 mesaj taranır.
 
 **Mesaj tasarımcısı** sayfasında düzenlemek istediğin yazıya önizleme üzerinde dokun. Renk, görsel, en fazla 10 alan ve https adresine giden en fazla 5 düğme ekleyebilirsin. Kanalı seçip gönder veya **Şablonu kaydet**’e bas. En fazla 25 şablon saklanır. Etiketler bildirim göndermez.
 
@@ -777,13 +777,13 @@ Alanlar · `üye* · sebep*`
 
 #### /yasakla
 
-**Moderatör veya kurucu** · Üyeyi mesajlarını silmeden yasaklar.
+**Moderatör veya kurucu** · Üyeyi yasaklar. İstersen son mesajlarını da siler.
 
 `/yasakla üye:@Deniz sebep:Israrlı spam`
 
-Alanlar · `üye* · sebep*`
+Alanlar · `üye* · sebep* · mesajları_sil`
 
-Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır.
+Üyenin geri dönüşü için yasağın kaldırılması gerekir. `mesajları_sil` son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır. Web panelindeki Yasakla penceresinde de aynı seçim var.
 
 #### /yasakkaldır
 
@@ -905,13 +905,17 @@ Uzun silmelerde Durumu yenile ile canlı takibi uzat. /temizle ile devam eden i�
 
 `/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25` · `/temizle üye:@Deniz tür:Bağlantı`
 
-Alanlar · `kapsam · adet · üye · tür · içeren`
+Alanlar · `kapsam · adet · üye · tür · içeren · yer`
 
-**Kapsam** · Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1, 3, 6 veya 12 ay ya da tüm geçmiş. Ay hesabı Türkiye saatinde aynı güne, o gün yoksa ay sonuna gider. Özel adet 1–50 olabilir. Kapsam ve adet birlikte kullanılamaz.
+**Kapsam** · Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 14 gün, 1, 3, 6 veya 12 ay ya da tüm geçmiş. Ay hesabı Türkiye saatinde aynı güne, o gün yoksa ay sonuna gider. Özel adet 1–50 olabilir. Kapsam ve adet birlikte kullanılamaz.
 
 **Filtre** · `üye` yalnızca o kişinin mesajlarını seçer. Sunucudan ayrılan biri için Discord kimliğini yapıştır. `tür` bağlantı, görsel veya dosya, Discord daveti, bot mesajı ya da etiket olabilir. `içeren` yazdığın kelimeyi veya ifadeyi arar, büyük ve küçük harfi ayırmaz. Kelimenin parçası da eşleşir. Birden çok filtre seçersen hepsine uyan mesajlar silinir.
 
 Filtre varken adet eşleşenleri sayar. `üye:@Deniz adet:10` o kişinin son 10 mesajını bulana kadar geçmişe gider. Kapsam seçmezsen menü açılır. Önizleme en eski ve en yeni eşleşmeyi, en çok üç örnek mesajı gösterir. Bot mesajı dışındaki türler ve `içeren` için mesaj içeriği erişimi gerekir.
+
+**Tüm kanallar** · `üye` ile birlikte `yer:Tüm kanallar` seçersen o kişinin mesajları bütün metin, ses ve sahne kanallarında ve açık konularda aranır. Kapsam seçmezsen son 14 güne bakılır. Önizleme kanal başına sayıyı ve botun izni olmadığı için atlanan kanalları gösterir. Arşivlenmiş konular ve özel not kanalı taranmaz. Bu sürerken sunucuda başka temizlik başlatılamaz.
+
+**Sağ tık menüsü** · Üyeye sağ tıkla, telefonda basılı tut, Uygulamalar → Mesajlarını temizle ile son 14 gündeki mesajlarını bütün kanallarda say. Mesaja sağ tıklayıp Buradan sonrasını temizle seçersen o mesaj ve sonrası sayılır. İkisi de iki onay ister ve yalnızca kurucuya açıktır.
 
 Önizlemede kanalı ve aday sayısını kontrol et. Filtresiz temizlikte son 5 seçilirse beş ileti incelenir. Sabitlenenlerin yerine daha eski iletiler alınmaz. Kapsam seçildikten sonra gelen mesajlar korunur. Her onay için 90 saniyen var. Silme kalıcıdır.
 

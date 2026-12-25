@@ -14,6 +14,7 @@ from database import report_store
 from database.store import Denied
 from services import live_status, panel_home, reports, setup_guide
 from services.member_panel import avatar, name_of
+from services.message_match import KINDS, MessageMatch
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
 
 DRAW = (
@@ -63,6 +64,8 @@ FORMS = {
     "poll": POLL,
     "event": EVENT,
 }
+# Filtreli panel temizliğinde tek istekte bakılacak en fazla mesaj.
+PURGE_SCAN = 2000
 # Panel düğmesi → /talep işlemi
 TICKET_OPS = {
     "claim": "üstlen",
@@ -738,26 +741,45 @@ async def channel_act(bot, g, actor, op, data):
         verify(i)
         field = Field("count", "Mesaj sayısı", "int", 1, 100, required=True)
         count = parse(g, field, data.get("count"))
-        if channel.id in admin.cleanups:
+        person = data.get("member")
+        kinds = Field("kind", "Tür", "choice", options=(("", "Hepsi"), *KINDS.items()))
+        kind = parse(g, kinds, data.get("kind") or "")
+        text = parse(g, Field("text", "Geçen kelime", "text", 2, 100), data.get("text") or "")
+        # Ayrılan üyenin mesajları da silinebilsin diye kimlik yeterli.
+        match = MessageMatch(
+            discord.Object(id=snowflake(person)) if person else None,
+            kind or None,
+            text or None,
+            content=bot.intents.message_content,
+        )
+        if admin.busy(g.id, channel.id):
             raise Denied("Bu kanalda bir temizlik sürüyor.")
         # Eski mesajlar tek tek silinir ve isteği uzatır. Toplu silme sınırında dur.
         since = discord.utils.utcnow() - timedelta(days=13, hours=23)
-        chosen = [
-            m
-            async for m in channel.history(limit=count, after=since, oldest_first=False)
-            if not m.pinned
-        ]
+        # Filtrede eşleşme ararken istek uzamasın diye tarama da sınırlı.
+        limit = PURGE_SCAN if match else count
+        chosen, scanned = [], 0
+        async for m in channel.history(limit=limit, after=since, oldest_first=False):
+            scanned += 1
+            if m.pinned or not m.type.is_deletable() or (match and not match.matches(m)):
+                continue
+            chosen.append(m)
+            if len(chosen) == count:
+                break
         admin.track_deleted(chosen)
         if chosen:
             await channel.delete_messages(chosen, reason=f"Web paneli • {actor}")
         await audit_event(
             bot,
             g,
-            f"{channel.mention} · {len(chosen)} mesaj silindi",
+            f"{channel.mention} · {len(chosen)} mesaj silindi"
+            + (f" · Filtre: {match}" if match else ""),
             "message",
             actor_id=actor,
             title="Panelden temizlik",
         )
+        if match and scanned == PURGE_SCAN and len(chosen) < count:
+            return f"{len(chosen)} mesaj silindi. Son {PURGE_SCAN} mesaj tarandı, daha eskisi için Discord’da /temizle kullan."
         return f"{len(chosen)} mesaj silindi. Sabitlenen ve 14 günden eski mesajlar korundu."
     raise Denied("Geçersiz işlem.")
 

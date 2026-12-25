@@ -284,8 +284,18 @@ class Admin(commands.Cog):
     @commands.Cog.listener()
     async def on_guild_channel_pins_update(self, channel, last_pin):
         """Temizlik sırasında sabitlenen mesajları bir sonraki istekte yeniden denetle."""
-        if job := self.cleanups.get(channel.id):
-            job.pin_revision += 1
+        for job in self.cleanups.values():
+            if job.channel.id == channel.id:
+                job.pin_revision += 1
+
+    # Kanalda ya da sunucu genelinde süren temizliği bulur. Aynı mesajı iki iş birden silmesin.
+    # Çağıran: Admin.start_cleanup, services.live_panel.channel_act.
+    def busy(self, guild_id, channel_id=None):
+        """Çakışan temizliği döndür. Kanal verilmezse sunucudaki her iş çakışır."""
+        for cid, job in self.cleanups.items():
+            if job.origin.guild_id == guild_id and (channel_id in (None, cid) or job.server):
+                return job
+        return None
 
     # Botun temizlediği mesaj kimliklerini bir dakika saklar. Olay bileşeni aynı silmeleri log
     # kanalına tek tek yazmaz.
@@ -309,17 +319,22 @@ class Admin(commands.Cog):
         name="temizle",
         description="Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
     )
-    @ac.rename(count="adet", scope="kapsam", member="üye", kind="tür", text="içeren")
+    @ac.rename(count="adet", scope="kapsam", member="üye", kind="tür", text="içeren", place="yer")
     @ac.describe(
         count="Özel sayı (1–50), kapsam ile birlikte kullanılmaz",
         scope="Son mesajlar, zaman aralığı veya tüm geçmiş",
         member="Yalnızca bu kişinin mesajları. Ayrılan üye için kimliğini yapıştır",
         kind="Yalnızca bu türdeki mesajlar",
         text="Yalnızca bu kelime veya ifade geçen mesajlar",
+        place="Tüm kanallar yalnızca üye seçiliyken çalışır",
     )
     @ac.choices(
         scope=[ac.Choice(name=name, value=key) for key, name in SCOPES.items()],
         kind=[ac.Choice(name=name, value=key) for key, name in KINDS.items()],
+        place=[
+            ac.Choice(name="Bu kanal", value="here"),
+            ac.Choice(name="Tüm kanallar", value="all"),
+        ],
     )
     async def purge(
         self,
@@ -329,6 +344,7 @@ class Admin(commands.Cog):
         member: discord.User | None = None,
         kind: str | None = None,
         text: ac.Range[str, 2, 100] | None = None,
+        place: str | None = None,
     ):
         """Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle."""
         verify(interaction)
@@ -336,6 +352,18 @@ class Admin(commands.Cog):
             raise Denied("Kapsam ve adet seçeneklerinden yalnızca birini kullan.")
         intents = getattr(interaction.client, "intents", None)
         match = MessageMatch(member, kind, text, content=getattr(intents, "message_content", False))
+        server = place == "all"
+        if server:
+            if not member:
+                raise Denied("Tüm kanallarda temizlik için bir üye seç.")
+            if member.id == interaction.client.user.id:
+                raise Denied(
+                    "Botun mesajları arasında paneller ve loglar var. Bunları kanal kanal temizle."
+                )
+            if count is not None or (scope or "").isdecimal():
+                raise Denied("Tüm kanallarda adet yerine bir zaman aralığı seç.")
+            # Eski mesajlar tek tek silinir. Kapsam seçilmediyse toplu silinebilen süreyi kullan.
+            scope = scope or "2w"
         if scope is None and count is None and interaction.channel_id not in self.cleanups:
             card = discord.Embed(
                 title="🗑️  Kanal temizliği",
@@ -363,13 +391,15 @@ class Admin(commands.Cog):
                 seconds=INFO,
             )
             return
-        await self.start_cleanup(interaction, scope or str(count), match=match)
+        await self.start_cleanup(interaction, scope or str(count), match=match, server=server)
 
     # Kanal için tek temizlik görevi çalıştırır. Zaten süren görev varsa yenisini açmak yerine
     # durumunu bu ekrana taşır.
     # Çağıran: Admin.purge, cogs.cleanup.ScopeMenu.pick.
     # Kullandığı: cogs.cleanup.Cleanup.
-    async def start_cleanup(self, interaction, scope, from_menu=False, match=None):
+    async def start_cleanup(
+        self, interaction, scope, from_menu=False, match=None, *, after=None, server=False
+    ):
         """Kanal için temizlik görevini başlat."""
         cid = interaction.channel_id
         current = self.cleanups.get(cid)
@@ -395,7 +425,11 @@ class Admin(commands.Cog):
             else:
                 await interaction.edit_original_response(content="İşlem güncelleniyor.")
             return
-        job = Cleanup(interaction, scope, match)
+        if other := self.busy(interaction.guild_id, None if server else cid):
+            raise Denied(
+                f"Sunucuda başka bir temizlik sürüyor. {other.origin.channel.mention} kanalında /temizle yazarak durumunu aç."
+            )
+        job = Cleanup(interaction, scope, match, after=after, server=server)
         self.cleanups[cid] = job
         try:
             if from_menu:
@@ -404,6 +438,7 @@ class Admin(commands.Cog):
                 await interaction.response.defer(ephemeral=True, thinking=True)
             await job.run()
         finally:
+            job.over = True
             if job.view:
                 job.view.stop()
             if job.phase in ("done", "error"):

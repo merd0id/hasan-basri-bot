@@ -754,9 +754,9 @@ const guide = [
   [
     "yasakla",
     "Üyelik yaptırımları",
-    "Üyeyi mesajlarını silmeden yasaklar.",
+    "Üyeyi yasaklar. İstersen son mesajlarını da siler.",
     "üye:@Deniz sebep:Israrlı spam",
-    "Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır.",
+    "Üyenin geri dönüşü için yasağın kaldırılması gerekir. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.",
     [
       [
         "👤 üye • Zorunlu",
@@ -767,6 +767,11 @@ const guide = [
         "✏️ sebep • Zorunlu",
         "İşlemin gerekçesi (en fazla 180 karakter)",
         "Metin • 1–180 karakter"
+      ],
+      [
+        "📋 mesajları_sil • İsteğe bağlı",
+        "Seçmezsen üyenin mesajları kalır",
+        "Son 1 saat, Son 1 gün, Son 7 gün"
       ]
     ]
   ],
@@ -974,12 +979,12 @@ const guide = [
     "Kanal yönetimi",
     "Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
     "üye:@Deniz tür:Bağlantı",
-    "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. İstersen üye, mesaj türü veya geçen kelimeyle filtrele. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+    "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. İstersen üye, mesaj türü veya geçen kelimeyle filtrele. Üye seçip yer:Tüm kanallar dersen bütün sunucuda çalışır. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     [
       [
         "📋 kapsam • İsteğe bağlı",
         "Son mesajlar, zaman aralığı veya tüm geçmiş",
-        "Son 5 mesaj, Son 10 mesaj, Son yarım saat, Son 1 saat, Son 1 gün, Son 1 hafta, Son 1 ay, Son 3 ay, Son 6 ay, Son 12 ay, Tümünü temizle"
+        "Son 5 mesaj, Son 10 mesaj, Son yarım saat, Son 1 saat, Son 1 gün, Son 1 hafta, Son 14 gün, Son 1 ay, Son 3 ay, Son 6 ay, Son 12 ay, Tümünü temizle"
       ],
       [
         "🔢 adet • İsteğe bağlı",
@@ -1000,6 +1005,11 @@ const guide = [
         "✏️ içeren • İsteğe bağlı",
         "Yalnızca bu kelime veya ifade geçen mesajlar",
         "Metin • 2–100 karakter"
+      ],
+      [
+        "📋 yer • İsteğe bağlı",
+        "Tüm kanallar yalnızca üye seçiliyken çalışır",
+        "Bu kanal, Tüm kanallar"
       ]
     ]
   ],

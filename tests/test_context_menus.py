@@ -96,6 +96,7 @@ def test_registered(bot):
         "Yetkiliye bildir",
         "Yıldız ver / geri al",
         "Etkinlik yanıtları",
+        "Buradan sonrasını temizle",
     ]
     for name in (n for group in MENUS.values() for n in group):
         assert bot.tree.get_command(name)

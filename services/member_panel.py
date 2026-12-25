@@ -321,7 +321,8 @@ async def act(bot, g, actor, data):
         raise Denied("Üye sunucuda değil. Listeyi yenile.")
     if op in ("warn", "note", "kick", "ban", "untimeout"):
         command = getattr(mod, op)
-        await command.callback(mod, i, member, parse(g, REASON, data.get("reason")))
+        extra = {"erase": data.get("erase", 0)} if op == "ban" else {}
+        await command.callback(mod, i, member, parse(g, REASON, data.get("reason")), **extra)
         return f"{ACTION_LABELS[op]} · {i.note}"
     if op == "timeout":
         minutes = whole(data, "minutes", 1, 10080)

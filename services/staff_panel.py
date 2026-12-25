@@ -93,7 +93,7 @@ CARD = [
     "staff",
     "roles",
 ]
-FIELDS = ("op", "member", "reason", "minutes", "name", "channel", "case")
+FIELDS = ("op", "member", "reason", "minutes", "name", "channel", "case", "erase")
 MONTH = 30 * 86400
 LATE = 12 * 3600
 

@@ -213,7 +213,7 @@ GUIDE = {
     ),
     "yasakla": (
         "üye:@Deniz sebep:Israrlı spam",
-        "Üyenin geri dönüşü için yasağın kaldırılması gerekir. Eski mesajlar kalır.",
+        "Üyenin geri dönüşü için yasağın kaldırılması gerekir. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.",
     ),
     "yasakkaldır": (
         "üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi",
@@ -242,7 +242,7 @@ GUIDE = {
     ),
     "temizle": (
         "üye:@Deniz tür:Bağlantı",
-        "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. İstersen üye, mesaj türü veya geçen kelimeyle filtrele. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+        "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. İstersen üye, mesaj türü veya geçen kelimeyle filtrele. Üye seçip yer:Tüm kanallar dersen bütün sunucuda çalışır. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     ),
     "filtre": (
         "büyükharf:80 emoji:8 bağlantı:True",

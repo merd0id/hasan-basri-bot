@@ -116,7 +116,7 @@ class Tests(unittest.TestCase):
                 "karantina": "karantina",
             },
             "at": {"member": "üye", "reason": "sebep"},
-            "yasakla": {"member": "üye", "reason": "sebep"},
+            "yasakla": {"member": "üye", "reason": "sebep", "erase": "mesajları_sil"},
             "sicil": {
                 "member": "üye",
                 "vaka": "vaka",

@@ -195,9 +195,11 @@ MENUS = {
     "Sicili aç": ("sicil",),
     "Uyar": ("uyar",),
     "Sustur": ("sustur",),
+    "Mesajlarını temizle": ("temizle",),
     "Yetkiliye bildir": (),
     "Yıldız ver / geri al": ("topluluk",),
     "Etkinlik yanıtları": ("topluluk",),
+    "Buradan sonrasını temizle": ("temizle",),
 }
 
 

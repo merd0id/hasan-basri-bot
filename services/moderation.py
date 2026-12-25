@@ -40,6 +40,8 @@ LOG_CARDS = {
     "unban": ("Yasak kaldırıldı", "🔓 {0}, {1} üyesinin yasağını kaldırdı.", GREEN),
     "revoke": ("Uyarı iptal edildi", "↩️ {0}, {1} üyesinin uyarısını iptal etti.", GREEN),
 }
+# Yasaklarken Discord'un sileceği mesajların süresi (saniye).
+ERASE = {3600: "Son 1 saat", 86400: "Son 1 gün", 604800: "Son 7 gün"}
 COUNTED = {"warn": "uyarı", "timeout": "susturma", "kick": "atma", "ban": "yasak"}
 STATUS_LABELS = {
     "revoked": "İptal edildi",
@@ -89,7 +91,7 @@ async def log_action(bot, guild, actor, target, action, case, reason, *, minutes
 # cogs.moderation.Moderation.approve, cogs.moderation.Moderation.warn ve 6 yer daha.
 # Kullandığı: core.permissions.access, database.store.Denied, core.permissions.staff_level,
 # core.permissions.admin_role, core.ui.confirm ve 14 yer daha.
-async def perform(interaction, member, action, reason, minutes=None, *, quarantine=None):
+async def perform(interaction, member, action, reason, minutes=None, *, quarantine=None, erase=0):
     """Yetki ve hedefi denetle, vakayı açıp Discord işleminin sonucunu kaydet."""
     guild, owner, roles = access(interaction)
     if not roles:
@@ -100,9 +102,12 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
     # Yönetici rolü seçilmemiş sunucularda moderatörün önceki yetkisi değişmez.
     if action in ("ban", "kick") and level == "mod" and admin_role(interaction.client.store, guild):
         raise Denied("Atma ve yasaklama yalnızca yöneticilere açık.")
-    if action in ("ban", "kick") and not await confirm(
-        interaction, f"{target_label(member)} • {ACTION_LABELS[action]}\n{reason}"
-    ):
+    if type(erase) is not int or (erase and (action != "ban" or erase not in ERASE)):
+        raise Denied("Silinecek mesajlar için listeden bir süre seç.")
+    question = f"{target_label(member)} • {ACTION_LABELS[action]}\n{reason}"
+    if erase:
+        question += f"\nBütün kanallardaki mesajları da silinecek • {ERASE[erase]}"
+    if action in ("ban", "kick") and not await confirm(interaction, question):
         return
     if not interaction.response.is_done():
         await interaction.response.defer(ephemeral=True)
@@ -136,7 +141,7 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
     audit = f"#{case} | {interaction.user.id} | {reason}"
     try:
         if action == "ban":
-            await guild.ban(target, reason=audit, delete_message_seconds=0)
+            await guild.ban(target, reason=audit, delete_message_seconds=erase)
         elif action == "kick":
             await target.kick(reason=audit)
         elif action == "timeout":
@@ -212,6 +217,9 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
     if marker:
         notes.append(marker.strip(" ·"))
     details = []
+    if erase:
+        notes.append(f"Mesajları silindi · {ERASE[erase]}")
+        details.append(("Silinen mesajlar", ERASE[erase]))
     if ends:
         stamp = int(ends.timestamp())
         details.append(("⏱️ Bitiş", f"<t:{stamp}:f>\n<t:{stamp}:R>"))
