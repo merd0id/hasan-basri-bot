@@ -13,6 +13,7 @@ from core.screens import INFO, SETTINGS, personal
 from core.theme import ACCENT
 from core.ui import reply
 from database.store import Denied
+from services.message_match import KINDS, MessageMatch
 
 
 # Kanaldaki herkes rolünün yazma iznini kapatır veya saklanan eski değere döndürür. Önceki izin
@@ -308,19 +309,33 @@ class Admin(commands.Cog):
         name="temizle",
         description="Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
     )
-    @ac.rename(count="adet", scope="kapsam")
+    @ac.rename(count="adet", scope="kapsam", member="üye", kind="tür", text="içeren")
     @ac.describe(
         count="Özel sayı (1–50), kapsam ile birlikte kullanılmaz",
         scope="Son mesajlar, zaman aralığı veya tüm geçmiş",
+        member="Yalnızca bu kişinin mesajları. Ayrılan üye için kimliğini yapıştır",
+        kind="Yalnızca bu türdeki mesajlar",
+        text="Yalnızca bu kelime veya ifade geçen mesajlar",
     )
-    @ac.choices(scope=[ac.Choice(name=name, value=key) for key, name in SCOPES.items()])
+    @ac.choices(
+        scope=[ac.Choice(name=name, value=key) for key, name in SCOPES.items()],
+        kind=[ac.Choice(name=name, value=key) for key, name in KINDS.items()],
+    )
     async def purge(
-        self, interaction, scope: str | None = None, count: ac.Range[int, 1, 50] | None = None
+        self,
+        interaction,
+        scope: str | None = None,
+        count: ac.Range[int, 1, 50] | None = None,
+        member: discord.User | None = None,
+        kind: str | None = None,
+        text: ac.Range[str, 2, 100] | None = None,
     ):
         """Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle."""
         verify(interaction)
         if scope is not None and count is not None:
             raise Denied("Kapsam ve adet seçeneklerinden yalnızca birini kullan.")
+        intents = getattr(interaction.client, "intents", None)
+        match = MessageMatch(member, kind, text, content=getattr(intents, "message_content", False))
         if scope is None and count is None and interaction.channel_id not in self.cleanups:
             card = discord.Embed(
                 title="🗑️  Kanal temizliği",
@@ -330,7 +345,11 @@ class Admin(commands.Cog):
             previous = self.last_cleanup.get(interaction.channel_id)
             if previous:
                 card.add_field(name="Son işlem", value=previous, inline=False)
-            card.add_field(name="Mesaj sayısı", value="Son 5 veya 10 mesaj")
+            if match:
+                card.add_field(name="Filtre", value=str(match), inline=False)
+            card.add_field(
+                name="Mesaj sayısı", value=f"{'Eşleşen son' if match else 'Son'} 5 veya 10 mesaj"
+            )
             card.add_field(name="Zaman aralığı", value="30 dakika – 12 ay")
             card.add_field(
                 name="Tüm geçmiş",
@@ -338,16 +357,19 @@ class Admin(commands.Cog):
                 inline=False,
             )
             await personal(
-                interaction, embed=card, view=ScopeMenu(self, interaction.user.id), seconds=INFO
+                interaction,
+                embed=card,
+                view=ScopeMenu(self, interaction.user.id, match),
+                seconds=INFO,
             )
             return
-        await self.start_cleanup(interaction, scope or str(count))
+        await self.start_cleanup(interaction, scope or str(count), match=match)
 
     # Kanal için tek temizlik görevi çalıştırır. Zaten süren görev varsa yenisini açmak yerine
     # durumunu bu ekrana taşır.
     # Çağıran: Admin.purge, cogs.cleanup.ScopeMenu.pick.
     # Kullandığı: cogs.cleanup.Cleanup.
-    async def start_cleanup(self, interaction, scope, from_menu=False):
+    async def start_cleanup(self, interaction, scope, from_menu=False, match=None):
         """Kanal için temizlik görevini başlat."""
         cid = interaction.channel_id
         current = self.cleanups.get(cid)
@@ -373,7 +395,7 @@ class Admin(commands.Cog):
             else:
                 await interaction.edit_original_response(content="İşlem güncelleniyor.")
             return
-        job = Cleanup(interaction, scope)
+        job = Cleanup(interaction, scope, match)
         self.cleanups[cid] = job
         try:
             if from_menu:

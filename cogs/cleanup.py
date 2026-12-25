@@ -1,4 +1,4 @@
-"""Kanal geçmişinin onaylanan kesitini temizle. Sadece mesaj kimliklerini tut."""
+"""Kanal geçmişinin onaylanan kesitini temizle. Silinecekler için sadece mesaj kimliklerini tut."""
 
 import asyncio
 import calendar
@@ -17,6 +17,7 @@ from core.presentation import heading
 from core.screens import ERROR, SUCCESS, personal
 from core.theme import ACCENT, GRAY, GREEN, ORANGE, RED
 from database.store import Denied
+from services.message_match import MessageMatch, excerpt
 from services.ranking import LOCAL
 
 SCOPES = {
@@ -78,6 +79,15 @@ def verify(i):
         )
 
 
+# Filtre seçiliyken adet ve tüm geçmiş kapsamlarının neyi saydığını açıkça yazar.
+# Çağıran: ScopeMenu, Cleanup.
+def matched(scope):
+    """Filtreli temizlikte kapsamın görünen adını döndür."""
+    if scope == "all":
+        return "Eşleşenlerin tümü"
+    return f"Eşleşen son {scope} mesaj" if scope.isdecimal() else SCOPES[scope]
+
+
 # Discord'un toplu silemediği iki haftalık sınır için mesaj kimliği üretir. İki dakikalık pay,
 # işlem sürerken sınırın aşılmasını önler.
 # Çağıran: Cleanup.scan, Cleanup.delete.
@@ -93,11 +103,18 @@ def bulk_cutoff():
 # Temel sınıf: discord.ui.View.
 class ScopeMenu(discord.ui.View):
     # Menüyü Admin bileşenine ve açan kurucuya bağlar, iki dakika sonra kapatır.
-    def __init__(self, admin, owner):
+    def __init__(self, admin, owner, match=None):
         """Temizliği başlatan kurucunun kapsam seçeneklerini hazırla."""
         super().__init__(timeout=120)
         self.admin = admin
         self.owner = owner
+        self.match = match
+        if match:
+            # Seçenekler sınıfla paylaşılır. Bu menüye özel yazılar için yeni liste kur.
+            self.pick.options = [
+                discord.SelectOption(label=matched(key), value=key, emoji=opt.emoji)
+                for key, opt in zip(SCOPES, self.pick.options, strict=True)
+            ]
 
     # Menü hatasını ortak error işleviyle kullanıcıya gösterir.
     # Çağıran: hata oluşunca discord.py.
@@ -127,7 +144,7 @@ class ScopeMenu(discord.ui.View):
         verify(i)
         scope = select.values[0]
         self.stop()
-        await self.admin.start_cleanup(i, scope, from_menu=True)
+        await self.admin.start_cleanup(i, scope, from_menu=True, match=self.match)
 
 
 # Süren temizliğin onay ve durdurma düğmelerini taşır. Görevin aşamasına göre düğme yazısı değişir.
@@ -245,12 +262,13 @@ class StatusView(discord.ui.View):
 class Cleanup:
     # Kapsamı ve sayaçları başlatır, bitiş zamanını komut anına sabitler. Sonradan yazılan mesajlar
     # bu yüzden silinmez.
-    # Kullandığı: interval.
-    def __init__(self, i, scope):
+    # Kullandığı: interval, matched, services.message_match.MessageMatch.
+    def __init__(self, i, scope, match=None):
         """Temizlik kapsamını ve ilerleme sayaçlarını başlat."""
         self.origin = self.ui = i
         self.scope = scope
-        self.label = SCOPES.get(scope, f"Son {scope} mesaj")
+        self.match = match or MessageMatch()
+        self.label = matched(scope) if self.match else SCOPES.get(scope, f"Son {scope} mesaj")
         self.limit, self.start = interval(i.created_at, scope)
         self.end = i.created_at
         self.phase = "scan"
@@ -263,6 +281,10 @@ class Cleanup:
         self.started = time.monotonic()
         self.scan_time = self.confirm_time = self.delete_time = 0.0
         self.deleting = None
+        # Taramada korunanlar. Silme yüzdesi yalnızca adayları saymalı.
+        self.kept = 0
+        self.newest = self.oldest = None
+        self.samples = []
         self.old = self.bulk = self.individual = 0
         self.pin_revision = 0
         self.detached = None
@@ -289,20 +311,29 @@ class Cleanup:
             e.description += (
                 f"\n<t:{int(self.start.timestamp())}:f> → <t:{int(self.end.timestamp())}:f>"
             )
+        if self.match:
+            e.add_field(name="Filtre", value=str(self.match), inline=False)
         for label, val in (
             ("İncelenen", self.scanned),
-            ("Aday", self.count),
+            ("Eşleşen" if self.match else "Aday", self.count),
             ("Korunan", self.skipped),
         ):
             e.add_field(name=label, value=f"**{val:,}**".replace(",", "."))
         if self.phase in ("delete", "done", "error") and self.count:
-            done = self.deleted + self.missing + self.skipped - (self.scanned - self.count)
+            done = self.deleted + self.missing + self.skipped - self.kept
             pct = 100 * done // self.count
             e.add_field(
                 name=f"Silinen {self.deleted}   ·   Bulunamayan {self.missing}",
                 value="▰" * (pct // 5) + "▱" * (20 - pct // 5) + f"  %{pct}",
                 inline=False,
             )
+        if self.phase in ("review", "confirm") and self.match and self.count:
+            dates = [
+                f"<t:{int(discord.utils.snowflake_time(key).timestamp())}:f>"
+                for key in dict.fromkeys((self.oldest, self.newest))
+            ]
+            e.add_field(name="Eşleşme aralığı", value=" → ".join(dates), inline=False)
+            e.add_field(name="Örnek mesajlar", value="\n".join(self.samples), inline=False)
         if self.phase in ("review", "confirm"):
             e.add_field(
                 name="Kalıcı işlem",
@@ -329,7 +360,7 @@ class Cleanup:
                 else time.monotonic() - self.deleting
             )
             info = f"Toplu {self.bulk}  ·  Tek tek {self.individual}"
-            done = self.deleted + self.missing + self.skipped - (self.scanned - self.count)
+            done = self.deleted + self.missing + self.skipped - self.kept
             # Toplu silme hızından eski iletilere süre tahmini çıkarmak yanıltıcıdır.
             if self.phase == "delete" and self.individual >= 3 and done < self.count:
                 remaining = round(
@@ -401,24 +432,37 @@ class Cleanup:
             logging.getLogger(__name__).warning("Temizlik ilerlemesi gösterilemedi")
 
     # Kapsamdaki mesaj kimliklerini geçici dosyaya yazar. Sabitlenen ve silinemeyen mesajları
-    # atlar, böylece bellek büyük kanallarda dolmaz.
+    # atlar, böylece bellek büyük kanallarda dolmaz. Filtre varsa yalnızca eşleşenleri aday yapar.
     # Çağıran: Cleanup.run.
-    # Kullandığı: bulk_cutoff, cogs.safety.Safety.origin, Cleanup.progress.
+    # Kullandığı: services.message_match.excerpt, bulk_cutoff, cogs.safety.Safety.origin,
+    # Cleanup.progress.
     async def scan(self, ids):
         """Seçim anındaki geçmişi tara ve sabit mesajları koru."""
         cutoff = bulk_cutoff()
+        # Filtrede adet eşleşenleri sayar. Yeterli eşleşme bulunana kadar geçmişe devam et.
+        limit = None if self.match else self.limit
         async for m in self.origin.channel.history(
-            limit=self.limit, before=self.end, after=self.start, oldest_first=False
+            limit=limit, before=self.end, after=self.start, oldest_first=False
         ):
             if self.cancelled:
                 return
             self.scanned += 1
-            if m.pinned or not m.type.is_deletable():
+            if self.match and not self.match.matches(m):
+                pass
+            elif m.pinned or not m.type.is_deletable():
                 self.skipped += 1
+                self.kept += 1
             else:
                 ids.write(m.id.to_bytes(8, "little"))
                 self.count += 1
                 self.old += int(m.id <= cutoff)
+                if self.match:
+                    self.newest = self.newest or m.id
+                    self.oldest = m.id
+                    if len(self.samples) < 3:
+                        self.samples.append(excerpt(m))
+                    if self.count == self.limit:
+                        return
             await self.progress()
 
     # Onay ekranını gösterip doksan saniye bekler. Yanıt gelmezse silmeden iptal eder.
@@ -537,7 +581,12 @@ class Cleanup:
             await self.scan(ids)
             if self.cancelled or not self.count:
                 return await self.show(
-                    "İptal edildi" if self.cancelled else "Silinecek mesaj yok", buttons=False
+                    "İptal edildi"
+                    if self.cancelled
+                    else "Eşleşen mesaj yok"
+                    if self.match and not self.skipped
+                    else "Silinecek mesaj yok",
+                    buttons=False,
                 )
             scanned = time.monotonic()
             self.scan_time = scanned - self.started
@@ -555,6 +604,7 @@ class Cleanup:
                 title = "Durduruldu" if self.cancelled else "Temizlik tamamlandı"
                 self.phase = "done"
             finally:
+                self.samples = []
                 self.delete_time = time.monotonic() - self.deleting
                 if self.phase == "delete":
                     self.phase = "error"
@@ -597,10 +647,11 @@ class Cleanup:
                     fields.append(("Metni alınamayan", f"{missing} mesaj"))
                 # Eksik metin varken tek yazar varsaymak yanlış kişiyi gösterebilir.
                 writer = f" · Yazar <@{authors.pop()}>" if len(authors) == 1 and not missing else ""
+                chosen = f" · Filtre: {self.match}" if self.match else ""
                 await audit_event(
                     self.origin.client,
                     self.origin.guild,
-                    f"{self.origin.channel.mention} · {self.label} · {self.deleted} mesaj silindi{writer}",
+                    f"{self.origin.channel.mention} · {self.label}{chosen} · {self.deleted} mesaj silindi{writer}",
                     "message",
                     actor_id=self.origin.user.id,
                     source_id=cid,
