@@ -273,7 +273,7 @@ GUIDE = {
     ),
     "sıralama": (
         "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",
-        "Haftalık XP varsayılandır. Kart ilk 10 kişiyi gösterir, listede değilsen sıran ve puanın altta yazar. Düğmelerle XP, mesaj, ses ve aktif gün arasında geç. ölçüt:Hepsinin liderleri her türün birincisini tek kartta gösterir. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
+        "Haftalık XP varsayılandır. Kart ilk 10 kişiyi gösterir, listede değilsen sıran ve puanın altta yazar. Düğmelerle XP, mesaj, ses ve aktif gün arasında geç. ölçüt:Hepsinin liderleri her türün birincisini avatarıyla tek görselde gösterir. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.",
     ),
     "istatistik": (
         "üye:@Deniz dönem:Ay",

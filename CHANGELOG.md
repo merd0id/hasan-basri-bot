@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.27.0
+
+- **Enler kartı** · `/sıralama ölçüt:Hepsinin liderleri` her ölçütün birincisini avatarıyla tek görselde gösterir. Eşitlikte birlikte birinci olanlar kartın üstünde yazar.
+
 ## 12.26.0
 
 `/sıralama` tek kartta ilk 10’u gösterir.

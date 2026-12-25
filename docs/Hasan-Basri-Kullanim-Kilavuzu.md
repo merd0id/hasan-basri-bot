@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.26.0"
+version: "12.27.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.26.0 · 94 komut · 25 konu
+v12.27.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -1023,7 +1023,7 @@ Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün hen
 
 Alanlar · `dönem · ölçüt · tarih`
 
-Haftalık XP varsayılandır. Kart ilk 10 kişiyi gösterir, listede değilsen sıran ve puanın altta yazar. Düğmelerle XP, mesaj, ses ve aktif gün arasında geç. ölçüt:Hepsinin liderleri her türün birincisini tek kartta gösterir. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.
+Haftalık XP varsayılandır. Kart ilk 10 kişiyi gösterir, listede değilsen sıran ve puanın altta yazar. Düğmelerle XP, mesaj, ses ve aktif gün arasında geç. ölçüt:Hepsinin liderleri her türün birincisini avatarıyla tek görselde gösterir. Tarihi YYYY-AA-GG biçiminde, istediğin dönem içinden seç.
 
 #### /istatistik
 
