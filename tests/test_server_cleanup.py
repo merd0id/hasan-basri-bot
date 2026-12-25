@@ -8,7 +8,7 @@ import pytest
 
 from cogs import context_menus
 from cogs.admin import Admin
-from cogs.cleanup import Cleanup, StatusView, targets
+from cogs.cleanup import Cleanup, ScopeMenu, StatusView, targets
 from database.store import Denied
 from services import live_panel
 from services.message_match import MessageMatch
@@ -233,14 +233,52 @@ def test_command_rules(world, monkeypatch):
         start.assert_not_called()
         await call(member=ALI)
         assert start.await_args.args[1] == "2w" and start.await_args.kwargs["server"]
-        # Üyenin sağ tık menüsü aynı yoldan geçer.
-        command = Obj(callback=Admin.purge.callback, binding=world.admin)
-        world.i.client.tree = Obj(get_command=lambda name: command)
-        await context_menus.clean_member(world.i, ALI)
-        assert start.await_count == 2
-        world.i.user = Obj(id=9)
+
+    asyncio.run(check())
+
+
+# Üyenin sağ tık menüsünün önce yeri sorduğunu, seçilen yere göre ilerlediğini ve başkasının
+# seçemediğini sınar.
+def test_member_menu_asks_place(world, monkeypatch):
+    start = AsyncMock()
+    monkeypatch.setattr(world.admin, "start_cleanup", start)
+    i = world.i
+
+    # Menüyü verilen kişi için açar.
+    async def menu(user):
+        await context_menus.clean_member(i, user)
+        return i.response.send_message.await_args.kwargs["view"]
+
+    # İki düğmeyi, botun mesajlarını, yabancıyı ve süren işi dener.
+    async def check():
+        view = await menu(ALI)
+        start.assert_not_called()
+        await view.here.callback(i)
+        shown = i.response.edit_message.await_args.kwargs
+        assert isinstance(shown["view"], ScopeMenu)
+        assert shown["view"].match.user is ALI and "<@5>" in str(shown["embed"].to_dict())
+        start.assert_not_called()
+
+        view = await menu(ALI)
+        await view.everywhere.callback(i)
+        assert start.await_args.args[1] == "2w" and start.await_args.kwargs["server"]
+        assert start.await_args.kwargs["match"].user is ALI
+
+        view = await menu(Obj(id=8))
+        assert view.everywhere.disabled and not view.here.disabled
+
+        stranger = Obj(**vars(i) | {"user": Obj(id=9)})
         with pytest.raises(Denied):
-            await context_menus.clean_member(world.i, ALI)
+            await view.here.callback(stranger)
+        with pytest.raises(Denied):
+            await context_menus.clean_member(stranger, ALI)
+
+        start.reset_mock()
+        i.response.send_message.reset_mock()
+        world.admin.cleanups[12] = Obj()
+        await context_menus.clean_member(i, ALI)
+        start.assert_awaited_once()
+        i.response.send_message.assert_not_called()
 
     asyncio.run(check())
 

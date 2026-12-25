@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.25.1
+
+- **Üyenin mesajlarını temizle** · Sağ tık menüsü önce yeri sorar. “Bu kanal” kapsam menüsünü açar, “Tüm kanallar” son 14 güne bakar.
+
 ## 12.25.0
 
 Bir üyenin mesajları bütün kanallardan tek seferde temizlenebilir.

@@ -365,37 +365,46 @@ class Admin(commands.Cog):
             # Eski mesajlar tek tek silinir. Kapsam seçilmediyse toplu silinebilen süreyi kullan.
             scope = scope or "2w"
         if scope is None and count is None and interaction.channel_id not in self.cleanups:
-            card = discord.Embed(
-                title="🗑️  Kanal temizliği",
-                description=f"{interaction.channel.mention} için bir kapsam seç. Önce mesajları sayacağım.",
-                color=ACCENT,
-            )
-            previous = self.last_cleanup.get(interaction.channel_id)
-            if previous:
-                card.add_field(name="Son işlem", value=previous, inline=False)
-            if match:
-                card.add_field(name="Filtre", value=str(match), inline=False)
-            card.add_field(
-                name="Mesaj sayısı", value=f"{'Eşleşen son' if match else 'Son'} 5 veya 10 mesaj"
-            )
-            card.add_field(name="Zaman aralığı", value="30 dakika – 12 ay")
-            card.add_field(
-                name="Tüm geçmiş",
-                value="Sabitlenmiş mesajlar korunur. Silme işlemi iki onay gerektirir.",
-                inline=False,
-            )
-            await personal(
-                interaction,
-                embed=card,
-                view=ScopeMenu(self, interaction.user.id, match),
-                seconds=INFO,
-            )
+            await self.scope_menu(interaction, match)
             return
         await self.start_cleanup(interaction, scope or str(count), match=match, server=server)
 
+    # Bulunulan kanal için kapsam menüsünü gösterir. Filtre varsa kartta yazar ve menüyle taşınır.
+    # Çağıran: Admin.purge, cogs.cleanup.PlaceMenu.here.
+    # Kullandığı: cogs.cleanup.ScopeMenu, core.screens.personal.
+    async def scope_menu(self, interaction, match, mode="send"):
+        """Bu kanal için kapsam seçtir."""
+        card = discord.Embed(
+            title="🗑️  Kanal temizliği",
+            description=f"{interaction.channel.mention} için bir kapsam seç. Önce mesajları sayacağım.",
+            color=ACCENT,
+        )
+        previous = self.last_cleanup.get(interaction.channel_id)
+        if previous:
+            card.add_field(name="Son işlem", value=previous, inline=False)
+        if match:
+            card.add_field(name="Filtre", value=str(match), inline=False)
+        card.add_field(
+            name="Mesaj sayısı", value=f"{'Eşleşen son' if match else 'Son'} 5 veya 10 mesaj"
+        )
+        card.add_field(name="Zaman aralığı", value="30 dakika – 12 ay")
+        card.add_field(
+            name="Tüm geçmiş",
+            value="Sabitlenmiş mesajlar korunur. Silme işlemi iki onay gerektirir.",
+            inline=False,
+        )
+        await personal(
+            interaction,
+            embed=card,
+            view=ScopeMenu(self, interaction.user.id, match),
+            mode=mode,
+            seconds=INFO,
+        )
+
     # Kanal için tek temizlik görevi çalıştırır. Zaten süren görev varsa yenisini açmak yerine
     # durumunu bu ekrana taşır.
-    # Çağıran: Admin.purge, cogs.cleanup.ScopeMenu.pick.
+    # Çağıran: Admin.purge, cogs.cleanup.ScopeMenu.pick, cogs.cleanup.PlaceMenu.everywhere,
+    # cogs.context_menus.clean_after.
     # Kullandığı: cogs.cleanup.Cleanup.
     async def start_cleanup(
         self, interaction, scope, from_menu=False, match=None, *, after=None, server=False
