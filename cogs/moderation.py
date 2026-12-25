@@ -23,7 +23,7 @@ from core.when import minutes_of
 from database.content_cases import count
 from database.store import Denied
 from services import warnings
-from services.moderation import ACTION_LABELS, STATUS_LABELS, log_action, perform
+from services.moderation import ACTION_LABELS, ERASE, STATUS_LABELS, log_action, perform
 
 Reason = ac.Range[str, 1, 180]
 
@@ -233,15 +233,26 @@ class Moderation(commands.Cog):
         """Üyeyi sunucudan çıkarır."""
         await perform(interaction, member, "kick", reason)
 
-    # Üyeyi eski mesajlarını silmeden yasaklama işlemini perform ile başlatır.
+    # Yasaklamayı perform ile başlatır. Süre seçilmezse üyenin mesajları kalır.
     # Çağıran: Discord'da /yasakla komutu.
     # Kullandığı: services.moderation.perform.
-    @ac.command(name="yasakla", description="Üyeyi mesajlarını silmeden yasaklar.")
-    @ac.rename(member="üye", reason="sebep")
-    @ac.describe(member="Yasaklanacak üye", reason="İşlemin gerekçesi (en fazla 180 karakter)")
-    async def ban(self, interaction: discord.Interaction, member: discord.Member, reason: Reason):
-        """Üyeyi mesajlarını silmeden yasaklar."""
-        await perform(interaction, member, "ban", reason)
+    @ac.command(name="yasakla", description="Üyeyi yasaklar. İstersen son mesajlarını da siler.")
+    @ac.rename(member="üye", reason="sebep", erase="mesajları_sil")
+    @ac.describe(
+        member="Yasaklanacak üye",
+        reason="İşlemin gerekçesi (en fazla 180 karakter)",
+        erase="Seçmezsen üyenin mesajları kalır",
+    )
+    @ac.choices(erase=[ac.Choice(name=name, value=key) for key, name in ERASE.items()])
+    async def ban(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        reason: Reason,
+        erase: int | None = None,
+    ):
+        """Üyeyi yasaklar. İstersen son mesajlarını da siler."""
+        await perform(interaction, member, "ban", reason, erase=erase or 0)
 
     # Üyenin iletişim kısıtlamasını kaldırır ve vakayı kaydeder.
     # Çağıran: Discord'da /susturmakaldır komutu.

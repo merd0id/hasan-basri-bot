@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 12.25.0
+
+Bir üyenin mesajları bütün kanallardan tek seferde temizlenebilir.
+
+- **Tüm kanallar** · `/temizle` komutunda `üye` ile `yer:Tüm kanallar` seç. Önizleme kanal başına sayıyı ve atlanan kanalları gösterir. Kapsam seçmezsen son 14 güne bakar.
+- **Sağ tık menüsü** · Üyede “Mesajlarını temizle”, mesajda “Buradan sonrasını temizle” seçenekleri açıldı.
+- **Yasaklarken silme** · `/yasakla` ve web paneli, üyenin son 1 saat, 1 gün veya 7 gündeki mesajlarını da silebilir. Seçmezsen mesajlar kalır.
+- **Panelde filtre** · Web panelindeki kanal temizliği üye, tür ve kelimeyle sınırlanabilir.
+- **Uzun tarama** · Tarama uzun sürerse ekran donmaz, “Durumu yenile” ile onaya devam edilir.
+
 ## 12.24.0
 
 `/temizle` artık yalnızca seçtiğin mesajları silebilir.

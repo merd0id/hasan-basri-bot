@@ -29,7 +29,7 @@ ROWS = (
     (
         "yasakla",
         r"ban(?:i|la\w*)?|yasakla\w*",
-        "`/yasakla` yaz {isim}, üyeyi seç, sebebi gir. Mesajları silinmez.",
+        "`/yasakla` yaz {isim}, üyeyi seç, sebebi gir. İstersen `mesajları_sil` ile son mesajlarını da sil.",
     ),
     (
         "susturmakaldır",

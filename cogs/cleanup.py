@@ -1,9 +1,10 @@
-"""Kanal geçmişinin onaylanan kesitini temizle. Silinecekler için sadece mesaj kimliklerini tut."""
+"""Bir kanalın veya sunucunun onaylanan kesitini temizle. Silinecekler için sadece mesaj kimliklerini tut."""
 
 import asyncio
 import calendar
 import logging
 import time
+from collections import Counter
 from datetime import timedelta
 from tempfile import SpooledTemporaryFile
 
@@ -12,7 +13,7 @@ import discord
 from core.audit import audit_event
 from core.errors import error
 from core.log_layout import deleted_texts
-from core.permissions import owner_channel, policy_allows
+from core.permissions import access, owner_channel, policy_allows
 from core.presentation import heading
 from core.screens import ERROR, SUCCESS, personal
 from core.theme import ACCENT, GRAY, GREEN, ORANGE, RED
@@ -27,6 +28,7 @@ SCOPES = {
     "1h": "Son 1 saat",
     "1d": "Son 1 gün",
     "1w": "Son 1 hafta",
+    "2w": "Son 14 gün",
     "1m": "Son 1 ay",
     "3m": "Son 3 ay",
     "6m": "Son 6 ay",
@@ -38,6 +40,7 @@ WINDOWS = {
     "1h": timedelta(hours=1),
     "1d": timedelta(days=1),
     "1w": timedelta(weeks=1),
+    "2w": timedelta(weeks=2),
 }
 
 
@@ -61,6 +64,40 @@ def interval(end, scope):
     return None, local.replace(year=year, month=month + 1, day=day)
 
 
+# Sunucu genelinde temizlikte tek kanalın kapandığını bildirir. İş durmaz, sıradaki kanala geçer.
+# Kullanan: Cleanup.recheck, Cleanup.delete.
+# Temel sınıf: database.store.Denied.
+class ChannelBlocked(Denied):
+    """Bu kanalda silme izni kalmadı."""
+
+
+# Botun kanalı okuyup mesaj silebildiğini söyler.
+# Çağıran: verify, targets, Cleanup.recheck.
+def cleanable(channel, me):
+    """Temizlik için gereken bot izinlerini denetle."""
+    perms = channel.permissions_for(me)
+    return perms.view_channel and perms.read_message_history and perms.manage_messages
+
+
+# Sunucu genelinde taranacak kanalları ve açık konuları bulur. Özel not kanalı ve botun izni
+# olmayan kanallar ayrı listelenir, böylece önizleme neyin atlandığını gösterir.
+# Çağıran: Cleanup.
+# Kullandığı: cleanable.
+def targets(guild, notes=None):
+    """(taranacak, atlanan) kanallarını döndür. Arşivlenmiş konular alınmaz."""
+    found, blocked = [], []
+    threads = [t for t in guild.threads if t.parent and not t.archived]
+    for channel in (
+        *guild.text_channels,
+        *guild.voice_channels,
+        *guild.stage_channels,
+        *threads,
+    ):
+        usable = str(channel.id) != str(notes) and cleanable(channel, guild.me)
+        (found if usable else blocked).append(channel)
+    return found, blocked
+
+
 # Kurucu yetkisini, komut sınırını ve botun silme izinlerini birlikte denetler. Her onay adımında
 # yeniden çağrılır.
 # Çağıran: cogs.admin.Admin.purge, ScopeMenu.pick, CleanupView.accept, StatusView.refresh ve 3 yer
@@ -72,8 +109,7 @@ def verify(i):
     ch = owner_channel(i)
     if not policy_allows(i, "temizle"):
         raise Denied("Bu kanalda /temizle komutuna izin verilmiyor.")
-    perms = ch.permissions_for(i.guild.me)
-    if not (perms.view_channel and perms.read_message_history and perms.manage_messages):
+    if not cleanable(ch, i.guild.me):
         raise Denied(
             "Botun Kanalı Görüntüle, Mesaj Geçmişini Oku ve Mesajları Yönet izinlerini kontrol et."
         )
@@ -232,17 +268,17 @@ class StatusView(discord.ui.View):
         if i.user.id != job.origin.user.id or i.channel_id != job.origin.channel_id:
             return await personal(i, "Bu işlem sana ait değil.", seconds=ERROR)
         verify(i)
-        if job.phase in ("done", "error"):
+        if job.over or job.phase in ("done", "error"):
             await personal(
                 i,
                 mode="edit",
                 embed=job.card(job.title),
                 seconds=ERROR if job.phase == "error" else SUCCESS,
             )
-        elif job.ui is job.detached and job.phase == "delete":
+        elif job.ui is job.detached:
             await i.response.defer()
             job.ui = i
-            await job.show(job.title, buttons=job.phase == "delete" and not job.cancelled)
+            await job.show(job.title, buttons=not job.cancelled)
         else:
             await personal(
                 i, mode="edit", embed=job.card("Durum başka ekranda açıldı"), seconds=SUCCESS
@@ -256,14 +292,14 @@ class StatusView(discord.ui.View):
         await error(i, exc)
 
 
-# Bir kanalın temizliğini tarama, iki onay ve silme adımlarıyla yürütür. Admin görevi izler,
+# Bir kanalın veya bütün sunucunun temizliğini tarama, iki onay ve silme adımlarıyla yürütür. Admin görevi izler,
 # CleanupView onayları iletir.
 # Kullanan: cogs.admin.Admin.start_cleanup.
 class Cleanup:
     # Kapsamı ve sayaçları başlatır, bitiş zamanını komut anına sabitler. Sonradan yazılan mesajlar
     # bu yüzden silinmez.
     # Kullandığı: interval, matched, services.message_match.MessageMatch.
-    def __init__(self, i, scope, match=None):
+    def __init__(self, i, scope, match=None, *, after=None, server=False):
         """Temizlik kapsamını ve ilerleme sayaçlarını başlat."""
         self.origin = self.ui = i
         self.scope = scope
@@ -271,9 +307,25 @@ class Cleanup:
         self.label = matched(scope) if self.match else SCOPES.get(scope, f"Son {scope} mesaj")
         self.limit, self.start = interval(i.created_at, scope)
         self.end = i.created_at
+        self.after = self.start
+        if after:
+            # Seçilen mesaj da silinsin diye sınırı bir önceki kimliğe koy.
+            self.after = discord.Object(id=after.id - 1)
+            self.start = after.created_at
+            self.label = "Seçilen mesaj ve sonrası"
+        self.server = server
+        self.channel = i.channel
+        self.targets, self.blocked = [i.channel], []
+        if server:
+            notes = i.client.store.get(i.guild.id, "notes_channel")
+            self.targets, self.blocked = targets(i.guild, notes)
+        self.position = 0
+        # Kanal başına aday sayısı. Kimlikler dosyada aynı sırayla durur.
+        self.segments = []
+        self.done = Counter()
         self.phase = "scan"
         self.scanned = self.count = self.skipped = self.deleted = self.missing = 0
-        self.deleted_ids = []
+        self.deleted_ids = {}
         self.cancelled = False
         self.approved = asyncio.Event()
         self.view = None
@@ -288,6 +340,37 @@ class Cleanup:
         self.old = self.bulk = self.individual = 0
         self.pin_revision = 0
         self.detached = None
+        # Biten iş yeniden açılınca onay düğmesi göstermesin.
+        self.over = False
+
+    # Her silmeden önce yetkiyi yeniler. Sunucu genelinde kurucu yetkisi ile kanal izni ayrı
+    # denetlenir, izin kaybı yalnızca o kanalı atlatır.
+    # Çağıran: Cleanup.delete_channel, Cleanup.single.
+    # Kullandığı: verify, core.permissions.access, cleanable, ChannelBlocked.
+    def recheck(self):
+        """Üzerinde çalışılan kanal için silme yetkisini doğrula."""
+        if not self.server:
+            return verify(self.origin)
+        access(self.origin, True)
+        if not cleanable(self.channel, self.origin.guild.me):
+            raise ChannelBlocked("Bu kanalda silme izni kalmadı.")
+
+    # Açılamayan veya silinen kanalı bir kez listeye ekler.
+    # Çağıran: Cleanup.scan, Cleanup.delete.
+    def block(self):
+        """Üzerinde çalışılan kanalı atlananlara ekle."""
+        if self.channel not in self.blocked:
+            self.blocked.append(self.channel)
+
+    # Kanal sayılarını çoktan aza sıralar. Kart sınırı için ilk on beş kanalı ayrı yazar.
+    # Çağıran: Cleanup.card, Cleanup.record.
+    def spread(self, counts):
+        """Kanal başına mesaj sayılarını yaz."""
+        rows = sorted(((n, ch.mention) for ch, n in counts if n), reverse=True)
+        lines = [f"{mention} · **{n}**" for n, mention in rows[:15]]
+        if len(rows) > 15:
+            lines.append(f"ve {len(rows) - 15} kanal daha · {sum(n for n, _ in rows[15:])}")
+        return "\n".join(lines)
 
     # Görevin aşamasını, sayılarını ve kalan süre tahminini karta yazar. Tahmini yalnızca tek tek
     # silme hızından hesaplar.
@@ -306,13 +389,21 @@ class Cleanup:
             }.get(self.phase, GRAY),
         )
         e.set_author(name=heading("Moderasyon", "/temizle"))
-        e.description = f"{self.origin.channel.mention}   ·   **{self.label}**"
+        place = "🌐 Tüm kanallar" if self.server else self.origin.channel.mention
+        e.description = f"{place}   ·   **{self.label}**"
         if self.start:
             e.description += (
                 f"\n<t:{int(self.start.timestamp())}:f> → <t:{int(self.end.timestamp())}:f>"
             )
         if self.match:
             e.add_field(name="Filtre", value=str(self.match), inline=False)
+        if self.server and self.phase in ("scan", "delete"):
+            total = len(self.targets if self.phase == "scan" else self.segments)
+            e.add_field(
+                name="Kanal",
+                value=f"{self.position}/{total} · {self.channel.mention}",
+                inline=False,
+            )
         for label, val in (
             ("İncelenen", self.scanned),
             ("Eşleşen" if self.match else "Aday", self.count),
@@ -332,8 +423,14 @@ class Cleanup:
                 f"<t:{int(discord.utils.snowflake_time(key).timestamp())}:f>"
                 for key in dict.fromkeys((self.oldest, self.newest))
             ]
+            if self.server:
+                e.add_field(name="Kanallar", value=self.spread(self.segments), inline=False)
             e.add_field(name="Eşleşme aralığı", value=" → ".join(dates), inline=False)
             e.add_field(name="Örnek mesajlar", value="\n".join(self.samples), inline=False)
+        if self.blocked and self.phase != "scan":
+            names = " ".join(ch.mention for ch in self.blocked[:10])
+            more = f" ve {len(self.blocked) - 10} kanal daha" if len(self.blocked) > 10 else ""
+            e.add_field(name="Atlanan kanallar", value=names + more, inline=False)
         if self.phase in ("review", "confirm"):
             e.add_field(
                 name="Kalıcı işlem",
@@ -415,7 +512,7 @@ class Cleanup:
             return
         try:
             if (
-                self.phase == "delete"
+                self.phase in ("scan", "delete")
                 and (discord.utils.utcnow() - ui.created_at).total_seconds() >= 720
             ):
                 handoff = discord.Embed(
@@ -431,18 +528,41 @@ class Cleanup:
             # İlerleme ekranının kapanması onaylanmış silmeyi kesmemeli.
             logging.getLogger(__name__).warning("Temizlik ilerlemesi gösterilemedi")
 
+    # Hedef kanalları sırayla tarar. Sunucu genelinde açılamayan kanal işi durdurmaz.
+    # Çağıran: Cleanup.run.
+    # Kullandığı: Cleanup.scan_channel, Cleanup.block.
+    async def scan(self, ids):
+        """Bütün hedefleri tara ve kanal başına aday sayısını tut."""
+        for number, channel in enumerate(self.targets, 1):
+            self.position, self.channel = number, channel
+            before = self.count
+            last = getattr(channel, "last_message_id", None) if self.server else None
+            # Son mesajı aralıktan eski olan kanal için Discord'a istek gönderme.
+            if last and self.start and discord.utils.snowflake_time(last) < self.start:
+                continue
+            try:
+                await self.scan_channel(ids)
+            except (discord.Forbidden, discord.NotFound):
+                if not self.server:
+                    raise
+                self.block()
+            if self.cancelled:
+                return
+            if self.count > before:
+                self.segments.append((channel, self.count - before))
+
     # Kapsamdaki mesaj kimliklerini geçici dosyaya yazar. Sabitlenen ve silinemeyen mesajları
     # atlar, böylece bellek büyük kanallarda dolmaz. Filtre varsa yalnızca eşleşenleri aday yapar.
-    # Çağıran: Cleanup.run.
+    # Çağıran: Cleanup.scan.
     # Kullandığı: services.message_match.excerpt, bulk_cutoff, cogs.safety.Safety.origin,
     # Cleanup.progress.
-    async def scan(self, ids):
+    async def scan_channel(self, ids):
         """Seçim anındaki geçmişi tara ve sabit mesajları koru."""
         cutoff = bulk_cutoff()
         # Filtrede adet eşleşenleri sayar. Yeterli eşleşme bulunana kadar geçmişe devam et.
         limit = None if self.match else self.limit
-        async for m in self.origin.channel.history(
-            limit=limit, before=self.end, after=self.start, oldest_first=False
+        async for m in self.channel.history(
+            limit=limit, before=self.end, after=self.after, oldest_first=False
         ):
             if self.cancelled:
                 return
@@ -457,15 +577,16 @@ class Cleanup:
                 self.count += 1
                 self.old += int(m.id <= cutoff)
                 if self.match:
-                    self.newest = self.newest or m.id
-                    self.oldest = m.id
+                    self.newest = max(self.newest or m.id, m.id)
+                    self.oldest = min(self.oldest or m.id, m.id)
                     if len(self.samples) < 3:
                         self.samples.append(excerpt(m))
                     if self.count == self.limit:
                         return
             await self.progress()
 
-    # Onay ekranını gösterip doksan saniye bekler. Yanıt gelmezse silmeden iptal eder.
+    # Onay ekranını gösterip doksan saniye bekler. Uzun taramada canlı ekran kapandıysa kurucu
+    # durumu yeniden açana kadar bir saat bekler. Yanıt gelmezse silmeden iptal eder.
     # Çağıran: Cleanup.run.
     # Kullandığı: Cleanup.show.
     async def ask(self, phase, title):
@@ -474,21 +595,50 @@ class Cleanup:
         self.approved.clear()
         await self.show(title)
         try:
-            await asyncio.wait_for(self.approved.wait(), 90)
+            closed = self.ui is self.detached or self.ui.is_expired()
+            await asyncio.wait_for(self.approved.wait(), 3600 if closed else 90)
         except TimeoutError:
             self.cancelled = True
         return not self.cancelled
+
+    # Onaylanan adayları kanal kanal siler. Sunucu genelinde izni kalkan veya silinen kanalı atlar.
+    # Çağıran: Cleanup.run.
+    # Kullandığı: Cleanup.delete_channel, Cleanup.block.
+    async def delete(self, ids):
+        """Bütün hedeflerdeki adayları sil."""
+        offset = 0
+        for number, (channel, total) in enumerate(self.segments, 1):
+            if self.cancelled:
+                return
+            self.position, self.channel = number, channel
+            ids.seek(offset)
+            offset += total * 8
+            try:
+                await self.delete_channel(ids, total * 8)
+            except (ChannelBlocked, discord.Forbidden, discord.NotFound):
+                if not self.server:
+                    raise
+                self.block()
+
+    # Silinen mesajları sonuç ve log için sayar. Metin dökümü en çok 500 mesajı kapsar.
+    # Çağıran: Cleanup.delete_channel, Cleanup.single.
+    def note(self, keys):
+        """Silinen kimlikleri kanalıyla birlikte kaydet."""
+        room = 500 - sum(map(len, self.deleted_ids.values()))
+        self.deleted_ids.setdefault(self.channel.id, []).extend(keys[: max(0, room)])
+        self.done[self.channel] += len(keys)
+        self.deleted += len(keys)
 
     # Yeni mesajları toplu, iki haftayı aşanları tek tek siler. Her grupta yetkiyi ve sabitlenen
     # mesajları yeniden denetler.
     # Çağıran: Cleanup.run.
     # Kullandığı: cogs.safety.Safety.origin, Cleanup.read_pins, bulk_cutoff, verify, Cleanup.track
     # ve 2 yer daha.
-    async def delete(self, ids):
-        """Mesajları uygun silme yöntemiyle işle."""
-        ch = self.origin.channel
-        ids.seek(0)
-        while not self.cancelled and (chunk := ids.read(800)):
+    async def delete_channel(self, ids, left):
+        """Kanaldaki mesajları uygun silme yöntemiyle işle."""
+        ch = self.channel
+        while not self.cancelled and left and (chunk := ids.read(min(800, left))):
+            left -= len(chunk)
             # Discord toplu silmede eski mesajları kabul etmez. Sınırda güvenlik payı bırak.
             keys = [int.from_bytes(chunk[j : j + 8], "little") for j in range(0, len(chunk), 8)]
             pins = await self.read_pins()
@@ -496,14 +646,13 @@ class Cleanup:
             recent = [discord.Object(id=k) for k in keys if k > cutoff and k not in pins]
             self.skipped += sum(k > cutoff and k in pins for k in keys)
             if len(recent) > 1:
-                verify(self.origin)
+                self.recheck()
                 if self.cancelled:
                     return
                 self.track(recent)
                 await ch.delete_messages(recent, reason=f"/temizle • {self.origin.user.id}")
-                self.deleted_ids.extend(m.id for m in recent[: max(0, 500 - len(self.deleted_ids))])
+                self.note([m.id for m in recent])
                 self.bulk += len(recent)
-                self.deleted += len(recent)
                 await self.progress()
             singles = [k for k in keys if k <= cutoff]
             if len(recent) == 1:
@@ -528,7 +677,7 @@ class Cleanup:
         """Tarama sonrası sabitlenenleri koru. Okuma başarısızsa silmeye devam etme."""
         while True:
             revision = self.pin_revision
-            pins = {p.id async for p in self.origin.channel.pins(limit=None)}
+            pins = {p.id async for p in self.channel.pins(limit=None)}
             if self.cancelled or revision == self.pin_revision:
                 self.pins_read = revision
                 self.refresh_at = time.monotonic() + 5
@@ -553,18 +702,16 @@ class Cleanup:
         """Bir mesajı tek başına sil."""
         try:
             # Türü taramada doğruladık. Kimlikten silmek ayrı bir GET gerektirmez.
-            m = self.origin.channel.get_partial_message(key)
-            verify(self.origin)
+            m = self.channel.get_partial_message(key)
+            self.recheck()
             if self.cancelled:
                 return
             self.track([m])
             if not self.individual:
                 self.single_started = time.monotonic()
             await m.delete()
-            if len(self.deleted_ids) < 500:
-                self.deleted_ids.append(m.id)
+            self.note([m.id])
             self.individual += 1
-            self.deleted += 1
         except discord.NotFound as exc:
             if exc.code != 10008:
                 raise
@@ -580,6 +727,7 @@ class Cleanup:
             await self.show("Geçmiş taranıyor")
             await self.scan(ids)
             if self.cancelled or not self.count:
+                self.over = True
                 return await self.show(
                     "İptal edildi"
                     if self.cancelled
@@ -593,6 +741,7 @@ class Cleanup:
             if not await self.ask("review", "Kapsamı kontrol et") or not await self.ask(
                 "confirm", f"{self.count} mesaj silinsin mi?"
             ):
+                self.over = True
                 return await self.show("İptal edildi · Mesaj silinmedi", buttons=False)
             self.deleting = time.monotonic()
             self.confirm_time = self.deleting - scanned
@@ -602,6 +751,8 @@ class Cleanup:
                 await self.show("Mesajlar siliniyor")
                 await self.delete(ids)
                 title = "Durduruldu" if self.cancelled else "Temizlik tamamlandı"
+                if not self.cancelled and any(ch in self.blocked for ch, _ in self.segments):
+                    title = "Tamamlandı · Bazı kanallar atlandı"
                 self.phase = "done"
             finally:
                 self.samples = []
@@ -609,54 +760,89 @@ class Cleanup:
                 if self.phase == "delete":
                     self.phase = "error"
                 await self.show(title, buttons=False)
-                from core.log_cache import history, permitted
+                await self.record(title)
 
-                items = []
-                media = []
-                remaining = 8 * 1024 * 1024
-                bot, guild, cid = self.origin.client, self.origin.guild, self.origin.channel.id
-                if (
-                    self.deleted_ids
-                    and getattr(bot, "intents", None)
-                    and permitted(bot, guild, cid)
-                ):
-                    for mid in self.deleted_ids:
-                        rows = history(bot, guild, cid, mid)
-                        if rows:
-                            uid, body, *_ = rows[0]
-                            items.append((mid, uid, body))
-                            db = bot.store.db
-                            if len(media) < 9:
-                                for aid, ext, raw in db.execute(
-                                    "SELECT aid,ext,data FROM log_media WHERE guild=? AND source=? AND original=? AND created>unixepoch()-86400",
-                                    (guild.id, cid, mid),
-                                ):
-                                    if len(media) < 9 and len(raw) <= remaining:
-                                        media.append((f"{mid}-{aid}.{ext}", raw))
-                                        remaining -= len(raw)
-                    with bot.store.db:
-                        bot.store.db.executemany(
-                            "DELETE FROM log_media WHERE guild=? AND source=? AND original=?",
-                            ((guild.id, cid, mid) for mid in self.deleted_ids),
-                        )
-                body, full = deleted_texts(guild, items)
-                authors = {uid for _, uid, _ in items}
-                missing = self.deleted - len(items)
-                fields = [("Silinen metin", body)] if items else []
-                if missing:
-                    fields.append(("Metni alınamayan", f"{missing} mesaj"))
-                # Eksik metin varken tek yazar varsaymak yanlış kişiyi gösterebilir.
-                writer = f" · Yazar <@{authors.pop()}>" if len(authors) == 1 and not missing else ""
-                chosen = f" · Filtre: {self.match}" if self.match else ""
-                await audit_event(
-                    self.origin.client,
-                    self.origin.guild,
-                    f"{self.origin.channel.mention} · {self.label}{chosen} · {self.deleted} mesaj silindi{writer}",
-                    "message",
-                    actor_id=self.origin.user.id,
-                    source_id=cid,
-                    bulk_text=full,
-                    fields=fields,
-                    media=media,
-                    title=title,
-                )
+    # Sonucu log kanalına yazar. Sunucu genelinde önce kanal sayılarını, ardından metni bulunan en
+    # çok on kanalın kartını gönderir. Her metin kendi kanalıyla kaydedilir ki log aramasındaki
+    # kanal izni korunsun.
+    # Çağıran: Cleanup.run.
+    # Kullandığı: Cleanup.collect, Cleanup.spread, core.log_layout.deleted_texts,
+    # core.audit.audit_event.
+    async def record(self, title):
+        """Silinen mesajların özetini ve metinlerini logla."""
+        bot, guild, actor = self.origin.client, self.origin.guild, self.origin.user.id
+        chosen = f" · Filtre: {self.match}" if self.match else ""
+        if self.server:
+            await audit_event(
+                bot,
+                guild,
+                f"Tüm kanallar · {self.label}{chosen} · {self.deleted} mesaj silindi",
+                "message",
+                actor_id=actor,
+                fields=[("Kanallar", self.spread(self.done.items()))] if self.deleted else [],
+                title=title,
+            )
+        sent = 0
+        for channel in [ch for ch, _ in self.done.most_common()] if self.server else [self.channel]:
+            items, media = self.collect(channel.id)
+            if self.server:
+                if not items or sent == 10:
+                    continue
+                sent += 1
+            count = self.done[channel]
+            body, full = deleted_texts(guild, items)
+            authors = {uid for _, uid, _ in items}
+            missing = count - len(items)
+            fields = [("Silinen metin", body)] if items else []
+            if missing:
+                fields.append(("Metni alınamayan", f"{missing} mesaj"))
+            # Eksik metin varken tek yazar varsaymak yanlış kişiyi gösterebilir.
+            writer = f" · Yazar <@{authors.pop()}>" if len(authors) == 1 and not missing else ""
+            await audit_event(
+                bot,
+                guild,
+                f"{channel.mention} · {self.label}{chosen} · {count} mesaj silindi{writer}",
+                "message",
+                actor_id=actor,
+                source_id=channel.id,
+                bulk_text=full,
+                fields=fields,
+                media=media,
+                title=title,
+            )
+
+    # Silinen mesajların önbellekteki metnini ve görsellerini toplar, görselleri önbellekten siler.
+    # Çağıran: Cleanup.record.
+    # Kullandığı: core.log_cache.history, core.log_cache.permitted.
+    def collect(self, cid):
+        """Kanaldaki silinen mesajların (metinler, dosyalar) kaydını döndür."""
+        from core.log_cache import history, permitted
+
+        bot, guild = self.origin.client, self.origin.guild
+        keys = self.deleted_ids.get(cid)
+        items, media = [], []
+        if not keys or not getattr(bot, "intents", None) or not permitted(bot, guild, cid):
+            return items, media
+        remaining = 8 * 1024 * 1024
+        db = bot.store.db
+        for mid in keys:
+            rows = history(bot, guild, cid, mid)
+            if not rows:
+                continue
+            uid, body, *_ = rows[0]
+            items.append((mid, uid, body))
+            if len(media) == 9:
+                continue
+            for aid, ext, raw in db.execute(
+                "SELECT aid,ext,data FROM log_media WHERE guild=? AND source=? AND original=? AND created>unixepoch()-86400",
+                (guild.id, cid, mid),
+            ):
+                if len(media) < 9 and len(raw) <= remaining:
+                    media.append((f"{mid}-{aid}.{ext}", raw))
+                    remaining -= len(raw)
+        with db:
+            db.executemany(
+                "DELETE FROM log_media WHERE guild=? AND source=? AND original=?",
+                ((guild.id, cid, mid) for mid in keys),
+            )
+        return items, media

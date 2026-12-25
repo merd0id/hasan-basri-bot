@@ -5,6 +5,7 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.board import answers, star
+from cogs.cleanup import verify
 from cogs.community import public
 from cogs.mod_forms import Form, TimeoutForm, WarnForm, open_form, reason_field
 from core.audit import audit_event, destination
@@ -222,6 +223,28 @@ async def show_answers(i: discord.Interaction, message: discord.Message):
     await reply(i, f"Etkinlik yanıtları • {len(rows)} kişi", "\n".join(lines) or "Henüz yanıt yok.")
 
 
+# Kişinin son 14 gündeki mesajlarını bütün kanallarda sayıp onaya sunar. Kimlikle çalıştığı için
+# sunucudan ayrılanlarda da kullanılır.
+# Çağıran: ContextMenus.
+# Kullandığı: core.permissions.access, cogs.admin.Admin.purge.
+async def clean_member(i: discord.Interaction, user: discord.User):
+    """Üyenin mesajları için sunucu genelinde temizlik önizlemesi aç."""
+    access(i, True)
+    i.extras["shortcut"] = "temizle"
+    command = i.client.tree.get_command("temizle")
+    await command.callback(command.binding, i, member=user, place="all")
+
+
+# Seçilen mesajı ve ondan sonra yazılanları sayıp onaya sunar.
+# Çağıran: ContextMenus.
+# Kullandığı: cogs.cleanup.verify, cogs.admin.Admin.start_cleanup.
+async def clean_after(i: discord.Interaction, message: discord.Message):
+    """Seçilen mesajdan başlayan temizlik önizlemesini aç."""
+    verify(i)
+    i.extras["shortcut"] = "temizle"
+    await i.client.get_cog("Admin").start_cleanup(i, "all", after=message)
+
+
 # Üye ve mesaj sağ tık menülerini komut ağacına bağlar.
 # Kullanan: core.bot.Bot.load_modules.
 # Temel sınıf: commands.Cog.
@@ -235,7 +258,17 @@ class ContextMenus(commands.Cog):
             ac.ContextMenu(name=name, callback=callback)
             for name, callback in zip(
                 MENUS,
-                (show_profile, show_record, warn, mute, report, give_star, show_answers),
+                (
+                    show_profile,
+                    show_record,
+                    warn,
+                    mute,
+                    clean_member,
+                    report,
+                    give_star,
+                    show_answers,
+                    clean_after,
+                ),
                 strict=True,
             )
         ]

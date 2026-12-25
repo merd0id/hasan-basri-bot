@@ -102,7 +102,7 @@ def test_menu(context):
     asyncio.run(Admin.purge.callback(admin, i))
     options = i.response.send_message.await_args.kwargs["view"].children[0].options
     assert [opt.value for opt in options] == list(SCOPES)
-    assert len(options) == 11
+    assert len(options) == 12
     i.channel.delete_messages.assert_not_called()
 
 
