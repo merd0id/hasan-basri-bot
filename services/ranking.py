@@ -141,7 +141,7 @@ class Score:
 
 # Kaç kişinin daha yüksek değeri olduğunu sayıp sırayı verir. Eşit puanlılar aynı sırada görünür,
 # puanı olmayan sıraya girmez.
-# Çağıran: cogs.community.Community.user_info, cogs.profile.pages, cogs.ranks.board_page,
+# Çağıran: cogs.community.Community.user_info, cogs.profile.pages, cogs.ranks.top_lines,
 # cogs.ranks.Leaderboard ve 4 yer daha.
 def placement(scores, score, metric="xp"):
     """Seçilen ölçüte göre sıralamadaki yeri hesapla."""

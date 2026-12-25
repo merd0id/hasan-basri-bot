@@ -323,33 +323,34 @@ def test_profile_and_avatar(context):
     asyncio.run(exercise())
 
 
-# Sıralama sayfalarının, kendi yerini bulmanın ve kişisel kullanımın doğru çalıştığını sınar.
-def test_leaderboard_navigation(context):
+# İlk on sınırını, ölçüt düğmelerini, kendi sırasını ve kişisel kullanımı sınar.
+def test_leaderboard_metrics(context):
     from cogs.ranks import Leaderboard
     from services.ranking import Score, today
 
-    # On bir üyelik sıralamada sayfa düğmelerini dener.
-    # Çağıran: test_leaderboard_navigation.
-    # Kullandığı: services.ranking.Score, cogs.ranks.Leaderboard, services.ranking.today,
-    # cogs.ranks.Leaderboard.personal.
+    # On bir üyelik sıralamada ölçüt düğmelerini dener.
+    # Çağıran: test_leaderboard_metrics.
+    # Kullandığı: services.ranking.Score, cogs.ranks.Leaderboard, services.ranking.today.
     async def exercise():
         context.response = AsyncMock()
         context.user.id = 11
         context.app_permissions = discord.Permissions.none()
-        scores = [Score(uid, 10) for uid in range(1, 12)] + [Score(12, 0)]
+        scores = [Score(uid, 20 - uid) for uid in range(1, 11)]
+        scores += [Score(11, 1, seconds=60), Score(12, 0)]
         view = Leaderboard(context, scores, "week", "xp", today())
-        assert view.card().description.count("<@") == 10 and view.pages == 2
-        assert view.previous.disabled and not view.personal.disabled
-        await view.personal.callback(context)
-        assert "**#1**  <@11>" in view.card().description
-        assert view.next_page.disabled and view.personal.disabled
-        await view.previous.callback(context)
-        assert view.page == 0
-        await view.next_page.callback(context)
-        assert view.page == 1
+        text = view.card().description
+        assert text.count("<@") == 10 and "<@11>" not in text
+        assert "Sen  •  **#11**" in text
+        assert view.buttons["xp"].disabled and not view.buttons["seconds"].disabled
+        await view.buttons["seconds"].callback(context)
+        text = context.response.edit_message.await_args.kwargs["embed"].description
+        assert "**#1**  <@11>" in text and "Sen  •" not in text
+        assert view.buttons["seconds"].disabled and not view.buttons["xp"].disabled
         context.user.id = 12
         assert not await view.interaction_check(context)
-        assert Leaderboard(context, scores, "week", "xp", today()).mine is None
+        assert "yerin yok" in Leaderboard(context, scores, "week", "xp", today()).summary
+        assert "days" in view.buttons
+        assert "days" not in Leaderboard(context, scores, "day", "xp", today()).buttons
         empty = Leaderboard(context, [], "week", "xp", today())
         assert "kayıt yok" in empty.card().description
 
