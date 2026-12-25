@@ -8,6 +8,7 @@ from services.canvas import (
     PANEL,
     RED,
     THEMES,
+    TRACK,
     WHITE,
     Canvas,
     grouped,
@@ -45,20 +46,24 @@ def rank_card(name, xp, rank, photo=None, theme=None, colors=None):
     return card.png()
 
 
-# Sıralama sayfasındaki satır sayısına göre kart yüksekliğini ayarlar. İlk üç sırayı madalya
-# rengiyle, isteyen üyeyi çerçeveyle ayırır.
+# Satır sayısına göre kart yüksekliğini ayarlar. İlk üç sırayı madalya rengiyle, isteyen üyeyi
+# çerçeveyle ayırır. Üye listede değilse satırı altta, çizgiyle ayrılmış olarak çizilir.
 # Çağıran: cogs.ranks.Leaderboard.picture, tools.render_site.main.
 # Kullandığı: services.canvas.Canvas, services.canvas.Canvas.box.
-def leaderboard_card(title, subtitle, rows):
-    """Bir sayfalık sıralamayı çiz.
+def leaderboard_card(title, subtitle, rows, outside=None):
+    """Sıralamanın ilk üyelerini çiz.
 
-    rows öğeleri (sıra, ad, değer, avatar, kendisi mi) biçimindedir.
+    rows öğeleri (sıra, ad, değer, avatar, kendisi mi) biçimindedir. outside aynı biçimdedir.
     """
-    card = Canvas(934, 126 + 74 * len(rows) + 14, OUTER)
+    split = 118 + 74 * len(rows)
+    card = Canvas(934, split + 22 + (92 if outside else 0), OUTER)
     card.text(32, 58, title, 32, limit=870)
     card.text(32, 94, subtitle, 20, MUTED, bold=False, limit=870)
-    for index, (rank, name, value, photo, own) in enumerate(rows):
-        y = 118 + 74 * index
+    placed = [(118 + 74 * index, row) for index, row in enumerate(rows)]
+    if outside:
+        card.box(32, split + 8, 870, 2, 1, TRACK)
+        placed.append((split + 26, outside))
+    for y, (rank, name, value, photo, own) in placed:
         card.box(20, y, 894, 66, 10, PANEL, ACCENT if own else None, 2 if own else 0)
         medal = MEDALS.get(rank)
         if medal:

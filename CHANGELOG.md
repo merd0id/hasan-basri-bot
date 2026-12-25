@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.26.0
+
+`/sıralama` tek kartta ilk 10’u gösterir.
+
+- **Ölçüt düğmeleri** · XP, puanlı mesaj, ses süresi ve aktif gün arasında komutu yeniden yazmadan geç.
+- **Kendi sıran** · İlk 10’da değilsen sıran ve puanın listenin altında görünür. Sayfa düğmeleri ve **Sıram** kalktı.
+
 ## 12.25.1
 
 - **Üyenin mesajlarını temizle** · Sağ tık menüsü önce yeri sorar. “Bu kanal” kapsam menüsünü açar, “Tüm kanallar” son 14 güne bakar.

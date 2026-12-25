@@ -6,6 +6,7 @@ import re
 import time
 from collections import defaultdict, deque
 from datetime import date, timedelta
+from functools import partial
 from hashlib import blake2s
 from typing import Literal
 
@@ -43,6 +44,9 @@ from services.social_cards import leaderboard_card, rank_card
 periods = [ac.Choice(name=name, value=key) for key, name in PERIODS.items()]
 metrics = [ac.Choice(name=name, value=key) for key, name in METRICS.items()]
 metrics.append(ac.Choice(name="Hepsinin liderleri", value="all"))
+# Sıralama kartında gösterilen kişi sayısı ve ölçüt düğmelerinin simgeleri.
+TOP = 10
+METRIC_EMOJI = {"xp": "⭐", "messages": "💬", "seconds": "🔊", "days": "📅"}
 
 
 # Yazılan tarihi doğrular, boşsa bugünü kullanır. Gelecek tarihleri ve yanlış biçimi reddeder.
@@ -79,7 +83,7 @@ def eligible(room):
 
 
 # Ölçütün değerini süre, XP veya adet olarak yazar.
-# Çağıran: board_page, winners, Leaderboard, Leaderboard.picture.
+# Çağıran: top_lines, winners, Leaderboard, Leaderboard.picture.
 # Kullandığı: services.ranking.duration.
 def readable(score, metric):
     """Süre veya puanı ölçüte göre biçimlendir."""
@@ -121,15 +125,15 @@ def progress(score):
     return f"Seviye {current}  •  {score.xp} XP\n{'▰' * blocks}{'▱' * (15 - blocks)}  {goal - score.xp} XP kaldı"
 
 
-# Puanları sıralayıp istenen sayfayı metne çevirir.
-# Kullandığı: board_page, ordered.
-def board(scores, metric, page=0):
+# Puanları sıralayıp ilk onu metne çevirir.
+# Kullandığı: top_lines, ordered.
+def board(scores, metric):
     """Sıralama görünümünü oluştur."""
-    return board_page(ordered(scores, metric), metric, page)
+    return top_lines(ordered(scores, metric), metric)
 
 
 # Sıfır puanlıları çıkarıp seçilen ölçüte göre sıralar. Eşitlikte üye kimliğini kullanarak
-# sayfaların yer değiştirmesini önler.
+# satırların yer değiştirmesini önler.
 # Çağıran: board, Leaderboard.
 def ordered(scores, metric):
     """Puanları seçilen ölçüte göre sırala."""
@@ -138,16 +142,15 @@ def ordered(scores, metric):
     )
 
 
-# Hazır sıralamanın on kişilik sayfasını yazar. Leaderboard listeyi yeniden sıralamadan sayfa
-# değiştirir.
+# Hazır sıralamanın ilk on kişisini yazar.
 # Çağıran: board, Leaderboard.card.
 # Kullandığı: services.ranking.placement, readable.
-def board_page(leaders, metric, page):
-    """Sıralamanın tek sayfasını hazırla."""
+def top_lines(leaders, metric):
+    """İlk on kişinin listesini hazırla."""
     return (
         "\n".join(
             f"**{placement(leaders, s, metric)}**  <@{s.user}>  ·  {readable(s, metric)}"
-            for s in leaders[page * 10 : page * 10 + 10]
+            for s in leaders[:TOP]
         )
         or "Bu dönem için kayıt yok."
     )
@@ -174,80 +177,102 @@ def winners(scores, period, anchor):
     return "\n\n".join(lines)
 
 
-# Sıralamada sayfa değiştirme ve kendi yerini bulma ekranıdır.
+# Seçilen ölçütün ilk onunu gösterir, düğmelerle diğer ölçütlere geçer.
 # Kullanan: Ranks.leaderboard.
 # Temel sınıf: discord.ui.View.
 class Leaderboard(discord.ui.View):
-    # Puanları bir kez sıralar, sayfa sayısını ve komutu yazan üyenin yerini hesaplar.
-    # Kullandığı: period_label, ordered, services.ranking.Ranking.scores, services.ranking.Score,
-    # services.ranking.placement ve 1 yer daha.
+    # Dönemin puanlarını saklar ve ölçüt düğmelerini kurar. Tek günde herkesin aktif günü 1 olduğu
+    # için o düğme günlük dönemde yalnızca ölçüt özellikle seçilmişse çıkar.
+    # Kullandığı: period_label, Leaderboard.select.
     def __init__(self, interaction, scores, period, metric, anchor):
-        """Dönem ve ölçüte göre gezinilecek puan listesini hazırla."""
+        """Dönemin puanlarını ve ölçüt düğmelerini hazırla."""
         super().__init__(timeout=300)
         self.original = interaction
         self.actor = interaction.user.id
-        self.metric = metric
-        self.title = f"{METRICS[metric]}  /  {PERIODS[period]}"
+        self.everyone = scores
+        self.period = period
         self.dates = period_label(period, anchor)
-        self.scores = ordered(scores, metric)
-        self.page = 0
-        self.pages = max(1, (len(self.scores) + 9) // 10)
-        index = next((j for j, s in enumerate(self.scores) if s.user == self.actor), None)
-        self.mine = None if index is None else index // 10
-        own = Score(self.actor) if index is None else self.scores[index]
-        self.summary = f"Sen  •  {placement(scores, own, metric)}  •  {readable(own, metric)}"
+        self.buttons = {}
+        for key, emoji in METRIC_EMOJI.items():
+            if key == "days" and period == "day" and metric != "days":
+                continue
+            button = discord.ui.Button(label=METRICS[key], emoji=emoji)
+            button.callback = partial(self.change, target=key)
+            self.buttons[key] = button
+            self.add_item(button)
+        self.select(metric)
 
-    # Sayfa kartını hazırlar ve gidilecek sayfa yoksa düğmeyi kapatır. Görsel varsa listeyi metinde
-    # yinelemez.
-    # Çağıran: Leaderboard.change.
-    # Kullandığı: Leaderboard.previous, Leaderboard.next_page, Leaderboard.personal,
-    # core.presentation.command_card, board_page ve 1 yer daha.
+    # Ölçütü değiştirip sıralamayı ve komutu yazan üyenin yerini yeniden hesaplar. Açık ölçütün
+    # düğmesi kapanır.
+    # Çağıran: Leaderboard, Leaderboard.change.
+    # Kullandığı: ordered, services.ranking.Score, services.ranking.placement, readable.
+    def select(self, metric):
+        """Gösterilecek ölçütü seç."""
+        self.metric = metric
+        self.title = f"{METRICS[metric]}  /  {PERIODS[self.period]}"
+        self.scores = ordered(self.everyone, metric)
+        index = next((j for j, s in enumerate(self.scores) if s.user == self.actor), None)
+        # İlk ondaki üye listede zaten görünür, sırası altta yinelenmez.
+        self.outside = self.scores[index] if index is not None and index >= TOP else None
+        self.summary = ""
+        if self.outside:
+            place = placement(self.scores, self.outside, metric)
+            self.summary = f"Sen  •  **{place}**  •  {readable(self.outside, metric)}"
+        elif index is None and self.scores:
+            self.summary = "Bu sıralamada henüz yerin yok."
+        for key, button in self.buttons.items():
+            button.disabled = key == metric
+            button.style = (
+                discord.ButtonStyle.primary if key == metric else discord.ButtonStyle.secondary
+            )
+
+    # Sıralama kartını hazırlar. Görsel varsa listeyi ve üyenin sırasını metinde yinelemez.
+    # Çağıran: Leaderboard.change, Ranks.leaderboard.
+    # Kullandığı: core.presentation.command_card, top_lines.
     def card(self, image=False):
         """Geçerli sıralama kartını oluştur. image açıksa listeyi görsele bırak."""
-        self.previous.disabled = self.page == 0
-        self.next_page.disabled = self.page == self.pages - 1
-        self.personal.disabled = self.mine is None or self.mine == self.page
         if image:
-            card = command_card(self.original, self.title, self.summary)
+            card = command_card(self.original, self.title, "" if self.outside else self.summary)
             card.set_image(url="attachment://siralama.png")
         else:
-            body = board_page(self.scores, self.metric, self.page)
-            card = command_card(
-                self.original, self.title, f"{self.dates}\n\n{body}\n\n{self.summary}"
-            )
+            parts = [self.dates, top_lines(self.scores, self.metric), self.summary]
+            card = command_card(self.original, self.title, "\n\n".join(filter(None, parts)))
         return card.set_footer(
-            text=f"Sayfa {self.page + 1} / {self.pages}  •  {len(self.scores)} kişi  •  Yenilemek için /sıralama"
+            text=f"İlk {TOP}  •  Sıralamada {len(self.scores)} kişi  •  Yenilemek için /sıralama"
         )
 
-    # Sayfadaki üyelerin avatarlarını alıp sıralama görselini üretir. Çizim başarısızsa metin
-    # kartına dönülür.
-    # Çağıran: Leaderboard.change.
-    # Kullandığı: services.ranking.Ranking.scores, services.avatars.member_photo,
-    # services.ranking.placement, readable, services.social_cards.leaderboard_card.
+    # İlk on üyenin, gerekiyorsa komutu yazanın avatarını alıp sıralama görselini üretir. Çizim
+    # başarısızsa metin kartına dönülür.
+    # Çağıran: Leaderboard.change, Ranks.leaderboard.
+    # Kullandığı: services.avatars.member_photo, services.ranking.placement, readable,
+    # services.social_cards.leaderboard_card.
     async def picture(self, i):
-        """Geçerli sayfanın görselini hazırla. Üretilemezse None döndür."""
-        leaders = self.scores[self.page * 10 : self.page * 10 + 10]
-        members = [i.guild.get_member(s.user) for s in leaders]
+        """İlk onun görselini hazırla. Üretilemezse None döndür."""
+        # Avatarlar inerken başka düğmeye basılabilir, bu görselin ölçütü değişmemeli.
+        scores, metric, title, outside = self.scores, self.metric, self.title, self.outside
+        shown = scores[:TOP] + ([outside] if outside else [])
+        members = [i.guild.get_member(s.user) for s in shown]
         photos = await asyncio.gather(*(member_photo(m) for m in members))
         rows = [
             (
-                placement(self.scores, s, self.metric),
+                placement(scores, s, metric),
                 m.display_name if m else "Ayrılmış üye",
-                readable(s, self.metric),
+                readable(s, metric),
                 photo,
                 s.user == self.actor,
             )
-            for s, m, photo in zip(leaders, members, photos, strict=True)
+            for s, m, photo in zip(shown, members, photos, strict=True)
         ]
         try:
-            buffer = await asyncio.to_thread(leaderboard_card, self.title, self.dates, rows)
+            buffer = await asyncio.to_thread(
+                leaderboard_card, title, self.dates, rows[:TOP], rows[TOP] if outside else None
+            )
         except (OSError, ValueError):
             return None
-        return discord.File(buffer, filename="siralama.png", description=self.title)
+        return discord.File(buffer, filename="siralama.png", description=title)
 
     # Görsel üretmek için kayıt ve dosya ekleme izni bulunduğunu denetler.
     # Çağıran: Leaderboard.change, Ranks.leaderboard.
-    # Kullandığı: services.ranking.Ranking.scores.
     def pictured(self, i):
         """Görsel için kayıt ve Dosya Ekle izni gerekir."""
         return bool(self.scores) and i.app_permissions.attach_files
@@ -258,47 +283,25 @@ class Leaderboard(discord.ui.View):
         """Etkileşimi işleme almadan önce erişimi denetle."""
         return i.user.id == self.actor and i.guild_id in i.client.allowed
 
-    # İstenen sayfayı sınırlar içinde açar ve görseli yeniler. Görsel hazırlanırken Discord yanıt
-    # süresi dolmasın diye isteği önce kabul eder.
-    # Çağıran: Leaderboard.previous, Leaderboard.personal, Leaderboard.next_page.
-    # Kullandığı: Leaderboard.pictured, Leaderboard.card, Leaderboard.picture.
+    # Seçilen ölçütü açar ve görseli yeniler. Görsel hazırlanırken Discord yanıt süresi dolmasın
+    # diye isteği önce kabul eder.
+    # Çağıran: ölçüt düğmesine basılması.
+    # Kullandığı: Leaderboard.select, Leaderboard.pictured, Leaderboard.card, Leaderboard.picture.
     async def change(self, i, target):
-        """Sıralama görünümünü değiştir."""
-        self.page = max(0, min(target, self.pages - 1))
+        """Sıralamanın ölçütünü değiştir."""
+        self.select(target)
         if not self.pictured(i):
-            # Önceki sayfa görselse eski ek mesajda kalmasın.
+            # Önceki ölçüt görselse eski ek mesajda kalmasın.
             return await i.response.edit_message(embed=self.card(), view=self, attachments=[])
         # Avatar indirme üç saniyelik yanıt süresini aşabilir.
         await i.response.defer()
         file = await self.picture(i)
+        # Bu sırada başka ölçüt seçildiyse geç kalan görsel yenisinin üzerine yazılmaz.
+        if self.metric != target:
+            return
         await i.edit_original_response(
             embed=self.card(file is not None), view=self, attachments=[file] if file else []
         )
-
-    # Önceki sıralama sayfasını açar.
-    # Çağıran: düğmeye basılması, Leaderboard.card.
-    # Kullandığı: Leaderboard.change.
-    @discord.ui.button(label="Önceki", emoji="◀️")
-    async def previous(self, i, button):
-        """Bir önceki sıralama sayfasına git."""
-        await self.change(i, self.page - 1)
-
-    # Üyenin kendi sırasının bulunduğu sayfayı açar.
-    # Çağıran: düğmeye basılması, Leaderboard.card.
-    # Kullandığı: Leaderboard.change.
-    @discord.ui.button(emoji="🏅", label="Sıram", style=discord.ButtonStyle.primary)
-    async def personal(self, i, button):
-        """Üyenin kendi sırasını göster."""
-        if self.mine is not None:
-            await self.change(i, self.mine)
-
-    # Sonraki sıralama sayfasını açar.
-    # Çağıran: düğmeye basılması, Leaderboard.card.
-    # Kullandığı: Leaderboard.change.
-    @discord.ui.button(label="Sonraki", emoji="▶️")
-    async def next_page(self, i, button):
-        """Sonraki sıralama sayfasına git."""
-        await self.change(i, self.page + 1)
 
 
 # Üyenin yıllık etkinliğini dört özet kartına böler. Zirve gününü, serisini ve aylık dağılımını
@@ -586,9 +589,7 @@ class Ranks(commands.Cog):
     # Çağıran: Discord'da /sıralama komutu.
     # Kullandığı: scope, anchor_date, Ranks.refresh, services.ranking.Ranking.scores, core.ui.reply
     # ve 4 yer daha.
-    @ac.command(
-        name="sıralama", description="Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git."
-    )
+    @ac.command(name="sıralama", description="Dönemin ilk 10’unu ve kendi sıranı gösterir.")
     @ac.rename(period="dönem", metric="ölçüt", reference="tarih")
     @ac.describe(
         period="Takvim dönemi",
@@ -599,7 +600,7 @@ class Ranks(commands.Cog):
     async def leaderboard(
         self, interaction, period: str = "week", metric: str = "xp", reference: str | None = None
     ):
-        """Dönem ve ölçüt seç, sıralamada gez veya kendi sırana git."""
+        """Dönemin ilk 10’unu ve kendi sıranı gösterir."""
         guild = scope(interaction)
         anchor = anchor_date(reference)
         self.refresh(interaction.guild)
@@ -609,7 +610,7 @@ class Ranks(commands.Cog):
                 interaction, f"Enler  /  {PERIODS[period]}", winners(scores, period, anchor)
             )
         view = Leaderboard(interaction, scores, period, metric, anchor)
-        kwargs = {"view": view} if view.pages > 1 else {}
+        kwargs = {"view": view} if scores else {}
         if not view.pictured(interaction):
             return await personal(interaction, embed=view.card(), **kwargs, seconds=INFO)
         await interaction.response.defer(ephemeral=True, thinking=True)

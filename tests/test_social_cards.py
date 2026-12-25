@@ -130,7 +130,7 @@ def test_level_reply(store, attach):
 # Sıralama görseli üretilemezse listenin metinle gösterildiğini sınar.
 @pytest.mark.parametrize("failure", [False, True])
 def test_leaderboard_picture(store, monkeypatch, failure):
-    # Sıralamanın ikinci sayfasını görsel başarılı veya hatalıyken açar.
+    # Başka ölçüte geçişi görsel başarılı veya hatalıyken açar.
     # Çağıran: test_leaderboard_picture.
     # Kullandığı: interaction, cogs.ranks.Leaderboard, services.ranking.Score,
     # services.ranking.today.
@@ -138,16 +138,41 @@ def test_leaderboard_picture(store, monkeypatch, failure):
         i = interaction(store)
         if failure:
             monkeypatch.setattr("cogs.ranks.leaderboard_card", Mock(side_effect=OSError()))
-        view = Leaderboard(i, [Score(n, 10) for n in range(1, 13)], "week", "xp", today())
-        await view.next_page.callback(i)
+        scores = [Score(n, 10, seconds=60) for n in range(2, 14)] + [Score(1, 1, seconds=30)]
+        view = Leaderboard(i, scores, "week", "xp", today())
+        await view.buttons["seconds"].callback(i)
         i.response.defer.assert_awaited_once()
         sent = i.edit_original_response.await_args.kwargs
         if failure:
-            assert sent["attachments"] == [] and "<@11>" in sent["embed"].description
+            assert sent["attachments"] == [] and "<@2>" in sent["embed"].description
         else:
             (file,) = sent["attachments"]
             assert sent["embed"].image.url == f"attachment://{file.filename}"
-            assert "<@11>" not in sent["embed"].description
+            assert not sent["embed"].description
+            with Image.open(file.fp) as image:
+                assert image.size == (934, 972)
+
+    asyncio.run(exercise())
+
+
+# Görsel hazırlanırken başka ölçüt seçilirse eski görselin mesaja yazılmadığını sınar.
+def test_late_picture_is_dropped(store):
+    # İlk görsel sürerken ikinci ölçütü seçer.
+    # Çağıran: test_late_picture_is_dropped.
+    # Kullandığı: interaction, cogs.ranks.Leaderboard, services.ranking.Score,
+    # services.ranking.today.
+    async def exercise():
+        i = interaction(store)
+        view = Leaderboard(i, [Score(1, 10, seconds=60, days=1)], "week", "xp", today())
+
+        # Çizim sırasında gelen ikinci tıklamayı canlandırır.
+        # Çağıran: Leaderboard.change.
+        async def slow(_):
+            view.select("days")
+
+        view.picture = slow
+        await view.buttons["seconds"].callback(i)
+        i.edit_original_response.assert_not_awaited()
 
     asyncio.run(exercise())
 
