@@ -55,8 +55,8 @@ def save(store, gid, online, stamp, sent=False, **context):
     store.put(gid, KEY, json.dumps(state))
 
 
-# Kayıttaki nedene göre (Gateway, bakım, hata, durdurma) başlık ve renk seçer. audit_event işlevine
-# verilecek alanları sözlük olarak döndürür.
+# Kayıttaki nedene göre (Gateway, bakım, sistem güncellemesi, hata, durdurma) başlık ve renk seçer.
+# audit_event işlevine verilecek alanları sözlük olarak döndürür.
 # Çağıran: Availability.delayed, Availability.change, deploy.offline.deliver.
 def offline_card(stamp, state=None):
     state = state or {}
@@ -66,6 +66,11 @@ def offline_card(stamp, state=None):
             "Planlı bakım",
             ACCENT,
             f"Yeni sürüm yükleniyor · hedef `{state.get('target', '')[:8]}`",
+        ),
+        "system": (
+            "Sistem güncellemesi",
+            ACCENT,
+            "Ubuntu otomatik güncelleme kurdu, servisler yeniden başlatılıyor",
         ),
         "failure": (
             "Beklenmeyen kapanma",

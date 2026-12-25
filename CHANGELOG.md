@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 12.23.0
+
+Bot logu, sistem güncellemesinden kaynaklanan kısa kesintileri nedeniyle birlikte gösterir.
+
+- **Sistem güncellemesi kartı** · Ubuntu’nun otomatik güncellemesi botu yeniden başlatınca “Servis durduruldu” yerine “Sistem güncellemesi” yazar.
+- **Kesinti ayrıntısı** · Dönüş kartı nedeni, güncellenen paketleri ve sürümlerini gösterir.
+
 ## 12.22.3
 
 Ayar komutları ve arka plandaki otomatik işler hatalardan arındırıldı.

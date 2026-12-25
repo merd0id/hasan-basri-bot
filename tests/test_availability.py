@@ -283,3 +283,72 @@ def test_no_delivery_guess(monkeypatch):
     monkeypatch.setenv("SERVICE_RESULT", "success")
     monkeypatch.setattr(outage.subprocess, "check_output", Mock(side_effect=OSError))
     assert outage.stop_context() == {"cause": "stop"}
+
+
+# Ubuntu güncellemesinin yeniden başlattığı botun iki kartta da nedeni ve paketleri yazdığını sınar.
+# Eski güncellemeler ve elle kurulan paketler karta girmemelidir.
+# Kullandığı: core.availability.save, deploy.offline.pending, core.availability.read,
+# core.availability.offline_card.
+def test_system_update_cycle(env, monkeypatch, tmp_path):
+    from datetime import datetime, timedelta
+
+    from core import outage
+
+    bot, clock, sender = env
+    now = datetime.now()
+
+    # apt geçmişindeki tek kaydı gerçek dosya biçiminde yazar.
+    # Çağıran: test_system_update_cycle.
+    def entry(minutes, command, upgrade):
+        start = now - timedelta(minutes=minutes)
+        return f"\nStart-Date: {start:%Y-%m-%d  %H:%M:%S}\nCommandline: {command}\nUpgrade: {upgrade}\n"
+
+    libc = ", ".join(
+        f"{name}:amd64 (2.39-0ubuntu8.13, 2.39-0ubuntu8.14)"
+        for name in ("libc6", "locales", "libc-dev-bin", "libc-bin", "libc-devtools", "libc6-dev")
+    )
+    history = tmp_path / "history.log"
+    history.write_text(
+        entry(1440, "/usr/bin/unattended-upgrade", "libheif1:amd64 (1.0, 1.1)")
+        + entry(2, "apt-get install caddy", "caddy:amd64 (2.6, 2.7)")
+        + entry(1, "/usr/bin/unattended-upgrade", libc)
+    )
+    monkeypatch.setattr(outage, "APT_LOG", history)
+    monkeypatch.setattr(outage, "MANAGED", True)
+    monkeypatch.setenv("SERVICE_RESULT", "success")
+    monkeypatch.setattr(
+        outage.subprocess,
+        "check_output",
+        lambda args, **kw: (
+            "apt-daily-upgrade.service loaded activating start start Daily apt upgrade"
+            if "apt-daily-upgrade.service" in args
+            else ""
+        ),
+    )
+    status.save(bot.store, 1, True, 85)
+    bot.store.put(1, "log", 45)
+    monkeypatch.setattr("deploy.offline.time", Obj(time=lambda: clock.now))
+    assert list(pending(bot.store, {1})) == [(1, 45, 100)]
+    last = status.read(bot.store, 1)
+    assert status.offline_card(100, last)["title"] == "Sistem güncellemesi"
+    status.save(bot.store, 1, False, 100, True)
+    clock.now += 8
+    asyncio.run(bot.availability.change(True, [Obj(id=1)]))
+    card = sender.await_args.kwargs
+    fields = dict(card["fields"])
+    assert card["title"] == "Sistem güncellemesi sonrası yeniden çevrimiçi"
+    assert "Ubuntu" in fields["Neden"]
+    assert fields["Güncellenen paketler"] == (
+        "libc6, locales, libc-dev-bin ve 3 paket daha · `2.39-0ubuntu8.13` → `2.39-0ubuntu8.14`"
+    )
+    assert fields["Kapalı kaldığı süre"].endswith("8 saniye")
+    # Çok paketli güncelleme Discord alan sınırını aşmaz.
+    many = ", ".join(f"{'p' * 45}{i}:amd64 ({i // 9}.{'0' * 50}, 9)" for i in range(90))
+    history.write_text(entry(1, "/usr/bin/unattended-upgrade", many))
+    assert 0 < len(outage.updated_packages()) <= 1024
+    # Geçmiş okunamazsa neden yine yazılır, paket alanı çıkmaz.
+    monkeypatch.setattr(outage, "APT_LOG", tmp_path / "yok.log")
+    context = outage.stop_context()
+    assert context == {"cause": "system", "packages": ""}
+    names = dict(outage.recovery(dict(context, online=False), None)[2])
+    assert "Neden" in names and "Güncellenen paketler" not in names

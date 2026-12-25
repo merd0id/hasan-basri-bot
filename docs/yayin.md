@@ -100,6 +100,7 @@ Standart /home dizinindeki yayın kullanıcısıyla kurulum, hasan-basri-stage.s
 ### Bot logunda kesintiyi okuma
 
 - systemd kapanışta çalışan yayın birimini görürse **Planlı bakım** kartına hedef commit'i ekler. **Güncelleme tamamlandı** botun yeni kodla Discord'a bağlandığını gösterir. Yayının son sağlık kontrolünü GitHub Actions üzerinden takip et. Hedef ve çalışan commit farklıysa geri dönüş uyarısı görünür.
+- Kapanış sırasında Ubuntu'nun otomatik güncellemesi (`apt-daily-upgrade.service`) çalışıyorsa **Sistem güncellemesi** kartı gelir. Dönüş kartı nedeni ve `/var/log/apt/history.log` içindeki güncellenen paketleri gösterir. Bir şey yapman gerekmez.
 - Discord Gateway kesintilerinde 15 saniye beklenir. Kesinti devam ederse ilk kopma saatiyle bildirilir. Bu olay tek başına ağ sorununun kaynağını göstermez.
-- systemd hata bildirirse kartta servis sonucu ve varsa çıkış kodu gösterilir. Başarılı bir duruş için yayın bilgisi yoksa servis duruşu bildirilir.
+- systemd hata bildirirse kartta servis sonucu ve varsa çıkış kodu gösterilir. Başarılı bir duruş için yayın veya sistem güncellemesi bilgisi yoksa servis duruşu bildirilir.
 - Linux açılış kimliği değiştiyse dönüş kartı VPS'in yeniden başladığını belirtir. Duruş anı yoksa süre son canlılık ölçümünden tahmin edilir. Kimlik değişimi yeniden başlatmanın sebebini göstermez.
