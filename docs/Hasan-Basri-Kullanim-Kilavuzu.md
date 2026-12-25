@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.25.0"
+version: "12.25.1"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.25.0 · 94 komut · 25 konu
+v12.25.1 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -915,7 +915,7 @@ Filtre varken adet eşleşenleri sayar. `üye:@Deniz adet:10` o kişinin son 10 
 
 **Tüm kanallar** · `üye` ile birlikte `yer:Tüm kanallar` seçersen o kişinin mesajları bütün metin, ses ve sahne kanallarında ve açık konularda aranır. Kapsam seçmezsen son 14 güne bakılır. Önizleme kanal başına sayıyı ve botun izni olmadığı için atlanan kanalları gösterir. Arşivlenmiş konular ve özel not kanalı taranmaz. Bu sürerken sunucuda başka temizlik başlatılamaz.
 
-**Sağ tık menüsü** · Üyeye sağ tıkla, telefonda basılı tut, Uygulamalar → Mesajlarını temizle ile son 14 gündeki mesajlarını bütün kanallarda say. Mesaja sağ tıklayıp Buradan sonrasını temizle seçersen o mesaj ve sonrası sayılır. İkisi de iki onay ister ve yalnızca kurucuya açıktır.
+**Sağ tık menüsü** · Üyeye sağ tıkla, telefonda basılı tut, Uygulamalar → Mesajlarını temizle seç. Bu kanal dersen kapsam menüsü açılır, Tüm kanallar dersen son 14 güne bakılır. Mesaja sağ tıklayıp Buradan sonrasını temizle seçersen o mesaj ve sonrası sayılır. İkisi de iki onay ister ve yalnızca kurucuya açıktır.
 
 Önizlemede kanalı ve aday sayısını kontrol et. Filtresiz temizlikte son 5 seçilirse beş ileti incelenir. Sabitlenenlerin yerine daha eski iletiler alınmaz. Kapsam seçildikten sonra gelen mesajlar korunur. Her onay için 90 saniyen var. Silme kalıcıdır.
 

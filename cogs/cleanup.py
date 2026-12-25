@@ -183,6 +183,55 @@ class ScopeMenu(discord.ui.View):
         await self.admin.start_cleanup(i, scope, from_menu=True, match=self.match)
 
 
+# Üyenin sağ tık menüsünde temizliğin yerini sorar. Seçim yapılmadan hiçbir kanal taranmaz.
+# Kullanan: cogs.context_menus.clean_member.
+# Temel sınıf: discord.ui.View.
+class PlaceMenu(discord.ui.View):
+    # Menüyü açan kurucuya ve seçilen üyeye bağlar. Botun mesajları paneller ve loglar olduğu için
+    # sunucu genelinde silinemez.
+    # Kullandığı: PlaceMenu.everywhere.
+    def __init__(self, admin, owner, match, *, everywhere=True):
+        """Bu kanal ve tüm kanallar düğmelerini hazırla."""
+        super().__init__(timeout=120)
+        self.admin, self.owner, self.match = admin, owner, match
+        self.everywhere.disabled = not everywhere
+
+    # Menü hatasını ortak error işleviyle kullanıcıya gösterir.
+    # Çağıran: hata oluşunca discord.py.
+    # Kullandığı: core.errors.error.
+    async def on_error(self, i, exc, item):
+        """Etkileşim hatasını kullanıcıya bildir."""
+        await error(i, exc)
+
+    # Düğmeye basanın menüyü açan kurucu olduğunu ve yetkilerin sürdüğünü denetler.
+    # Çağıran: PlaceMenu.here, PlaceMenu.everywhere.
+    # Kullandığı: database.store.Denied, verify.
+    def claim(self, i):
+        """Seçimi doğrula ve menüyü kapat."""
+        if i.user.id != self.owner:
+            raise Denied("Bu menü sana ait değil.")
+        verify(i)
+        self.stop()
+
+    # Bulunulan kanal için kapsam menüsüne geçer.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: PlaceMenu.claim, cogs.admin.Admin.scope_menu.
+    @discord.ui.button(emoji="💬", label="Bu kanal", style=discord.ButtonStyle.primary)
+    async def here(self, i, button):
+        """Yalnızca bu kanalı temizle."""
+        self.claim(i)
+        await self.admin.scope_menu(i, self.match, mode="edit")
+
+    # Son 14 gün için sunucu genelinde önizleme başlatır.
+    # Çağıran: düğmeye basılması, PlaceMenu.
+    # Kullandığı: PlaceMenu.claim, cogs.admin.Admin.start_cleanup.
+    @discord.ui.button(emoji="🌐", label="Tüm kanallar")
+    async def everywhere(self, i, button):
+        """Üyenin mesajlarını bütün kanallarda ara."""
+        self.claim(i)
+        await self.admin.start_cleanup(i, "2w", from_menu=True, match=self.match, server=True)
+
+
 # Süren temizliğin onay ve durdurma düğmelerini taşır. Görevin aşamasına göre düğme yazısı değişir.
 # Kullanan: Cleanup.show.
 # Temel sınıf: discord.ui.View.

@@ -5,15 +5,18 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.board import answers, star
-from cogs.cleanup import verify
+from cogs.cleanup import PlaceMenu, verify
 from cogs.community import public
 from cogs.mod_forms import Form, TimeoutForm, WarnForm, open_form, reason_field
 from core.audit import audit_event, destination
 from core.permissions import MENUS, access
+from core.screens import INFO, personal
+from core.theme import ACCENT
 from core.ui import reply
 from database import report_store
 from database.store import Denied
 from services import reports
+from services.message_match import MessageMatch
 
 REPORTS_PER_HOUR = 5
 
@@ -223,16 +226,33 @@ async def show_answers(i: discord.Interaction, message: discord.Message):
     await reply(i, f"Etkinlik yanıtları • {len(rows)} kişi", "\n".join(lines) or "Henüz yanıt yok.")
 
 
-# Kişinin son 14 gündeki mesajlarını bütün kanallarda sayıp onaya sunar. Kimlikle çalıştığı için
-# sunucudan ayrılanlarda da kullanılır.
+# Kişinin mesajlarının nereden temizleneceğini sorar. Kimlikle çalıştığı için sunucudan
+# ayrılanlarda da kullanılır. Bu kanalda süren iş varsa onun durumunu açar.
 # Çağıran: ContextMenus.
-# Kullandığı: core.permissions.access, cogs.admin.Admin.purge.
+# Kullandığı: cogs.cleanup.verify, cogs.cleanup.PlaceMenu, cogs.admin.Admin.start_cleanup,
+# core.screens.personal.
 async def clean_member(i: discord.Interaction, user: discord.User):
-    """Üyenin mesajları için sunucu genelinde temizlik önizlemesi aç."""
-    access(i, True)
+    """Üyenin mesajları için bu kanalı veya tüm kanalları seçtir."""
+    verify(i)
     i.extras["shortcut"] = "temizle"
-    command = i.client.tree.get_command("temizle")
-    await command.callback(command.binding, i, member=user, place="all")
+    admin = i.client.get_cog("Admin")
+    match = MessageMatch(user)
+    if i.channel_id in admin.cleanups:
+        return await admin.start_cleanup(i, "all", match=match)
+    card = discord.Embed(
+        title="🗑️  Üyenin mesajlarını temizle",
+        description=f"<@{user.id}> · Mesajlar nereden silinsin?",
+        color=ACCENT,
+    )
+    card.add_field(name="Bu kanal", value=f"{i.channel.mention} · Kapsamı sonra seçersin")
+    everywhere = user.id != i.client.user.id
+    card.add_field(
+        name="Tüm kanallar",
+        value="Son 14 gün" if everywhere else "Botun panelleri ve logları için kapalı",
+    )
+    card.set_footer(text="Silmeden önce mesajlar sayılır ve iki onay istenir.")
+    view = PlaceMenu(admin, i.user.id, match, everywhere=everywhere)
+    await personal(i, embed=card, view=view, seconds=INFO)
 
 
 # Seçilen mesajı ve ondan sonra yazılanları sayıp onaya sunar.
