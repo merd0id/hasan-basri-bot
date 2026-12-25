@@ -77,7 +77,7 @@ ROWS = (
     (
         "temizle",
         r"(?:mesaj|sohbet|chat|kanal)\w* (?:\w+ ){0,2}(?:sil(?:er|in|me)|temizle)\w*|toplu sil\w*",
-        "Temizlenecek kanalda `/temizle` yaz {isim}, kapsamı seç ve iki kez onayla.",
+        "Temizlenecek kanalda `/temizle` yaz {isim}, kapsamı seç ve iki kez onayla. Üye, tür ve kelimeyle filtreleyebilirsin.",
     ),
     (
         "odapaneli",

@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 12.24.0
+
+`/temizle` artık yalnızca seçtiğin mesajları silebilir.
+
+- **Üye** · `üye` alanıyla bir kişinin mesajlarını temizle. Sunucudan ayrılanlar için Discord kimliği yeterli.
+- **Tür** · Bağlantı, görsel veya dosya, Discord daveti, bot mesajı ve etiket içerenleri ayrı ayrı seç.
+- **Kelime** · `içeren` alanı yazdığın kelimenin veya ifadenin geçtiği mesajları bulur.
+- **Eşleşen adet** · Filtre varken son 10 mesaj, eşleşen son 10 mesajdır.
+- **Örnekli önizleme** · Onay kartı filtreyi, en eski ve en yeni eşleşmeyi ve örnek mesajları gösterir.
+
 ## 12.23.0
 
 Bot logu, sistem güncellemesinden kaynaklanan kısa kesintileri nedeniyle birlikte gösterir.

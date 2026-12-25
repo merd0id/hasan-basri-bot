@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.23.0"
+version: "12.24.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.23.0 · 94 komut · 25 konu
+v12.24.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -118,7 +118,7 @@ Discord Developer Portal’da uygulamayı seç. Botu bot ve applications.command
 Yukarıdan aşağıya bot, Moderatör, Kayıt Yetkilisi, Üye, Kayıtsız ve @everyone sırasını kullan. Kayıt merkezi kullanmıyorsan ilgili ek rolleri atlayabilirsin. Botun rol verebilmesi için Rolleri Yönet izni ve hedef rolden yüksek bir rol gerekir.
 
 ~~~text
-/kurulum moderatör:@Moderatör üye:@Üye
+/kurulum moderatör:@Moderatör üye:@Deniz
 ~~~
 
 Sunucu sahibi olarak çalıştır. Kurulum sonrasında /panel ile özelliklere, /ayarlar ile olay kayıtlarına ve özel oda girişine eriş.
@@ -651,7 +651,7 @@ Komutun mevcut izinlerini daraltır. Rol ve kanal birlikte seçilirse ikisi de g
 
 **Sunucu sahibi** · Sunucu sahibi moderatör ve onaylı üye rollerini belirler.
 
-`/kurulum moderatör:@Moderatör üye:@Üye`
+`/kurulum moderatör:@Moderatör üye:@Deniz`
 
 Alanlar · `moderatör* · üye*`
 
@@ -903,13 +903,17 @@ Uzun silmelerde Durumu yenile ile canlı takibi uzat. /temizle ile devam eden i�
 
 **Sunucu sahibi** · Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.
 
-`/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25`
+`/temizle` · `/temizle kapsam:Son 1 hafta` · `/temizle adet:25` · `/temizle üye:@Deniz tür:Bağlantı`
 
-Alanlar · `kapsam · adet`
+Alanlar · `kapsam · adet · üye · tür · içeren`
 
 **Kapsam** · Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1, 3, 6 veya 12 ay ya da tüm geçmiş. Ay hesabı Türkiye saatinde aynı güne, o gün yoksa ay sonuna gider. Özel adet 1–50 olabilir. Kapsam ve adet birlikte kullanılamaz.
 
-Önizlemede kanalı ve aday sayısını kontrol et. Son 5 seçilirse beş ileti incelenir. Sabitlenenlerin yerine daha eski iletiler alınmaz. Kapsam seçildikten sonra gelen mesajlar korunur. Her onay için 90 saniyen var. Silme kalıcıdır.
+**Filtre** · `üye` yalnızca o kişinin mesajlarını seçer. Sunucudan ayrılan biri için Discord kimliğini yapıştır. `tür` bağlantı, görsel veya dosya, Discord daveti, bot mesajı ya da etiket olabilir. `içeren` yazdığın kelimeyi veya ifadeyi arar, büyük ve küçük harfi ayırmaz. Kelimenin parçası da eşleşir. Birden çok filtre seçersen hepsine uyan mesajlar silinir.
+
+Filtre varken adet eşleşenleri sayar. `üye:@Deniz adet:10` o kişinin son 10 mesajını bulana kadar geçmişe gider. Kapsam seçmezsen menü açılır. Önizleme en eski ve en yeni eşleşmeyi, en çok üç örnek mesajı gösterir. Bot mesajı dışındaki türler ve `içeren` için mesaj içeriği erişimi gerekir.
+
+Önizlemede kanalı ve aday sayısını kontrol et. Filtresiz temizlikte son 5 seçilirse beş ileti incelenir. Sabitlenenlerin yerine daha eski iletiler alınmaz. Kapsam seçildikten sonra gelen mesajlar korunur. Her onay için 90 saniyen var. Silme kalıcıdır.
 
 Önizleme toplu ve tekli silme sayılarını tahmin eder. İki haftalık sınıra yakın ve daha eski iletiler tek tek silinir. Sabitleme olayları gecikebileceğinden işlem sırasında mesaj sabitleme. Sonuç kartında tarama, onay ve silme süreleri ayrıdır. Aynı kanalda tekrar /temizle yazarak durumu aç. Durdur düğmesi devam eden isteğin ardından işlemi keser. Önceki silmeleri geri almaz.
 

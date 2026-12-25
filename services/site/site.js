@@ -973,8 +973,8 @@ const guide = [
     "temizle",
     "Kanal yönetimi",
     "Metin, ses veya sahne kanalındaki mesajları önizle ve iki onayla temizle.",
-    "",
-    "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+    "üye:@Deniz tür:Bağlantı",
+    "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. İstersen üye, mesaj türü veya geçen kelimeyle filtrele. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     [
       [
         "📋 kapsam • İsteğe bağlı",
@@ -985,6 +985,21 @@ const guide = [
         "🔢 adet • İsteğe bağlı",
         "Özel sayı (1–50), kapsam ile birlikte kullanılmaz",
         "Tam sayı • 1–50"
+      ],
+      [
+        "👤 üye • İsteğe bağlı",
+        "Yalnızca bu kişinin mesajları. Ayrılan üye için kimliğini yapıştır",
+        "Üye"
+      ],
+      [
+        "📋 tür • İsteğe bağlı",
+        "Yalnızca bu türdeki mesajlar",
+        "Bağlantı, Görsel veya dosya, Discord daveti, Bot mesajı, Etiket"
+      ],
+      [
+        "✏️ içeren • İsteğe bağlı",
+        "Yalnızca bu kelime veya ifade geçen mesajlar",
+        "Metin • 2–100 karakter"
       ]
     ]
   ],

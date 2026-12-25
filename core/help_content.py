@@ -241,8 +241,8 @@ GUIDE = {
         "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
     ),
     "temizle": (
-        "",
-        "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
+        "üye:@Deniz tür:Bağlantı",
+        "Metin kanalında veya ses ve sahne kanallarının sohbetinde kapsam seç, sayıyı incele ve iki kez onayla. İstersen üye, mesaj türü veya geçen kelimeyle filtrele. Sabitlenmiş mesajlar korunur. Tekrar /temizle ile ilerlemeyi aç veya durdur.",
     ),
     "filtre": (
         "büyükharf:80 emoji:8 bağlantı:True",
