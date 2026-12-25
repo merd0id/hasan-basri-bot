@@ -120,7 +120,7 @@ gh variable set HB_NOTIFICATIONS --body 1
 gh workflow run notifications.yml --ref main
 ```
 
-Kapatmak için HB_NOTIFICATIONS değerini 0 yap. Push, son beş commit özeti, PR, issue, release, seçilmiş Actions sonuçları ve deployment_status olayları desteklenir. PR kodu bildirim işinde çalıştırılmaz. Discord’a gönderilen başlıklar ve yazar bilgileri görünür olacağından hedefi özel tut. GitHub’ın başka bir iş akışından üretilen olayları sınırladığı durumlarda yayın sonucu workflow_run üzerinden izlenebilir. İnternete açık bir gelen webhook noktası yoktur.
+Kapatmak için HB_NOTIFICATIONS değerini 0 yap. Push, son beş commit özeti, PR, issue, release, seçilmiş Actions sonuçları ve deployment_status olayları desteklenir. Bildirim kodu her zaman main dalından alınır. Fork ve Dependabot PR’ları secret alamadığı için bildirim göndermez. Discord’a gönderilen başlıklar ve yazar bilgileri görünür olacağından hedefi özel tut. GitHub’ın başka bir iş akışından üretilen olayları sınırladığı durumlarda yayın sonucu workflow_run üzerinden izlenebilir. İnternete açık bir gelen webhook noktası yoktur.
 
 ## 5. Yedekler
 
