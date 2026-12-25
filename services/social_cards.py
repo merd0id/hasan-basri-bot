@@ -2,6 +2,7 @@
 
 from services.canvas import (
     ACCENT,
+    GOLD,
     MEDALS,
     MUTED,
     OUTER,
@@ -74,6 +75,35 @@ def leaderboard_card(title, subtitle, rows, outside=None):
         card.avatar(112, y + 9, 48, photo, name, medal or ACCENT)
         used = card.text(890, y + 33, value, 22, medal or WHITE, anchor="rm")
         card.text(178, y + 33, name, 24, anchor="lm", limit=890 - used - 178 - 24)
+    return card.png()
+
+
+# Ölçüt birincilerini iki sütunlu kutulara çizer. Kutu sayısı tekse sonuncusu satırı doldurur.
+# Çağıran: cogs.ranks.Ranks.leaders.
+# Kullandığı: services.canvas.Canvas, services.canvas.Canvas.box, services.canvas.Canvas.fit.
+def leaders_card(title, subtitle, rows):
+    """Her ölçütün birincisini avatarıyla çiz.
+
+    rows öğeleri (ölçüt, ad, değer, avatar, eşit puanlı diğer kişi sayısı) biçimindedir.
+    """
+    card = Canvas(934, 118 + 174 * ((len(rows) + 1) // 2) + 6, OUTER)
+    card.text(32, 58, title, 32, limit=870)
+    card.text(32, 94, subtitle, 20, MUTED, bold=False, limit=870)
+    for index, (label, name, value, photo, others) in enumerate(rows):
+        alone = index == len(rows) - 1 and index % 2 == 0
+        x, y = 20 + 453 * (index % 2), 118 + 174 * (index // 2)
+        width = 894 if alone else 441
+        card.box(x, y, width, 160, 14, PANEL)
+        name = card.name(name)
+        card.avatar(x + 24, y + 32, 96, photo, name, GOLD, 3)
+        left, limit = x + 146, width - 146 - 22
+        card.text(left, y + 44, label.replace("i", "İ").upper(), 17, MUTED, limit=limit)
+        extra = f"+{others} kişi" if others else ""
+        room = card.width(extra, 18, False) + 12 if extra else 0
+        used = card.text(left, y + 84, name, 28, limit=limit - room)
+        if extra:
+            card.text(left + used + 12, y + 84, extra, 18, MUTED, bold=False)
+        card.fit(left, y + 124, value, 26, GOLD, limit=limit)
     return card.png()
 
 

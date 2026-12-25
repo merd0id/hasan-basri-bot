@@ -39,7 +39,7 @@ from services.ranking import (
     streak,
     today,
 )
-from services.social_cards import leaderboard_card, rank_card
+from services.social_cards import leaderboard_card, leaders_card, rank_card
 
 periods = [ac.Choice(name=name, value=key) for key, name in PERIODS.items()]
 metrics = [ac.Choice(name=name, value=key) for key, name in METRICS.items()]
@@ -83,7 +83,7 @@ def eligible(room):
 
 
 # Ölçütün değerini süre, XP veya adet olarak yazar.
-# Çağıran: top_lines, winners, Leaderboard, Leaderboard.picture.
+# Çağıran: top_lines, winner_line, Leaderboard, Leaderboard.picture, Ranks.leaders.
 # Kullandığı: services.ranking.duration.
 def readable(score, metric):
     """Süre veya puanı ölçüte göre biçimlendir."""
@@ -103,7 +103,7 @@ def scope(interaction):
 
 
 # Sıralama döneminin başlangıç ve bitiş tarihini yazar. Süren dönemde bitiş olarak bugünü gösterir.
-# Çağıran: winners, Leaderboard.
+# Çağıran: winners, Leaderboard, Ranks.leaders.
 # Kullandığı: services.ranking.bounds, services.ranking.today.
 def period_label(period, anchor):
     """Dönem için kullanıcıya gösterilecek başlığı oluştur."""
@@ -156,25 +156,41 @@ def top_lines(leaders, metric):
     )
 
 
-# Her ölçütün birincilerini tek metinde toplar. Eşit puanlılar birlikte yazılır.
-# Çağıran: Ranks.leaderboard.
-# Kullandığı: period_label, readable.
-def winners(scores, period, anchor):
-    """Her ölçütün liderlerini tek metinde topla. Eşit puanlar aynı sırayı paylaşır."""
-    if not scores:
-        return "Bu dönemde henüz kayıt yok."
-    lines = [period_label(period, anchor)]
-    for key, label in METRICS.items():
+# Her ölçütün en yüksek değerini paylaşan üyeleri bulur. Tek günde herkesin aktif günü 1 olduğu için
+# o ölçüt günlük dönemde atlanır.
+# Çağıran: winners, Ranks.leaders.
+def peaks(scores, period):
+    """Ölçütleri ve birincilerini sırayla döndür."""
+    found = []
+    for key in METRICS:
         if key == "days" and period == "day":
             continue
         peak = max((getattr(s, key) for s in scores), default=0)
         if peak:
-            tied = [s for s in scores if getattr(s, key) == peak]
-            users = " · ".join(f"<@{s.user}>" for s in tied[:5])
-            if len(tied) > 5:
-                users += f" ve {len(tied) - 5} kişi"
-            lines.append(f"**{label}**  /  {readable(tied[0], key)}\n{users}")
-    return "\n\n".join(lines)
+            found.append((key, [s for s in scores if getattr(s, key) == peak]))
+    return found
+
+
+# Bir ölçütün birincilerini etiketleyerek yazar. Eşit puanlılar birlikte yazılır.
+# Çağıran: winners, Ranks.leaders.
+# Kullandığı: readable.
+def winner_line(key, tied):
+    """Tek ölçütün başlığını, değerini ve birincilerini yaz."""
+    users = " · ".join(f"<@{s.user}>" for s in tied[:5])
+    if len(tied) > 5:
+        users += f" ve {len(tied) - 5} kişi"
+    return f"**{METRICS[key]}**  /  {readable(tied[0], key)}\n{users}"
+
+
+# Her ölçütün birincilerini tek metinde toplar. Görsel gönderilemediğinde kullanılır.
+# Çağıran: Ranks.leaders.
+# Kullandığı: period_label, peaks, winner_line.
+def winners(scores, period, anchor):
+    """Her ölçütün liderlerini tek metinde topla. Eşit puanlar aynı sırayı paylaşır."""
+    found = peaks(scores, period)
+    if not found:
+        return "Bu dönemde henüz kayıt yok."
+    return "\n\n".join([period_label(period, anchor), *(winner_line(*row) for row in found)])
 
 
 # Seçilen ölçütün ilk onunu gösterir, düğmelerle diğer ölçütlere geçer.
@@ -584,6 +600,49 @@ class Ranks(commands.Cog):
                 pass
         await personal(interaction, **kwargs, mode="followup", seconds=INFO)
 
+    # Bütün ölçütlerin birincilerini tek görselde gösterir. Eşitlik varsa birlikte birinci olanların
+    # adları kartın metninde yazar. Görsel üretilemezse liste metin olarak gider.
+    # Çağıran: Ranks.leaderboard.
+    # Kullandığı: peaks, winner_line, winners, period_label, readable, services.avatars.member_photo,
+    # services.social_cards.leaders_card, core.presentation.command_card, core.screens.personal.
+    async def leaders(self, interaction, scores, period, anchor):
+        """Her ölçütün birincisini avatarıyla gönder."""
+        title = f"Enler  /  {PERIODS[period]}"
+        found = peaks(scores, period)
+        text = command_card(interaction, title, winners(scores, period, anchor))
+        if not found or not interaction.app_permissions.attach_files:
+            return await personal(interaction, embed=text, seconds=INFO)
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        members = []
+        for _, tied in found:
+            present = (interaction.guild.get_member(s.user) for s in tied)
+            # Eşitlikte ayrılmış üye yerine sunucudaki birinci gösterilir.
+            members.append(next((m for m in present if m), None))
+        photos = await asyncio.gather(*(member_photo(m, 256) for m in members))
+        rows = [
+            (
+                METRICS[key],
+                m.display_name if m else "Ayrılmış üye",
+                readable(tied[0], key),
+                photo,
+                len(tied) - 1,
+            )
+            for (key, tied), m, photo in zip(found, members, photos, strict=True)
+        ]
+        kwargs = {"embed": text}
+        try:
+            buffer = await asyncio.to_thread(
+                leaders_card, title, period_label(period, anchor), rows
+            )
+            shared = "\n\n".join(winner_line(*row) for row in found if len(row[1]) > 1)
+            card = command_card(interaction, title, shared)
+            card.set_image(url="attachment://enler.png")
+            file = discord.File(buffer, filename="enler.png", description=title)
+            kwargs = {"embed": card, "file": file}
+        except (OSError, ValueError):
+            pass
+        await personal(interaction, **kwargs, mode="followup", seconds=INFO)
+
     # Dönem ve ölçüte göre sıralama ekranını açar. Bütün ölçütler istenirse yalnızca liderleri
     # listeler.
     # Çağıran: Discord'da /sıralama komutu.
@@ -606,9 +665,7 @@ class Ranks(commands.Cog):
         self.refresh(interaction.guild)
         scores = self.data.scores(guild, period, anchor)
         if metric == "all":
-            return await reply(
-                interaction, f"Enler  /  {PERIODS[period]}", winners(scores, period, anchor)
-            )
+            return await self.leaders(interaction, scores, period, anchor)
         view = Leaderboard(interaction, scores, period, metric, anchor)
         kwargs = {"view": view} if scores else {}
         if not view.pictured(interaction):

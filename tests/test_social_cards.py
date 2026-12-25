@@ -22,7 +22,7 @@ from services.canvas import (
     runs,
 )
 from services.ranking import Score, today
-from services.social_cards import leaderboard_card, rank_card
+from services.social_cards import leaderboard_card, leaders_card, rank_card
 
 
 # Üretilen kartın istenen noktasındaki rengi okur.
@@ -198,6 +198,47 @@ def test_leaderboard_command(store, attach):
     asyncio.run(exercise())
 
 
+# Enler kartının görselini, eşitlik metnini ve metne dönüşünü sınar.
+@pytest.mark.parametrize("mode", ["image", "failure", "denied", "empty"])
+def test_leaders_command(store, monkeypatch, mode):
+    # Hepsinin liderleri seçeneğini dört durumda çalıştırır.
+    # Çağıran: test_leaders_command.
+    # Kullandığı: interaction, cogs.ranks.Ranks, services.ranking.Score,
+    # cogs.ranks.Ranks.leaderboard.
+    async def exercise():
+        i = interaction(store, mode != "denied")
+        if mode == "failure":
+            monkeypatch.setattr("cogs.ranks.leaders_card", Mock(side_effect=OSError()))
+        ranks = Ranks(Obj(store=store, allowed={1}))
+        ranks.refresh = Mock()
+        scores = [Score(1, 10, seconds=60, days=2), Score(2, 5, days=2)]
+        ranks.data.scores = Mock(return_value=[] if mode == "empty" else scores)
+        await Ranks.leaderboard.callback(ranks, i, metric="all")
+        deferred = mode in ("image", "failure")
+        sent = (i.followup.send if deferred else i.response.send_message).await_args.kwargs
+        text = sent["embed"].description
+        assert ("file" in sent) == (mode == "image")
+        if mode == "image":
+            assert sent["embed"].image.url == f"attachment://{sent['file'].filename}"
+            # Yalnızca eşitlik olan ölçüt metinde yazar.
+            assert "Aktif gün" in text and "<@2>" in text and "Ses süresi" not in text
+        elif mode == "empty":
+            assert "kayıt yok" in text
+        else:
+            assert "Ses süresi" in text and "<@1>" in text
+
+    asyncio.run(exercise())
+
+
+# Enler kartının kutu sayısına göre yüksekliğini ve uzun değerlerde sığdığını sınar.
+# Kullandığı: services.social_cards.leaders_card.
+@pytest.mark.parametrize(("count", "height"), [(1, 298), (3, 472), (4, 472)])
+def test_leaders_card_size(count, height):
+    rows = [("Puanlı mesaj", "W" * 32, "123456789 puanlı mesaj", None, 12)] * count
+    with Image.open(leaders_card("Enler", "Tarih", rows)) as image:
+        assert image.size == (934, height)
+
+
 # Botun bütün görsellerinin aynı dış zemini kullandığını, temanın yalnızca rengi değiştirdiğini
 # sınar.
 # Kullandığı: services.ranking.Score, services.social_cards.rank_card,
@@ -216,6 +257,7 @@ def test_cards_share_the_same_frame():
     cards = [
         rank_card("Ada", 5, "#1"),
         leaderboard_card("Hafta", "Tarih", [("#1", "Ada", "5 XP", None, True)]),
+        leaders_card("Enler", "Tarih", [("XP", "Ada", "5 XP", None, 0)]),
         promotion_card("Ada", 1, 2, 150),
         arrival_png("Ada", "Sunucu", 5, None, False),
         bracket_card("Kupa", [[(1, 2, None)]], {1: "Ada", 2: "Ece"}),
