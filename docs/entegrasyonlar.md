@@ -29,7 +29,7 @@ sudo systemctl restart hb-monitor
 - 400 altındaki yanıtlar başarılı sayılır. Oturumsuz `/panel` isteği girişe yönlenir, bu da panelin çalıştığını gösterir. Yönlendirme izlenmez. Discord API için 500 altı yeterlidir.
 - Üç ardışık hatada Sistem kanalına uyarı, iki ardışık başarıda kesinti süresi gelir. Adreslerin sertifikası için 10 ve 3 günden az kalınca uyarı gönderilir.
 - İnternet veya Discord kesikken webhook iletilemez. Uyarılar 24 saat kuyrukta bekler ve bağlantı dönünce gider. Tam kesintiyi anında görmek için aşağıdaki dış erişim işini aç.
-- TCP yeniden gönderim oranı hattaki kaybın göstergesidir. Dakikada 500 segmentten az trafikte hesaplanmaz.
+- TCP yeniden gönderim oranı kurulmuş bağlantılardaki kaybın göstergesidir. Port taramasında artan bağlantı kurma (SYN) tekrarları sayılmaz. Dakikada 500 segmentten az trafikte hesaplanmaz.
 - Adres hatalıysa site kontrolü kapanır, diğer ölçümler sürer. Hatayı `journalctl -u hb-monitor` gösterir.
 
 İzleyici ayrıca başarısız olan diğer systemd servislerini ve Linux’un bellek yetersizliğinde kapattığı süreçleri bildirir.

@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.27.2
+
+- **TCP yeniden gönderim uyarısı** · Port taramalarının ve yanıtsız adreslerin bağlantı kurma tekrarları artık orana katılmaz. Uyarı yalnızca kurulmuş bağlantılardaki kayıpta gelir.
+
 ## 12.27.1
 
 - **Kayıtsız rolü uyarısı** · Otomatik Kayıtsız rolünde fazladan izin varsa `/kayıtkur` ve web paneli sorunlu kanalı, kategoriyi ve izni adıyla gösterir.

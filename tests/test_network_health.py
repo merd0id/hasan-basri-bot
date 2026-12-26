@@ -95,10 +95,13 @@ def test_certificate_warnings():
 # Ağ hızının ve veri kaybının sayaç farklarından doğru hesaplandığını sınar.
 # Kullandığı: services.network_health.flow.
 def test_flow():
-    old = {"rx": 1000, "tx": 500, "faults": 2, "sent": 100, "again": 1}
-    new = {"rx": 7000, "tx": 3500, "faults": 5, "sent": 1100, "again": 51}
+    old = {"rx": 1000, "tx": 500, "faults": 2, "sent": 100, "again": 1, "syn": 0}
+    new = {"rx": 7000, "tx": 3500, "faults": 5, "sent": 1100, "again": 51, "syn": 0}
     assert nh.flow(old, new, 60) == {"rx": 100, "tx": 50, "faults": 3, "loss": 5.0}
     assert nh.flow(old, new | {"sent": 200}, 60)["loss"] is None
+    # Port taramasının SYN tekrarları kayıp sayılmaz, kurulmuş bağlantıdaki kayıp sayılır.
+    assert nh.flow(old, new | {"again": 609, "syn": 604}, 60)["loss"] == 0.4
+    assert nh.flow(old, new | {"syn": 60}, 60)["loss"] == 0
     assert nh.flow(new, old, 60) == {} and nh.flow(None, new, 60) == {}
 
 
@@ -110,10 +113,20 @@ def test_counters_skip_virtual_links(monkeypatch):
         "/proc/net/dev": ["Inter-| x", " face |y"]
         + [f"{name}: {row}" for name in ("lo", "eth0", "docker0", "veth1a", "br-9")],
         "/proc/net/snmp": ["Tcp: InSegs OutSegs RetransSegs", "Tcp: 9 80 3"],
+        "/proc/net/netstat": [
+            "TcpExt: SyncookiesSent TCPSynRetrans",
+            "TcpExt: 0 2",
+            "IpExt: InOctets",
+            "IpExt: 5",
+        ],
     }
     for target in (nh, system_health):
         monkeypatch.setattr(target, "lines", lambda path: files.get(path, []))
-    assert nh.counters() == {"rx": 1, "tx": 9, "faults": 3 + 4 + 11 + 12, "sent": 80, "again": 3}
+    expected = {"rx": 1, "tx": 9, "faults": 3 + 4 + 11 + 12, "sent": 80, "again": 3, "syn": 2}
+    assert nh.counters() == expected
+    # Eski çekirdekte SYN sayacı yoksa ölçüm sürer.
+    del files["/proc/net/netstat"]
+    assert nh.counters() == expected | {"syn": 0}
     files["/proc/net/dev"] = []
     assert nh.counters() is None
 
@@ -152,7 +165,8 @@ def test_monitor_queues_network_events(tmp_path, monkeypatch):
     monkeypatch.setattr(module, "STATE", tmp_path / "state")
     monkeypatch.setattr(module, "probe", AsyncMock(return_value={nh.DNS: UP, nh.API: DOWN}))
     samples = iter(
-        {"rx": 0, "tx": 0, "faults": 0, "sent": n * 1000, "again": n * 300} for n in range(9)
+        {"rx": 0, "tx": 0, "faults": 0, "sent": n * 1000, "again": n * 300, "syn": 0}
+        for n in range(9)
     )
     monkeypatch.setattr(module, "counters", lambda: next(samples))
 

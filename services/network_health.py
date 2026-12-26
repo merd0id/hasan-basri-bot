@@ -14,7 +14,8 @@ API_URL = "https://discord.com/api/v10/gateway"
 TIMEOUT = 8
 FAILURES = 3
 CERT_DAYS = (10, 3)
-# Yüzde olarak yeniden gönderilen TCP segmenti. Düşük trafikte tek kayıp bile oranı şişirir.
+# Yüzde olarak yeniden gönderilen TCP segmenti, SYN tekrarları hariç. Düşük trafikte tek
+# kayıp bile oranı şişirir.
 LOSS = [10, 25]
 MIN_SEGMENTS = 500
 
@@ -127,12 +128,17 @@ def counters() -> dict | None:
     if len(tcp) != 2 or not links:
         return None
     named = dict(zip(*tcp, strict=False))
+    # Port taraması ve yanıtsız adresler yalnızca SYN tekrarını artırır, hattaki kaybı göstermez.
+    # Sayaç yoksa sıfır kalır ve bütün tekrarlar sayılır.
+    extra = [s.split()[1:] for s in lines("/proc/net/netstat") if s.startswith("TcpExt:")]
+    syn = dict(zip(*extra, strict=False)).get("TCPSynRetrans", 0) if len(extra) == 2 else 0
     return {
         "rx": sum(r[0] for r in links),
         "tx": sum(r[8] for r in links),
         "faults": sum(r[2] + r[3] + r[10] + r[11] for r in links),
         "sent": int(named["OutSegs"]),
         "again": int(named["RetransSegs"]),
+        "syn": int(syn),
     }
 
 
@@ -151,7 +157,9 @@ def flow(before: dict | None, after: dict | None, seconds: float) -> dict:
         "loss": None,
     }
     if diff["sent"] >= MIN_SEGMENTS:
-        result["loss"] = round(min(100, 100 * diff["again"] / diff["sent"]), 2)
+        # İki dosya art arda okunduğu için SYN farkı toplamı az da olsa geçebilir.
+        again = max(0, diff["again"] - diff["syn"])
+        result["loss"] = round(min(100, 100 * again / diff["sent"]), 2)
     return result
 
 
