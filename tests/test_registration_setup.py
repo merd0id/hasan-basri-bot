@@ -9,7 +9,14 @@ import discord
 import pytest
 
 from cogs.controls import Controls
-from cogs.registration_setup import SetupWizard, assign_guest, discover, find, permissions
+from cogs.registration_setup import (
+    SetupWizard,
+    assign_guest,
+    check_guest,
+    discover,
+    find,
+    permissions,
+)
 from database.store import Denied, Store
 
 
@@ -165,3 +172,34 @@ def test_existing_registration_roles(interaction):
     roles[2].permissions.manage_roles = True
     with pytest.raises(Denied):
         check_roles(g, roles)
+
+
+# Kayıtsız rolünün, @everyone rolünde zaten bulunan izinlerle kabul edildiğini, fazladan izin
+# açtığında ise sorunlu kanalın hata metninde yazdığını sınar.
+def test_guest_check_names_channel(interaction):
+    g = interaction.guild
+    guest = Role(10, "Kayıtsız")
+    seen = discord.PermissionOverwrite(view_channel=True, read_message_history=True)
+
+    # Karşılama kanalını açar, sonra gizli kanalda ve rolün kendisinde izin bırakır.
+    # Çağıran: test_guest_check_names_channel.
+    # Kullandığı: cogs.registration_setup.check_guest.
+    async def run():
+        welcome = await g.create_text_channel(
+            "karşılama", overwrites={g.default_role: seen, guest: seen}
+        )
+        check_guest(g, guest, set())
+        welcome.overwrites[guest] = discord.PermissionOverwrite(
+            view_channel=True, send_messages=True
+        )
+        with pytest.raises(Denied, match="karşılama kanalı · Mesaj gönder$"):
+            check_guest(g, guest, set())
+        check_guest(g, guest, {welcome.id})
+        await g.create_text_channel("yönetim", overwrites={guest: seen})
+        with pytest.raises(Denied, match="yönetim kanalı · Kanalları görüntüle"):
+            check_guest(g, guest, {welcome.id})
+        guest.permissions = discord.Permissions(connect=True)
+        with pytest.raises(Denied, match="Rolün kendisi · Sese bağlan"):
+            check_guest(g, guest, {ch.id for ch in g.channels})
+
+    asyncio.run(run())

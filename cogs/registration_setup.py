@@ -8,6 +8,7 @@ import discord
 from cogs.hub import View, module
 from cogs.registration import DEFAULT_DM, Form, publish_panel
 from core.audit import audit_event, destination, usable
+from core.audit_details import PERMISSIONS
 from core.permissions import access, safe_role
 from core.presentation import heading
 from core.screens import INFO, SETTINGS, personal, screen_modal
@@ -615,16 +616,41 @@ class PublishView(View):
 
 
 # Kayıtsız rolünün başka kanalları açmadığını doğrular. Rol herkese kendiliğinden verildiği için bu
-# denetim zorunludur.
+# denetim zorunludur. Sorunlu izinleri ve kanalları hata metninde adıyla gösterir.
 # Çağıran: cogs.dashboard.Dashboard.perform, apply, assign_guest.
-# Kullandığı: core.permissions.safe_role, database.store.Denied.
+# Kullandığı: core.permissions.safe_role, core.audit_details.PERMISSIONS, database.store.Denied.
 def check_guest(g, role, public_ids):
     """Otomatik verilen rol başka özel kanalları açmamalı."""
     safe_role(g, role)
-    if role.permissions.value or any(
-        ch.id not in public_ids and ch.overwrites_for(role).pair()[0].value for ch in g.channels
-    ):
-        raise Denied("Otomatik Kayıtsız için ek izin taşımayan bir rol kullan veya seçeneği kapat.")
+
+    # Açık izinleri Türkçe adlarıyla virgülle sıralar.
+    # Çağıran: check_guest.
+    def names(perms):
+        return ", ".join(PERMISSIONS.get(key, key) for key, active in perms if active)
+
+    problems = []
+    if role.permissions.value:
+        problems.append("Rolün kendisi · " + names(role.permissions))
+    for ch in g.channels:
+        if ch.id in public_ids:
+            continue
+        allow = ch.overwrites_for(role).pair()[0]
+        # @everyone kanalda aynı izne zaten sahipse rol yeni bir erişim açmaz. Karşılama kanalının
+        # görünürlük ayarı da Kayıtsız rolüne böyle izin yazar.
+        if allow.value:
+            extra = discord.Permissions(allow.value & ~ch.permissions_for(g.default_role).value)
+            if extra.value:
+                # Web paneli kanal etiketlerini çözmediği için kanalın adını yaz.
+                kind = "kategorisi" if isinstance(ch, discord.CategoryChannel) else "kanalı"
+                problems.append(f"{ch.name} {kind} · {names(extra)}")
+    if problems:
+        more = len(problems) - 10
+        raise Denied(
+            f"{role.name} rolü yeni gelenlere otomatik verileceği için ek izin taşımamalı. "
+            "Şu izinleri kaldır veya otomatik rol seçeneğini kapat:\n"
+            + "\n".join("• " + line for line in problems[:10])
+            + (f"\n• ve {more} yer daha" if more > 0 else "")
+        )
 
 
 # Yeni katılan üyeye kayıtsız rolünü verir. Onaylı üyeye ve yetkiliye dokunmaz, sorun olursa loga

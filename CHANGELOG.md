@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.27.1
+
+- **Kayıtsız rolü uyarısı** · Otomatik Kayıtsız rolünde fazladan izin varsa `/kayıtkur` ve web paneli sorunlu kanalı, kategoriyi ve izni adıyla gösterir.
+- **Karşılama kanalı** · Botun karşılama kanalında Kayıtsız rolüne verdiği görme izni artık kayıt kurulumunu durdurmaz. @everyone rolünde zaten olan izinler ek izin sayılmaz.
+
 ## 12.27.0
 
 - **Enler kartı** · `/sıralama ölçüt:Hepsinin liderleri` her ölçütün birincisini avatarıyla tek görselde gösterir. Eşitlikte birlikte birinci olanlar kartın üstünde yazar.
