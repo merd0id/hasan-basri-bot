@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.28.0"
+version: "12.29.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.28.0 · 94 komut · 25 konu
+v12.29.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -447,7 +447,7 @@ Yıldız (*) zorunlu alanı gösterir. Diğer alanlar isteğe bağlıdır. İlgi
 
 `/yardım`
 
-Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.
+Konu ve komut seç veya Ara ile örnek bul. Kısayollar düğmesi ! ile yazılan komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.
 
 #### /ping
 
@@ -1436,6 +1436,6 @@ Kurucu olarak `/webpanel` ile giriş yap. **Komut yönetimi** sayfasında Etkin 
 - `!` yardım menüsünü açar. `!yardım casino` ilgili örneği getirir. `!.yardim casino` da kullanılabilir.
 - `!sıralama` (`!top`), `!seviye` ve `!zenginler` sonucu doğrudan kanala yazar. Kartı herkes görür ve silinmez. Ölçüt düğmelerini yalnızca komutu yazan kullanır, 5 dakika basılmazsa düğmeler kalkar. Aynı komutların slash hâli kişisel açılır.
 - `!ping` kanalda gecikmeyi gösterir. Diğer komutlar için çıkan düğmeyi yalnızca mesajı yazan kişi kullanabilir. Komutun kendisi ve açma kartı kanalda görünür.
-- `!bilgi @üye` ve `!seviye @üye` üye etiketi alır. Diğer seçenekler için slash komutlarını kullan. `/yardım` ayrıntılarında geçerli kısayolları bulabilirsin.
+- `!bilgi @üye` ve `!seviye @üye` üye etiketi alır. Diğer seçenekler için slash komutlarını kullan. Geçerli kısayolların tamamı `/yardım` → **Kısayollar** düğmesindedir.
 - Varsayılan bekleme süresi kişi başına 3 saniye, açma kartının ömrü 60 saniyedir. Kişisel ekranların kendi süreleri korunur. İsteğe bağlı komut silme için Mesajları Yönet izni gerekir. Ekli mesajlar silinmez.
 - Kullanım sayaçları bot yeniden başladığında sıfırlanır. Yönetim, para transferi ve moderasyon işlemleri yalnızca slash komutlarıyla yapılır.

@@ -9,7 +9,16 @@ import discord
 import pytest
 
 from core.help_panel import HelpView
-from core.start_panel import BUTTONS, GoalView, StartView, TopicPicker, goals, open_goal
+from core.shortcuts import COMMANDS, KEY, settings
+from core.start_panel import (
+    BUTTONS,
+    GoalView,
+    ShortcutsView,
+    StartView,
+    TopicPicker,
+    goals,
+    open_goal,
+)
 from database.store import Denied
 from services import live_panel, setup_guide
 from tests.test_ui import context  # noqa: F401
@@ -148,6 +157,57 @@ def test_search_opens_guide(i):
             await start.show(i, None, query="qqqq")
         stranger = Obj(**{**i.__dict__, "user": Obj(id=99, get_role=lambda role: None)})
         assert not await start.interaction_check(stranger)
+
+    asyncio.run(run())
+
+
+# Kısayol düğmesinin yalnızca kullanılabilir kısayol varken çıktığını ve listenin üyenin
+# erişimine uyduğunu sınar.
+def test_shortcut_list(i):
+    # Listeyi izinli kanalın dışından açar, sonra kısıtları ve görünmeyen kanalı dener.
+    # Çağıran: test_shortcut_list.
+    # Kullandığı: member, core.start_panel.StartView, core.start_panel.ShortcutsView,
+    # core.help_panel.HelpView, core.shortcuts.settings, database.store.Denied.
+    async def run():
+        member(i)
+        store = i.client.store
+        for view in (StartView(i), HelpView(i)):
+            assert view.shortcuts not in view.children
+        perms = discord.Permissions(view_channel=True, use_application_commands=True)
+        room = Obj(id=40, mention="<#40>", permissions_for=lambda _: perms)
+        i.guild.get_channel = {40: room}.get
+        cfg = settings(store, 1) | {"enabled": True, "channels": ["40", "41"]}
+        cfg["disabled"] = ["takvim"]
+        store.put(1, KEY, json.dumps(cfg))
+        store.put(1, "policy:market", json.dumps([0, 77]))
+        # Yalnızca kısayol kanalında açık komut, /yardım başka kanaldan açılsa da listelenir.
+        store.put(1, "policy:casino", json.dumps([0, 40]))
+        assert i.channel_id != 40
+        for view in (StartView(i), HelpView(i)):
+            assert view.shortcuts in view.children and len(view.to_components()) <= 5
+            await view.shortcuts.callback(i)
+            sent = i.response.edit_message.call_args.kwargs
+            assert isinstance(sent["view"], ShortcutsView)
+            shown, private = sent["embed"].description.split("🔒")
+            assert "<#40>" in shown and "`!sıralama` · `!top`" in shown and "`!ping`" in shown
+            assert "`!bakiye` · `!b`" in private and "`!casino`" in private and "`!renk`" in private
+            assert "!market" not in private and "!takvim" not in private
+        await sent["view"].back.callback(i)
+        assert isinstance(i.response.edit_message.call_args.kwargs["view"], StartView)
+
+        # En uzun kısayollar da kart sınırına sığar.
+        cfg["aliases"] = {n: " ".join([chr(97 + k) * 11] * 4) for k, n in enumerate(COMMANDS)}
+        cfg["disabled"] = []
+        store.put(1, KEY, json.dumps(cfg))
+        assert len(ShortcutsView(i).card().description) <= 4096
+
+        i.user.get_role = lambda role: None
+        assert "renk" not in ShortcutsView(i).names
+        perms.view_channel = False
+        start = StartView(i)
+        assert start.shortcuts not in start.children
+        with pytest.raises(Denied):
+            ShortcutsView(i)
 
     asyncio.run(run())
 

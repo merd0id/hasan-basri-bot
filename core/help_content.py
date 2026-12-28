@@ -115,7 +115,7 @@ GUIDE = {
     ),
     "yardım": (
         "",
-        "Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
+        "Konu ve komut seç veya Ara ile örnek bul. Kısayollar düğmesi ! ile yazılan komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
     ),
     "ping": ("", "Yanıt gecikiyorsa ilk kontrolü bununla yap."),
     "botbilgi": (

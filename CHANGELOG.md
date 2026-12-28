@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 12.29.0
+
+- **Kısayollar düğmesi** · `/yardım` ekranı `!` ile yazabileceğin bütün komutları tek kartta gösterir. Hangi kanalda çalıştıkları ve sonucu kimin gördüğü de yazar. Kart her kanalda açılır.
+
 ## 12.28.0
 
 - **Herkese açık sıralama** · İzin verilen kanalda `!sıralama` (`!top`), `!seviye` ve `!zenginler` sonucu doğrudan kanala yazılır, düğmeye basmak gerekmez. Kart silinmez, herkes görür.
