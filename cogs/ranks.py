@@ -18,7 +18,7 @@ from core.config import BOT_NAME
 from core.loops import resilient
 from core.permissions import access
 from core.presentation import command_card
-from core.screens import INFO, personal
+from core.screens import ERROR, INFO, personal
 from core.theme import ACCENT
 from core.ui import reply
 from database.community import close_month
@@ -205,6 +205,8 @@ class Leaderboard(discord.ui.View):
         super().__init__(timeout=300)
         self.original = interaction
         self.actor = interaction.user.id
+        # Kanala yazılan kartta "Sen" herkese başka anlam taşır, üyenin etiketi kullanılır.
+        self.public = "post" in getattr(interaction, "extras", {})
         self.everyone = scores
         self.period = period
         self.dates = period_label(period, anchor)
@@ -233,9 +235,14 @@ class Leaderboard(discord.ui.View):
         self.summary = ""
         if self.outside:
             place = placement(self.scores, self.outside, metric)
-            self.summary = f"Sen  •  **{place}**  •  {readable(self.outside, metric)}"
+            who = f"<@{self.actor}>" if self.public else "Sen"
+            self.summary = f"{who}  •  **{place}**  •  {readable(self.outside, metric)}"
         elif index is None and self.scores:
-            self.summary = "Bu sıralamada henüz yerin yok."
+            self.summary = (
+                f"<@{self.actor}> bu sıralamada henüz yer almıyor."
+                if self.public
+                else "Bu sıralamada henüz yerin yok."
+            )
         for key, button in self.buttons.items():
             button.disabled = key == metric
             button.style = (
@@ -293,11 +300,23 @@ class Leaderboard(discord.ui.View):
         """Görsel için kayıt ve Dosya Ekle izni gerekir."""
         return bool(self.scores) and i.app_permissions.attach_files
 
-    # Düğmeleri yalnızca sıralamayı açan üyeye, izinli sunucuda kullandırır.
+    # Düğmeleri yalnızca sıralamayı açan üyeye, izinli sunucuda kullandırır. Kanaldaki kartta
+    # başkası basarsa ne yapacağını kişisel yanıtla söyler.
     # Çağıran: her tıklamadan önce discord.py.
+    # Kullandığı: core.screens.personal.
     async def interaction_check(self, i):
         """Etkileşimi işleme almadan önce erişimi denetle."""
-        return i.user.id == self.actor and i.guild_id in i.client.allowed
+        if i.guild_id not in i.client.allowed:
+            return False
+        if i.user.id == self.actor:
+            return True
+        if self.public:
+            await personal(
+                i,
+                "Bu kartı başka bir üye açtı. Kendi sıralaman için /sıralama kullan.",
+                seconds=ERROR,
+            )
+        return False
 
     # Seçilen ölçütü açar ve görseli yeniler. Görsel hazırlanırken Discord yanıt süresi dolmasın
     # diye isteği önce kabul eder.

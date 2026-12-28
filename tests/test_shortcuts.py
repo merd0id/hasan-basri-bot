@@ -1,6 +1,6 @@
 import asyncio
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import discord
 import pytest
@@ -8,6 +8,7 @@ import pytest
 from core import shortcuts as s
 from core.bot import create_bot
 from database.store import Denied, Store
+from services.ranking import Score
 
 
 # Kısayolları tek kanalda açık bot, örnek mesaj ve ayar verir.
@@ -179,5 +180,70 @@ def test_help_and_ping(setup):
         assert await s.handle(bot, m)
         assert m.channel.send.await_args.kwargs["view"] is None
         assert bot.shortcut_counts[1]["text"] == 2
+
+    asyncio.run(run())
+
+
+# Sıralama kısayollarının sonucu düğmesiz ve kalıcı olarak kanala yazdığını sınar.
+def test_public_results(setup):
+    bot, m, _cfg = setup
+
+    # Üç açık komutu yazar, sonra kart düğmesini başka üyeyle dener.
+    # Çağıran: test_public_results.
+    # Kullandığı: core.bot.Bot.load_modules, core.shortcuts.handle, services.ranking.Score.
+    async def run():
+        await bot.load_modules()
+        ranks = bot.get_cog("Ranks")
+        ranks.refresh = Mock()
+        ranks.data.scores = Mock(return_value=[Score(n, 20 - n) for n in range(1, 12)])
+        m.guild.get_member = lambda _: None
+        m.author.id = 11
+        m.author.display_name = "Ada"
+        m.author.display_avatar = None
+        # Dosya izni yoksa bütün kartlar metin olarak gider.
+        m.channel.permissions_for = lambda _: discord.Permissions(
+            send_messages=True, embed_links=True, use_application_commands=True
+        )
+        for text, expected in [
+            ("!seviye", "Sıra **#11**"),
+            ("!zenginler", "Henüz kayıt yok"),
+            ("!top", "<@11>  •  **#11**"),
+        ]:
+            bot.shortcut_wait.clear()
+            m.channel.send.reset_mock()
+            m.content = text
+            assert await s.handle(bot, m)
+            m.channel.send.assert_awaited_once()
+            sent = m.channel.send.await_args.kwargs
+            assert expected in sent["embed"].description
+            assert "delete_after" not in sent and "ephemeral" not in sent
+        assert bot.shortcut_counts[1]["text"] == 3
+
+        view = sent["view"]
+        i = Obj(client=bot, user=Obj(id=8), guild=m.guild, guild_id=1, extras={})
+        i.response = AsyncMock()
+        assert not await view.interaction_check(i)
+        assert i.response.send_message.await_args.kwargs["ephemeral"]
+        await view.on_timeout()
+        m.channel.send.return_value.edit.assert_awaited_once_with(view=None)
+
+    asyncio.run(run())
+
+
+# Açık komut reddedilirse nedenin süreli kartla yazıldığını ve komut mesajının kaldığını sınar.
+def test_public_denied(setup):
+    bot, m, _cfg = setup
+
+    # Sunucuda bulunmayan üyenin seviyesini ister.
+    # Çağıran: test_public_denied.
+    # Kullandığı: core.bot.Bot.load_modules, core.shortcuts.handle.
+    async def run():
+        await bot.load_modules()
+        m.guild.get_member = lambda _: None
+        m.content = "!seviye <@123456789012345678>"
+        assert await s.handle(bot, m)
+        sent = m.channel.send.await_args.kwargs
+        assert sent["embed"].description == "Üye bulunamadı." and sent["delete_after"] == 60
+        m.delete.assert_not_awaited()
 
     asyncio.run(run())
