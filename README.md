@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.27.2</h1>
+<h1 align="center">Hasan Basri Bot · v12.28.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -224,7 +224,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | Sunucu sıralamasını gör | `/sıralama` | `!top` |
 | Casino kullanımını öğren | `/yardım` → Ara | `!.yardim casino` |
 
-**Gizlilik.** Metin komutu ve açma düğmesi kanalda görünür. Düğmeyi yalnızca isteği gönderen üye kullanabilir. Sonuç o üyeye özel açılır. `!ping` gecikmeyi doğrudan kanala yazar.
+**Gizlilik.** Metin komutu ve açma düğmesi kanalda görünür. Düğmeyi yalnızca isteği gönderen üye kullanabilir. Sonuç o üyeye özel açılır. `!sıralama`, `!seviye`, `!zenginler` ve `!ping` düğme beklemez, sonucu herkesin göreceği şekilde kanala yazar. Sıralamanı yalnız kendin görmek için slash komutunu kullan.
 
 Metin komutları ilk kurulumda kapalıdır. Mesaj içeriği erişimini ve `ENABLE_EVENTS=1` ayarını doğrula. `/webpanel` → **Komut yönetimi** ekranında kanalları seç, **Etkin** kutusunu işaretle ve kaydet. Varsayılan ön ekler `!` ve `!.`, kişi başına bekleme 3 saniye, açma kartının ömrü 60 saniyedir. Kısayolları komut bazında değiştirebilirsin.
 

@@ -220,6 +220,9 @@ async def personal(i, *args, seconds=None, mode="send", command_name=None, **kwa
         if sum(map(len, cards)) - len(cards[0]) + len(first) <= 6000:
             cards[0] = first
             kwargs["embeds"] = cards
+    # Metin komutundan gelen sıralamalar kişisel değildir, kanala kalıcı olarak yazılır.
+    if post := getattr(i, "extras", {}).get("post"):
+        return await post(*args, **kwargs)
     screen = None
     if seconds:
         view = kwargs.get("view") or discord.ui.View(timeout=seconds)

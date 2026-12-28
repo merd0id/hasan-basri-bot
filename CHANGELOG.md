@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.28.0
+
+- **Herkese açık sıralama** · İzin verilen kanalda `!sıralama` (`!top`), `!seviye` ve `!zenginler` sonucu doğrudan kanala yazılır, düğmeye basmak gerekmez. Kart silinmez, herkes görür.
+- **Kişisel kalanlar** · Slash komutlarının sonucu ve `!bakiye` gibi diğer metin komutları eskisi gibi yalnızca yazana açılır.
+
 ## 12.27.2
 
 - **TCP yeniden gönderim uyarısı** · Port taramalarının ve yanıtsız adreslerin bağlantı kurma tekrarları artık orana katılmaz. Uyarı yalnızca kurulmuş bağlantılardaki kayıpta gelir.

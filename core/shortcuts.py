@@ -12,6 +12,7 @@ import discord
 from core.errors import error
 from core.permissions import policy_allows
 from core.presentation import ICONS, heading
+from core.screens import catch
 from core.theme import ACCENT
 from database.store import Denied
 from services.delete_actor import mark_own
@@ -52,6 +53,9 @@ DEFAULTS = {
     "casino": "c",
     "renk": "r",
 }
+# Üyeler birbirini görsün diye sonucu doğrudan kanala yazılan komutlar. Cüzdan ve profil gibi
+# kişisel ekranlar bu listeye girmez.
+PUBLIC = ("sıralama", "seviye", "zenginler")
 PREFIXES = ("!", "!.", ".", "?", "!!", "$", "-", "+", "~")
 
 
@@ -226,6 +230,56 @@ def allowed(i, cfg, name):
     )
 
 
+# Metin mesajını, slash komutlarının beklediği etkileşim gibi gösterir. extras içindeki "post",
+# personal işlevine sonucu kişisel yanıt yerine kanala göndermesini söyler.
+# Kullanan: handle.
+class Public:
+    # Mesajın sunucu, kanal ve üye bilgilerini etkileşim adlarıyla saklar.
+    # Kullandığı: Public.post.
+    def __init__(self, bot, m, name, perms):
+        self.client = bot
+        self.guild, self.guild_id = m.guild, m.guild.id
+        self.channel, self.channel_id = m.channel, m.channel.id
+        self.user = m.author
+        self.app_permissions = perms
+        self.extras = {"shortcut": name, "post": self.post}
+        self.response = self
+
+    # Komut yanıtı ertelemek istediğinde çağrılır. Metin mesajında yanıt süresi yoktur.
+    # Çağıran: cogs.ranks.Ranks.profile, cogs.ranks.Ranks.leaderboard.
+    async def defer(self, **_):
+        pass
+
+    # Mesajda bekleyen bir etkileşim yanıtı bulunmaz.
+    # Çağıran: core.ui.reply.
+    def is_done(self):
+        return False
+
+    # Sonucu kanala yazar. Kart kalıcıdır, süre dolunca yalnızca düğmeleri kalkar.
+    # Çağıran: core.screens.personal.
+    # Kullandığı: core.screens.catch.
+    async def post(self, *args, view=None, **kwargs):
+        if view is None:
+            return await self.channel.send(
+                *args, allowed_mentions=discord.AllowedMentions.none(), **kwargs
+            )
+        catch(view, discord.ui.View)
+        message = await self.channel.send(
+            *args, view=view, allowed_mentions=discord.AllowedMentions.none(), **kwargs
+        )
+
+        # Çalışmayan düğmeleri karttan kaldırır.
+        # Çağıran: süre dolunca discord.py.
+        async def expire():
+            try:
+                await message.edit(view=None)
+            except discord.HTTPException:
+                pass
+
+        view.on_timeout = expire
+        return message
+
+
 # Kısayol kartındaki "/komut aç" düğmesi. Metin mesajına kişisel yanıt verilemediği için komut bu
 # düğmenin etkileşimiyle açılır.
 # Kullanan: handle.
@@ -297,10 +351,11 @@ class Launch(discord.ui.View):
                 pass
 
 
-# Kısayola benzeyen mesajı işler, koşullar uygunsa kartı gönderir. True dönmesi mesajın ele
+# Kısayola benzeyen mesajı işler, koşullar uygunsa kartı gönderir. PUBLIC komutlarının sonucunu
+# düğme beklemeden herkese gösterir. True dönmesi mesajın ele
 # alındığını anlatır. Üye başına bekleme süresi, kanalın kartlarla dolmasını önler.
 # Çağıran: cogs.guard.Guard.on_message.
-# Kullandığı: settings, parse, allowed, latency_text, Launch ve 2 yer daha.
+# Kullandığı: settings, parse, allowed, latency_text, Public, Launch ve 2 yer daha.
 async def handle(bot, m):
     if (
         not m.content
@@ -342,7 +397,7 @@ async def handle(bot, m):
     ttl = cfg["ttl"]
     view = None
     member = re.fullmatch(r"<@!?(\d{15,20})>", arg)
-    direct = False
+    direct = shown = False
     if typo:
         text = f"`{cfg['prefix']}{name}` mi demek istedin?"
     elif arg and not (
@@ -352,16 +407,34 @@ async def handle(bot, m):
     elif name == "ping":
         text = latency_text(bot)
         direct = True
+    elif name in PUBLIC and (cmd := bot.tree.get_command(name)):
+        try:
+            kwargs = {}
+            if member:
+                target = m.guild.get_member(int(member[1]))
+                if not target:
+                    raise Denied("Üye bulunamadı.")
+                kwargs["member"] = target
+            await cmd.callback(cmd.binding, Public(bot, m, name, perms), **kwargs)
+            direct = shown = True
+        except Denied as exc:
+            text = str(exc)
+        except discord.HTTPException:
+            text = f"Sonuç şu anda gösterilemedi. `/{name}` ile yeniden dene."
     else:
         view = Launch(m.author.id, name, member[1] if member and name != "yardım" else arg, ttl)
         text = f"{m.author.mention} · Yalnızca sen açabilirsin. Sonuç sana özel."
-    card = discord.Embed(title=f"{ICONS[name]}  /{name}", description=text, color=ACCENT)
-    card.set_author(name=heading("Kısayollar", m.guild.name))
-    card.set_footer(text=f"Bu kart {ttl} saniye sonra silinir.")
     try:
-        await m.channel.send(
-            embed=card, view=view, delete_after=ttl, allowed_mentions=discord.AllowedMentions.none()
-        )
+        if not shown:
+            card = discord.Embed(title=f"{ICONS[name]}  /{name}", description=text, color=ACCENT)
+            card.set_author(name=heading("Kısayollar", m.guild.name))
+            card.set_footer(text=f"Bu kart {ttl} saniye sonra silinir.")
+            await m.channel.send(
+                embed=card,
+                view=view,
+                delete_after=ttl,
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
         if direct:
             bot.shortcut_counts.setdefault(gid, Counter())["text"] += 1
         if (

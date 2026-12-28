@@ -2036,7 +2036,7 @@ function drawShortcuts({config:c,rooms,names,prefixes,intent,counts}){
   el("shortDelete").checked=c.delete;
   el("shortWait").value=c.wait;
   el("shortTtl").value=c.ttl;
-  el("shortIntent").textContent=intent?"Mesaj erişimi açık. Kişisel sonuçlar yalnızca komutu yazan kişiye açılır. Sayaçlar bot yeniden başlayınca sıfırlanır.":"Botun mesaj içeriği erişimi kapalı. Slash komutlarını kullanabilirsin.";
+  el("shortIntent").textContent=intent?"Mesaj erişimi açık. Sıralama, seviye ve zenginler sonucu kanalda herkese görünür. Diğer sonuçlar yalnızca komutu yazan kişiye açılır. Sayaçlar bot yeniden başlayınca sıfırlanır.":"Botun mesaj içeriği erişimi kapalı. Slash komutlarını kullanabilirsin.";
   // Seçilen ön eklerle örnek komut yazar.
   // Çağıran: drawShortcuts.
   const examples=()=>{el("shortExample").textContent=[prefix.value,alt.value].filter(Boolean).map(p=>p+"yardım casino").join("   ·   ");};

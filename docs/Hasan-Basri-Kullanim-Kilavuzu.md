@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.27.2"
+version: "12.28.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.27.2 · 94 komut · 25 konu
+v12.28.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -1434,6 +1434,7 @@ Log kayıtlarında son yedi günün en yeni 200 işlemini süz. İnceleme notunu
 Kurucu olarak `/webpanel` ile giriş yap. **Komut yönetimi** sayfasında Etkin kutusunu işaretle, örneğin #bot-komut kanalını seç ve kaydet. Mesaj içeriği erişimi gerekir. Metin komutları ilk kurulumda kapalıdır. Discord'un komut bazlı entegrasyon ayarları metin mesajlarına uygulanmaz. Erişimi botun komut kuralları ve izin verilen kanallarla sınırla.
 
 - `!` yardım menüsünü açar. `!yardım casino` ilgili örneği getirir. `!.yardim casino` da kullanılabilir.
+- `!sıralama` (`!top`), `!seviye` ve `!zenginler` sonucu doğrudan kanala yazar. Kartı herkes görür ve silinmez. Ölçüt düğmelerini yalnızca komutu yazan kullanır, 5 dakika basılmazsa düğmeler kalkar. Aynı komutların slash hâli kişisel açılır.
 - `!ping` kanalda gecikmeyi gösterir. Diğer komutlar için çıkan düğmeyi yalnızca mesajı yazan kişi kullanabilir. Komutun kendisi ve açma kartı kanalda görünür.
 - `!bilgi @üye` ve `!seviye @üye` üye etiketi alır. Diğer seçenekler için slash komutlarını kullan. `/yardım` ayrıntılarında geçerli kısayolları bulabilirsin.
 - Varsayılan bekleme süresi kişi başına 3 saniye, açma kartının ömrü 60 saniyedir. Kişisel ekranların kendi süreleri korunur. İsteğe bağlı komut silme için Mesajları Yönet izni gerekir. Ekli mesajlar silinmez.
