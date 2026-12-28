@@ -6,8 +6,9 @@ import discord
 
 from core.errors import error
 from core.help_panel import HelpView, SearchForm, visible_topics
-from core.presentation import heading, progress, website_button
+from core.presentation import ICONS, heading, progress, website_button
 from core.screens import ERROR, MENU, personal, screen_modal
+from core.shortcuts import PUBLIC, available, keys
 from core.theme import ACCENT
 from database.store import Denied
 from services import warnings
@@ -253,6 +254,8 @@ class StartView(Screen):
             ]
         else:
             self.remove_item(self.pick)
+        if not available(i)[2]:
+            self.remove_item(self.shortcuts)
         self.add_item(website_button())
 
     # Menüdeki işleri kısa açıklamalarıyla listeler.
@@ -284,6 +287,13 @@ class StartView(Screen):
         view = HelpView(i)
         await personal(i, embed=view.card(i), view=view, mode="edit", seconds=MENU)
 
+    # Metin kısayollarının listesini açar. Üyenin kullanabileceği kısayol yoksa düğme görünmez.
+    # Çağıran: düğmeye basılması, StartView.
+    # Kullandığı: open_shortcuts.
+    @discord.ui.button(label="Kısayollar", emoji="⌨️", row=1)
+    async def shortcuts(self, i, button):
+        await open_shortcuts(i)
+
     # Arama formunu açar. Sonuç bu sınıfın show işlevine döner.
     # Çağıran: düğmeye basılması.
     # Kullandığı: core.screens.screen_modal, core.help_panel.SearchForm.
@@ -299,6 +309,69 @@ class StartView(Screen):
         view = HelpView(i)
         selected = view.filter(i, query)
         await personal(i, embed=view.card(i, selected), view=view, mode="edit", seconds=MENU)
+
+
+# Üyenin yazabileceği metin komutlarını, çalıştıkları kanalları ve sonucu kimin gördüğünü tek
+# kartta toplar.
+# Kullanan: open_shortcuts.
+# Temel sınıf: Screen.
+class ShortcutsView(Screen):
+    # Kısayolları üyenin yetkisine göre hesaplar. Ekran açıkken kapatıldılarsa Denied yükseltir.
+    # Kullandığı: core.shortcuts.available, database.store.Denied.
+    def __init__(self, i):
+        super().__init__(i)
+        self.config, self.channels, self.names = available(i)
+        if not self.names:
+            raise Denied("Kullanabileceğin bir metin kısayolu yok.")
+
+    # Komutları sonucu herkese görünenler ve kişisel olanlar diye ikiye ayırır.
+    # Çağıran: open_shortcuts.
+    # Kullandığı: core.shortcuts.keys, core.presentation.heading.
+    def card(self):
+        cfg = self.config
+        where = " ".join(c.mention for c in self.channels[:10])
+        if len(self.channels) > 10:
+            where += f" ve {len(self.channels) - 10} kanal"
+        parts = [f"Şu kanallarda yazabilirsin: {where}"]
+        if cfg["alt"]:
+            parts[0] += f"\nİstersen `{cfg['prefix']}` yerine `{cfg['alt']}` kullan."
+        # !ping kart açmaz, gecikmeyi doğrudan kanala yazar.
+        shown = [n for n in self.names if n in (*PUBLIC, "ping")]
+        private = [n for n in self.names if n not in shown]
+        for title, names in (
+            ("📣 Sonucu herkes görür", shown),
+            ("🔒 Sonucu yalnızca sen görürsün", private),
+        ):
+            if names:
+                lines = [
+                    f"{ICONS[n]} " + " · ".join(f"`{word}`" for word in keys(cfg, n)) for n in names
+                ]
+                parts.append(f"**{title}**\n" + "\n".join(lines))
+        tagged = [
+            f"`{cfg['prefix']}{n} @üye`" for n in ("seviye", "kullanıcıbilgi") if n in self.names
+        ]
+        if tagged:
+            parts.append("Başka bir üyeye bakmak için: " + " · ".join(tagged))
+        return (
+            discord.Embed(title="⌨️  Kısayollar", description="\n\n".join(parts), color=ACCENT)
+            .set_author(name=heading("Yardım", "Kısayollar"))
+            .set_footer(text="5 dakika işlem yapmazsan bu mesaj silinir.")
+        )
+
+    # Başlangıç ekranına döner.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: open_start.
+    @discord.ui.button(label="Başlangıç", emoji="🏠")
+    async def back(self, i, button):
+        await open_start(i)
+
+
+# Kısayol listesini var olan yardım mesajının yerine çizer.
+# Çağıran: StartView.shortcuts, core.help_panel.HelpView.shortcuts.
+# Kullandığı: ShortcutsView, core.screens.personal.
+async def open_shortcuts(i):
+    view = ShortcutsView(i)
+    await personal(i, embed=view.card(), view=view, mode="edit", seconds=MENU)
 
 
 # Başlangıç ekranını var olan mesajın yerine çizer. "Geri" ve "Başlangıç" düğmeleri kullanır.

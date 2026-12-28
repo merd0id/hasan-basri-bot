@@ -8,7 +8,7 @@ const guide = [
     "İlk adımlar",
     "Yetkine uygun komutları ve kullanım örneklerini gösterir.",
     "",
-    "Konu ve komut seç veya Ara ile örnek bul. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
+    "Konu ve komut seç veya Ara ile örnek bul. Kısayollar düğmesi ! ile yazılan komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
     []
   ],
   [

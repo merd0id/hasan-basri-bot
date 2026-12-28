@@ -215,6 +215,10 @@ class HelpView(discord.ui.View):
         self.topics = visible_topics(i)
         if not any("renk" in entries for entries in self.topics.values()):
             self.remove_item(self.palette)
+        from core.shortcuts import available
+
+        if not available(i)[2]:
+            self.remove_item(self.shortcuts)
         self.topic = next(iter(self.topics))
         self.menu = discord.ui.Select(placeholder="Konu seç", row=0)
         self.commands = discord.ui.Select(placeholder="Kullanım örneği için komut seç", row=1)
@@ -282,17 +286,16 @@ class HelpView(discord.ui.View):
                     name="⚡ Hızlı kullanım", value="Ek bilgi girmeden çalıştır.", inline=False
                 )
             embed.add_field(name="💡 İpucu", value=tip, inline=False)
-            from core.shortcuts import allowed, settings
+            from core.shortcuts import allowed, keys, settings
 
             cfg = settings(i.client.store, i.guild_id)
             if allowed(i, cfg, name):
-                keys = [cfg["prefix"] + name]
+                words = keys(cfg, name)
                 if cfg["alt"]:
-                    keys.append(cfg["alt"] + name)
-                keys.extend(cfg["prefix"] + k for k in cfg["aliases"].get(name, "").split())
+                    words.insert(1, cfg["alt"] + name)
                 embed.add_field(
                     name="⌨️ Bu kanaldaki kısayollar",
-                    value="  ·  ".join(f"`{k}`" for k in keys),
+                    value="  ·  ".join(f"`{k}`" for k in words),
                     inline=False,
                 )
         self.current = name
@@ -336,6 +339,16 @@ class HelpView(discord.ui.View):
         from cogs.registration import show_palette
 
         await show_palette(i)
+
+    # Bütün metin kısayollarını tek kartta açar. İçe aktarma karşılıklı yüklemeyi önlemek için
+    # işlevin içindedir.
+    # Çağıran: düğmeye basılması, HelpView.
+    # Kullandığı: core.start_panel.open_shortcuts.
+    @discord.ui.button(label="Kısayollar", emoji="⌨️", row=3)
+    async def shortcuts(self, i, button):
+        from core.start_panel import open_shortcuts
+
+        await open_shortcuts(i)
 
     # Arama formunu screen_modal ile açar. Panel form açıkken kapanırsa gönderim geçersiz sayılır.
     # Çağıran: düğmeye basılması.

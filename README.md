@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.28.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.29.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -214,7 +214,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 
 ### Metin komutları
 
-`/yardım` rolüne ve kanalına uygun komutları gösterir. Kurucu metin komutlarını açtıysa aynı kanalda `!` yazarak da rehbere ulaşabilirsin.
+`/yardım` rolüne ve kanalına uygun komutları gösterir. Kurucu metin komutlarını açtıysa aynı kanalda `!` yazarak da rehbere ulaşabilirsin. **Kısayollar** düğmesi bütün `!` komutlarını tek kartta gösterir.
 
 | Ne yapmak istiyorsun? | Slash komutu | Varsayılan metin kısayolu |
 | --- | --- | --- |

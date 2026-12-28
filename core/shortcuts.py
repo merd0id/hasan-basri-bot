@@ -230,6 +230,46 @@ def allowed(i, cfg, name):
     )
 
 
+# Komutun ön ekli adını ve kısayollarını yazıldığı biçimde verir.
+# Çağıran: core.help_panel.HelpView.card, core.start_panel.ShortcutsView.card.
+def keys(cfg, name):
+    return [cfg["prefix"] + k for k in (name, *cfg["aliases"].get(name, "").split())]
+
+
+# Üyenin görebildiği izinli kanalları ve oralarda kullanabildiği komutları bulur. /yardım başka
+# kanalda açılsa da doğru liste çıksın diye yetki, izinli kanalların her biri için denetlenir.
+# Çağıran: core.help_panel.HelpView, core.start_panel.StartView, core.start_panel.ShortcutsView.
+# Kullandığı: settings, allowed.
+def available(i):
+    """Ayarı, kanalları ve komutları döndür. Kısayol yoksa son iki liste boştur."""
+    store = i.client.store
+    cfg = settings(store, i.guild_id)
+    channels, names = [], set()
+    if not cfg["enabled"]:
+        return cfg, channels, []
+    for cid in map(int, cfg["channels"]):
+        channel = i.guild.get_channel(cid)
+        if not channel or not channel.permissions_for(i.user).view_channel:
+            continue
+        there = SimpleNamespace(
+            client=i.client,
+            guild=i.guild,
+            guild_id=i.guild_id,
+            channel=channel,
+            channel_id=cid,
+            user=i.user,
+        )
+        found = [n for n in COMMANDS if allowed(there, cfg, n)]
+        if found:
+            channels.append(channel)
+            names.update(found)
+    # /yardım listesi gibi, renk yalnızca onaylı üyeye gösterilir.
+    roles = store.roles(i.guild_id)
+    if not roles or not i.user.get_role(roles[1]):
+        names.discard("renk")
+    return cfg, channels, [n for n in COMMANDS if n in names]
+
+
 # Metin mesajını, slash komutlarının beklediği etkileşim gibi gösterir. extras içindeki "post",
 # personal işlevine sonucu kişisel yanıt yerine kanala göndermesini söyler.
 # Kullanan: handle.
