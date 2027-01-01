@@ -78,7 +78,7 @@ def test_unique_ids():
     # Betikte sabit adla aranan her öğe sayfada bulunmalı.
     script = Path("services/panel/app.js").read_text()
     assert set(re.findall(r'\bel\("(\w+)"\)', script)) - {"pulseMetric"} <= set(ids)
-    assert {"activityDays", "pulseRange", "routeCards", "memberRole"} <= set(ids)
+    assert {"activityDays", "pulseRange", "routeCards", "caseRows"} <= set(ids)
 
 
 # Rol yedeğinden dönmeden önce değişikliklerin doğru gösterildiğini sınar.

@@ -138,7 +138,7 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 
 ## Karşılama ve Veda Merkezi · v11
 
-Kurucu `/karşılama` komutunu seçenek vermeden açar veya web panelinden **Yayınlar** bölümüne girer. Önce mesaj türünü seç. **Mesaj ve kanal** bölümünde Etkin seçimini kaldırarak sadece o akışı durdurabilirsin. Eski karşılama kanalı ve mesajı yeni ayar kaydedilene kadar kullanılır. Kayıtsız rolü /kayıtkur üzerinden yönetilir. Yetkili giriş-çıkış kayıtları genel mesajlardan bağımsızdır.
+Kurucu `/karşılama` komutunu seçenek vermeden açar veya web panelinden **Bot mesajları** bölümüne girer. Önce mesaj türünü seç. **Mesaj ve kanal** bölümünde Etkin seçimini kaldırarak sadece o akışı durdurabilirsin. Eski karşılama kanalı ve mesajı yeni ayar kaydedilene kadar kullanılır. Kayıtsız rolü /kayıtkur üzerinden yönetilir. Yetkili giriş-çıkış kayıtları genel mesajlardan bağımsızdır.
 
 - Karşılama ve veda için ayrı kanallar belirle. Katılım DM’si sunucuya girildiğinde, onay DM’si üyelik kabul edildiğinde gönderilir. Onay mesajında /yardım ve /renk bulunur.
 - **Kanal izinlerini ayarla** düğmesi etkin karşılama kanalını herkese, veda kanalını yalnızca Üye rolüne, moderatöre ve kayıt yetkilisine açar. Üye, kaydı onaylanınca veda kanalını görür. İki mesaj için ayrı kanal gerekir. Log, başvuru ve inceleme kanalları kullanılamaz. Yazma izinleri değişmez. Botun **Kanalları Yönet** ve **Rolleri Yönet** izinleri olmalıdır.

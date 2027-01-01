@@ -1,5 +1,17 @@
 # Sürüm geçmişi
 
+## 12.31.0
+
+Web paneline ceza merkezi, yayın takvimi ve tam log araması geldi.
+
+- **Ceza merkezi** · Bütün cezalar tek listede. Üye, yetkili, tür ve tarihe göre süzülür. Karar bekleyen içerik kayıtları ve itirazlar üstte durur. Yönetici bütün ekibi, moderatör yalnızca kendi işlemlerini görür.
+- **Yayın takvimi** · Duyurular, etkinlikler, planlı kartlar ve çekiliş bitişleri aynı ayda görünür. Duyuru ve kart takvimden ertelenir veya iptal edilir. Duyuru saati artık Türkiye saatiyle yazılır.
+- **Kart planlama** · Mesaj tasarımcısında hazırlanan kart ileri bir tarihe bırakılabilir.
+- **Log araması** · Son 7 günün tamamında arar, log metni açıksa mesajların içinde de bulur. CSV dosyası süzgece uyan bütün kayıtları içerir.
+- **Üyeler** · Liste 60 kişide bitmez. Role göre süzülür, katılıma, ada veya hesap yaşına göre sıralanır. Rol, üye ve rol listeden seçilerek verilir.
+- **Hazır yanıtlar** · Destek görüşmesindeki metinler panelden eklenir, düzenlenir ve silinir.
+- **Kısa menü** · Yakın sayfalar tek satırda toplandı, aralarında sekmelerle geçilir. İşlem merkezinin içeriği ilgili sayfalara dağıtıldı.
+
 ## 12.30.0
 
 Başvuru formunu kullanamayan üye elle kaydedilebilir.

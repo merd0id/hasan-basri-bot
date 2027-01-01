@@ -141,15 +141,45 @@ class ContentGuard:
         return True
 
 
-# Yetkilinin vakayı doğrulama veya iptal kararını kaydeder. Onay beklerken yetkisi alınmış
-# olabileceği için kişiyi Discord'dan yeniden okur.
+# Kararı yazar ve moderasyon loguna işler. Onay beklerken yetki alınmış olabileceği için kişiyi
+# Discord'dan yeniden okur. /sicil ile panel aynı yolu kullanır.
+# Çağıran: review, services.member_panel.act.
+# Kullandığı: core.permissions.access, core.permissions.staff_level, database.store.Denied,
+# database.content_cases.decide, core.audit.audit_event.
+async def conclude(i, uid, number, decision):
+    """Kararı kaydet, log metnini ve üyenin doğrulanmış ihlal sayısını döndür."""
+    guild, _, _ = access(i)
+    actor = await guild.fetch_member(i.user.id)
+    if not staff_level(i.client.store, guild, actor):
+        raise Denied("Moderatör yetkisi değişti.")
+    access(i)
+    total = cases.decide(i.client.store.db, guild.id, uid, number, actor.id, decision)
+    text = f"#{number} • {decision} • Üye <@{uid}> • Doğrulanmış ihlal {total}"
+    await audit_event(i.client, guild, text, "moderation", actor_id=i.user.id)
+    return text, total
+
+
+# Kararı üyeye özel mesajla bildirir. Üye ayrılmış veya mesajları kapatmış olabilir, karar yine
+# geçerlidir.
+# Çağıran: review, services.member_panel.act.
+async def notify(guild, member, number, decision):
+    """İnceleme sonucunu üyeye ilet."""
+    if not member:
+        return
+    try:
+        await member.send(f"{guild.name} • İçerik kaydı #{number} için yetkili kararı • {decision}")
+    except discord.HTTPException:
+        pass
+
+
+# /sicil komutundaki doğrulama veya iptal kararını onaya sunar, sonra uygular ve önerilen adımı
+# yazar.
 # Çağıran: cogs.moderation.Moderation.record.
-# Kullandığı: core.permissions.access, database.store.Denied, core.ui.confirm,
-# core.permissions.staff_level, database.content_cases.decide ve 2 yer daha.
+# Kullandığı: core.permissions.access, database.store.Denied, core.ui.confirm, conclude,
+# core.ui.reply, notify.
 async def review(i, member, number, decision):
     """Yetkilinin vaka kararını işle."""
     guild, _, _ = access(i)
-    db = i.client.store.db
     if not number or not decision:
         raise Denied("Karar ve vaka numarasını birlikte seç.")
     if not await confirm(
@@ -157,23 +187,14 @@ async def review(i, member, number, decision):
         f"İçerik kaydı #{number} • {member.mention} • {decision}\nBu karar tek başına Discord cezasını değiştirmez.",
     ):
         return
-    actor = await guild.fetch_member(i.user.id)
-    if not staff_level(i.client.store, guild, actor):
-        raise Denied("Moderatör yetkisi değişti.")
-    access(i)
-    total = cases.decide(db, guild.id, member.id, number, actor.id, decision)
-    text = f"#{number} • {decision} • Üye <@{member.id}> • Doğrulanmış ihlal {total}"
-    await audit_event(i.client, guild, text, "moderation", actor_id=i.user.id)
+    text, total = await conclude(i, member.id, number, decision)
     advice = (
         "Kısıtlama uygulanmışsa /susturmakaldır ile ayrıca değerlendir."
         if decision == "iptal"
         else f"Uygun görülürse /sustur ile {10080 if total > 1 else 1440} dakika uygula."
     )
     await reply(i, "İnceleme sonucu", text + "\n" + advice)
-    try:
-        await member.send(f"{guild.name} • İçerik kaydı #{number} için yetkili kararı • {decision}")
-    except discord.HTTPException:
-        pass
+    await notify(guild, member, number, decision)
 
 
 # İçerik denetimi açılmadan önce mesaj izninin ve özel log kanalının hazır olduğunu doğrular.

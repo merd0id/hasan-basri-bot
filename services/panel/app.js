@@ -9,7 +9,9 @@ let session = "";
 let activity=[];
 // Ortak panel verisinin son çizildiği an. Eskiyen sayfa açılırken veri yeniden istenir.
 let painted=0;
-const statePages=["overview","community","records","settings","features","plugin","publish"];
+const statePages=["overview","community","records","settings","features","plugin","publish","calendar"];
+// Kaldırılan sayfaların yeni yerleri. Eski bağlantı ve sabitlenen sayfa boş ekrana düşmez.
+const movedPages={ops:"settings",staffLog:"cases"};
 let busy = false;
 // Yönetici veya moderatör oturumunun yetkileri. Kurucuda boştur.
 let staff=null;
@@ -44,11 +46,8 @@ function reset() {
   baselines.clear();discards.clear();el("saveBar").hidden=true;
   mods=[];plugin=null;clearPresence();
   for(const id of ["quickList","quickCount","pluginLinks","pluginCommands","headSwitch"])el(id).replaceChildren();
-  el("replyDialog").close();
-  el("replyBody").value=el("replyPreset").value=el("replyHeading").textContent="";
-  el("replySend").onclick=null;
-  for(const id of ["pageSearch","logFrom","logTo","logReview"])el(id).value="";
-  for(const id of ["flowStats","flowChecks","flowRooms","flowCoins","flowRuns","flowActive","flowResult","logCount","flowState","flowScore","criticalState"])el(id).replaceChildren();
+  el("pageSearch").value="";el("pageTabs").replaceChildren();el("pageTabs").hidden=true;
+  for(const id of ["flowStats","flowChecks","flowRooms","flowCoins","flowRuns","flowActive","flowResult","flowState","flowScore","criticalState"])el(id).replaceChildren();
   for(const id of ["flowEvent","flowTest","flowSave","flowOff"])el(id).onclick=el(id).onchange=null;
   for(const id of ["sysError","sysSteps","sysShop","sysCup","sysFeeds","banterNote","banterRooms","banterReplies"])el(id).replaceChildren();
   for(const form of document.querySelectorAll("#systems form")){form.reset();for(const box of form.querySelectorAll('select[name="channel"],select[name="role"]'))box.replaceChildren();}
@@ -59,15 +58,15 @@ function reset() {
   el("shortForm").onsubmit=null;
   noteList=[];el("noteStage").value="";folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
   clearTimeout(timeout);
-  for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","opsHistory","changes","opsMetrics","caseRows","failedRows","gameRows","openRows","cacheInfo","replyStats"])el(id).replaceChildren();
-  el("memberRole").reset();el("guestAuto").onclick=el("logRouteForm").onsubmit=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("caseFilter").value="";el("caseFilter").oninput=el("opsRestore").onclick=el("logCsv").onclick=null;el("bodyMeter").value=0;
+  for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","changes","failedRows","gameRows","cacheInfo"])el(id).replaceChildren();
+  el("guestAuto").onclick=el("logRouteForm").onsubmit=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("opsRestore").onclick=null;el("bodyMeter").value=0;
   el("pulseRange").onchange=null;
   for(const id of ["pulsePlot","pulseStats","pulsePoint","pulseNote"]) el(id).replaceChildren();
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
   el("space").removeAttribute("value");
   session = "";
   deadline=limitAt=0;warned=false;el("expiry").close();el("sessionBox").hidePopover();
-  records = people = [];
+  people = [];
   el("studio").reset();
   loadHex("#FCBA03");
   for(const id of ["customList","unused","routes","findings","timeline"])el(id).replaceChildren();
@@ -75,8 +74,8 @@ function reset() {
   el("greet").reset();
   el("confirm").onclose=null;
   for(const id of ["sample","preview","target","queue","detail","question"]) el(id).replaceChildren();
-  for (const id of ["hours","peak","traffic","staff","members","logs","health","leaders","economy","logtype"]) el(id).replaceChildren();
-  el("logsearch").value = el("membersearch").value = "";
+  for (const id of ["hours","peak","traffic","staff","members","health","leaders","economy"]) el(id).replaceChildren();
+  el("membersearch").value = "";
   el("confirm").returnValue="";
   show("overview");
   activity=[]; el("xp").value="";
@@ -139,7 +138,7 @@ const moduleGroups=[
  ["social","Topluluk ve eğlence",[],["rank","room","counter","games","draw"]]
 ];
 const toolInfo={
- publish:["👋","Karşılama ve yayınlar","Karşılama, veda ve tanıtım mesajlarını tasarla, duyuru planla."],
+ publish:["👋","Karşılama ve veda","Karşılama, veda ve tanıtım mesajlarını tasarla."],
  autoMod:["🚫","AutoMod","Davet, kelime, spam ve etiket filtrelerini yönet."],
  flows:["⚡","Otomasyonlar","Olaylara bağlı kurallar oluştur ve örnek değerlerle dene."],
  systems:["🧩","Sunucu sistemleri","Koruma, uyarı, market, turnuva, yayın, yıldız panosu ve hazır cevapları ayarla."],
@@ -149,12 +148,12 @@ const toolInfo={
 const moduleLinks={
  rank:[["stats","İstatistikler","Ses, mesaj ve kanal liderlerini incele."],["setup","Seviye ve ödüller","XP muafiyetini, duyuruyu ve ödül rollerini ayarla.","xp"],["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
  registration:[["applications","Başvurular","Bekleyen başvuruları karara bağla."],["setup","Kayıt sistemi","Kanalları, rolleri ve takma ad şablonunu seç.","registration"],["publish","Karşılama ve onay mesajları","Onay DM’sini ve karşılama kartını düzenle."]],
- roles:[["setup","Seçilebilir roller","Rol panelini ve yeni üye rolünü ayarla.","selectable"],["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["ops","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
+ roles:[["setup","Seçilebilir roller","Rol panelini ve yeni üye rolünü ayarla.","selectable"],["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["roster","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
  guard:[["setup","Sohbet koruması ve sınırlar","Spam, bağlantı ve yetkili sınırlarını ayarla.","guard"],["systems","Yetkili koruması","Yetki alma, toplu giriş ve uyarı kademelerini ayarla."],["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],
- ticket:[["tickets","Talepleri yönet","Görüşmeyi oku, yanıtla ve kapat."],["setup","Destek sistemi","Konuları, süreleri ve yetkilileri belirle.","support"],["ops","Açık talepler","Bekleyen destek taleplerini yanıtla."],["systems","Talep dökümü","Kapanan taleplerin kaydını aç veya kapat."]],
+ ticket:[["tickets","Talepleri yönet","Görüşmeyi oku, yanıtla ve kapat."],["setup","Destek sistemi","Konuları, süreleri ve yetkilileri belirle.","support"],["systems","Talep dökümü","Kapanan taleplerin kaydını aç veya kapat."]],
  room:[["setup","Özel odalar","Oda oluşturma kanalını seç.","rooms"],["flows","Ses odaları","Odaların doluluğunu izle."]],
  counter:[["setup","Sayaç kanalları","Sayaç ekle veya kaldır.","counter"],["publish","İstatistik kanalları","Eksik sayaç kanallarını kur."]],
- games:[["systems","Market ve turnuva","Ürün ekle, turnuva başlat ve sonuç gir."],["ops","Casino","En yüksek bahsi ayarla ve sonuçları incele."],["community","Basri Coin","Cüzdan ve banka toplamlarını gör."]]
+ games:[["systems","Market ve turnuva","Ürün ekle, turnuva başlat ve sonuç gir."],["settings","Casino sınırı","En yüksek bahsi ayarla."],["community","Basri Coin ve casino","Cüzdan, banka ve oyun sonuçlarını gör."]]
 };
 moduleLinks.invites=[["setup","Davet takibi","Takibi, hedefi ve ödül rolünü ayarla.","invites"]];
 moduleLinks.birthday=[["setup","Doğum günü","Kutlama kanalını ve metnini seç.","birthday"]];
@@ -554,12 +553,12 @@ el("expiryRenew").onclick=async()=>{
   }finally{el("expiryRenew").disabled=false;}
 };
 // Sayfa açan istekler ve ait oldukları sayfalar. Boş ad, birden çok sayfanın ortak verisidir.
-const READS={status:"",notes:"notebook",presence:"presence",shortcuts:"shortcuts",flows:"flows",systems:"systems",autoRules:"autoMod",ops:"ops",inspect:"inspect",system:"system"};
+const READS={status:"",notes:"notebook",presence:"presence",shortcuts:"shortcuts",flows:"flows",systems:"systems",autoRules:"autoMod",ops:["community","records","settings","stats"],inspect:"inspect",system:"system"};
 const PENDING="İşlem sürüyor…";
 let writes=0;
 // İstenen verinin ait olduğu sayfanın hâlâ açık olup olmadığını bildirir.
 // Çağıran: request.
-const readOpen=action=>!READS[action]||!el(READS[action]).hidden;
+const readOpen=action=>!READS[action]||[READS[action]].flat().some(id=>!el(id).hidden);
 // Yüklenemeyen sayfada nedeni ve yeniden deneme düğmesini gösterir. Boş metin uyarıyı kaldırır.
 // Çağıran: reset, request, show, manage.js loadPage.
 function loadFailed(text,retry=null){
@@ -638,7 +637,7 @@ async function request(action,more={},state="") {
       keepAlive();
       syncSession(result);
     }
-    if(action==="schedule") el("announce").reset();
+    if(action==="schedule"){el("announce").reset();guard(loadCalendar());}
     if (data.state && session) {
       paint(data.state);
       if(remote && !data.state.readonly && location.search==="?renk=1"){
@@ -650,7 +649,7 @@ async function request(action,more={},state="") {
         },0);
       }
     }
-    if(["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","memberRole","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action))say("Değişiklik kaydedildi.",3.5);
+    if(["systemsSave","presenceSave","bioSave","arrivalSave","arrivalTest","introCreate","counterInstall","arrivalAccess","introPublish","shortcutsSave","noteSave","noteDone","autoSave","autoPolicy","restoreRole","routeLog","guestAuto","ticketReply","snapshot","restoreName","opsSave","palette","set","schedule","cancel","welcome"].includes(action))say("Değişiklik kaydedildi.",3.5);
   } catch (err) {
     const text=err instanceof TypeError ? "Bağlantı kesildi. İnternetini kontrol edip yeniden dene." : err.message;
     if(["preview","clean"].includes(action)) el("estimate").textContent=text;
@@ -675,7 +674,12 @@ el("login").onsubmit=e=>{e.preventDefault();request("login");};
 el("exit").onclick=()=>request("logout");
 // Açık olan sayfanın verisini yeniden ister. Kaydedilmemiş form varsa önce onu hatırlatır.
 // Kullandığı: held, request, manage.js reloadManage.
-el("refresh").onclick=()=>held()||reloadManage()||request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("systems").hidden?"systems":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("ops").hidden?"ops":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+el("refresh").onclick=()=>{
+  if(held())return;
+  if(readOpen("ops"))request("ops");
+  if(reloadManage()&&el("records").hidden)return;
+  request(!el("presence").hidden?"presence":!el("shortcuts").hidden?"shortcuts":!el("flows").hidden?"flows":!el("systems").hidden?"systems":!el("notebook").hidden?"notes":!el("autoMod").hidden?"autoRules":!el("inspect").hidden?"inspect":el("system").hidden?"status":"system");
+};
 window.addEventListener("pagehide",reset);
 
 const params=new URLSearchParams(location.search);
@@ -685,7 +689,7 @@ if(!remote && location.search){
   else el("message").textContent="Discord onayı alınamadı. /webpanel ile yeni kod al.";
 }
 
-let records = [], people = [];
+let people = [];
 // Kimliği verilen üyenin adını bulur. Listede yoksa kimliği döndürür.
 // Çağıran: paint, paintOps, drawFlows.
 const nameOf=id=>people.find(p=>p[0]===String(id))?.[1]||String(id);
@@ -712,22 +716,43 @@ const pageHints={
   overview:"Etkinlik, yoğun saatler ve sıralama",
   access:"Yönetici ve moderatörlerin panel girişini yönet",
   staffHome:"İlgilenmen gereken işler ve son durum",
-  staffLog:"Yapılan üye işlemleri ve sebepleri",
   banned:"Yasaklı hesapları incele, gerekirse yasağı kaldır",
   stats:"Ses, mesaj, kanal ve üye liderleri",
-  community:"Üye arama ve Basri Coin hareketleri",
-  ops:"Casino, destek, moderasyon ve sunucu tercihleri",
-  records:"Kayıtları tür ve metne göre süz",
+  community:"Üye sıralaması, Basri Coin ve casino sonuçları",
+  cases:"Ceza kayıtlarını süz, itirazları karara bağla",
+  calendar:"Duyuru, etkinlik, kart ve çekilişleri aynı takvimde planla",
+  records:"Son 7 günün loglarında ara ve kayıt kanallarını yönet",
   inspect:"İzinleri incele ve renk paletini yönet",
-  publish:"Yayınları hazırla ve kontrol et",
+  publish:"Karşılama, veda ve tanıtım mesajlarını tasarla",
   presence:"Oynuyor, dinliyor, izliyor ekranlarını ve profil açıklamasını düzenle",
-  settings:"Sunucu tercihlerini düzenle",
+  settings:"Koruma, gizlilik, sunucu tercihleri ve kanal yedeği",
   system:"CPU, bellek ve disk kullanımı"
 };
 // Menü düğmesinin adını bekleyen iş sayısı olmadan al.
-// Düğmedeki simgeyi ve sayıyı atlayıp yalnızca sayfa adını döndürür.
+// Düğmedeki simgeyi ve sayıyı atlayıp yalnızca sayfa adını döndürür. Birkaç sayfayı temsil eden
+// menü düğmesinde sayfanın kendi kısa adı data-short ile gelir.
 // Çağıran: pageHeader, manage.js drawFinder, home.js drawPins.
-const pageName=button=>[...button.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join("").trim();
+const pageName=button=>button.dataset.short||[...button.childNodes].filter(n=>n.nodeType===3).map(n=>n.data).join("").trim();
+// Aynı bölümdeki sayfaları başlığın altında sekme olarak gösterir. Menüde yalnızca ilk sayfa durur.
+// Çağıran: pageHeader.
+// Kullandığı: pageName, show, icons.js glyph.
+function drawPageTabs(current){
+  const lead=current?.dataset.in||current?.dataset.page;
+  const pages=staff||!lead?[]:[...document.querySelectorAll('#tabs button[data-page="'+lead+'"],#tabs button[data-in="'+lead+'"]')].filter(b=>!b.hidden);
+  for(const button of document.querySelectorAll("#tabs button[data-page]"))button.classList.toggle("within",pages.length>1&&button!==current&&button.dataset.page===lead);
+  el("pageTabs").hidden=pages.length<2;
+  el("pageTabs").replaceChildren(...(pages.length<2?[]:pages.map(source=>{
+    const button=item("button","");
+    button.type="button";
+    button.append(glyph(source.dataset.icon),pageName(source));
+    button.setAttribute("aria-pressed",String(source===current));
+    // Bölümün seçilen sayfasını açar.
+    // Kullandığı: show.
+    button.onclick=()=>show(source.dataset.page);
+    return button;
+  })));
+  el("pageTabs").querySelector('[aria-pressed="true"]')?.scrollIntoView({block:"nearest",inline:"center"});
+}
 // Üstteki başlığı, kısa açıklamayı ve sabitlenen sayfaları açık ekrana göre yeniler.
 // Çağıran: paint, show.
 // Kullandığı: navButtons, about, pageName, icons.js mark, home.js drawPins.
@@ -737,6 +762,7 @@ function pageHeader(){
   drawPins();
   const current=navButtons().find(b=>b.getAttribute("aria-pressed")==="true"),fold=current?.closest("details");
   if(fold)fold.open=true;
+  drawPageTabs(m?null:current);
   if(m){
     el("headIcon").replaceChildren(mark(about(m.key)[0]));
     el("heading").textContent=m.title;
@@ -774,6 +800,7 @@ el("pluginBack").onclick=()=>show("features");
 // Kullandığı: navButtons, drawPlugin, held, request, pageHeader, menuOpen ve 1 yer daha.
 function show(id,key=null) {
   if(held())return;
+  id=movedPages[id]||id;
   // Geri tuşu veya adres, yetkiliye açık olmayan bir sayfaya götürmesin.
   if(staff&&!staff.pages.includes(id))id="staffHome";
   menuOpen(false);
@@ -786,7 +813,7 @@ function show(id,key=null) {
   if(id==="flows" && session)request("flows");
   if(id==="systems" && session)request("systems");
   if(id==="autoMod" && session) request("autoRules");
-  if(id==="ops" && session) request("ops");
+  if(READS.ops.includes(id) && session && !staff) request("ops");
   if(id==="inspect" && session) request("inspect");
   if(id==="system" && session) request("system");
   document.querySelectorAll(".page").forEach(page => page.hidden = page.id !== id);
@@ -801,7 +828,7 @@ function show(id,key=null) {
 document.querySelectorAll("#tabs button[data-page]").forEach(b => b.onclick = () => show(b.dataset.page));
 // Gezinme bağlantısını oluştur.
 // Yeni sekmede açılan bağlantı kurar. noopener, açılan sitenin panele erişmesini önler.
-// Çağıran: filterLogs, details, paintOps, manage.js drawMember ve 3 yer daha.
+// Çağıran: details, paintOps, manage.js drawMember, archive.js logLine ve 5 yer daha.
 function link(text, url) {
   const a = item("a", text);
   a.href = url;
@@ -833,7 +860,7 @@ function person([id,name,xp,coins],index,compact=false) {
   return result;
 }
 // Türkçe büyük ve küçük harfleri doğru eşleştirerek aramayı kolaylaştırır.
-// Çağıran: filterModules, filterMembers, filterLogs, filterPages ve 5 yer daha.
+// Çağıran: filterModules, filterMembers, filterPages ve 5 yer daha.
 const lower = str => str.toLocaleLowerCase("tr-TR");
 // Arama ve sıralamayı sunucudan gelen üye listesine uygula.
 // Üyeleri seçilen puana göre sıralar, sonra ad veya kimlikte arar. Sıra numarası arama yapılınca
@@ -848,71 +875,13 @@ function filterMembers() {
   el("members").replaceChildren(...matches.map(({member,index})=>person(member,index)));
   if (!matches.length) el("members").textContent="Eşleşen üye yok.";
 }
-// Kategori ve arama alanını birlikte değerlendir.
-// Logları tür, tarih, inceleme durumu ve metne göre süzüp kartlarını çizer.
-// Çağıran: request, sayfa açılışı, details.
-// Kullandığı: link, lower, review, downloadFile, manage.js openMember.
-function filterLogs() {
-  const q=lower(el("logsearch").value.trim()), type=el("logtype").value;
-  const names=new Map(people.map(([id,name])=>[id,name]));
-  const start=el("logFrom").value,end=el("logTo").value,status=el("logReview").value;
-  const rows=records.filter(([ts,kind,id,url,title,subject,mid,note])=>{
-    const day=new Date((ts+10800)*1000).toISOString().slice(0,10);
-    return (!type||kind===type)&&(!start||day>=start)&&(!end||day<=end)&&(!status||Boolean(note)===(status==="done"))&&lower([id,names.get(id),subject,names.get(subject),title,mid,note].join(" ")).includes(q);
-  });
-  el("logCount").textContent=rows.length+" / "+records.length+" kayıt · Son 7 günden en yeni 200 işlem";
-  // Ekrandaki logları CSV dosyası olarak indirir. Hücre başındaki işaretleri değiştirerek tablo
-  // programında formül çalışmasını önler.
-  // Kullandığı: downloadFile.
-  el("logCsv").onclick=()=>downloadFile("loglar.csv","\ufeffTarih;Tür;Yetkili;Üye;Kart\r\n"+rows.map(([ts,kind,id,url,title,subject])=>[new Date(ts*1000).toISOString(),kind,id||"",subject||"",url].map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(";")).join("\r\n"),"text/csv");
-  el("logs").replaceChildren(...rows.map(([ts,kind,id,url,title,subject,mid,note])=>{
-    const box=item("div","","eventLine");
-    const mark=item("button",note?"İncelendi":"İncele");
-    // Kayda inceleme notu ekler ya da boş bırakılınca notu kaldırır.
-    // Kullandığı: review.
-    mark.onclick=()=>{
-      ask({title:"Kaydı incele",text:note?"İncelemeyi kaldırmak için notu boş bırak.":"Notu yalnızca sen görürsün.",fields:[{key:"note",label:"Kurucu notu",kind:"area",low:note?0:1,high:200,required:!note}],values:{note:note||""},ok:"Kaydet"},async v=>{
-        const {reviewed}=await call("reviewLog",{message:mid,note:v.note});
-        const line=records.find(r=>r[6]===reviewed[0]);
-        if(line)line[7]=reviewed[1];
-        filterLogs();
-        return reviewed[1]?"Kayıt incelendi.":"İnceleme kaldırıldı.";
-      });
-    };
-    box.append(item("strong",title||kind),item("small",kind+" · "+new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})));
-    const controls=item("div","","autoHead");
-    for(const [key,label] of [[id,"İşlemi yapan"],[subject,"Üye"]]){
-      if(!key)continue;
-      const user=item("button",label+" · "+(names.get(key)||key));
-      // Aynı kişiyle ilgili bütün logları listeler.
-      user.onclick=()=>{el("logsearch").value=key;filterLogs();};
-      controls.append(user);
-    }
-    if(subject){
-      const open=item("button","Üye kartı");
-      // Logdaki üyenin ayrıntı kartını açar.
-      // Kullandığı: manage.js openMember.
-      open.onclick=()=>openMember(subject);
-      controls.append(open);
-    }
-    controls.append(link("Kaydı aç ↗",url),mark);
-    box.append(controls);
-    if(note)box.append(item("p",note));
-    return box;
-  }));
-  for(const id of ["logFrom","logTo","logReview"])el(id).onchange=filterLogs;
-  if (!rows.length) el("logs").textContent="Bu filtreyle gösterilecek kayıt yok.";
-}
 el("membersearch").oninput=el("sort").onchange=filterMembers;
-el("logsearch").oninput=el("logtype").onchange=filterLogs;
 // Panel ayrıntılarını gelen veriyle eşitle.
-// Genel bakıştaki liderleri, bot sağlığını, ekonomiyi, saat dağılımını ve log listesini gelen
-// durumla doldurur.
+// Genel bakıştaki liderleri, bot sağlığını, ekonomiyi ve saat dağılımını gelen durumla doldurur.
 // Çağıran: paint.
-// Kullandığı: link, row, person, filterMembers, filterLogs, manage.js memberLink.
+// Kullandığı: link, row, person, filterMembers, manage.js memberLink.
 function details(s) {
   const h=s.health, e=s.economy;
-  records=s.logs.map(row=>row.concat(s.logDetails?.[row[3]]||[]));
   people=s.people;
   const leaders=people.filter(p=>p[2]>0).slice(0,3);
   el("leaders").replaceChildren(...leaders.map((m,i)=>person(m,i,true)));
@@ -954,17 +923,12 @@ function details(s) {
     const pings=s.samples.map(r=>r[1]).filter(Number.isFinite);
     el("health").append(item("small",s.samples.length+" saatlik ölçüm · Üye farkı "+(last[3]-first[3])+" · DB farkı "+number.format((last[2]-first[2])/1048576)+" MiB"+(pings.length?" · En yüksek "+Math.max(...pings)+" ms":"")));
   }
-  const selected=el("logtype").value;
-  const types=[...new Set(records.map(r=>r[1]))];
-  el("logtype").replaceChildren(new Option("Tüm kayıtlar",""),...types.map(t=>new Option(t,t)));
-  if(types.includes(selected)) el("logtype").value=selected;
   filterMembers();
-  filterLogs();
 }
 
 // İşlemi göndermeden önce ayrıntıları onay için göster.
 // Geri dönüşü zor işlemlerden önce ne olacağını gösteren ortak onay penceresini açar.
-// Çağıran: moduleSwitch, request, filterLogs, publishing ve 17 yer daha.
+// Çağıran: moduleSwitch, request, paintOps ve 17 yer daha.
 // Kullandığı: request.
 function review(title,detail,action,data){
   const d=el("confirm");
@@ -977,9 +941,9 @@ function review(title,detail,action,data){
   d.showModal();
 }
 // Duyuru ayarlarını ve yayın seçeneklerini güncelle.
-// Duyuru kanallarını, karşılama stüdyosunu ve bekleyen duyuruları yeniler.
+// Duyuru kanallarını ve karşılama stüdyosunu yeniler. Bekleyen duyurular takvimde durur.
 // Çağıran: paint.
-// Kullandığı: row, review, arrivalStudio.
+// Kullandığı: arrivalStudio.
 function publishing(s){
   const channels=new Map(s.channels || []);
   const target=el("target").value;
@@ -990,21 +954,13 @@ function publishing(s){
   // Metin değişince artık geçerli olmayan önizleme mesajını temizler.
   el("format").onchange=el("body").oninput=()=>{el("preview").textContent="";};
   el("body").oninput();
-  el("queue").replaceChildren(...(s.announcements||[]).map(([id,cid,due,text])=>{
-    const cancel=item("button","İptal");
-    // Bekleyen duyuruyu onaydan sonra iptal eder.
-    // Kullandığı: review.
-    cancel.onclick=()=>review("Duyuru iptal edilsin mi?",text,"cancel",{id});
-    return row(item("small",new Date(due*1000).toLocaleString("tr-TR")),item("b","#"+(channels.get(cid)||cid)),item("span",text),cancel);
-  }));
-  if(!el("queue").childElementCount) el("queue").textContent="Planlanmış duyuru yok.";
 }
 // Duyurunun zamanını, uzunluğunu ve tekrarlarını denetleyip onaya sunar. Son yayın da otuz günlük
 // sınırın içinde olmalıdır.
-// Kullandığı: review, announcement.
+// Kullandığı: review, announcement, archive.js readMoment.
 el("announce").onsubmit=e=>{
   e.preventDefault();
-  const due=new Date(el("due").value).getTime();
+  const due=readMoment(el("due").value)*1000;
   if(!Number.isFinite(due) || due<=Date.now() || due>Date.now()+2592000000){
     el("preview").textContent="Önümüzdeki 30 gün içinde bir zaman seç.";return;
   }
@@ -1012,7 +968,7 @@ el("announce").onsubmit=e=>{
   if(body.length>300 || !el("body").value.trim()){el("preview").textContent="Başlık dahil 1–300 karakter gir.";return;}
   const lead=Number(el("lead").value),repeat=Number(el("repeat").value);
   if(due+(repeat-1)*604800000>Date.now()+2592000000){el("preview").textContent="Son yayın da 30 gün içinde olmalı.";return;}
-  review("Duyuru planlansın mı?",el("repeat").selectedOptions[0].text+" · "+el("lead").selectedOptions[0].text+" · "+el("target").selectedOptions[0].text+" · "+new Date(due).toLocaleString("tr-TR")+" · "+body,"schedule",{body,repeat,lead,due:Math.floor(due/1000),channel:el("target").value});
+  review("Duyuru planlansın mı?",el("repeat").selectedOptions[0].text+" · "+el("lead").selectedOptions[0].text+" · "+el("target").selectedOptions[0].text+" · "+when(due/1000)+" TSİ · "+body,"schedule",{body,repeat,lead,due:Math.floor(due/1000),channel:el("target").value});
 };
 const arrThemes={Ottoman:["#471929","#b87b39"],Galaksi:["#322064","#6773dd"],Okyanus:["#115076","#1ab8ab"],Neon:["#66208d","#146dba"],Sakura:["#842959","#eb98ab"],Gaming:["#18294b","#138473"],Minimal:["#262834","#505667"]};
 const arrKeys=["enabled","skip","embed","card","bold","channel","title","subtitle","theme","ring","color","body"];
@@ -1481,7 +1437,7 @@ function drawPulse(data){
 // Logları tarayıcının yazdırma penceresinden PDF yapmaya gönderir.
 el("logPdf").onclick=()=>window.print();
 // Tarayıcıda üretilen veriyi dosya olarak indirir ve geçici adresini bir saniye sonra bırakır.
-// Çağıran: request, #logCsv.onclick, #noteExport.onclick, stats.js statExport.
+// Çağıran: request, archive.js #logCsv.onclick, #noteExport.onclick, stats.js statExport.
 function downloadFile(name,data,type){
  const url=URL.createObjectURL(new Blob([data],{type}));
  const a=document.createElement("a");a.href=url;a.download=name;a.click();
@@ -1493,21 +1449,16 @@ function fillPreferences(s){
  el("casinoCap").value=s.casino_cap;el("logDays").value=s.log_days;
  el("opsTone").value=s.tone;el("securityDm").value=s.security_dm;
 }
-// İşlemler sayfasının bütün tablolarını, grafiklerini, destek yanıtlarını ve log yönlendirmesini
-// son veriyle kurar.
+// Özet isteğinin verisini sayfalara dağıtır: casino, sunucu hareketi, log yönlendirme, önbellek,
+// tercihler ve kanal yedeği.
 // Çağıran: request.
 // Kullandığı: canFill, settle, link, review, bytes, fillPreferences ve 1 yer daha.
 function paintOps(s){
  // Sayıyı Türkçe binlik ayracıyla yazar.
  // Çağıran: paintOps.
  const fmt=n=>number.format(n);
- // Zaman damgasını Türkiye saatine çevirir.
- // Çağıran: paintOps, filter.
- const clock=ts=>new Date(ts*1000).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"});
- const metrics=[["Cüzdan",fmt(s.wallet[0])],["Dolaşım",fmt(s.wallet[1])+" BC"],["Banka",fmt(s.wallet[2])+" BC"],["Açık talep",s.tickets.length]];
- el("opsMetrics").replaceChildren(...metrics.map(([k,v])=>{const m=item("div","","metric");m.append(item("small",k),item("strong",v));return m;}));
  // Verilen satırları tabloya çizer, veri yoksa bunu yazar.
- // Çağıran: paintOps, filter.
+ // Çağıran: paintOps.
  const grid=(id,rows)=>el(id).replaceChildren(...(rows.length?rows.map(cells=>{const r=item("div","","opsRow");r.append(...cells.map(v=>v instanceof Node?v:item("span",v)));return r;}):[item("p","Bu dönemde kayıt yok.")]));
  grid("changes",[...s.roleChanges.map(([change,detail])=>{
   const [key,kind]=change, [cid,rid]=key.split("/");
@@ -1527,32 +1478,6 @@ function paintOps(s){
  el("bodyMeter").value=s.cache[0];
  el("cacheInfo").textContent=fmt(s.cache[0])+" / 100.000 sürüm · "+bytes(s.cache[1])+" metin";
  grid("failedRows",s.failures.map(([kind,status,n])=>[kind,status||"Bağlantı",n+" hata"]));
- el("replyStats").textContent=s.replies[0]?s.replies[0]+" ilk yanıt · ort. "+s.replies[1]+" sn":"Henüz ilk yanıt ölçülmedi";
- grid("openRows",s.tickets.map(([cid,cat,user,staff,priority,end])=>{
-   const b=item("button","Yanıtla");
-   const age=s.pendingReplies?.[cid];
-   if(age!=null)b.textContent="Yanıtla · "+age+" dk bekliyor";
-   // Destek talebine yanıt yazılacak pencereyi hazırlayıp açar.
-   // Kullandığı: review.
-   b.onclick=()=>{
-     el("replyHeading").textContent=user+" · "+cat;
-     el("replyBody").value=el("replyPreset").value="";
-     // Seçilen hazır yanıtı düzenlenebilir metin alanına koyar.
-     el("replyPreset").onchange=()=>{el("replyBody").value=el("replyPreset").value;};
-     // Yanıt penceresini göndermeden kapatır.
-     el("replyCancel").onclick=()=>el("replyDialog").close();
-     // Boş olmayan yanıtı onaydan sonra talep kanalına yollar.
-     // Kullandığı: review.
-     el("replySend").onclick=()=>{
-       const body=el("replyBody").value.trim();
-       if(!body)return el("replyBody").focus();
-       el("replyDialog").close();
-       review("Yanıtı "+user+" adlı üyeye gönder",body,"ticketReply",{channel:cid,body});
-     };
-     el("replyDialog").showModal();
-   };
-   return [dress(link((priority?"⚑ ":"")+cat,"https://discord.com/channels/"+s.guild+"/"+cid)),user,staff,clock(end),b];
- }));
  el("guestAuto").textContent="Yeni üyelere Kayıtsız · "+(s.guest?"Açık · Kapat":"Kapalı · Aç");
  // Yeni üyelere otomatik Kayıtsız rolü verilmesini açar veya kapatır.
  // Kullandığı: review.
@@ -1582,7 +1507,6 @@ function paintOps(s){
    b.ondrop=e=>{e.preventDefault();routeTo(e.dataTransfer.getData("text/plain"),id);};return b;
  }));
  if(!s.targets.length)el("routeDrops").textContent="Uygun özel kanal bulunamadı. /log ile kurulumu kontrol et.";
- grid("opsHistory",s.history.map(([a,k,v,t])=>[clock(t),nameOf(a),k,v]));
  const d=s.report;
  // Seçilen ölçü ve gün sayısıyla etkinlik çubuklarını çizer.
  // Çağıran: paintOps.
@@ -1598,12 +1522,6 @@ function paintOps(s){
  el("pulseKind").onchange=el("activityDays").onchange=drawPulse;drawPulse();
  el("pulseInfo").textContent="30 gün · Ortalama çözüm "+(d.avg===null?"—":Math.round(d.avg/60)+" dk")+" · Yoğun saatler (TSİ) "+d.hours.map(([h])=>h+":00").join(", ")+" · Sayaçlar v8 ile başlar.";
  grid("pulseRank",[...d.channels.map(([c,n])=>["#"+(s.names[c]||c),n+" mesaj"]),...d.voice.map(([c,n])=>["🔊 "+(s.names[c]||c),Math.round(n/60)+" kişi-dk"]),...d.staff.map(([a,n])=>[nameOf(a),n+" moderasyon işlemi"])]);
-
- // Ceza kayıtlarını yazılan metne göre süzer.
- // Çağıran: paintOps.
- // Kullandığı: clock, grid.
- const filter=()=>grid("caseRows",s.cases.filter(r=>r.join(" ").toLocaleLowerCase("tr").includes(el("caseFilter").value.toLocaleLowerCase("tr"))).map(([id,act,user,staff,status,ts])=>["#"+id+" · "+act,user,staff,status,clock(ts)]));
- el("caseFilter").oninput=filter;filter();
  if(canFill("opsForm")){
   // Tercih formunu sunucudaki son değerlere döndürür.
   // Çağıran: paintOps.
@@ -1619,13 +1537,6 @@ function paintOps(s){
 // Kanal ve rol düzeninin yeni geri dönüş noktasını kaydeder.
 // Kullandığı: review.
 el("snapshotNames").onclick=()=>review("Kanal ve rol adlarıyla kanal izinlerini kaydet","Önceki geri dönüş noktasının yerini alacak.","snapshot",{});
-// Üyeye rol verme veya kaldırma işlemini onaya sunar.
-// Kullandığı: review.
-el("memberRole").onsubmit=e=>{
- e.preventDefault();
- const member=el("roleMember").value,role=el("roleValue").value,mode=el("roleMode").value;
- review(mode==="add"?"Rol ver":"Rolü kaldır","Üye "+member+" · Rol "+role,"memberRole",{member,role,mode});
-};
 // Sunucunun kanal ve rol yapısını dosya olarak ister.
 // Kullandığı: request.
 el("structure").onclick=()=>request("structure");
@@ -1987,6 +1898,7 @@ function drawFlows(data){
 // Kullandığı: lower.
 function filterPages(){
   const query=lower(el("pageSearch").value.trim());
+  el("tabs").classList.toggle("finding",Boolean(query));
   // Menü normalde tek bölüm açar. Aramada eşleşen bütün bölümler açılabilmeli.
   for(const fold of document.querySelectorAll("#tabs details")){
     if(query)fold.removeAttribute("name");
@@ -1996,7 +1908,7 @@ function filterPages(){
     }
   }
   for(const b of document.querySelectorAll("#tabs button")){
-    b.classList.toggle("filtered",!lower(b.textContent).includes(query));
+    b.classList.toggle("filtered",!lower(b.textContent+" "+(b.dataset.short||"")).includes(query));
     const fold=b.closest("details");
     if(query&&fold&&!b.classList.contains("filtered"))fold.open=true;
   }

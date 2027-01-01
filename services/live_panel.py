@@ -12,7 +12,7 @@ from core.panel_actor import PanelInteraction, plain
 from core.permissions import admin_role
 from database import report_store
 from database.store import Denied
-from services import live_status, panel_home, reports, setup_guide
+from services import case_panel, live_status, panel_home, reports, setup_guide
 from services.member_panel import avatar, name_of
 from services.message_match import KINDS, MessageMatch
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
@@ -64,6 +64,20 @@ FORMS = {
     "poll": POLL,
     "event": EVENT,
 }
+MAX_PRESETS = 20
+# Kurucu kendi listesini yazana kadar görünen hazır yanıtlar.
+PRESETS = [
+    [1, "Talep alındı", "Talebini aldık. İnceleme bitince bu kanaldan haber vereceğiz."],
+    [
+        2,
+        "Ayrıntı iste",
+        (
+            "Sorunu inceleyebilmemiz için karşılaştığın hatayı ve saatini paylaşabilir misin? "
+            "Lütfen özel bilgilerini gizle."
+        ),
+    ],
+    [3, "Tamamlandı", "İşlemi tamamladık. Sorun devam ederse bu talebe yanıt verebilirsin."],
+]
 # Filtreli panel temizliğinde tek istekte bakılacak en fazla mesaj.
 PURGE_SCAN = 2000
 # Panel düğmesi → /talep işlemi
@@ -106,6 +120,7 @@ def counts(bot, g):
         ),
         "draws": one("SELECT count(*) FROM giveaways WHERE guild=? AND result IS NULL"),
         "reports": report_store.pending(db, g.id)[0],
+        "appeals": case_panel.pending(db, g.id, g.owner_id)[0],
         "members": getattr(g, "member_count", None),
         "voice": sum(
             not m.bot for c in getattr(g, "voice_channels", []) for m in getattr(c, "members", [])
@@ -242,6 +257,45 @@ def draws(bot, g):
     return {"active": active, "past": past}
 
 
+# Hazır destek yanıtlarını okur. Kurucu listeyi değiştirmediyse ilk üç metin gelir, hepsini
+# sildiyse liste boş kalır.
+# Çağıran: tickets, preset_act.
+def presets(store, gid):
+    """Hazır yanıtlar: [kimlik, başlık, metin]."""
+    raw = store.get(gid, "ticket_presets")
+    return PRESETS if raw is None else json.loads(raw)
+
+
+# Hazır yanıtı ekler, değiştirir veya siler. Yetkili panelinin izin listesinde olmadığı için
+# yalnızca kurucu kullanabilir.
+# Çağıran: ticket_act.
+# Kullandığı: presets, services.panel_fields.parse, services.panel_fields.Field,
+# database.store.Denied.
+def preset_act(store, g, op, data):
+    """Hazır yanıt listesini değiştir."""
+    rows, number = [list(row) for row in presets(store, g.id)], data.get("id")
+    at = next((n for n, row in enumerate(rows) if row[0] == number), None)
+    if number is not None and at is None:
+        raise Denied("Hazır yanıt bulunamadı. Sayfayı yenile.")
+    if op == "presetDelete":
+        if at is None:
+            raise Denied("Hazır yanıtı seç.")
+        title = rows.pop(at)[1]
+        note = f"Hazır yanıt silindi · {title}"
+    else:
+        title = parse(g, Field("title", "Başlık", "text", 1, 60, required=True), data.get("title"))
+        body = parse(g, Field("text", "Metin", "area", 1, 1500, required=True), data.get("text"))
+        if at is None:
+            if len(rows) >= MAX_PRESETS:
+                raise Denied(f"En fazla {MAX_PRESETS} hazır yanıt saklanır. Önce birini sil.")
+            rows.append([max((row[0] for row in rows), default=0) + 1, title, body])
+        else:
+            rows[at] = [number, title, body]
+        note = f"Hazır yanıt kaydedildi · {title}"
+    store.put(g.id, "ticket_presets", json.dumps(rows, ensure_ascii=False))
+    return note + "."
+
+
 # Açık talepleri öncelik sırasıyla, kapananları puanlarıyla listeler. Devretme menüsü için yetkili
 # rollerindeki üyeleri ve talep konularını da ekler.
 # Çağıran: modül düzeyi, services.staff_panel.home.
@@ -279,6 +333,13 @@ def tickets(bot, g):
         "open": rows,
         "topics": [[t, t] for t in topics(store.get(g.id, "topics", ",".join(TOPICS)))],
         "staff": [[str(m.id), m.display_name] for m in list(staff.values())[:100]],
+        "presets": presets(store, g.id),
+        # Son otuz günde ilk yanıt verilen talep sayısı ve ortalama bekleme, saniye.
+        "replies": db.execute(
+            """SELECT count(*),round(avg(first_reply-opened)) FROM hb_support WHERE guild=?
+            AND first_reply IS NOT NULL AND opened>=unixepoch()-2592000""",
+            (g.id,),
+        ).fetchone(),
         "closed": [
             [str(cid), name_of(g, uid), name_of(g, who) if who else "—", category, when, stars]
             for cid, uid, who, category, when, stars in db.execute(
@@ -584,6 +645,8 @@ def entrants(bot, g, data):
 # services.panel_fields.parse, services.panel_fields.Field ve 2 yer daha.
 async def ticket_act(bot, g, actor, op, data):
     """/talep işlemlerini seçilen talep kanalında uygula."""
+    if op in ("presetSave", "presetDelete"):
+        return preset_act(bot.store, g, op, data)
     channel, _ = open_ticket(bot, g, data)
     cog = bot.get_cog("Events")
     i = PanelInteraction(bot, g, actor, channel)

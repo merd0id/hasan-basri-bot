@@ -264,7 +264,7 @@ def test_attention_and_trends(bot, g):  # noqa: F811
         db.execute("INSERT INTO hb_failures(guild,kind,stamp) VALUES(1,'member',?)", (now,))
     live = live_panel.counts(bot, g)
     pages = [row[4] for row in live["attention"]]
-    assert pages[:3] == ["applications", "tickets", "ops"]
+    assert pages[:3] == ["applications", "tickets", "records"]
     assert live["notices"][0][3:] == ["Yeni başvuru", "Misafir", "applications"]
     trends = panel_home.trends(bot.store.db, 1)
     assert all(len(rows) == 14 for rows in trends.values())

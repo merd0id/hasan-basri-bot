@@ -5,6 +5,7 @@ import base64
 import binascii
 import json
 import re
+import time
 from io import BytesIO
 from urllib.parse import urlsplit
 
@@ -13,8 +14,10 @@ from PIL import Image, ImageOps
 
 from core.audit import audit_event
 from database.store import Denied
+from services.calendar_panel import moment
 from services.live_panel import writable
 
+MAX_PLANNED = 20
 MAX_DESIGNS, MAX_FIELDS, MAX_BUTTONS = 25, 10, 5
 # Discord bir kartın toplam metnini 6000 karakterle sınırlar.
 MAX_CARD = 6000
@@ -169,12 +172,16 @@ def message(design, image=""):
     return options
 
 
-# Şablon tablosunu yoksa oluşturur. Aynı sunucuda aynı ad iki kez kullanılamaz.
+# Şablon ve planlı tasarım tablolarını yoksa oluşturur. Aynı sunucuda aynı şablon adı iki kez
+# kullanılamaz.
 # Çağıran: database.modules.install.
 def install(db):
     db.execute("""CREATE TABLE IF NOT EXISTS panel_designs(
       id INTEGER PRIMARY KEY,guild INTEGER,name TEXT,body TEXT,image TEXT DEFAULT '',
       updated INTEGER DEFAULT(unixepoch()),UNIQUE(guild,name))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS planned_designs(
+      id INTEGER PRIMARY KEY AUTOINCREMENT,guild INTEGER,owner INTEGER,channel INTEGER,
+      due INTEGER,name TEXT,body TEXT,image TEXT DEFAULT '')""")
 
 
 # Kayıtlı şablonları, gönderim yapılabilen kanalları ve sınırları tasarım sayfasına verir. Liste
@@ -231,7 +238,7 @@ async def act(bot, g, actor, data):
         with db:
             db.execute("DELETE FROM panel_designs WHERE guild=? AND id=?", (g.id, data["id"]))
         return f"Şablon silindi • {name}", None
-    if op not in ("save", "send"):
+    if op not in ("save", "send", "plan"):
         raise Denied("Bilinmeyen işlem.")
     design = clean(data.get("design"))
     # Değişmeyen görsel yeniden yüklenmez, kayıtlı şablondan alınır.
@@ -241,10 +248,33 @@ async def act(bot, g, actor, data):
         image = await asyncio.to_thread(picture, data.get("image"))
     if not visible(design, image):
         raise Denied("Mesaj boş. Metin, kart içeriği veya görsel ekle.")
-    if op == "send":
+    if op in ("send", "plan"):
         channel = writable(g, data)
         if image and not channel.permissions_for(g.me).attach_files:
             raise Denied("Botun bu kanala dosya gönderme izni yok.")
+    if op == "plan":
+        due = moment(data.get("due"))
+        title = text(data.get("name"), "Takvimdeki ad", 60, True)
+        with db:
+            total = db.execute(
+                "SELECT count(*) FROM planned_designs WHERE guild=?", (g.id,)
+            ).fetchone()[0]
+            if total >= MAX_PLANNED:
+                raise Denied(f"En fazla {MAX_PLANNED} tasarım planlanır. Önce birini iptal et.")
+            db.execute(
+                "INSERT INTO planned_designs(guild,owner,channel,due,name,body,image) VALUES(?,?,?,?,?,?,?)",
+                (
+                    g.id,
+                    g.owner_id,
+                    channel.id,
+                    due,
+                    title,
+                    json.dumps(design, ensure_ascii=False),
+                    image,
+                ),
+            )
+        return f"Tasarım planlandı • {title} • #{channel.name}", None
+    if op == "send":
         await channel.send(
             **message(design, image), allowed_mentions=discord.AllowedMentions.none()
         )
@@ -284,3 +314,40 @@ async def act(bot, g, actor, data):
                 (g.id, name, body, image),
             ).lastrowid
     return f"Şablon kaydedildi • {name}", ident
+
+
+# Zamanı gelen ilk planlı tasarımı kuyruktan alıp gönderir ve sonucu loglar. Bir saatten fazla
+# gecikmişse, sahip değişmişse veya kanal izni kalkmışsa göndermez.
+# Çağıran: cogs.automation.Automation.announce.
+# Kullandığı: services.live_panel.writable, message, core.audit.audit_event,
+# database.store.Denied.
+async def publish_due(bot, g):
+    """Süresi gelen tasarımı hedef kanala ilet."""
+    db = bot.store.db
+    # Aynı tasarım iki kez gitmesin diye gönderilmeden önce kuyruktan alınır.
+    with db:
+        row = db.execute(
+            """SELECT id,owner,channel,due,name,body,image FROM planned_designs
+            WHERE guild=? AND due<=unixepoch() ORDER BY due,id LIMIT 1""",
+            (g.id,),
+        ).fetchone()
+        if row and not db.execute("DELETE FROM planned_designs WHERE id=?", (row[0],)).rowcount:
+            return
+    if not row:
+        return
+    _, owner, cid, due, name, body, image = row
+    status = "Gönderilemedi"
+    if owner == g.owner_id and time.time() - due < 3600:
+        try:
+            channel = writable(g, {"channel": str(cid)})
+            await channel.send(
+                **message(json.loads(body), image),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+            status = "Gönderildi"
+        except (Denied, discord.HTTPException):
+            pass
+    title = discord.utils.escape_markdown(name)
+    await audit_event(
+        bot, g, f"Planlı tasarım · {title} · <#{cid}> · {status}", "bot", actor_id=owner
+    )

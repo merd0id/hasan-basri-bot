@@ -240,9 +240,9 @@ def test_member_operations(bot, g):
         assert (await call("admin", "memberAct", **ban))[0] == 200
         g.ban.assert_awaited_once()
         # Moderatör yalnızca kendi kayıtlarını, yönetici herkesinkini görür.
-        mine = (await call("mod", "activity", who=str(ADMIN)))[1]["activity"]
-        assert {r["actor"] for r in mine["rows"]} == {"Deniz"} and not mine["team"]
-        every = (await call("admin", "activity"))[1]["activity"]
+        mine = (await call("mod", "cases", who=str(ADMIN)))[1]["cases"]
+        assert {r["actor"] for r in mine["rows"]} == {"Deniz"} and not mine["actors"]
+        every = (await call("admin", "cases"))[1]["cases"]
         assert {r["actor"] for r in every["rows"]} == {"Deniz", "Ece"}
 
     drive(bot, g, work)

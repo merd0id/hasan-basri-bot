@@ -360,6 +360,19 @@ el("designSend").onclick=()=>{
     return note;
   });
 };
+// Tasarımı seçilen kanalda ileri bir tarihte yayımlanmak üzere takvime ekler.
+// Kullandığı: manage.js call, manage.js say, manage.js ask, designBody, archive.js readMoment,
+// archive.js writeMoment.
+el("designPlan").onclick=()=>{
+  const target=el("designTarget"),channel=target.value;
+  if(!channel){target.focus();return say("Önce kanal seç.");}
+  ask({title:"Mesajı planla",text:target.selectedOptions[0].text+" kanalına bot hesabından gider. Yayın takviminden zamanı değiştirebilir veya iptal edebilirsin.",fields:[{key:"name",label:"Takvimdeki ad",kind:"text",low:1,high:60,required:true},planField],values:{name:design.name||design.title.slice(0,60),due:writeMoment(Math.ceil(Date.now()/3600000+1)*3600)},ok:"Planla"},async v=>{
+    const data=await designBody();
+    if(data.keep)data.id=design.id;
+    const {note}=await call("designAct",{op:"plan",channel,name:v.name,due:readMoment(v.due),...data});
+    return note;
+  });
+};
 // Oturum kapanınca tasarımı ve şablon listesini temizler.
 // Çağıran: manage.js resetManage.
 // Kullandığı: blankDesign.

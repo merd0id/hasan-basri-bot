@@ -12,8 +12,8 @@ from cogs.lobby import LobbyView, card, change
 from database.community import bank, close_month, funds, gift, prices
 from database.release import credit, prune
 from database.store import Denied, Store
+from services import log_search
 from services.cards import profile_card
-from services.insights import insights
 from services.publishing import publish_due, schedule
 from services.ranking import Ranking, today
 
@@ -154,8 +154,8 @@ def test_gif(xp):
         assert im.n_frames > 1 and im.size == (960, 340)
 
 
-# Log özetinin yalnızca kendi sunucusunu gösterdiğini ve eski kaydı sildiğini sınar.
-# Kullandığı: services.ranking.Ranking, services.insights.insights, database.release.prune.
+# Log aramasının yalnızca kendi sunucusunu gösterdiğini ve eski kaydı sildiğini sınar.
+# Kullandığı: services.ranking.Ranking, services.log_search.listing, database.release.prune.
 def test_index_scoped(store):
     Ranking(store)
     with store.db:
@@ -163,9 +163,9 @@ def test_index_scoped(store):
             "INSERT INTO audit_index(guild,kind,actor,channel,message) VALUES(?,?,?,?,?)",
             [(1, "message", 2, 3, 4), (9, "bot", 6, 7, 8)],
         )
-    state = insights(Obj(store=store), Obj(id=1))
-    assert state["logDetails"][state["logs"][0][3]] == ["", "", "4", None]
-    assert len(state["logs"]) == 1 and state["logs"][0][-1].endswith("/1/3/4")
+    guild = Obj(id=1, members=[], get_member=lambda _: None, get_channel=lambda _: None)
+    state = log_search.listing(Obj(store=store), guild, {})
+    assert state["total"] == 1 and state["rows"][0]["url"].endswith("/1/3/4")
     with store.db:
         store.db.execute("UPDATE audit_index SET created=1")
     prune(store.db)

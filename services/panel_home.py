@@ -124,6 +124,7 @@ def trends(db, gid):
 def attention(bot, g):
     """Şimdi ilgilenilmesi gerekenler: [önem, simge, başlık, açıklama, sayfa, zaman]."""
     from core.audit import LOG_NAMES
+    from services import case_panel
     from services.inspection import inspect_guild
 
     db, rows = bot.store.db, []
@@ -155,6 +156,11 @@ def attention(bot, g):
         rows.append(
             ["warn", "alert", f"{count} mesaj bildirimi bekliyor", "En eskisi", "reports", oldest]
         )
+    count, oldest = case_panel.pending(db, g.id, g.owner_id)
+    if count:
+        rows.append(
+            ["warn", "gavel", f"{count} içerik kaydı karar bekliyor", "En eskisi", "cases", oldest]
+        )
     failed = db.execute(
         """SELECT kind,count(*),max(stamp) FROM hb_failures
         WHERE guild=? AND stamp>unixepoch()-86400 GROUP BY kind ORDER BY 2 DESC""",
@@ -169,7 +175,7 @@ def attention(bot, g):
                 "alert",
                 f"{total} log gönderilemedi",
                 f"{names} · Son hata",
-                "ops",
+                "records",
                 max(stamp for _, _, stamp in failed),
             ]
         )
@@ -186,15 +192,23 @@ def attention(bot, g):
     return rows
 
 
-# Başvuru, talep ve bildirimlerin son olaylarını zamana göre birleştirir. Tarayıcı satır kimliğiyle
+# İtiraz, başvuru, talep ve bildirimlerin son olaylarını zamana göre birleştirir. Tarayıcı satır kimliğiyle
 # yeni olanı ayırt eder.
 # Çağıran: services.live_panel.counts, services.staff_panel.live.
 # Kullandığı: services.member_panel.name_of.
-def notices(bot, g):
+def notices(bot, g, viewer=0):
     """Zil menüsündeki son olaylar, yeniden eskiye."""
+    from services.case_panel import OPEN
     from services.member_panel import name_of
 
     db, rows = bot.store.db, []
+    # Kişi kendi itirazına karar veremediği için bildirimi de almaz.
+    for ident, uid, at in db.execute(
+        f"""SELECT c.id,c.target,c.created FROM cases c JOIN content_reviews r ON r.case_id=c.id
+        WHERE c.guild=? AND {OPEN} AND r.appealed=1 AND c.target!=? ORDER BY c.id DESC LIMIT 10""",
+        (g.id, viewer or g.owner_id),
+    ):
+        rows.append([f"appeal:{ident}", int(at), "gavel", "Yeni itiraz", name_of(g, uid), "cases"])
     for ident, uid, at in db.execute(
         "SELECT id,user,created FROM applications WHERE guild=? AND state='pending' ORDER BY id DESC LIMIT 10",
         (g.id,),
