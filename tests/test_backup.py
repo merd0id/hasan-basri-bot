@@ -1,10 +1,13 @@
+import os
 import sqlite3
+import time
 from contextlib import closing
+from unittest.mock import patch
 
 import pytest
 
 pytest.importorskip("fcntl")
-from deploy.backup import backup
+from deploy.backup import backup, prune
 
 
 # Açık durumdaki veritabanının son verisiyle yedeklendiğini sınar.
@@ -24,8 +27,6 @@ def test_backup_live_database(tmp_path):
 # Boyut temizliğinin en yeni yedeği ve ilgisiz dosyaları koruduğunu doğrular.
 # Kullandığı: deploy.backup.prune.
 def test_budget_keeps_newest_and_unrelated_files(tmp_path):
-    from deploy.backup import prune
-
     newest, old, unrelated = [
         tmp_path / name
         for name in (
@@ -66,3 +67,20 @@ def test_invalid_retention_does_not_delete(tmp_path, monkeypatch):
     with pytest.raises(ValueError):
         backup(source, tmp_path)
     assert old.read_bytes() == b"untouched"
+
+
+# Son üç günün bütün yedeklerinin, eski günlerin ise yalnızca en yenisinin kaldığını sınar.
+# Kullandığı: deploy.backup.prune.
+def test_old_days_keep_one_backup(tmp_path):
+    noon = time.mktime((2027, 1, 20, 12, 0, 0, 0, 0, -1))
+    names = {}
+    for days, hour in [(d, h) for d in (0, 1, 2, 5, 10, 29, 31) for h in (0, 1, 2)]:
+        stamp = noon - days * 86400 - hour * 3600
+        path = tmp_path / f"bot-{int(stamp)}000000000.sqlite3"
+        path.write_bytes(b"123")
+        os.utime(path, (stamp, stamp))
+        names[days, hour] = path
+    with patch("deploy.backup.time.time", return_value=noon):
+        prune(tmp_path, names[0, 0])
+    kept = {key for key, path in names.items() if path.exists()}
+    assert kept == {(d, h) for d in (0, 1, 2) for h in (0, 1, 2)} | {(5, 0), (10, 0), (29, 0)}

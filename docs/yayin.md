@@ -35,6 +35,7 @@ Eski işaretsiz dizinler ve hazırlık kopyaları ayrıca kontrol edilmelidir.
 Veriler /var/lib/hasan-basri-bot altında kalır. Yayın öncesi mevcut SQLite
 dosyası ve her gün 04.00'te canlı veritabanı /var/backups/hasan-basri-bot
 altına yedeklenir. Yedekler en fazla 30 gün ve toplam 2 GiB hedefiyle saklanır.
+Son 3 günün bütün yedekleri, daha eski günlerin yalnızca en yeni yedeği kalır.
 Yeni yedek doğrulandıktan sonra eski kopyalar temizlenir. Tek kopya 2 GiB’ı
 aşarsa veya kopya sonrası 5 GiB kalmayacaksa işlem hata verir. Yayın için
 6 GiB boş alan gerekir. Canlı veritabanı otomatik temizlenmez. Sunucu dışı kopya ayrıca gerekir.

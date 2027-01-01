@@ -10,15 +10,19 @@ from contextlib import closing
 from pathlib import Path
 
 GIB = 1024**3
+# Bu süreden eski günlerden yalnızca günün en yeni yedeği kalır.
+RECENT = 3 * 86400
 
 
-# En yeni yedeği koruyup süreyi veya boyut sınırını aşan eskileri siler. Yalnızca botun yedek adına
-# uyan düz dosyalara dokunur.
+# En yeni yedeği koruyup süreyi veya boyut sınırını aşan eskileri siler. Son üç günün hepsini, daha
+# eski günlerin yalnızca en yenisini tutar. Yalnızca botun yedek adına uyan düz dosyalara dokunur.
 # Çağıran: backup.
 def prune(destination, newest, budget=2 * GIB, days=30):
-    """Yaş ve boyut sınırına göre eski yedekleri temizle."""
+    """Yaş, gün ve boyut sınırına göre eski yedekleri temizle."""
     used = newest.stat().st_size
-    cutoff = time.time() - days * 86400
+    now = time.time()
+    cutoff, recent = now - days * 86400, now - RECENT
+    seen = set()
     others = sorted(
         (
             p
@@ -33,7 +37,10 @@ def prune(destination, newest, budget=2 * GIB, days=30):
     )
     for old in others:
         info = old.stat()
-        if info.st_mtime < cutoff or used + info.st_size > budget:
+        day = time.localtime(info.st_mtime)[:3]
+        repeated = info.st_mtime < recent and day in seen
+        seen.add(day)
+        if info.st_mtime < cutoff or repeated or used + info.st_size > budget:
             old.unlink()
         else:
             used += info.st_size
