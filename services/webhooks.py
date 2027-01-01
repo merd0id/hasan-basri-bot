@@ -60,6 +60,8 @@ class Event:
     body: str
     color: int = ACCENT
     link: str = ""
+    # Düğme yazısı ve kimliği. Tıklamayı bot yanıtlar.
+    button: tuple[str, str] | None = None
 
     # Olayı Discord JSON'una çevirir, gizli değerleri maskeler ve uzunlukları sınırlar. Kimseye
     # etiket bildirimi gitmesine izin vermez.
@@ -77,6 +79,14 @@ class Event:
         data = {"username": target.name, "embeds": [embed], "allowed_mentions": {"parse": []}}
         if target.avatar:
             data["avatar_url"] = target.avatar
+        if self.button:
+            label, custom_id = self.button
+            data["components"] = [
+                {
+                    "type": 1,
+                    "components": [{"type": 2, "style": 2, "label": label, "custom_id": custom_id}],
+                }
+            ]
         return data
 
 
@@ -102,6 +112,7 @@ class WebhookManager:
         if not target or not target.enabled or target.blocked:
             return "disabled"
         async with self.locks[key], self.slots:
+            plain = False
             for attempt in range(4):
                 delay = max(self.until.get(key, 0), self.until.get("*", 0)) - time.monotonic()
                 if delay > 30:
@@ -113,6 +124,8 @@ class WebhookManager:
                 status = 0
                 try:
                     payload = event.payload(target)
+                    if plain:
+                        payload.pop("components", None)
                     if key in ROUTES:
                         icon = {"security": "🛡️", "system": "🖥️", "backup": "💾", "development": "🛠️"}[
                             key
@@ -147,6 +160,10 @@ class WebhookManager:
                             self.until["*" if body.get("global") else key] = (
                                 time.monotonic() + seconds
                             )
+                        elif status == 400 and event.button and not plain:
+                            # Webhook bota ait değilse düğme reddedilebilir. Bildirim yine ulaşsın.
+                            plain = True
+                            continue
                         elif status < 500:
                             target.blocked = status in (401, 403, 404)
                             LOG.warning("Webhook %s • %s", key, status)

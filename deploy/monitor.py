@@ -21,6 +21,7 @@ DEFAULT = {"cpu": [80, 95], "ram": [80, 95], "disk": [80, 90]}
 LABEL = {"cpu": "CPU", "ram": "RAM", "disk": "Veri diski", "backup_disk": "Yedek diski"}
 # Bu servislerin sonucu ayrı izlenir. İkinci bir genel uyarı gönderme.
 WATCHED = {"hasan-basri-bot.service", "hasan-basri-backup.service"}
+BACKUP_DONE = "💾 Yedekleme sonucu"
 STATE = Path("/var/lib/hb-monitor/state.json")
 SOCKET = Path("/run/hb-monitor/control.sock")
 SIGNALS = Path("/run/hb-signals/counts.json")
@@ -427,7 +428,7 @@ class Monitor:
             if backup["Result"] == "success":
                 s["success"] = int(now - time.monotonic() + int(stamp) / 1e6)
                 s.pop("stale", None)
-            events.append(["backup", "💾 Yedekleme sonucu", status(backup["Result"]), now])
+            events.append(["backup", BACKUP_DONE, status(backup["Result"]), now])
         if now - s.get("success", s.setdefault("started", now)) > 26 * 3600 and not s.get("stale"):
             events.append(
                 [
@@ -456,11 +457,15 @@ class Monitor:
                 if row not in self.pending:
                     continue
                 key, title, body, stamp = row
+                ready = key == "backup" and title == BACKUP_DONE and body == status("success")
                 event = Event(
-                    title, f"{body}\n<t:{stamp}:F>", 0xDF5757 if "🔴" in title else 0x7284EA
+                    title,
+                    f"{body}\n<t:{stamp}:F>",
+                    0xDF5757 if "🔴" in title else 0x7284EA,
+                    button=("⬇️ Yedeği indir", f"hb:backup:{stamp}") if ready else None,
                 )
-                status = await self.hooks.send(key, event)
-                if status not in ("limited", "retry") and row in self.pending:
+                result = await self.hooks.send(key, event)
+                if result not in ("limited", "retry") and row in self.pending:
                     self.pending.remove(row)
                     write(self.state)
             await asyncio.sleep(30)

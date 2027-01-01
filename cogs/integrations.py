@@ -11,6 +11,7 @@ import discord
 from core.audit import audit_event
 from core.screens import ERROR, SETTINGS, personal, screen_modal
 from core.theme import GREEN, ORANGE, RED
+from services.backups import find
 from services.health_history import GIB, meter, status
 from services.webhooks import ROUTES
 
@@ -135,6 +136,71 @@ class Controls(discord.ui.View):
     # Kullandığı: allowed.
     async def interaction_check(self, i: discord.Interaction) -> bool:
         return allowed(i)
+
+
+# Yedek bildirimindeki kalıcı indirme düğmesidir. Mesajı izleme servisi yollar, tıklamayı bot yanıtlar.
+# Kullanan: core.bot.Bot.setup_hook.
+# Temel sınıf: discord.ui.DynamicItem[discord.ui.Button].
+class BackupDownload(discord.ui.DynamicItem[discord.ui.Button], template=r"hb:backup:([0-9]{10})"):
+    """Kurucuya kısa ömürlü indirme bağlantısı verir."""
+
+    # Bildirim zamanını düğme kimliğinde taşır.
+    def __init__(self, stamp: int):
+        self.stamp = stamp
+        super().__init__(discord.ui.Button(label="⬇️ Yedeği indir", custom_id=f"hb:backup:{stamp}"))
+
+    # Eski mesajdaki düğme kimliğinden nesneyi yeniden üretir.
+    # Çağıran: kalıcı düğmeye basılınca discord.py.
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(int(match[1]))
+
+    # Yedek bütün üye verilerini içerir. Log kanalını gören diğer yetkililere bağlantı verilmez ve
+    # her istek log kanalına yazılır.
+    # Çağıran: düğmeye basılınca discord.py.
+    # Kullandığı: allowed, services.backups.find, cogs.dashboard.Dashboard.offer_backup,
+    # core.screens.personal, core.audit.audit_event.
+    async def callback(self, i: discord.Interaction) -> None:
+        if not allowed(i):
+            return await personal(i, "Yedeği yalnızca VPS yöneticisi indirebilir.", seconds=ERROR)
+        await i.response.defer(ephemeral=True, thinking=True)
+        try:
+            found = await asyncio.to_thread(find, self.stamp)
+            size = found[0].stat().st_size if found else 0
+        except OSError:
+            found = None
+        if not found:
+            return await personal(
+                i, "Sunucuda indirilebilecek yedek bulunamadı.", mode="followup", seconds=ERROR
+            )
+        path, when, exact = found
+        panel = i.client.get_cog("Dashboard")
+        url = panel.offer_backup(i.guild, path) if panel else None
+        if not url:
+            return await personal(
+                i,
+                "İndirme web paneli üzerinden yapılır. Dış adresteki panel şu anda kapalı.",
+                mode="followup",
+                seconds=ERROR,
+            )
+        text = f"<t:{when}:F> · {size / 1024**2:.1f} MiB\nBağlantı 5 dakika geçerli. Kimseyle paylaşma, dosya bütün üye verilerini içerir."
+        if not exact:
+            text = (
+                "Bu bildirimdeki yedek artık sunucuda yok. Yerine aşağıdaki yedek hazırlandı.\n"
+                + text
+            )
+        await audit_event(
+            i.client, i.guild, "Yedek indirme bağlantısı alındı", "bot", actor_id=i.user.id
+        )
+        view = discord.ui.View(timeout=300)
+        view.add_item(discord.ui.Button(label="İndir", emoji="⬇️", url=url))
+        await personal(
+            i,
+            embed=discord.Embed(title="💾 Yedek hazır", description=text, color=GREEN),
+            view=view,
+            mode="followup",
+            seconds=300,
+        )
 
 
 # Ağ denetimlerinin süresini, hatasını ve sertifika ömrünü satırlara çevirir.

@@ -130,6 +130,7 @@ class Dashboard(commands.Cog):
         self.avatar = (None, None)
         self.public_runner = None
         self.logins = {}
+        self.downloads = {}
         self.public_enabled = os.getenv("HB_PUBLIC_PANEL") == "1"
 
     # Süresi dolan kodları, oturumları ve temizlik planlarını siler. Her istekten önce çalıştığı
@@ -349,6 +350,37 @@ class Dashboard(commands.Cog):
         )
         raise response
 
+    # Yedek dosyası için beş dakikalık gizli adres üretir. Yeni adres öncekini geçersiz kılar.
+    # Çağıran: cogs.integrations.BackupDownload.callback.
+    def offer_backup(self, g, path):
+        """İndirme adresini döndür. Dış panel kapalıysa None verir."""
+        if not self.public_runner or not self.can_monitor(g):
+            return None
+        token = secrets.token_urlsafe(32)
+        self.downloads = {token: (path, g.id, g.owner_id, monotonic() + 300)}
+        return f"{PUBLIC}/api?yedek={token}"
+
+    # Geçerli adresle istenen yedeği gönderir. Kurucu değiştiyse veya süre dolduysa reddeder.
+    # Adres süresi içinde yeniden kullanılabilir, yarım kalan indirme böylece sürdürülür.
+    # Çağıran: Dashboard.app.
+    async def download_backup(self, request):
+        """Yedeği tarayıcıya dosya olarak gönder."""
+        path, gid, owner, expires = self.downloads.get(
+            request.query.get("yedek", ""), (None, 0, 0, 0)
+        )
+        g = self.bot.get_guild(gid) if path else None
+        if expires <= monotonic() or not g or g.owner_id != owner or not self.can_monitor(g):
+            raise web.HTTPNotFound(text="Bağlantının süresi doldu. Discord’dan yenisini al.")
+        if not path.is_file():
+            raise web.HTTPNotFound(text="Bu yedek temizlenmiş. Discord’dan yeni bağlantı al.")
+        return web.FileResponse(
+            path,
+            headers={
+                "Content-Type": "application/octet-stream",
+                "Content-Disposition": f'attachment; filename="{path.name}"',
+            },
+        )
+
     # Yerel ve dış panelin aiohttp uygulamasını kurar. İkisi aynı yolları kullanır, yalnızca adres
     # ve giriş yöntemi değişir.
     # Çağıran: Dashboard.on_ready, Dashboard.start.
@@ -459,6 +491,8 @@ class Dashboard(commands.Cog):
         if public:
             app.router.add_get("/auth/login", self.begin_login, allow_head=False)
             app.router.add_get("/auth/callback", self.finish_login, allow_head=False)
+            # Caddy yalnızca bilinen yolları iletir. /api kullanmak vekil ayarını değiştirmez.
+            app.router.add_get("/api", self.download_backup, allow_head=False)
         for path in ("/panel" if public else "/", "/app.js", "/app.css"):
             app.router.add_get(path, page)
 

@@ -126,6 +126,10 @@ Kapatmak için HB_NOTIFICATIONS değerini 0 yap. Push, son beş commit özeti, P
 
 Yerel saklama için /etc/hasan-basri-bot/backup.env içinde yalnızca HB_BACKUP_DAYS=30 ve HB_BACKUP_GIB=2 biçiminde tam sayılar kullan. Gün aralığı 1–365, toplam GiB bütçesi 1–1024. Disk bütçesi daha kısa geçmişe neden olabilir. Manuel yedek için sudo systemctl start hasan-basri-backup.service kullan. [Yedek provası](guvenli-kurulum.md) canlı DB’yi değiştirmez.
 
+Son 3 günün bütün yedekleri kalır. Daha eski günlerden yalnızca en yeni yedek tutulur.
+
+Zamanlanmış veya elle başlatılmış yedek başarılı olunca #yedek-log bildiriminde **Yedeği indir** düğmesi çıkar. Yayın öncesi yedekler bildirim göndermez. Düğme yalnızca VPS yöneticisine beş dakikalık bağlantı verir ve dış adresteki web panelinin açık olmasını gerektirir. Webhook bu bota ait değilse düğme görünmez. İndirilen dosya şifresizdir ve bütün üye verilerini içerir, şifreli diskte sakla. Not anahtarı `bot.notes.key` dosyada bulunmaz, ayrıca yedekle. İzleme servisi ayrı kurulduğundan düğme için install-monitor.sh yeniden çalıştırılmalıdır.
+
 Makine dışına aktarım isteğe bağlıdır. Restic paketini kur, ayrı bir uzak depo başlat ve geri okuma denemesi yap. Mümkünse yalnızca eklemeye izin veren kimlik seç. Root erişimiyle /etc/hasan-basri-bot/restic.env içinde RESTIC_REPOSITORY ile sağlayıcı ayarlarını, restic.password içinde parolayı 0600 modunda sakla. Parolayı ayrıca bağımsız güvenli yerde koru. Uzak saklama ve silme politikasını ayrı yönet. Servis yerel yedeklerin sahibi discordbot hesabıyla çalışır. Bu hesabın ele geçirilmesine karşı bağımsız bir saklama politikası önemlidir.
 
 ```bash

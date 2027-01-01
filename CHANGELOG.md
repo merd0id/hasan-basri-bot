@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 12.32.0
+
+- **Yedek indirme** · Başarılı yedek bildiriminde `Yedeği indir` düğmesi var. Yalnızca VPS yöneticisine beş dakikalık bağlantı verir. Dosya Discord’a yüklenmez, indirme isteği loga yazılır. İzleme servisini bu sürüme yenilemek gerekir.
+- **Daha az yedek** · Son 3 günün bütün yedekleri, daha eski günlerin yalnızca en yeni yedeği saklanır. 30 gün ve 2 GiB sınırları değişmedi.
+
 ## 12.31.0
 
 Web paneline ceza merkezi, yayın takvimi ve tam log araması geldi.
