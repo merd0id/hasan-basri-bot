@@ -70,7 +70,7 @@ GUIDE = {
     ),
     "casino": (
         "oyun:zar tahmin:tek",
-        "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, ay yıldız tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
+        "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, ay yıldız tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. rakip ile bir üyeyi zar düellosuna çağır, bahsin teklif açılınca ayrılır ve 5 dakikada kabul edilmezse geri gelir. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000).",
     ),
     "topluluk": (
         "işlem:öneri metin:Oyun gecesi yapalım",
@@ -81,8 +81,8 @@ GUIDE = {
         "Kurucu HTTPS paneline Discord ile girebilir. Yerel erişim için SSH tünelini kullan. Tek kullanımlık kod iki dakika, işlem yapılmayan oturum 15 dakika geçerlidir. Kodu paylaşma.",
     ),
     "sesyönet": (
-        "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
-        "Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.",
+        "işlem:taşı sebep:Üye talebi üye:@Deniz kanal:Oyun",
+        "Bir kanaldaki herkesi taşımak için işlem:herkesi taşı seç, kaynak boşsa bulunduğun kanal kullanılır. İşlem yapamayacağın veya hedefe giremeyen üyeler yerinde kalır. Bütün işlemler onay ister.",
     ),
     "isimdeğiştir": (
         "üye:@Deniz isim:Deniz sebep:Üye talebi",
@@ -102,11 +102,11 @@ GUIDE = {
     ),
     "grafik": (
         "gün:7 ölçüt:XP",
-        "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.",
+        "Son 7 veya 30 gün için kendini, üye ile başka birini ya da sunucu toplamını incele. Bugün henüz tamamlanmadı.",
     ),
     "hatırlat": (
         "işlem:kur zaman:yarın 20:00 mesaj:Etkinlik",
-        "Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
+        "Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. tekrar ile her gün veya her hafta yinele. Gelen mesajdaki düğme 10 dakika erteler. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
     ),
     "otorol": ("rol:@Yeni", "Yalnızca Üye altında yetkisiz bir rol seç. Rol vermeden kapat."),
     "karşılama": (
@@ -130,18 +130,21 @@ GUIDE = {
         "üye:@Deniz",
         "Profilde Aktivite, Rozetler, Sezon ve Ekonomi sekmelerini kullan. /kart ile animasyonu aç.",
     ),
-    "afk": ("sebep:Moladayım", "Döndüğünde /afk komutunu sebep girmeden çalıştır."),
+    "afk": (
+        "sebep:Moladayım",
+        "Seni etiketleyen kişi durumunu görür. Bir dakika sonra mesaj yazınca kendiliğinden kalkar, sebep girmeden çalıştırınca hemen kalkar.",
+    ),
     "oyuncuara": (
-        "oyun:Valorant kişi:5",
-        "rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.",
+        "oyun:Valorant kişi:5 zaman:bugün 21:00",
+        "zaman yazmazsan ilan 30 dakika açık kalır, yazarsan kadro o saatte etiketlenir. rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.",
     ),
     "oylama": (
         "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00 saat:24",
-        "En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç.",
+        "En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç. Bitince sonuç kartı oylamaya yanıt olarak gelir.",
     ),
     "etkinlik": (
-        "başlık:Oyun gecesi dakika:60",
-        "Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.",
+        "başlık:Oyun gecesi zaman:cuma 21:00",
+        "Zamana 2 saat, yarın 20:00 veya 25.12 18:00 da yazabilirsin. Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.",
     ),
     "turnuva": (
         "işlem:oluştur başlık:Hafta sonu kupası kontenjan:16",
@@ -177,7 +180,7 @@ GUIDE = {
     ),
     "panel": (
         "",
-        "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Görünüm ile günlük, haftalık, aylık raporları veya işlem geçmişini aç.",
+        "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Görünüm ile günlük, haftalık, aylık raporları, işlem geçmişini veya komut kullanımını aç.",
     ),
     "kayıtkur": (
         "",
@@ -192,7 +195,7 @@ GUIDE = {
     ),
     "uyar": (
         "üye:@Deniz sebep:Tekrarlanan reklam",
-        "Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
+        "Sebep alanı sunucuda sık yazılanları önerir. Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
     ),
     "uyarılarım": (
         "",
@@ -215,16 +218,16 @@ GUIDE = {
         "Üye geçerli bir davetle geri dönebilir. İşlemden önce hedefi doğrula.",
     ),
     "yasakla": (
-        "üye:@Deniz sebep:Israrlı spam",
-        "Üyenin geri dönüşü için yasağın kaldırılması gerekir. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.",
+        "üye:@Deniz sebep:Israrlı spam süre:1 hafta",
+        "süre yazarsan yasak 10 dakika ile 365 gün arasında kendiliğinden kalkar, boşsa kalıcıdır. Erken kaldırmak için /yasakkaldır kullan. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.",
     ),
     "yasakkaldır": (
         "üye_kimliği:123456789012345678 sebep:İtiraz kabul edildi",
         "Gerçek kullanıcı kimliğini gir. Yasağın kalkması üyeyi kendiliğinden sunucuya geri getirmez.",
     ),
     "sicil": (
-        "üye:@Deniz",
-        "Kartın altındaki düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+        "üye:@Deniz tür:Uyarı",
+        "Kartın altındaki menüyle türü, oklarla sayfayı değiştir. Düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     ),
     "notekle": (
         "üye:@Deniz not:İtiraz incelendi",
@@ -232,16 +235,19 @@ GUIDE = {
     ),
     "cezalar": (
         "",
-        "Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
+        "Listede sebep, yetkili ve bitiş zamanı yazar. Kurucu uyarı:3 süre:1 saat ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar, süre:0 kademeyi kaldırır. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
     ),
-    "kilitle": ("", "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir."),
+    "kilitle": (
+        "süre:30 dakika sebep:Duyuru hazırlığı",
+        "Hedef kanalda çalıştır. Süre yazarsan kanal kendiliğinden açılır, sebep kanalda görünür. Özel rol izinleri olanlar hâlâ yazabilir.",
+    ),
     "kilitaç": (
         "",
         "Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini kontrol et.",
     ),
     "yavaşmod": (
-        "saniye:10",
-        "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
+        "saniye:10 süre:1 saat",
+        "Örnekte üyeler bir saat boyunca iki mesaj arasında 10 saniye bekler, sonra önceki ayar döner. Süre yazmazsan ayar kalıcıdır. Kapatmak için 0 gir.",
     ),
     "temizle": (
         "üye:@Deniz tür:Bağlantı",
@@ -269,7 +275,10 @@ GUIDE = {
         "",
         "Özgün mesajlarda 45 saniyelik aralığı gözet. Seste en az iki aktif, sağırlaştırılmamış katılımcı gerekir.",
     ),
-    "seviye": ("üye:@Deniz", "Kendi kartını görmek için üye seçmeden çalıştır."),
+    "seviye": (
+        "üye:@Deniz karşılaştır:@Ada",
+        "Kendi kartını görmek için üye seçmeden çalıştır. karşılaştır ile iki üyenin seviye, XP, mesaj ve sesini yan yana gör.",
+    ),
     "kart": (
         "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
         "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
@@ -302,8 +311,8 @@ GUIDE = {
     ),
     "rol": ("rol:@Valorant", "Aynı rolü tekrar seçerek bırakabilirsin."),
     "rolyönet": (
-        "rol:@Mavi işlem:ver üye:@Deniz",
-        "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",
+        "rol:@Mavi işlem:ver üye:@Deniz süre:1 hafta",
+        "Süre yazarsan rol bitişte geri alınır, en fazla 30 gün. Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",
     ),
     "tag": (
         "metin:HB rol:@HB",
@@ -333,7 +342,7 @@ GUIDE = {
     ),
     "doğumgünü": (
         "gün:14 ay:5",
-        "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır.",
+        "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır. Kartındaki Tarihimi sil düğmesi kaydı kaldırır.",
     ),
     "kutlama": (
         "kanal:#kutlama rol:@Bugün mesaj:İyi ki doğdun {üye}!",
@@ -341,8 +350,8 @@ GUIDE = {
     ),
     "takvim": ("", "Bugünkü liste için /doğumgünü kullan."),
     "çekiliş": (
-        "ödül:Oyun kodu dakika:60 kazanan:2 limit:0",
-        "Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.",
+        "ödül:Oyun kodu süre:yarın 20:00 kazanan:2 gün:7",
+        "Süreye 3 gün veya cuma 21:30 da yazabilirsin. tag, gün, mesaj ve ses katılım şartı ekler. Örnekte en az 7 günlük üyeler katılır. limit:0 katılımcı sınırını kaldırır.",
     ),
     "çekilişyönet": (
         "işlem:katılanlar kimlik:123456789012345678",
@@ -377,14 +386,20 @@ GUIDE = {
     ),
     "bakiye": (
         "",
-        "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.",
+        "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir. Bildirimler ile günlük ödül ve transfer özel mesajlarını aç veya kapat.",
     ),
     "günlük": (
         "",
         "Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi saat, dakika ve saniye olarak görmek için /günlük yaz.",
     ),
-    "çalış": ("", "Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz."),
-    "transfer": ("üye:@Deniz miktar:25", "Göndermeden önce alıcıyı ve miktarı doğrula."),
+    "çalış": (
+        "meslek:Balıkçı",
+        "Mesleğin hatırlanır. Ortalama kazanç hepsinde 15 Basri Coin, oynaklık farklıdır. Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.",
+    ),
+    "transfer": (
+        "üye:@Deniz miktar:25 not:Teşekkürler",
+        "Alıcıya notunla birlikte özel mesaj gider. Göndermeden önce alıcıyı ve miktarı doğrula.",
+    ),
     "zenginler": (
         "",
         "Toplam varlık bankayı da içerir. dönem ile son 7 veya 30 günün brüt kazancını gör. Kendi bakiyen için /bakiye kullan.",

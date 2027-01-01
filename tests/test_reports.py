@@ -363,7 +363,8 @@ def test_record_offers_actions(bot, g):  # noqa: F811
     # Liste sekiz kayıtla sınırlı, özet hepsini sayar.
     assert "Geçerli uyarı **9**" in sent["embed"].description
     assert isinstance(sent["view"], mod_forms.RecordView)
-    assert not isinstance(record(OWNER)["view"], mod_forms.RecordView)
+    labels = {getattr(c, "label", None) for c in record(OWNER)["view"].children}
+    assert not labels & {"Uyar", "Sustur", "Not ekle"}
 
 
 # Türkçe süre yazımlarının dakikaya çevrildiğini ve hatalıların reddedildiğini doğrular.

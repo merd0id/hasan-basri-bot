@@ -7,12 +7,15 @@ from discord import app_commands as ac
 from discord.ext import commands
 
 from cogs.cleanup import SCOPES, Cleanup, ScopeMenu, verify
+from core import suggest
 from core.audit import ROUTES, SettingsView, audit_event, dashboard, usable
 from core.permissions import access, owner_channel
 from core.screens import INFO, SETTINGS, personal
 from core.theme import ACCENT
 from core.ui import reply
+from core.when import minutes_between, spell
 from database.store import Denied
+from services import timers
 from services.message_match import KINDS, MessageMatch
 
 
@@ -216,17 +219,51 @@ class Admin(commands.Cog):
     @ac.command(
         name="kilitle", description="Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."
     )
-    async def lock(self, interaction):
+    @ac.describe(
+        süre="30 dakika veya 2 saat gibi yaz, süre dolunca kanal açılır. En fazla 7 gün.",
+        sebep="Kanalda gösterilecek açıklama",
+    )
+    async def lock(
+        self,
+        interaction,
+        süre: ac.Range[str, 1, 40] | None = None,
+        sebep: ac.Range[str, 1, 180] | None = None,
+    ):
         """Bu kanalda herkes rolünün mesaj gönderme iznini kapatır."""
-        await set_lock(owner_channel(interaction), interaction.client.store, True)
-        await reply(interaction, "Kanal kilitlendi", "Özel rol ve üye izinleri korunuyor.")
+        channel, store = owner_channel(interaction), interaction.client.store
+        minutes = minutes_between(süre, 1, 7 * 1440) if süre else None
+        await set_lock(channel, store, True)
+        gid, due = interaction.guild_id, int(time.time()) + 60 * (minutes or 0)
+        timers.drop(store.db, gid, "lock", channel.id)
+        note = "Özel rol ve üye izinleri korunuyor."
+        if minutes:
+            timers.plan(store.db, gid, "lock", channel.id, due)
+            note += f"\n<t:{due}:R> kendiliğinden açılacak."
+        if minutes or sebep:
+            lines = ["🔒 **Kanal kilitlendi**"]
+            if sebep:
+                lines.append(discord.utils.escape_mentions(sebep))
+            if minutes:
+                lines.append(f"Açılış <t:{due}:t> · <t:{due}:R>")
+            try:
+                await channel.send(
+                    embed=discord.Embed(description="\n".join(lines), color=ACCENT),
+                    allowed_mentions=discord.AllowedMentions.none(),
+                )
+            except discord.HTTPException:
+                note += "\nDuyuru kanala gönderilemedi."
+        await reply(interaction, "Kanal kilitlendi", note)
         await audit_event(
             interaction.client,
             interaction.guild,
-            interaction.channel.mention,
+            interaction.channel.mention
+            + (f" · {spell(minutes)}" if minutes else "")
+            + (f"\n> {discord.utils.escape_mentions(sebep)}" if sebep else ""),
             title="Kanal kilitlendi",
             actor_id=interaction.user.id,
         )
+
+    lock.autocomplete("süre")(suggest.channel_lengths)
 
     # Botun koyduğu kilidi set_lock ile kaldırır. Elle değiştirilmiş izinlere kayıt olmadan
     # dokunmaz.
@@ -237,7 +274,9 @@ class Admin(commands.Cog):
     )
     async def unlock(self, interaction):
         """Botun değiştirdiği mesaj iznini eski durumuna döndürür."""
-        await set_lock(owner_channel(interaction), interaction.client.store, False)
+        channel, store = owner_channel(interaction), interaction.client.store
+        await set_lock(channel, store, False)
+        timers.drop(store.db, interaction.guild_id, "lock", channel.id)
         await reply(interaction, "Kilit açıldı", "Önceki izin geri yüklendi.")
         await audit_event(
             interaction.client,
@@ -256,11 +295,34 @@ class Admin(commands.Cog):
         description="Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.",
     )
     @ac.rename(seconds="saniye")
-    @ac.describe(seconds="Kapatmak için sıfır gir.")
-    async def slowmode(self, interaction, seconds: ac.Range[int, 0, 21600]):
+    @ac.describe(
+        seconds="Kapatmak için sıfır gir.",
+        süre="1 saat gibi yaz, süre dolunca önceki ayar geri gelir. En fazla 7 gün.",
+    )
+    async def slowmode(
+        self,
+        interaction,
+        seconds: ac.Range[int, 0, 21600],
+        süre: ac.Range[str, 1, 40] | None = None,
+    ):
         """Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar."""
-        await owner_channel(interaction).edit(slowmode_delay=seconds)
+        channel, db, gid = (
+            owner_channel(interaction),
+            interaction.client.store.db,
+            interaction.guild_id,
+        )
+        minutes = minutes_between(süre, 1, 7 * 1440) if süre else None
+        before = getattr(channel, "slowmode_delay", 0)
+        # Süreli ayar sürerken yeniden süre verilirse en baştaki değere dönülür.
+        if (old := timers.pending(db, gid, "slow", channel.id)) and old[1] == before:
+            before = old[0]
+        await channel.edit(slowmode_delay=seconds)
+        timers.drop(db, gid, "slow", channel.id)
         state = f"{seconds} saniye" if seconds else "Kapalı"
+        if minutes and seconds != before:
+            due = int(time.time()) + 60 * minutes
+            timers.plan(db, gid, "slow", channel.id, due, [before, seconds])
+            state += f" · <t:{due}:R> {f'{before} saniyeye döner' if before else 'kapanır'}"
         await reply(interaction, "Yavaş mod", state)
         await audit_event(
             interaction.client,
@@ -269,6 +331,8 @@ class Admin(commands.Cog):
             title="Yavaş mod",
             actor_id=interaction.user.id,
         )
+
+    slowmode.autocomplete("süre")(suggest.channel_lengths)
 
     # Kanal başına temizlik görevlerini, son sonuçları ve yakın silmeleri tutan sözlükleri açar.
     # Bilgiler kısa ömürlü olduğu için veritabanına yazılmaz.

@@ -398,6 +398,7 @@ def test_poll_options(bot):
     async def run():
         await bot.load_modules()
         i = Obj(client=bot, guild=Obj(id=1), guild_id=1, response=AsyncMock())
+        i.channel_id, i.original_response = 5, AsyncMock(return_value=Obj(id=900))
         command = bot.tree.get_command("oylama")
         await command.callback(
             command.binding, i, "Ne zaman?", "A", "B", üçüncü="C", saat=24, çoklu=True
@@ -405,6 +406,12 @@ def test_poll_options(bot):
         poll = i.response.send_message.await_args.kwargs["poll"]
         assert [a.text for a in poll.answers] == ["A", "B", "C"]
         assert poll.multiple and poll.duration == timedelta(hours=24)
+        # Sonuç özeti bitişten sonrasına planlanır.
+        assert bot.store.db.execute("SELECT kind,target,data FROM timers").fetchone() == (
+            "poll",
+            900,
+            "5",
+        )
 
     asyncio.run(run())
 

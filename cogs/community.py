@@ -14,14 +14,17 @@ from discord.ext import commands
 
 from cogs.bot_profile import open_editor, permitted, quick_set
 from cogs.profile import ProfileView, pages
+from core import suggest
 from core.config import BOT_NAME, VERSION
 from core.permissions import access, safe_role
 from core.presentation import command_card, website_button
 from core.screens import INFO, MENU, personal
 from core.start_panel import StartView
 from core.ui import reply
+from core.when import minutes_between, parse_when
 from database.rewards import badges, series
 from database.store import Denied
+from services import away, timers
 from services.avatars import profile_photo
 from services.cards import profile_card
 from services.presence import KINDS
@@ -54,6 +57,39 @@ def event_card(interaction, title, start, details=None, voice=None):
     card = command_card(interaction, title, body)
     card.timestamp = datetime.fromtimestamp(start, UTC)
     return card
+
+
+MONTHS = (
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık",
+)
+
+
+# Kayıtlı doğum gününü silen düğmedir. Yalnızca basan üyenin kendi kaydına dokunur.
+# Kullanan: Community.birthday.
+# Temel sınıf: discord.ui.View.
+class ForgetBirthday(discord.ui.View):
+    # Kaydı siler ve sonucu aynı kartta gösterir.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: public, core.screens.personal.
+    @discord.ui.button(label="Tarihimi sil", emoji="🗑️")
+    async def forget(self, i, button):
+        """Üyenin doğum gününü kaldır."""
+        public(i).put(i.guild_id, f"birthday:{i.user.id}", None)
+        card = discord.Embed(title="Doğum günü", description="Tarihin kaldırıldı.")
+        await personal(
+            i, mode="edit", embed=card, view=None, command_name="doğumgünü", seconds=INFO
+        )
 
 
 # İsim rengi için üretilen rollerin rol panelinden alınmasını engeller. Bu rolleri yalnızca renk
@@ -380,25 +416,36 @@ class Community(commands.Cog):
     # etiketleyen kişiye haber verir.
     # Çağıran: Discord'da /afk komutu.
     # Kullandığı: public, core.ui.reply.
-    @ac.command(name="afk", description="Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.")
+    @ac.command(name="afk", description="Uzakta durumunu aç. Boş gönderirsen veya yazınca kalkar.")
     @ac.rename(reason="sebep")
-    @ac.describe(reason="Diğer üyelere gösterilecek durum")
-    async def away(self, interaction, reason: ac.Range[str, 1, 100] | None = None):
-        """Uzakta durumunu kaydeder. Boş gönderirsen kaldırır."""
-        public(interaction).put(interaction.guild_id, f"afk:{interaction.user.id}", reason)
-        await reply(interaction, "Uzakta", reason or "Durum kaldırıldı.")
+    @ac.describe(reason="Seni etiketleyenlere gösterilecek durum")
+    async def set_away(self, interaction, reason: ac.Range[str, 1, 100] | None = None):
+        """Uzakta durumunu aç. Boş gönderirsen veya yazınca kalkar."""
+        store = public(interaction)
+        away.save(store, interaction.guild_id, interaction.user.id, reason)
+        await reply(
+            interaction,
+            "Uzakta",
+            f"{discord.utils.escape_markdown(reason)}\n\nSeni etiketleyenlere gösterilecek. "
+            "Bir dakika sonra mesaj yazarsan kendiliğinden kalkar."
+            if reason
+            else "Durum kaldırıldı.",
+        )
 
     # Ekip arama ilanını Lobbies bileşenine yayımlatır. Arka arkaya ilan açılmasını bir dakikalık
     # bekleme sınırlar.
     # Çağıran: Discord'da /oyuncuara komutu.
     # Kullandığı: public.
-    @ac.command(name="oyuncuara", description="30 dakika boyunca katılım düğmeli ekip ilanı açar.")
+    @ac.command(
+        name="oyuncuara", description="Katılım düğmeli ekip ilanı aç. İstersen ileri bir saat seç."
+    )
     @ac.rename(game="oyun", size="kişi")
     @ac.describe(game="Oyun adı", size="Sen dahil toplam oyuncu sayısı")
     @ac.checks.cooldown(1, 60)
     @ac.describe(
         mod="Oyun modu, lig veya tercih edilen rütbe",
         rol="Haber verilecek oyun rolü. Yalnızca rol panelindeki roller seçilebilir.",
+        zaman="İleri bir saat için bugün 21:00 veya yarın 20:00 gibi yaz. En fazla 7 gün.",
     )
     async def party(
         self,
@@ -407,10 +454,20 @@ class Community(commands.Cog):
         size: ac.Range[int, 2, 25],
         mod: ac.Range[str, 1, 60] = "Serbest",
         rol: discord.Role | None = None,
+        zaman: ac.Range[str, 1, 40] | None = None,
     ):
-        """30 dakika boyunca katılım düğmeli ekip ilanı açar."""
+        """Katılım düğmeli ekip ilanı açar. İleri bir saate de planlanabilir."""
         public(interaction)
-        await interaction.client.get_cog("Lobbies").publish(interaction, game, size, mod, rol)
+        start = parse_when(zaman, time.time()) if zaman else None
+        if start and start > time.time() + 7 * 86400:
+            raise Denied("Ekip ilanı en fazla 7 gün sonrası için açılabilir.")
+        await interaction.client.get_cog("Lobbies").publish(
+            interaction, game, size, mod, rol, start=start
+        )
+
+    party.autocomplete("game")(suggest.games)
+    party.autocomplete("size")(suggest.sizes)
+    party.autocomplete("zaman")(suggest.times)
 
     # Verilen seçeneklerle Discord'un kendi oylamasını açar. Oyları Discord saydığı için botta ayrı
     # kayıt tutulmaz.
@@ -450,6 +507,16 @@ class Community(commands.Cog):
             if text:
                 poll.add_answer(text=text)
         await interaction.response.send_message(poll=poll)
+        try:
+            message = await interaction.original_response()
+        except discord.HTTPException:
+            # Oylama açıldı, yalnızca sonuç özeti gönderilemez.
+            return
+        if message.id:
+            # Discord oyları bitişten kısa süre sonra kesinleştirir.
+            due = int(time.time()) + 3600 * saat + 90
+            db, gid = interaction.client.store.db, interaction.guild_id
+            timers.plan(db, gid, "poll", message.id, due, interaction.channel_id)
 
     # Etkinlik kartını yayımlar, hatırlatmasını kaydeder ve Discord Etkinlikler'e ekler. Yakın
     # etkinlikte uyarıyı başlangıç anına bırakır.
@@ -460,12 +527,12 @@ class Community(commands.Cog):
         name="etkinlik",
         description="Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
     )
-    @ac.rename(title="başlık", minutes="dakika")
+    @ac.rename(title="başlık", when="zaman")
     @ac.describe(
         title="Etkinlik adı",
-        minutes="Kaç dakika sonra başlayacak?",
+        when="2 saat, yarın 20:00, cuma 21:30 veya 25.12 18:00 gibi yaz",
         açıklama="Etkinlik ayrıntıları",
-        süre="Etkinliğin dakika cinsinden süresi",
+        süre="Etkinliğin uzunluğu. 90 dakika veya 2 saat gibi yaz, en fazla 1 gün.",
         ses="Etkinliğin yapılacağı ses kanalı",
         haftalık="Discord Etkinlikler’de her hafta aynı gün ve saatte tekrarla",
     )
@@ -473,9 +540,9 @@ class Community(commands.Cog):
         self,
         interaction,
         title: ac.Range[str, 1, 80],
-        minutes: ac.Range[int, 1, 43200],
+        when: ac.Range[str, 1, 40],
         açıklama: ac.Range[str, 1, 900] | None = None,
-        süre: ac.Range[int, 15, 1440] = 120,
+        süre: ac.Range[str, 1, 40] = "2 saat",
         ses: discord.VoiceChannel | None = None,
         haftalık: bool = False,
     ):
@@ -484,7 +551,9 @@ class Community(commands.Cog):
         from services.schedule import publish
 
         access(interaction)
-        start = int(time.time()) + minutes * 60
+        now = time.time()
+        # Web paneli iki alanı da dakika sayısı olarak gönderir.
+        start, length = parse_when(str(when), now), minutes_between(süre, 15, 1440)
         card = event_card(interaction, title, start, açıklama, ses)
         await interaction.response.send_message(embed=card, view=Ballot(True))
         message = await interaction.original_response()
@@ -499,12 +568,15 @@ class Community(commands.Cog):
                     title,
                     start,
                     # Yakın etkinlikte önceden uyarı yerine başlangıçta etiketle.
-                    start - 900 if minutes >= 20 else start,
+                    start - 900 if start - now >= 1190 else start,
                     ses.id if ses else None,
                 ),
             )
-        note = await publish(interaction, title, start, süre, açıklama, ses, haftalık)
+        note = await publish(interaction, title, start, length, açıklama, ses, haftalık)
         await reply(interaction, "Etkinlik", note)
+
+    event.autocomplete("when")(suggest.staff_times)
+    event.autocomplete("süre")(suggest.event_lengths)
 
     # Üyenin gün ve ayını kaydeder, siler veya bugün doğanları listeler. Yıl sorulmaz, bu yüzden
     # yaş bilgisi saklanmaz.
@@ -512,12 +584,12 @@ class Community(commands.Cog):
     # Kullandığı: public, core.ui.reply, database.store.Denied, services.ranking.today.
     @ac.command(
         name="doğumgünü",
-        description="Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.",
+        description="Bugün doğum günü olanları listeler veya gün ve ayını kaydeder.",
     )
     @ac.rename(day="gün", month="ay")
     @ac.describe(day="Herkesin görebileceği gün", month="Ay numarası")
     async def birthday(self, interaction, day: int | None = None, month: int | None = None):
-        """Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir."""
+        """Bugün doğum günü olanları listeler veya gün ve ayını kaydeder."""
         store = public(interaction)
         key = f"birthday:{interaction.user.id}"
         if day == month == 0:
@@ -529,17 +601,28 @@ class Community(commands.Cog):
             except (TypeError, ValueError, OverflowError):
                 raise Denied("Geçerli bir gün ve ay gir.") from None
             store.put(interaction.guild_id, key, value)
-            return await reply(interaction, "Doğum günü", "Gün ve ay kaydedildi.")
+            card = command_card(
+                interaction, "Doğum günü", f"{day} {MONTHS[month - 1]} olarak kaydedildi."
+            )
+            return await personal(interaction, embed=card, view=ForgetBirthday(), seconds=INFO)
         keys = birthdays(today())
         rows = store.db.execute(
             "SELECT key FROM preferences WHERE guild=? AND key LIKE 'birthday:%' AND value IN (?,?)",
             (interaction.guild_id, min(keys), max(keys)),
         )
-        await reply(
-            interaction,
-            "Bugün doğanlar",
+        body = (
             " ".join(f"<@{row[0].split(':')[1]}>" for row in rows)[:3500]
-            or "Bugün kayıtlı doğum günü yok.",
+            or "Bugün kayıtlı doğum günü yok."
+        )
+        own = store.get(interaction.guild_id, key)
+        if own:
+            month, day = map(int, own.split("-"))
+            body += f"\n\nSenin kaydın · **{day} {MONTHS[month - 1]}**"
+        await personal(
+            interaction,
+            embed=command_card(interaction, "Bugün doğanlar", body),
+            **({"view": ForgetBirthday()} if own else {}),
+            seconds=INFO,
         )
 
     # Kurucunun seçilebilir rol listesini düzenler veya rol panelini gönderir. Kabul etmeden önce

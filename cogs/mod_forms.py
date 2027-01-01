@@ -5,9 +5,20 @@ import discord
 from cogs.policy import target
 from core.errors import error
 from core.permissions import access, policy_allows
-from core.screens import MENU, screen_modal
+from core.screens import MENU, personal, screen_modal
 from database.store import Denied
 from services.moderation import perform
+
+RECORD_KINDS = {
+    "all": "Bütün işlemler",
+    "warn": "Uyarı",
+    "timeout": "Susturma",
+    "kick": "Atma",
+    "ban": "Yasaklama",
+    "unban": "Yasak kaldırma",
+    "note": "Yetkili notu",
+    "approve": "Üye onayı",
+}
 
 
 # Form ve düğmeden gelen işlemde komutun rol ve kanal sınırını yeniden uygular. Formlar komut
@@ -147,10 +158,35 @@ async def open_form(i, form, view=None):
 class RecordView(discord.ui.View):
     """Sicili okuyan yetkili, üyeyi yeniden seçmeden işlem yapar."""
 
-    # Sicili açılan üyeyi düğmelerin kullanması için saklar.
-    def __init__(self, member):
+    # Sicili açılan üyeyi düğmelerin kullanması için saklar. Üye verilmezse yalnızca sayfa ve tür
+    # seçimi kalır.
+    # Kullandığı: RecordView.turn.
+    def __init__(self, member, draw, action=None, page=0, more=False):
         super().__init__(timeout=MENU)
-        self.member = member
+        self.member, self.draw, self.action, self.page = member, draw, action, page
+        if not member:
+            for item in (self.warn, self.mute, self.note):
+                self.remove_item(item)
+        self.newer.disabled = page == 0
+        self.older.disabled = not more
+        if page == 0 and not more:
+            self.remove_item(self.newer)
+            self.remove_item(self.older)
+        self.kind.options = [
+            discord.SelectOption(label=label, value=key, default=key == (action or "all"))
+            for key, label in RECORD_KINDS.items()
+        ]
+
+    # Seçilen türü veya sayfayı aynı kartta açar. Yetki ekran açıkken değişmiş olabilir, yeniden
+    # denetlenir.
+    # Çağıran: RecordView.newer, RecordView.older, RecordView.kind.
+    # Kullandığı: recheck, core.permissions.access, core.screens.personal.
+    async def turn(self, i, action, page):
+        recheck(i, "sicil")
+        access(i)
+        embed, more = self.draw(i, action, page)
+        view = RecordView(self.member, self.draw, action, page, more)
+        await personal(i, embed=embed, view=view, mode="edit", command_name="sicil", seconds=MENU)
 
     # Düğme hatasını yetkiliye kişisel yanıt olarak gösterir.
     # Çağıran: hata oluşunca discord.py.
@@ -178,3 +214,25 @@ class RecordView(discord.ui.View):
     @discord.ui.button(label="Not ekle", emoji="📝")
     async def note(self, i, button):
         await open_form(i, NoteForm(self.member), self)
+
+    # Listeyi seçilen işlem türüyle sınırlar ve ilk sayfaya döner.
+    # Çağıran: menüden seçim.
+    # Kullandığı: RecordView.turn.
+    @discord.ui.select(placeholder="İşlem türü", row=1)
+    async def kind(self, i, select):
+        value = select.values[0]
+        await self.turn(i, None if value == "all" else value, 0)
+
+    # Daha yeni sekiz kayda döner.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: RecordView.turn.
+    @discord.ui.button(label="Daha yeni", emoji="◀️", row=2)
+    async def newer(self, i, button):
+        await self.turn(i, self.action, max(0, self.page - 1))
+
+    # Daha eski sekiz kaydı açar.
+    # Çağıran: düğmeye basılması.
+    # Kullandığı: RecordView.turn.
+    @discord.ui.button(label="Daha eski", emoji="▶️", row=2)
+    async def older(self, i, button):
+        await self.turn(i, self.action, self.page + 1)

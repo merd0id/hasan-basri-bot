@@ -49,6 +49,32 @@ TOP = 10
 METRIC_EMOJI = {"xp": "⭐", "messages": "💬", "seconds": "🔊", "days": "📅"}
 
 
+# İki üyenin seviye, XP, mesaj, ses ve sırasını yan yana yazar. Her satırda önde olanı işaretler.
+# Çağıran: Ranks.profile.
+# Kullandığı: services.ranking.Score, services.ranking.placement, services.ranking.level,
+# services.ranking.duration, core.presentation.command_card.
+def versus(i, scores, first, second):
+    """İki üyeyi karşılaştıran kart."""
+    found = {s.user: s for s in scores}
+    pair = [found.get(m.id, Score(m.id)) for m in (first, second)]
+    ranks = [placement(scores, s) for s in pair]
+    rows = [
+        ("Seviye", [level(s.xp) for s in pair], str),
+        ("XP", [s.xp for s in pair], grouped),
+        ("Mesaj", [s.messages for s in pair], grouped),
+        ("Ses", [s.seconds for s in pair], duration),
+        ("Aktif gün", [s.days for s in pair], str),
+    ]
+    card = command_card(i, "Karşılaştırma", "🔸 işareti o alanda önde olanı gösterir.")
+    for n, member in enumerate((first, second)):
+        lines = [f"Sıra · **{ranks[n]}**"]
+        for name, values, show in rows:
+            lead = " 🔸" if values[n] > values[1 - n] else ""
+            lines.append(f"{name} · **{show(values[n])}**{lead}")
+        card.add_field(name=member.display_name[:256], value="\n".join(lines))
+    return card
+
+
 # Yazılan tarihi doğrular, boşsa bugünü kullanır. Gelecek tarihleri ve yanlış biçimi reddeder.
 # Çağıran: Ranks.leaderboard.
 # Kullandığı: services.ranking.today, database.store.Denied.
@@ -551,14 +577,26 @@ class Ranks(commands.Cog):
     # Kullandığı: scope, Ranks.refresh, services.ranking.Ranking.scores, services.ranking.Score,
     # services.ranking.placement ve 8 yer daha.
     @ac.command(name="seviye", description="Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.")
-    @ac.rename(member="üye")
-    @ac.describe(member="Kartını görmek istediğin üye")
-    async def profile(self, interaction, member: discord.Member | None = None):
+    @ac.rename(member="üye", other="karşılaştır")
+    @ac.describe(
+        member="Kartını görmek istediğin üye", other="Yan yana karşılaştırılacak ikinci üye"
+    )
+    async def profile(
+        self,
+        interaction,
+        member: discord.Member | None = None,
+        other: discord.Member | None = None,
+    ):
         """Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir."""
         guild = scope(interaction)
         member = member or interaction.user
+        if other and other.id == member.id:
+            raise Denied("Karşılaştırmak için farklı bir üye seç.")
         self.refresh(interaction.guild)
         scores = self.data.scores(guild)
+        if other:
+            card = versus(interaction, scores, member, other)
+            return await personal(interaction, embed=card, seconds=INFO)
         score = next((s for s in scores if s.user == member.id), Score(member.id))
         rank = placement(scores, score)
         body = f"{progress(score)}\n\nSıra **{rank}**  •  {score.messages} puanlı mesaj  •  {duration(score.seconds)}"
@@ -826,6 +864,7 @@ class Ranks(commands.Cog):
         gün="Bugün dahil dönem",
         ölçüt="Grafikte gösterilecek değer",
         sunucu="Kişisel veriler yerine sunucu toplamını göster",
+        üye="Grafiğini görmek istediğin üye",
     )
     async def graph(
         self,
@@ -833,16 +872,20 @@ class Ranks(commands.Cog):
         gün: Literal[7, 30] = 7,
         ölçüt: Literal["XP", "mesaj", "ses"] = "XP",
         sunucu: bool = False,
+        üye: discord.Member | None = None,
     ):
         """Son 7 veya 30 günün XP, mesaj veya ses grafiğini gösterir."""
         gid = scope(i)
+        if sunucu and üye:
+            raise Denied("Sunucu toplamı veya tek bir üye seç.")
+        who = üye or i.user
         self.refresh(i.guild)
         days = [today() - timedelta(days=k) for k in reversed(range(gün))]
         query = """SELECT day,sum(messages),sum(seconds),sum(adjustment+bonus) FROM rank_daily
           WHERE guild=? AND day BETWEEN ? AND ? AND (? OR user=?) GROUP BY day"""
         values = {}
         for dt, msg, seconds, adjust in i.client.store.db.execute(
-            query, (gid, days[0].isoformat(), days[-1].isoformat(), sunucu, i.user.id)
+            query, (gid, days[0].isoformat(), days[-1].isoformat(), sunucu, who.id)
         ):
             values[dt] = {"XP": msg * 10 + seconds // 30 + adjust, "mesaj": msg, "ses": seconds}[
                 ölçüt
@@ -853,7 +896,7 @@ class Ranks(commands.Cog):
         best = days[series.index(max(series))].strftime("%d.%m") if any(series) else "—"
         card = command_card(
             i,
-            "Sunucu" if sunucu else "Aktivitem",
+            "Sunucu" if sunucu else "Aktivitem" if who.id == i.user.id else who.display_name,
             f"{label} • Son {gün} gün\n**Toplam** {total}  ·  **En yoğun gün** {best}",
         )
         if not i.app_permissions.attach_files:

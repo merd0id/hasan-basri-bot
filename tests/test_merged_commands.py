@@ -80,10 +80,10 @@ def test_record_without_member(bot, g):  # noqa: F811
     def record(*args, **kwargs):
         with (
             patch("cogs.moderation.access", lambda i, owner=False: (i.guild, None, None)),
-            patch("cogs.moderation.reply", AsyncMock()) as reply,
+            patch("cogs.moderation.personal", AsyncMock()) as sent,
         ):
             asyncio.run(cog.record.callback(cog, i, *args, **kwargs))
-        return reply.await_args.args[2]
+        return sent.await_args.kwargs["embed"].description
 
     everyone = record()
     assert "sebep50" in everyone and "sebep99" in everyone

@@ -116,12 +116,18 @@ class Tests(unittest.TestCase):
                 "karantina": "karantina",
             },
             "at": {"member": "üye", "reason": "sebep"},
-            "yasakla": {"member": "üye", "reason": "sebep", "erase": "mesajları_sil"},
+            "yasakla": {
+                "member": "üye",
+                "reason": "sebep",
+                "erase": "mesajları_sil",
+                "duration": "süre",
+            },
             "sicil": {
                 "member": "üye",
                 "vaka": "vaka",
                 "karar": "karar",
                 "member_id": "üye_kimliği",
+                "tür": "tür",
             },
         }
         bot = create_bot(self.db, {1})

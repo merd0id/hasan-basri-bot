@@ -25,6 +25,19 @@ log = logging.getLogger(__name__)
 # Çekiliş şartlarını tek satırlık duyuruya çevirir. Üyeler katılmadan önce koşulları aynı yazımla
 # görür.
 # Çağıran: cogs.events.Events.manage, services.previews.draw_rules.
+def rule_line(tag, days, messages, voice):
+    """Yalnızca istenen şartları yaz."""
+    parts = [
+        f"Kullanıcı adında {discord.utils.escape_markdown(tag)}" if tag else "",
+        f"{days} gün üyelik" if days else "",
+        f"{messages} puanlı mesaj" if messages else "",
+        f"{voice} dakika puanlı ses" if voice else "",
+    ]
+    return " · ".join(p for p in parts if p) or "Yok"
+
+
+# Sonradan değişen şartları kanala duyuran metni kurar.
+# Çağıran: cogs.events.Events.manage.
 def rules_text(mid, tag, days, messages, voice):
     """Çekilişe eklenen şartların kanal duyurusu."""
     return f"Yeni katılımlar • {mid} • Tag {tag or '—'} • {days} gün • {messages} mesaj • {voice} dakika ses"

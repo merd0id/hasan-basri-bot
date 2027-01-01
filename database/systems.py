@@ -29,6 +29,14 @@ def install(db):
         due INTEGER,voice INTEGER);
     CREATE TABLE IF NOT EXISTS lobby_past(
         guild INTEGER,message INTEGER PRIMARY KEY,state TEXT,created INTEGER DEFAULT(unixepoch()));
+    CREATE TABLE IF NOT EXISTS timers(
+        guild INTEGER,kind TEXT,target INTEGER,due INTEGER,data TEXT,PRIMARY KEY(guild,kind,target));
+    CREATE TABLE IF NOT EXISTS lobby_games(
+        guild INTEGER,game TEXT COLLATE NOCASE,size INTEGER,n INTEGER,last INTEGER,
+        PRIMARY KEY(guild,game,size));
+    CREATE TABLE IF NOT EXISTS duels(
+        id INTEGER PRIMARY KEY,guild INTEGER,channel INTEGER,message INTEGER,host INTEGER,
+        rival INTEGER,stake INTEGER,expires INTEGER);
     """)
 
 
@@ -43,3 +51,4 @@ def prune(db):
     db.execute("DELETE FROM quest_claims WHERE day<date('now','+3 hours','-14 days')")
     db.execute("DELETE FROM quest_marks WHERE created<unixepoch()-7776000")
     db.execute("DELETE FROM lobby_past WHERE created<unixepoch()-86400")
+    db.execute("DELETE FROM lobby_games WHERE last<unixepoch()-7776000")

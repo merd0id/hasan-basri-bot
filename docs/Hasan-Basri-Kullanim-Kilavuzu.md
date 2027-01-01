@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.32.0"
+version: "12.33.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.32.0 · 94 komut · 25 konu
+v12.33.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -520,29 +520,29 @@ Yıldız vermek için mesaja sağ tıkla, telefonda basılı tut, ardından Uygu
 
 `/hatırlat işlem:kur zaman:yarın 20:00 mesaj:Etkinlik`
 
-Alanlar · `işlem* · zaman · mesaj · numara`
+Alanlar · `işlem* · zaman · mesaj · numara · tekrar`
 
-Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.
+Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. tekrar ile her gün veya her hafta yinele. Gelen mesajdaki düğme 10 dakika erteler. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.
 
 #### /afk
 
-**Üye** · Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.
+**Üye** · Uzakta durumunu aç. Boş gönderirsen veya yazınca kalkar.
 
 `/afk sebep:Moladayım`
 
 Alanlar · `sebep`
 
-Döndüğünde /afk komutunu sebep girmeden çalıştır.
+Seni etiketleyen kişi durumunu görür. Bir dakika sonra mesaj yazınca kendiliğinden kalkar, sebep girmeden çalıştırınca hemen kalkar.
 
 #### /oyuncuara
 
-**Üye** · 30 dakika boyunca katılım düğmeli ekip ilanı açar.
+**Üye** · Katılım düğmeli ekip ilanı aç. İstersen ileri bir saat seç.
 
-`/oyuncuara oyun:Valorant kişi:5`
+`/oyuncuara oyun:Valorant kişi:5 zaman:bugün 21:00`
 
-Alanlar · `oyun* · kişi* · mod · rol`
+Alanlar · `oyun* · kişi* · mod · rol · zaman`
 
-rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.
+zaman yazmazsan ilan 30 dakika açık kalır, yazarsan kadro o saatte etiketlenir. rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.
 
 #### /oylama
 
@@ -552,17 +552,17 @@ rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, tak
 
 Alanlar · `soru* · birinci* · ikinci* · üçüncü · dördüncü · beşinci · altıncı · saat · çoklu`
 
-En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç.
+En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç. Bitince sonuç kartı oylamaya yanıt olarak gelir.
 
 #### /etkinlik
 
 **Moderatör veya kurucu** · Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.
 
-`/etkinlik başlık:Oyun gecesi dakika:60`
+`/etkinlik başlık:Oyun gecesi zaman:cuma 21:00`
 
-Alanlar · `başlık* · dakika* · açıklama · süre · ses · haftalık`
+Alanlar · `başlık* · zaman* · açıklama · süre · ses · haftalık`
 
-Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.
+Zamana 2 saat, yarın 20:00 veya 25.12 18:00 da yazabilirsin. Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.
 
 #### /turnuva
 
@@ -690,7 +690,7 @@ Alanlar · `kayıt_kanalı · koruma · oda_girişi · kayıt_kapat`
 
 Alanlar · `denetim · özet · görünüm`
 
-İlgili sistemi seç ve seçeneklerini kontrol et. Ek özellik anahtarları temel komutları kapatmaz.
+Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Görünüm ile günlük, haftalık, aylık raporları, işlem geçmişini veya komut kullanımını aç.
 
 ### Kayıt kurulumu
 
@@ -738,7 +738,7 @@ Alanlar · `yayımla`
 
 Alanlar · `üye* · sebep*`
 
-Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.
+Sebep alanı sunucuda sık yazılanları önerir. Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.
 
 #### /uyarısil
 
@@ -784,13 +784,13 @@ Alanlar · `üye* · sebep*`
 
 #### /yasakla
 
-**Moderatör veya kurucu** · Üyeyi yasaklar. İstersen son mesajlarını da siler.
+**Moderatör veya kurucu** · Üyeyi süreli veya süresiz yasaklar. İstersen mesajlarını siler.
 
-`/yasakla üye:@Deniz sebep:Israrlı spam`
+`/yasakla üye:@Deniz sebep:Israrlı spam süre:1 hafta`
 
-Alanlar · `üye* · sebep* · mesajları_sil`
+Alanlar · `üye* · sebep* · mesajları_sil · süre`
 
-Üyenin geri dönüşü için yasağın kaldırılması gerekir. `mesajları_sil` son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır. Web panelindeki Yasakla penceresinde de aynı seçim var.
+süre yazarsan yasak 10 dakika ile 365 gün arasında kendiliğinden kalkar, boşsa kalıcıdır. Erken kaldırmak için /yasakkaldır kullan. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.
 
 #### /yasakkaldır
 
@@ -842,11 +842,11 @@ Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izn
 
 **Moderatör veya kurucu** · Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.
 
-`/sicil üye:@Deniz`
+`/sicil üye:@Deniz tür:Uyarı`
 
-Alanlar · `üye · vaka · karar · üye_kimliği`
+Alanlar · `üye · vaka · karar · üye_kimliği · tür`
 
-Kartın altındaki düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
+Kartın altındaki menüyle türü, oklarla sayfayı değiştir. Düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.
 
 #### /notekle
 
@@ -864,9 +864,9 @@ Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri 
 
 `/cezalar`
 
-Alanlar · `uyarı · dakika · ceza · geçerlilik`
+Alanlar · `uyarı · süre · ceza · geçerlilik`
 
-Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.
+Listede sebep, yetkili ve bitiş zamanı yazar. Kurucu uyarı:3 süre:1 saat ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar, süre:0 kademeyi kaldırır. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.
 
 #### /uyarılarım
 
@@ -882,9 +882,11 @@ Listeyi yalnızca sen görürsün. Haksız bulduğun uyarıyı menüden seçerse
 
 **Sunucu sahibi** · Bu kanalda herkes rolünün mesaj gönderme iznini kapatır.
 
-`/kilitle`
+`/kilitle süre:30 dakika sebep:Duyuru hazırlığı`
 
-Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir.
+Alanlar · `süre · sebep`
+
+Hedef kanalda çalıştır. Süre yazarsan kanal kendiliğinden açılır, sebep kanalda görünür. Özel rol izinleri olanlar hâlâ yazabilir.
 
 #### /kilitaç
 
@@ -898,11 +900,11 @@ Kilitlediğin kanalda çalıştır. Ardından normal bir üyeyle yazma iznini ko
 
 **Sunucu sahibi** · Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.
 
-`/yavaşmod saniye:10`
+`/yavaşmod saniye:10 süre:1 saat`
 
-Alanlar · `saniye*`
+Alanlar · `saniye* · süre`
 
-Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.
+Örnekte üyeler bir saat boyunca iki mesaj arasında 10 saniye bekler, sonra önceki ayar döner. Süre yazmazsan ayar kalıcıdır. Kapatmak için 0 gir.
 
 #### /temizle
 
@@ -994,11 +996,11 @@ Yeni başvurular ve özel oda açılışları da etkilenir. Durum düzelince /ac
 
 **Üye** · Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.
 
-`/seviye üye:@Deniz`
+`/seviye üye:@Deniz karşılaştır:@Ada`
 
-Alanlar · `üye`
+Alanlar · `üye · karşılaştır`
 
-Kendi kartını görmek için üye seçmeden çalıştır.
+Kendi kartını görmek için üye seçmeden çalıştır. karşılaştır ile iki üyenin seviye, XP, mesaj ve sesini yan yana gör.
 
 #### /kart
 
@@ -1018,9 +1020,9 @@ Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - y
 
 `/grafik gün:7 ölçüt:XP`
 
-Alanlar · `gün · ölçüt · sunucu`
+Alanlar · `gün · ölçüt · sunucu · üye`
 
-Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.
+Son 7 veya 30 gün için kendini, üye ile başka birini ya da sunucu toplamını incele. Bugün henüz tamamlanmadı.
 
 #### /sıralama
 
@@ -1130,11 +1132,11 @@ Aynı rolü tekrar seçerek bırakabilirsin.
 
 **Sunucu sahibi** · Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye.
 
-`/rolyönet rol:@Mavi işlem:ver üye:@Deniz`
+`/rolyönet rol:@Mavi işlem:ver üye:@Deniz süre:1 hafta`
 
-Alanlar · `rol* · işlem* · üye · dakika · adet`
+Alanlar · `rol* · işlem* · üye · süre · adet`
 
-Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.
+Süre yazarsan rol bitişte geri alınır, en fazla 30 gün. Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.
 
 #### /tag
 
@@ -1160,13 +1162,13 @@ Diğer üyeler için sayfa numarasını artır.
 
 #### /sesyönet
 
-**Moderatör veya kurucu** · Ses kanalındaki üyeyi taşı veya bağlantısını kes.
+**Moderatör veya kurucu** · Üyeyi veya bir kanaldaki herkesi taşı, bağlantısını kes.
 
-`/sesyönet üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi`
+`/sesyönet işlem:taşı sebep:Üye talebi üye:@Deniz kanal:Oyun`
 
-Alanlar · `üye* · işlem* · sebep* · kanal`
+Alanlar · `işlem* · sebep* · üye · kanal · kaynak`
 
-Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.
+Bir kanaldaki herkesi taşımak için işlem:herkesi taşı seç, kaynak boşsa bulunduğun kanal kullanılır. İşlem yapamayacağın veya hedefe giremeyen üyeler yerinde kalır. Bütün işlemler onay ister.
 
 #### /odakur
 
@@ -1224,13 +1226,13 @@ Eşleşmeler tahminidir. Başka bir üyeyi sorgulamak yetkili erişimi gerektiri
 
 #### /doğumgünü
 
-**Üye** · Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.
+**Üye** · Bugün doğum günü olanları listeler veya gün ve ayını kaydeder.
 
 `/doğumgünü gün:14 ay:5`
 
 Alanlar · `gün · ay`
 
-14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır.
+14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır. Kartındaki Tarihimi sil düğmesi kaydı kaldırır.
 
 #### /kutlama
 
@@ -1256,11 +1258,11 @@ Bugünkü liste için /doğumgünü kullan.
 
 **Moderatör veya kurucu** · Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar.
 
-`/çekiliş ödül:Oyun kodu dakika:60 kazanan:2 limit:0`
+`/çekiliş ödül:Oyun kodu süre:yarın 20:00 kazanan:2 gün:7`
 
-Alanlar · `ödül* · dakika* · kazanan · limit · rol · xp`
+Alanlar · `ödül* · süre* · kazanan · limit · rol · xp · tag · gün · mesaj · ses`
 
-Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.
+Süreye 3 gün veya cuma 21:30 da yazabilirsin. tag, gün, mesaj ve ses katılım şartı ekler. Örnekte en az 7 günlük üyeler katılır. limit:0 katılımcı sınırını kaldırır.
 
 #### /çekilişyönet
 
@@ -1268,7 +1270,7 @@ Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.
 
 `/çekilişyönet işlem:katılanlar kimlik:123456789012345678`
 
-Alanlar · `işlem* · kimlik · sayfa · dakika · ödül · xp · şart · kaldır · tag · gün · mesaj · ses`
+Alanlar · `işlem* · kimlik · sayfa · süre · ödül · xp · şart · kaldır · tag · gün · mesaj · ses`
 
 Kimliği bulmak için işlem:liste seç. işlem:düzenle ile tag, gün, mesaj ve ses şartı eklenir. Yazmadığın şart korunur, sayıda 0 ve tagda - kaldırır. Yeniden seçim aynı kanalda 7 gün içinde yapılır. Önceki kazananlar dışarıda kalır.
 
@@ -1340,7 +1342,7 @@ Her gün mesaj, ses, ekip, etkinlik ve Basri Coin görevlerinden üçü gelir. �
 
 `/bakiye`
 
-Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.
+Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir. Bildirimler ile günlük ödül ve transfer özel mesajlarını aç veya kapat.
 
 #### /günlük
 
@@ -1352,21 +1354,23 @@ Son ödülünden 24 saat sonra tekrar alabilirsin. Kalan süreyi saat, dakika ve
 
 #### /çalış
 
-**Üye** · Saatte bir 15 Basri Coin kazan.
+**Üye** · Saatte bir çalış, mesleğine göre Basri Coin kazan.
 
-`/çalış`
+`/çalış meslek:Balıkçı`
 
-Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.
+Alanlar · `meslek`
+
+Mesleğin hatırlanır. Ortalama kazanç hepsinde 15 Basri Coin, oynaklık farklıdır. Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.
 
 #### /transfer
 
 **Üye** · Sunucudaki başka bir üyeye Basri Coin gönderir.
 
-`/transfer üye:@Deniz miktar:25`
+`/transfer üye:@Deniz miktar:25 not:Teşekkürler`
 
-Alanlar · `üye* · miktar*`
+Alanlar · `üye* · miktar* · not`
 
-Göndermeden önce alıcıyı ve miktarı doğrula.
+Alıcıya notunla birlikte özel mesaj gider. Göndermeden önce alıcıyı ve miktarı doğrula.
 
 #### /zenginler
 
@@ -1410,12 +1414,13 @@ Tema ve sandık unvanını menüden seç. Son on hareketini incele.
 
 #### /casino
 
-**Üye** · Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.
+**Üye** · Yedi masadan birini seç veya bir üyeyle düello yap. Sınırlarını da ayarla.
 
-Alanlar · `oyun · bahis · tahmin`
+Alanlar · `oyun · bahis · tahmin · rakip`
 
 `/casino bahis:20` ile masa seç. Bahis 1–100.000 Basri Coin, varsayılan 5. Ödemeler bahsi içerir. Gerçek paraya çevrilemez.
 
+- **Düello** · `/casino rakip:@Deniz bahis:50` bir üyeyi zar atmaya çağırır. İki bahis de ayrılır, toplamı yüksek olan ikisini alır. Teklif 5 dakikada kabul edilmezse bahis geri gelir. İki tarafın mola, bahis ve kayıp sınırları geçerlidir.
 - **Zar** · `/casino oyun:zar tahmin:tek bahis:20` görünen üç yüzün toplamına oynar. Doğru tahmin 2×.
 - **Yazı tura** · Sayılı yüz yazı, ay yıldız tura. Doğru tahmin 2×.
 - **Blackjack** · Kart al veya dur. As 1 veya 11 sayılır. Masa 17’de durur. Kazanç 2×, eşitlikte iade. İlk iki kartta 21 oyunu bitirir. /casino ile devam et. 15 dakika hamle yapmazsan bahis kaybolur.

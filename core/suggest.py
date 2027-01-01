@@ -1,6 +1,8 @@
 """Komut alanlarında yazarken çıkan öneriler."""
 
+import re
 import time
+from collections import Counter
 from functools import wraps
 
 from discord import app_commands as ac
@@ -11,6 +13,16 @@ from database.store import Denied
 
 QUICK = ("30 dakika", "1 saat", "2 saat", "bugün 21:00", "yarın 09:00", "yarın 20:00", "1 hafta")
 
+ACTIONS = {"uyar": "warn", "sustur": "timeout", "at": "kick", "yasakla": "ban"}
+REASONS = (
+    "Spam",
+    "Reklam",
+    "Küfür ve hakaret",
+    "Kışkırtma ve tartışma",
+    "Uygunsuz içerik",
+    "Ses kanalında rahatsızlık",
+    "Kurallara uymama",
+)
 LENGTHS = ("5 dakika", "10 dakika", "30 dakika", "1 saat", "3 saat", "6 saat", "12 saat", "1 gün")
 
 
@@ -70,8 +82,7 @@ def person(i, uid):
 # anlaşıldığını görür.
 # Çağıran: cogs.welcome.Welcome.
 # Kullandığı: core.when.label, core.when.parse_when, database.store.Denied, matching.
-@suggestions()
-def times(i, current):
+def upcoming(i, current):
     """Yazılan zamanın karşılığını göster. Boşken hazır seçenekler sun."""
     now = time.time()
     if current.strip():
@@ -93,29 +104,103 @@ def times(i, current):
     return matching(rows, current)
 
 
-# Ceza süresini minutes_of ile çözer, 7 günü (10080 dakika) aşanı önermez.
+# Aynı önerileri üye ve yetkili komutlarına ayrı denetimle verir.
+times = suggestions()(upcoming)
+staff_times = suggestions("mod")(upcoming)
+
+
+# Süre alanlarının öneri işlevini üretir. Yazılan süre sınırı aşıyorsa karşılığı gösterilmez, hazır
+# seçenekler kalır.
+# Çağıran: modül düzeyi.
+# Kullandığı: suggestions, core.when.minutes_of, core.when.label, matching.
+def spans(level, ready, highest):
+    """Süreyi bitiş saatiyle gösteren öneri işlevi."""
+
+    # Süreyi biteceği saatle birlikte listeler.
+    # Çağıran: komut yazılırken otomatik tamamlama.
+    @suggestions(level)
+    def lengths(i, current):
+        now = time.time()
+
+        # Süreyi (görünen ad, değer) çiftine çevirir.
+        # Çağıran: lengths.
+        def row(text):
+            return f"{text} → {label(now + 60 * minutes_of(text))}", text
+
+        text = current.strip()
+        if text:
+            try:
+                if minutes_of(text) <= highest:
+                    shown = f"{text} dakika" if text.isdecimal() else text
+                    return [ac.Choice(name=row(shown)[0][:100], value=text[:100])]
+            except (Denied, OverflowError, ValueError):
+                pass
+        return matching([row(text) for text in ready], current)
+
+    return lengths
+
+
+lengths = spans("mod", LENGTHS, 10080)
+ban_lengths = spans("mod", ("1 gün", "3 gün", "1 hafta", "2 hafta", "1 ay", "3 ay"), 365 * 1440)
+channel_lengths = spans("owner", LENGTHS, 7 * 1440)
+role_lengths = spans("owner", ("1 saat", "1 gün", "1 hafta", "2 hafta", "1 ay"), 43200)
+event_lengths = spans("mod", ("1 saat", "2 saat", "3 saat", "1 gün"), 1440)
+
+
+# Sunucuda o ceza türünde en çok yazılan sebepleri, yetmezse hazır sebepleri önerir. Botun kendi
+# yazdığı otomatik sebepler listeye girmez.
 # Çağıran: cogs.moderation.Moderation.
-# Kullandığı: core.when.minutes_of, database.store.Denied, matching.
+# Kullandığı: matching.
 @suggestions("mod")
-def lengths(i, current):
-    """Susturma süresini bitiş saatiyle göster."""
-    now = time.time()
+def reasons(i, current):
+    """Sık kullanılan ceza sebepleri."""
+    found = []
+    for (text,) in i.client.store.db.execute(
+        """SELECT reason FROM cases WHERE guild=? AND action=? AND actor!=? AND status='completed'
+        ORDER BY id DESC LIMIT 300""",
+        (i.guild_id, ACTIONS.get(i.command.name, "warn"), i.client.user.id if i.client.user else 0),
+    ):
+        # Süreli cezalarda sebebin başında dakika yazar.
+        text = re.sub(r"^\d+ dk • ", "", text).strip()
+        if 0 < len(text) <= 100:
+            found.append(text)
+    often = [text for text, _ in Counter(found).most_common(15)]
+    known = {fold(text) for text in often}
+    rows = often + [text for text in REASONS if fold(text) not in known]
+    return matching([(text, text) for text in rows], current)
 
-    # Süreyi biteceği saatle birlikte (görünen ad, değer) çifti olarak hazırlar.
-    # Çağıran: lengths.
-    # Kullandığı: core.when.label, core.when.minutes_of.
-    def row(text):
-        return f"{text} → {label(now + 60 * minutes_of(text))}", text
 
-    text = current.strip()
-    if text:
-        try:
-            if minutes_of(text) <= 10080:
-                shown = f"{text} dakika" if text.isdecimal() else text
-                return [ac.Choice(name=row(shown)[0][:100], value=text[:100])]
-        except Denied:
-            pass
-    return matching([row(text) for text in LENGTHS], current)
+# Sunucuda en çok ekip aranan oyunları önerir.
+# Çağıran: cogs.community.Community.
+# Kullandığı: matching.
+@suggestions()
+def games(i, current):
+    rows = i.client.store.db.execute(
+        "SELECT game FROM lobby_games WHERE guild=? GROUP BY game ORDER BY sum(n) DESC LIMIT 100",
+        (i.guild_id,),
+    )
+    return matching([(game, game) for (game,) in rows], current)
+
+
+# Seçilen oyunda en çok kullanılan kişi sayılarını öne alır.
+# Çağıran: cogs.community.Community.
+@suggestions()
+def sizes(i, current):
+    game = str(getattr(i.namespace, "oyun", None) or "").strip()
+    used = [
+        n
+        for (n,) in i.client.store.db.execute(
+            "SELECT size FROM lobby_games WHERE guild=? AND game=? ORDER BY n DESC LIMIT 5",
+            (i.guild_id, game),
+        )
+    ]
+    term = str(current or "").strip()
+    rows = [*used, *(n for n in range(2, 26) if n not in used)]
+    return [
+        ac.Choice(name=f"{n} kişi" + (" · sık kullanılan" if n in used else ""), value=n)
+        for n in rows
+        if str(n).startswith(term)
+    ][:25]
 
 
 # Üyenin yalnızca kendi hatırlatıcılarını listeler. Değer olarak kayıt numarası gider.

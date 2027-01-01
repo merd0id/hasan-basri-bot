@@ -1,5 +1,6 @@
 """Moderasyon komutlarını yetki ve vaka hizmetlerine bağlar."""
 
+import re
 import time
 from typing import Literal
 
@@ -10,19 +11,19 @@ from discord.ext import commands
 from cogs.community import public
 from cogs.content_guard import review
 from cogs.hub import enabled
-from cogs.mod_forms import RecordView
+from cogs.mod_forms import RECORD_KINDS, RecordView
 from core import log_cards, suggest
 from core.audit import audit_event
 from core.audit_details import clean
 from core.errors import error
 from core.permissions import access, configure_roles, policy_allows, staff_level
 from core.presentation import command_card
-from core.screens import MENU, personal, screen_modal
+from core.screens import INFO, MENU, personal, screen_modal
 from core.ui import reply
-from core.when import minutes_of
+from core.when import minutes_between, minutes_of
 from database.content_cases import count
 from database.store import Denied
-from services import warnings
+from services import timers, warnings
 from services.moderation import ACTION_LABELS, ERASE, STATUS_LABELS, log_action, perform
 from services.registration import staff_access
 
@@ -56,6 +57,34 @@ def record_summary(store, gid, uid, member):
     if until and until > discord.utils.utcnow():
         lines.append(f"🔇 Susturma <t:{int(until.timestamp())}:R> bitiyor.")
     return "\n".join(lines)
+
+
+# Sicilin istenen sayfasını çizer ve daha eski kayıt olup olmadığını bildirir. Bekleyen itirazlar ilk
+# sayfanın başında durur.
+# Çağıran: Moderation.record.draw.
+# Kullandığı: record_summary, core.presentation.command_card.
+def record_page(i, gid, uid, member, action, page):
+    """Sicil kartını ve sonraki sayfanın varlığını döndür."""
+    store = i.client.store
+    rows = store.history(gid, uid, action, page)
+    lines = [
+        f"#{case_id} <t:{int(created)}:R> {ACTION_LABELS.get(kind, 'Bilinmeyen işlem')} • "
+        f"{STATUS_LABELS.get(status, 'Sonuç belirsiz')} • <@{actor}> → <@{target}>\n"
+        + discord.utils.escape_markdown(reason[:65])
+        for case_id, actor, target, kind, reason, created, status in rows
+    ]
+    appeals = store.db.execute(
+        """SELECT id FROM cases JOIN content_reviews ON cases.id=case_id WHERE guild=? AND (? IS NULL OR target=?) AND appealed=1 ORDER BY id DESC LIMIT 10""",
+        (gid, uid, uid),
+    ).fetchall()
+    if appeals and not page:
+        lines.insert(0, "Bekleyen itirazlar • " + ", ".join(f"#{n}" for (n,) in appeals))
+    body = "\n\n".join(lines) or "Kayıt yok."
+    if uid:
+        body = f"{record_summary(store, gid, uid, member)}\n\n{body}"
+    title = "İşlem geçmişi" + (f"  ·  Sayfa {page + 1}" if page else "")
+    more = len(rows) == 8 and bool(store.history(gid, uid, action, page + 1))
+    return command_card(i, title, body), more
 
 
 # Üyenin geçerli uyarılarından birini seçip itiraz talebi açmasını sağlar.
@@ -191,6 +220,8 @@ class Moderation(commands.Cog):
         """Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener."""
         await perform(interaction, member, "warn", reason)
 
+    warn.autocomplete("reason")(suggest.reasons)
+
     # Yazılan süreyi çözer ve yetki düzeyine göre sınırlar. İstenirse kısıtlama süresince boş
     # Karantina rolünü de ekler.
     # Çağıran: Discord'da /sustur komutu.
@@ -248,6 +279,7 @@ class Moderation(commands.Cog):
         await perform(interaction, member, "timeout", reason, minutes)
 
     timeout.autocomplete("duration")(suggest.lengths)
+    timeout.autocomplete("reason")(suggest.reasons)
 
     # Üyeyi sunucudan çıkarma işlemini perform ile başlatır.
     # Çağıran: Discord'da /at komutu.
@@ -261,15 +293,22 @@ class Moderation(commands.Cog):
         """Üyeyi sunucudan çıkarır."""
         await perform(interaction, member, "kick", reason)
 
-    # Yasaklamayı perform ile başlatır. Süre seçilmezse üyenin mesajları kalır.
+    kick.autocomplete("reason")(suggest.reasons)
+
+    # Yasaklamayı perform ile başlatır. Süre yazılırsa yasak bitişte kendiliğinden kalkar.
+    # mesajları_sil seçilmezse üyenin mesajları kalır.
     # Çağıran: Discord'da /yasakla komutu.
     # Kullandığı: services.moderation.perform.
-    @ac.command(name="yasakla", description="Üyeyi yasaklar. İstersen son mesajlarını da siler.")
-    @ac.rename(member="üye", reason="sebep", erase="mesajları_sil")
+    @ac.command(
+        name="yasakla",
+        description="Üyeyi süreli veya süresiz yasaklar. İstersen mesajlarını siler.",
+    )
+    @ac.rename(member="üye", reason="sebep", erase="mesajları_sil", duration="süre")
     @ac.describe(
         member="Yasaklanacak üye",
         reason="İşlemin gerekçesi (en fazla 180 karakter)",
         erase="Seçmezsen üyenin mesajları kalır",
+        duration="1 gün veya 2 hafta gibi yaz, en fazla 365 gün. Boş bırakırsan süresizdir.",
     )
     @ac.choices(erase=[ac.Choice(name=name, value=key) for key, name in ERASE.items()])
     async def ban(
@@ -278,9 +317,14 @@ class Moderation(commands.Cog):
         member: discord.Member,
         reason: Reason,
         erase: int | None = None,
+        duration: ac.Range[str, 1, 40] | None = None,
     ):
-        """Üyeyi yasaklar. İstersen son mesajlarını da siler."""
-        await perform(interaction, member, "ban", reason, erase=erase or 0)
+        """Üyeyi süreli veya süresiz yasaklar. İstersen mesajlarını siler."""
+        minutes = minutes_between(duration, 10, 365 * 1440) if duration else None
+        await perform(interaction, member, "ban", reason, minutes, erase=erase or 0)
+
+    ban.autocomplete("reason")(suggest.reasons)
+    ban.autocomplete("duration")(suggest.ban_lengths)
 
     # Üyenin iletişim kısıtlamasını kaldırır ve vakayı kaydeder.
     # Çağıran: Discord'da /susturmakaldır komutu.
@@ -330,6 +374,7 @@ class Moderation(commands.Cog):
             store.finish(case, "rejected" if exc.status < 500 else "unknown")
             raise
         store.finish(case, "completed")
+        timers.drop(store.db, guild.id, "ban", target.id)
         await log_action(
             interaction.client,
             guild,
@@ -395,7 +440,14 @@ class Moderation(commands.Cog):
         member="İşlemleri görüntülenecek üye. Boş bırakırsan sunucunun son işlemleri gelir.",
         member_id="Sunucudan ayrılan kişinin Discord kullanıcı kimliği",
     )
-    @ac.describe(vaka="İçerik incelemesi numarası", karar="Sicil kararı, ayrıca ceza uygulamaz")
+    @ac.describe(
+        vaka="İçerik incelemesi numarası",
+        karar="Sicil kararı, ayrıca ceza uygulamaz",
+        tür="Yalnızca bu tür işlemleri göster",
+    )
+    @ac.choices(
+        tür=[ac.Choice(name=name, value=key) for key, name in RECORD_KINDS.items() if key != "all"]
+    )
     async def record(
         self,
         interaction,
@@ -403,8 +455,9 @@ class Moderation(commands.Cog):
         vaka: ac.Range[int, 1] | None = None,
         karar: Literal["doğrula", "iptal", "itirazı-reddet"] | None = None,
         member_id: str | None = None,
+        tür: str | None = None,
     ):
-        """Üyenin, ayrılan birinin veya bütün sunucunun son sekiz işlemini gösterir."""
+        """Üyenin, ayrılan birinin veya bütün sunucunun işlemlerini sayfa sayfa gösterir."""
         guild, _, _ = access(interaction)
         if member and member_id:
             raise Denied("Üye veya üye_kimliği alanlarından yalnızca birini doldur.")
@@ -418,32 +471,19 @@ class Moderation(commands.Cog):
             not member_id.isdecimal() or len(member_id) > 19 or int(member_id) >= 2**63
         ):
             raise Denied("Geçerli bir kullanıcı kimliği gir.")
-        rows = interaction.client.store.history(guild.id, int(member_id) if member_id else None)
-        lines = [
-            f"#{case_id} <t:{int(created)}:R> {ACTION_LABELS.get(action, 'Bilinmeyen işlem')} • "
-            f"{STATUS_LABELS.get(status, 'Sonuç belirsiz')} • <@{actor}> → <@{target}>\n"
-            + discord.utils.escape_markdown(reason[:65])
-            for case_id, actor, target, action, reason, created, status in rows
-        ]
-        appeals = interaction.client.store.db.execute(
-            """SELECT id FROM cases JOIN content_reviews ON cases.id=case_id WHERE guild=? AND (? IS NULL OR target=?) AND appealed=1 ORDER BY id DESC LIMIT 10""",
-            (guild.id, member_id, member_id),
-        ).fetchall()
-        if appeals:
-            lines.insert(0, "Bekleyen itirazlar • " + ", ".join(f"#{n}" for (n,) in appeals))
-        body = "\n\n".join(lines) or "Kayıt yok."
-        if not member_id:
-            return await reply(interaction, "İşlem geçmişi", body)
-        member = member or guild.get_member(int(member_id))
-        body = f"{record_summary(interaction.client.store, guild.id, int(member_id), member)}\n\n{body}"
-        if not member or member.bot or member.id in (guild.owner_id, interaction.user.id):
-            return await reply(interaction, "İşlem geçmişi", body)
-        await personal(
-            interaction,
-            embed=command_card(interaction, "İşlem geçmişi", body),
-            view=RecordView(member),
-            seconds=MENU,
-        )
+        uid = int(member_id) if member_id else None
+        member = member or (guild.get_member(uid) if uid else None)
+
+        # Sayfa ve tür düğmeleri kartı bu işlevle yeniden çizer.
+        # Çağıran: Moderation.record, cogs.mod_forms.RecordView.turn.
+        # Kullandığı: record_page.
+        def draw(i, action, page):
+            return record_page(i, guild.id, uid, member, action, page)
+
+        embed, more = draw(interaction, tür, 0)
+        usable = member and not (member.bot or member.id in (guild.owner_id, interaction.user.id))
+        view = RecordView(member if usable else None, draw, tür, 0, more)
+        await personal(interaction, embed=embed, view=view, seconds=MENU)
 
     # Üyeye kendi uyarılarını ve geçerlilik süresini gösterir. Uyarıyı veren yetkiliyi ve özel
     # notları göstermez.
@@ -492,7 +532,7 @@ class Moderation(commands.Cog):
     )
     @ac.describe(
         uyarı="Kurucu: kaçıncı uyarıda otomatik ceza verilsin?",
-        dakika="Otomatik susturma süresi. 0 kademeyi kaldırır.",
+        süre="Otomatik susturma süresi. 1 saat veya 2 gün gibi yaz, 0 kademeyi kaldırır.",
         ceza="Kurucu: susturma yerine uygulanacak ceza",
         geçerlilik="Kurucu: uyarılar kaç gün sayılsın? 0 süresizdir.",
     )
@@ -500,22 +540,23 @@ class Moderation(commands.Cog):
         self,
         interaction,
         uyarı: ac.Range[int, 2, 20] | None = None,
-        dakika: ac.Range[int, 0, 40320] | None = None,
+        süre: ac.Range[str, 1, 40] | None = None,
         ceza: Literal["çıkar", "yasakla"] | None = None,
         geçerlilik: ac.Range[int, 0, 365] | None = None,
     ):
         """Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar."""
-        setting = any(value is not None for value in (uyarı, dakika, ceza, geçerlilik))
+        setting = any(value is not None for value in (uyarı, süre, ceza, geçerlilik))
         guild, _, _ = access(interaction, setting)
         if setting:
-            step = any(value is not None for value in (uyarı, dakika, ceza))
-            if step and (uyarı is None or (dakika is None) == (ceza is None)):
+            step = any(value is not None for value in (uyarı, süre, ceza))
+            if step and (uyarı is None or (süre is None) == (ceza is None)):
                 raise Denied(
-                    "Kademe için uyarı sayısını ve dakika veya ceza alanından birini doldur."
+                    "Kademe için uyarı sayısını ve süre veya ceza alanından birini doldur."
                 )
             store = interaction.client.store
             if step:
-                penalty = {"çıkar": "kick", "yasakla": "ban"}.get(ceza, dakika)
+                minutes = 0 if süre in (None, "0") else minutes_between(süre, 1, 40320)
+                penalty = {"çıkar": "kick", "yasakla": "ban"}.get(ceza, minutes)
                 warnings.configure(store, guild.id, uyarı, penalty)
             if geçerlilik is not None:
                 store.put(guild.id, warnings.DAYS, geçerlilik or None)
@@ -528,12 +569,24 @@ class Moderation(commands.Cog):
                 "server",
                 actor_id=interaction.user.id,
             )
-        rows = interaction.client.store.penalties(guild.id)
-        await reply(
-            interaction,
-            "Kayıtlardaki cezalar",
-            "\n".join(
-                f"#{case} • <@{target}> • {ACTION_LABELS[action]}" for case, target, action in rows
+        db = interaction.client.store.db
+        lines = []
+        for case, target, action in interaction.client.store.penalties(guild.id):
+            actor, reason, created, until = db.execute(
+                "SELECT actor,reason,created,until FROM cases LEFT JOIN expiry USING(id) WHERE id=?",
+                (case,),
+            ).fetchone()
+            ends = f" • bitiş <t:{int(until)}:R>" if until else ""
+            if action == "ban" and not until:
+                ends = " • süresiz"
+            # Süre kayıtta sebebin başındadır, bitiş zaten ayrıca yazılıyor.
+            plain = re.sub(r"^\d+ dk • ", "", reason)[:80]
+            lines.append(
+                f"#{case} • <@{target}> • **{ACTION_LABELS[action]}**{ends}\n"
+                f"{discord.utils.escape_markdown(plain)} • <@{actor}> • <t:{int(created)}:d>"
             )
-            or "Ceza yok.",
+        while len("\n\n".join(lines)) > 3900:
+            lines.pop()
+        await reply(
+            interaction, "Kayıtlardaki cezalar", "\n\n".join(lines) or "Ceza yok.", seconds=INFO
         )

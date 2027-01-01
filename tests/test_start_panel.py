@@ -108,7 +108,7 @@ def test_goal_runs_command_and_rechecks_access(i):
         view = i.response.edit_message.call_args.kwargs["view"]
         button = next(b for b in view.children if b.label == "Çalış")
         await button.callback(i)
-        assert "+15" in i.response.send_message.call_args.kwargs["embed"].description
+        assert "Basri Coin**" in i.response.send_message.call_args.kwargs["embed"].description
         i.client.store.put(1, "policy:çalış", json.dumps([0, 77]))
         with pytest.raises(Denied):
             await button.callback(i)

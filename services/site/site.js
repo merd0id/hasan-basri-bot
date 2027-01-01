@@ -1,6 +1,6 @@
 "use strict";
 // shortcuts:start
-const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": []};
+const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": [], "afk": [], "çalış": []};
 // catalog:start
 const guide = [
   [
@@ -134,7 +134,7 @@ const guide = [
     "Sohbet ve etkinlik",
     "Özel mesajla hatırlatıcı kur, listele veya iptal et.",
     "işlem:kur zaman:yarın 20:00 mesaj:Etkinlik",
-    "Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
+    "Zamana 30 dakika, 2 saat, cuma 19:30 veya 25.12 18:00 da yazabilirsin. Saatler Türkiye saatidir, en geç 30 gün sonrası seçilir. tekrar ile her gün veya her hafta yinele. Gelen mesajdaki düğme 10 dakika erteler. DM açık olmalı. İptal için numara alanındaki listeden seç. Kurucu notlarım seçeneğiyle özel not kanalını kurabilir.",
     [
       [
         "📋 işlem • Zorunlu",
@@ -155,19 +155,24 @@ const guide = [
         "🔢 numara • İsteğe bağlı",
         "Listeden hatırlatıcı numarası",
         "Tam sayı • 1–9007199254740991"
+      ],
+      [
+        "📋 tekrar • İsteğe bağlı",
+        "Her gün veya her hafta aynı saatte yinele",
+        "her gün, her hafta"
       ]
     ]
   ],
   [
     "afk",
     "Sohbet ve etkinlik",
-    "Uzakta durumunu kaydeder. Boş gönderirsen kaldırır.",
+    "Uzakta durumunu aç. Boş gönderirsen veya yazınca kalkar.",
     "sebep:Moladayım",
-    "Döndüğünde /afk komutunu sebep girmeden çalıştır.",
+    "Seni etiketleyen kişi durumunu görür. Bir dakika sonra mesaj yazınca kendiliğinden kalkar, sebep girmeden çalıştırınca hemen kalkar.",
     [
       [
         "✏️ sebep • İsteğe bağlı",
-        "Diğer üyelere gösterilecek durum",
+        "Seni etiketleyenlere gösterilecek durum",
         "Metin • 1–100 karakter"
       ]
     ]
@@ -175,9 +180,9 @@ const guide = [
   [
     "oyuncuara",
     "Sohbet ve etkinlik",
-    "30 dakika boyunca katılım düğmeli ekip ilanı açar.",
-    "oyun:Valorant kişi:5",
-    "rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.",
+    "Katılım düğmeli ekip ilanı aç. İstersen ileri bir saat seç.",
+    "oyun:Valorant kişi:5 zaman:bugün 21:00",
+    "zaman yazmazsan ilan 30 dakika açık kalır, yazarsan kadro o saatte etiketlenir. rol ile rol panelindeki bir oyun rolünü haberdar et. Lider ilanı uzatır, takımları böler ve oda açar. Lider ayrılırsa sıradaki oyuncu lider olur. Kapanan ilandaki Aynı ekiple tekrar düğmesi bir gün çalışır.",
     [
       [
         "✏️ oyun • Zorunlu",
@@ -198,6 +203,11 @@ const guide = [
         "🏷️ rol • İsteğe bağlı",
         "Haber verilecek oyun rolü. Yalnızca rol panelindeki roller seçilebilir.",
         "Rol"
+      ],
+      [
+        "✏️ zaman • İsteğe bağlı",
+        "İleri bir saat için bugün 21:00 veya yarın 20:00 gibi yaz. En fazla 7 gün.",
+        "Metin • 1–40 karakter"
       ]
     ]
   ],
@@ -206,7 +216,7 @@ const guide = [
     "Sohbet ve etkinlik",
     "İki ile altı seçenekli, süreli bir oylama başlatır.",
     "soru:Ne zaman oynayalım? birinci:20.00 ikinci:21.00 saat:24",
-    "En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç.",
+    "En fazla altı seçenek ekle. Süre 1–168 saat, varsayılan 1. Birden fazla oy için çoklu:True seç. Bitince sonuç kartı oylamaya yanıt olarak gelir.",
     [
       [
         "✏️ soru • Zorunlu",
@@ -259,8 +269,8 @@ const guide = [
     "etkinlik",
     "Sohbet ve etkinlik",
     "Yetkili, tarihli bir etkinlik duyurur ve Discord Etkinlikler’e ekler.",
-    "başlık:Oyun gecesi dakika:60",
-    "Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.",
+    "başlık:Oyun gecesi zaman:cuma 21:00",
+    "Zamana 2 saat, yarın 20:00 veya 25.12 18:00 da yazabilirsin. Katılacağım diyenler başlangıçtan 15 dakika önce kanalda etiketlenir. Discord Etkinlikler için botun Etkinlik Oluştur izni gerekir. haftalık:True yalnızca Discord etkinliğini tekrarlar. Yanıtları görmek için duyuruya sağ tıkla ve Uygulamalar → Etkinlik yanıtları seç.",
     [
       [
         "✏️ başlık • Zorunlu",
@@ -268,9 +278,9 @@ const guide = [
         "Metin • 1–80 karakter"
       ],
       [
-        "🔢 dakika • Zorunlu",
-        "Kaç dakika sonra başlayacak?",
-        "Tam sayı • 1–43200"
+        "✏️ zaman • Zorunlu",
+        "2 saat, yarın 20:00, cuma 21:30 veya 25.12 18:00 gibi yaz",
+        "Metin • 1–40 karakter"
       ],
       [
         "✏️ açıklama • İsteğe bağlı",
@@ -278,9 +288,9 @@ const guide = [
         "Metin • 1–900 karakter"
       ],
       [
-        "🔢 süre • İsteğe bağlı",
-        "Etkinliğin dakika cinsinden süresi",
-        "Tam sayı • 15–1440"
+        "✏️ süre • İsteğe bağlı",
+        "Etkinliğin uzunluğu. 90 dakika veya 2 saat gibi yaz, en fazla 1 gün.",
+        "Metin • 1–40 karakter"
       ],
       [
         "#️⃣ ses • İsteğe bağlı",
@@ -551,7 +561,7 @@ const guide = [
     "Sunucu ayarları",
     "Sunucu sahibi sistemleri ve ek özellikleri yönetir.",
     "",
-    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Görünüm ile günlük, haftalık, aylık raporları veya işlem geçmişini aç.",
+    "Kurucu denetim:True ile rol, izin ve log hedeflerini kontrol edebilir. Görünüm ile günlük, haftalık, aylık raporları, işlem geçmişini veya komut kullanımını aç.",
     [
       [
         "🔘 denetim • İsteğe bağlı",
@@ -566,7 +576,7 @@ const guide = [
       [
         "📋 görünüm • İsteğe bağlı",
         "Etkinlik raporu veya son ayar değişiklikleri",
-        "Günlük, Haftalık, Aylık, İşlem geçmişi"
+        "Günlük, Haftalık, Aylık, İşlem geçmişi, Komut kullanımı"
       ]
     ]
   ],
@@ -671,7 +681,7 @@ const guide = [
     "Uyarı ve kısıtlama",
     "Uyarıyı kaydeder ve üyeye özel mesaj göndermeyi dener.",
     "üye:@Deniz sebep:Tekrarlanan reklam",
-    "Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
+    "Sebep alanı sunucuda sık yazılanları önerir. Özel mesaj kapalı olabilir. Kurucu kademe tanımladıysa uyarı otomatik ceza getirebilir. Kaydı /sicil ile kontrol et.",
     [
       [
         "👤 üye • Zorunlu",
@@ -769,9 +779,9 @@ const guide = [
   [
     "yasakla",
     "Üyelik yaptırımları",
-    "Üyeyi yasaklar. İstersen son mesajlarını da siler.",
-    "üye:@Deniz sebep:Israrlı spam",
-    "Üyenin geri dönüşü için yasağın kaldırılması gerekir. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.",
+    "Üyeyi süreli veya süresiz yasaklar. İstersen mesajlarını siler.",
+    "üye:@Deniz sebep:Israrlı spam süre:1 hafta",
+    "süre yazarsan yasak 10 dakika ile 365 gün arasında kendiliğinden kalkar, boşsa kalıcıdır. Erken kaldırmak için /yasakkaldır kullan. mesajları_sil alanı son 1 saat, 1 gün veya 7 günün mesajlarını bütün kanallardan siler. Boş bırakırsan mesajlar kalır.",
     [
       [
         "👤 üye • Zorunlu",
@@ -787,6 +797,11 @@ const guide = [
         "📋 mesajları_sil • İsteğe bağlı",
         "Seçmezsen üyenin mesajları kalır",
         "Son 1 saat, Son 1 gün, Son 7 gün"
+      ],
+      [
+        "✏️ süre • İsteğe bağlı",
+        "1 gün veya 2 hafta gibi yaz, en fazla 365 gün. Boş bırakırsan süresizdir.",
+        "Metin • 1–40 karakter"
       ]
     ]
   ],
@@ -886,8 +901,8 @@ const guide = [
     "sicil",
     "Moderasyon kayıtları",
     "Üyenin, ayrılan birinin veya sunucunun son sekiz işlemini gösterir.",
-    "üye:@Deniz",
-    "Kartın altındaki düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
+    "üye:@Deniz tür:Uyarı",
+    "Kartın altındaki menüyle türü, oklarla sayfayı değiştir. Düğmelerle üyeyi uyar, sustur veya not ekle. Boş çalıştırırsan sunucunun son işlemleri gelir. Ayrılmış biri için üye_kimliği alanına Discord kimliğini yaz. İçerik incelemesinde vaka ve karar alanlarını birlikte seç. İptal edilen kayıtlar tekrara sayılmaz.",
     [
       [
         "👤 üye • İsteğe bağlı",
@@ -908,6 +923,11 @@ const guide = [
         "✏️ üye_kimliği • İsteğe bağlı",
         "Sunucudan ayrılan kişinin Discord kullanıcı kimliği",
         "Metin"
+      ],
+      [
+        "📋 tür • İsteğe bağlı",
+        "Yalnızca bu tür işlemleri göster",
+        "Uyarı, Susturma, Atma, Yasaklama, Yasak kaldırma, Yetkili notu, Üye onayı"
       ]
     ]
   ],
@@ -935,7 +955,7 @@ const guide = [
     "Moderasyon kayıtları",
     "Devam eden son 20 cezayı gösterir. Kurucu uyarı kademelerini de ayarlar.",
     "",
-    "Kurucu uyarı:3 dakika:60 ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
+    "Listede sebep, yetkili ve bitiş zamanı yazar. Kurucu uyarı:3 süre:1 saat ile susturma, uyarı:5 ceza:yasakla ile yasaklama kademesi tanımlar, süre:0 kademeyi kaldırır. geçerlilik:30 uyarıları 30 gün sonra saymaz. Tek bir üyenin geçmişi için /sicil kullan.",
     [
       [
         "🔢 uyarı • İsteğe bağlı",
@@ -943,9 +963,9 @@ const guide = [
         "Tam sayı • 2–20"
       ],
       [
-        "🔢 dakika • İsteğe bağlı",
-        "Otomatik susturma süresi. 0 kademeyi kaldırır.",
-        "Tam sayı • 0–40320"
+        "✏️ süre • İsteğe bağlı",
+        "Otomatik susturma süresi. 1 saat veya 2 gün gibi yaz, 0 kademeyi kaldırır.",
+        "Metin • 1–40 karakter"
       ],
       [
         "📋 ceza • İsteğe bağlı",
@@ -963,9 +983,20 @@ const guide = [
     "kilitle",
     "Kanal yönetimi",
     "Bu kanalda herkes rolünün mesaj gönderme iznini kapatır.",
-    "",
-    "Hedef metin kanalında çalıştır. Özel rol izinleri olanlar hâlâ yazabilir.",
-    []
+    "süre:30 dakika sebep:Duyuru hazırlığı",
+    "Hedef kanalda çalıştır. Süre yazarsan kanal kendiliğinden açılır, sebep kanalda görünür. Özel rol izinleri olanlar hâlâ yazabilir.",
+    [
+      [
+        "✏️ süre • İsteğe bağlı",
+        "30 dakika veya 2 saat gibi yaz, süre dolunca kanal açılır. En fazla 7 gün.",
+        "Metin • 1–40 karakter"
+      ],
+      [
+        "✏️ sebep • İsteğe bağlı",
+        "Kanalda gösterilecek açıklama",
+        "Metin • 1–180 karakter"
+      ]
+    ]
   ],
   [
     "kilitaç",
@@ -979,13 +1010,18 @@ const guide = [
     "yavaşmod",
     "Kanal yönetimi",
     "Metin, ses veya sahne kanalındaki mesajların gönderim aralığını ayarlar.",
-    "saniye:10",
-    "Örnekte üyeler iki mesaj arasında 10 saniye bekler. Kapatmak için 0 gir.",
+    "saniye:10 süre:1 saat",
+    "Örnekte üyeler bir saat boyunca iki mesaj arasında 10 saniye bekler, sonra önceki ayar döner. Süre yazmazsan ayar kalıcıdır. Kapatmak için 0 gir.",
     [
       [
         "🔢 saniye • Zorunlu",
         "Kapatmak için sıfır gir.",
         "Tam sayı • 0–21600"
+      ],
+      [
+        "✏️ süre • İsteğe bağlı",
+        "1 saat gibi yaz, süre dolunca önceki ayar geri gelir. En fazla 7 gün.",
+        "Metin • 1–40 karakter"
       ]
     ]
   ],
@@ -1185,12 +1221,17 @@ const guide = [
     "seviye",
     "Seviye ve kart",
     "Seviyeni, XP ilerlemeni ve sunucu sıranı gösterir.",
-    "üye:@Deniz",
-    "Kendi kartını görmek için üye seçmeden çalıştır.",
+    "üye:@Deniz karşılaştır:@Ada",
+    "Kendi kartını görmek için üye seçmeden çalıştır. karşılaştır ile iki üyenin seviye, XP, mesaj ve sesini yan yana gör.",
     [
       [
         "👤 üye • İsteğe bağlı",
         "Kartını görmek istediğin üye",
+        "Üye"
+      ],
+      [
+        "👤 karşılaştır • İsteğe bağlı",
+        "Yan yana karşılaştırılacak ikinci üye",
         "Üye"
       ]
     ]
@@ -1244,7 +1285,7 @@ const guide = [
     "Sıralamalar",
     "Son 7 veya 30 günün XP, mesaj veya ses grafiğini gösterir.",
     "gün:7 ölçüt:XP",
-    "Son 7 veya 30 gün için kişisel ya da sunucu toplamlarını incele. Bugün henüz tamamlanmadı.",
+    "Son 7 veya 30 gün için kendini, üye ile başka birini ya da sunucu toplamını incele. Bugün henüz tamamlanmadı.",
     [
       [
         "📋 gün • İsteğe bağlı",
@@ -1260,6 +1301,11 @@ const guide = [
         "🔘 sunucu • İsteğe bağlı",
         "Kişisel veriler yerine sunucu toplamını göster",
         "Evet (True) veya hayır (False)"
+      ],
+      [
+        "👤 üye • İsteğe bağlı",
+        "Grafiğini görmek istediğin üye",
+        "Üye"
       ]
     ]
   ],
@@ -1466,8 +1512,8 @@ const guide = [
     "rolyönet",
     "Rol dağıtımı ve tag",
     "Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye.",
-    "rol:@Mavi işlem:ver üye:@Deniz",
-    "Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",
+    "rol:@Mavi işlem:ver üye:@Deniz süre:1 hafta",
+    "Süre yazarsan rol bitişte geri alınır, en fazla 30 gün. Tek kişide dene. Toplu dağıtımda onaydan önce rolü ve kişi sayısını doğrula.",
     [
       [
         "🏷️ rol • Zorunlu",
@@ -1485,9 +1531,9 @@ const guide = [
         "Üye"
       ],
       [
-        "🔢 dakika • İsteğe bağlı",
-        "Şu andan itibaren dakika cinsinden süre",
-        "Tam sayı • 1–43200"
+        "✏️ süre • İsteğe bağlı",
+        "Rolün kalacağı süre. 2 saat veya 1 hafta gibi yaz, en fazla 30 gün.",
+        "Metin • 1–40 karakter"
       ],
       [
         "🔢 adet • İsteğe bağlı",
@@ -1532,19 +1578,14 @@ const guide = [
   [
     "sesyönet",
     "Ses odaları",
-    "Ses kanalındaki üyeyi taşı veya bağlantısını kes.",
-    "üye:@Deniz işlem:taşı kanal:Oyun sebep:Üye talebi",
-    "Üye ve yetkili hedef kanalı görebilmeli ve bağlanabilmeli. Taşıma veya bağlantı kesme onay ister.",
+    "Üyeyi veya bir kanaldaki herkesi taşı, bağlantısını kes.",
+    "işlem:taşı sebep:Üye talebi üye:@Deniz kanal:Oyun",
+    "Bir kanaldaki herkesi taşımak için işlem:herkesi taşı seç, kaynak boşsa bulunduğun kanal kullanılır. İşlem yapamayacağın veya hedefe giremeyen üyeler yerinde kalır. Bütün işlemler onay ister.",
     [
-      [
-        "👤 üye • Zorunlu",
-        "Ses kanalında bulunan üye",
-        "Üye"
-      ],
       [
         "📋 işlem • Zorunlu",
         "Ses işlemi",
-        "taşı, kes"
+        "taşı, kes, herkesi taşı"
       ],
       [
         "✏️ sebep • Zorunlu",
@@ -1552,8 +1593,18 @@ const guide = [
         "Metin • 1–150 karakter"
       ],
       [
+        "👤 üye • İsteğe bağlı",
+        "Ses kanalında bulunan üye",
+        "Üye"
+      ],
+      [
         "#️⃣ kanal • İsteğe bağlı",
         "Taşıma hedefi",
+        "Kanal"
+      ],
+      [
+        "#️⃣ kaynak • İsteğe bağlı",
+        "Herkes taşınacaksa şu anki kanal. Boş bırakırsan bulunduğun kanal kullanılır.",
         "Kanal"
       ]
     ]
@@ -1665,9 +1716,9 @@ const guide = [
   [
     "doğumgünü",
     "Doğum günleri",
-    "Bugün doğum günü olanları listeler veya gün ve ayını kaydeder. Silmek için 0 ve 0 gir.",
+    "Bugün doğum günü olanları listeler veya gün ve ayını kaydeder.",
     "gün:14 ay:5",
-    "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır.",
+    "14 Mayıs için yıl gerekmez. Sadece listeyi görmek için boş çalıştır. Kartındaki Tarihimi sil düğmesi kaydı kaldırır.",
     [
       [
         "🔢 gün • İsteğe bağlı",
@@ -1717,8 +1768,8 @@ const guide = [
     "çekiliş",
     "Çekiliş",
     "Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar.",
-    "ödül:Oyun kodu dakika:60 kazanan:2 limit:0",
-    "Bir saat sonra iki kazanan seçilir. 0 katılımcı sınırını kaldırır.",
+    "ödül:Oyun kodu süre:yarın 20:00 kazanan:2 gün:7",
+    "Süreye 3 gün veya cuma 21:30 da yazabilirsin. tag, gün, mesaj ve ses katılım şartı ekler. Örnekte en az 7 günlük üyeler katılır. limit:0 katılımcı sınırını kaldırır.",
     [
       [
         "✏️ ödül • Zorunlu",
@@ -1726,9 +1777,9 @@ const guide = [
         "Metin • 1–120 karakter"
       ],
       [
-        "🔢 dakika • Zorunlu",
-        "Şu andan itibaren dakika cinsinden süre",
-        "Tam sayı • 1–43200"
+        "✏️ süre • Zorunlu",
+        "Bitişi 3 gün, yarın 20:00 veya cuma 21:30 gibi yaz. En fazla 30 gün.",
+        "Metin • 1–40 karakter"
       ],
       [
         "🔢 kazanan • İsteğe bağlı",
@@ -1749,6 +1800,26 @@ const guide = [
         "🔢 xp • İsteğe bağlı",
         "Katılım için gereken en düşük toplam XP",
         "Tam sayı • 0–10000000"
+      ],
+      [
+        "✏️ tag • İsteğe bağlı",
+        "Kullanıcı adında gereken metin",
+        "Metin • 1–20 karakter"
+      ],
+      [
+        "🔢 gün • İsteğe bağlı",
+        "Sunucuda geçirilmesi gereken gün",
+        "Tam sayı • 0–3650"
+      ],
+      [
+        "🔢 mesaj • İsteğe bağlı",
+        "Gereken puanlı mesaj sayısı",
+        "Tam sayı • 0–1000000"
+      ],
+      [
+        "🔢 ses • İsteğe bağlı",
+        "Gereken puanlı ses dakikası",
+        "Tam sayı • 0–1000000"
       ]
     ]
   ],
@@ -1775,9 +1846,9 @@ const guide = [
         "Tam sayı • 1–5000"
       ],
       [
-        "🔢 dakika • İsteğe bağlı",
-        "Şu andan itibaren dakika cinsinden süre",
-        "Tam sayı • 1–43200"
+        "✏️ süre • İsteğe bağlı",
+        "Yeni bitiş. 3 gün, yarın 20:00 veya cuma 21:30 gibi yaz.",
+        "Metin • 1–40 karakter"
       ],
       [
         "✏️ ödül • İsteğe bağlı",
@@ -1953,7 +2024,7 @@ const guide = [
     "Basri Coin",
     "Basri Coin bakiyeni ve oyun istatistiğini gösterir. Gerçek para değeri yoktur.",
     "",
-    "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir.",
+    "Yatır ve Çek ile bankanı yönet. Hesap hareketleri son 10 işlemi gösterir. Bildirimler ile günlük ödül ve transfer özel mesajlarını aç veya kapat.",
     []
   ],
   [
@@ -1967,17 +2038,23 @@ const guide = [
   [
     "çalış",
     "Basri Coin",
-    "Saatte bir 15 Basri Coin kazan.",
-    "",
-    "Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.",
-    []
+    "Saatte bir çalış, mesleğine göre Basri Coin kazan.",
+    "meslek:Balıkçı",
+    "Mesleğin hatırlanır. Ortalama kazanç hepsinde 15 Basri Coin, oynaklık farklıdır. Günlük ödülden ayrıdır. Kalan süreyi görmek için /çalış yaz.",
+    [
+      [
+        "📋 meslek • İsteğe bağlı",
+        "Seçimin hatırlanır. Ortalama kazanç aynı, risk farklıdır.",
+        "🍽️ Garson, 🛵 Kurye, 🎣 Balıkçı, 🎸 Sokak müzisyeni"
+      ]
+    ]
   ],
   [
     "transfer",
     "Basri Coin",
     "Sunucudaki başka bir üyeye Basri Coin gönderir.",
-    "üye:@Deniz miktar:25",
-    "Göndermeden önce alıcıyı ve miktarı doğrula.",
+    "üye:@Deniz miktar:25 not:Teşekkürler",
+    "Alıcıya notunla birlikte özel mesaj gider. Göndermeden önce alıcıyı ve miktarı doğrula.",
     [
       [
         "👤 üye • Zorunlu",
@@ -1988,6 +2065,11 @@ const guide = [
         "🔢 miktar • Zorunlu",
         "Gönderilecek Basri Coin miktarı",
         "Tam sayı • 1–100000"
+      ],
+      [
+        "✏️ not • İsteğe bağlı",
+        "Alıcının göreceği kısa not",
+        "Metin • 1–100 karakter"
       ]
     ]
   ],
@@ -2043,9 +2125,9 @@ const guide = [
   [
     "casino",
     "Casino",
-    "Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.",
+    "Yedi masadan birini seç veya bir üyeyle düello yap. Sınırlarını da ayarla.",
     "oyun:zar tahmin:tek",
-    "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, ay yıldız tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000). Sonuçta bakiyeni gör, aynı seçimle tekrar oyna veya bahsi değiştir.",
+    "Zarda üç yüzün toplamı için tek veya çift seç. Yazı turada 1 TL yüzü yazı, ay yıldız tura. Rulette renk, sayı ya da aralık seç. Pokerde bir kez kart değiştir veya elini koru. Blackjack ve poker eline /casino ile dön. rakip ile bir üyeyi zar düellosuna çağır, bahsin teklif açılınca ayrılır ve 5 dakikada kabul edilmezse geri gelir. Sınırlar ekranından 1–168 saat mola al. Bahis girmezsen 5 Basri Coin kullanılır (1–100.000).",
     [
       [
         "📋 oyun • İsteğe bağlı",
@@ -2061,6 +2143,11 @@ const guide = [
         "✏️ tahmin • İsteğe bağlı",
         "Önce oyunu seç, ardından masanın önerilerinden birini seç.",
         "Metin"
+      ],
+      [
+        "👤 rakip • İsteğe bağlı",
+        "Bahis için zar düellosuna çağıracağın üye",
+        "Üye"
       ]
     ]
   ]

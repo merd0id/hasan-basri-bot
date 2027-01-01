@@ -88,6 +88,8 @@ def card(s, closed=False):
         e.add_field(name="Boş yer", value=str(n - len(team)))
         if waiting:
             e.add_field(name="Hazır yanıtı beklenenler", value=" · ".join(waiting), inline=False)
+    if s.get("start"):
+        e.add_field(name="Başlangıç", value=f"<t:{s['start']}:f>\n<t:{s['start']}:R>")
     e.add_field(name="Bitiş", value=f"<t:{s['end']}:R>")
     for label, team_ids in zip(("🔵 Mavi takım", "🟠 Turuncu takım"), s.get("teams", [])):
         e.add_field(name=label, value=" ".join(f"<@{uid}>" for uid in team_ids), inline=False)
@@ -243,7 +245,7 @@ class LobbyView(View):
                     await room_for(i, s)
                 close = True
             elif action == "extend":
-                if s["end"] + 1800 > time.time() + 7200:
+                if s["end"] + 1800 > max(time.time(), s.get("start", 0)) + 7200:
                     raise Denied("İlan en fazla iki saat sonrasına uzatılabilir.")
                 s["end"] += 1800
             elif action == "close":
@@ -395,6 +397,7 @@ class Lobbies(commands.Cog):
     async def cleanup(self):
         """Ömrü biten ilanları temizle."""
         db = self.bot.store.db
+        await self.summon()
         async with self.lock:
             rows = db.execute(
                 "SELECT guild,message,channel,state FROM lobby WHERE expires<=unixepoch() LIMIT 30"
@@ -411,10 +414,45 @@ class Lobbies(commands.Cog):
                 except discord.HTTPException:
                     continue
 
+    # Başlangıç saati gelen ilanlarda kadroyu bir kez etiketler. İşaret gönderimden önce yazılır,
+    # kesintide ikinci etiket gitmez.
+    # Çağıran: Lobbies.cleanup.
+    async def summon(self):
+        """Saati gelen ekipleri oyuna çağır."""
+        db, due = self.bot.store.db, []
+        async with self.lock:
+            for mid, cid, raw in db.execute(
+                "SELECT message,channel,state FROM lobby WHERE expires>unixepoch()"
+            ).fetchall():
+                s = json.loads(raw)
+                if s.get("start") and not s.get("summoned") and s["start"] <= time.time():
+                    s["summoned"] = True
+                    with db:
+                        db.execute("UPDATE lobby SET state=? WHERE message=?", (json.dumps(s), mid))
+                    due.append((mid, cid, s))
+        for mid, cid, s in due:
+            channel = self.bot.get_channel(cid)
+            team = s["players"][: s["size"]]
+            if not channel:
+                continue
+            game = discord.utils.escape_markdown(s["game"], ignore_links=False)
+            try:
+                await channel.send(
+                    f"🎮 **{game}** zamanı geldi!\n" + " ".join(f"<@{uid}>" for uid in team),
+                    reference=discord.MessageReference(
+                        message_id=mid, channel_id=cid, fail_if_not_exists=False
+                    ),
+                    allowed_mentions=discord.AllowedMentions(
+                        users=[discord.Object(id=uid) for uid in team], replied_user=False
+                    ),
+                )
+            except discord.HTTPException:
+                continue
+
     # Yeni ekip ilanını yayımlar ve kaydeder. Kişi başına tek ilan, rol başına on dakikada tek
     # etiket sınırını uygular.
     # Kullandığı: database.store.Denied, card, LobbyView.
-    async def publish(self, i, game, size, mode, role=None, team=(), past=None):
+    async def publish(self, i, game, size, mode, role=None, team=(), past=None, start=None):
         """İlanı yayınla. Oyun rolünü veya önceki ekibi bir kez etiketle."""
         store = self.bot.store
         db = store.db
@@ -441,8 +479,10 @@ class Lobbies(commands.Cog):
                 "size": size,
                 "players": [i.user.id],
                 "ready": [],
-                "end": int(time.time()) + 1800,
+                "end": (start or int(time.time())) + 1800,
             }
+            if start:
+                s["start"] = start
             calls = [role.mention] if role else [f"<@{uid}>" for uid in team]
             result = await i.response.send_message(
                 " ".join(calls) or None,
@@ -461,4 +501,10 @@ class Lobbies(commands.Cog):
                 db.execute(
                     "INSERT INTO lobby VALUES(?,?,?,?,?,?)",
                     (i.guild_id, mid, i.channel_id, i.user.id, s["end"], json.dumps(s)),
+                )
+                # Komut önerileri en çok açılan oyunları ve kişi sayılarını buradan okur.
+                db.execute(
+                    """INSERT INTO lobby_games VALUES(?,?,?,1,unixepoch())
+                    ON CONFLICT(guild,game,size) DO UPDATE SET n=n+1,last=unixepoch()""",
+                    (i.guild_id, game.strip(), size),
                 )

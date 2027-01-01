@@ -156,21 +156,34 @@ class Policy(commands.Cog):
     # işlemi durdurur.
     # Çağıran: Discord'da /sesyönet komutu.
     # Kullandığı: database.store.Denied, core.ui.confirm, core.ui.reply.
-    @ac.command(name="sesyönet", description="Ses kanalındaki üyeyi taşı veya bağlantısını kes.")
+    @ac.command(
+        name="sesyönet", description="Üyeyi veya bir kanaldaki herkesi taşı, bağlantısını kes."
+    )
     @ac.describe(
-        üye="Ses kanalında bulunan üye", işlem="Ses işlemi", sebep="Gerekçe", kanal="Taşıma hedefi"
+        işlem="Ses işlemi",
+        sebep="Gerekçe",
+        üye="Ses kanalında bulunan üye",
+        kanal="Taşıma hedefi",
+        kaynak="Herkes taşınacaksa şu anki kanal. Boş bırakırsan bulunduğun kanal kullanılır.",
     )
     async def voice(
         self,
         i,
-        üye: discord.Member,
-        işlem: Literal["taşı", "kes"],
+        işlem: Literal["taşı", "kes", "herkesi taşı"],
         sebep: ac.Range[str, 1, 150],
+        üye: discord.Member | None = None,
         kanal: discord.VoiceChannel | None = None,
+        kaynak: discord.VoiceChannel | None = None,
     ):
-        """Ses kanalındaki üyeyi taşı veya bağlantısını kes."""
-        if (işlem == "taşı") != bool(kanal):
-            raise Denied("Sadece taşıma işleminde hedef kanal seç.")
+        """Üyeyi veya bir kanaldaki herkesi taşı, bağlantısını kes."""
+        if (işlem != "kes") != bool(kanal):
+            raise Denied("Taşımak için hedef kanalı seç. Bağlantı kesmede kanal seçme.")
+        if işlem == "herkesi taşı":
+            return await self.move_all(i, sebep, kaynak, kanal)
+        if kaynak:
+            raise Denied("Kaynak kanal yalnızca herkesi taşırken kullanılır.")
+        if not üye:
+            raise Denied("Bir üye seç.")
 
         # Hedefi, bulunduğu kanalı ve iki kişinin yeni kanala girebildiğini denetler. Onaydan önce
         # ve sonra çağrılır.
@@ -195,3 +208,73 @@ class Policy(commands.Cog):
                 raise Denied("Üyenin ses kanalı değişti.")
             await üye.move_to(kanal, reason=f"{i.user.id} • {sebep}")
             await reply(i, "Ses işlemi tamamlandı", üye.mention)
+
+    # Kaynak kanaldaki üyeleri tek onayla hedefe taşır. Yetkilinin işlem yapamadığı veya hedefe
+    # giremeyen üyeler atlanır ve sayısı bildirilir.
+    # Çağıran: Policy.voice.
+    # Kullandığı: core.permissions.access, target, database.store.Denied, core.ui.confirm,
+    # core.audit.audit_event, core.ui.reply.
+    async def move_all(self, i, reason, source, goal):
+        """Ses kanalındaki herkesi taşı."""
+        access(i)
+        source = source or (i.user.voice and i.user.voice.channel)
+        if not source or not source.permissions_for(i.user).view_channel:
+            raise Denied("Kaynak kanalı seç veya önce bir ses kanalına bağlan.")
+        if source.id == goal.id:
+            raise Denied("Kaynak ve hedef aynı kanal olamaz.")
+
+        # Kanala girebilen veya işlem yapılabilen üyeleri ayıklar. Onaydan sonra yeniden çağrılır.
+        # Çağıran: Policy.move_all.
+        # Kullandığı: target.
+        def movable():
+            perms = goal.permissions_for(i.user)
+            if not perms.view_channel or not perms.connect:
+                raise Denied("Hedef kanala erişimin yok.")
+            found = []
+            for member in source.members:
+                rights = goal.permissions_for(member)
+                if not rights.view_channel or not rights.connect:
+                    continue
+                if member.id != i.user.id:
+                    try:
+                        target(i, member)
+                    except Denied:
+                        continue
+                found.append(member)
+            return found
+
+        people = movable()
+        if not people:
+            raise Denied("Bu kanalda taşıyabileceğin üye yok.")
+        if not await confirm(
+            i, f"{source.mention} → {goal.mention}\n**{len(people)}** üye taşınacak."
+        ):
+            return
+        access(i)
+        people, total = movable(), len(source.members)
+        if not i.response.is_done():
+            await i.response.defer(ephemeral=True)
+        moved = 0
+        for member in people:
+            try:
+                await member.move_to(goal, reason=f"{i.user.id} • {reason}")
+                moved += 1
+            except discord.Forbidden:
+                raise
+            except discord.HTTPException:
+                continue
+        await audit_event(
+            i.client,
+            i.guild,
+            f"{source.mention} → {goal.mention} · {moved} üye\n> {reason}",
+            "voice",
+            title="Toplu ses taşıma",
+            actor_id=i.user.id,
+        )
+        rest = total - moved
+        await reply(
+            i,
+            "Ses işlemi tamamlandı",
+            f"{moved} üye {goal.mention} kanalına taşındı."
+            + (f"\n{rest} üye taşınamadı." if rest else ""),
+        )

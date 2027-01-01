@@ -4,19 +4,19 @@
 
 ## Kullanım
 
-- /uyar, /sustur (moderatör için en fazla 1 gün, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 1 hafta, yönetici ve kurucu için 1 hafta), /at ve /yasakla tek hedef ve gerekçe ister. Yasak kalıcıdır. Kurucu veya yönetici /yasakkaldır ile yasağı kaldırabilir. Panelden yönetici rolü seçilen sunucuda /at ve /yasakla moderatöre kapanır.
-- /sicil son 8 işlemi gösterir. Üye seçerek veya ayrılan kişinin kimliğini üye_kimliği alanına yazarak filtrele. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
+- /uyar, /sustur (moderatör için en fazla 1 gün, [tekrarlı içerik ihlalinde](icerik-denetimi.md) 1 hafta, yönetici ve kurucu için 1 hafta), /at ve /yasakla tek hedef ve gerekçe ister. /yasakla süre ile geçici yasak verir, süre yazılmazsa yasak kalıcıdır. Kurucu veya yönetici /yasakkaldır ile yasağı kaldırabilir. Panelden yönetici rolü seçilen sunucuda /at ve /yasakla moderatöre kapanır.
+- /sicil işlemleri sekizerli sayfalarla gösterir, menüden tür seçilir. Üye seçerek veya ayrılan kişinin kimliğini üye_kimliği alanına yazarak filtrele. Yanıtları yalnızca komutu kullanan görür. Uyarıda ayrıca üyeye özel mesaj gönderilmeye çalışılır. Yasaklama ve atma işlemlerinde 35 saniye içinde onay gerekir.
 - Atma, yasaklama ve susturma toplamı moderatör başına 10 dakikada 3, 24 saatte 6. Sunucu genelinde 10 dakikada 5, 24 saatte 10. Kurucu limitlerden muaftır ancak işlemleri toplamda sayılır. Başarısız girişimler de sayılır. Moderatör başına tüm kayıtlı işlemler için dakikada 5 sınırı vardır.
 - bot.sqlite3 yerel ayarları, kullanıcı kimliklerini ve işlem gerekçelerini tutar. Otomatik silme yoktur. Hassas bilgi yazma. Bekliyor veya belirsiz durumunda Discord denetim kaydını kontrol et.
 
 ## Komutlar ve ek izinler
 
 - Herkes /yardım, /ping, /botbilgi, /sunucubilgi, /kullanıcıbilgi ve /istatistik kullanabilir. Yardım listesinde görünen yönetim komutları çalıştırılırken yetki denetlenir.
-- Moderatörler /sicil, /notekle, /cezalar, /susturmakaldır ve /etkinlik kullanabilir. /etkinlik kanala başlangıç zamanı içeren duyuru yollar. /cezalar sadece botun bildiği son 20 aktif kaydı gösterir. Discord üzerinden elle kaldırılan cezalar ve eski sürümün süresiz kaydettiği kısıtlamalar farklı görünebilir.
+- Moderatörler /sicil, /notekle, /cezalar, /susturmakaldır ve /etkinlik kullanabilir. /etkinlik kanala başlangıç zamanı içeren duyuru yollar. /cezalar botun bildiği son 20 aktif kaydı sebep, yetkili ve bitiş zamanıyla gösterir. Discord üzerinden elle kaldırılan cezalar ve eski sürümün süresiz kaydettiği kısıtlamalar farklı görünebilir.
 - Kurucu veya yönetici /uyarısil ile uyarıyı geçmişte iptal edilmiş olarak işaretler. Yetkililerin uyarılarını yalnızca kurucu siler. Kurucu /ayarlar ile özel kayıt kanalını ve oda girişini seçer. Kayıt kanalını yalnızca yetkililerin ve botun görebileceği şekilde düzenle. Bot herkese açık kanala kayıt göndermez.
-- /kilitle ve /kilitaç sadece @everyone mesaj iznini değiştirir. Ayrı izin verilen roller yazmaya devam edebilir. /yavaşmod için Kanalları Yönet gerekir. /temizle için Mesaj Geçmişini Oku ve Mesajları Yönet gerekir. Silme kalıcıdır, sabitlenmiş mesajlar atlanır. `/temizle` ile önizleme menüsünü aç. Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1/3/6/12 ay veya tüm geçmiş seçeneklerinden birini seç. `üye`, `tür` ve `içeren` alanlarıyla yalnızca eşleşen mesajları silebilirsin. `üye` ile `yer:Tüm kanallar` seçersen bütün kanallar taranır. İki onay gerekir. Devam eden işlemi aynı komutla görüntüleyip durdurabilirsin.
+- /kilitle ve /kilitaç sadece @everyone mesaj iznini değiştirir. Ayrı izin verilen roller yazmaya devam edebilir. /kilitle ve /yavaşmod süre alırsa bitişte önceki duruma döner. /yavaşmod için Kanalları Yönet gerekir. /temizle için Mesaj Geçmişini Oku ve Mesajları Yönet gerekir. Silme kalıcıdır, sabitlenmiş mesajlar atlanır. `/temizle` ile önizleme menüsünü aç. Son 5 veya 10 mesaj, yarım saat, 1 saat, 1 gün, 1 hafta, 1/3/6/12 ay veya tüm geçmiş seçeneklerinden birini seç. `üye`, `tür` ve `içeren` alanlarıyla yalnızca eşleşen mesajları silebilirsin. `üye` ile `yer:Tüm kanallar` seçersen bütün kanallar taranır. İki onay gerekir. Devam eden işlemi aynı komutla görüntüleyip durdurabilirsin.
 - /acildurum etkin:True botun moderatör işlemlerini ve yeni özel oda açılmasını durdurur. Kurucu işlemleri ve Discord üzerinden yapılan işlemler devam eder. Kapatmak için aynı komutta False seç.
-- /oyuncuara ekip ilanı açar. İlan 30 dakika açık kalır, lider uzatabilir. Düğmeler bot yeniden başlasa da çalışır. /oylama için Anket Oluştur gerekir. /afk durumu /kullanıcıbilgi üzerinden görünür. /doğumgünü gün ve ayı saklar. İki değer de 0 olursa kaydı siler.
+- /oyuncuara ekip ilanı açar. İlan 30 dakika açık kalır, lider uzatabilir. `zaman` yazılırsa kadro o saatte etiketlenir. Düğmeler bot yeniden başlasa da çalışır. /oylama için Anket Oluştur gerekir. /afk durumu üyeyi etiketleyene ve /kullanıcıbilgi kartında görünür, üye mesaj yazınca kalkar. /doğumgünü gün ve ayı saklar. Karttaki **Tarihimi sil** kaydı kaldırır.
 - Kurucu /roltanımla ile Üye rolünün altında yetkisiz oyun ve topluluk rollerini seçer. Onaylı kişiler /rol ile bu rolleri alıp bırakabilir. İsim rengini değiştirmek için /renk komutunu kullan veya /yardım → Tüm komutlar → İsim rengi düğmesini seç.
 - Özel odalar için botun giriş kategorisinde Kanalları Yönet, Rolleri Yönet, Üyeleri Taşı, Bağlan ve Kanalları Görüntüle izinlerini kontrol et. Onaylı bir üye giriş kanalına katıldığında oda oluşturulur. Oda sahibi /odapaneli ile diğer onaylı üyelere erişim verir. Bot açıkken son üye ayrıldığında oda silinir.
 
@@ -27,7 +27,7 @@ Bilgisayarda üyeye veya mesaja sağ tıkla, telefonda basılı tut ve **Uygulam
 | Menü | Nerede? | Kim kullanabilir? | Sonuç |
 | --- | --- | --- | --- |
 | **Profili gör** | Üye | Herkes | `/kullanıcıbilgi` kartını açar. |
-| **Sicili aç** | Üye | Moderatör veya kurucu | Son sekiz işlemi gösterir. Sunucudan ayrılmış kişilerde de çalışır. |
+| **Sicili aç** | Üye | Moderatör veya kurucu | İşlem geçmişini sayfalarla gösterir. Sunucudan ayrılmış kişilerde de çalışır. |
 | **Uyar** | Üye | Moderatör veya kurucu | Sebep sorar ve `/uyar` ile aynı kaydı açar. |
 | **Sustur** | Üye | Moderatör veya kurucu | Süre ve sebep sorar, `/sustur` ile aynı kaydı açar. |
 | **Yetkiliye bildir** | Mesaj | Herkes | Sebep sorar. Mesajın bağlantısını ve içeriğini moderasyon loguna gönderir. Sonuç bildirene özel mesajla gider. |
@@ -54,7 +54,7 @@ Aynı mesajı birden fazla kişi bildirdiyse hepsi birlikte kapanır. Bildirenle
 
 **Yayın bildirimi** · Kurucu `/yayınbildir işlem:ekle` ile en fazla 20 hesap ekler. Beş dakikada bir denetlenir, eski yayınlar duyurulmaz. YouTube için UC ile başlayan kanal kimliği gerekir. Twitch için [Twitch geliştirici konsolunda](https://dev.twitch.tv/console) uygulama oluştur, `TWITCH_CLIENT_ID` ve `TWITCH_CLIENT_SECRET` değerlerini yerelde `.env`, VPS’te `/etc/hasan-basri-bot/bot.env` dosyasına ekle ve botu yeniden başlat.
 
-**Uyarı kademesi** · Kurucu `/cezalar uyarı:3 dakika:60` ile üçüncü uyarıda bir saatlik susturma tanımlar. `uyarı:5 ceza:yasakla` veya `ceza:çıkar` daha ağır bir kademe ekler. İptal edilmemiş uyarılar sayılır. `geçerlilik:30` ile 30 günden eski uyarılar sayılmaz, kayıtları silinmez. Tanımdan önceki uyarılar da dahildir. `dakika:0` kademeyi kaldırır. Süren daha uzun kısıtlama değişmez. Otomatik susturma bot adına kaydedilir ve sunucunun toplam ceza sınırında sayılır.
+**Uyarı kademesi** · Kurucu `/cezalar uyarı:3 süre:1 saat` ile üçüncü uyarıda bir saatlik susturma tanımlar. `uyarı:5 ceza:yasakla` veya `ceza:çıkar` daha ağır bir kademe ekler. İptal edilmemiş uyarılar sayılır. `geçerlilik:30` ile 30 günden eski uyarılar sayılmaz, kayıtları silinmez. Tanımdan önceki uyarılar da dahildir. `süre:0` kademeyi kaldırır. Süren daha uzun kısıtlama değişmez. Otomatik susturma bot adına kaydedilir ve sunucunun toplam ceza sınırında sayılır.
 
 **Yıldız panosu** · Kurucu `/topluluk işlem:pano-ayar kanal:#pano eşik:3` ile açar. Yazarın kendi yıldızı ve botlar sayılmaz. Panoyu görebilen bir rolün göremediği kanallar, özel konular ve yaş sınırlı kanallar atlanır. Kaynak mesaj silinince panodaki kart da silinir.
 

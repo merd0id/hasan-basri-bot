@@ -14,8 +14,10 @@ from core.permissions import policy_allows
 from core.presentation import ICONS, heading
 from core.screens import catch
 from core.theme import ACCENT
+from core.when import fold
 from database.store import Denied
 from services.delete_actor import mark_own
+from services.jobs import JOBS
 
 KEY = "text_commands"
 COMMANDS = [
@@ -41,6 +43,8 @@ COMMANDS = [
     "casino",
     "davetler",
     "takvim",
+    "afk",
+    "çalış",
 ]
 DEFAULTS = {
     "yardım": "y",
@@ -55,7 +59,38 @@ DEFAULTS = {
 }
 # Üyeler birbirini görsün diye sonucu doğrudan kanala yazılan komutlar. Cüzdan ve profil gibi
 # kişisel ekranlar bu listeye girmez.
-PUBLIC = ("sıralama", "seviye", "zenginler")
+PUBLIC = ("sıralama", "seviye", "zenginler", "afk")
+# Metin komutlarında yazılabilen kelimeler. Anahtarlar Türkçe harfsiz karşılaştırılır.
+WORDS = {
+    "sıralama": {
+        "bugun": ("period", "day"),
+        "hafta": ("period", "week"),
+        "ay": ("period", "month"),
+        "yil": ("period", "year"),
+        "toplam": ("period", "all"),
+        "xp": ("metric", "xp"),
+        "mesaj": ("metric", "messages"),
+        "ses": ("metric", "seconds"),
+        "aktif": ("metric", "days"),
+        "hepsi": ("metric", "all"),
+    },
+    "zenginler": {
+        "toplam": ("dönem", "toplam"),
+        "hafta": ("dönem", "hafta"),
+        "ay": ("dönem", "ay"),
+    },
+    "grafik": {
+        "7": ("gün", 7),
+        "30": ("gün", 30),
+        "xp": ("ölçüt", "XP"),
+        "mesaj": ("ölçüt", "mesaj"),
+        "ses": ("ölçüt", "ses"),
+        "sunucu": ("sunucu", True),
+    },
+    "çalış": {fold(name): ("meslek", name) for name in JOBS},
+}
+# Etiketlenen üyenin yazılacağı parametre.
+MEMBERS = {"kullanıcıbilgi": "member", "seviye": "member", "grafik": "üye"}
 PREFIXES = ("!", "!.", ".", "?", "!!", "$", "-", "+", "~")
 
 
@@ -65,7 +100,13 @@ PREFIXES = ("!", "!.", ".", "?", "!!", "$", "-", "+", "~")
 def current(cfg):
     """Kaldırılmış komutlara kalan kısayol ayarlarını yok say."""
     cfg["disabled"] = [n for n in cfg["disabled"] if n in COMMANDS]
-    cfg["aliases"] = {n: words for n, words in cfg["aliases"].items() if n in COMMANDS}
+    # Sonradan eklenen bir komutun adı, sunucunun eski kısayoluyla çakışırsa komut adı geçerlidir.
+    taken = {norm(n, cfg) for n in COMMANDS}
+    cfg["aliases"] = {
+        n: " ".join(word for word in str(words).split() if norm(word, cfg) not in taken)
+        for n, words in cfg["aliases"].items()
+        if n in COMMANDS
+    }
     return cfg
 
 
@@ -211,6 +252,39 @@ def parse(content, cfg):
         )
         return (names[near[0]], "", True) if near else None
     return name, parts[1] if len(parts) > 1 else "", False
+
+
+# Komuttan sonra yazılanları parametrelere çevirir. Tanınmayan veya aynı seçeneği iki kez veren
+# kelimede Denied yükselir, hangi kelimelerin geçerli olduğu yazılır.
+# Çağıran: handle, Launch.open.
+# Kullandığı: core.when.fold, database.store.Denied.
+def options(guild, name, arg):
+    """Metinden komut parametrelerini çıkar."""
+    arg = arg.strip()
+    if not arg:
+        return {}
+    if name == "afk":
+        if len(arg) > 100:
+            raise Denied("Durum en fazla 100 karakter olabilir.")
+        return {"reason": arg}
+    words, found = WORDS.get(name, {}), {}
+    for part in arg.split()[:6]:
+        mention = re.fullmatch(r"<@!?(\d{15,20})>", part)
+        if mention and name in MEMBERS:
+            key, value = MEMBERS[name], guild.get_member(int(mention[1]))
+            if not value:
+                raise Denied("Üye bulunamadı.")
+        elif fold(part) in words:
+            key, value = words[fold(part)]
+        else:
+            known = " ".join(f"`{word}`" for word in words)
+            raise Denied(
+                f"Yazabileceklerin: {known}" if known else f"Bu seçenekler için `/{name}` kullan."
+            )
+        if key in found:
+            raise Denied("Aynı seçeneği bir kez yaz.")
+        found[key] = value
+    return found
 
 
 # Ayarı, kanalı, acil durumu, Discord iznini ve /komutayar sınırını birlikte denetler. Metin
@@ -364,12 +438,6 @@ class Launch(discord.ui.View):
         self.used = True
         i.extras["shortcut"] = self.name
         try:
-            kwargs = {}
-            if self.arg and self.name in ("kullanıcıbilgi", "seviye"):
-                member = i.guild.get_member(int(self.arg))
-                if not member:
-                    raise Denied("Üye bulunamadı.")
-                kwargs["member"] = member
             if self.arg and self.name == "yardım":
                 from core.help_panel import HelpView
                 from core.screens import MENU, personal
@@ -378,7 +446,7 @@ class Launch(discord.ui.View):
                 selected = view.filter(i, self.arg)
                 await personal(i, embed=view.card(i, selected), view=view, seconds=MENU)
             else:
-                await cmd.callback(cmd.binding, i, **kwargs)
+                await cmd.callback(cmd.binding, i, **options(i.guild, self.name, self.arg))
             bot.shortcut_counts.setdefault(i.guild_id, Counter())["text"] += 1
         except (Denied, discord.HTTPException, discord.app_commands.AppCommandError) as exc:
             await error(i, exc)
@@ -436,25 +504,24 @@ async def handle(bot, m):
     bot.shortcut_wait[key] = now + cfg["wait"]
     ttl = cfg["ttl"]
     view = None
-    member = re.fullmatch(r"<@!?(\d{15,20})>", arg)
     direct = shown = False
+    kwargs, problem = {}, ""
+    if name == "yardım":
+        problem = "Arama en fazla 60 karakter olabilir." if len(arg) > 60 else ""
+    elif not typo:
+        try:
+            kwargs = options(m.guild, name, arg)
+        except Denied as exc:
+            problem = str(exc)
     if typo:
         text = f"`{cfg['prefix']}{name}` mi demek istedin?"
-    elif arg and not (
-        name == "yardım" and len(arg) <= 60 or name in ("kullanıcıbilgi", "seviye") and member
-    ):
-        text = f"Bu seçenekler için `/{name}` kullan."
+    elif problem:
+        text = problem
     elif name == "ping":
         text = latency_text(bot)
         direct = True
     elif name in PUBLIC and (cmd := bot.tree.get_command(name)):
         try:
-            kwargs = {}
-            if member:
-                target = m.guild.get_member(int(member[1]))
-                if not target:
-                    raise Denied("Üye bulunamadı.")
-                kwargs["member"] = target
             await cmd.callback(cmd.binding, Public(bot, m, name, perms), **kwargs)
             direct = shown = True
         except Denied as exc:
@@ -462,7 +529,7 @@ async def handle(bot, m):
         except discord.HTTPException:
             text = f"Sonuç şu anda gösterilemedi. `/{name}` ile yeniden dene."
     else:
-        view = Launch(m.author.id, name, member[1] if member and name != "yardım" else arg, ttl)
+        view = Launch(m.author.id, name, arg, ttl)
         text = f"{m.author.mention} · Yalnızca sen açabilirsin. Sonuç sana özel."
     try:
         if not shown:

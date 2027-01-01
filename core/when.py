@@ -17,8 +17,9 @@ UNITS = {
     "saat": 3600,
     "gun": 86400,
     "hafta": 7 * 86400,
+    "ay": 30 * 86400,
 }
-AMOUNT = re.compile(r"(\d{1,5}(?:[.,]\d)?) ?(dakika|dk|saat|sa|gun|hafta)\b")
+AMOUNT = re.compile(r"(\d{1,5}(?:[.,]\d)?) ?(dakika|dk|saat|sa|gun|hafta|ay)\b")
 CLOCK = r"(?:saat )?(\d{1,2})(?:[:.](\d{2}))?"
 EXAMPLES = "Örnek • 30 dakika, 2 saat, yarın 20:00, cuma 19:30 veya 25.12 18:00"
 
@@ -61,6 +62,27 @@ def minutes_of(text):
     if seconds < 60:
         raise Denied("Süre en az 1 dakika olmalı.")
     return seconds // 60
+
+
+# minutes_of sonucunu komutun sınırlarıyla denetler. Sınır aşılınca hangi aralığın geçerli olduğunu
+# okunur biçimde yazar.
+# Çağıran: cogs.admin.Admin.lock, cogs.admin.Admin.slowmode, cogs.automation.Automation.manage,
+# cogs.community.Community.event ve 3 yer daha.
+# Kullandığı: minutes_of, spell, database.store.Denied.
+def minutes_between(text, low, high):
+    """Süreyi dakikaya çevir, aralık dışındaysa sınırı göster."""
+    minutes = minutes_of(text)
+    if not low <= minutes <= high:
+        raise Denied(f"Süre {spell(low)} ile {spell(high)} arasında olmalı.")
+    return minutes
+
+
+# Dakikayı gün, saat ve dakika olarak yazar. Sıfır olan birimleri atlar.
+# Çağıran: minutes_between, services.moderation.log_action.
+def spell(minutes):
+    """Dakikayı en büyük birimlerle yaz: 90 → 1 saat 30 dakika."""
+    parts = [(minutes // 1440, "gün"), (minutes // 60 % 24, "saat"), (minutes % 60, "dakika")]
+    return " ".join(f"{n} {unit}" for n, unit in parts if n)
 
 
 # Sırayla saat, gün.ay ve gün adı biçimlerini dener. Saati geçmiş bir ifade bir sonraki güne,
