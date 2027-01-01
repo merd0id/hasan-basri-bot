@@ -36,6 +36,8 @@ def visible_topics(i):
     except Denied:
         pass
     names = {name for name, group in CATEGORY.items() if group in groups}
+    if "registration" in groups:
+        names.add("onayla")
     if "mod" in groups and "owner" not in groups and store.get(gid, "reader") == "1":
         panel = i.client.get_cog("Dashboard")
         if panel and panel.reader(i.guild, user.id):

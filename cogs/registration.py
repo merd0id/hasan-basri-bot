@@ -6,6 +6,7 @@ from contextlib import closing, suppress
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
+from time import monotonic
 
 import discord
 from discord import app_commands as ac
@@ -863,7 +864,12 @@ class Entry(View):
     async def apply(self, interaction, button):
         """Yeni başvuru formunu aç."""
         cog = module(interaction)
-        cog.check_new(interaction, interaction.user)
+        try:
+            cog.check_new(interaction, interaction.user)
+        except Denied as exc:
+            # Discord üç saniyede yanıt bekler. Önce üyeye söyle, sonra logla.
+            await error(interaction, exc)
+            return await cog.log_blocked(interaction.guild, interaction.user, exc)
         await interaction.response.send_modal(ApplicationForm())
 
     # Üyenin güncel başvuru durumunu Registration.status ile açar.
@@ -1720,6 +1726,7 @@ class Registration(commands.Cog):
         self.registry = Registry(bot)
         self.requests = self.registry.requests
         self.reviews = set()
+        self.blocked = {}
         bot.add_view(Entry())
         bot.add_view(Review())
         bot.add_view(ResultCard())
@@ -1766,6 +1773,46 @@ class Registration(commands.Cog):
             raise Denied(f"#{row.id} zaten incelemede. Durumum düğmesine dokun.")
         return private_channel(self.bot, guild, "review")
 
+    # Kurulum veya rol sırası yüzünden başvuramayan üyeyi loga yazar. Yetkili kimin elle
+    # kaydedilmesi gerektiğini ve nedenini görür.
+    # Çağıran: Entry.apply, Registration.submit.
+    # Kullandığı: database.registration.Applications.latest, core.audit.profile,
+    # core.audit.audit_event.
+    async def log_blocked(self, guild, user, exc):
+        """Başvuru engelini üye başına on dakikada bir logla."""
+        store = self.bot.store
+        roles = store.roles(guild.id)
+        row = self.requests.latest(guild.id, user.id)
+        # Kayıtlı veya bekleyen üye ile acil durum beklenen sonuçlardır.
+        if (
+            user.bot
+            or user.id == guild.owner_id
+            or store.get(guild.id, "emergency")
+            or (roles and user.get_role(roles[1]))
+            or (row and row.state == "pending")
+        ):
+            return
+        now = monotonic()
+        self.blocked = {key: at for key, at in self.blocked.items() if now - at < 600}
+        if (guild.id, user.id) in self.blocked:
+            return
+        self.blocked[guild.id, user.id] = now
+        await audit_event(
+            self.bot,
+            guild,
+            f"🚧 <@{user.id}> başvuru yapamadı.",
+            "member",
+            subject_id=user.id,
+            message_user=user,
+            color=ORANGE,
+            title="Başvuru yapılamadı",
+            fields=[
+                ("Üye", profile(user.id)),
+                ("Neden", str(exc)),
+                ("Elle kayıt", "Üyeyi **/onayla** ile formsuz kaydedebilirsin."),
+            ],
+        )
+
     # Başvuruyu üye başına kilitle kaydeder ve yetkililere kart yollar. Kart gönderilemezse başvuru
     # kayıt masasında kalır.
     # Kullandığı: Registration.check_new, services.registration.config,
@@ -1776,7 +1823,11 @@ class Registration(commands.Cog):
         guild = interaction.guild
         async with self.registry.locks[guild.id, interaction.user.id]:
             user = await guild.fetch_member(interaction.user.id)
-            channel = self.check_new(interaction, user)
+            try:
+                channel = self.check_new(interaction, user)
+            except Denied as exc:
+                await self.log_blocked(guild, user, exc)
+                raise
             staff = config(self.bot, guild).staff
             row = self.requests.submit(
                 guild.id,
@@ -1985,13 +2036,24 @@ class Registration(commands.Cog):
     # veya renk hatası verilen onayı bozmaz.
     # Kullandığı: database.store.Denied, Registration.close_card, ColorPicker.favorite,
     # services.member_colors.apply_color, color_log ve 6 yer daha.
-    async def resolve(self, interaction, number, approve, reason="", manual=None, *, expected=None):
+    # details, elle kayıtta yazılan alias, age ve note değerlerini Registry.decide işlevine taşır.
+    async def resolve(
+        self,
+        interaction,
+        number,
+        approve,
+        reason="",
+        manual=None,
+        *,
+        expected=None,
+        **details,
+    ):
         """Yetkili kararını başvuruya uygula."""
         await interaction.response.defer(ephemeral=True, thinking=True)
         guild = interaction.guild
         try:
             target, row, text = await self.registry.decide(
-                interaction, number, approve, reason, manual, expected=expected
+                interaction, number, approve, reason, manual, expected=expected, **details
             )
         except Denied:
             # Karar sırasında üyenin ayrıldığı anlaşıldıysa kart açık kalmasın.
@@ -2037,7 +2099,7 @@ class Registration(commands.Cog):
                 feedback.append("Özel mesaj iletilemedi. Sonuç /kayıt ekranında görünüyor.")
         result = panel(
             guild,
-            "✅  Üye onayı" if approve else "↩️  Başvuru reddi",
+            "✍️  Elle kayıt" if manual else "✅  Üye onayı" if approve else "↩️  Başvuru reddi",
             text,
             GREEN if approve else RED,
         )

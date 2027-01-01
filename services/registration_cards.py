@@ -16,6 +16,7 @@ STAGES = {
 }
 EVENTS = {
     "submitted": "📥 Başvuru oluşturuldu",
+    "manual": "✍️ Elle kaydedildi",
     "claimed": "🔍 Başvuru üstlenildi",
     "transferred": "🔁 Başvuru devralındı",
     "edited": "📝 Bilgiler düzenlendi",

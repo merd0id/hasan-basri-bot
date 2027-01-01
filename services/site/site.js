@@ -396,14 +396,29 @@ const guide = [
   [
     "onayla",
     "Üyelik başvuruları",
-    "Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.",
-    "üye:@Deniz",
-    "Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.",
+    "Üyeyi formsuz, elle kaydeder. Üye rolünü verir, istersen takma adını ayarlar.",
+    "üye:@Deniz isim:Deniz yaş:24 not:Form açılmadı",
+    "Formu dolduramayan üyeyi buradan kaydet. İsim yazarsan takma adı sunucu biçimine göre ayarlanır. Yazdığın not logda görünür. Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.",
     [
       [
         "👤 üye • Zorunlu",
-        "Onaylanacak üye",
+        "Kaydedilecek üye",
         "Üye"
+      ],
+      [
+        "✏️ isim • İsteğe bağlı",
+        "Takma ada yazılacak isim. Boş bırakırsan takma ad değişmez.",
+        "Metin • 2–32 karakter"
+      ],
+      [
+        "🔢 yaş • İsteğe bağlı",
+        "Takma ada yazılacak yaş",
+        "Tam sayı • 1–120"
+      ],
+      [
+        "✏️ not • İsteğe bağlı",
+        "Elle kaydın nedeni. Logda görünür, üyeye gönderilmez.",
+        "Metin • 1–180 karakter"
       ]
     ]
   ],

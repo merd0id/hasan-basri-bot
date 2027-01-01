@@ -159,7 +159,10 @@ GUIDE = {
         "",
         "Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seçtiğini kontrol et. Üstlen, sesli teyit, not ve düzeltme isteği işlem geçmişine yazılır.",
     ),
-    "onayla": ("üye:@Deniz", "Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir."),
+    "onayla": (
+        "üye:@Deniz isim:Deniz yaş:24 not:Form açılmadı",
+        "Formu dolduramayan üyeyi buradan kaydet. İsim yazarsan takma adı sunucu biçimine göre ayarlanır. Yazdığın not logda görünür. Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.",
+    ),
     "kayıtraporu": (
         "üye:@Deniz",
         "Yetkililerin onay sayılarını karşılaştırmak için üyeyi boş bırak.",

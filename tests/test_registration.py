@@ -158,7 +158,9 @@ def test_double_approval(store):
     assert target.add_roles.await_args.args == (5,)
     assert target.remove_roles.await_args.args == (2,)
     assert registry.requests.latest(1, 12).state == "approved"
-    with pytest.raises(Denied):
+    # Roller uygulandıktan sonra elle kayıt ikinci bir işlem açmaz.
+    target.get_role = lambda key: key == 5
+    with pytest.raises(Denied, match="zaten kayıtlı"):
         asyncio.run(registry.decide(ctx, None, True, manual=12))
 
 

@@ -115,7 +115,7 @@ ROWS = (
             r"(?:birini|uyeyi) (?:\w+ ){0,2}(?:kayit|kayde|onayla)\w*"
             r"|basvuru\w* (?:\w+ ){0,2}(?:onayla|incele)\w*"
         ),
-        "`/kayıtlar` yaz {isim}, bekleyen başvuruyu aç, formu inceleyip karar ver.",
+        "`/kayıtlar` yaz {isim}, bekleyen başvuruyu aç, formu inceleyip karar ver. Form dolduramayan üyeyi `/onayla` ile elle kaydet.",
     ),
     (
         "kayıt",
