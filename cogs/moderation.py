@@ -24,6 +24,7 @@ from database.content_cases import count
 from database.store import Denied
 from services import warnings
 from services.moderation import ACTION_LABELS, ERASE, STATUS_LABELS, log_action, perform
+from services.registration import staff_access
 
 Reason = ac.Range[str, 1, 180]
 
@@ -136,20 +137,47 @@ class Moderation(commands.Cog):
         configure_roles(guild, interaction.client.store, moderator, member)
         await reply(interaction, "Roller kaydedildi", f"{moderator.mention}  ·  {member.mention}")
 
-    # Kayıt sistemi kuruluysa başvuru akışıyla, değilse doğrudan üye rolüyle onaylar.
+    # Formu kullanamayan üyeyi elle kaydeder. Kayıt sistemi kuruluysa kayıt ekibine de açıktır,
+    # değilse moderatör doğrudan üye rolünü verir.
     # Çağıran: Discord'da /onayla komutu.
-    # Kullandığı: core.permissions.access, services.moderation.perform.
-    @ac.command(name="onayla", description="Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.")
-    @ac.rename(member="üye")
-    @ac.describe(member="Onaylanacak üye")
-    async def approve(self, interaction: discord.Interaction, member: discord.Member):
-        """Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir."""
+    # Kullandığı: services.registration.staff_access, cogs.registration.Registration.resolve,
+    # services.moderation.perform.
+    @ac.command(
+        name="onayla",
+        description="Üyeyi formsuz, elle kaydeder. Üye rolünü verir, istersen takma adını ayarlar.",
+    )
+    @ac.rename(member="üye", alias="isim", age="yaş", note="not")
+    @ac.describe(
+        member="Kaydedilecek üye",
+        alias="Takma ada yazılacak isim. Boş bırakırsan takma ad değişmez.",
+        age="Takma ada yazılacak yaş",
+        note="Elle kaydın nedeni. Logda görünür, üyeye gönderilmez.",
+    )
+    async def approve(
+        self,
+        interaction: discord.Interaction,
+        member: discord.Member,
+        alias: ac.Range[str, 2, 32] | None = None,
+        age: ac.Range[int, 1, 120] | None = None,
+        note: Reason | None = None,
+    ):
+        """Üyeyi formsuz, elle kaydeder. Üye rolünü verir, istersen takma adını ayarlar."""
         if interaction.guild_id and interaction.client.store.get(
             interaction.guild_id, "registration"
         ):
-            access(interaction)
+            staff_access(interaction.client, interaction.guild, interaction.user)
             return await interaction.client.get_cog("Registration").resolve(
-                interaction, None, True, manual=member.id
+                interaction,
+                None,
+                True,
+                manual=member.id,
+                alias=alias or "",
+                age=age,
+                note=note or "",
+            )
+        if alias or age or note:
+            raise Denied(
+                "isim, yaş ve not için önce /kayıtkur ile kayıt sistemini kur. Şimdilik yalnızca üyeyi seç."
             )
         await perform(interaction, member, "approve", "Üye onayı")
 

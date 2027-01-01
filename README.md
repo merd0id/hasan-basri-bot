@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.29.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.30.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -205,6 +205,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | `/sıralama dönem:Hafta ölçüt:Ses süresi` | Herkes | Haftalık ses sıralamasının ilk 10’unu ve kendi sıranı gör. Düğmelerle ölçüt değiştir. |
 | `/rol rol:@Mavi` | Onaylı üye | İzin verilen renk rolünü alır veya bırakır. |
 | `/kayıtlar` | Kayıt yetkilisi, moderatör veya kurucu | Bekleyen başvuruları açar. |
+| `/onayla üye:@Deniz isim:Deniz yaş:24` | Kayıt yetkilisi, moderatör veya kurucu | Formu dolduramayan üyeyi elle kaydeder. |
 | `/sicil üye:@Deniz` | Moderatör veya kurucu | Son sekiz işlemi gerekçeleriyle gösterir. |
 | Üyeye sağ tık → **Uygulamalar** | Menüye göre değişir | Profili veya sicili açar, uyarı verir. Mesajda **Yetkiliye bildir**, **Yıldız ver / geri al** ve **Etkinlik yanıtları** çıkar. [Ayrıntılar](docs/kullanim.md#sağ-tık-menüsü) |
 | `/etkinlik başlık:Oyun gecesi dakika:60` | Moderatör veya kurucu | Bir saat sonra başlayacak etkinliği duyurur. |

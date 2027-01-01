@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 12.30.0
+
+Başvuru formunu kullanamayan üye elle kaydedilebilir.
+
+- **Elle kayıt** · `/onayla` komutuna `isim`, `yaş` ve `not` alanları eklendi. Kayıt Yetkilisi rolü de kullanabilir.
+- **Tam kayıt izi** · Elle kayıt; üye logunda, sonuç kanalında, üye geçmişinde ve `/kayıtraporu` sayılarında görünür. Onay DM’si açıksa üyeye gider.
+- **Başvuru engeli logu** · Rol sırası veya kurulum yüzünden başvuramayan üye, nedeniyle birlikte loga yazılır.
+- **Yüksek rollü üyeler** · Rolü Kayıt Yetkilisiyle aynı veya daha üstte olan üyeyi moderatör elle kaydedebilir.
+- **Yarım kalan kayıt** · Rol işlemi tamamlanamazsa loga düşer. Komut yeniden çalıştırılınca kalan Kayıtsız rolü kaldırılır.
+
 ## 12.29.0
 
 - **Kısayollar düğmesi** · `/yardım` ekranı `!` ile yazabileceğin bütün komutları tek kartta gösterir. Hangi kanalda çalıştıkları ve sonucu kimin gördüğü de yazar. Kart her kanalda açılır.

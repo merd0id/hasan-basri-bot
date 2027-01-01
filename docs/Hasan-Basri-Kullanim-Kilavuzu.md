@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.29.0"
+version: "12.30.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.29.0 · 94 komut · 25 konu
+v12.30.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -597,13 +597,13 @@ Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seç
 
 #### /onayla
 
-**Moderatör veya kurucu** · Sunucudaki üyeye önceden belirlenmiş Üye rolünü verir.
+**Kayıt ekibi** · Üyeyi formsuz, elle kaydeder. Üye rolünü verir, istersen takma adını ayarlar.
 
-`/onayla üye:@Deniz`
+`/onayla üye:@Deniz isim:Deniz yaş:24 not:Form açılmadı`
 
-Alanlar · `üye*`
+Alanlar · `üye* · isim · yaş · not`
 
-Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.
+Formu dolduramayan üyeyi buradan kaydet. İsim yazarsan takma adı sunucu biçimine göre ayarlanır. Yazdığın not logda görünür. Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.
 
 #### /kayıtraporu
 

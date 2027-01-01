@@ -159,7 +159,7 @@ class Applications:
             )
         ]
         names = {item.event for item in items}
-        if "submitted" not in names:
+        if not names & {"submitted", "manual"}:
             items.insert(0, Event(request.user, "submitted", request.created))
         if request.state in FINAL and request.resolved and request.state not in names:
             items.append(Event(request.reviewer, request.state, request.resolved))
@@ -321,6 +321,24 @@ class Applications:
             self._log(self.open(guild, number), user, "submitted")
         return self.open(guild, number)
 
+    # Formsuz kaydı onaylanmış başvuru olarak ekler. Rapor, üye geçmişi ve yetkili istatistiği elle
+    # yapılan kayıtları da böyle görür.
+    # Çağıran: services.registration.Registry.decide.
+    # Kullandığı: Applications.get, Applications._store, Applications._log.
+    def enroll(self, guild, user, actor, *, details="", **result):
+        """Yetkilinin elle yaptığı kaydı arşive yaz. Rol verildikten sonra çağrılır."""
+        now = int(time.time())
+        with self.db:
+            number = self.db.execute(
+                """INSERT INTO applications(guild,user,alias,games,created,state,reviewer,resolved)
+                VALUES(?,?,'','',?,'approved',?,?)""",
+                (guild, user, now, actor, now),
+            ).lastrowid
+            request = self.get(guild, number)
+            self._store(request, color="", **result)
+            self._log(request, actor, "manual", details)
+        return request
+
     # Eski ve yeni yanıtları karşılaştırıp yalnızca değişen alanların adını geçmişe yazar. Yetkili
     # ile üyenin düzeltmesini ayrı kurallarla işler.
     # Çağıran: cogs.registration.Correction.save, cogs.registration.Decision.save.
@@ -411,6 +429,8 @@ class Applications:
         rows = self.db.execute(
             """SELECT resolved-created FROM applications
             WHERE guild=? AND state IN ('approved','rejected') AND resolved>unixepoch()-2592000
+            AND NOT EXISTS(SELECT 1 FROM application_events e WHERE e.guild=applications.guild
+                AND e.application_id=applications.id AND e.event='manual')
             ORDER BY resolved DESC LIMIT 20""",
             (guild,),
         ).fetchall()

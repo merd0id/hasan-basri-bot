@@ -12,7 +12,7 @@ import discord
 from core.audit import audit_event
 from core.audit_details import clean
 from core.permissions import admin_role, check_target, safe_role, staff_level
-from core.theme import GREEN, RED
+from core.theme import GREEN, ORANGE, RED
 from database.registration import Applications
 from database.store import Denied
 from services.member_log import person
@@ -174,7 +174,10 @@ def validate_applicant(guild, user, member, staff):
     if user.bot or user.id == guild.owner_id or user.get_role(member.id):
         raise Denied("Bu hesap zaten kayıtlı veya başvuruya uygun değil.")
     if user.top_role >= staff or user.guild_permissions.administrator:
-        raise Denied("Yetkili hesaplar bu formu kullanamaz.")
+        raise Denied(
+            "Rolün kayıt yetkilisiyle aynı veya daha üstte, bu yüzden form açılmıyor. "
+            "Bir moderatörden seni **/onayla** ile kaydetmesini iste."
+        )
 
 
 # Formdaki doğum tarihinin yalnızca ay ve gününü ayırır. Tarih geçersizse boş döner ve onay işlemi
@@ -186,6 +189,27 @@ def birthday_key(text):
         return datetime.strptime(text or "", "%d.%m.%Y").strftime("%m-%d")
     except ValueError:
         return None
+
+
+# Elle kayıtta yazılan ad ve yaşı takma ada çevirir. Rol verilmeden önce çalışır, hatalı bilgi yarım
+# kayıt bırakmaz.
+# Çağıran: Registry.decide.
+# Kullandığı: database.store.Denied, nick_template, registration_nick.
+def manual_nick(store, gid, alias, age):
+    """Ad yazılmadıysa None döndür, takma ad değişmez."""
+    alias = " ".join(alias.split())
+    if not alias:
+        if age:
+            raise Denied("Yaş yazdığında isim alanını da doldur.")
+        return None
+    if len(alias) < 2:
+        raise Denied("İsim en az iki karakter olmalı.")
+    template = nick_template(store, gid)
+    if "{yaş}" in template and not age:
+        raise Denied(
+            "Sunucunun takma ad biçimi yaş içeriyor. yaş alanını doldur veya isim alanını boş bırak."
+        )
+    return registration_nick(template, alias, age)
 
 
 # Veritabanındaki başvuru ile Discord'daki rol değişikliğini aynı karar altında yürütür.
@@ -204,10 +228,27 @@ class Registry:
     # Rol işlemi başarısızsa başvuruyu kapatmaz, yetkili yeniden deneyebilir.
     # Kullandığı: staff_access, database.registration.Applications.latest, database.store.Denied,
     # core.permissions.staff_level, registration_roles ve 8 yer daha.
-    async def decide(self, interaction, number, approve, reason="", manual=None, *, expected=None):
-        """Yetkili kararını rol ve başvuru kayıtlarına uygula."""
+    async def decide(
+        self,
+        interaction,
+        number,
+        approve,
+        reason="",
+        manual=None,
+        *,
+        expected=None,
+        alias="",
+        age=None,
+        note="",
+    ):
+        """Yetkili kararını rol ve başvuru kayıtlarına uygula.
+
+        manual, formsuz kaydedilecek üyenin kimliğidir. alias, age ve note yalnızca bu yolda kullanılır.
+        """
         guild = interaction.guild
         bot = self.bot
+        if manual and not approve:
+            raise ValueError("Elle kayıt yalnızca onay içindir.")
         staff_access(bot, guild, interaction.user)
         requests = self.requests
         user = manual if manual is not None else requests.open(guild.id, number).user
@@ -218,9 +259,11 @@ class Registry:
             if request and request.state != "pending":
                 request = None
             if manual and request:
-                raise Denied("Bekleyen başvuru var. /kayıtlar üzerinden incele.")
+                raise Denied(
+                    f"Üyenin #{request.id} numaralı başvurusu bekliyor. /kayıtlar üzerinden incele."
+                )
             if interaction.user.id == user:
-                raise Denied("Kendi başvuruna karar veremezsin.")
+                raise Denied("Kendi kaydına karar veremezsin.")
             try:
                 target = await guild.fetch_member(user)
             except discord.NotFound:
@@ -229,13 +272,20 @@ class Registry:
                 raise Denied("Üye sunucudan ayrılmış.") from None
             actor = await guild.fetch_member(interaction.user.id)
             roles = staff_access(bot, guild, actor)
-            if manual and not staff_level(bot.store, guild, actor):
-                raise Denied("Elle onay için moderatör olmalısın.")
             member, visitor, staff = registration_roles(bot, guild)
             check_target(guild, actor, target, actor.id == guild.owner_id, roles[0])
-            if target.top_role >= staff:
-                raise Denied("Yetkili hesaplarına işlem yapamazsın.")
-            if target.get_role(member.id) and not request:
+            # Süs rolü kayıt yetkilisinin üstünde kalan üye formu açamaz. Moderatör onu elle
+            # kaydedebilir, kendi sınırını check_target korur.
+            if target.top_role >= staff and not (manual and staff_level(bot.store, guild, actor)):
+                raise Denied(
+                    "Üyenin rolü kayıt yetkilisiyle aynı veya daha üstte. Bir moderatör /onayla ile kaydedebilir."
+                )
+            # Üye rolü verilip Kayıtsız rolü kalmışsa elle kayıt yarım işlemi tamamlar.
+            if (
+                target.get_role(member.id)
+                and not request
+                and not (manual and target.get_role(visitor.id))
+            ):
                 raise Denied("Bu üye zaten kayıtlı.")
             if not approve and (target.get_role(member.id) or not reason.strip()):
                 raise Denied("Kayıtlı üyeler reddedilemez. Geçerli bir gerekçe gir.")
@@ -243,6 +293,7 @@ class Registry:
                 requests.finish(request, "left", None)
                 raise Denied("Üye tekrar katılmış. Yeni bir başvuru gerekli.")
             store = bot.store
+            nick = manual_nick(store, guild.id, alias, age) if manual else None
             case = store.reserve(
                 guild.id,
                 actor.id,
@@ -264,6 +315,27 @@ class Registry:
                 store.finish(case, "unknown")
                 if request:
                     requests.log(request, actor.id, "role_error", f"İşlem #{case}")
+                await audit_event(
+                    bot,
+                    guild,
+                    f"⚠️ <@{target.id}> için rol işlemi tamamlanamadı.",
+                    "member",
+                    actor_id=actor.id,
+                    subject_id=target.id,
+                    message_user=target,
+                    color=ORANGE,
+                    title="Kayıt tamamlanamadı",
+                    fields=[
+                        ("👤 Üye", person(target.id)),
+                        ("🛡️ Kayıt yetkilisi", person(actor.id)),
+                        (
+                            "📋 İşlem",
+                            f"#{case}\n" + ("Elle kayıt" if manual else f"Başvuru #{number}"),
+                        ),
+                        ("🏷️ Üye rolü", "Verildi" if added else "Bu işlemde verilmedi"),
+                        ("🔧 Çözüm", "Rol sırasını ve Rolleri Yönet iznini kontrol et."),
+                    ],
+                )
                 raise Denied(
                     "Rol işlemi tamamlanamadı. Rolleri kontrol edip tekrar dene."
                 ) from None
@@ -279,10 +351,22 @@ class Registry:
                     roles_added=added,
                     roles_removed=removed,
                 )
+            elif manual:
+                request = requests.enroll(
+                    guild.id,
+                    user,
+                    actor.id,
+                    details=f"İşlem #{case}",
+                    nickname="",
+                    roles_added=added,
+                    roles_removed=removed,
+                    staff_note=note.strip(),
+                )
             store.finish(case, "completed")
             nick_status = ""
-            if approve and request and request.age:
+            if approve and not manual and request and request.age:
                 nick = registration_nick(nick_template(store, guild.id), request.alias, request.age)
+            if nick:
                 try:
                     await target.edit(nick=nick, reason=f"Kayıt #{case} • {actor.id}")
                 except discord.HTTPException:
@@ -296,6 +380,7 @@ class Registry:
                 nick_status = (nick_status + "\n" if nick_status else "") + (
                     "🎂 Doğum günü takvime eklendi"
                 )
+        record = f"{'Elle kayıt' if manual else 'Başvuru'} #{request.id}"
         label = "Onaylandı" if approve else "Reddedildi"
         target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))
         actor_name = getattr(actor, "display_name", getattr(actor, "name", str(actor.id)))
@@ -304,23 +389,26 @@ class Registry:
             f"[{clean(target_name)}](https://discord.com/users/{target.id})\n"
             f"Yetkili  ·  "
             f"[{clean(actor_name)}](https://discord.com/users/{actor.id})"
-            f"    /    İşlem #{case}"
+            f"    /    İşlem #{case}    /    {record}"
         )
-        if request:
-            text += f"    /    Başvuru #{number}"
         if nick_status:
             text += "\n" + nick_status
         fields = [
             ("👤 Üye", person(target.id)),
             ("🛡️ Kayıt yetkilisi", person(actor.id)),
-            ("📋 İşlem", f"#{case}\n" + (f"Başvuru #{number}" if request else "Elle kayıt")),
+            ("📋 İşlem", f"#{case}\n{record}"),
         ]
         if approve:
             fields += [
                 ("🏷️ Verilen rol", f"<@&{member.id}>"),
                 ("🔓 Kayıtsız rolü", f"<@&{visitor.id}>\nKaldırıldı veya zaten yoktu"),
             ]
-        if request:
+        if manual:
+            fields += [
+                ("✏️ Takma ad", nick_status or "Değiştirilmedi"),
+                ("📝 Yetkili notu", clean(note) if note.strip() else "Yazılmadı"),
+            ]
+        else:
             fields.append(
                 ("📨 Başvuru zamanı", f"<t:{request.created}:f>\n<t:{request.created}:R>")
             )
@@ -329,7 +417,9 @@ class Registry:
         await audit_event(
             bot,
             guild,
-            f"✅ <@{target.id}> üyeliğe kabul edildi."
+            f"✍️ <@{target.id}> elle kaydedildi."
+            if manual
+            else f"✅ <@{target.id}> üyeliğe kabul edildi."
             if approve
             else f"❌ <@{target.id}> için kayıt reddedildi.",
             "member",
@@ -337,7 +427,11 @@ class Registry:
             subject_id=target.id,
             message_user=target,
             color=GREEN if approve else RED,
-            title="Kayıt onaylandı" if approve else "Kayıt reddedildi",
+            title="Elle kayıt yapıldı"
+            if manual
+            else "Kayıt onaylandı"
+            if approve
+            else "Kayıt reddedildi",
             fields=fields,
         )
         return target, request, text

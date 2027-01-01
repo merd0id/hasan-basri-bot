@@ -107,7 +107,7 @@ class Tests(unittest.TestCase):
     def test_discord_language(self):
         expected = {
             "kurulum": {"moderator": "moderatör", "member": "üye"},
-            "onayla": {"member": "üye"},
+            "onayla": {"member": "üye", "alias": "isim", "age": "yaş", "note": "not"},
             "uyar": {"member": "üye", "reason": "sebep"},
             "sustur": {
                 "member": "üye",
