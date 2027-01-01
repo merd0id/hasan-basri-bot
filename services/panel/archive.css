@@ -1,0 +1,65 @@
+/* Ceza merkezi, log araması, yayın takvimi ve sayfa sekmeleri. Sunucu bu dosyayı app.css sonuna ekler. */
+#tabs:not(.finding) button[data-in]:not([aria-pressed=true]),#tabs:not(.finding) button.within{display:none}
+#pageTabs{margin:0 0 18px}
+#pageTabs[hidden]{display:none}
+#pageTabs button{display:flex;align-items:center;gap:7px}
+#pageTabs .glyph{width:16px;height:16px;margin:0}
+.more{width:100%;margin-top:14px}
+.more[hidden]{display:none}
+.filters select{flex:0 1 200px;min-width:0;margin:0}
+.filters label input[type=date]{margin:0}
+.filters:has(label){align-items:flex-end}
+/* Ceza merkezi */
+#caseWaiting:not(:empty){margin-bottom:16px}
+#caseWaiting .more{grid-column:1/-1;margin:0}
+#settings>article,#community>article{margin-top:16px}
+.caseEntry{align-items:flex-start;flex-wrap:wrap}
+.caseEntry .grow{min-width:min(100%,220px)}
+.caseEntry p{overflow-wrap:anywhere}
+.caseEntry .deskActs{align-items:center}
+/* Loglar */
+.logText{margin:8px 0;padding:8px 12px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--rise);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
+#logRows .eventLine{display:block}
+#logRows .eventLine>strong{display:block}
+#logRows .deskActs,#caseWaiting .deskActs{align-items:center;margin-top:8px}
+#logRows .deskActs button{padding:6px 11px;font-size:13px}
+/* Takvim */
+.calHead{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.calHead h2{flex:0 1 190px;margin:0;text-align:center;text-transform:capitalize}
+.calHead button{padding:7px 14px}
+#calToday{margin-left:auto}
+#calGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.calName{text-align:center;color:var(--hint);font-size:12px}
+.calCell{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:4px;min-height:94px;min-width:0;padding:7px;border:1px solid var(--line);border-radius:10px;background:var(--rise);text-align:left;font-weight:500}
+.calCell.outside{opacity:.5}
+.calCell.today .calNumber{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:#fff}
+.calCell[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.calNumber{font-size:13px;line-height:24px}
+.calChip{display:flex;align-items:center;gap:5px;min-width:0;padding:2px 6px;border-radius:6px;font-size:11.5px;line-height:1.5}
+.calChip>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calChip .glyph{flex:none;width:13px;height:13px;margin:0}
+.calIcon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px}
+.calIcon .glyph{margin:0}
+[data-kind=announce]:is(.calChip,.calIcon){background:light-dark(#dfe4ff,#343a63);color:light-dark(#2a3a9c,#c3ccff)}
+[data-kind=design]:is(.calChip,.calIcon){background:light-dark(#f5def2,#4a2b47);color:light-dark(#7a2470,#f4b8ea)}
+[data-kind=draw]:is(.calChip,.calIcon){background:light-dark(#f3e8d7,#45351a);color:light-dark(#5b3d00,#ffd591)}
+[data-kind=event]:is(.calChip,.calIcon){background:light-dark(#d9f1e6,#1d4335);color:light-dark(#0b5a3c,#8fe8c4)}
+#calLegend{margin-top:12px}
+.calLine{flex-wrap:wrap}
+.calLine strong{overflow-wrap:anywhere}
+.presetLine p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:650px){
+  #pageTabs{flex-wrap:nowrap;overflow-x:auto}
+  #pageTabs button{flex:none}
+  .filters>:is(select,label,button){flex:1 1 140px}
+  #calGrid{gap:3px}
+  .calCell{min-height:52px;padding:4px;align-items:center}
+  .calCell .calChip{padding:0;width:8px;height:8px;border-radius:50%}
+  .calCell .calChip>*,.calCell small{display:none}
+  .calCell .calChip[data-kind=announce]{background:#6f80f5}
+  .calCell .calChip[data-kind=design]{background:#d268c2}
+  .calCell .calChip[data-kind=draw]{background:#e0a23b}
+  .calCell .calChip[data-kind=event]{background:#35b27f}
+  .calHead h2{flex:1}
+}
+@media print{#pageTabs,.filters,.more{display:none!important}}

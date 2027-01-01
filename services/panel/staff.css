@@ -6,7 +6,7 @@
 .staffTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:14px;margin:0 0 18px}
 .staffTiles .metric b{display:block;margin-top:6px;font-size:28px}
 .staffGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;align-items:start;margin:0 0 18px}
-#staffHomeBody article,#staffLogBody article,#banned article,#access article{margin:0 0 18px}
+#staffHomeBody article,#banned article,#access article{margin:0 0 18px}
 .staffGrid article{margin:0!important}
 .tableWrap{overflow-x:auto}
 .teamTable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
@@ -20,5 +20,5 @@
 .staffMode #talkActs>button:not(#talkSend){display:none}
 .staffMode #bell{margin-left:auto}
 .staffMode .guide-link{order:1}
-#staffHomeBody .headline,#staffLogBody .headline,#access .headline{margin:0 0 10px}
+#staffHomeBody .headline,#access .headline{margin:0 0 10px}
 @media(max-width:520px){.teamTable th,.teamTable td{padding-inline:5px;font-size:12px}.teamTable td:first-child{min-width:112px}.teamTable .face{display:none}}

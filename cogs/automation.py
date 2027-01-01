@@ -28,7 +28,7 @@ from core.ui import confirm, reply
 from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
-from services import workflows
+from services import designer, workflows
 from services.avatars import member_photo
 from services.cards import birthday_card
 from services.insights import record_health
@@ -878,12 +878,13 @@ class Automation(commands.Cog):
         """Panel için sunucu sağlık ölçümü kaydet."""
         record_health(self.bot, g)
 
-    # Zamanı gelen planlı duyuruları publish_due ile yayımlar.
+    # Zamanı gelen planlı duyuruları ve tasarımları yayımlar.
     # Çağıran: Automation.tick.
-    # Kullandığı: services.publishing.publish_due.
+    # Kullandığı: services.publishing.publish_due, services.designer.publish_due.
     async def announce(self, g):
         """Zamanı gelen duyuruları yayınla."""
         await publish_due(self.bot, g)
+        await designer.publish_due(self.bot, g)
 
     # Pazartesi 09.00'dan sonra önceki haftanın özetini log kanalına yollar. Gönderilen günü
     # kaydederek aynı raporu ikinci kez üretmez.

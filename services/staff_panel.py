@@ -13,14 +13,14 @@ from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from core.permissions import admin_role, check_target, staff_level
 from database.store import Denied
-from services import live_panel, member_panel, panel_home
+from services import case_panel, live_panel, member_panel, panel_home
 from services.moderation import ACTION_LABELS, STATUS_LABELS
 from services.panel_fields import Field, parse, snowflake
 
 LEVELS = {"mod": "Moderatör", "admin": "Yönetici"}
 SWITCH = {"mod": "panel_mod", "admin": "panel_admin"}
 PAGES = {
-    "mod": ("staffHome", "roster", "reports", "tickets", "staffLog"),
+    "mod": ("staffHome", "roster", "reports", "tickets", "cases"),
     "admin": (
         "staffHome",
         "applications",
@@ -28,7 +28,7 @@ PAGES = {
         "tickets",
         "roster",
         "banned",
-        "staffLog",
+        "cases",
     ),
 }
 # İşlem ve karşılık gelen komut. /komutayar ile konan rol şartı panelde de geçerlidir.
@@ -41,6 +41,7 @@ MOD = {
         "untimeout": "susturmakaldır",
         "move": "sesyönet",
         "disconnect": "sesyönet",
+        "review": "sicil",
     },
     "tickets": dict.fromkeys(
         ("claim", "extend", "priority", "lock", "unlock", "note", "close", "reply"), "talep"
@@ -65,7 +66,7 @@ ADMIN = {
 }
 RIGHTS = {"mod": MOD, "admin": ADMIN}
 MINUTES = {"mod": 1440, "admin": 10080}
-READS = {"live", "home", "members", "member", "desk", "conversation", "activity"}
+READS = {"live", "home", "members", "member", "desk", "conversation", "cases"}
 WRITES = {"memberAct", "deskAct", "ticketReply"}
 ACTIONS = READS | WRITES
 # Üye kartında yetkiliye giden alanlar. Bakiye ve davet bilgileri gönderilmez.
@@ -93,7 +94,7 @@ CARD = [
     "staff",
     "roles",
 ]
-FIELDS = ("op", "member", "reason", "minutes", "name", "channel", "case", "erase")
+FIELDS = ("op", "member", "reason", "minutes", "name", "channel", "case", "erase", "decision")
 MONTH = 30 * 86400
 LATE = 12 * 3600
 
@@ -203,9 +204,10 @@ def live(bot, g, actor, level):
             WHERE guild=? AND state='open' AND author!=?""",
             actor,
         ),
+        "appeals": case_panel.pending(db, g.id, actor)[0],
         "notices": [
             row
-            for row in panel_home.notices(bot, g)
+            for row in panel_home.notices(bot, g, actor)
             if row[5] in PAGES[level] and row[0] not in own
         ],
     }
@@ -214,9 +216,9 @@ def live(bot, g, actor, level):
     return data
 
 
-# Vaka satırlarını kişi adı, Türkçe işlem ve sonuçla tarayıcı biçimine çevirir. Ana sayfa ve işlem
-# listesi bunu paylaşır.
-# Çağıran: home, activity.
+# Vaka satırlarını kişi adı, Türkçe işlem ve sonuçla tarayıcı biçimine çevirir. Ana sayfadaki son
+# işlemler bundan çizilir.
+# Çağıran: home.
 # Kullandığı: services.member_panel.name_of, core.panel_actor.plain.
 def case_rows(g, rows):
     name = member_panel.name_of
@@ -240,7 +242,7 @@ CASES = "SELECT id,actor,target,action,reason,created,status FROM cases WHERE gu
 
 # Yetkililerin son bir aydaki ceza, bildirim, talep ve başvuru sayılarını birleştirir. Yönetici
 # ekipteki iş dağılımını buradan görür.
-# Çağıran: home, activity.
+# Çağıran: home.
 # Kullandığı: core.permissions.admin_role, core.permissions.staff_level,
 # services.member_panel.name_of, services.member_panel.avatar.
 def team(bot, g):
@@ -333,7 +335,7 @@ def home(bot, g, actor, level):
                 ["Bekleyen bildirim", data["reports"], "reports"],
                 ["Yanıt bekleyen talep", data["waiting"], "tickets"],
                 ["Üstlendiğin talep", len(handled), "tickets"],
-                ["Bu haftaki işlemin", week, "staffLog"],
+                ["Bu haftaki işlemin", week, "cases"],
             ],
             "mine": [t for t in opened if t["id"] in handled],
             "queue": [t for t in opened if not t["answered"] and t["id"] not in handled][:8],
@@ -358,28 +360,10 @@ def home(bot, g, actor, level):
             ["Bekleyen başvuru", data["pending"], "applications"],
             ["Geciken talep", late, "tickets"],
             ["Bekleyen bildirim", data["reports"], "reports"],
-            ["Bu haftaki ceza", punished, "staffLog"],
+            ["Bu haftaki ceza", punished, "cases"],
         ],
         "team": team(bot, g),
         "cases": case_rows(g, recent),
-    }
-
-
-# Son yüz işlemi listeler. Moderatörden kişi seçimi kabul edilmez, yalnızca kendi kayıtları döner.
-# Çağıran: read.
-# Kullandığı: services.panel_fields.snowflake, case_rows, team.
-def activity(bot, g, actor, level, data):
-    """Moderatör yalnızca kendi işlemlerini, yönetici bütün yetkililerinkini görür."""
-    who = actor
-    if level == "admin":
-        who = snowflake(data["who"]) if data.get("who") else None
-    rows = bot.store.db.execute(
-        f"{CASES} AND (? IS NULL OR actor=?) ORDER BY id DESC LIMIT 100", (g.id, who, who)
-    ).fetchall()
-    return {
-        "rows": case_rows(g, rows),
-        "who": str(who) if who and level == "admin" else "",
-        "team": team(bot, g) if level == "admin" else [],
     }
 
 
@@ -573,8 +557,11 @@ async def read(bot, g, actor, level, data):
         return {"member": await member_card(bot, g, actor, level, uid)}
     if action == "desk":
         return {"desk": desk(bot, g, actor, level, data.get("view"))}
-    if action == "activity":
-        return {"activity": activity(bot, g, actor, level, data)}
+    if action == "cases":
+        # Moderatör yalnızca kendi işlemlerini görür. İstekteki yetkili seçimi onu değiştirmez.
+        own = actor if level == "mod" else None
+        can = rights(bot, g, actor, level)["member"]
+        return {"cases": case_panel.listing(bot, g, actor, data, can, own)}
     ticket_channel(bot, g, actor, data)
     return {"conversation": await live_panel.conversation(bot, g, data)}
 

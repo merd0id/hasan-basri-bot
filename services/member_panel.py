@@ -7,6 +7,7 @@ import discord
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from core.permissions import staff_level
+from database.logbook import fold
 from database.release import credit, record
 from database.store import Denied
 from services import warnings
@@ -15,9 +16,12 @@ from services.panel_fields import Field, parse, snowflake
 from services.ranking import Score, level, level_progress, today
 
 LIMIT = 60
+PAGES = 200
 WEEK = 7 * 86400
 REASON = Field("reason", "Sebep", "text", 1, 180, required=True)
 FILTERS = ("all", "online", "offline", "timeout", "voice", "new", "guest", "staff", "banned")
+SORTS = ("new", "old", "name", "account")
+DECISIONS = ("doğrula", "iptal", "itirazı-reddet")
 
 
 # Kurucunun panelden yazdığı metni sunucu adıyla kart yapar. Gönderim ve önizleme aynı işlevi
@@ -85,16 +89,47 @@ def brief(member, state=None):
     }
 
 
-# Metni ve seçilen süzgeci birlikte uygular. Yasaklıları Discord'dan, diğerlerini bellekteki üye
-# listesinden arar ve en çok LIMIT sonuç gönderir.
+# Üyeleri istenen sıraya koyar. Arama varken adı aramayla başlayan öne geçer, böylece tam eşleşen
+# kişi sayfalar arasında kaybolmaz.
+# Çağıran: search.
+# Kullandığı: stamp, database.logbook.fold.
+def ordered(found, sort, query):
+    """Üye listesini seçilen ölçüte göre sırala."""
+    keys = {
+        "new": lambda m: -(stamp(m.joined_at) or 0),
+        "old": lambda m: stamp(m.joined_at) or 2**40,
+        "name": lambda m: fold(m.display_name),
+        "account": lambda m: -(stamp(m.created_at) or 0),
+    }
+    return sorted(
+        found,
+        key=lambda m: (
+            not (query and m.display_name.casefold().startswith(query)),
+            keys[sort](m),
+            m.id,
+        ),
+    )
+
+
+# Metni, süzgeci ve rolü birlikte uygular, sonucu LIMIT kişilik sayfalara böler. Yasaklıları
+# Discord'dan, diğerlerini bellekteki üye listesinden arar.
 # Çağıran: cogs.dashboard.Dashboard.manage, services.staff_panel.members.
 # Kullandığı: database.store.Denied, avatar, services.live_status.known,
 # services.live_status.state, limited ve 3 yer daha.
 async def search(bot, g, data):
     """Üyeleri ada, kimliğe ve duruma göre bul."""
     query, kind = data.get("q", ""), data.get("filter", "all")
-    if not isinstance(query, str) or len(query) > 64 or kind not in FILTERS:
+    sort, page, role = data.get("sort", "new"), data.get("page", 0), data.get("role")
+    if (
+        not isinstance(query, str)
+        or len(query) > 64
+        or kind not in FILTERS
+        or sort not in SORTS
+        or type(page) is not int
+        or not 0 <= page <= PAGES
+    ):
         raise Denied("Aramayı kontrol et.")
+    part = slice(page * LIMIT, (page + 1) * LIMIT)
     query = query.strip().casefold().lstrip("@")
     if kind == "banned":
         rows = [
@@ -108,7 +143,8 @@ async def search(bot, g, data):
             async for entry in g.bans(limit=1000)
             if query in f"{entry.user.name} {entry.user.id}".casefold()
         ]
-        return {"rows": rows[:LIMIT], "total": len(rows)}
+        return {"rows": rows[part], "total": len(rows)}
+    role = parse(g, Field("role", "Rol", "role"), role)
     from services import live_status
 
     visible = live_status.known(bot, g)
@@ -130,18 +166,19 @@ async def search(bot, g, data):
         m
         for m in g.members
         if tests[kind](m)
+        and (not role or m.get_role(role.id))
         and query
         in f"{m.display_name} {m.name} {getattr(m, 'global_name', '') or ''} {m.id}".casefold()
     ]
-    # En yeni katılan üstte. Arama varken adı aramayla başlayan öne geçer.
-    found.sort(
-        key=lambda m: (
-            not (query and m.display_name.casefold().startswith(query)),
-            -(stamp(m.joined_at) or 0),
-        )
-    )
-    rows = [brief(m, live_status.state(m) if visible else None) for m in found[:LIMIT]]
-    return {"rows": rows, "total": len(found)}
+    rows = [
+        brief(m, live_status.state(m) if visible else None)
+        for m in ordered(found, sort, query)[part]
+    ]
+    return {
+        "rows": rows,
+        "total": len(found),
+        "roles": [[str(r.id), r.name] for r in reversed(g.roles) if not r.is_default()],
+    }
 
 
 # Üyenin tüm zamanlardaki etkinliğini Score nesnesi olarak toplar. Üye kartı ve XP düzenleme aynı
@@ -313,6 +350,16 @@ async def act(bot, g, actor, data):
         await mod.revoke.callback(mod, i, case)
         return i.note
     uid = snowflake(data.get("member"))
+    if op == "review":
+        from cogs.content_guard import conclude, notify
+
+        number, decision = whole(data, "case", 1, 2**53), data.get("decision")
+        if decision not in DECISIONS:
+            raise Denied("Kararı seç.")
+        _, total = await conclude(i, uid, number, decision)
+        await notify(g, g.get_member(uid), number, decision)
+        done = {"doğrula": "İhlal doğrulandı", "iptal": "Kayıt iptal edildi"}
+        return f"{done.get(decision, 'İtiraz reddedildi')} · #{number} · Doğrulanmış ihlal {total}"
     if op == "unban":
         await mod.unban.callback(mod, i, str(uid), parse(g, REASON, data.get("reason")))
         return f"{ACTION_LABELS[op]} · {i.note}"

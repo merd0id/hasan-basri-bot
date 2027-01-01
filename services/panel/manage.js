@@ -1,9 +1,9 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","staffLog","banned"];
+const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","cases","records","calendar","banned"];
 const rosterFilters=[["all","Tümü"],["online","Aktif"],["offline","Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
-let rosterKind="all",rosterWait=null,rosterRun=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
+let rosterKind="all",rosterWait=null,rosterRun=0,rosterPage=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
 
 // İstekler birbirini beklemez. Hata metni çağıran ekranda gösterilir.
 // Yönetim ekranlarının API isteklerini gönderir ve hata mesajlarını tek yerde hazırlar. Eski
@@ -185,6 +185,12 @@ function control(def,value,lists={}){
     input.value=value;
     // Kısa metni okur.
     read=()=>input.value;
+  }else if(def.kind==="moment"){
+    input=document.createElement("input");
+    input.type="datetime-local";
+    input.value=value;
+    // Tarih ve saati Türkiye saatiyle yazılmış metin olarak okur.
+    read=()=>input.value;
   }else if(def.kind==="member"){
     let chosen="",wait=null,run=0;
     input=document.createElement("input");
@@ -298,7 +304,7 @@ function paintLive(next){
     node.hidden=!n;
   }
   for(const fold of document.querySelectorAll("#tabs details")){
-    const sum=[...fold.querySelectorAll("[data-count=pending],[data-count=tickets],[data-count=reports]")].reduce((n,node)=>n+(next[node.dataset.count]||0),0),badge=fold.querySelector("[data-sum]");
+    const sum=[...fold.querySelectorAll("[data-count=pending],[data-count=tickets],[data-count=reports],[data-count=appeals]")].reduce((n,node)=>n+(next[node.dataset.count]||0),0),badge=fold.querySelector("[data-sum]");
     badge.textContent=sum>99?"99+":String(sum);
     badge.hidden=!sum;
   }
@@ -307,7 +313,7 @@ function paintLive(next){
   paintGuide(next.setup);
   paintNow(next.attention);
   paintNotices(next.notices);
-  const waiting=next.pending+next.waiting+next.reports;
+  const waiting=next.pending+next.waiting+next.reports+next.appeals;
   document.title=(waiting?"("+waiting+") ":"")+"Hasan Basri · Yönetim";
   el("emergencyNote").hidden=!next.emergency;
   for(const key of ["members","pending","tickets","draws"]){
@@ -317,6 +323,7 @@ function paintLive(next){
   if(!before)return;
   const changed={applications:"pending",tickets:"tickets",reports:"reports",draws:"draws"};
   for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&next[key]!==before[key])guard(loadDesk(page,true));
+  if(!el("cases").hidden&&next.appeals!==before.appeals)guard(loadCases());
 }
 // Kurulum listesi. Bütün adımlar bitince veya kurucu gizleyince görünmez.
 // Kurulum rehberi tercihinin sunucuya özel saklama anahtarını verir.
@@ -382,7 +389,7 @@ function manageReady(s){
   if(liveTimer)return;
   liveTimer=setInterval(pulseLive,15000);
   listen();
-  const page=location.hash.slice(1);
+  const hash=location.hash.slice(1),page=movedPages[hash]||hash;
   history.replaceState({page:"overview"},"",location.pathname+location.search);
   if(page!=="overview"&&document.querySelector('#tabs button[data-page="'+CSS.escape(page)+'"]:not([hidden])'))show(page);
 }
@@ -397,6 +404,7 @@ function resetManage(){
   resetHome();
   resetDesign();
   resetStaff();
+  resetArchive();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";
@@ -405,7 +413,7 @@ function resetManage(){
   for(const id of ["ask","sheet","talk","finder"])el(id).close();
   el("askForm").onsubmit=el("talkForm").onsubmit=null;
   el("rosterQuery").value=el("finderQuery").value=el("channelQuery").value=el("talkBody").value="";
-  for(const id of ["askTitle","askText","askError","askFields","sheetBody","talkTitle","talkMeta","talkActions","talkLines","finderRows","quickActions","rosterFilters","rosterInfo","rosterRows","appWaiting","appRecent","ticketRows","ticketPast","drawRows","drawPast","talkingRows","channelRows","eventRows","setupGrid","setupHead","setupForm","setupExtra","guideRows"])el(id).replaceChildren();
+  for(const id of ["askTitle","askText","askError","askFields","sheetBody","talkTitle","talkMeta","talkActions","talkLines","finderRows","quickActions","rosterFilters","rosterInfo","rosterRows","presetRows","talkPreset","replyStats","appWaiting","appRecent","ticketRows","ticketPast","drawRows","drawPast","talkingRows","channelRows","eventRows","setupGrid","setupHead","setupForm","setupExtra","guideRows"])el(id).replaceChildren();
   delete el("guideRows").dataset.state;
   for(const node of document.querySelectorAll("[data-count]"))node.hidden=true;
   hush();
@@ -470,7 +478,9 @@ function loadParts(id,quiet){
   if(id==="changelog")return loadHistory();
   if(id==="access")return loadAccess();
   if(id==="staffHome")return loadStaffHome();
-  if(id==="staffLog")return loadStaffLog();
+  if(id==="cases")return loadCases();
+  if(id==="records")return loadLogs();
+  if(id==="calendar")return loadCalendar();
   if(id==="banned")return loadBanned();
   return loadDesk(id,quiet);
 }
@@ -532,27 +542,37 @@ function toggleEmergency(){
 el("emergencyOff").onclick=toggleEmergency;
 
 // Üyeler
-// Üyeleri arama ve seçilen süzgece göre yükler. Geç gelen eski sonucu göstermez.
-// Çağıran: loadPage, #rosterQuery.oninput, memberAct.
+// Üyeleri arama, rol, sıralama ve süzgece göre yükler. more verilirse sonraki sayfayı ekler. Geç
+// gelen eski sonucu göstermez.
+// Çağıran: loadPage, #rosterQuery.oninput, #rosterMore.onclick, memberAct ve 1 yer daha.
 // Kullandığı: call, guard, press, empty, memberRow.
-async function loadRoster(){
-  const run=++rosterRun;
+async function loadRoster(more=false){
+  const run=++rosterRun,page=more?rosterPage+1:0;
+  el("rosterGrant").hidden=!can("member","roleAdd");
   el("rosterFilters").replaceChildren(...rosterFilters.filter(([key])=>!staff||key!=="banned").map(([key,title])=>{
     const button=press(title,()=>{rosterKind=key;guard(loadRoster());});
     button.setAttribute("aria-pressed",String(rosterKind===key));
     return button;
   }));
   let members;
-  try{({members}=await call("members",{q:el("rosterQuery").value.trim().slice(0,64),filter:rosterKind}));}
+  try{({members}=await call("members",{q:el("rosterQuery").value.trim().slice(0,64),filter:rosterKind,sort:el("rosterSort").value,role:el("rosterRole").value||null,page}));}
   catch(err){
     // Önceki filtrenin üyeleri yeni filtrenin sonucu gibi görünmesin.
-    if(run===rosterRun&&session){el("rosterInfo").textContent="";el("rosterRows").replaceChildren(empty(err.message));}
+    if(run===rosterRun&&session){el("rosterInfo").textContent="";el("rosterMore").hidden=true;el("rosterRows").replaceChildren(empty(err.message));}
     return;
   }
   if(run!==rosterRun)return;
-  el("rosterInfo").textContent=members.total>members.rows.length?number.format(members.total)+" üyeden ilk "+members.rows.length+" kişi. Aramayla daralt.":number.format(members.total)+" kişi";
-  el("rosterRows").replaceChildren(...members.rows.map(m=>memberRow(m)));
-  if(!members.rows.length)el("rosterRows").replaceChildren(empty(rosterKind==="banned"?"Yasaklı hesap yok.":"Eşleşen üye yok."));
+  rosterPage=page;
+  const role=el("rosterRole").value;
+  if(members.roles)el("rosterRole").replaceChildren(new Option("Tüm roller",""),...members.roles.map(([id,name])=>new Option("@"+name,id)));
+  el("rosterRole").value=role;
+  el("rosterRole").disabled=el("rosterSort").disabled=rosterKind==="banned";
+  if(!more)el("rosterRows").replaceChildren();
+  el("rosterRows").append(...members.rows.map(m=>memberRow(m)));
+  const shown=el("rosterRows").childElementCount;
+  el("rosterInfo").textContent=number.format(members.total)+" kişi"+(members.total>shown?" · ilk "+number.format(shown)+" kişi gösteriliyor":"");
+  el("rosterMore").hidden=shown>=members.total||!members.rows.length;
+  if(!shown)el("rosterRows").replaceChildren(empty(rosterKind==="banned"?"Yasaklı hesap yok.":"Eşleşen üye yok."));
 }
 // Üyeyi resmi, durumu ve etiketleriyle satıra çizer. Tıklama işi başka ekranlarca değiştirilebilir.
 // Çağıran: control, loadRoster, drawFinder, staff.js loadBanned.
@@ -566,6 +586,16 @@ function memberRow(m,open=()=>openMember(m.id)){
 // Üye aramasını yazma durunca başlatır.
 // Kullandığı: guard, loadRoster.
 el("rosterQuery").oninput=()=>{clearTimeout(rosterWait);rosterWait=setTimeout(()=>guard(loadRoster()),250);};
+for(const id of ["rosterRole","rosterSort"])el(id).onchange=()=>guard(loadRoster());
+// Listenin sonraki sayfasını ekler.
+// Kullandığı: guard, loadRoster.
+el("rosterMore").onclick=()=>guard(loadRoster(true));
+// Üyeyi ve rolü listeden seçtirip rolü verir veya alır. Rolün uygunluğunu sunucu denetler.
+// Kullandığı: ask, memberAct.
+el("rosterGrant").onclick=()=>{
+  const roles=[...el("rosterRole").options].slice(1).map(o=>[o.value,o.text]);
+  ask({title:"Rol ver veya al",text:"Yalnızca Üye rolünün altındaki, ek izni olmayan roller kabul edilir.",fields:[{key:"member",label:"Üye",kind:"member",required:true},{key:"role",label:"Rol",kind:"role",required:true},{key:"mode",label:"İşlem",kind:"choice",options:[["roleAdd","Rolü ver"],["roleRemove","Rolü al"]]}],values:{role:el("rosterRole").value},lists:{role:roles},ok:"Uygula"},({mode,...data})=>memberAct(mode,data));
+};
 
 // Üye kartı
 // Üye penceresini açar ve bilgisini yükler. Geçersiz kimliği yok sayar.
@@ -592,13 +622,14 @@ async function loadMember(){
 }
 // İşlemden sonra kartı ve arkasındaki listeyi güncelle.
 // Üye işlemini sunucuya yollar, sonra kartı ve açık üye listelerini yeniler.
-// Çağıran: simple, drawMember, moveMember.
-// Kullandığı: call, guard, loadRoster, loadMember, staff.js loadBanned.
+// Çağıran: simple, drawMember, moveMember, #rosterGrant.onclick, archive.js caseActs.
+// Kullandığı: call, guard, loadRoster, loadMember, staff.js loadBanned, archive.js loadCases.
 async function memberAct(op,extra={}){
   const {note}=await call("memberAct",{op,member:memberId,...extra});
   if(memberId)await loadMember();
   if(!el("roster").hidden)guard(loadRoster());
   if(!el("banned").hidden)guard(loadBanned());
+  if(!el("cases").hidden)guard(loadCases());
   return note;
 }
 const reasonField={key:"reason",label:"Sebep",kind:"text",low:1,high:180,required:true};
@@ -695,6 +726,7 @@ async function loadDesk(view,quiet=false){
 async function deskAct(view,op,data={}){
   const {note}=await call("deskAct",{view,op,...data});
   if(!el(view).hidden)guard(loadDesk(view));
+  if(!el("calendar").hidden)guard(loadCalendar());
   return note;
 }
 // Bekleyen başvuruları bilgi ve karar düğmeleriyle, eski kararları ayrı listede çizer.
@@ -763,7 +795,9 @@ function drawReports({waiting,recent}){
 // Açık ve kapanmış destek taleplerini çizer. Açık görüşme listeden çıktıysa penceresini kapatır.
 // Çağıran: loadDesk.
 // Kullandığı: icons.js dress, say, when, ago, press, group ve 5 yer daha.
-function drawTickets({open,closed}){
+function drawTickets({open,closed,presets,replies}){
+  drawPresets(presets);
+  el("replyStats").textContent=replies[0]?"Son 30 gün · "+replies[0]+" talebe ilk yanıt ortalama "+Math.max(1,Math.round(replies[1]/60))+" dakikada verildi":"Henüz ilk yanıt ölçülmedi.";
   el("ticketRows").replaceChildren(...open.map(t=>{
     const row=press("",()=>openTalk(t),"memberRow");
     row.append(photo(t.avatar,t.name),group("grow",dress(item("strong",(t.priority?"⚑ ":"")+t.category+" · "+t.name)),item("small",ago(t.opened)+" açıldı · "+(t.handler?"Yetkili "+t.handler:"Yetkili atanmadı")+" · "+ago(t.deadline))),tag(t.answered?"Yanıtlandı":"Yanıt bekliyor",t.answered?"good":"warn"));
@@ -778,6 +812,29 @@ function drawTickets({open,closed}){
     else{el("talk").close();say("Talep kapandı.");}
   }
 }
+// Hazır yanıtları görüşme penceresindeki listeye ve kurucunun düzenleyicisine yazar. Yetkili yalnızca
+// listeden seçer, düzenleyiciyi görmez.
+// Çağıran: drawTickets.
+// Kullandığı: press, group, ask, deskAct, editPreset, empty.
+function drawPresets(rows){
+  el("talkPreset").replaceChildren(new Option("Hazır yanıt seç",""),...rows.map(([,title,text])=>new Option(title,text)));
+  el("talkPreset").hidden=!rows.length;
+  el("presetBox").hidden=Boolean(staff);
+  if(staff)return;
+  el("presetRows").replaceChildren(...rows.map(row=>group("caseLine presetLine",group("grow",item("strong",row[1]),item("p",row[2])),group("deskActs",
+    press("Düzenle",()=>editPreset(row),"small"),
+    press("Sil",()=>ask({title:"Hazır yanıt silinsin mi?",text:row[1],ok:"Yanıtı sil",danger:true},()=>deskAct("tickets","presetDelete",{id:row[0]})),"small")))));
+  if(!rows.length)el("presetRows").replaceChildren(empty("Hazır yanıt yok."));
+}
+// Yeni veya kayıtlı hazır yanıtın formunu açar.
+// Çağıran: drawPresets, #presetNew.onclick.
+// Kullandığı: ask, deskAct.
+function editPreset([id,title,text]=[null,"",""]){
+  ask({title:id?"Hazır yanıtı düzenle":"Yeni hazır yanıt",fields:[{key:"title",label:"Başlık",kind:"text",low:1,high:60,required:true},{key:"text",label:"Metin",kind:"area",low:1,high:1500,required:true}],values:{title,text},ok:"Kaydet"},v=>deskAct("tickets","presetSave",id?{id,...v}:v));
+}
+// Boş hazır yanıt formunu açar.
+// Kullandığı: editPreset.
+el("presetNew").onclick=()=>editPreset();
 // Talebin görüşme penceresini açıp mesajlarını yükler.
 // Çağıran: drawTickets, staff.js openFromHome.
 // Kullandığı: empty, loadTalk, drawTalkHead.

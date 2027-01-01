@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.30.0"
+version: "12.31.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.30.0 · 94 komut · 25 konu
+v12.31.0 · 94 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -183,19 +183,25 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **Site görünümü** sayfasında tanıtım sitesi için bir palet seç veya renkleri kendin ayarla. RGB paletinde renkler sürekli döner. Yazıları, soruları ve görünen bölümleri aynı sayfadan değiştir. Önizleme sen yazdıkça yenilenir, Kaydet’e basınca siteye geçer. Eski görünümler bölümünden önceki kayda dönebilirsin. Cihaza uy seçiliyken site ve panel, bilgisayarın veya telefonun açık ya da koyu temasını izler.
 
-**Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
+**Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Listeyi role göre süzebilir, katılım tarihine veya ada göre sıralayabilirsin. **Rol ver veya al** ile üyeyi ve rolü listeden seç. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
 
-**Başvurular**, **Destek talepleri**, **Mesaj bildirimleri** ve **Çekilişler** bekleyen işleri gösterir. Yeni başvuru veya talep gelince panel kendiliğinden haber verir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı.
+**Ceza merkezi** bütün cezaları tek listede toplar. Üyeye, yetkiliye, türe ve tarihe göre süz. Karar bekleyen içerik kayıtları ve itirazlar sayfanın üstünde durur, kararın üyeye özel mesajla gider. Uyarıyı satırındaki düğmeyle silebilirsin.
+
+**Başvurular**, **Destek talepleri**, **Mesaj bildirimleri** ve **Çekilişler** bekleyen işleri gösterir. Yeni başvuru veya talep gelince panel kendiliğinden haber verir. Destek görüşmesini okumak için mesaj içeriği erişimi açık olmalı. Görüşmede kullandığın hazır yanıtları **Destek talepleri** sayfasından ekle veya düzenle, en fazla 20 yanıt saklanır.
 
 **Kanallar ve mesajlar** sayfasında kanal kilitle, yavaş mod ayarla, son mesajları temizle veya mesaj, oylama ve etkinlik gönder. Temizliği üye, tür ve geçen kelimeyle sınırlayabilirsin. Sabitlenen ve 14 günden eski mesajlar silinmez. Filtrede en çok son 2.000 mesaj taranır.
 
-**Mesaj tasarımcısı** sayfasında düzenlemek istediğin yazıya önizleme üzerinde dokun. Renk, görsel, en fazla 10 alan ve https adresine giden en fazla 5 düğme ekleyebilirsin. Kanalı seçip gönder veya **Şablonu kaydet**’e bas. En fazla 25 şablon saklanır. Etiketler bildirim göndermez.
+**Mesaj tasarımcısı** sayfasında düzenlemek istediğin yazıya önizleme üzerinde dokun. Renk, görsel, en fazla 10 alan ve https adresine giden en fazla 5 düğme ekleyebilirsin. Kanalı seçip gönder veya **Şablonu kaydet**’e bas. En fazla 25 şablon saklanır. **İleri tarihe planla** kartı takvime ekler. Etiketler bildirim göndermez.
 
-**İşlem geçmişi** sayfasında kayıtları bölüme, kişiye veya değere göre süz. Geri alınabilen ayarlarda **Geri al** düğmesi görünür ve önceki değer onayından sonra kaydedilir. Aynı ayar sonradan değiştiyse önce en yeni değişikliği geri al. Üye işlemleri, gönderilmiş mesajlar ve profil açıklaması geri alınamaz.
+**Yayın takvimi** duyuruları, planlı kartları, çekiliş bitişlerini ve Discord etkinliklerini aynı ayda gösterir. Duyuru ve kartın zamanını değiştirebilir veya yayını iptal edebilirsin.
 
-**Zil** düğmesi bekleyen başvuruları, yanıtsız talepleri ve mesaj bildirimlerini listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
+**Panel işlemleri** sayfasında kayıtları bölüme, kişiye veya değere göre süz. Geri alınabilen ayarlarda **Geri al** düğmesi görünür ve önceki değer onayından sonra kaydedilir. Aynı ayar sonradan değiştiyse önce en yeni değişikliği geri al. Üye işlemleri, gönderilmiş mesajlar ve profil açıklaması geri alınamaz.
+
+**Zil** düğmesi yeni itirazları, bekleyen başvuruları, yanıtsız talepleri ve mesaj bildirimlerini listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
 
 **Kurulum** sayfasında bir ayar grubu seç, alanları değiştir ve **Kaydet**’e bas. Bot, komutlardaki rol ve kanal denetimlerini burada da uygular.
+
+Birbirine yakın sayfalar menüde tek satırda durur, aralarında sayfanın üstündeki sekmelerle geçersin.
 
 Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K kısayolunu kullan.
 
@@ -212,11 +218,11 @@ Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K k�
 - **Modüller** özellikleri Üyelik, Yönetim ve güvenlik, Topluluk ve eğlence başlıklarında toplar. Anahtar modülü açar. Kapatırken onay istenir. Karta dokununca modülün ayarları, ilgili sayfaları ve komutları açılır. Sayfaların üstündeki **Sabitle** düğmesi, sık kullandığın en fazla 8 sayfayı menünün başına ekler.
 - Bir formu değiştirdiğinde altta kaydetme çubuğu çıkar. **Farkları gör** eski ve yeni değerleri yan yana gösterir. Başka sayfaya geçmeden önce **Kaydet** veya **Vazgeç** seç.
 - **Genel bakış** altında aktivite, XP liderleri, saatlik mesaj yoğunluğu ve sunucu sağlığı yer alır. Saat hücresine dokunarak son yedi gündeki toplamı gör. Sistem ölçümleri saatte bir kaydedilir ve 30 gün tutulur. Haftalık rapor isteğe bağlıdır. Pazartesi 09.00 sonrasında bot loguna gider.
-- **Üyeler ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
-- **Loglar** son yedi gündeki en yeni 200 kaydı filtreler. İşlemi yapan kişi biliniyorsa adı veya ID ile ara. Ayrıntılar Discord’da açılır. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
-- **Yayınlar** bölümünde kanal, cihazının yerel saati ve metin seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve Veda Merkezi’nde kanalı seç, kartını tasarla ve kaydet.
+- **İstatistik ve ekonomi → Sıralama ve ekonomi** bölümünde ad veya ID ile ara. Aylık XP ve toplam varlık sıralamalarını karşılaştır. Liste en fazla 2.000 kişiyi gösterir.
+- **Log ve işlem kaydı** son yedi günün bütün loglarında arar. Üye, yetkili, işlem, not veya mesaj metni yazabilirsin. Mesaj metni yalnızca Log metni açıkken aranır. Ayrıntılar Discord’da açılır. Log kanallarını da bu sayfadan yönlendir. Yetkili özeti son 30 günlük işlem sayılarını gösterir.
+- **Yayın takvimi** sayfasında duyurunun kanalını, Türkiye saatini ve metnini seç. Önizlemeyi onayla. Tek sunucuda 20 duyuru ve 20 kart, en fazla 30 gün ileriye planlanır. Dakikada bir duyuru işlenir. Bir saatten fazla gecikmiş yayın veya kurucusu değişen sunucudaki yayın atlanır. Otomatik tekrar yoktur. Etiketler bildirim göndermez. Karşılama ve veda için **Bot mesajları** sayfasında kanalı seç, kartını tasarla ve kaydet.
 - **Sunucu sistemleri** altında yetkili koruması, uyarı kademeleri, market, turnuva, yayın bildirimi, yıldız panosu, talep dökümü ve [hazır cevapları](kullanim.md#hazır-cevaplar) yönet.
-- **Ayarlar** altında koruma, gizlilik ve rapor seçeneklerini yönet.
+- **Sunucu ayarları → Tercihler ve yedek** sayfasında koruma, gizlilik, rapor ve casino sınırını yönet. Kanal ve rol yedeği de burada.
 
 ### Yönetici ve moderatör girişi
 
@@ -237,9 +243,10 @@ Yetkililer panele kendi Discord hesaplarıyla girer. İki rolün ekranı ayrıd�
 | Talebi devretme, konusunu değiştirme, üye ekleme | Yok | Var |
 | Üyelik başvurusuna karar verme | Yok | Var |
 | Atma, yasaklama, yasak kaldırma, uyarı silme | Yok | Var |
+| İçerik kaydına ve itiraza karar verme | Var | Var |
 | İşlem kayıtları | Yalnızca kendisininkiler | Bütün ekip |
 
-Yetkililer kurucuya, birbirlerine ve üst rollere işlem yapamaz. Ceza sınırları ve /komutayar ile konan rol şartları panelde de geçerlidir. Rol alınınca, giriş kapatılınca veya acil durum açılınca açık oturum kapanır. Aynı sayfada panelde kimin olduğunu görür ve oturumunu kapatabilirsin. Yapılan işlemler **İşlem geçmişi → Yetkililer** altında kişinin adıyla görünür.
+Yetkililer kurucuya, birbirlerine ve üst rollere işlem yapamaz. Ceza sınırları ve /komutayar ile konan rol şartları panelde de geçerlidir. Rol alınınca, giriş kapatılınca veya acil durum açılınca açık oturum kapanır. Aynı sayfada panelde kimin olduğunu görür ve oturumunu kapatabilirsin. Yapılan işlemler **Panel işlemleri → Yetkililer** altında kişinin adıyla görünür.
 
 Bir role Discord’un kendi Yönetici veya Sunucuyu Yönet iznini verdiysen, kişi ayarları Discord içinde yine değiştirebilir. Sayfa bu izinleri bulunca uyarı gösterir.
 
@@ -673,7 +680,7 @@ Alanlar · `kayıt_kanalı · koruma · oda_girişi · kayıt_kapat`
 - `/panel özet:Haftalık` pazartesi 09.00 TSİ itibarıyla kurucuya önceki yedi günün özetini gönderir. Günlük ve Kapalı seçenekleri de var. DM kapalıysa o gün tekrar denenmez.
 - `/profil zemin:Dalgalar` ile arka plan seç. Başka bir üyenin profilinde bir kez teşekkür edebilirsin.
 - `/casino oyun:poker` ile beş kart al. Değiştireceklerini tek seferde seç veya elini koru. 15 dakika hareketsizlikte bahis kaybedilir. Yarım kalan el için `/casino` kullan. Sınırlar menüsünde 1–168 saatlik mola başlatabilirsin. Başlayan mola kısaltılamaz.
-- Web panelinin İşlem merkezinde log türünü uygun özel kanala sürükle veya listeden seç. Kurucu açık destek taleplerine yanıt verebilir, Kayıtsız rolünü otomatik atamayı açabilir ve Üye altındaki ek izinsiz rolleri yönetebilir.
+- Web panelinin Log ve işlem kaydı sayfasında log türünü uygun özel kanala sürükle veya listeden seç. Kayıtsız rolünü otomatik atama, Tercihler ve yedek sayfasındadır. Üye altındaki ek izinsiz rolleri Üyeler sayfasından verip alabilirsin.
 - Geri dönüş noktası mevcut kanal adlarını, botun altındaki yönetilmeyen rol adlarını ve bu rollere ait mevcut kanal izinlerini kapsar. Her farkı ayrı onayla. Silinen nesneler ve kaldırılmış izin satırları yeniden oluşturulmaz.
 - Etkinlik sayaçları v8 ile başlar. Mesaj sayısı kanal ve saat bazında, mesaj yazan üyelerin kimlikleri gün bazında tutulur. Sayaçlar mesaj metnini içermez. Yaklaşık 31 gün sonra temizlenir. Ses süresi odadan çıkıldığı güne yazılır. BC toplamı saatlik örneklenir.
 

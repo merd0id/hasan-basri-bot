@@ -47,6 +47,10 @@ MANAGE = {
     "live",
     "wait",
     "history",
+    "cases",
+    "logs",
+    "calendar",
+    "calendarAct",
     "uiSave",
     "designs",
     "design",
@@ -435,6 +439,7 @@ class Dashboard(commands.Cog):
                     "look",
                     "design",
                     "staff",
+                    "archive",
                 ):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")
@@ -750,9 +755,12 @@ class Dashboard(commands.Cog):
     async def manage(self, g, actor, action, data, key=""):
         """Üye, kurulum ve canlı yönetim sayfalarının isteklerini ilgili modüle ilet."""
         from services import (
+            calendar_panel,
+            case_panel,
             designer,
             live_panel,
             live_status,
+            log_search,
             previews,
             setup_panel,
             stats_report,
@@ -766,6 +774,13 @@ class Dashboard(commands.Cog):
                 return await self.wait(g, key, data.get("mark"))
             if action == "history":
                 return web.json_response({"history": panel_history.overview(bot, g)})
+            if action == "cases":
+                can = ("revoke", "review")
+                return web.json_response({"cases": case_panel.listing(bot, g, actor, data, can)})
+            if action == "logs":
+                return web.json_response({"logs": log_search.listing(bot, g, data)})
+            if action == "calendar":
+                return web.json_response({"calendar": calendar_panel.overview(bot, g)})
             if action == "uiSave":
                 return web.json_response({"ui": panel_home.save(bot.store, g.id, data)})
             if action == "designs":
@@ -828,6 +843,7 @@ class Dashboard(commands.Cog):
                 "setupSave": setup_panel,
                 "deskAct": live_panel,
                 "siteSave": site_look,
+                "calendarAct": calendar_panel,
             }[action]
             async with self.lock:
                 # Kilit beklenirken sunucu sahibi değişmiş olabilir.
@@ -843,6 +859,8 @@ class Dashboard(commands.Cog):
                 scope, subject = "Kurulum", setup_panel.GROUPS[data["group"]].title
             elif action == "siteSave":
                 scope, subject = "Site", ""
+            elif action == "calendarAct":
+                scope, subject = "Takvim", ""
             else:
                 scope, subject = "Yönetim", ""
             self.remember(g.id, actor, scope, f"{subject} · {note}".strip(" ·")[:200])
@@ -1238,7 +1256,6 @@ class Dashboard(commands.Cog):
             "routeLog",
             "guestAuto",
             "ticketReply",
-            "memberRole",
             "ops",
             "opsSave",
             "structure",
@@ -1248,10 +1265,7 @@ class Dashboard(commands.Cog):
         ):
             from services import operations
 
-            if action in ("routeLog", "guestAuto", "ticketReply", "memberRole"):
-                from cogs.automation import validate
-                from cogs.hub import enabled
-
+            if action in ("routeLog", "guestAuto", "ticketReply"):
                 # İstekteki kanal, rol veya üye kimliğinin geçerli bir Discord kimliği olduğunu
                 # doğrulayıp sayıya çevirir.
                 # Çağıran: Dashboard.perform.
@@ -1309,7 +1323,7 @@ class Dashboard(commands.Cog):
                                     (gid, actor, key, value),
                                 )
                             notice = f"Panel · {key} → {value}"
-                        elif action == "ticketReply":
+                        else:
                             cid = snow("channel")
                             channel = g.get_channel(cid)
                             body = data.get("body")
@@ -1335,28 +1349,6 @@ class Dashboard(commands.Cog):
                                     (gid, cid),
                                 )
                             notice = f"Destek talebine panelden yanıt verildi · <#{cid}>"
-                        else:
-                            role = g.get_role(snow("role"))
-                            member = g.get_member(snow("member"))
-                            mode = data.get("mode")
-                            if (
-                                not enabled(self.bot.store, gid, "roles")
-                                or not role
-                                or not member
-                                or member.bot
-                                or member.id == g.owner_id
-                                or member.top_role >= g.me.top_role
-                                or mode not in ("add", "remove")
-                            ):
-                                raise web.HTTPBadRequest()
-                            validate(self.bot.store, g, role)
-                            if bool(member.get_role(role.id)) == (mode == "add"):
-                                raise web.HTTPBadRequest()
-                            change = member.add_roles if mode == "add" else member.remove_roles
-                            await change(role, reason=f"Kurucu paneli · {actor}")
-                            notice = f"Panel · {member.id} · {role.id} · " + (
-                                "Rol verildi" if mode == "add" else "Rol kaldırıldı"
-                            )
                     except (Denied, discord.HTTPException) as exc:
                         raise web.HTTPBadRequest() from exc
                     await audit_event(self.bot, g, notice, "bot", actor_id=actor)

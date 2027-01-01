@@ -93,33 +93,10 @@ def summary(store, g):
     games = rows(
         """SELECT kind,count(*),sum(stake),sum(net) FROM hb_rounds WHERE guild=? AND stamp>=unixepoch()-2592000 GROUP BY kind ORDER BY count(*) DESC"""
     )
-    tickets = [
-        [str(cid), cat, label(uid), label(handler), priority, deadline]
-        for cid, cat, uid, handler, priority, deadline in rows(
-            "SELECT channel,category,user,handler,priority,deadline FROM tickets WHERE guild=? ORDER BY priority DESC,deadline LIMIT 50"
-        )
-    ]
-    cases = [
-        [n, action, label(target), label(actor), status, int(ts)]
-        for n, action, target, actor, status, ts in rows(
-            "SELECT id,action,target,actor,status,created FROM cases WHERE guild=? ORDER BY id DESC LIMIT 50"
-        )
-    ]
-    cash = rows("SELECT count(*),coalesce(sum(balance),0) FROM wallet WHERE guild=?")[0]
-    vault = rows("SELECT coalesce(sum(amount),0) FROM vault WHERE guild=?")[0][0]
-    replies = rows(
-        "SELECT count(*),round(avg(first_reply-opened)) FROM hb_support WHERE guild=? AND first_reply IS NOT NULL AND opened>=unixepoch()-2592000"
-    )[0]
     return {
         "guild": str(gid),
         "report": report(store, g, 30),
         "names": {str(c.id): c.name for c in getattr(g, "channels", [])},
-        "history": [
-            [str(a), k, str(v), ts]
-            for a, k, v, ts in rows(
-                "SELECT actor,setting,value,created FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 30"
-            )
-        ],
         "targets": [[str(c.id), c.name] for c in channels],
         "routes": [
             [k, v[0] + " " + v[1], str(store.get(gid, "log:" + k, store.get(gid, "log", "0")))]
@@ -131,17 +108,7 @@ def summary(store, g):
         "options": settings(store, gid),
         "previous": json.loads(store.get(gid, "ops_before", "null")),
         "games": games,
-        "tickets": tickets,
-        "pendingReplies": {
-            str(cid): minutes
-            for cid, minutes in rows(
-                "SELECT channel,(unixepoch()-opened)/60 FROM hb_support WHERE guild=? AND first_reply IS NULL"
-            )
-        },
-        "cases": cases,
         "cache": [count, total],
-        "wallet": [*cash, vault],
-        "replies": replies,
         "failures": rows(
             "SELECT kind,status,count(*) FROM hb_failures WHERE guild=? GROUP BY kind,status"
         ),
