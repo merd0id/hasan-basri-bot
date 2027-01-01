@@ -10,6 +10,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands
 
+from cogs.duel import challenge
 from cogs.hub import View, module
 from core.errors import error
 from core.presentation import GROUPS, heading
@@ -310,7 +311,7 @@ class Table(View):
             (gid, uid),
         ).fetchall()
         lines = [
-            f"{GAMES[k]} · {stake} BC → **{net:+} BC** · <t:{stamp}:R>"
+            f"{GAMES.get(k, '⚔️ Düello')} · {stake} BC → **{net:+} BC** · <t:{stamp}:R>"
             + (" · Süre doldu" if expired else "")
             for k, stake, net, stamp, expired in rows
         ]
@@ -564,12 +565,13 @@ class Casino(commands.Cog):
     # 1 yer daha.
     @ac.command(
         name="casino",
-        description="Yedi masadan birini seç, bahis ve günlük kayıp sınırlarını ayarla.",
+        description="Yedi masadan birini seç veya bir üyeyle düello yap. Sınırlarını da ayarla.",
     )
     @ac.describe(
         oyun="Masa seç veya menüyü aç",
         bahis="Basri Coin miktarı (varsayılan 5)",
         tahmin="Önce oyunu seç, ardından masanın önerilerinden birini seç.",
+        rakip="Bahis için zar düellosuna çağıracağın üye",
     )
     @ac.guild_only()
     async def casino(
@@ -579,10 +581,15 @@ class Casino(commands.Cog):
         | None = None,
         bahis: ac.Range[int, 1, 100000] | None = None,
         tahmin: str | None = None,
+        rakip: discord.Member | None = None,
     ):
         db = module(i, "games").db
         if bahis is None:
             bahis = 5
+        if rakip:
+            if oyun or tahmin:
+                raise Denied("Düelloda yalnızca rakip ve bahis seçilir.")
+            return await challenge(i, db, rakip, bahis)
         kind = "para" if oyun == "yazı-tura" else oyun
         if tahmin and kind not in ("zar", "para"):
             raise Denied("Tahmin için zar veya yazı-tura seç.")

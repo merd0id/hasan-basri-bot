@@ -22,7 +22,7 @@ from database.modules import DailyCooldown, balance, daily_deadline, transfer
 from database.release import credit, purchase
 from database.rewards import badges, series, weekly
 from database.store import Denied
-from services import quests, shop
+from services import jobs, notices, quests, shop
 from services.cards import wallet_card
 from services.games import GAMES
 from services.ranking import today
@@ -311,13 +311,34 @@ class Arcade(commands.Cog):
     # Çağıran: Discord'da /transfer komutu.
     # Kullandığı: database.store.Denied, database.modules.transfer, cogs.hub.module, core.ui.reply.
     @ac.command(name="transfer", description="Sunucudaki başka bir üyeye Basri Coin gönderir.")
-    @ac.describe(üye="İşlem yapılacak sunucu üyesi", miktar="Gönderilecek Basri Coin miktarı")
-    async def send(self, i, üye: discord.Member, miktar: ac.Range[int, 1, 100000]):
+    @ac.describe(
+        üye="İşlem yapılacak sunucu üyesi",
+        miktar="Gönderilecek Basri Coin miktarı",
+        not_metni="Alıcının göreceği kısa not",
+    )
+    @ac.rename(not_metni="not")
+    async def send(
+        self,
+        i,
+        üye: discord.Member,
+        miktar: ac.Range[int, 1, 100000],
+        not_metni: ac.Range[str, 1, 100] | None = None,
+    ):
         """Sunucudaki başka bir üyeye Basri Coin gönderir."""
         if üye.bot:
             raise Denied("Bir kullanıcı seç.")
+        notices.clean_note(not_metni)
         transfer(module(i, "games").db, i.guild_id, i.user.id, üye.id, miktar)
-        await reply(i, "Transfer", f"{üye.mention} • {miktar} Basri Coin")
+        if not i.response.is_done():
+            await i.response.defer(ephemeral=True, thinking=True)
+        told = await notices.transfer(i, üye, miktar, not_metni)
+        await reply(
+            i,
+            "Transfer",
+            f"{üye.mention} • {miktar} Basri Coin"
+            + (f"\n> {discord.utils.escape_markdown(not_metni)}" if not_metni else "")
+            + ("" if told else "\nÜyeye özel mesaj gönderilmedi."),
+        )
 
     # Toplam varlık veya dönem kazancına göre ilk on üyeyi listeler. Kazanç hesabından transfer,
     # iade ve banka hareketlerini çıkarır.
@@ -340,7 +361,7 @@ class Arcade(commands.Cog):
         else:
             days = 7 if dönem == "hafta" else 30
             rows = db.execute(
-                """SELECT user,sum(delta) FROM ledger WHERE guild=? AND created>=unixepoch()-? AND delta>0 AND reason NOT LIKE 'Transfer%' AND reason NOT LIKE 'Market iadesi%' AND reason!='Bankadan çekme' GROUP BY user ORDER BY sum(delta) DESC,user LIMIT 10""",
+                """SELECT user,sum(delta) FROM ledger WHERE guild=? AND created>=unixepoch()-? AND delta>0 AND reason NOT LIKE 'Transfer%' AND reason NOT LIKE 'Market iadesi%' AND reason NOT LIKE 'Düello%' AND reason!='Bankadan çekme' GROUP BY user ORDER BY sum(delta) DESC,user LIMIT 10""",
                 (i.guild_id, days * 86400),
             )
             label = f"Son {days} gün · Brüt kazanç"
@@ -354,14 +375,20 @@ class Arcade(commands.Cog):
             or "Henüz kayıt yok.",
         )
 
-    # Saatte bir 15 coin verir. Bekleme ve ödeme aynı işlemde olduğu için art arda komut fazladan
+    # Saatte bir meslek kazancını verir. Kazanç aralıkları farklı, ortalamaları aynıdır. Bekleme ve ödeme aynı işlemde olduğu için art arda komut fazladan
     # ödül üretmez.
     # Çağıran: Discord'da /çalış komutu.
     # Kullandığı: cogs.hub.module, database.release.credit, core.ui.countdown, core.ui.reply.
-    @ac.command(name="çalış", description="Saatte bir 15 Basri Coin kazan.")
-    async def work(self, i):
-        """Saatte bir 15 Basri Coin kazan."""
+    @ac.command(name="çalış", description="Saatte bir çalış, mesleğine göre Basri Coin kazan.")
+    @ac.describe(meslek="Seçimin hatırlanır. Ortalama kazanç aynı, risk farklıdır.")
+    @ac.choices(meslek=[ac.Choice(name=jobs.title(key), value=key) for key in jobs.JOBS])
+    async def work(self, i, meslek: str | None = None):
+        """Saatte bir çalış, mesleğine göre Basri Coin kazan."""
         store = module(i, "games")
+        if meslek:
+            store.put(i.guild_id, f"job:{i.user.id}", meslek)
+        job = store.get(i.guild_id, f"job:{i.user.id}")
+        amount, story = jobs.shift(job)
         key = f"work:{i.user.id}"
         ready = None
         with store.db:
@@ -373,12 +400,12 @@ class Arcade(commands.Cog):
             ).rowcount:
                 ready = int(store.get(i.guild_id, key)) + 3600
             else:
-                credit(store.db, i.guild_id, i.user.id, 15, "Çalışma")
+                credit(store.db, i.guild_id, i.user.id, amount, "Çalışma")
         if ready:
             return await countdown(
-                i, "Saatte bir çalışabilirsin", "Sonraki 15 Basri Coin", ready, "çalış"
+                i, "Saatte bir çalışabilirsin", "Sonraki vardiya", ready, "çalış"
             )
-        await reply(i, "Çalışma tamamlandı", "+15 Basri Coin")
+        await reply(i, f"{jobs.title(job)} vardiyası bitti", f"{story}\n\n**+{amount} Basri Coin**")
 
     # Market kartını ve henüz alınmamış ürünlerin menüsünü gösterir.
     # Çağıran: Discord'da /market komutu.

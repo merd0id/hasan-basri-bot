@@ -587,7 +587,7 @@ async def draw_act(bot, g, actor, op, data):
             i,
             "düzenle",
             str(mid),
-            dakika=v["minutes"],
+            süre=v["minutes"],
             ödül=v["prize"],
             xp=v["xp"],
             şart=v["role"],

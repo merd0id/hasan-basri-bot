@@ -350,6 +350,13 @@ class ShortcutsView(Screen):
         tagged = [
             f"`{cfg['prefix']}{n} @üye`" for n in ("seviye", "kullanıcıbilgi") if n in self.names
         ]
+        typed = [
+            f"`{cfg['prefix']}{line}`"
+            for line in ("sıralama ses ay", "zenginler hafta", "grafik 30 ses", "afk yemekteyim")
+            if line.split()[0] in self.names
+        ]
+        if typed:
+            parts.append("Seçenekleri de yazabilirsin: " + " · ".join(typed))
         if tagged:
             parts.append("Başka bir üyeye bakmak için: " + " · ".join(tagged))
         return (

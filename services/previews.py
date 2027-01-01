@@ -210,6 +210,7 @@ def draw(p):
 # Kullandığı: services.panel_fields.snowflake, database.store.Denied, cogs.events.drawing,
 # cogs.events.Join.
 def draw_edit(p):
+    from cogs.controls import rule_line
     from cogs.events import Join, drawing
 
     row = p.db.execute(
@@ -221,7 +222,10 @@ def draw_edit(p):
     v = p.fill(live_panel.EDIT)
     end = int(time.time()) + v["minutes"] * 60 if v["minutes"] else row[1]
     role = v["role"].id if v["role"] else 0
-    p.add(p.room(row[0]), embed=drawing(v["prize"], end, *row[2:], role, v["xp"]), view=Join())
+    card = drawing(v["prize"], end, *row[2:], role, v["xp"])
+    if raw := p.store.get(p.g.id, f"rules:{snowflake(p.data.get('id'))}"):
+        card.add_field(name="Ek şartlar", value=rule_line(*json.loads(raw)), inline=False)
+    p.add(p.room(row[0]), embed=card, view=Join())
 
 
 # Çekilişin ek şart duyurusunu gösterir. Bütün şartlar boşsa mesaj gönderilmeyeceğini not eder.

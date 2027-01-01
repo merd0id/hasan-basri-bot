@@ -41,6 +41,8 @@ async def check(source):
                     "vault",
                     "podium",
                     "lobby",
+                    "timers",
+                    "duels",
                     "announcements",
                     "tickets",
                     "giveaways",

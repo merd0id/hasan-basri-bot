@@ -1,5 +1,6 @@
 """Modül paneli ve hızlı kurulum formları."""
 
+from collections import Counter
 from typing import Literal
 
 import discord
@@ -10,8 +11,9 @@ from cogs.community import public
 from core.audit import SettingsView, audit_event, dashboard
 from core.errors import error
 from core.permissions import access
+from core.presentation import CATEGORY
 from core.screens import SETTINGS, SUCCESS, personal
-from core.theme import GREEN
+from core.theme import ACCENT, GREEN
 from core.ui import confirm, reply, whole
 from database.store import Denied
 
@@ -470,6 +472,34 @@ class Panel(View):
         await i.response.edit_message(embed=self.card(i), view=self)
 
 
+# Son 30 günde en çok kullanılan komutları ve hiç kullanılmayanları listeler. Kurucu hangi komutu
+# sadeleştireceğine buna bakarak karar verir.
+# Çağıran: Hub.panel.
+def usage_card(db, gid, names):
+    """Komut kullanım raporu."""
+    counts = Counter()
+    for name, n in db.execute(
+        """SELECT item,sum(n) FROM stat_count WHERE guild=? AND kind='command'
+        AND day>=date('now','+3 hours','-29 days') GROUP BY item""",
+        (gid,),
+    ):
+        counts[name] += n
+    used = [(name, n) for name, n in counts.most_common() if name in names]
+    unused = sorted(set(names) - set(counts))
+    card = discord.Embed(
+        title="⌨️ Komut kullanımı · Son 30 gün",
+        description="\n".join(f"`/{name}` · **{n}**" for name, n in used[:20])
+        or "Henüz kullanım kaydı yok.",
+        color=ACCENT,
+    )
+    if unused:
+        text = " ".join(f"`/{name}`" for name in unused)
+        if len(text) > 1000:
+            text = text[:1000].rsplit(" ", 1)[0] + " …"
+        card.add_field(name=f"Hiç kullanılmayan · {len(unused)}", value=text, inline=False)
+    return card.set_footer(text="Yalnızca başarılı slash komutları sayılır.")
+
+
 # Yönetim paneli ve kayıt raporu komutlarını sağlar.
 # Kullanan: core.bot.Bot.load_modules.
 # Temel sınıf: commands.Cog.
@@ -490,7 +520,8 @@ class Hub(commands.Cog):
         i,
         denetim: bool = False,
         özet: Literal["Günlük", "Haftalık", "Kapalı"] | None = None,
-        görünüm: Literal["Günlük", "Haftalık", "Aylık", "İşlem geçmişi"] | None = None,
+        görünüm: Literal["Günlük", "Haftalık", "Aylık", "İşlem geçmişi", "Komut kullanımı"]
+        | None = None,
     ):
         """Sunucu sahibi sistemleri ve ek özellikleri yönetir."""
         access(i, True)
@@ -501,7 +532,9 @@ class Hub(commands.Cog):
             from services.operations import report
 
             store = i.client.store
-            if görünüm == "İşlem geçmişi":
+            if görünüm == "Komut kullanımı":
+                card = usage_card(store.db, i.guild_id, CATEGORY)
+            elif görünüm == "İşlem geçmişi":
                 rows = store.db.execute(
                     "SELECT actor,setting,value,created FROM panel_history WHERE guild=? ORDER BY id DESC LIMIT 15",
                     (i.guild_id,),

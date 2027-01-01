@@ -166,16 +166,17 @@ class Store:
         with self.db:
             self.db.execute("UPDATE cases SET status=? WHERE id=?", (status, case))
 
-    # Son sekiz vakayı döndürür; hedef verilmezse sunucunun tamamına bakar. Sicil ve son işlemler
-    # ekranı aynı sorguyu paylaşır.
-    def history(self, guild, target=None):
-        """Üyenin vaka geçmişini getir."""
+    # Sayfadaki sekiz vakayı döndürür; hedef verilmezse sunucunun tamamına bakar. Sicil ve son
+    # işlemler ekranı aynı sorguyu paylaşır.
+    def history(self, guild, target=None, action=None, page=0):
+        """Üyenin vaka geçmişini sekizer kayıtlık sayfalarla getir."""
         return self.db.execute(
             """
             SELECT id,actor,target,action,reason,created,status FROM cases
-            WHERE guild=? AND (? IS NULL OR target=?) ORDER BY id DESC LIMIT 8
+            WHERE guild=? AND (? IS NULL OR target=?) AND (? IS NULL OR action=?)
+            ORDER BY id DESC LIMIT 8 OFFSET ?
         """,
-            (guild, target, target),
+            (guild, target, target, action, action, 8 * page),
         ).fetchall()
 
     # Anahtarla kaydedilmiş sunucu ayarını okur. Değerler metin olarak saklanır, sayı veya JSON'a

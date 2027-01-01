@@ -407,7 +407,7 @@ async def act(bot, g, actor, data):
                 g, Field("channel", "Hedef kanal", "voice", required=True), data.get("channel")
             )
         mode = "taşı" if op == "move" else "kes"
-        await policy.voice.callback(policy, i, member, mode, "Web paneli", channel)
+        await policy.voice.callback(policy, i, mode, "Web paneli", member, channel)
         await audit_event(
             bot,
             g,

@@ -1,5 +1,20 @@
 # Sürüm geçmişi
 
+## 12.33.0
+
+Komutlar geliştirildi. Yeni slash komutu yok, sayı 94.
+
+- **Süreli ceza ve kanal** · `/yasakla`, `/kilitle` ve `/yavaşmod` süre alır, bitince kendiliğinden geri döner. Bot kapalıyken süresi dolan iş açılıştan sonra yapılır. Elle yenilenen yasağa dokunulmaz.
+- **Moderasyon ekranları** · `/cezalar` sebep, yetkili ve bitişi yazar. `/sicil` sayfalanır ve türe göre süzülür. Ceza komutları sunucuda sık yazılan sebepleri önerir. `/sesyönet` bir kanaldaki herkesi taşır.
+- **Ortak zaman yazımı** · `/etkinlik` (`zaman`), `/çekiliş`, `/çekilişyönet`, `/rolyönet` ve `/cezalar` (`süre`) artık dakika yerine `yarın 20:00`, `cuma 21:30` veya `2 saat` gibi yazımları alır. Yalnızca sayı yazılırsa dakika sayılır.
+- **AFK** · Uzaktaki üyeyi etiketleyen durumu görür. Üye yazınca durum kendiliğinden kalkar.
+- **Hatırlatıcı** · Her gün veya her hafta yinelenebilir, mesajdaki düğmeyle 10 dakika ertelenir.
+- **Basri Coin** · `/çalış` dört meslekten biriyle yapılır, ortalama kazanç aynıdır. `/transfer` not alır ve alıcıya haber verir. `/bakiye` içinden günlük ödül bildirimi açılır. `/casino rakip` ile üyeler zar düellosu yapar.
+- **Topluluk** · `/oyuncuara` ileri bir saate kurulur ve kadroyu o saatte etiketler. `/çekiliş` katılım şartlarını açılışta alır. Biten oylamanın sonuç kartı gelir. `/doğumgünü` kaydı düğmeyle silinir.
+- **Seviye** · `/seviye karşılaştır` iki üyeyi yan yana gösterir, `/grafik üye` başka üyenin grafiğini açar.
+- **Metin komutları** · `!sıralama ses ay`, `!zenginler hafta` ve `!grafik 30 mesaj` seçenek alır. `!afk` ve `!çalış` eklendi.
+- **Komut kullanımı** · `/panel görünüm:Komut kullanımı` son 30 günün kullanımını ve hiç kullanılmayan komutları listeler.
+
 ## 12.32.0
 
 - **Yedek indirme** · Başarılı yedek bildiriminde `Yedeği indir` düğmesi var. Yalnızca VPS yöneticisine beş dakikalık bağlantı verir. Dosya Discord’a yüklenmez, indirme isteği loga yazılır. İzleme servisini bu sürüme yenilemek gerekir.

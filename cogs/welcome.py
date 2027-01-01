@@ -24,6 +24,63 @@ from services import welcome_center as wc
 log = logging.getLogger(__name__)
 
 
+DAY = 86400
+CYCLES = {DAY: "her gün", 7 * DAY: "her hafta"}
+
+
+# Hatırlatıcı özel mesajındaki erteleme düğmesidir. Metni mesajın kendisinden okur, bu yüzden
+# silinmiş tek seferlik hatırlatıcıda ve bot yeniden başladıktan sonra da çalışır.
+# Kullanan: snooze_view, core.bot.Bot.setup_hook.
+# Temel sınıf: discord.ui.DynamicItem.
+class Snooze(discord.ui.DynamicItem[discord.ui.Button], template=r"hb:snooze:([0-9]{1,20})"):
+    """Hatırlatıcıyı 10 dakika sonra bir kez daha gönderir."""
+
+    # Hatırlatıcının sunucusunu düğmenin kimliğine yazar.
+    def __init__(self, gid):
+        self.gid = gid
+        super().__init__(
+            discord.ui.Button(label="10 dakika ertele", emoji="💤", custom_id=f"hb:snooze:{gid}")
+        )
+
+    # Basılan düğmeyi kimliğinden yeniden kurar.
+    # Çağıran: kalıcı düğmeye basılınca discord.py.
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        return cls(int(match[1]))
+
+    # Aynı metni on dakika sonrasına yazar ve düğmeyi kaldırır. Çift tıklama ikinci kayıt açmaz.
+    # Çağıran: tıklama gelince discord.py.
+    async def callback(self, i):
+        body = i.message.content.partition("\n")[2][:500]
+        db = i.client.store.db
+        if body and not i.guild and self.gid in i.client.allowed:
+            row = (self.gid, i.user.id, body)
+            with db:
+                if not db.execute(
+                    """SELECT 1 FROM reminders WHERE guild=? AND user=? AND body=? AND cycle=0
+                    AND due BETWEEN unixepoch() AND unixepoch()+600""",
+                    row,
+                ).fetchone():
+                    db.execute(
+                        "INSERT INTO reminders(guild,user,body,due) VALUES(?,?,?,unixepoch()+600)",
+                        row,
+                    )
+            note = f"\n💤 <t:{int(time.time()) + 600}:t> itibarıyla yeniden hatırlatacağım."
+        else:
+            note = "\nBu hatırlatıcı artık ertelenemez."
+        await i.response.edit_message(content=(i.message.content + note)[:2000], view=None)
+
+
+# Erteleme düğmesini taşıyan kalıcı görünümü kurar.
+# Çağıran: Welcome.deliver.
+# Kullandığı: Snooze.
+def snooze_view(gid):
+    """Hatırlatıcı mesajının düğmesi."""
+    view = discord.ui.View(timeout=None)
+    view.add_item(Snooze(gid))
+    return view
+
+
 # Karşılama, katılım rolü ve kişisel hatırlatıcıları yönetir.
 # Kullanan: core.bot.Bot.load_modules.
 # Temel sınıf: commands.Cog.
@@ -43,6 +100,10 @@ class Welcome(commands.Cog):
         CREATE INDEX IF NOT EXISTS reminders_due ON reminders(due);
         CREATE INDEX IF NOT EXISTS reminders_owner ON reminders(guild,user);
         """)
+        # Yineleme aralığı, saniye. Eski kayıtlar tek seferliktir.
+        if "cycle" not in {row[1] for row in self.db.execute("PRAGMA table_info(reminders)")}:
+            with self.db:
+                self.db.execute("ALTER TABLE reminders ADD COLUMN cycle INTEGER NOT NULL DEFAULT 0")
 
     # Hatırlatıcı teslim döngüsünü bir kez başlatır.
     # Çağıran: Discord olayı on_ready.
@@ -175,6 +236,7 @@ class Welcome(commands.Cog):
         zaman="Örneğin 30 dakika, 2 saat, yarın 20:00 veya cuma 19:30",
         mesaj="Özel mesajla gönderilecek metin",
         numara="Listeden hatırlatıcı numarası",
+        tekrar="Her gün veya her hafta aynı saatte yinele",
     )
     async def remind(
         self,
@@ -183,6 +245,7 @@ class Welcome(commands.Cog):
         zaman: ac.Range[str, 1, 40] | None = None,
         mesaj: ac.Range[str, 1, 240] | None = None,
         numara: ac.Range[int, 1, 9007199254740991] | None = None,
+        tekrar: Literal["her gün", "her hafta"] | None = None,
     ):
         """Özel mesajla hatırlatıcı kur, listele veya iptal et."""
         public(i)
@@ -191,13 +254,15 @@ class Welcome(commands.Cog):
         ids = i.guild_id, i.user.id
         with self.db:
             rows = self.db.execute(
-                "SELECT id,due,body FROM reminders WHERE guild=? AND user=? ORDER BY due", ids
+                "SELECT id,due,body,cycle FROM reminders WHERE guild=? AND user=? ORDER BY due",
+                ids,
             ).fetchall()
             if işlem == "liste":
                 text = (
                     "\n".join(
-                        f"**#{n}** <t:{due}:R> • {discord.utils.escape_markdown(body[:90])}"
-                        for n, due, body in rows
+                        f"**#{n}** <t:{due}:R>{f' • 🔁 {CYCLES[cycle]}' if cycle else ''}"
+                        f" • {discord.utils.escape_markdown(body[:90])}"
+                        for n, due, body, cycle in rows
                     )
                     or "Planlanmış hatırlatıcı yok."
                 )
@@ -216,9 +281,12 @@ class Welcome(commands.Cog):
                     )
                 due = parse_when(zaman, time.time())
                 key = self.db.execute(
-                    "INSERT INTO reminders(guild,user,due,body) VALUES(?,?,?,?)", (*ids, due, mesaj)
+                    "INSERT INTO reminders(guild,user,due,body,cycle) VALUES(?,?,?,?,?)",
+                    (*ids, due, mesaj, {"her gün": DAY, "her hafta": 7 * DAY}.get(tekrar, 0)),
                 ).lastrowid
                 text = f"#{key} • <t:{due}:F> özel mesaj göndereceğim. DM erişimini açık tut."
+                if tekrar:
+                    text += f"\nSonra {tekrar} aynı saatte yinelenecek. Durdurmak için iptal et."
         await reply(i, "Hatırlatıcılar", text)
 
     remind.autocomplete("zaman")(suggest.times)
@@ -236,9 +304,9 @@ class Welcome(commands.Cog):
             return
         await notebook.deliver(self.bot, self.db)
         rows = self.db.execute(
-            "SELECT id,guild,user,body,attempt FROM reminders WHERE due<=unixepoch() ORDER BY due LIMIT 20"
+            "SELECT id,guild,user,body,attempt,cycle FROM reminders WHERE due<=unixepoch() ORDER BY due LIMIT 20"
         ).fetchall()
-        for key, gid, uid, text, attempt in rows:
+        for key, gid, uid, text, attempt, cycle in rows:
             g = self.bot.get_guild(gid)
             if not self.db.execute("SELECT 1 FROM reminders WHERE id=?", (key,)).fetchone():
                 continue
@@ -253,10 +321,12 @@ class Welcome(commands.Cog):
                     member = g.get_member(uid) or await g.fetch_member(uid)
                     await member.send(
                         f"⏰ **Hatırlatıcı #{key}** • {g.name}\n{text}",
+                        view=snooze_view(gid),
                         allowed_mentions=discord.AllowedMentions.none(),
                     )
             except (discord.Forbidden, discord.NotFound):
-                pass
+                # Özel mesajı kapalı veya sunucudan ayrılmış üyede yineleme de durur.
+                cycle = 0
             except Exception as exc:
                 if not isinstance(exc, discord.HTTPException):
                     log.exception("Hatırlatıcı görevi başarısız.")
@@ -268,4 +338,12 @@ class Welcome(commands.Cog):
                         )
                     continue
             with self.db:
-                self.db.execute("DELETE FROM reminders WHERE id=?", (key,))
+                if cycle:
+                    # Bot kapalıyken kaçan günler topluca gönderilmez, sıradaki saate geçilir.
+                    self.db.execute(
+                        """UPDATE reminders SET attempt=0,
+                        due=due+cycle*((unixepoch()-due)/cycle+1) WHERE id=?""",
+                        (key,),
+                    )
+                else:
+                    self.db.execute("DELETE FROM reminders WHERE id=?", (key,))

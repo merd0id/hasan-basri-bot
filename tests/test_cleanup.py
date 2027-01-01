@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, MagicMock, Mock
@@ -8,6 +9,7 @@ import pytest
 
 from cogs.admin import Admin
 from cogs.cleanup import SCOPES, Cleanup, interval
+from database import systems
 from database.store import Denied
 
 
@@ -309,6 +311,9 @@ def test_chat_controls(context, monkeypatch):
     i.channel.guild = i.guild
     i.client.store.get = Mock(side_effect=[None, "inherit"])
     i.client.store.put = Mock()
+    i.client.store.db = sqlite3.connect(":memory:")
+    systems.install(i.client.store.db)
+    i.guild_id = 1
     overwrite = discord.PermissionOverwrite(connect=True, speak=False)
     i.channel.overwrites_for.return_value = overwrite
 

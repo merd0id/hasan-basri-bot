@@ -29,7 +29,7 @@ ROWS = (
     (
         "yasakla",
         r"ban(?:i|la\w*)?|yasakla\w*",
-        "`/yasakla` yaz {isim}, üyeyi seç, sebebi gir. İstersen `mesajları_sil` ile son mesajlarını da sil.",
+        "`/yasakla` yaz {isim}, üyeyi seç, sebebi gir. Süreli olsun istersen `süre` alanına `1 hafta` yaz, `mesajları_sil` ile son mesajlarını da sil.",
     ),
     (
         "susturmakaldır",
@@ -92,7 +92,11 @@ ROWS = (
         r"kilit\w* (?:\w+ ){0,2}(?:kaldir|ac(?:il|ar|ma))\w*",
         "Kilitli kanalda `/kilitaç` yaz {isim}.",
     ),
-    ("kilitle", r"kilit\w*", "Kilitlenecek kanalda `/kilitle` yaz {isim}."),
+    (
+        "kilitle",
+        r"kilit\w*",
+        "Kilitlenecek kanalda `/kilitle` yaz {isim}. `süre` yazarsan kendiliğinden açılır.",
+    ),
     (
         "yavaşmod",
         r"yavas ?mod\w*|slow ?mod\w*",
@@ -180,12 +184,16 @@ ROWS = (
         r"(?:cekilis|turnuva|etkinli[kg])\w* (?:\w+ ){0,2}katil\w*",
         "Duyuru kartındaki düğmeye bas {isim}, katılımın oradan yapılır.",
     ),
-    ("çekiliş", r"cekilis\w*", "`/çekiliş` yaz {isim}, ödülü ve dakikayı gir."),
+    (
+        "çekiliş",
+        r"cekilis\w*",
+        "`/çekiliş` yaz {isim}, ödülü gir, süreye `3 gün` veya `yarın 20:00` yaz.",
+    ),
     ("turnuva", r"turnuva\w*", "`/turnuva` yaz {isim}, işlemi **oluştur** seç, başlığı gir."),
     (
         "etkinlik",
         r"etkinli[kg]\w*",
-        "`/etkinlik` yaz {isim}, başlığı ve kaç dakika sonra başlayacağını gir.",
+        "`/etkinlik` yaz {isim}, başlığı gir, zamana `cuma 21:00` veya `2 saat` yaz.",
     ),
     ("oylama", r"oylama\w*|anket\w*", "`/oylama` yaz {isim}, soruyu ve en az iki seçeneği gir."),
     (

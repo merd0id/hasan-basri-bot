@@ -17,6 +17,7 @@ from discord.ext import commands, tasks
 
 from cogs.community import Community
 from cogs.controls import invite_rewards
+from cogs.duel import refund
 from cogs.hub import View, enabled, module
 from core import suggest
 from core.audit import audit_event
@@ -25,10 +26,11 @@ from core.loops import resilient
 from core.permissions import access
 from core.theme import RED
 from core.ui import confirm, reply
+from core.when import minutes_between
 from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
-from services import designer, workflows
+from services import designer, notices, timers, workflows
 from services.avatars import member_photo
 from services.cards import birthday_card
 from services.insights import record_health
@@ -345,7 +347,7 @@ class Automation(commands.Cog):
         rol="İlgili sunucu rolü",
         işlem="Yapılacak işlemi seç",
         üye="İşlem yapılacak sunucu üyesi",
-        dakika="Şu andan itibaren dakika cinsinden süre",
+        süre="Rolün kalacağı süre. 2 saat veya 1 hafta gibi yaz, en fazla 30 gün.",
         adet="Rastgele seçilecek üye sayısı",
     )
     async def manage(
@@ -354,12 +356,14 @@ class Automation(commands.Cog):
         rol: discord.Role,
         işlem: Literal["ver", "al", "rastgele", "toplu"],
         üye: discord.Member | None = None,
-        dakika: ac.Range[int, 1, 43200] | None = None,
+        süre: ac.Range[str, 1, 40] | None = None,
         adet: ac.Range[int, 1, 50] = 1,
     ):
         """Kurucu kozmetik rol verir veya kaldırır. Toplu işlemler en fazla 50 üye."""
         g, _, roles = access(i, True)
         validate(module(i, "roles"), g, rol)
+        # Web paneli dakikayı sayı olarak gönderir.
+        dakika = minutes_between(süre, 1, 43200) if süre else None
         if işlem in ("rastgele", "toplu"):
             pool = [
                 m
@@ -428,6 +432,8 @@ class Automation(commands.Cog):
             f"{rol.mention} • {done} üye{'den alındı' if işlem == 'al' else 'ye verildi'}."
             + (f"\n{failed} üyeye verilemedi. Yeniden deneyebilirsin." if failed else ""),
         )
+
+    manage.autocomplete("süre")(suggest.role_lengths)
 
     # Kullanıcı adında aranacak metni ve verilecek rolü ayarlar. Eşleşen üyeler dönemsel döngüde
     # güncellenir.
@@ -743,6 +749,29 @@ class Automation(commands.Cog):
                 self.db.execute(
                     "DELETE FROM timed_roles WHERE guild=? AND user=? AND role=?", (g.id, uid, rid)
                 )
+
+    # Süreli yasak, kilit, yavaş mod ve oylama özetlerini işler.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.timers.run.
+    async def timed(self, g):
+        """Süresi dolan moderasyon işlerini uygula."""
+        await timers.run(self.bot, g)
+
+    # Kabul edilmeyen düelloların bahsini geri verir. Oyunlar kapatılsa da çalışır, para kilitli
+    # kalmaz.
+    # Çağıran: Automation.tick.
+    # Kullandığı: cogs.duel.refund.
+    async def duel_refunds(self, g):
+        """Süresi dolan düelloları kapat."""
+        await refund(self.bot, g)
+
+    # Günlük ödülü hazır olan ve bildirim isteyen üyelere özel mesaj yollar.
+    # Çağıran: Automation.tick.
+    # Kullandığı: cogs.hub.enabled, services.notices.daily.
+    async def daily_ready(self, g):
+        """Günlük ödül bildirimlerini gönder."""
+        if enabled(self.s, g.id, "games"):
+            await notices.daily(self.bot, g)
 
     # Aktif üye kanalının adını yeniler ve beş dakikalık anonim ölçümü saklar. İlk hatada log
     # yazar, sorun sürerken aynı uyarıyı her turda göndermez.
@@ -1157,11 +1186,18 @@ class Automation(commands.Cog):
         for g in self.bot.guilds:
             if g.unavailable or g.id not in self.bot.allowed:
                 continue
-            jobs = [self.expire, self.announce, self.pending_tickets, self.pending_applications]
+            jobs = [
+                self.expire,
+                self.timed,
+                self.duel_refunds,
+                self.announce,
+                self.pending_tickets,
+                self.pending_applications,
+            ]
             if self.tick.current_loop % 10 == 0:
                 jobs.append(self.sample)
             if self.tick.current_loop % 5 == 0:
-                jobs.extend([self.active_counter, self.coins, self.invites])
+                jobs.extend([self.active_counter, self.coins, self.invites, self.daily_ready])
                 jobs.append(self.members)
             if self.tick.current_loop % 10 == 0:
                 jobs.extend([self.counters, self.storage, self.digest])

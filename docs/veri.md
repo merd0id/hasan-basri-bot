@@ -111,6 +111,12 @@ host ilan sahibidir. state kadro ve hazır olma bilgisini içerir.
 **lobby_past** · `guild, message, state, created`<br>
 Kapanan ekip ilanının kadrosudur. Aynı ekibi yeniden çağırmak için bir gün saklanır.
 
+**lobby_games** · `guild, game, size, n, last`<br>
+Komut önerileri için oyun ve kişi sayısı başına ilan sayısıdır. Üye bilgisi içermez, 90 gün kullanılmayan satır silinir.
+
+**duels** · `id, guild, channel, message, host, rival, stake, expires`<br>
+Açık düello teklifidir, host bahsi ayrılmıştır. Kabul, ret veya süre dolunca satır silinir.
+
 **cups** · `id, guild, channel, message, title, teams, capacity, prize, state, rounds, third, rooms`<br>
 rounds eşleşmeleri ve kazananları, third üçüncülük maçını JSON olarak tutar.
 
@@ -149,6 +155,9 @@ inviter davet eden hesap, active üyeliğin durumudur.
 
 **timed_roles** · `guild, user, role, expires`<br>
 role geçici rolü belirtir. Süre dolunca otomasyon üyeyi ve rolü yeniden denetler.
+
+**timers** · `guild, kind, target, due, data`<br>
+Süresi dolunca geri alınacak iştir. kind ban, lock, slow veya poll; target üye, kanal ya da mesajdır. İş yapılınca silinir.
 
 **event_reminders** · `guild, channel, message, title, starts, due, voice`<br>
 due hatırlatma zamanıdır. Satır, hatırlatma gönderilmeden önce kaldırılır.

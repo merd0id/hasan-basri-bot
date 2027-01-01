@@ -12,7 +12,9 @@ from core.presentation import action_card, timeout_card, warning_card
 from core.screens import personal
 from core.theme import GRAY, GREEN, ORANGE, RED
 from core.ui import confirm, target_label
+from core.when import spell
 from database.store import Denied
+from services import timers
 from services.warnings import escalate
 
 ACTION_LABELS = {
@@ -52,22 +54,14 @@ STATUS_LABELS = {
 }
 
 
-# Cezanın süresini log cümlesinde okunur biçimde yazar. Sıfır olan birimleri atlar.
-# Çağıran: log_action.
-def length(minutes):
-    """Dakikayı en büyük birimlerle yaz: 90 → 1 saat 30 dakika."""
-    parts = [(minutes // 1440, "gün"), (minutes // 60 % 24, "saat"), (minutes % 60, "dakika")]
-    return " ".join(f"{n} {unit}" for n, unit in parts if n)
-
-
 # LOG_CARDS şablonuyla moderasyon kartını hazırlar ve audit_event işlevine verir. Komut, panel ve
 # otomatik cezalar aynı görünümü paylaşır.
 # Çağıran: cogs.moderation.Moderation.unban, cogs.moderation.Moderation.revoke, perform.
-# Kullandığı: length, core.audit.audit_event.
+# Kullandığı: core.when.spell, core.audit.audit_event.
 async def log_action(bot, guild, actor, target, action, case, reason, *, minutes=None, **card):
     """Ceza ve kaldırma işlemlerini aynı düzende logla."""
     heading, sentence, color = LOG_CARDS[action]
-    summary = sentence.format(f"<@{actor}>", f"<@{target.id}>", length(minutes or 0))
+    summary = sentence.format(f"<@{actor}>", f"<@{target.id}>", spell(minutes or 0))
     return await audit_event(
         bot,
         guild,
@@ -105,6 +99,8 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
     if type(erase) is not int or (erase and (action != "ban" or erase not in ERASE)):
         raise Denied("Silinecek mesajlar için listeden bir süre seç.")
     question = f"{target_label(member)} • {ACTION_LABELS[action]}\n{reason}"
+    if action == "ban" and minutes:
+        question += f"\nYasak {spell(minutes)} sonra kendiliğinden kalkacak."
     if erase:
         question += f"\nBütün kanallardaki mesajları da silinecek • {ERASE[erase]}"
     if action in ("ban", "kick") and not await confirm(interaction, question):
@@ -142,6 +138,8 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
     try:
         if action == "ban":
             await guild.ban(target, reason=audit, delete_message_seconds=erase)
+            if minutes:
+                ends = discord.utils.utcnow() + timedelta(minutes=minutes)
         elif action == "kick":
             await target.kick(reason=audit)
         elif action == "timeout":
@@ -157,8 +155,14 @@ async def perform(interaction, member, action, reason, minutes=None, *, quaranti
         interaction.client.store.finish(case, "rejected" if 400 <= exc.status < 500 else "unknown")
         raise
     interaction.client.store.finish(case, "completed")
-    if action == "timeout":
+    if ends:
         interaction.client.store.expire(case, minutes)
+    if action == "ban":
+        db = interaction.client.store.db
+        if ends:
+            timers.plan(db, guild.id, "ban", target.id, ends.timestamp(), case)
+        else:
+            timers.drop(db, guild.id, "ban", target.id)
     marker = ""
     store = interaction.client.store
     key = f"quarantine:{target.id}"

@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import json
 import logging
 import time
 from typing import Literal
@@ -10,7 +11,7 @@ import discord
 from discord import app_commands as ac
 from discord.ext import commands, tasks
 
-from cogs.controls import conditions, merge_rules, rules_text
+from cogs.controls import conditions, merge_rules, rule_line, rules_text
 from cogs.hub import View, module
 from cogs.ticket_views import (
     TOPICS,
@@ -28,6 +29,7 @@ from core.loops import resilient
 from core.permissions import access, staff_level
 from core.theme import GOLD, GREEN
 from core.ui import confirm, reply
+from core.when import parse_when
 from database.modules import draw, enter
 from database.release import archive, reroll
 from database.store import Denied
@@ -184,35 +186,51 @@ class Events(commands.Cog):
     )
     @ac.describe(
         ödül="Kazananlara verilecek ödül",
-        dakika="Şu andan itibaren dakika cinsinden süre",
+        süre="Bitişi 3 gün, yarın 20:00 veya cuma 21:30 gibi yaz. En fazla 30 gün.",
         kazanan="Seçilecek farklı üye sayısı",
         limit="Üst sınır, sıfır sınırsız",
         rol="İlgili sunucu rolü",
         xp="Katılım için gereken en düşük toplam XP",
+        tag="Kullanıcı adında gereken metin",
+        gün="Sunucuda geçirilmesi gereken gün",
+        mesaj="Gereken puanlı mesaj sayısı",
+        ses="Gereken puanlı ses dakikası",
     )
     async def start_draw(
         self,
         i,
         ödül: ac.Range[str, 1, 120],
-        dakika: ac.Range[int, 1, 43200],
+        süre: ac.Range[str, 1, 40],
         kazanan: ac.Range[int, 1, 20] = 1,
         limit: ac.Range[int, 0, 10000] = 0,
         rol: discord.Role | None = None,
         xp: ac.Range[int, 0, 10000000] = 0,
+        tag: ac.Range[str, 1, 20] | None = None,
+        gün: ac.Range[int, 0, 3650] = 0,
+        mesaj: ac.Range[int, 0, 1000000] = 0,
+        ses: ac.Range[int, 0, 1000000] = 0,
     ):
         """Ödül, süre ve isteğe bağlı katılım şartlarıyla çekiliş açar."""
         access(i)
         module(i, "draw")
         if limit and limit < kazanan:
             raise Denied("Limit kazanan sayısından küçük olamaz.")
-        args = (ödül, int(time.time()) + 60 * dakika, kazanan, limit, rol.id if rol else 0, xp)
-        await i.response.send_message(embed=drawing(*args), view=Join())
+        args = (ödül, parse_when(str(süre), time.time()), kazanan, limit, rol.id if rol else 0, xp)
+        card, tag = drawing(*args), None if tag == "-" else tag
+        if any(extra := (tag, gün, mesaj, ses)):
+            card.add_field(name="Ek şartlar", value=rule_line(*extra), inline=False)
+        await i.response.send_message(embed=card, view=Join())
         msg = await i.original_response()
+        # Katılım, çekiliş kaydı yazılınca açılır. Şartlar ondan önce yerinde olmalı.
+        if any(extra):
+            merge_rules(self.bot.store, i.guild_id, msg.id, extra)
         with self.db:
             self.db.execute(
                 "INSERT INTO giveaways VALUES(?,?,?,?,?,?,?,?,?,NULL)",
                 (i.guild_id, msg.id, i.channel_id, *args),
             )
+
+    start_draw.autocomplete("süre")(suggest.staff_times)
 
     # Çekilişi listeler, düzenler, bitirir, iptal eder veya yeni kazanan seçer. Arşivdeki çekiliş
     # yalnızca yapıldığı kanalda yeniden çekilir.
@@ -227,7 +245,7 @@ class Events(commands.Cog):
         işlem="Yapılacak işlemi seç",
         kimlik="Çekiliş mesajının kimliği",
         sayfa="Birden başlayan sayfa numarası",
-        dakika="Şu andan itibaren dakika cinsinden süre",
+        süre="Yeni bitiş. 3 gün, yarın 20:00 veya cuma 21:30 gibi yaz.",
         ödül="Kazananlara verilecek ödül",
         xp="Yeni XP şartı. Önceki katılımlar korunur.",
         şart="Sonraki katılımlar için yeni rol şartı",
@@ -243,7 +261,7 @@ class Events(commands.Cog):
         işlem: Literal["liste", "katılanlar", "bitir", "iptal", "düzenle", "yeniden"],
         kimlik: str = "",
         sayfa: ac.Range[int, 1, 5000] = 1,
-        dakika: ac.Range[int, 1, 43200] | None = None,
+        süre: ac.Range[str, 1, 40] | None = None,
         ödül: ac.Range[str, 1, 120] | None = None,
         xp: ac.Range[int, 0, 10000000] | None = None,
         şart: discord.Role | None = None,
@@ -308,7 +326,7 @@ class Events(commands.Cog):
             )
         if işlem == "düzenle":
             module(i, "draw")
-            deadline = int(time.time()) + dakika * 60 if dakika else end
+            deadline = parse_when(str(süre), time.time()) if süre else end
             if end <= time.time():
                 raise Denied("Süre doldu.")
             with self.db:
@@ -319,9 +337,10 @@ class Events(commands.Cog):
             channel = i.guild.get_channel_or_thread(cid)
             if ruled:
                 rules = merge_rules(self.bot.store, gid, mid, given)
-            await channel.get_partial_message(mid).edit(
-                embed=drawing(ödül or prize, deadline, n, cap, role, xp)
-            )
+            card = drawing(ödül or prize, deadline, n, cap, role, xp)
+            if raw := self.bot.store.get(gid, f"rules:{mid}"):
+                card.add_field(name="Ek şartlar", value=rule_line(*json.loads(raw)), inline=False)
+            await channel.get_partial_message(mid).edit(embed=card)
             if ruled:
                 await channel.send(
                     rules_text(mid, *rules), allowed_mentions=discord.AllowedMentions.none()
@@ -371,6 +390,7 @@ class Events(commands.Cog):
             self.bot.store.put(g.id, f"rules:{mid}", None)
 
     manage.autocomplete("kimlik")(suggest.draws)
+    manage.autocomplete("süre")(suggest.staff_times)
 
     # Destek panelini yayımlar, konu listesini ve kapanış süresini kaydeder.
     # Çağıran: Discord'da /destekkur komutu, cogs.hub.Panel.quick.

@@ -24,7 +24,7 @@ from core.theme import ACCENT, GRAY, ORANGE, PURPLE, RED
 from core.ui import reply
 from database.logbook import TR, merge
 from database.store import Denied
-from services import banter, delete_actor, delete_groups, message_media, voice_log
+from services import away, banter, delete_actor, delete_groups, message_media, voice_log
 
 
 # Log kartına konacak mesaj metnini hazırlar. Kurucu ayarı, mesaj izni veya yaş sınırı uygun
@@ -319,6 +319,7 @@ class Guard(commands.Cog):
         if stats:
             stats.data.message(message)
         register(store, guild.id, message.author.id, "message", 1, message.channel.id)
+        await away.handle(self.bot, message)
         # En sonda çalışır. Filtrelerin sildiği mesaj ve metin komutları buraya ulaşmaz.
         await self.banter.handle(message)
 
