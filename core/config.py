@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[1]
 BOT_NAME = "Hasan Basri Bot"
-VERSION = "15.0.0"
+VERSION = "15.1.0"
 
 
 # Virgülle ayrılmış kimlikleri uzunluk ve aralık olarak doğrular. Yanlış kimlikle açılan bot

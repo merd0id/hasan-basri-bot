@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 15.1.0
+
+- **Seviye ve vakit kanalları** · Panel, seviye, vakit ve komut kanallarını seçtiğin kategoride açar ve duyuruları bağlar. Kategori seçmezsen yenisini oluşturur. Kanalları yalnızca onaylı üyeler görür. Önceden bağlı kanallar korunur, istersen aynı kategoriye taşınır.
+
 ## 15.0.0
 
 - **Takviye programı** · Nitro takviyesi yapan üye süresine göre dört kademeden birini taşır, ek XP ve aylık Basri Coin alır. `/takviye` ile kendi adını ve rengini taşıyan kişisel bir rol kurar. Profil ve seviye kartı pembe çerçeve ve süre etiketi kazanır.

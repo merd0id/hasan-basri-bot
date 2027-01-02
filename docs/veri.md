@@ -81,7 +81,7 @@ Takviyecinin o ay aldığı hediyeyi (gift) ve duyurulan teşekkürü (thanks) g
 **time_claims** · `guild, user, kind, step, created`<br>
 voice ve text geçilen vakit basamaklarıdır. week-voice ve week-text geçen haftanın birincisidir, step haftanın pazartesi tarihidir.
 
-Takviye ve vakit ayarları preferences tablosunda boost_program ve time_program anahtarlarındadır. vip_role, time_role ve time_star programın rollerini, vip_own üyenin kişisel rolünü, boost_panel yayındaki vitrini tutar. time_seeded ilk ödemenin hangi eşiklerle yapıldığını gösterir.
+Takviye ve vakit ayarları preferences tablosunda boost_program ve time_program anahtarlarındadır. vip_role, time_role ve time_star programın rollerini, vip_own üyenin kişisel rolünü, boost_panel yayındaki vitrini tutar. progress_category ve progress_commands panelin açtığı seviye ve vakit kategorisiyle komut kanalıdır. time_seeded ilk ödemenin hangi eşiklerle yapıldığını gösterir.
 
 **wallet** · `guild, user, balance, daily, played, won`<br>
 balance harcanabilir tutar, daily son günlük talep, played ve won oyun sayaçlarıdır.
