@@ -1,5 +1,6 @@
 import asyncio
 from collections import defaultdict
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, patch
 
@@ -8,7 +9,16 @@ import pytest
 
 from database import systems
 from database.store import Denied, Store
-from services import club, panel_history, role_links, role_looks, role_order, shop, systems_panel
+from services import (
+    auto_colors,
+    club,
+    panel_history,
+    role_links,
+    role_looks,
+    role_order,
+    shop,
+    systems_panel,
+)
 from services.member_colors import apply_color, drop_boost, keep_visible, locks, set_lock
 
 
@@ -85,7 +95,7 @@ def server():
 
     g.edit_role_positions = AsyncMock(side_effect=move)
     cog = Obj(registry=Obj(locks=defaultdict(asyncio.Lock)))
-    cog.bot = Obj(store=store, get_cog=lambda name: cog)
+    cog.bot = Obj(store=store, get_cog=lambda name: cog, allowed={1})
     yield cog, g, roles
     store.db.close()
 
@@ -458,20 +468,113 @@ def test_level_colors(server):
         return role
 
     g.create_role = AsyncMock(side_effect=create)
-    for levels in ([5, 5, 6, 7], [1, 2, 3, 4], [9, 8, 7, 6], [5, 6, 7], [5, 6, 7, True]):
+    for levels in (
+        [5, 5, 6, 7, 8, 9, 10],
+        [1, 2, 3, 4, 5, 6, 7],
+        [9, 8, 7, 6, 5, 4, 3],
+        [5, 6, 7],
+        [5, 6, 7, 8, 9, 10, True],
+        [None] * 7,
+    ):
         with pytest.raises(Denied):
             asyncio.run(role_looks.set_levels(bot, g, True, levels))
-    asyncio.run(role_looks.set_levels(bot, g, True, [3, 6, 9, 12]))
-    asyncio.run(role_looks.set_levels(bot, g, True, [3, 6, 9, 12]))
+    asyncio.run(role_looks.set_levels(bot, g, True, [None, 3, 6, 9, None, None, 12]))
+    asyncio.run(role_looks.set_levels(bot, g, True, [None, 3, 6, 9, None, None, 12]))
     assert g.create_role.await_count == 4
     assert all(c.kwargs["permissions"].value == 0 for c in g.create_role.await_args_list)
     settings = role_looks.level_settings(bot.store, 1)
     found = [role_looks.tier(bot.store, g, settings, n) for n in (2, 3, 8, 50)]
-    rid = [int(bot.store.get(1, "level_role:" + k)) for k in role_looks.LEVELS]
+    rid = [int(bot.store.get(1, "level_role:" + k)) for k in ("bronz", "gumus", "altin", "elmas")]
     assert found == [None, roles[rid[0]], roles[rid[1]], roles[rid[3]]]
     asyncio.run(role_order.arrange(bot, g, role_order.overview(bot, g)["stamp"]))
     order = ids(g)
     assert max(order.index(r) for r in rid) < order.index(STREAMER) < order.index(MEMBER)
+
+
+def test_auto_colors(server):
+    cog, g, roles = server
+    bot, store = cog.bot, cog.bot.store
+    bot.intents = Obj(members=True)
+    store.put(1, "club_role:game_Rust", LIVE)
+    store.put(1, "club_role:live", None)
+    for rid, name in ((MOD, "Moderatör"), (TRIAL, "Deneme"), (GAME, "∮ Herdaim"), (LIVE, "Rust")):
+        roles[rid].name, roles[rid].colour = name, discord.Colour(0)
+    roles[STREAMER].colour = discord.Colour(0)
+    view = auto_colors.overview(bot, g)
+    found = {int(rid): (color, kind) for rid, _, color, kind in view["rows"]}
+    # Üye, oyun, palet ve renkli roller listeye girmez.
+    assert found == {
+        MOD: ("#3498db", "Yetkili"),
+        TRIAL: ("#a83250", "Yetkili"),
+        GAME: ("#c9a227", "Kendi rolün"),
+        STREAMER: ("#9b5cff", "Statü"),
+    }
+    assert [n for _, n in view["levels"]] == role_looks.DEFAULTS and not view["follow"]
+
+    async def create(**fields):
+        role = Role(100 + len(roles), 1, fields["colour"].value)
+        roles[role.id] = role
+        g.roles.append(role)
+        return role
+
+    g.create_role = AsyncMock(side_effect=create)
+    data = {
+        "action": "systemsSave",
+        "op": "autoColors",
+        "picks": {str(MOD): "#3498db", str(GAME): "#010203"},
+        "open": True,
+        "follow": True,
+    }
+    for picks in ({str(MEMBER): "#010203"}, {str(RED): "#010203"}, {str(MOD): ""}, [], None):
+        with pytest.raises(Denied):
+            asyncio.run(systems_panel.update(bot, g, data | {"picks": picks}))
+    bot.intents.members = False
+    with pytest.raises(Denied):
+        asyncio.run(systems_panel.update(bot, g, data))
+    roles[MOD].edit.assert_not_awaited()
+    bot.intents.members = True
+    before = panel_history.read(bot, g, data)
+    summary = asyncio.run(systems_panel.update(bot, g, data))
+    assert summary.startswith("Otomatik renk • 2 rol boyandı")
+    assert g.create_role.await_count == 7
+    assert roles[GAME].colour.value == 0x010203 and not roles[TRIAL].colour.value
+    after = panel_history.read(bot, g, data)
+    assert after["active"] and after["follow"]
+    changes = panel_history.compare(bot, g, data, before, after)
+    assert {"∮ Herdaim", "Moderatör", "Yeni rolleri boya"} <= {row[0] for row in changes}
+    assert auto_colors.overview(bot, g)["levels"] is None
+    asyncio.run(systems_panel.update(bot, g, {"op": "autoColors", **before}))
+    assert not roles[GAME].colour.value and not roles[MOD].colour.value
+    assert not role_looks.level_settings(store, 1)["active"]
+    assert not auto_colors.following(store, 1)
+    with pytest.raises(Denied):
+        asyncio.run(auto_colors.apply(bot, g, {}, False, False))
+
+
+def test_new_roles_painted_once(server):
+    cog, g, roles = server
+    bot, store = cog.bot, cog.bot.store
+    roles[GAME].colour = roles[TRIAL].colour = discord.Colour(0)
+    now = datetime.now(UTC)
+    for role in roles.values():
+        role.created_at = now - timedelta(days=9)
+    assert asyncio.run(auto_colors.paint_new(bot, g)) == []
+    store.put(1, "auto_color", int(now.timestamp()) - 3600)
+    roles[GAME].created_at = now - timedelta(minutes=20)
+    roles[TRIAL].created_at = now - timedelta(minutes=2)
+    assert asyncio.run(auto_colors.paint_new(bot, g)) == [str(GAME)]
+    assert roles[GAME].colour.value and not roles[TRIAL].colour.value
+    # Kurucu rengi kaldırırsa rol yeniden boyanmaz.
+    roles[GAME].colour = discord.Colour(0)
+    assert asyncio.run(auto_colors.paint_new(bot, g)) == []
+
+
+def test_old_level_settings(server):
+    store = server[0].bot.store
+    store.put(1, "level_colors", '{"active": true, "levels": [5, 10, 20, 35]}')
+    settings = role_looks.level_settings(store, 1)
+    assert settings == {"active": True, "levels": [None, 5, 10, 20, None, None, 35]}
+    assert auto_colors.proposal(store, 1) == role_looks.DEFAULTS
 
 
 def test_color_locks(server):

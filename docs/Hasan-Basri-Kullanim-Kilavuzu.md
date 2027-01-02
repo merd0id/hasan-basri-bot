@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "15.2.0"
+version: "15.3.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v15.2.0 · 98 komut · 25 konu
+v15.3.0 · 98 komut · 25 konu
 
 ## 15.2 üye kartı ve komut kanalı
 
@@ -74,8 +74,9 @@ Takviye ve vakit programları kapalı gelir. Kurucu web panelinde **Ayarlar → 
 
 ### Seviye, geçişli ve özel renkler
 
+- **Otomatik renklendir** · Renksiz rollerin önerilen renklerini incele, istemediklerinin işaretini kaldır ve uygula. Üye, Kayıtsız, oyun, bildirim ve vakit rolleri renksiz kalır. Aynı kayıtta yedi seviye kademesini açabilirsin. Ardından rol sırasını incele.
 - **Bütün roller** · Yetkili rolleri dahil botun altındaki rollerin rengini tek listeden değiştir. İzinler ve üyeler aynı kalır. Botun üstündeki roller ile /renk paletinin rolleri buradan değişmez.
-- **Seviye renkleri** · Bronz, Gümüş, Altın ve Elmas için gereken seviyeyi gir ve aç. Üye yalnızca ulaştığı en yüksek kademeyi taşır. Statü rolü varsa onun rengi, /renk seçimi varsa üyenin rengi önce gelir. Dağıtım birkaç dakika sürebilir. Açtıktan sonra rol sırasını yeniden incele.
+- **Seviye renkleri** · Demir, Bronz, Gümüş, Altın, Platin, Zümrüt ve Elmas için gereken seviyeyi gir ve aç. Boş bıraktığın kademe kullanılmaz. Üye yalnızca ulaştığı en yüksek kademeyi taşır. Statü rolü varsa onun rengi, /renk seçimi varsa üyenin rengi önce gelir. Dağıtım birkaç dakika sürebilir. Açtıktan sonra rol sırasını yeniden incele.
 - **Geçişli renk** · Statü rolü veya market rengi iki renkli olabilir. Discord bu özelliği sunucunun takviye düzeyine göre açar. Kapalıysa panel seçeneği kullandırmaz.
 - **Özel palet renkleri** · Bir /renk seçeneğini yalnızca takviye yapanlara veya belirli bir seviyeye aç. Koşulu koyduğunda rengi kullananlarda kalır. Takviyeye özel renk, takviye bitince kalkar. Bot o sırada kapalıysa renk üyede kalır.
 

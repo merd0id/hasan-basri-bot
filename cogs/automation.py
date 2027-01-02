@@ -31,6 +31,7 @@ from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
 from services import (
+    auto_colors,
     designer,
     member_facts,
     notices,
@@ -791,6 +792,14 @@ class Automation(commands.Cog):
         if enabled(self.s, g.id, "games"):
             await notices.daily(self.bot, g)
 
+    # Kurucu açtıysa sonradan oluşturulan renksiz rolleri boyar.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.auto_colors.paint_new, core.audit.audit_event.
+    async def fresh_roles(self, g):
+        """Yeni rollere renk ver ve loga yaz."""
+        if names := await auto_colors.paint_new(self.bot, g):
+            await audit_event(self.bot, g, "Yeni rol boyandı • " + ", ".join(names)[:500], "role")
+
     # Aktif üye kanalının adını yeniler ve beş dakikalık anonim ölçümü saklar. İlk hatada log
     # yazar, sorun sürerken aynı uyarıyı her turda göndermez.
     # Çağıran: Automation.counter, Automation.tick.
@@ -1255,6 +1264,7 @@ class Automation(commands.Cog):
             if self.tick.current_loop % 5 == 0:
                 jobs.extend([self.active_counter, self.coins, self.invites, self.daily_ready])
                 jobs.extend([self.members, self.boosters, self.time_steps, self.facts])
+                jobs.append(self.fresh_roles)
             if self.tick.current_loop % 10 == 0:
                 jobs.extend([self.counters, self.storage, self.digest])
             for job in jobs:

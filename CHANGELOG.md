@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 15.3.0
+
+- **Otomatik renklendir** · Panel, renksiz yetkili, statü ve kendi rollerin için renk önerir. Listeyi onaylayınca hepsi birlikte boyanır, işlem geçmişinden geri alınır. İstersen sonradan açtığın renksiz roller de boyanır.
+- **Yedi seviye kademesi** · Demir, Bronz, Gümüş, Altın, Platin, Zümrüt ve Elmas. Boş bırakılan kademe kullanılmaz. Seviye renklerini önceden açtıysan eski dört kademen aynen çalışır.
+
 ## 15.2.0
 
 - **Üye kartı** · Kurucu bir üyenin ismini, yaşını, cinsiyetini, doğum gününü, oyunlarını ve rengini panelden veya `/üyekartı` ile elle yazar. Üye kayıtsızsa kart kaydedilince üyeliği de açılır, sunucudan çıkıp girmesi veya form doldurması gerekmez.

@@ -49,9 +49,12 @@ THEMES = {
 # Temada geçiş istenirse bu iki rol ikinci rengini aynı temadaki komşu rolden alır.
 BLENDS = {"partner": "creator", "honor": "champion"}
 LEVELS = {
+    "demir": ("Demir", 0x7A7F87, None),
     "bronz": ("Bronz", 0xCD7F32, None),
     "gumus": ("Gümüş", 0xC0C7D1, None),
     "altin": ("Altın", 0xF5B921, None),
+    "platin": ("Platin", 0x3FC1B0, None),
+    "zumrut": ("Zümrüt", 0x25C982, None),
     "elmas": ("Elmas", 0x7DE3FF, 0xB9A7FF),
 }
 # Renksiz yetkili rolleri için panelin önereceği renkler, küçük harfli rol adına göre.
@@ -61,7 +64,7 @@ STAFF = {
     "moderatör": 0x3498DB,
     "kayıt yetkilisi": 0x1ABC9C,
 }
-DEFAULTS = [5, 10, 20, 35]
+DEFAULTS = [3, 5, 10, 20, 30, 40, 50]
 
 
 # Discord geçişli rengi yalnızca bu özelliği açılmış sunucuda kabul eder.
@@ -278,10 +281,30 @@ async def recolor(store, g, wanted):
 # Seviye renklerinin açık olup olmadığını ve eşiklerini okur.
 # Çağıran: tier, overview, services.panel_history.systems_read.
 def level_settings(store, gid):
-    return json.loads(store.get(gid, "level_colors", "null")) or {
-        "active": False,
-        "levels": DEFAULTS,
-    }
+    """Eşikler LEVELS sırasındadır. None, kullanılmayan kademedir."""
+    saved = json.loads(store.get(gid, "level_colors", "null"))
+    if not saved:
+        return {"active": False, "levels": DEFAULTS}
+    if len(saved["levels"]) == 4:
+        # 15.3.0 öncesinde yalnızca Bronz, Gümüş, Altın ve Elmas vardı.
+        bronze, silver, gold, diamond = saved["levels"]
+        saved["levels"] = [None, bronze, silver, gold, None, None, diamond]
+    return saved
+
+
+# Seviye rollerinin dağıtılabilmesi için gereken ayarları denetler.
+# Çağıran: set_levels, services.auto_colors.apply.
+# Kullandığı: cogs.hub.enabled, database.store.Denied.
+def level_check(bot, g):
+    from cogs.hub import enabled
+
+    if not bot.intents.members:
+        raise Denied("Seviye renkleri için önce üye olaylarını etkinleştir.")
+    if not enabled(bot.store, g.id, "rank"):
+        raise Denied("Seviye renkleri için önce seviye modülünü aç.")
+    ids = bot.store.roles(g.id)
+    if not ids or not g.get_role(ids[1]):
+        raise Denied("Önce /kurulum ile Üye rolünü tanımla.")
 
 
 # Üyenin seviyesine uyan tek rolü bulur. Alt kademe rolleri üyede birikmez.
@@ -290,7 +313,7 @@ def tier(store, g, settings, current):
     """Ulaşılan en yüksek kademenin rolü. Hiçbirine ulaşılmadıysa None."""
     found = None
     for key, need in zip(LEVELS, settings["levels"], strict=True):
-        if current >= need:
+        if need is not None and current >= need:
             found = g.get_role(int(store.get(g.id, "level_role:" + key, 0))) or found
     return found
 
@@ -301,27 +324,20 @@ def tier(store, g, settings, current):
 # Kullandığı: paint, gradients, database.store.Denied, cogs.hub.enabled.
 async def set_levels(bot, g, active, levels):
     """Eşikleri kaydet ve eksik seviye rollerini aç."""
-    from cogs.hub import enabled
-
     store = bot.store
+    needs = [n for n in levels if n is not None] if isinstance(levels, list) else []
     if (
-        not isinstance(levels, list)
+        not needs
         or len(levels) != len(LEVELS)
-        or not all(type(n) is int and 2 <= n <= 1000 for n in levels)
-        or levels != sorted(set(levels))
+        or not all(type(n) is int and 2 <= n <= 1000 for n in needs)
+        or needs != sorted(set(needs))
     ):
         raise Denied("Seviyeler 2–1000 arasında olmalı ve sırayla artmalı.")
     if active:
-        if not bot.intents.members:
-            raise Denied("Önce üye olaylarını etkinleştir.")
-        if not enabled(store, g.id, "rank"):
-            raise Denied("Önce seviye modülünü aç.")
-        ids = store.roles(g.id)
-        if not ids or not g.get_role(ids[1]):
-            raise Denied("Önce /kurulum ile Üye rolünü tanımla.")
+        level_check(bot, g)
         async with club.locks[g.id]:
-            for key, (name, first, second) in LEVELS.items():
-                if g.get_role(int(store.get(g.id, "level_role:" + key, 0))):
+            for (key, (name, first, second)), need in zip(LEVELS.items(), levels, strict=True):
+                if need is None or g.get_role(int(store.get(g.id, "level_role:" + key, 0))):
                     continue
                 role = await g.create_role(
                     name="Seviye • " + name,
