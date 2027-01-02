@@ -27,6 +27,7 @@ def setup():
         fetch_member=AsyncMock(return_value=member),
         get_role=lambda rid: role,
         channels=[],
+        default_role=Obj(permissions=discord.Permissions.none()),
         me=Obj(top_role=9),
     )
     for code in ["guest", "game_Rust", "streamer", "live"]:

@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.5.0
+
+- **Rol eşleştirme** · Yayıncı, Partner ve diğer statüler için botun açtığı rol yerine kendi rolün kullanılabilir. Eski rolü taşıyan üyelere yenisi de verilir. Bağlantı işlem geçmişinden geri alınır.
+
 ## 14.4.1
 
 - **Gerçek rol adları** · Panel, işlem geçmişi ve /profil topluluk rollerini Discord’daki güncel adıyla gösterir. Rolün adını değiştirmek bağlantısını bozmaz.

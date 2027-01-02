@@ -502,6 +502,10 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 .page>.actions{margin-bottom:14px}
 #records>article+article,#shortForm .split>div>article+article,#ops>.pulseBox{margin-top:16px}
 #routes .entry b{margin:0}#routes .entry span{margin-left:auto}
+#linkRows{display:grid;gap:8px;margin:8px 0}
+#linkRows .linkLine{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px;align-items:center;margin:0}
+.linkLine select{margin:0}
+.linkLine.changed>span{font-weight:700}
 /* Tema önizlemesindeki rol adları dar ekranda alt satıra geçer. */
 #roleRows{max-height:420px;overflow:auto;margin:8px 0}
 .roleLine{display:grid;grid-template-columns:minmax(0,1fr) 56px auto;gap:10px;align-items:center;padding:6px 4px 6px 0;border-bottom:1px solid var(--line)}

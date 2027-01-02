@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "14.4.1"
+version: "14.5.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v14.4.1 · 95 komut · 25 konu
+v14.5.0 · 95 komut · 25 konu
 
 ## 14.0 topluluk kurulumu
 
@@ -15,6 +15,7 @@ v14.4.1 · 95 komut · 25 konu
 3. Yayın Merkezi kurulumunu onayla. Üyeler duyuruları ve takvimi okur, klipler ve sohbete yazabilir, ses odasında dinleyebilir. Yayıncılar konuşabilir ve kulisi görebilir. Mevcut kanalların izinleri değişmez.
 4. Canlı Yayında ve Yayın Bildirimi rollerini oluştur. Yayın bildirimlerinden takibi ekle, duyuru kanalını ve isteğe bağlı bildirim rolünü seç. Canlı rolü için Twitch veya Kick hesabını ilgili yayıncının kimliğine bağla. İlk takip sırasında süren yayın duyurulmaz. Kick için bot.env içinde KICK_ACCESS_TOKEN gerekir. Süresi dolarsa yenile. YouTube takibi yeni videolar içindir.
 5. Kayıt formundan verilmesini istediğin oyun rollerini aç. Onaylanan yeni başvurularda seçimler işlenir. Önceden kayıtlı üyeler /profil üzerinden tercih yapabilir.
+   Kendi açtığın rolleri kullanmak için **Rol eşleştirme** bölümünden her statünün rolünü seç. Rolün üyelerden fazla sunucu izni olmamalı ve başka bir özellikte kullanılmamalıdır. Kanal erişimi verebilir, yönetim izni veremez. Eski roller silinmez.
 6. Statü renkleri bölümünden Canlı, Pastel veya Neon temayı uygula ya da rolleri tek tek boya. **Üye listesinde ayrı göster** açıksa rol, üye kendi rengini seçmiş olsa da listede ayrı başlıkta görünür.
 7. Rol sırası bölümünde önerilen sırayı incele ve **Rol sırasını düzenle** ile onayla. Yetkili rolleri en üstte kalır. Altında sırayla /renk seçimleri, market renkleri ve statü renkleri gelir. Üye rolünü renksiz bırak, yoksa market ve statü renkleri görünmez.
 
