@@ -1018,7 +1018,7 @@ function arrivalStudio(s){
  // Kullandığı: sub, read.
  function preview(){
   const a=read(),approval=kind.value==="approval",title=approval?"Başvurun onaylandı":plain(a.title);
-  example.üye={join:"@Deniz",leave:"@Deniz (Deniz)"}[kind.value]||"Deniz";
+  example.üye=kind.value==="leave"?"@Deniz (Deniz)":"@Deniz";
   el("arrHeading").textContent=a.embed||approval?title:"";
   el("arrBubble").classList.toggle("arrEmbedded",a.embed);
   el("sample").textContent=sub(a.body)+(approval?"\n\n🚀 Sunucuda /kayıt yaz. Rengini seç, oyun rolünü al, ekip kur.\n❓ Bütün komutlar için /yardım kullan.":"");

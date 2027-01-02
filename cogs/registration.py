@@ -65,7 +65,7 @@ DEFAULT_DM = "{üye}, {sunucu} sunucusuna hoş geldin! Üye kanalları artık sa
 def approval_message(store, guild, target):
     body = store.get(guild.id, "approval_dm") or DEFAULT_DM
     return (
-        body.replace("{sunucu}", clean(guild.name)).replace("{üye}", clean(target.display_name))
+        body.replace("{sunucu}", clean(guild.name)).replace("{üye}", target.mention)
         + "\n\n❓ Komutları keşfetmek için **/yardım**, isim rengin için **/renk** kullan."
     )
 

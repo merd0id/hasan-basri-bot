@@ -112,6 +112,9 @@ def test_leave_and_mention(context):
         # Veda etiketi bildirim göndermez, görsel başlıkta ise düz ad kalır.
         assert not ch.send.await_args.kwargs["allowed_mentions"].users
         assert wc.expand(bot.store, g, user, "{üye}", "leave", True) == "Ece"
+        # Kalan mesaj türlerinde de {üye} etikettir.
+        for kind in ("dm", "approval", "intro"):
+            assert wc.expand(bot.store, g, user, "{üye}", kind) == "<@3>"
         user.bot = True
         await wc.send_event(bot, g, user, "leave")
         assert ch.send.await_count == 2

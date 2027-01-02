@@ -428,7 +428,7 @@ BOOST = (
         1,
         500,
         required=True,
-        hint="Üyenin adı için {üye} yaz.",
+        hint="Üyeyi etiketlemek için {üye} yaz.",
     ),
 )
 

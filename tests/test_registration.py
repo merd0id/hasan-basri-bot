@@ -343,8 +343,8 @@ def test_application_profile(store):
     last = db.latest(1, 12)
     assert last.age is None and not any((last.gender, last.birthday, last.favorite))
     store.put(1, "approval_dm", "Selam {üye}, burası {sunucu}.")
-    dm = approval_message(store, Obj(id=1, name="Ottoman"), Obj(display_name="Ali"))
-    assert "Selam Ali, burası Ottoman." in dm and "/yardım" in dm
+    dm = approval_message(store, Obj(id=1, name="Ottoman"), Obj(mention="<@12>"))
+    assert "Selam <@12>, burası Ottoman." in dm and "/yardım" in dm
 
 
 # Başvuru önizlemesini ve yalnızca kayıt yetkilisi rolünün etiketlendiğini sınar.
@@ -408,6 +408,7 @@ def test_closed_dms_keep_approval(store):
         target = Obj(
             id=12,
             display_name="Ali",
+            mention="<@12>",
             send=AsyncMock(
                 side_effect=discord.Forbidden(Obj(status=403, reason="Forbidden"), "closed")
             ),
