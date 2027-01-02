@@ -1229,9 +1229,18 @@ class Dashboard(commands.Cog):
                 return web.json_response({"systems": result})
             except Denied as exc:
                 return web.json_response({"problem": str(exc)}, status=400)
-            except discord.HTTPException:
+            except discord.HTTPException as exc:
+                log.warning(
+                    "Sistem ayarı tamamlanamadı • %s • %s • %s",
+                    data.get("op"),
+                    exc.status,
+                    exc.code,
+                )
                 return web.json_response(
-                    {"problem": "Discord işlemi doğrulamadı. İzinleri ve rol sırasını kontrol et."},
+                    {
+                        "problem": "Discord işlemi doğrulamadı. İzinleri ve rol sırasını kontrol et. "
+                        f"Hata kodu {exc.code or exc.status}."
+                    },
                     status=400,
                 )
         if action in MANAGE:
