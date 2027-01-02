@@ -1,6 +1,7 @@
 """Renk seçme koşulu, yetkili renklerinin ayrılması ve koşul dışı renklerin kaldırılması."""
 
 import asyncio
+import copy
 import json
 from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock
@@ -217,3 +218,34 @@ def test_registration_skips_color_page(club):
     assert asyncio.run(labels()) == (False, "Devam et · Renk seç (2/2)")
     cog.bot.store.put(1, "color_access", json.dumps({"staff": True, "boost": True, "need": 20}))
     assert asyncio.run(labels()) == (True, "Başvuruyu gönder")
+
+
+# discord.py sıralamadan sonra rolleri yeni nesnelerle değiştirir, eski nesnede eski sıra kalır.
+def test_role_above_bot_survives_reorder(club):
+    cog, g, roles, _ = club
+    owner = Role(50, 30, 0xC0392B, KICK)
+    owner.name = "Kurucu"
+    owner.edit = AsyncMock(
+        side_effect=discord.Forbidden(Obj(status=403, reason=""), {"code": 50013, "message": ""})
+    )
+    roles[50] = owner
+    g.roles.append(owner)
+    move = g.edit_role_positions
+
+    async def renumber(positions, reason):
+        await move(positions, reason=reason)
+        for spot, role in enumerate(sorted(g.roles)):
+            new = copy.copy(role)
+            # Discord yeni rollerden sonra botun numarasını eski Kurucu numarasının üstüne taşır.
+            new.position = spot + 40 if spot else 0
+            if role is not owner:
+                new.edit = AsyncMock(side_effect=new.change)
+            roles[role.id] = new
+        g.roles[:] = roles.values()
+        g.me.top_role = roles[BOT]
+
+    g.edit_role_positions = renumber
+    asyncio.run(systems_panel.update(cog.bot, g, RULE))
+    assert color_access.access(cog.bot.store, 1)
+    assert roles[50].colour.value and not roles[MOD].colour.value
+    owner.edit.assert_not_awaited()

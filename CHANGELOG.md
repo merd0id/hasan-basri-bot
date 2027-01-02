@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 15.4.1
+
+- **Renk seçme koşulu** · Koşul ilk kez uygulanırken botun üstündeki Kurucu rolüne dokunulup 50013 hatası alınması düzeltildi.
+
 ## 15.4.0
 
 - **Kimler renk seçebilir?** · `/renk` yetkililere, takviye yapanlara veya belirli bir seviyeye ayrılabilir. Koşulu karşılamayan üyenin seçtiği renk kalkar, isminde rolünün rengi görünür. Kayıt formu renk sormaz.
