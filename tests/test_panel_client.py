@@ -157,3 +157,19 @@ def test_exit_always_leaves():
     for seen in (done, broken, expired):
         assert seen["gone"] == "/" and seen["reset"] == 1 and not seen["said"]
     assert offline == {"said": 1, "reset": 0, "gone": "", "locked": False}
+
+
+# Panel dosyaları tek betikte birleşir. Aynı adlı iki işlevden yalnızca sonuncusu çalışır.
+def test_panel_function_names_are_unique():
+    import re
+    from collections import Counter
+    from pathlib import Path
+
+    names = Counter(
+        name
+        for path in Path("services/panel").glob("*.js")
+        for name in re.findall(
+            r"^(?:async )?(?:function|const|let) (\w+)", path.read_text("utf-8"), re.MULTILINE
+        )
+    )
+    assert [name for name, count in names.items() if count > 1] == []

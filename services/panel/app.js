@@ -2469,6 +2469,37 @@ function drawLocks({locks}){
   x.rule.onchange=()=>{x.level.disabled=x.rule.value!=="level";};
   x.rule.onchange();
 }
+// Renk seçme koşulunu ve koşul dışında kalacak üye sayısını gösterir.
+// Çağıran: drawSystems.
+// Kullandığı: sysNumber, sysReview.
+function drawColorRule(rule,refill){
+  const form=el("sysAccess"),x=form.elements;
+  el("accessState").textContent=rule.active?"Koşullu":"Herkese açık";
+  if(refill){x.staff.checked=rule.staff;x.boost.checked=rule.boost;x.need.value=rule.need??"";}
+  const lost=()=>{
+    const need=sysNumber(form,"need");
+    return rule.holders.filter(([staff,boost,level])=>!(x.staff.checked&&staff||x.boost.checked&&boost||need&&level>=need)).length;
+  };
+  const note=()=>{
+    const above=rule.visible.filter(r=>r[1]).map(r=>r[0]),left=rule.visible.filter(r=>!r[1]).map(r=>r[0]);
+    el("accessNote").textContent=rule.problem||[
+      lost()?"Renk seçmiş "+lost()+" üye koşulun dışında, renkleri kalkar.":"Renk seçmiş üyelerin hepsi koşulu karşılıyor.",
+      x.staff.checked&&above.length?above.join(", ")+" botun üstünde. Seçilen renk görünsün diye rengini Discord’dan kaldır.":"",
+      rule.active&&rule.staff&&left.length?left.join(", ")+" yeniden renklendirilmiş. Koşulu tekrar uygula.":""
+    ].filter(Boolean).join(" ");
+  };
+  for(const box of [x.staff,x.boost,x.need])box.oninput=note;
+  note();
+  el("accessOff").hidden=!rule.active;
+  el("accessOff").onclick=()=>sysReview("Renk seçimi herkese açılsın mı?","Bütün kayıtlı üyeler /renk kullanabilir. Yetkili rolleri kendi rengine döner.","colorAccess",{active:false});
+  form.onsubmit=e=>{
+    e.preventDefault();
+    sysReview("Renk seçme koşulu uygulansın mı?",[
+      lost()?lost()+" üyenin seçtiği renk birkaç dakika içinde kalkar ve geri alınca geri gelmez.":"",
+      x.staff.checked?"Yetkili renkleri yetkisiz ayrı rollere taşınır, yetkili rollerinin kendisi renksiz görünür. İzinler ve üyelerin yetkisi değişmez. Rol sırası da düzenlenir.":""
+    ].filter(Boolean).join(" ")||"Koşul hemen geçerli olur.","colorAccess",{active:true,staff:x.staff.checked,boost:x.boost.checked,need:sysNumber(form,"need")});
+  };
+}
 // Önerilen rol sırasını yukarıdan aşağıya çizer. Sıra doğruysa düğmeyi gizler.
 // Çağıran: drawSystems.
 // Kullandığı: item, sysReview.
@@ -2527,6 +2558,7 @@ function drawSystems(s,op){
   drawLooks(s.looks,op);
   drawLinks(s.links||{codes:[],roles:[]},!op||op==="clubLink");
   drawOrder(s.order||{});
+  drawColorRule(s.access||{holders:[],visible:[]},!op||op==="colorAccess");
   drawAuto(s.auto||{rows:[],levels:null,follow:false,limit:0},s.order||{},op);
   el("clubHub").onclick=()=>sysReview("Yayın Merkezi kurulsun mu?","Yayıncı ve Partner Yayıncı gerektirir. Üyelere canlı yayınlar, duyurular, klipler, takvim, sohbet ve ses odası açılır. Kulis yalnızca yayıncılara açılır. Mevcut kanallar korunur.","clubHub",{});
   // Sistemin etkin veya kapalı olduğunu rozete yazar.

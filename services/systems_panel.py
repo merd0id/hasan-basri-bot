@@ -8,6 +8,7 @@ from services import (
     auto_colors,
     banter,
     club,
+    color_access,
     feeds,
     member_colors,
     role_links,
@@ -89,6 +90,7 @@ def overview(bot, g):
         "links": role_links.overview(store, g),
         "auto": auto_colors.overview(bot, g),
         "order": role_order.overview(bot, g),
+        "access": color_access.overview(bot, g),
         "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
         "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
         "steps": [[n, m, warnings.label(m)] for n, m in sorted(warnings.steps(store, gid).items())],
@@ -220,6 +222,12 @@ async def update(bot, g, data):
             return await auto_colors.restore(bot, g, data)
         return await auto_colors.apply(
             bot, g, data.get("picks"), flag(data, "open"), flag(data, "follow")
+        )
+    if op == "colorAccess":
+        if not flag(data, "active"):
+            return await color_access.configure(bot, g, False)
+        return await color_access.configure(
+            bot, g, True, flag(data, "staff"), flag(data, "boost"), data.get("need")
         )
     if op == "clubLink":
         count, given = await role_links.link(store, g, data.get("links"), flag(data, "move"))

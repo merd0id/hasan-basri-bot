@@ -107,10 +107,10 @@ def reject_palette_role(store, guild_id, role_id):
         raise Denied("İsim renkleri için /renk kullan.")
     if store.db.execute(
         """SELECT 1 FROM preferences WHERE guild=? AND value=? AND (key GLOB 'vip_*'
-        OR key GLOB 'time_role:*' OR key GLOB 'time_star:*')""",
+        OR key GLOB 'time_role:*' OR key GLOB 'time_star:*' OR key GLOB 'staff_color:*')""",
         (guild_id, str(role_id)),
     ).fetchone():
-        raise Denied("Takviye ve vakit rolleri kendiliğinden verilir.")
+        raise Denied("Takviye, vakit ve yetkili rengi rolleri kendiliğinden verilir.")
 
 
 # Yardım, profil, afk, oylama, etkinlik ve rol seçimi gibi herkese açık komutları toplar.

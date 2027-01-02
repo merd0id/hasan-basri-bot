@@ -18,7 +18,7 @@ from core.permissions import access, policy_allows
 from core.screens import INFO, MENU, SETTINGS, SUCCESS, personal, screen_modal
 from core.theme import ACCENT
 from database.store import Denied
-from services import club, member_facts, vip
+from services import club, color_access, member_facts, vip
 from services.member_colors import (
     PALETTE,
     add_color,
@@ -358,7 +358,10 @@ class ColorPicker(View):
         rules = locks(store, i.guild_id)
         rule = rules.get(self.pending) if self.pending != self.current else None
         closed = bool(rule) and not unlocked(i.client, i.guild, i.user, rule)
-        self.apply.disabled = self.pending is None or closed
+        allowed = color_access.eligible(i.client, i.guild, i.user)
+        self.apply.disabled = (
+            self.pending is None or closed or (not allowed and self.pending != "Varsayılan")
+        )
         choices = options(colors, rules)
         self.choose.options = choices + [reset_option()]
         for option in self.choose.options:
@@ -378,7 +381,14 @@ class ColorPicker(View):
             value=f"{total} renk · Sayfa {self.page + 1}/{max(1, (total + 23) // 24)}",
         )
         card.set_footer(text="Hasan Basri  •  İsim renkleri")
-        if closed:
+        if not allowed:
+            card.add_field(
+                name="🔒 Renk seçemezsin",
+                value=color_access.text(color_access.access(store, i.guild_id))
+                + " İsminde rolünün rengi görünür.",
+                inline=False,
+            )
+        elif closed:
             card.add_field(name="🔒 Bu renk kilitli", value=lock_text(rule), inline=False)
         if blocker:
             card.add_field(
@@ -711,6 +721,10 @@ class ApplicationPreview(View):
             "birthday": birthday,
         }
         self.color = None
+        # Yeni üye renk seçme koşulunu henüz karşılayamaz, ikinci sayfa açılmaz.
+        self.direct = bool(color_access.access(self.store, self.guild.id))
+        if self.direct:
+            self.next_step.label, self.next_step.emoji = "Başvuruyu gönder", "📨"
 
     # Onaydan sonra üyeye verilecek takma adı sunucu şablonuyla önizler.
     # Çağıran: ApplicationPreview.card.
@@ -726,8 +740,13 @@ class ApplicationPreview(View):
         d = self.data
         embed = panel(
             self.guild,
-            "📝  Başvurun · 1/2 tamamlandı",
-            "Bilgilerini kontrol et. **Devam et** ile ikinci sayfada isim rengini seç ve başvurunu gönder.\nOnaydan sonra sunucudaki takma adını diğer üyeler de görebilir.",
+            "📝  Başvurunu kontrol et" if self.direct else "📝  Başvurun · 1/2 tamamlandı",
+            (
+                "Bilgilerin doğruysa **Başvuruyu gönder** düğmesine bas."
+                if self.direct
+                else "Bilgilerini kontrol et. **Devam et** ile ikinci sayfada isim rengini seç ve başvurunu gönder."
+            )
+            + "\nOnaydan sonra sunucudaki takma adını diğer üyeler de görebilir.",
         )
         embed.add_field(
             name="🏷️ Onay sonrası görünen ad", value=clean(self.nickname()), inline=False
@@ -766,7 +785,11 @@ class ApplicationPreview(View):
         label="Devam et · Renk seç (2/2)", emoji="🎨", style=discord.ButtonStyle.primary
     )
     async def next_step(self, i, button):
-        await i.response.send_modal(ColorForm(self))
+        if not self.direct:
+            return await i.response.send_modal(ColorForm(self))
+        await i.response.defer()
+        await module(i).submit(i, color=None, **self.data)
+        self.stop()
 
     # Birinci sayfayı yazılan yanıtlarla yeniden açar.
     # Çağıran: düğmeye basılması.
@@ -1332,6 +1355,9 @@ class Decision(View):
         ]
         for opt in self.color.options:
             opt.default = opt.value == (self.snapshot.favorite or "__clear__")
+        if color_access.access(self.cog.bot.store, self.snapshot.guild):
+            self.color.disabled = True
+            self.color.placeholder = "🔒 Renk seçimi koşula bağlı"
 
     # Başvuru bilgisini, notları ve onayda yapılacak rol ile ad değişikliklerini gösterir.
     # Çağıran: Decision.step, Decision.save, Decision.palette.
@@ -2068,6 +2094,8 @@ class Registration(commands.Cog):
             if row
             else None
         )
+        if approve and choice and not color_access.eligible(self.bot, guild, target):
+            choice = None  # Renk, başvurudan sonra koşula bağlanmış.
         feedback = []
         if approve and row and row.games:
             for game in row.games.split(","):

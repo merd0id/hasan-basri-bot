@@ -323,7 +323,7 @@ GUIDE = {
     ),
     "renk": (
         "",
-        "İsim önizlemesini kontrol et, Uygula ile kaydet. Favorilerine renk ekleyebilirsin. Varsayılan ile renk tercihini kaldır. Seçtiğin renk statü ve market renklerinden önce gelir, yetkili rolleri hariç.",
+        "İsim önizlemesini kontrol et, Uygula ile kaydet. Favorilerine renk ekleyebilirsin. Varsayılan ile renk tercihini kaldır. Seçtiğin renk rol renklerinden önce gelir. Sunucu sahibi renk seçimini yetkililere, takviye yapanlara veya belirli bir seviyeye ayırabilir.",
     ),
     "rol": ("rol:@Valorant", "Aynı rolü tekrar seçerek bırakabilirsin."),
     "rolyönet": (

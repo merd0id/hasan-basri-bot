@@ -239,18 +239,29 @@ def obstacle(g, role, palette):
     """Engel yoksa boş metin döner."""
     if role >= g.me.top_role:
         return "Botun üstünde, Discord’dan değiştir"
-    if role.id in palette:
-        return "/renk paleti"
-    return ""
+    return palette.get(role.id, "")
 
 
-# Paletin açtığı rol kimliklerini toplar.
-# Çağıran: every, recolor, overview.
-# Kullandığı: services.member_colors.custom_colors.
+# Yetkili rollerinin rengini taşıyan yetkisiz rolleri bulur.
+# Çağıran: palette_roles, services.color_access, services.role_order.plan.
+def staff_colors(store, g):
+    """{yetkili rol kimliği: renk rolü} sözlüğü."""
+    rows = store.db.execute(
+        "SELECT key,value FROM preferences WHERE guild=? AND key GLOB 'staff_color:*'", (g.id,)
+    )
+    return {int(key[12:]): role for key, rid in rows if (role := g.get_role(int(rid)))}
+
+
+# Rengi başka yerden yönetilen rolleri nedeniyle toplar: /renk paleti ve rengi ayrı role taşınan
+# yetkili rolleri.
+# Çağıran: every, recolor, overview, services.auto_colors.plan.
+# Kullandığı: staff_colors, services.member_colors.palette_ids.
 def palette_roles(store, g):
-    from services.member_colors import PALETTE, custom_colors
+    """{rol kimliği: neden} sözlüğü."""
+    from services.member_colors import palette_ids
 
-    return {int(store.get(g.id, "palette:" + n, 0)) for n in PALETTE | custom_colors(store, g.id)}
+    moved = {rid: f"Rengi “{r.name}” rolünde" for rid, r in staff_colors(store, g).items()}
+    return dict.fromkeys(palette_ids(store, g.id), "/renk paleti") | moved
 
 
 # Panelden boyanabilen bütün rollerin renklerini okur. Toplu işlem geri alınırken kullanılır.

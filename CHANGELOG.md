@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 15.4.0
+
+- **Kimler renk seçebilir?** · `/renk` yetkililere, takviye yapanlara veya belirli bir seviyeye ayrılabilir. Koşulu karşılamayan üyenin seçtiği renk kalkar, isminde rolünün rengi görünür. Kayıt formu renk sormaz.
+- **Yetkilinin rengi** · Koşul açıkken yetkilinin seçtiği renk de görünür. Yetkili renkleri bunun için yetkisiz ayrı rollere taşınır, izinler ve yetki sırası değişmez.
+- **Renk rolü sırası** · Aynı sırayı paylaşan roller varken yeni seçilen rengin altta kalıp görünmemesi düzeltildi.
+
 ## 15.3.2
 
 - **Rol sırası** · Discord'da aynı sırada duran roller varken sıralamanın reddedilmesi düzeltildi. Bot hiçbir rolü kendi sırasına veya üstüne taşımaz.

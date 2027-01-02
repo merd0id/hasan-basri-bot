@@ -32,6 +32,7 @@ from database.rewards import award_tags
 from database.store import Denied
 from services import (
     auto_colors,
+    color_access,
     designer,
     member_facts,
     notices,
@@ -792,6 +793,20 @@ class Automation(commands.Cog):
         if enabled(self.s, g.id, "games"):
             await notices.daily(self.bot, g)
 
+    # Renk seçme koşulunu karşılamayan üyelerden /renk rolünü alır, yetkili renklerini dağıtır.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.color_access.sweep, core.audit.audit_event.
+    async def colors(self, g):
+        """Rengi kaldırılan üyeleri loga yaz."""
+        if dropped := await color_access.sweep(self.bot, g):
+            names = ", ".join(f"<@{m.id}>" for m in dropped[:20])
+            await audit_event(
+                self.bot,
+                g,
+                f"Renk seçme koşulu • {len(dropped)} üyenin rengi kaldırıldı • {names}",
+                "color",
+            )
+
     # Kurucu açtıysa sonradan oluşturulan renksiz rolleri boyar.
     # Çağıran: Automation.tick.
     # Kullandığı: services.auto_colors.paint_new, core.audit.audit_event.
@@ -1264,7 +1279,7 @@ class Automation(commands.Cog):
             if self.tick.current_loop % 5 == 0:
                 jobs.extend([self.active_counter, self.coins, self.invites, self.daily_ready])
                 jobs.extend([self.members, self.boosters, self.time_steps, self.facts])
-                jobs.append(self.fresh_roles)
+                jobs.extend([self.fresh_roles, self.colors])
             if self.tick.current_loop % 10 == 0:
                 jobs.extend([self.counters, self.storage, self.digest])
             for job in jobs:

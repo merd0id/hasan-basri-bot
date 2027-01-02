@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "15.3.2"
+version: "15.4.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v15.3.2 · 98 komut · 25 konu
+v15.4.0 · 98 komut · 25 konu
 
 ## 15.2 üye kartı ve komut kanalı
 
@@ -78,6 +78,7 @@ Takviye ve vakit programları kapalı gelir. Kurucu web panelinde **Ayarlar → 
 - **Bütün roller** · Yetkili rolleri dahil botun altındaki rollerin rengini tek listeden değiştir. İzinler ve üyeler aynı kalır. Botun üstündeki roller ile /renk paletinin rolleri buradan değişmez.
 - **Seviye renkleri** · Demir, Bronz, Gümüş, Altın, Platin, Zümrüt ve Elmas için gereken seviyeyi gir ve aç. Boş bıraktığın kademe kullanılmaz. Üye yalnızca ulaştığı en yüksek kademeyi taşır. Statü rolü varsa onun rengi, /renk seçimi varsa üyenin rengi önce gelir. Dağıtım birkaç dakika sürebilir. Açtıktan sonra rol sırasını yeniden incele.
 - **Geçişli renk** · Statü rolü veya market rengi iki renkli olabilir. Discord bu özelliği sunucunun takviye düzeyine göre açar. Kapalıysa panel seçeneği kullandırmaz.
+- **Kimler renk seçebilir?** · /renk kullanımını yetkililere, takviye yapanlara veya belirli bir seviyeye ayır. Koşullardan birini karşılamak yeter. Yetkili seçeneği, yetkili renklerini yetkisiz ayrı rollere taşır, böylece yetkilinin seçtiği renk görünür. Koşul dışındaki üyelerin seçtiği renk birkaç dakika içinde kalkar. **Herkese aç** yetkili rollerinin rengini geri verir.
 - **Özel palet renkleri** · Bir /renk seçeneğini yalnızca takviye yapanlara veya belirli bir seviyeye aç. Koşulu koyduğunda rengi kullananlarda kalır. Takviyeye özel renk, takviye bitince kalkar. Bot o sırada kapalıysa renk üyede kalır.
 
 Tema, rol rengi, seviye ve koşul değişiklikleri işlem geçmişinden geri alınabilir. Seviye renkleri geri alınınca roller sunucuda kalır, üyelerden kaldırılır.
@@ -1228,7 +1229,7 @@ Listeden kaldırmak için etkin:False kullan. Paneli göndermek için yalnızca 
 
 `/renk`
 
-24 seçenekten birini seç. Varsayılan ile renk tercihini kaldır. Seçtiğin renk statü ve market renklerinden önce gelir. Varsayılan seçiliyken rolünün rengi görünür. Yetkili rollerinin rengi değişmez.
+24 seçenekten birini seç. Varsayılan ile renk tercihini kaldır. Seçtiğin renk rol renklerinden önce gelir. Varsayılan seçiliyken rolünün rengi görünür. Sunucu sahibi renk seçimini yetkililere, takviye yapanlara veya belirli bir seviyeye ayırabilir.
 
 #### /rol
 
