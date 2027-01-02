@@ -186,10 +186,15 @@ async def split(bot, g):
     carriers = staff_colors(store, g)
     safe(bot, g, carriers)
     await dress(g, carriers)
+    # Sıralama rolleri yeni nesnelerle değiştirir. Eski nesnedeki sıra, botun üstündeki Kurucu
+    # rolünü altta gösterebilir.
     plain = [
         (role, ["", ""])
-        for role, _ in jobs
-        if role.id in carriers and role.colour.value and role < g.me.top_role
+        for old_role, _ in jobs
+        if (role := g.get_role(old_role.id))
+        and role.id in carriers
+        and role.colour.value
+        and role < g.me.top_role
     ]
     if plain:
         await repaint(g, plain, "Renk ayrı role taşındı", "")
