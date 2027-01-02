@@ -17,7 +17,7 @@ from cogs.registration import Registration
 from database import programs as ledger
 from database.registration import Applications
 from database.store import Denied, Store
-from services import member_facts, role_links, role_order, setup_panel, vakit, vip
+from services import member_facts, progress_rooms, role_links, role_order, setup_panel, vakit, vip
 from services.canvas import BOOST
 from services.cards import profile_card
 from services.ranking import LOCAL, Ranking, today
@@ -429,3 +429,72 @@ def test_cards(world):
     assert vip.theme(store, 1, g.get_member(ADA)) is None
     boost(bot, g)
     assert vip.theme(store, 1, g.get_member(ADA)) == "takviye"
+
+
+# Kanal kurulumunun eksikleri açtığını, duyurulara bağladığını ve tekrarında çoğaltmadığını sınar.
+def test_progress_rooms(world):
+    bot, g, store = world
+    rooms, made = {}, iter(range(300, 400))
+    g.me = MagicMock(guild_permissions=discord.Permissions.all())
+    g.get_channel = lambda cid: rooms.get(cid)
+
+    def add(name, category=None, **fields):
+        room = Obj(id=next(made), name=name, category_id=category and category.id, **fields)
+        room.channels = []
+
+        async def edit(category, sync_permissions, reason):
+            assert not sync_permissions
+            room.category_id = category.id
+
+        room.edit = edit
+        rooms[room.id] = room
+        return room
+
+    g.create_text_channel = AsyncMock(side_effect=add)
+    g.create_category = AsyncMock(side_effect=add)
+    old, chosen = add("genel-seviye"), add("Topluluk")
+    store.put(1, "level_channel", old.id)
+    store.put(1, "time_program", json.dumps({"star": 77}))
+    run = setup_panel.GROUPS["time"].actions["channels"].run
+    c = setup_panel.Context(bot, g, OWNER)
+
+    def build(category, move=False):
+        return asyncio.run(run(c, {"category": category, "move": move}))
+
+    # Yarıda kalan kurulum açılan kanalı unutmaz.
+    fail = discord.HTTPException(Obj(status=500, reason=""), "")
+    first = add("⏳・vakit", chosen)
+    g.create_text_channel.side_effect = [first, fail]
+    with pytest.raises(discord.HTTPException):
+        build(chosen)
+    settings = vakit.program(store, 1)
+    assert settings["channel"] == first.id and settings["star"] == 77 and not settings["active"]
+    g.create_text_channel.side_effect = add
+    assert "Açılan: 🤖・komutlar" in build(chosen)
+    made_rules = g.create_text_channel.await_args.kwargs["overwrites"]
+    assert made_rules[g.default_role].view_channel is False
+    assert made_rules[g.get_role(MEMBER)].send_messages is True
+    assert (
+        progress_rooms.rules(g, g.get_role(MEMBER), False)[g.get_role(MEMBER)].send_messages
+        is False
+    )
+    count = len(rooms)
+    assert build(chosen).startswith("Yerinde kalan: genel-seviye") and len(rooms) == count
+    assert old.category_id is None
+    assert "Taşınan: genel-seviye" in build(chosen, True) and old.category_id == chosen.id
+    assert int(store.get(1, "level_channel")) == old.id
+    # Kategori seçilmezse yenisi bir kez açılır.
+    store.put(1, "level_channel", None)
+    store.put(1, "progress_commands", None)
+    build(None)
+    store.put(1, "level_channel", None)
+    build(None)
+    g.create_category.assert_awaited_once()
+    # Dolu kategori ve eksik Üye rolü baştan reddedilir.
+    store.put(1, "level_channel", None)
+    chosen.channels = [None] * 50
+    with pytest.raises(Denied):
+        build(chosen)
+    g.roles.remove(g.get_role(MEMBER))
+    with pytest.raises(Denied):
+        build(None)

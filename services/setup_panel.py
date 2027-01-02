@@ -522,6 +522,42 @@ async def time_save(c, v):
     await vakit.configure(c.bot, c.g, kept | lists | {"channel": channel})
 
 
+# Seviye ve vakit kanallarını kurar, hangilerinin açıldığını ve yerinde kaldığını bildirir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.progress_rooms.build.
+async def progress_create(c, v):
+    from services import progress_rooms
+
+    made, moved, kept = await progress_rooms.build(c.store, c.g, v["category"], v["move"])
+    parts = (("Açılan", made), ("Taşınan", moved), ("Yerinde kalan", kept))
+    return " · ".join(f"{label}: {', '.join(names)}" for label, names in parts if names)
+
+
+# Seviye ve vakit sayfalarında aynı düğme bulunur.
+PROGRESS = {
+    "channels": Action(
+        "Seviye ve vakit kanallarını kur",
+        "Seviye, vakit ve komut kanallarını bir kategoride açar, duyuruları bağlar. "
+        "Yalnızca onaylı üyeler görür.",
+        progress_create,
+        (
+            Field(
+                "category",
+                "Kategori",
+                "category",
+                hint="Boş bırakırsan “Seviye ve Vakit” kategorisi açılır.",
+            ),
+            Field(
+                "move",
+                "Bağlı kanalları da taşı",
+                "bool",
+                hint="Duyurulara önceden bağladığın kanallar bu kategoriye geçer, izinleri değişmez.",
+            ),
+        ),
+    )
+}
+
+
 # Seviye
 
 XP = (
@@ -1232,6 +1268,7 @@ GROUPS = {
                 forget("reward:", "Ödül kaldırıldı."),
             )
         },
+        PROGRESS,
     ),
     "boost": Group(
         "Takviye programı",
@@ -1260,6 +1297,7 @@ GROUPS = {
         TIME,
         time_values,
         time_save,
+        actions=PROGRESS,
     ),
     "rooms": Group(
         "Özel odalar",

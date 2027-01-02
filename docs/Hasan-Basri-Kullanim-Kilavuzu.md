@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "15.0.0"
+version: "15.1.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v15.0.0 · 97 komut · 25 konu
+v15.1.0 · 97 komut · 25 konu
 
 ## 15.0 takviye, vakit ve üye profili
 
@@ -28,6 +28,15 @@ Takviye ve vakit programları kapalı gelir. Kurucu web panelinde **Ayarlar → 
 - Program ilk açıldığında geçmişte kazanılmış basamakların ödülleri de yatar, toplu duyuru yapılmaz. Bir basamağın ödülü bir kez verilir.
 - Pazartesi günü geçen haftanın ses ve yazı birincileri seçilir. En az 1 saat ses veya 20 puanlı mesaj gerekir. **Haftanın Sesi** ve **Haftanın Kalemi** rolleri bir hafta taşınır.
 - `/vakit` bugünkü, haftalık ve toplam vakti, sıradaki basamağı ve haftanın ilk üçünü gösterir.
+
+### Seviye ve vakit kanalları
+
+**Seviye ve ödüller** veya **Vakit programı** sayfasındaki **Seviye ve vakit kanallarını kur** düğmesi üç kanal açar.
+
+- **seviye** kanalında seviye atlayanlar, **vakit** kanalında basamaklar ve haftanın yıldızları duyurulur. İkisine yalnızca bot yazar. **komutlar** kanalında üyeler komut kullanır.
+- Mevcut bir kategori seç veya boş bırak. Boş bırakınca **Seviye ve Vakit** kategorisi açılır.
+- Duyuruya önceden bağladığın kanal varsa yenisi açılmaz. **Bağlı kanalları da taşı** ile o kanalı aynı kategoriye alabilirsin.
+- Vakit duyuruları için vakit programının açık olması gerekir. Düğme programı açmaz.
 
 ### Üye profili istatistikleri
 
