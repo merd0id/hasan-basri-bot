@@ -236,10 +236,16 @@ def expand(store, g, user, text, kind, plain=False, inviter_id=None):
     def safe(v):
         return v if plain else discord.utils.escape_markdown(v)
 
+    member = safe(name) if plain else user.mention
+    if kind == "leave" and not plain:
+        # Discord ayrılan üyenin etiketini bazı kişilere kimlik numarası olarak gösterir. Yanındaki
+        # ad okunur kalır.
+        member = f"{user.mention} ({safe(name)})"
+
     values = {
         "isim": safe(name),
         "sunucu": safe(g.name),
-        "üye": user.mention if not plain and kind == "join" else safe(name),
+        "üye": member,
         "üye_sayısı": str(getattr(g, "member_count", None) or "—"),
         "tarih": (now + timedelta(hours=3)).strftime("%d.%m.%Y"),
         "hesap_yaşı": f"{age} gün" if age is not None else "—",

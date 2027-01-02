@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 15.4.3
+
+- **Üye etiketi** · `{üye}` artık veda, katılım DM'si, onay DM'si ve tanıtım metninde de üyeyi etiketler. Vedada yanına adını da yazar, Discord etiketi gösteremezse kimin ayrıldığı yine okunur. Ayrılan üyeye bildirim gitmez.
+
 ## 15.4.2
 
 - **Karşılama ve veda kartı** · İsimdeki veya sunucu adındaki `∮` gibi işaretlerin kartta boş kutu olarak çıkması düzeltildi. Kartın çizemediği emojiler kutu bırakmadan atlanır.
