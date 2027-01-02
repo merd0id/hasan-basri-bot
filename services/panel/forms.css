@@ -158,12 +158,43 @@ input[type=file]::file-selector-button{min-height:34px;margin-right:12px;padding
 #noteVersions:not(:empty){margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 #noteVersions p{white-space:pre-wrap;overflow-wrap:anywhere}
 }
+/* Genel bakış: kurulum adımları kutu kutu, kart yükseklikleri eşit */
+#homeCards{align-items:stretch}
+#guideRows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-top:14px}
+#guideRows .guideRow{padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--rise)}
+#guideRows .ready{background:none}
+#banner .deskActs{position:relative}
+.pulseHead{margin-bottom:14px}
+.pulseHead h2{margin:0 auto 0 0}
+.pulseHead select,.pulseBox .headline select{width:auto;margin:0}
+.pulseBox .headline{flex-wrap:wrap;gap:10px}
+.pulseBox .headline h2{margin:0 auto 0 0}
+.opsHead{padding-top:6px;font-size:13px;color:var(--hint)}
+.opsHead>:first-child{color:inherit;font-weight:inherit}
+/* Başvuru kartlarında düğmeler aynı hizada durur */
+#appWaiting>article{display:flex;flex-direction:column}
+#appWaiting>article>.deskActs:last-child{margin-top:auto}
+/* Kurulum formu: kısa alanlar yan yana, tek anahtar ve uzun alan tam satır */
+#setupForm{grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 20px}
+#setupMain:has(#setupShow[hidden]) #setupForm{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+#setupForm>:is(.field:has(textarea,.checkList),.check:not(.check+.check):not(:has(+.check))){grid-column:1/-1}
+/* İşlem penceresi: ardışık sayı alanları ikişerli dizilir */
+#askText:empty{display:none}
+#askTitle{margin-bottom:14px}
+#askFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;align-items:start}
+#askFields>*{grid-column:1/-1}
+#sheetBody .deskActs{align-items:center}
+/* Sunucu sağlığı */
+#system #sampled{margin:0}
 /* Geniş ekranda içerik dar bir şeritte kalmaz. */
 @media screen and (min-width:901px){
 main.wrap{max-width:1480px}
 main:has(#dashboard:not([hidden]) #tabs:not([hidden])){margin-left:max(var(--rail),calc((100% + var(--rail) - 1480px)/2))}
 }
 @media screen and (min-width:651px){
+#askFields>.short:is(:has(+.short),.short+.short){grid-column:span 1}
+#askFields>.short+.short+.short:not(:has(+.short)){grid-column:1/-1}
+#volumes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
 #metrics{display:flex;flex-wrap:wrap}
 #metrics .metric{flex:1 1 max(205px,22%)}
 }

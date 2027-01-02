@@ -1,5 +1,16 @@
 # Sürüm geçmişi
 
+## 12.37.0
+
+Panelin özet, liste ve kurulum ekranları toparlandı.
+
+- **Genel bakış** · Kurulum adımları yan yana kutulara dizildi, **Kartları düzenle** üst banta taşındı. Sayı kartları aynı zeminde, kart yükseklikleri eşit.
+- **İstatistikler** · “Dönemin enleri” listesi artık kesilmiyor. Sunucu hareketi kartının seçimleri başlığın yanına geldi, veri yoksa boş çubuk yerine bunu yazar.
+- **Ceza merkezi** · Kayıtlar küçük bir kutunun içinde kaymak yerine sayfanın tamamını kullanır. Yetkili ana sayfasında cezalar kısa satırlarda ve renkli etiketle görünür.
+- **Panel işlemleri** · İşlem ve yeni değeri aynı satırda durur, listede daha çok kayıt görünür.
+- **Kurulum** · Kısa alanlar yan yana dizilir. Log ve destek ayarları daha az kaydırma ister.
+- **Destek talebi** · Görüşme penceresinde en sık kullanılan işlemler önde durur, diğerleri **Diğer işlemler** düğmesiyle açılır.
+
 ## 12.36.0
 
 Panelin kalabalık ekranları sadeleşti.

@@ -381,11 +381,11 @@ function drawHistory(){
   const found=rows.filter(r=>(historyScope==="all"||r.scope===historyScope)&&(!only||r.undo)&&lower([r.title,r.value,r.who,...r.changes.flat()].join(" ")).includes(q));
   el("historyInfo").textContent=found.length+" / "+rows.length+" kayıt · En yeni "+keep+" işlem saklanır, son "+undo+" ayar değişikliği geri alınabilir.";
   el("historyRows").replaceChildren(...found.map(r=>{
-    const line=item("div","","historyRow"),head=group("headline",group("grow",item("strong",r.title),item("small",when(r.at)+" · "+r.who)));
+    const line=item("div","","historyRow"),head=group("headline",group("grow",group("historyTitle",item("strong",r.title),item("span",r.value)),item("small",when(r.at)+" · "+r.who)));
     if(r.back)head.append(tag("Geri alma"));
     if(r.undone)head.append(tag("Geri alındı"));
     if(r.undo)head.append(press("Geri al",()=>undoChange(r),"small"));
-    line.append(head,item("p",r.value));
+    line.append(head);
     if(r.changes.length){
       const more=item("details","");
       more.append(item("summary",r.changes.length+" değişikliği gör"),...r.changes.map(diffLine));

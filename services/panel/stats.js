@@ -170,7 +170,7 @@ function statHeat(grid,unit){
     }));
   });
   const scroll=item("div","","statScroll");scroll.append(box);
-  return group("",scroll,item("small","Açık renk daha yoğun. En yoğun saat · "+statValue(peak,unit)));
+  return group("",scroll,item("small","Renk belirginleştikçe yoğunluk artar. En yoğun saat · "+statValue(peak,unit)));
 }
 // Tek sayı ve açıklamasından oluşan kutu kurar.
 // Çağıran: statServer, statMember.
