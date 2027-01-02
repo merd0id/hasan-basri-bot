@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 15.4.2
+
+- **Karşılama ve veda kartı** · İsimdeki veya sunucu adındaki `∮` gibi işaretlerin kartta boş kutu olarak çıkması düzeltildi. Kartın çizemediği emojiler kutu bırakmadan atlanır.
+
 ## 15.4.1
 
 - **Renk seçme koşulu** · Koşul ilk kez uygulanırken botun üstündeki Kurucu rolüne dokunulup 50013 hatası alınması düzeltildi.

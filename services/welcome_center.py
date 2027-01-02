@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from core.audit import ROUTES
 from database.store import Denied
-from services.canvas import font
+from services.canvas import font, has_glyph, runs, symbols
 from services.publishing import destinations
 
 THEMES = {
@@ -251,10 +251,20 @@ def expand(store, g, user, text, kind, plain=False, inviter_id=None):
     return re.sub(r"\{(\w+)\}", lambda m: values.get(m[1], m[0]), text)[:1800]
 
 
+# Satırı Inter ve yedek yazı tipi parçalarına ayırıp her parçanın genişliğini ölçer. Ölçüm ve çizim
+# aynı parçaları kullanır, böylece ortalama kaymaz.
+# Çağıran: graphic.
+# Kullandığı: services.canvas.runs, services.canvas.symbols, services.canvas.font.
+def segments(draw, text, size, bold=True):
+    """Metnin (parça, yazı tipi, genişlik) listesi."""
+    faces = [(part, (symbols if spare else font)(size, bold)) for spare, part in runs(text)]
+    return [(part, face, draw.textlength(part, font=face)) for part, face in faces]
+
+
 # Tema veya özel fon üzerine avatar, başlık ve alt başlığı çizer. Uzun başlığı önce küçültür, sonra
 # kısaltır.
 # Çağıran: payload.
-# Kullandığı: services.canvas.font, services.canvas.Canvas.fit.
+# Kullandığı: services.canvas.has_glyph, segments, services.canvas.Canvas.fit.
 def graphic(item, title, subtitle, avatar, background):
     a, b = THEMES[item["theme"]]
     base = ImageOps.colorize(
@@ -272,7 +282,25 @@ def graphic(item, title, subtitle, avatar, background):
     draw = ImageDraw.Draw(image)
     ring = item["ring"]
     draw.ellipse((362, 49, 538, 225), fill="#191c32", outline=ring, width=6)
-    draw.text((450, 137), title[:1], font=font(58), anchor="mm", fill=ring)
+
+    # Hiçbir yazı tipinde olmayan simgeyi kutu olarak çizmek yerine atlar.
+    # Çağıran: graphic.
+    # Kullandığı: services.canvas.has_glyph.
+    def clean(text):
+        return " ".join("".join(c for c in text if has_glyph(c) or has_glyph(c, True)).split())
+
+    # Metnin parçalarını toplam genişliğe göre ortalayıp yan yana yazar.
+    # Çağıran: graphic.
+    # Kullandığı: segments.
+    def centered(y, text, size, bold, fill):
+        parts = segments(draw, text, size, bold)
+        x = 450 - sum(width for *_, width in parts) / 2
+        for part, face, width in parts:
+            draw.text((x, y), part, font=face, anchor="lm", fill=fill)
+            x += width
+
+    title, subtitle = clean(title), clean(subtitle)
+    centered(137, title[:1], 58, True, ring)
     if avatar:
         try:
             with Image.open(BytesIO(avatar)) as src:
@@ -283,12 +311,12 @@ def graphic(item, title, subtitle, avatar, background):
         except OSError:
             pass
     for value, y, size, bold in [(title, 272, 40, item["bold"]), (subtitle, 327, 25, False)]:
-        value = " ".join(value.split())[:100]
-        while size > 20 and draw.textlength(value, font=font(size, bold)) > 790:
+        value = value[:100]
+        while size > 20 and sum(w for *_, w in segments(draw, value, size, bold)) > 790:
             size -= 2
-        while draw.textlength(value, font=font(size, bold)) > 790:
+        while sum(w for *_, w in segments(draw, value, size, bold)) > 790:
             value = value[:-2] + "…"
-        draw.text((450, y), value, font=font(size, bold), anchor="mm", fill=item["color"])
+        centered(y, value, size, bold, item["color"])
     out = BytesIO()
     image.save(out, "PNG")
     out.seek(0)
