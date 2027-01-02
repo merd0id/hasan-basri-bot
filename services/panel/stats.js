@@ -1,7 +1,8 @@
 // İstatistikler sayfası. Sunucu bu dosyayı manage.js sonuna ekler. call, press, group ve empty oradan gelir.
 const statPeriods=[["day","Gün"],["week","Hafta"],["month","Ay"],["year","Yıl"],["all","Tüm zamanlar"]];
 const weekdays=["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"];
-let statAsk={period:"month",date:null,member:null},statData=null,statRun=0,statAll=false;
+const statViews=[["server","Etkinlik"],["members","Üye profili"]];
+let statAsk={view:"server",period:"month",date:null,member:null},statData=null,statRun=0,statAll=false;
 
 // Sayıyı veya süreyi okunur Türkçe metne çevirir.
 // Çağıran: statRows, statRooms, statPlot, statHeat ve 2 yer daha.
@@ -17,7 +18,7 @@ async function loadStats(){
   const run=++statRun;
   el("statBody").setAttribute("aria-busy","true");
   try{
-    const {stats}=await call("stats",{period:statAsk.period,date:statAsk.date,...(statAsk.member?{member:statAsk.member}:{})});
+    const {stats}=await call("stats",statAsk.view==="members"?{view:"members"}:{period:statAsk.period,date:statAsk.date,...(statAsk.member?{member:statAsk.member}:{})});
     if(run!==statRun)return;
     statData=stats;statAll=false;
     drawStats();
@@ -41,7 +42,7 @@ function statGo(change){
 // Kullandığı: app.js held, app.js show.
 function openStats(id){
   if(held())return;
-  statAsk={...statAsk,member:id};
+  statAsk={...statAsk,view:"server",member:id};
   if(el("sheet").open)el("sheet").close();
   show("stats");
 }
@@ -196,7 +197,14 @@ const statUnit=key=>statData.metrics.find(m=>m[0]===key);
 // Çağıran: loadStats.
 // Kullandığı: manage.js press, statGo, statServer, statMember, statExport.
 function drawStats(){
-  const s=statData,solo=Boolean(statAsk.member);
+  const s=statData,solo=Boolean(statAsk.member),profile=s.view==="members";
+  el("statViews").replaceChildren(...statViews.map(([key,name])=>{
+    const b=press(name,()=>statGo({view:key,member:null}));
+    b.setAttribute("aria-pressed",String((key==="members")===profile));
+    return b;
+  }));
+  el("statFlow").hidden=el("statPulse").hidden=profile;
+  if(profile){el("statBody").replaceChildren(...statProfile(s));return;}
   el("statPeriods").replaceChildren(...statPeriods.map(([key,name])=>{
     const b=press(name,()=>statGo({period:key,date:null}));
     b.setAttribute("aria-pressed",String(s.period===key));
@@ -315,6 +323,80 @@ function statMember(s){
     group("statGrid",statCard("🤝 Seste en çok kiminle","Aynı odada geçirilen süre.",statFold(people(s.friends),"time")),statCard("↩️ En çok kime yazdı","Yanıt ve etiket sayısı.",statFold(people(s.talks),"n"))),
     flow,hours,statCard("Bütün ölçütler","# işaretli sayı sunucudaki sırasıdır.",facts.childElementCount?facts:empty("Bu dönemde kayıt yok.")),small];
 }
+// Cinsiyet renklerinin anahtarı. Aynı adlar ipucunda ve sayılarda da geçer.
+// Çağıran: statProfile.
+function statLegend(names){
+  const box=item("div","","statLegend");
+  box.append(...names.map((name,i)=>{const one=item("span",name);one.dataset.part=i;return one;}));
+  return box;
+}
+// Cinsiyete göre bölünen yatay çubukları çizer. full açıkken her satır tam genişliktir, kapalıyken
+// uzunluk en kalabalık satıra göre ölçülür.
+// Çağıran: statProfile.
+// Kullandığı: tipFor.
+function statStack(rows,names,note,full=false){
+  const sum=r=>r.slice(1).reduce((a,b)=>a+b,0),peak=Math.max(...rows.map(sum),0);
+  if(!peak)return empty(note);
+  const list=item("ol","","statRows statStack");
+  list.append(...rows.map(r=>{
+    const line=item("li",""),bar=item("div","","statSplit"),all=sum(r);
+    bar.style.width=(full?100:100*all/peak)+"%";
+    bar.append(...r.slice(1).map((n,i)=>{
+      if(!n)return "";
+      const part=tipFor(item("button",""),r[0]+" · "+names[i]+" · "+number.format(n)+" üye (%"+Math.round(100*n/all)+")");
+      part.type="button";part.dataset.part=i;part.style.flexGrow=n;
+      return part;
+    }));
+    line.append(item("strong",r[0]),item("b",number.format(all)),bar);
+    return line;
+  }));
+  return list;
+}
+// Her grubun üye başına ortalama sesini ve mesajını tabloda karşılaştırır.
+// Çağıran: statProfile.
+function statHabits(rows,head){
+  if(!rows.length)return empty("Bilgisini yazan üye olunca görünür.");
+  const table=item("table","","statTable"),top=item("tr","");
+  top.append(...[head,"Üye","Ses","Mesaj"].map(text=>{const th=item("th",text);th.scope="col";return th;}));
+  table.append(top,...rows.map(([label,n,seconds,messages])=>{
+    const line=item("tr",""),name=item("th",label);name.scope="row";
+    line.append(name,item("td",number.format(n)),item("td",statValue(seconds,"time")),item("td",number.format(messages)));
+    return line;
+  }));
+  return table;
+}
+// Kayıtlı üyelerin cinsiyet, yaş, oyun, üyelik süresi ve takviye dağılımını çizer.
+// Çağıran: drawStats.
+// Kullandığı: statTile, statCard, statLegend, statStack, statHabits, statRows.
+function statProfile(s){
+  const a=s.answered,names=s.genders,add=list=>list.reduce((x,y)=>x+y,0);
+  const share=n=>s.total?"Üyelerin %"+Math.round(100*n/s.total)+" kadarı":"";
+  const known=s.gender.slice(0,3),sum=add(known),top=s.games[0];
+  const tiles=group("statTiles three",
+    statTile("Kayıtlı üye",number.format(s.total),"Üye rolünü taşıyanlar"),
+    statTile("Ortalama yaş",s.age?number.format(s.age.mean):"—",s.age?"Ortanca "+number.format(s.age.median)+" · En küçük "+s.age.low+" · En büyük "+s.age.high:"Yaş bilgisi yok"),
+    statTile("En çok oynanan",top?top[0]:"—",top?number.format(add(top.slice(1)))+" üye seçti":"Oyun seçen üye yok"),
+    statTile("Cinsiyeti bilinen",number.format(a.gender),share(a.gender)),
+    statTile("Yaşı bilinen",number.format(a.age),share(a.age)),
+    statTile("Oyunu bilinen",number.format(a.games),share(a.games)));
+  const sexes=item("div","","statSexes");
+  sexes.append(...names.map((name,i)=>{
+    const one=item("div",""),label=item("span",name);label.dataset.part=i;
+    one.append(label,item("b",number.format(s.gender[i])),item("small",i<3&&sum?"%"+Math.round(100*s.gender[i]/sum):""));
+    return one;
+  }));
+  const gender=statCard("Cinsiyet","Yüzdeler bilgisini yazan üyelere göredir.",sum?statStack([["Bilgisini yazanlar",...known]],names,"",true):empty("Henüz cinsiyet bilgisi yok."),sexes);
+  const ages=statCard("Yaş aralıkları","Yaşı bilinen üyeler, cinsiyete göre renkli.",statLegend(names),statStack(s.bands,names,"Henüz yaş bilgisi yok."));
+  const games=statCard("🎮 En çok oynanan oyunlar","Üyelerin formda, profilde veya rol olarak seçtiği oyunlar. Bir üye birden çok oyun seçebilir.",statLegend(names),statStack(s.games,names,"Henüz oyun seçen üye yok."));
+  const about="Son "+s.window+" günde üye başına ortalama.";
+  const plain=rows=>rows.map(([name,value])=>({name,value}));
+  return [tiles,group("statGrid",gender,ages),games,
+    group("statGrid",statCard("Cinsiyete göre vakit",about,statHabits(s.habits.gender,"Cinsiyet")),statCard("Yaşa göre vakit",about,statHabits(s.habits.age,"Yaş"))),
+    group("statGrid",
+      statCard("Üyelik süresi","Sunucuya son katılım tarihine göre.",statRows(plain(s.tenure),"n")),
+      statCard("💜 Takviyeciler",number.format(s.boost.people)+" üye, toplam "+number.format(s.boost.count)+" takviye.",s.boost.people?statRows(plain(s.boost.tiers),"n"):empty("Henüz takviye yapan üye yok."))),
+    item("p","Bu sayfa yalnızca toplamları gösterir. Eski üyelerin yaşı onayda verilen takma addan okunur. Cinsiyetleri, /profil ile yazdıklarında eklenir.")];
+}
 // Süreler hesaplamaya uygun kalsın diye dosyada saniye olarak yazılır.
 // Sıralamayı CSV olarak indirir. Süreler sonradan hesaplanabilsin diye saniye olarak yazılır.
 // Çağıran: drawStats.
@@ -331,9 +413,10 @@ function statExport(){
 // Çağıran: manage.js resetManage.
 // Kullandığı: hideTip.
 function resetStats(){
-  statRun++;statData=null;statAsk={period:"month",date:null,member:null};
+  statRun++;statData=null;statAsk={view:"server",period:"month",date:null,member:null};
   hideTip();
   el("statPrev").onclick=el("statNext").onclick=el("statCsv").onclick=null;
   el("statOff").hidden=true;
-  for(const id of ["statPeriods","statLabel","statSince","statBody","statTip"])el(id).replaceChildren();
+  el("statFlow").hidden=el("statPulse").hidden=false;
+  for(const id of ["statViews","statPeriods","statLabel","statSince","statBody","statTip"])el(id).replaceChildren();
 }

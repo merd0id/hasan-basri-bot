@@ -104,6 +104,8 @@ Mesaj XP için ENABLE_EVENTS=1 ve yukarıdaki iki portal izni gerekir. Ses XP i�
 | /sıralama | Gün, hafta, ay, yıl veya tüm zamanlarda XP, puanlı mesaj, ses süresi veya aktif gün sıralamasının ilk 10’u. İlk 10’da değilsen kendi sıran altta görünür, düğmelerle ölçüt değişir. ölçüt:Hepsinin liderleri her türün birincisini avatarıyla tek görselde gösterir, eşit puanlar aynı sırayı paylaşır |
 | /yılözeti | Kişiye özel dört sayfa, istenirse geçmiş yıl. Geri ve İleri düğmeleri 5 dakika kullanılabilir. |
 | /xpayar | Kurucu, puan_kanalı ve puan_açık alanlarıyla yeni puan kazanımını kapatabilir veya açabilir. Eski puanlar korunur. |
+| /vakit | Seste ve yazıda bugün, bu hafta ve toplam geçen vakit, sıradaki basamak ve haftanın ilk üçü |
+| /takviye | Nitro takviyesi kademesi, ayrıcalıklar ve kişisel rol |
 | /puanbilgi | Üyelere kuralları gösterir. |
 
 Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. Örneğin /sıralama dönem:Ay ölçüt:XP tarih:2026-12-01 ile aralık ayı seçilir. Yıl özeti otomatik mesaj göndermez. Önceki yıl yerel veritabanından görüntülenebilir.
@@ -133,7 +135,7 @@ Dönemler Türkiye saatiyle gece yarısında başlar. Hafta pazartesi başlar. �
 - Rol sırası veya kurulum yüzünden başvuramayan üye, nedeniyle birlikte üye loguna yazılır. Aynı üye on dakikada bir kez loglanır.
 - /kayıtpaneli kurucu önizlemesidir. yayımla seçeneği mevcut kartı günceller, silinmişse yenisini oluşturur. Sunucuya özel panel ve kanal kimlikleri bot.sqlite3 içinde saklanır. Panel düğmeleri bot yeniden başlatıldığında çalışmaya devam eder. Kişisel ekranlar zaman aşımına uğrarsa komutu yeniden kullan.
 - Kurucu /kayıtkur → Onay DM’si ile {üye} ve {sunucu} içeren metni düzenler. /yardım otomatik eklenir. Giriş-çıkış logunu aç düğmesi yetkililere özel giriş-çıkış-log kanalını oluşturur veya mevcut güvenli kanalı kullanır. Üye denetim kayıtları devam eder.
-- Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Onayda doğum tarihinin yalnızca gün ve ayı doğum günü takvimine (/doğumgünü ile aynı kayıt) eklenir. Kutlama için /kutlama ile kanal seçilmiş olmalıdır. Karardan sonra kullanıcı adı, yaş, cinsiyet, doğum tarihi, renk tercihi ve oyun listesi başvuru kaydından boşaltılır. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
+- Başvuru ayrıntıları yetkili inceleme ekranında gösterilir. Onayda doğum tarihinin yalnızca gün ve ayı doğum günü takvimine (/doğumgünü ile aynı kayıt) eklenir. Kutlama için /kutlama ile kanal seçilmiş olmalıdır. Karardan sonra kullanıcı adı, yaş, cinsiyet, doğum tarihi, renk tercihi ve oyun listesi başvuru kaydından boşaltılır. Onaylanan üyenin yaşı, cinsiyeti ve oyunları kurucunun toplu istatistiği için member_facts tablosunda tutulur. Üye /profil bilgi:Sil ile siler, sunucudan ayrılınca da silinir. Kimlikler, karar, tarihler ve ret gerekçesi saklanır. Ret gerekçesi ilgili üyeye iletilir. Özel mesaj kapalıysa sonuç /kayıt ile görülebilir.
 - Onay sadece Üye rolünü ekler ve varsa Kayıtsız rolünü kaldırır. Discord ikinci rol değişikliğini reddederse yetkiliye hata gösterilir. Rol izinlerini düzelttikten sonra bekleyen talep tekrar onaylanabilir. Ret, üyeyi sunucudan çıkarmaz.
 - Acil durumda yeni başvuru alınmaz, karar yetkisi kurucuda kalır. İnceleme kartının gönderimi başarısız olsa da kalıcı talep /kayıtlar listesindedir. Kayıt bildirimleri için herkese açık kanal kullanma.
 

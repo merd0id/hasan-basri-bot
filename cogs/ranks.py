@@ -23,6 +23,7 @@ from core.theme import ACCENT
 from core.ui import reply
 from database.community import close_month
 from database.store import Denied
+from services import vakit, vip
 from services.avatars import member_photo
 from services.canvas import grouped
 from services.cards import activity_chart, monthly_scores, render
@@ -389,7 +390,7 @@ def summary_pages(member, score, rank, year, days):
         ),
         (
             "Sohbet ve ses",
-            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10 + score.adjustment} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\nEtiket ödülleri • **{score.bonus} XP**\n\nEn uzun serin **{streak(d for d, v in days.items() if v.days)} gün**.",
+            f"**{score.messages}** puanlı mesaj  •  {score.messages * 10 + score.adjustment} XP\n**{duration(score.seconds)}** birlikte vakit  •  {score.seconds // 30} XP\nÖdül ve takviye bonusu • **{score.bonus} XP**\n\nEn uzun serin **{streak(d for d, v in days.items() if v.days)} gün**.",
         ),
         (
             "Zirve günün",
@@ -520,7 +521,8 @@ class Ranks(commands.Cog):
             digest = blake2s(text.encode(), digest_size=12).digest()
             if any(old == digest and now - stamp < 300 for old, stamp in self.recent[key]):
                 return
-            if self.data.message(*key, message.id):
+            rate = vip.rate(self.bot.store, guild.id, message.author)
+            if self.data.message(*key, message.id, rate=rate):
                 self.recent[key].append((digest, now))
 
     # O anda ses puanı alabilecek üyeleri belirleyip Ranking katmanına verir. Muaf roller ve kapalı
@@ -544,6 +546,11 @@ class Ranks(commands.Cog):
                 for u in participants
                 if guild.get_member(u) and not guild.get_member(u).get_role(int(exempt))
             }
+        self.data.rates[guild.id] = {
+            u: pct
+            for u in participants
+            if (m := guild.get_member(u)) and (pct := vip.rate(self.bot.store, guild.id, m))
+        }
         self.data.update_voice(guild.id, participants)
 
     # Yirmi saniyede bir ses sürelerini işler ve yeni ayda geçen ayın kürsüsünü kaydeder.
@@ -612,8 +619,9 @@ class Ranks(commands.Cog):
                     score.xp,
                     rank,
                     photo,
-                    store.get(guild, f"theme:{member.id}"),
+                    vip.theme(store, guild, member),
                     json.loads(store.get(guild, f"palette:{member.id}", "{}")),
+                    vip.badge(store, guild, member),
                 )
                 # Aynı bilgileri tekrarlamamak için görsel tek başına gönderilir.
                 kwargs = {
@@ -644,7 +652,7 @@ class Ranks(commands.Cog):
                     rank,
                     year,
                     days,
-                    interaction.client.store.get(interaction.guild_id, f"theme:{member.id}"),
+                    vip.theme(interaction.client.store, interaction.guild_id, member),
                     json.loads(
                         interaction.client.store.get(
                             interaction.guild_id, f"palette:{member.id}", "{}"
@@ -699,6 +707,22 @@ class Ranks(commands.Cog):
         except (OSError, ValueError):
             pass
         await personal(interaction, **kwargs, mode="followup", seconds=INFO)
+
+    # Seste ve yazıda geçen vakti, sıradaki basamağı ve haftanın önde gidenlerini gösterir.
+    # Çağıran: Discord'da /vakit komutu.
+    # Kullandığı: cogs.hub.module, Ranks.refresh, services.vakit.status_card.
+    @ac.command(
+        name="vakit", description="Seste ve yazıda geçirdiğin vakti ve basamaklarını gösterir."
+    )
+    @ac.describe(üye="Boş bırakırsan kendi vaktin açılır")
+    async def spent(self, interaction, üye: discord.Member | None = None):
+        """Seste ve yazıda geçirdiğin vakti ve basamaklarını gösterir."""
+        from cogs.hub import module
+
+        module(interaction, "rank")
+        self.refresh(interaction.guild)
+        card = vakit.status_card(interaction, self.data, üye or interaction.user)
+        await personal(interaction, embed=card, seconds=INFO)
 
     # Dönem ve ölçüte göre sıralama ekranını açar. Bütün ölçütler istenirse yalnızca liderleri
     # listeler.

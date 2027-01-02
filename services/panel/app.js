@@ -149,7 +149,7 @@ const toolInfo={
 };
 // Panelde ayarı bulunan modülleri ilgili sayfaya bağla.
 const moduleLinks={
- rank:[["stats","İstatistikler","Ses, mesaj ve kanal liderlerini incele."],["setup","Seviye ve ödüller","XP muafiyetini, duyuruyu ve ödül rollerini ayarla.","xp"],["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
+ rank:[["stats","İstatistikler","Ses, mesaj ve kanal liderlerini incele."],["setup","Seviye ve ödüller","XP muafiyetini, duyuruyu ve ödül rollerini ayarla.","xp"],["setup","Vakit programı","Ses ve yazı basamaklarını, rolleri ve ödülleri ayarla.","time"],["setup","Takviye programı","Nitro takviyesi yapanların ayrıcalıklarını ayarla.","boost"],["community","Üye sıralaması","Aylık XP puanlarını karşılaştır."]],
  registration:[["applications","Başvurular","Bekleyen başvuruları karara bağla."],["setup","Kayıt sistemi","Kanalları, rolleri ve takma ad şablonunu seç.","registration"],["publish","Karşılama ve onay mesajları","Onay DM’sini ve karşılama kartını düzenle."]],
  roles:[["setup","Seçilebilir roller","Rol panelini ve yeni üye rolünü ayarla.","selectable"],["inspect","Renk paleti","İsim renklerini ekle, değiştir veya temizle."],["roster","Üye rolü","Bir üyeye rol ver veya rolünü kaldır."]],
  guard:[["setup","Sohbet koruması ve sınırlar","Spam, bağlantı ve yetkili sınırlarını ayarla.","guard"],["systems","Yetkili koruması","Yetki alma, toplu giriş ve uyarı kademelerini ayarla."],["autoMod","AutoMod","Discord filtrelerini kur."],["flows","Otomasyonlar","Silme ve yasaklama kuralları oluştur."],["settings","Koruma ve gizlilik","Sohbet koruması ve acil durumu yönet."]],

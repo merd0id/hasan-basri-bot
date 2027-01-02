@@ -101,6 +101,11 @@ const guide = [
         "📋 yayıncı • İsteğe bağlı",
         "Yayıncı başvurusu, kart önizlemesi ve başvuru durumu.",
         "Başvur, Kartım, Geri çek"
+      ],
+      [
+        "📋 bilgi • İsteğe bağlı",
+        "Yaş, cinsiyet ve oyunlarını yalnızca toplu istatistik için düzenle veya sil.",
+        "Düzenle, Sil"
       ]
     ]
   ],
@@ -1265,16 +1270,30 @@ const guide = [
     ]
   ],
   [
+    "vakit",
+    "Seviye ve kart",
+    "Seste ve yazıda geçirdiğin vakti ve basamaklarını gösterir.",
+    "üye:@Deniz",
+    "Seste ve yazıda bugün, bu hafta ve toplam ne kadar vakit geçirdiğini gör. Kurucu vakit programını açtıysa sıradaki basamağın da görünür.",
+    [
+      [
+        "👤 üye • İsteğe bağlı",
+        "Boş bırakırsan kendi vaktin açılır",
+        "Üye"
+      ]
+    ]
+  ],
+  [
     "kart",
     "Seviye ve kart",
     "Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.",
     "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
-    "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
+    "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Takviye teması sunucuya takviye yapanlara açıktır. Profil kartını /kullanıcıbilgi ile gör.",
     [
       [
         "📋 tema • Zorunlu",
         "Kartın teması. Özel renklerin korunur.",
-        "gece, orman, okyanus, günbatımı, kutup, lav, galaksi"
+        "gece, orman, okyanus, günbatımı, kutup, lav, galaksi, takviye"
       ],
       [
         "🔘 hareketli • İsteğe bağlı",
@@ -1535,6 +1554,14 @@ const guide = [
         "Rol"
       ]
     ]
+  ],
+  [
+    "takviye",
+    "Roller ve isim rengi",
+    "Nitro takviyesi ayrıcalıklarını gör ve kişisel rolünü kur.",
+    "",
+    "Nitro takviyesi yapanların kademelerini ve ayrıcalıklarını gör. Takviyen varsa buradan adını ve rengini seçtiğin kişisel bir rol kur.",
+    []
   ],
   [
     "rolyönet",

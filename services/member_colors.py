@@ -68,6 +68,12 @@ def locks(store, gid):
     return json.loads(store.get(gid, "palette_locks", "{}"))
 
 
+# Paletteki renklerin oluşturulmuş rol kimliklerini verir.
+# Çağıran: keep_visible, services.vip.set_own.
+def palette_ids(store, gid):
+    return {int(store.get(gid, "palette:" + n, 0)) for n in PALETTE | custom_colors(store, gid)}
+
+
 # Kilidin koşulunu üyeye tek cümleyle açıklar.
 # Çağıran: apply_color, options, cogs.registration.ColorPicker.render.
 def lock_text(rule):
@@ -289,10 +295,8 @@ async def keep_visible(cog, user):
     """Yeni gelen rol, üyenin seçtiği rengi ezmesin."""
     guild, store = user.guild, cog.bot.store
     async with cog.registry.locks[guild.id, "palette"]:
-        ids = {
-            int(store.get(guild.id, "palette:" + n, 0))
-            for n in PALETTE | custom_colors(store, guild.id)
-        }
+        ids = palette_ids(store, guild.id)
+        ids.add(int(store.get(guild.id, f"vip_own:{user.id}", 0)))
         mine = [r for r in user.roles if r.id in ids]
         if not mine or not any(r.colour.value and r > max(mine) for r in user.roles):
             return
