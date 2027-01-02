@@ -205,6 +205,58 @@ def test_member_errors_do_not_stop_others(store, error, tries):
     asyncio.run(run())
 
 
+# Üyenin yalnızca ulaştığı en yüksek kademeyi taşıdığını, özellik kapanınca rolün kalktığını sınar.
+def test_level_color_moves_up_and_switches_off(store):
+    import json
+
+    from services.ranking import Score
+
+    async def run():
+        c = Automation(create_bot(store, {1}, events=True))
+        held, score = {}, Score(5, adjustment=1600)
+        roles = {n: Obj(id=n) for n in (21, 22, 23, 24)}
+
+        async def give(role):
+            held[role.id] = role
+
+        async def take(role):
+            del held[role.id]
+
+        m = Obj(bot=False, id=5, name="a", get_role=held.get, add_roles=give, remove_roles=take)
+        m.premium_since = None
+        guild = Obj(id=1, members=[m], get_channel=lambda n: None, get_role=roles.get)
+        for key, rid in zip(("bronz", "gumus", "altin", "elmas"), roles, strict=True):
+            store.put(1, "level_role:" + key, rid)
+
+        def switch(active):
+            store.put(1, "level_colors", json.dumps({"active": active, "levels": [5, 10, 20, 35]}))
+
+        ranks = Obj(data=Obj(scores=lambda gid: [score]))
+        with (
+            patch("cogs.automation.validate"),
+            patch("cogs.automation.audit_event", new_callable=AsyncMock) as audit,
+            patch.object(c, "bonuses_enabled", lambda _: False),
+            patch.object(c.bot, "get_cog", lambda name: ranks),
+        ):
+            await c.members(guild)
+            assert not held
+            switch(True)
+            await c.members(guild)
+            assert list(held) == [21]
+            score.adjustment = 200_000
+            await c.members(guild)
+            assert list(held) == [24]
+            store.put(1, "module:rank", "0")
+            await c.members(guild)
+            assert list(held) == [24]
+            switch(False)
+            await c.members(guild)
+            assert not held
+            audit.assert_not_awaited()
+
+    asyncio.run(run())
+
+
 # Bir sayaç kanalı reddedilince diğerinin güncellendiğini sınar.
 def test_counter_error_does_not_stop_others(store):
     async def run():

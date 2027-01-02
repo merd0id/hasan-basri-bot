@@ -941,6 +941,7 @@ def test_systems_panel(bot):
         )
         me = Obj(id=2, guild_permissions=discord.Permissions.all(), top_role=Role(99, 50))
         guild = Obj(
+            features=[],
             id=1,
             me=me,
             roles=[],

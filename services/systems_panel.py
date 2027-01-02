@@ -4,7 +4,7 @@ import json
 
 from core.audit import destination
 from database.store import Denied
-from services import banter, club, feeds, role_order, shop, warnings
+from services import banter, club, feeds, member_colors, role_looks, role_order, shop, warnings
 from services import tournament as cups
 
 
@@ -74,17 +74,7 @@ def overview(bot, g):
             [k, v, bool(club.role_for(store, g, k)), k in club.SPECIAL]
             for k, v in club.NAMES.items()
         ],
-        "tints": [
-            [
-                k,
-                club.NAMES[k],
-                f"#{r.colour.value:06x}" if r.colour.value else "",
-                r.hoist,
-                f"#{c:06x}",
-            ]
-            for k, c in club.COLORS.items()
-            if (r := club.role_for(store, g, k))
-        ],
+        "looks": role_looks.overview(store, g),
         "order": role_order.overview(bot, g),
         "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
         "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
@@ -212,14 +202,31 @@ async def update(bot, g, data):
         store.put(gid, f"club_bind:{row[0]}:{row[1]}", uid)
         return f"{row[1]} • Yayıncı {uid or 'bağlantısı kaldırıldı'}"
     if op == "clubStyle":
-        code, color = data.get("code"), data.get("color")
+        code, main, second = (data.get(k) for k in ("code", "main", "second"))
         if not isinstance(code, str):
             raise Denied("Listeden bir rol seç.")
         hoist = flag(data, "hoist")
-        await club.style(store, g, code, color, hoist)
-        return f"{club.NAMES[code]} • {color or 'renksiz'}" + (
-            " • ayrı gösterilir" if hoist else ""
+        await role_looks.style(store, g, code, main, hoist, second)
+        tone = " → ".join(c for c in (main, second) if c) or "renksiz"
+        return f"{club.NAMES[code]} • {tone}" + (" • ayrı gösterilir" if hoist else "")
+    if op == "clubTheme":
+        # Geri alma, tema adı yerine rollerin önceki renklerini gönderir.
+        if "looks" in data:
+            return f"Önceki renkler • {await role_looks.apply(store, g, data['looks'])} rol"
+        looks = role_looks.themed(g, data.get("theme"), flag(data, "blend"))
+        count = await role_looks.apply(store, g, looks)
+        return f"{role_looks.THEMES[data['theme']][0]} teması • {count} rol"
+    if op == "levelColors":
+        active, levels = flag(data, "active"), data.get("levels")
+        await role_looks.set_levels(bot, g, active, levels)
+        return "Seviye renkleri " + (
+            "açık • " + " / ".join(map(str, levels)) if active else "kapalı"
         )
+    if op == "paletteLock":
+        name, rule = data.get("name"), data.get("rule")
+        member_colors.set_lock(store, gid, name, rule, data.get("level"))
+        text = {"open": "herkese açık", "boost": "takviye yapanlara özel"}
+        return f"{name} • " + text.get(rule, f"seviye {data.get('level')}")
     if op == "roleOrder":
         await role_order.arrange(bot, g, data.get("stamp"))
         return "Rol sırası düzenlendi"

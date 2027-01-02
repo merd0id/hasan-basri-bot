@@ -37,6 +37,7 @@ from services.insights import record_health
 from services.publishing import publish_due
 from services.ranking import LEVEL_TEXT, LOCAL, Score, birthdays, level
 from services.registration import remind
+from services.role_looks import level_settings, tier
 from services.social_cards import promotion_card
 
 logger = logging.getLogger(__name__)
@@ -879,8 +880,8 @@ class Automation(commands.Cog):
     # verilmiş rolleri geri almaz.
     # Çağıran: Automation.members, cogs.controls.invite_rewards.
     # Kullandığı: validate, core.audit.audit_event.
-    async def sync_role(self, g, m, role, key, wanted):
-        """Üyenin rolünü istenen durumla eşitle."""
+    async def sync_role(self, g, m, role, key, wanted, quiet=False):
+        """Üyenin rolünü istenen durumla eşitle. quiet, toplu dağıtımda ayrı log yazmaz."""
         prior = int(self.s.get(g.id, key, 0))
         if prior and (not wanted or not role or prior != role.id):
             old = g.get_role(prior)
@@ -888,12 +889,16 @@ class Automation(commands.Cog):
                 validate(self.s, g, old)
                 await m.remove_roles(old)
             self.s.put(g.id, key, None)
-            await audit_event(self.bot, g, f"Otomatik rol kaldırıldı • {m.id} • {prior}", "role")
+            if not quiet:
+                await audit_event(
+                    self.bot, g, f"Otomatik rol kaldırıldı • {m.id} • {prior}", "role"
+                )
         if wanted and role and not m.get_role(role.id):
             validate(self.s, g, role)
             await m.add_roles(role)
             self.s.put(g.id, key, role.id)
-            await audit_event(self.bot, g, f"Otomatik rol verildi • {m.id} • {role.id}", "role")
+            if not quiet:
+                await audit_event(self.bot, g, f"Otomatik rol verildi • {m.id} • {role.id}", "role")
 
     # Davet ödüllerini invite_rewards ile işler. Ayrı işlev olması hata çıkarsa diğer dönemsel
     # işlerin sürmesini sağlar.
@@ -1031,16 +1036,17 @@ class Automation(commands.Cog):
             for k, v in settings.items()
             if k.startswith("reward:")
         ]
+        tones = level_settings(self.s, g.id)
         ranks = self.bot.get_cog("Ranks")
         level_channel = g.get_channel(int(self.s.get(g.id, "level_channel", 0)))
         rank_enabled = enabled(self.s, g.id, "rank")
         scores = (
             {s.user: s for s in ranks.data.scores(g.id)}
-            if (rewards or level_channel) and rank_enabled
+            if (rewards or level_channel or tones["active"]) and rank_enabled
             else {}
         )
         celebrate = enabled(self.s, g.id, "birthday")
-        if not (tag or cid or settings or level_channel):
+        if not (tag or cid or settings or level_channel or tones["active"]):
             return
         previous = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
         places = dict(
@@ -1080,6 +1086,11 @@ class Automation(commands.Cog):
             score = scores.get(m.id, Score(m.id))
             if level_channel and rank_enabled:
                 await attempt("seviye duyurusu", self.promote, g, m, level_channel, score)
+            key = f"auto:level_color:{m.id}"
+            # Seviye modülü geçici kapanınca kazanılmış renkleri geri alma.
+            if (tones["active"] and rank_enabled) or (not tones["active"] and key in settings):
+                role = tier(self.s, g, tones, level(score.xp)) if tones["active"] else None
+                await attempt("seviye rengi", self.sync_role, g, m, role, key, bool(role), True)
             if (rewards or level_channel) and rank_enabled:
                 for role, (metric, n) in rewards:
                     if not role:

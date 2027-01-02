@@ -1,7 +1,6 @@
 """Kurucunun markete eklediği süreli rol, özel renk ve unvan ürünleri."""
 
 import logging
-import re
 import time
 from dataclasses import dataclass
 
@@ -122,18 +121,21 @@ async def add(store, guild, data):
             raise Denied("Satılacak rolü seç.")
         validate(store, guild, role)
     elif kind == "color":
-        code = data.get("color")
-        if not isinstance(code, str) or not re.fullmatch("#[0-9a-fA-F]{6}", code):
+        from services.role_looks import paint, parse
+
+        first = parse(data.get("color"))
+        if not first:
             raise Denied("Geçerli bir HEX rengi seç.")
+        fields = paint(guild, first, parse(data.get("color2") or ""))
         ids = store.roles(guild.id)
         member = ids and guild.get_role(ids[1])
         if not member:
             raise Denied("Önce /kurulum ile Üye rolünü tanımla.")
         role = await guild.create_role(
             name="🎨 " + name,
-            colour=discord.Colour(int(code[1:], 16) or 1),
             permissions=discord.Permissions.none(),
             reason="Market ürünü",
+            **fields,
         )
         try:
             # Rengin görünmesi için diğer kozmetik rollerin üstüne, Üye rolünün altına taşı.

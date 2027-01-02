@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 14.3.0
+
+- **Renk temaları** · Canlı, Pastel veya Neon tema bütün statü rollerini birlikte boyar. Önizlenir, işlem geçmişinden geri alınır.
+- **Seviye renkleri** · Üye ilerledikçe Bronz, Gümüş, Altın ve Elmas rengi kazanır. Yalnızca en yüksek kademeyi taşır.
+- **Geçişli renkler** · Statü rolleri ve market renkleri iki renkli olabilir. Sunucuda Discord’un geçişli rol özelliği açık olmalıdır.
+- **Özel palet renkleri** · Seçilen /renk seçenekleri takviye yapanlara veya belirli bir seviyeye açılır.
+- Koruma, silinen geçişli rolü iki rengiyle geri kurar.
+
 ## 14.2.0
 
 - Statü rolleri hazır renkle açılır. Renk ve **Üye listesinde ayrı göster** ayarı panelden değişir.
