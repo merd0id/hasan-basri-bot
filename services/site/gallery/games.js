@@ -407,23 +407,24 @@ if (typeof document !== "undefined") (() => {
         const ball = h("svg:g", {class: "disc"}, h("svg:circle", {cy: -69, r: 4.5, class: "ball"}));
         const svg = h("svg:svg", {viewBox: "-104 -104 208 208", class: "wheel", role: "img", "aria-label": "Rulet çarkı"}, h("svg:circle", {r: 100, class: "rim"}), h("svg:circle", {r: 100, class: "bulbs", pathLength: 80}), disc, ball);
         const board = h("div", {class: "board", role: "group", "aria-label": "Rulet masası"});
-        const buttons = [];
+        const buttons = [], numbers = [];
         // Bahis alanındaki tek seçeneği kurar.
         // Çağıran: open.
         // Kullandığı: asCommand.
         const cell = (value, label, cls) => {
-          // Seçilen bahsi işaretler ve çevirme düğmesine yazar.
+          // Seçilen bahsi ve kapsadığı sayıları işaretler, bahsi çevirme düğmesine yazar.
           // Kullandığı: asCommand.
           const node = h("button", {type: "button", class: cls, "aria-pressed": "false", onclick: () => {
             pick = value; buttons.forEach(b => b.setAttribute("aria-pressed", String(b === node)));
+            numbers.forEach((b, n) => b.classList.toggle("covered", rules.roulette(value, n) > 0));
             go.textContent = `Çevir · ${label}`; asCommand();
           }}, label);
           buttons.push(node);
           return node;
         };
-        board.append(cell("0", "0", "n0 yeşil"));
+        board.append(numbers[0] = cell("0", "0", "n0 yeşil"));
         for (const [row, name] of [[3, "Üst sıra"], [2, "Orta sıra"], [1, "Alt sıra"]]) {
-          for (let c = 0; c < 12; c++) { const n = c * 3 + row; board.append(cell(String(n), String(n), rules.color(n))); }
+          for (let c = 0; c < 12; c++) { const n = c * 3 + row; board.append(numbers[n] = cell(String(n), String(n), rules.color(n))); }
           board.append(cell(name, name, "side"));
         }
         for (const name of ["1–12", "13–24", "25–36"]) board.append(cell(name, name, "dozen"));
