@@ -8,7 +8,7 @@ import pytest
 
 from database import systems
 from database.store import Denied, Store
-from services import club, panel_history, role_looks, role_order, shop, systems_panel
+from services import club, panel_history, role_links, role_looks, role_order, shop, systems_panel
 from services.member_colors import apply_color, drop_boost, keep_visible, locks, set_lock
 
 
@@ -18,6 +18,7 @@ class Role:
         self.colour = discord.Colour(color)
         self.permissions = discord.Permissions(permissions)
         self.managed = self.hoist = False
+        self.members = []
         self.secondary_colour = self.tertiary_colour = None
         self.edit = AsyncMock(side_effect=self.change)
 
@@ -72,6 +73,8 @@ def server():
         channels=[],
         features=[],
         roles=list(roles.values()),
+        default_role=roles[1],
+        chunked=True,
         get_role=roles.get,
         me=Obj(top_role=roles[BOT], guild_permissions=Obj(manage_roles=True)),
     )
@@ -251,6 +254,139 @@ def test_labels_follow_discord_names(server):
     assert summary == "∮ Yayıncı • #010203"
     after = panel_history.read(cog.bot, g, data)
     assert panel_history.compare(cog.bot, g, data, before, after)[0][0] == "∮ Yayıncı"
+
+
+def holder(*held):
+    user = Obj(bot=False, held=set(held), fail=False)
+    user.get_role = lambda rid: rid in user.held
+
+    async def add(role, reason):
+        if user.fail:
+            raise discord.HTTPException(Obj(status=500, reason=""), "")
+        user.held.add(role.id)
+
+    async def remove(role, reason):
+        user.held.discard(role.id)
+
+    user.add_roles, user.remove_roles = add, remove
+    return user
+
+
+def test_link_own_role(server):
+    cog, g, roles = server
+    bot, store = cog.bot, cog.bot.store
+    basic = discord.Permissions(send_messages=True, view_channel=True)
+    # Elle açılan rol @everyone izinlerinin kopyasını taşır.
+    roles[1].permissions = roles[GAME].permissions = basic
+    first, second = holder(STREAMER), holder(STREAMER, GAME)
+    roles[STREAMER].members = [first, second]
+    old_rule = discord.PermissionOverwrite(view_channel=True, send_messages=True)
+    rules = {STREAMER: old_rule}
+    room = Obj(id=500, overwrites_for=lambda r: rules.get(r.id, discord.PermissionOverwrite()))
+
+    async def allow(role, overwrite, reason=None):
+        rules[role.id] = overwrite
+
+    room.set_permissions = allow
+    club_room = Obj(
+        id=501,
+        overwrites_for=lambda r: discord.PermissionOverwrite(
+            view_channel=True if r.id == GAME else None
+        ),
+    )
+    g.channels = [room, club_room]
+    g.get_channel = {500: room}.get
+    store.put(1, "club_room:klipler", 500)
+    data = {
+        "action": "systemsSave",
+        "op": "clubLink",
+        "links": {"streamer": str(GAME)},
+        "move": True,
+    }
+    before = panel_history.read(bot, g, data)
+    summary = asyncio.run(systems_panel.update(bot, g, data))
+    assert summary == "Rol eşleştirme • 1 statü • 1 üyeye verildi"
+    assert first.held == second.held == {STREAMER, GAME}
+    assert rules[GAME] == old_rule
+    assert club.role_for(store, g, "streamer") is roles[GAME]
+    # Bağlanan rolün kendi kanalına erişimi sonraki işlemleri engellemez.
+    club.check(store, g, roles[GAME], "streamer")
+    with pytest.raises(Denied):
+        club.check(store, g, roles[GAME], "partner")
+    assert roles[GAME] in role_order.plan(bot, g)[2][2]
+    after = panel_history.read(bot, g, data)
+    assert panel_history.compare(bot, g, data, before, after) == [
+        ["Yayıncı", str(STREAMER), str(GAME)]
+    ]
+    third = holder(GAME)
+    roles[GAME].members = [third]
+    asyncio.run(systems_panel.update(bot, g, {"op": "clubLink", **before}))
+    assert panel_history.read(bot, g, data) == before
+    assert third.held == {GAME}
+
+
+def test_link_rolls_back(server):
+    cog, g, roles = server
+    first, second = holder(STREAMER), holder(STREAMER)
+    second.fail = True
+    roles[STREAMER].members = [first, second]
+    g.get_channel = lambda cid: None
+    store = cog.bot.store
+    with pytest.raises(discord.HTTPException):
+        asyncio.run(role_links.link(store, g, {"streamer": str(GAME)}, True))
+    assert first.held == {STREAMER}
+    assert club.role_for(store, g, "streamer") is roles[STREAMER]
+    roles[STREAMER].members = [holder(STREAMER) for _ in range(role_links.MOVE + 1)]
+    with pytest.raises(Denied):
+        asyncio.run(role_links.link(store, g, {"streamer": str(GAME)}, True))
+    g.chunked = False
+    with pytest.raises(Denied):
+        asyncio.run(role_links.link(store, g, {"streamer": str(GAME)}, True))
+    assert asyncio.run(role_links.link(store, g, {"streamer": str(GAME)}, False)) == (1, 0)
+
+
+def test_link_rejects_unsafe_roles(server):
+    cog, g, _roles = server
+    store = cog.bot.store
+    g.get_channel = lambda cid: None
+    for bad in (
+        {"partner": str(MOD)},
+        {"partner": str(MEMBER)},
+        {"partner": str(TRIAL)},
+        {"partner": str(BOT)},
+        {"partner": str(BLUE)},
+        {"partner": str(SOLD)},
+        {"partner": str(STREAMER)},
+        {"partner": str(GAME), "honor": str(GAME)},
+        {"partner": "1"},
+        {"partner": "999"},
+        {"partner": 14},
+        {"game_Rust": str(GAME)},
+        {"streamer": str(STREAMER)},
+        {},
+        None,
+    ):
+        with pytest.raises(Denied):
+            asyncio.run(role_links.link(store, g, bad, False))
+    store.put(1, f"reward:{GAME}", "seviye:5")
+    with pytest.raises(Denied):
+        asyncio.run(role_links.link(store, g, {"partner": str(GAME)}, False))
+    store.put(1, f"reward:{GAME}", None)
+    g.channels = [
+        Obj(id=7, overwrites_for=lambda r: discord.PermissionOverwrite(manage_messages=True))
+    ]
+    with pytest.raises(Denied):
+        asyncio.run(role_links.link(store, g, {"partner": str(GAME)}, False))
+    g.channels = []
+    store.put(1, "club_air:8", 1)
+    with pytest.raises(Denied):
+        asyncio.run(role_links.link(store, g, {"live": str(GAME)}, False))
+    # İki statü tek kayıtta rol değiştirebilir.
+    store.put(1, "club_air:8", None)
+    swap = {"streamer": str(LIVE), "live": str(STREAMER)}
+    assert asyncio.run(role_links.link(store, g, swap, False)) == (2, 0)
+    assert asyncio.run(role_links.link(store, g, {"live": ""}, False)) == (1, 0)
+    assert club.role_for(store, g, "live") is None
 
 
 def test_recolor_any_role(server):

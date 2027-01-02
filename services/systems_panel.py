@@ -4,7 +4,17 @@ import json
 
 from core.audit import destination
 from database.store import Denied
-from services import banter, club, feeds, member_colors, role_looks, role_order, shop, warnings
+from services import (
+    banter,
+    club,
+    feeds,
+    member_colors,
+    role_links,
+    role_looks,
+    role_order,
+    shop,
+    warnings,
+)
 from services import tournament as cups
 
 
@@ -75,6 +85,7 @@ def overview(bot, g):
             for k in club.NAMES
         ],
         "looks": role_looks.overview(store, g),
+        "links": role_links.overview(store, g),
         "order": role_order.overview(bot, g),
         "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
         "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
@@ -201,6 +212,9 @@ async def update(bot, g, data):
                 raise Denied("Önce yayıncı statüsü ver.")
         store.put(gid, f"club_bind:{row[0]}:{row[1]}", uid)
         return f"{row[1]} • Yayıncı {uid or 'bağlantısı kaldırıldı'}"
+    if op == "clubLink":
+        count, given = await role_links.link(store, g, data.get("links"), flag(data, "move"))
+        return f"Rol eşleştirme • {count} statü" + (f" • {given} üyeye verildi" if given else "")
     if op == "clubStyle":
         code, main, second = (data.get(k) for k in ("code", "main", "second"))
         if not isinstance(code, str):

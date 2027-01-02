@@ -206,7 +206,7 @@ def arrival_request(d, before, after):
 # Çağıran: modül düzeyi.
 # Kullandığı: services.warnings.steps, services.warnings.valid_days, services.banter.settings.
 def systems_read(bot, g, d):
-    from services import banter, club, member_colors, role_looks, warnings
+    from services import banter, club, member_colors, role_links, role_looks, warnings
 
     store, gid, op = bot.store, g.id, d.get("op")
     if op == "strip":
@@ -233,6 +233,9 @@ def systems_read(bot, g, d):
         return {"active": True, "channel": str(star[0]), "stars": star[1]}
     if op == "transcript":
         return {"active": store.get(gid, "ticket_transcript") != "0"}
+    if op == "clubLink":
+        # Geri alma yalnızca bağlantıyı döndürür, üyelerin rollerine dokunmaz.
+        return {"links": role_links.links(store, g), "move": False}
     if op == "clubStyle":
         code = d.get("code")
         role = club.role_for(store, g, code) if isinstance(code, str) else None
@@ -553,6 +556,16 @@ def compare(bot, g, data, before, after):
     for key in dict.fromkeys([*before, *after]):
         old, new = before.get(key), after.get(key)
         if old == new:
+            continue
+        if key == "links" and data["action"] == "systemsSave":
+            from services.club import NAMES
+
+            names = {str(r.id): r.name for r in g.roles}
+            rows += [
+                [NAMES[code], *(show(g, names.get(side.get(code), "")) for side in (old, new))]
+                for code in new
+                if old.get(code) != new[code]
+            ]
             continue
         if key in ("looks", "colors") and data["action"] == "systemsSave":
             from services.club import label as club_label

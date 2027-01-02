@@ -97,12 +97,50 @@ def reserved(store, gid, rid):
     ).fetchone()
 
 
-def check(store, g, role, code):
+# Statü rolünün yayın alanında veya kurucunun bağladığı rolün herhangi bir kanalda taşıyabileceği
+# izinler.
+ROOM_ACCESS = discord.Permissions(
+    view_channel=True,
+    send_messages=True,
+    read_message_history=True,
+    connect=True,
+    speak=True,
+    attach_files=True,
+    embed_links=True,
+)
+LINK_ACCESS = ROOM_ACCESS | discord.Permissions(
+    add_reactions=True,
+    external_emojis=True,
+    external_stickers=True,
+    send_messages_in_threads=True,
+    create_public_threads=True,
+    send_voice_messages=True,
+    send_polls=True,
+    use_application_commands=True,
+    use_voice_activation=True,
+    stream=True,
+    change_nickname=True,
+)
+
+
+# Elle açılan roller çoğunlukla @everyone izinlerinin kopyasını taşır, bu ek yetki sayılmaz.
+# Çağıran: check, services.role_links.obstacle, services.role_order.movable.
+def extra(g, role):
+    """Rolün herkeste bulunmayan izinleri."""
+    value = role.permissions.value
+    return value and value & ~g.default_role.permissions.value
+
+
+# Rolün güvenle verilebileceğini denetler. Kurucunun bağladığı rol kendi kanallarına erişim
+# verebilir ama yönetim izni taşıyamaz.
+# Çağıran: change, hub, sync_live, services.role_links.changes, services.role_looks.
+# Kullandığı: extra, database.store.Denied.
+def check(store, g, role, code, linked=False):
     if (
         not role
         or role.managed
         or role.is_default()
-        or role.permissions.value
+        or extra(g, role)
         or role >= g.me.top_role
         or role.id in (store.roles(g.id) or ())
     ):
@@ -112,22 +150,12 @@ def check(store, g, role, code):
         if code in PUBLISHERS
         else set()
     )
+    linked = linked or store.get(g.id, "club_link:" + code) == str(role.id)
     for c in g.channels:
         grant = c.overwrites_for(role).pair()[0]
-        if grant.value and (
-            c.id not in allowed
-            or not grant.is_subset(
-                discord.Permissions(
-                    view_channel=True,
-                    send_messages=True,
-                    read_message_history=True,
-                    connect=True,
-                    speak=True,
-                    attach_files=True,
-                    embed_links=True,
-                )
-            )
-        ):
+        if linked and grant.is_subset(LINK_ACCESS):
+            continue
+        if grant.value and (c.id not in allowed or not grant.is_subset(ROOM_ACCESS)):
             raise Denied("Rolde beklenmeyen kanal izni var. Önce izinleri incele.")
 
 
