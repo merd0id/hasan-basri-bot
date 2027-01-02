@@ -224,6 +224,53 @@ def test_theme_and_undo(server):
             asyncio.run(systems_panel.update(bot, g, {"op": "clubTheme", **bad}))
 
 
+def test_recolor_any_role(server):
+    cog, g, roles = server
+    bot = cog.bot
+    data = {
+        "action": "systemsSave",
+        "op": "roleColors",
+        "colors": {str(MOD): ["#3498db", ""], str(MEMBER): ["", ""]},
+    }
+    before = panel_history.read(bot, g, data)
+    assert set(before["colors"]) == {
+        str(r) for r in (MOD, MEMBER, TRIAL, GAME, SOLD, STREAMER, LIVE)
+    }
+    assert asyncio.run(systems_panel.update(bot, g, data)) == "Rol renkleri • 1 rol"
+    # Yetkili rolüne giden istekte renkten başka alan bulunmaz.
+    assert set(roles[MOD].edit.await_args.kwargs) == {
+        "colour",
+        "secondary_color",
+        "tertiary_color",
+        "reason",
+    }
+    after = panel_history.read(bot, g, data)
+    assert panel_history.compare(bot, g, data, before, after) == [[str(MOD), "#112233", "#3498db"]]
+    asyncio.run(systems_panel.update(bot, g, {"op": "roleColors", **before}))
+    assert panel_history.read(bot, g, data) == before
+
+
+def test_recolor_rejects_unsafe_roles(server):
+    cog, g, roles = server
+    good = {str(MOD): ["#3498db", ""]}
+    for bad in (
+        {str(BOT): ["#3498db", ""]},
+        {str(BLUE): ["#3498db", ""]},
+        {"1": ["#3498db", ""]},
+        {"999": ["#3498db", ""]},
+        {"x": ["#3498db", ""]},
+        {str(GAME): ["mavi", ""]},
+        {str(GAME): "#3498db"},
+    ):
+        with pytest.raises(Denied):
+            asyncio.run(role_looks.recolor(cog.bot.store, g, good | bad))
+    for bad in (None, [], {}):
+        with pytest.raises(Denied):
+            asyncio.run(role_looks.recolor(cog.bot.store, g, bad))
+    for role in roles.values():
+        role.edit.assert_not_awaited()
+
+
 def test_failed_theme_rolls_back(server):
     cog, g, roles = server
     old = role_looks.looks(cog.bot.store, g)

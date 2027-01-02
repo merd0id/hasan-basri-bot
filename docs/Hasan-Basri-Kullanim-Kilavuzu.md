@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "14.3.0"
+version: "14.4.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v14.3.0 · 95 komut · 25 konu
+v14.4.0 · 95 komut · 25 konu
 
 ## 14.0 topluluk kurulumu
 
@@ -20,6 +20,7 @@ v14.3.0 · 95 komut · 25 konu
 
 ### Seviye, geçişli ve özel renkler
 
+- **Bütün roller** · Yetkili rolleri dahil botun altındaki rollerin rengini tek listeden değiştir. İzinler ve üyeler aynı kalır. Botun üstündeki roller ile /renk paletinin rolleri buradan değişmez.
 - **Seviye renkleri** · Bronz, Gümüş, Altın ve Elmas için gereken seviyeyi gir ve aç. Üye yalnızca ulaştığı en yüksek kademeyi taşır. Statü rolü varsa onun rengi, /renk seçimi varsa üyenin rengi önce gelir. Dağıtım birkaç dakika sürebilir. Açtıktan sonra rol sırasını yeniden incele.
 - **Geçişli renk** · Statü rolü veya market rengi iki renkli olabilir. Discord bu özelliği sunucunun takviye düzeyine göre açar. Kapalıysa panel seçeneği kullandırmaz.
 - **Özel palet renkleri** · Bir /renk seçeneğini yalnızca takviye yapanlara veya belirli bir seviyeye aç. Koşulu koyduğunda rengi kullananlarda kalır. Takviyeye özel renk, takviye bitince kalkar. Bot o sırada kapalıysa renk üyede kalır.

@@ -2283,6 +2283,7 @@ function drawLooks(looks,op){
   drawTheme(looks);
   drawTints(looks,fresh("clubStyle","clubTheme"));
   drawLevels(looks,fresh("levelColors"));
+  drawRoles(looks,fresh("roleColors","clubTheme","clubStyle"));
   drawLocks(looks);
   const blend=el("sysProduct").elements.blend;
   blend.disabled=!looks.gradient;
@@ -2328,6 +2329,43 @@ function drawTints({tints,gradient},refill){
   x.plain.onchange=x.blend.onchange=sync;
   if(refill||!x.code.value)fill();
   else sync();
+}
+// Bütün rolleri Discord sırasıyla renk seçicileriyle listeler. Yalnızca değişen renkler gönderilir.
+// Çağıran: drawLooks.
+// Kullandığı: item, tone, sysReview.
+let roleEdits=new Map();
+function drawRoles({roles},refill){
+  if(refill)roleEdits=new Map();
+  // Silinen veya artık değiştirilemeyen rolün bekleyen rengi gönderilmesin.
+  for(const id of roleEdits.keys())if(!roles.some(r=>r[0]===id&&!r[4]))roleEdits.delete(id);
+  const note=()=>{el("rolesNote").textContent=roleEdits.size?roleEdits.size+" rol değişecek.":"";};
+  const paint=(id,main)=>{
+    // Eski renge dönülürse geçiş de korunur, yeni renk tek renk olur.
+    const old=roles.find(r=>r[0]===id)[2];
+    if(main===old)roleEdits.delete(id);
+    else roleEdits.set(id,[main,""]);
+  };
+  const draw=()=>{
+    el("roleRows").replaceChildren(...roles.map(([id,name,old,second,problem])=>{
+      const main=roleEdits.has(id)?roleEdits.get(id)[0]:old;
+      const line=tone("div",name+(second&&!roleEdits.has(id)?" · geçişli":""),main);
+      line.className="roleLine"+(roleEdits.has(id)?" changed":"");
+      if(problem){line.append(item("small",problem));return line;}
+      const box=item("input",""),clear=item("button",main?"Renksiz":old?"Geri al":"Renksiz");
+      box.type="color";box.value=main||"#99aab5";box.setAttribute("aria-label",name+" rengi");
+      box.onchange=()=>{paint(id,box.value);draw();};
+      clear.type="button";clear.disabled=!main&&!old;
+      clear.setAttribute("aria-label",name+" · "+clear.textContent);
+      clear.onclick=()=>{paint(id,main?"":old);draw();};
+      line.append(box,clear);
+      return line;
+    }));
+    note();
+  };
+  const hints=roles.filter(r=>r[5]&&!r[2]&&!r[4]);
+  el("rolesHint").hidden=!hints.length;
+  el("rolesHint").onclick=()=>{for(const r of hints)paint(r[0],r[5]);draw();};
+  draw();
 }
 // Dört kademenin seviye alanlarını çizer.
 // Çağıran: drawLooks.
@@ -2549,6 +2587,10 @@ sysForm("sysGrant",(f,x)=>sysReview(x.mode.selectedOptions[0].text+" · "+x.code
 sysForm("sysTint",(f,x)=>sysSave("clubStyle",{code:x.code.value,main:x.plain.checked?"":x.color.value,second:x.second.disabled?"":x.second.value,hoist:x.hoist.checked}));
 sysForm("sysTheme",(f,x)=>sysReview(x.theme.selectedOptions[0].text+" teması uygulansın mı?","Açık statü rollerinin rengi değişir. Üyelerin kendi seçtiği renkler aynı kalır. İşlem geçmişinden geri alabilirsin.","clubTheme",{theme:x.theme.value,blend:x.blend.checked&&!x.blend.disabled}));
 sysForm("sysLevels",()=>sysReview("Seviye renkleri açılsın mı?","Eksik roller yetkisiz oluşturulur. Dağıtım birkaç dakika sürebilir.","levelColors",{active:true,levels:Array.from(el("levelRows").querySelectorAll("input"),i=>Number(i.value))}));
+sysForm("sysRoles",()=>{
+  if(!roleEdits.size){el("rolesNote").textContent="Önce bir rolün rengini değiştir.";return;}
+  sysReview(roleEdits.size+" rolün rengi değişsin mi?","Yalnızca renkler değişir. İşlem geçmişinden geri alabilirsin.","roleColors",{colors:Object.fromEntries(roleEdits)});
+});
 sysForm("sysLock",(f,x)=>sysSave("paletteLock",{name:x.name.value,rule:x.rule.value,level:x.rule.value==="level"?sysNumber(f,"level"):0}));
 sysForm("sysBind",(f,x)=>sysReview("Yayın bağlantısı değişsin mi?",x.feed.selectedOptions[0].text+" · "+(x.uid.value||"Kaldır"),"clubBind",{id:Number(x.feed.value),uid:x.uid.value}));
 sysForm("sysFeed",(f,x)=>sysSave("feedAdd",{platform:x.platform.value,target:x.target.value,channel:x.channel.value,role:x.role.value}));

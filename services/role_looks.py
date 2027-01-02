@@ -54,6 +54,13 @@ LEVELS = {
     "altin": ("Altın", 0xF5B921, None),
     "elmas": ("Elmas", 0x7DE3FF, 0xB9A7FF),
 }
+# Renksiz yetkili rolleri için panelin önereceği renkler, küçük harfli rol adına göre.
+STAFF = {
+    "kurucu": 0xC0392B,
+    "yönetici": 0xE74C3C,
+    "moderatör": 0x3498DB,
+    "kayıt yetkilisi": 0x1ABC9C,
+}
 DEFAULTS = [5, 10, 20, 35]
 
 
@@ -152,44 +159,120 @@ def themed(g, key, blend):
     }
 
 
-# Açılmış statü rollerini verilen renklere boyar. Yarıda hata çıkarsa boyananları eski rengine
-# döndürür, karışık tema bırakmaz.
-# Çağıran: services.systems_panel.update.
-# Kullandığı: parse, paint, hexes, settle, services.club.check, database.store.Denied.
-async def apply(store, g, wanted):
-    """Birden fazla rolü tek işlem gibi boya ve değişen rol sayısını döndür."""
+# Tema veya toplu rol isteğinin {anahtar: [ana renk, ikinci renk]} biçiminde olduğunu denetler.
+# Çağıran: apply, recolor.
+# Kullandığı: database.store.Denied.
+def pairs(wanted):
     if not isinstance(wanted, dict) or not all(
-        code in club.COLORS and isinstance(pair, list) and len(pair) == 2
-        for code, pair in wanted.items()
+        isinstance(pair, list) and len(pair) == 2 for pair in wanted.values()
     ):
         raise Denied("Rol renklerini kontrol et.")
-    async with club.locks[g.id]:
-        jobs = []
-        for code, pair in wanted.items():
-            role = club.role_for(store, g, code)
-            if not role or hexes(role) == pair:
+    return wanted.items()
+
+
+# Verilen rolleri boyar. Yarıda hata çıkarsa boyananları eski rengine döndürür, karışık renk
+# bırakmaz.
+# Çağıran: apply, recolor.
+# Kullandığı: parse, paint, hexes, settle, database.store.Denied.
+async def repaint(g, chosen, reason, empty):
+    """Birden fazla rolü tek işlem gibi boya ve değişen rol sayısını döndür."""
+    # Bütün renkler ilk istekten önce doğrulanır.
+    jobs = [
+        (role, pair, hexes(role), paint(g, *map(parse, pair)))
+        for role, pair in chosen
+        if hexes(role) != pair
+    ]
+    if not jobs:
+        raise Denied(empty)
+    done = []
+    try:
+        for role, _, old, fields in jobs:
+            await role.edit(**fields, reason="Hasan Basri • " + reason)
+            done.append((role, old))
+    except discord.HTTPException:
+        for role, old in done:
+            try:
+                await role.edit(
+                    **paint(g, *map(parse, old)), reason="Hasan Basri • Renk geri alındı"
+                )
+            except (Denied, discord.HTTPException):
                 continue
-            club.check(store, g, role, code)
-            jobs.append((role, pair, hexes(role), paint(g, *map(parse, pair))))
-        if not jobs:
-            raise Denied("Boyanacak rol yok. Önce statü rolü oluştur veya başka tema seç.")
-        done = []
-        try:
-            for role, pair, old, fields in jobs:
-                await role.edit(**fields, reason="Hasan Basri • Renk teması")
-                done.append((role, old))
-        except discord.HTTPException:
-            for role, old in done:
-                try:
-                    await role.edit(
-                        **paint(g, *map(parse, old)), reason="Hasan Basri • Tema geri alındı"
-                    )
-                except (Denied, discord.HTTPException):
-                    continue
-            raise
-        for role, pair, _, _ in jobs:
-            await settle(g, role.id, [*pair, role.hoist])
+        raise
+    for role, pair, _, _ in jobs:
+        await settle(g, role.id, [*pair, role.hoist])
     return len(jobs)
+
+
+# Açılmış statü rollerini verilen renklere boyar.
+# Çağıran: services.systems_panel.update.
+# Kullandığı: pairs, repaint, services.club.check, database.store.Denied.
+async def apply(store, g, wanted):
+    """Temayı veya geri alınan statü renklerini uygula."""
+    rows = pairs(wanted)
+    if any(code not in club.COLORS for code in wanted):
+        raise Denied("Rol renklerini kontrol et.")
+    async with club.locks[g.id]:
+        chosen = []
+        for code, pair in rows:
+            role = club.role_for(store, g, code)
+            if role and hexes(role) != pair:
+                club.check(store, g, role, code)
+                chosen.append((role, pair))
+        return await repaint(
+            g,
+            chosen,
+            "Renk teması",
+            "Boyanacak rol yok. Önce statü rolü oluştur veya başka tema seç.",
+        )
+
+
+# Rolün panelden neden boyanamadığını söyler. Palet rollerinin rengi /renk ile aynı kalmalı.
+# Çağıran: every, recolor, overview.
+def obstacle(g, role, palette):
+    """Engel yoksa boş metin döner."""
+    if role >= g.me.top_role:
+        return "Botun üstünde, Discord’dan değiştir"
+    if role.id in palette:
+        return "/renk paleti"
+    return ""
+
+
+# Paletin açtığı rol kimliklerini toplar.
+# Çağıran: every, recolor, overview.
+# Kullandığı: services.member_colors.custom_colors.
+def palette_roles(store, g):
+    from services.member_colors import PALETTE, custom_colors
+
+    return {int(store.get(g.id, "palette:" + n, 0)) for n in PALETTE | custom_colors(store, g.id)}
+
+
+# Panelden boyanabilen bütün rollerin renklerini okur. Toplu işlem geri alınırken kullanılır.
+# Çağıran: services.panel_history.systems_read.
+# Kullandığı: palette_roles, obstacle, hexes.
+def every(store, g):
+    """{rol kimliği: [ana renk, ikinci renk]} sözlüğü."""
+    palette = palette_roles(store, g)
+    return {
+        str(r.id): hexes(r) for r in g.roles if not r.is_default() and not obstacle(g, r, palette)
+    }
+
+
+# Sunucudaki rolleri renkleri dışında hiçbir ayarına dokunmadan boyar.
+# Çağıran: services.systems_panel.update.
+# Kullandığı: pairs, palette_roles, obstacle, repaint, database.store.Denied.
+async def recolor(store, g, wanted):
+    """Kurucunun seçtiği rollerin yalnızca rengini değiştir."""
+    rows = pairs(wanted)
+    async with club.locks[g.id]:
+        palette, chosen = palette_roles(store, g), []
+        for rid, pair in rows:
+            role = g.get_role(int(rid)) if rid.isascii() and rid.isdecimal() else None
+            if not role or role.is_default():
+                raise Denied("Rol artık yok. Sayfayı yenile.")
+            if problem := obstacle(g, role, palette):
+                raise Denied(f"{role.name} • {problem}.")
+            chosen.append((role, pair))
+        return await repaint(g, chosen, "Rol rengi", "Değişen renk yok.")
 
 
 # Seviye renklerinin açık olup olmadığını ve eşiklerini okur.
@@ -259,7 +342,19 @@ def overview(store, g):
     from services.member_colors import PALETTE, custom_colors, locks
 
     rules = locks(store, g.id)
+    palette = palette_roles(store, g)
     return {
+        "roles": [
+            [
+                str(r.id),
+                r.name,
+                *hexes(r),
+                obstacle(g, r, palette),
+                f"#{STAFF[r.name.casefold()]:06x}" if r.name.casefold() in STAFF else "",
+            ]
+            for r in sorted(g.roles, reverse=True)
+            if not r.is_default()
+        ],
         "gradient": gradients(g),
         "themes": [
             [key, name, {c: f"#{rgb:06x}" for c, rgb in tones.items()}]
