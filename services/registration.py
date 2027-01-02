@@ -380,7 +380,7 @@ class Registry:
                 nick_status = (nick_status + "\n" if nick_status else "") + (
                     "🎂 Doğum günü takvime eklendi"
                 )
-            # Başvuru yanıtları silindi. Kurucunun toplu istatistiği için üç alan ayrıca tutulur.
+            # Başvuru yanıtları silindi. Üye kartı ve toplu istatistik için üç alan ayrıca tutulur.
             if approve:
                 from services import member_facts
 

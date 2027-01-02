@@ -217,7 +217,9 @@ class HelpView(discord.ui.View):
         self.topics = visible_topics(i)
         if not any("renk" in entries for entries in self.topics.values()):
             self.remove_item(self.palette)
-        from core.shortcuts import available
+        from core.shortcuts import available, room_line
+
+        self.room = room_line(i)
 
         if not available(i)[2]:
             self.remove_item(self.shortcuts)
@@ -264,7 +266,7 @@ class HelpView(discord.ui.View):
             embed = discord.Embed(
                 title=f"{TOPIC_ICONS.get(self.topic, ICONS[entries[0]])}  {self.topic}",
                 description="Örnekler için bir komut seç veya **Ara** ile bul.\n\n"
-                + "\n\n".join(lines),
+                + "\n\n".join(filter(None, [self.room, *lines])),
                 color=color,
             )
         else:

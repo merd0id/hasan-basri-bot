@@ -20,7 +20,11 @@ def setup():
     store = Store(":memory:")
     bot = create_bot(store, {1}, True)
     ch = Obj(
-        id=88, name="bot", send=AsyncMock(), permissions_for=lambda _: discord.Permissions.all()
+        id=88,
+        name="bot",
+        mention="<#88>",
+        send=AsyncMock(),
+        permissions_for=lambda _: discord.Permissions.all(),
     )
     g = Obj(id=1, owner_id=5, name="HB", text_channels=[ch], me=Obj(), get_channel={88: ch}.get)
     m = Obj(

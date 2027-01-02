@@ -389,7 +389,7 @@ def visible_voice(g, actor, uid, name):
 # Çağıran: read.
 # Kullandığı: database.store.Denied, services.member_panel.search, visible_voice.
 async def members(bot, g, actor, level, data):
-    if data.get("filter") == "banned" and level != "admin":
+    if data.get("filter") == "nocard" or (data.get("filter") == "banned" and level != "admin"):
         raise Denied("Bu işlem için yetkin yok.")
     found = await member_panel.search(bot, g, data)
     for row in found["rows"]:

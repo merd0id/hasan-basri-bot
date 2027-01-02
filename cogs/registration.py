@@ -552,7 +552,7 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
     )
     age = discord.ui.Label(
         text="Yaş",
-        description="Yaş, cinsiyet ve oyunların toplu istatistikte kullanılır. /profil ile silebilirsin.",
+        description="Yaş, cinsiyet ve oyunlarını sunucu sahibi görür. İstatistikte kullanılır, /profil ile silinir.",
         component=discord.ui.TextInput(max_length=3, placeholder="Örn. 24"),
     )
     gender = discord.ui.Label(
@@ -659,9 +659,9 @@ class RetryForm(View):
     """Hatalı formu üyenin yazdıklarıyla yeniden açar."""
 
     # Başvuruyu açan etkileşimi ve formu yeniden kuracak işlevi saklar.
-    def __init__(self, i, build):
+    def __init__(self, i, build, command="kayıt"):
         super().__init__(timeout=840)
-        self.origin, self.build = i, build
+        self.origin, self.build, self.command = i, build, command
 
     # Düzeltme düğmesini yalnızca formu dolduran üyeye açar.
     # Çağıran: her tıklamadan önce discord.py.
@@ -675,7 +675,9 @@ class RetryForm(View):
     async def on_timeout(self):
         with suppress(discord.HTTPException):
             await self.origin.edit_original_response(
-                content="Formun süresi doldu. **/kayıt** ile yeniden aç.", embed=None, view=None
+                content=f"Formun süresi doldu. **/{self.command}** ile yeniden aç.",
+                embed=None,
+                view=None,
             )
 
     # Saklanan yanıtlarla dolu formu açar.

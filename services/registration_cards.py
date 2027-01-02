@@ -261,7 +261,7 @@ def details_card(guild, request, archive, events):
     embed.add_field(name="🗂️ Kayıt bilgileri", value="\n".join(lines), inline=False)
     embed.add_field(
         name="🔒 Form yanıtları",
-        value="Başvuru yanıtları karar sonrasında silinir. Onaylanan üyenin yaşı, cinsiyeti ve oyunları yalnızca toplu istatistik için tutulur.",
+        value="Başvuru yanıtları karar sonrasında silinir. Onaylanan üyenin yaşı, cinsiyeti ve oyunları üye kartında tutulur. Kartı yalnızca sunucu sahibi açar.",
         inline=False,
     )
     return embed

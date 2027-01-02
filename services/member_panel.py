@@ -11,7 +11,8 @@ from core.suggest import ACTIONS, common_reasons
 from database.logbook import fold
 from database.release import credit, record
 from database.store import Denied
-from services import warnings
+from services import club, member_facts, member_record, warnings
+from services.member_colors import PALETTE, custom_colors
 from services.moderation import ACTION_LABELS, STATUS_LABELS
 from services.panel_fields import Field, parse, snowflake
 from services.ranking import Score, level, level_progress, today
@@ -20,7 +21,18 @@ LIMIT = 60
 PAGES = 200
 WEEK = 7 * 86400
 REASON = Field("reason", "Sebep", "text", 1, 180, required=True)
-FILTERS = ("all", "online", "offline", "timeout", "voice", "new", "guest", "staff", "banned")
+FILTERS = (
+    "all",
+    "online",
+    "offline",
+    "timeout",
+    "voice",
+    "new",
+    "guest",
+    "nocard",
+    "staff",
+    "banned",
+)
 SORTS = ("new", "old", "name", "account")
 DECISIONS = ("doğrula", "iptal", "itirazı-reddet")
 
@@ -153,6 +165,13 @@ async def search(bot, g, data):
         raise Denied("Çevrimiçi bilgisi için durum izni gerekir. Adımlar Canlı durum sayfasında.")
     roles = bot.store.roles(g.id)
     now = time.time()
+    filled = {
+        uid
+        for (uid,) in bot.store.db.execute(
+            "SELECT user FROM member_facts WHERE guild=? AND (age IS NOT NULL OR gender IS NOT NULL)",
+            (g.id,),
+        )
+    }
     tests = {
         "all": lambda m: True,
         "online": lambda m: live_status.state(m) != "offline" and not m.bot,
@@ -161,6 +180,8 @@ async def search(bot, g, data):
         "voice": lambda m: m.voice and m.voice.channel,
         "new": lambda m: m.joined_at and m.joined_at.timestamp() > now - WEEK,
         "guest": lambda m: roles and not m.bot and not m.get_role(roles[1]),
+        # Yaşı da cinsiyeti de yazılmamış üyeler, elle doldurulacak kartlardır.
+        "nocard": lambda m: not m.bot and m.id not in filled,
         "staff": lambda m: staff_level(bot.store, g, m),
     }
     found = [
@@ -325,6 +346,14 @@ async def card(bot, g, uid):
             ],
             "assign": [[str(r.id), r.name] for r in allowed if not member.get_role(r.id)],
         }
+        if not member.bot:
+            # Yetkili paneli bu alanı CARD listesinde olmadığı için almaz.
+            result["record"] = {
+                "values": member_record.values(store, g, member),
+                "genders": member_facts.GENDERS,
+                "games": club.GAMES,
+                "colors": [member_record.NO_COLOR, *(PALETTE | custom_colors(store, gid))],
+            }
     return result
 
 
@@ -429,6 +458,8 @@ async def act(bot, g, actor, data):
         return f"{role.name} rolü {'verildi' if op == 'roleAdd' else 'kaldırıldı'}."
     if member.bot:
         raise Denied("Bot hesaplarında bu işlem kullanılamaz.")
+    if op == "card":
+        return await member_record.apply(i, member, data)
     if op == "coins":
         amount = whole(data, "amount", -10_000_000, 10_000_000)
         reason = parse(

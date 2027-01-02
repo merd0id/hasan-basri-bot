@@ -1,7 +1,7 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
 const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","work","team","cases","records","calendar","banned"];
-const rosterFilters=[["all","Tümü"],["online","Aktif"],["offline","Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
+const rosterFilters=[["all","Tümü"],["online","Aktif"],["offline","Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["nocard","Kartı boş"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,rosterPage=0,memberId=null,talkRow=null,talkMore=false,finderWait=null,finderRun=0,moving=false;
 
@@ -569,7 +569,7 @@ el("emergencyOff").onclick=toggleEmergency;
 async function loadRoster(more=false){
   const run=++rosterRun,page=more?rosterPage+1:0;
   el("rosterGrant").hidden=!can("member","roleAdd");
-  el("rosterFilters").replaceChildren(...rosterFilters.filter(([key])=>!staff||key!=="banned").map(([key,title])=>{
+  el("rosterFilters").replaceChildren(...rosterFilters.filter(([key])=>!staff||!["banned","nocard"].includes(key)).map(([key,title])=>{
     const button=press(title,()=>{rosterKind=key;guard(loadRoster());});
     button.setAttribute("aria-pressed",String(rosterKind===key));
     return button;
@@ -656,6 +656,12 @@ const reasonField={key:"reason",label:"Sebep",kind:"text",low:1,high:180,require
 // XP, coin ve davet miktarı için sınırlı sayı alanı tanımlar.
 // Çağıran: drawMember.
 const amountField=(label,hint,low=-10000000)=>({key:"amount",label,kind:"int",low,high:10000000,required:true,hint});
+// Üye kartındaki bilgileri ayrıntı satırlarına çevirir. Bot hesabında ve ayrılan üyede kart yoktur.
+// Çağıran: drawMember.
+function cardFacts(m){
+  const c=m.record?.values;
+  return c?[["Yaş",c.age?String(c.age):"Belirtilmedi"],["Cinsiyet",c.gender||"Belirtilmedi"],["Doğum günü",c.birthday||"Belirtilmedi"],["Oyunlar",c.games.join(", ")||"Belirtilmedi"]]:[];
+}
 // Üyenin bilgilerini, rollerini, sicilini ve yetkiye göre açılan işlemlerini çizer.
 // Çağıran: loadMember.
 // Kullandığı: app.js can, app.js link, icons.js mark, guard, when, ago ve 11 yer daha.
@@ -683,8 +689,9 @@ function drawMember(m){
     add("nick","✏️","Takma ad",()=>ask({title:"Takma adı değiştir",fields:[{key:"name",label:"Takma ad",kind:"text",low:1,high:32,hint:"Boş bırakırsan takma ad kaldırılır."}],values:{name:m.nick},ok:"Kaydet"},v=>memberAct("nick",v)));
     if(m.voice&&can("member","move"))acts.push(["🎧","Odaya taşı",()=>guard(moveMember(m))],["📴","Sesten çıkar",()=>ask({title:m.name+" ses kanalından çıkarılsın mı?",ok:"Çıkar"},()=>memberAct("disconnect"))]);
   }
-  // XP, coin, davet ve özel mesaj yalnızca kurucuda.
+  // Üye kartı, XP, coin, davet ve özel mesaj yalnızca kurucuda.
   if(m.present&&!m.bot&&!staff){
+    acts.unshift(["🪪","Kartı düzenle",()=>editCard(m)]);
     if(!m.owner)acts.push(["💌","Özel mesaj",()=>ask({title:m.name+" adlı üyeye yaz",text:"Mesaj bot hesabından gider.",fields:[{key:"body",label:"Mesaj",kind:"area",low:1,high:1500,required:true}],ok:"Gönder",preview:{kind:"dm"}},v=>memberAct("dm",v))]);
     acts.push(["🪙","Basri Coin",()=>ask({title:"Cüzdanı düzenle",text:"Cüzdanda "+number.format(m.wallet)+" BC var.",fields:[amountField("Tutar","Eklemek için 500, düşmek için -500 yaz."),{...reasonField,high:100}],ok:"Uygula"},v=>memberAct("coins",v))]);
     acts.push(["⭐","XP",()=>ask({title:"XP düzenle",text:"Toplam "+number.format(m.xp)+" XP · Seviye "+m.level,fields:[amountField("Miktar","Eklemek için 100, düşmek için -100 yaz.")],ok:"Uygula"},v=>memberAct("xp",v))]);
@@ -694,7 +701,7 @@ function drawMember(m){
   const head=group("sheetHead",face(m,"big"),group("grow",item("h2",m.name),item("small","@"+m.username+" · "+m.id)));
   const pills=group("pills",m.owner&&tag("👑 Kurucu"),m.staff&&tag("Yetkili"),m.bot&&tag("Bot"),m.present&&!m.bot&&tag(m.registered?"Onaylı üye":"Kayıtsız",m.registered?"good":"warn"),!m.present&&tag("Sunucuda değil"),m.banned&&tag("Yasaklı","bad"),m.timeout&&tag("🔇 "+ago(m.timeout),"warn"),m.voice&&tag("🔊 "+m.voice,"good"),m.warnings>0&&tag(m.warnings+" geçerli uyarı","warn"));
   const grid=group("actGrid",...acts.map(([icon,title,act])=>{const b=press("",act,"act");b.append(mark(icon),item("strong",title));return b;}));
-  const facts=group("facts",...[["Seviye",staff?String(m.level):m.level+" · "+number.format(m.xp)+" XP"],...(staff?[]:[["Basri Coin",number.format(m.wallet)+" + "+number.format(m.bank)+" banka"]]),["Puanlı mesaj",number.format(m.messages)],["Ses",m.voiceHours.toLocaleString("tr-TR")+" saat"],["Katılım",m.joined?when(m.joined):"—"],["Hesap açılışı",when(m.created)],...(staff?[]:[["Davetleri",m.invites[1]+" etkin / "+m.invites[0]+(m.invites[2]?" + "+m.invites[2]+" bonus":"")],["Davet eden",m.inviter]])].map(([name,value])=>{
+  const facts=group("facts",...[["Seviye",staff?String(m.level):m.level+" · "+number.format(m.xp)+" XP"],...(staff?[]:[["Basri Coin",number.format(m.wallet)+" + "+number.format(m.bank)+" banka"]]),["Puanlı mesaj",number.format(m.messages)],["Ses",m.voiceHours.toLocaleString("tr-TR")+" saat"],["Katılım",m.joined?when(m.joined):"—"],["Hesap açılışı",when(m.created)],...(staff?[]:[["Davetleri",m.invites[1]+" etkin / "+m.invites[0]+(m.invites[2]?" + "+m.invites[2]+" bonus":"")],["Davet eden",m.inviter],...cardFacts(m)])].map(([name,value])=>{
     const cell=group("",item("small",name));
     cell.append(Array.isArray(value)?memberLink(...value):item("strong",value||"Bilinmiyor"));
     return cell;
@@ -725,6 +732,21 @@ function drawMember(m){
   const profile=link("Discord profilini aç ↗","https://discord.com/users/"+m.id);
   parts.push(group("deskActs",!staff&&!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id)),profile));
   el("sheetBody").replaceChildren(...parts);
+}
+// Üyenin isim, yaş, cinsiyet, doğum günü, oyun ve renk bilgilerini tek formda düzenler. Üye
+// kayıtsızsa kaydı da yapılır.
+// Çağıran: drawMember.
+// Kullandığı: ask, memberAct.
+function editCard(m){
+  const {values,genders,games,colors}=m.record,pairs=list=>list.map(x=>[x,x]),joins=!m.registered&&!m.owner;
+  ask({title:m.name+" · Üye kartı",text:joins?"Bu üye kayıtsız. Kaydedince Üye rolü de verilir, ayrıca form doldurması gerekmez.":"Yalnızca değiştirdiğin alanlar güncellenir.",fields:[
+    {key:"alias",label:"İsim",kind:"text",high:32,hint:"Takma ad sunucudaki biçimle yazılır. Boş bırakırsan takma ad değişmez."},
+    {key:"age",label:"Yaş",kind:"int",low:1,high:120},
+    {key:"gender",label:"Cinsiyet",kind:"choice",options:[["","Belirtilmedi"],...pairs(genders)]},
+    {key:"birthday",label:"Doğum günü",kind:"text",high:10,hint:"Gün ve ay yeter. Örneğin 25.12"},
+    {key:"color",label:"İsim rengi",kind:"choice",options:pairs(colors)},
+    {key:"games",label:"Oyunlar",kind:"chats"}
+  ],values,lists:{chat:pairs(games)},ok:joins?"Kaydet ve üye yap":"Kaydet"},v=>memberAct("card",v));
 }
 // Üyeyi başka ses odasına taşır. Yetkili yalnızca kendisinin de girebildiği odaları görür.
 // Çağıran: drawMember.

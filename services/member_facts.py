@@ -1,4 +1,4 @@
-"""Üyelerin yaş, cinsiyet ve oyun bilgisinden kurucuya açık toplu istatistikler."""
+"""Üyelerin yaş, cinsiyet ve oyun bilgisi ile kurucuya açık toplu istatistikler."""
 
 import re
 import time
@@ -119,20 +119,38 @@ def current_age(age, updated):
     return age + now.year - start.year - ((now.month, now.day) < (start.month, start.day))
 
 
+# Takma ad şablonunu okunabilir bir desene çevirir.
+# Çağıran: nick_parts, nick_ages.
+def nick_pattern(template):
+    return re.compile(
+        re.escape(template)
+        .replace(re.escape("{adı}"), "(?P<alias>.+)")
+        .replace(re.escape("{yaş}"), r"(?P<age>\d{1,2})")
+        .strip()
+    )
+
+
+# Takma adı isim ve yaşa ayırır. Ad şablona uymuyorsa ikisi de bilinmiyor sayılır.
+# Çağıran: services.member_record.values.
+# Kullandığı: nick_pattern.
+def nick_parts(template, nick):
+    match = nick_pattern(template).fullmatch(nick or "")
+    if not match:
+        return "", None
+    found = match.groupdict()
+    return found["alias"].strip(), int(found.get("age") or 0) or None
+
+
 # Bilgisi saklanmayan eski üyelerin yaşını onayda verilen takma addan okur. Şablonda {yaş}
 # yoksa veya ad uymuyorsa yaş bilinmiyor sayılır.
 # Çağıran: people.
+# Kullandığı: nick_pattern.
 def nick_ages(store, gid):
     """{üye: güncel yaş} sözlüğü."""
     template = nick_template(store, gid)
     if "{yaş}" not in template:
         return {}
-    pattern = re.compile(
-        re.escape(template)
-        .replace(re.escape("{adı}"), ".+")
-        .replace(re.escape("{yaş}"), r"(\d{1,2})")
-        .strip()
-    )
+    pattern = nick_pattern(template)
     found = {}
     for uid, nick, resolved in store.db.execute(
         """SELECT a.user,r.nickname,a.resolved FROM applications a
@@ -141,8 +159,8 @@ def nick_ages(store, gid):
         (gid,),
     ):
         match = pattern.fullmatch(nick)
-        if match and int(match[1]) >= 13 and resolved:
-            found[uid] = current_age(int(match[1]), resolved)
+        if match and int(match["age"]) >= 13 and resolved:
+            found[uid] = current_age(int(match["age"]), resolved)
     return found
 
 
@@ -288,7 +306,7 @@ class FactsForm(discord.ui.Modal, title="Profil bilgilerin"):
         self.add_item(
             discord.ui.Label(
                 text="Yaş",
-                description="Üç alan da yalnızca toplu sunucu istatistiğinde kullanılır.",
+                description="Üç alanı da yalnızca sunucu sahibi görür ve istatistikte kullanır.",
                 component=self.age,
             )
         )
