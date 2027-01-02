@@ -8,12 +8,12 @@ from services.canvas import (
     OUTER,
     PANEL,
     RED,
-    THEMES,
     TRACK,
     WHITE,
     Canvas,
     grouped,
     number,
+    skin,
 )
 from services.ranking import level, level_progress
 
@@ -23,10 +23,10 @@ from services.ranking import level, level_progress
 # Çağıran: cogs.ranks.Ranks.profile, services.previews.rank, tools.render_site.main.
 # Kullandığı: services.canvas.Canvas, services.ranking.level, services.ranking.level_progress,
 # services.canvas.number, services.canvas.Canvas.bar.
-def rank_card(name, xp, rank, photo=None, theme=None, colors=None):
+def rank_card(name, xp, rank, photo=None, theme=None, colors=None, boost=None):
     """Üyenin sırasını, seviyesini ve XP çubuğunu 934 x 282 karta çiz."""
     colors = colors or {}
-    outer, accent = THEMES.get(theme, (OUTER, ACCENT))
+    outer, accent = skin(theme, boost)
     card = Canvas(934, 282, outer)
     card.panel()
     name = card.name(name)
@@ -38,6 +38,8 @@ def rank_card(name, xp, rank, photo=None, theme=None, colors=None):
     ):
         right -= card.text(right, 102, value, 58, color, anchor="rs") + 10
         right -= card.text(right, 102, title, 22, color, anchor="rs") + 28
+    if boost:
+        card.boosted(256, 78, boost, right - 256)
     earned, required = level_progress(xp)
     amount = f" / {number(required)} XP"
     end = 878 - card.text(878, 178, amount, 22, MUTED, anchor="rs")

@@ -21,7 +21,7 @@ MODULES = {
     "rank": (
         "🏆",
         "Seviye",
-        "/grafik /xpayar /seviyeödül /kart /seviye /sıralama",
+        "/grafik /xpayar /seviyeödül /kart /seviye /sıralama /vakit",
     ),
     "draw": ("🎉", "Çekiliş", "/çekiliş /çekilişyönet"),
     "registration": (

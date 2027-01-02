@@ -30,7 +30,16 @@ from core.when import minutes_between
 from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
-from services import designer, notices, staff_team, timers, workflows
+from services import (
+    designer,
+    member_facts,
+    notices,
+    staff_team,
+    timers,
+    vakit,
+    vip,
+    workflows,
+)
 from services.avatars import member_photo
 from services.cards import birthday_card
 from services.insights import record_health
@@ -619,7 +628,9 @@ class Automation(commands.Cog):
     async def card(
         self,
         i,
-        tema: Literal["gece", "orman", "okyanus", "günbatımı", "kutup", "lav", "galaksi"],
+        tema: Literal[
+            "gece", "orman", "okyanus", "günbatımı", "kutup", "lav", "galaksi", "takviye"
+        ],
         hareketli: bool | None = None,
         unvan: ac.Range[str, 1, 40] | None = None,
         xp: str | None = None,
@@ -636,6 +647,8 @@ class Automation(commands.Cog):
                 if not re.fullmatch("#?[a-fA-F0-9]{6}", value):
                     raise Denied("Renk için altı haneli bir kod gir. Örneğin #FFDA88.")
                 colors[key] = "#" + value.lstrip("#").upper()
+        if tema == "takviye" and not vip.badge(self.s, i.guild_id, i.user):
+            raise Denied("Bu tema yalnızca sunucuya takviye yapan üyelere açık.")
         if (
             tema in ("kutup", "lav", "galaksi")
             and not self.db.execute(
@@ -1008,6 +1021,27 @@ class Automation(commands.Cog):
             if xp >= 50:
                 activity_reward(self.db, g.id, uid, day, xp)
 
+    # Takviye kademelerini, hediyeleri, kişisel rolleri ve vitrini günceller.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.vip.sweep.
+    async def boosters(self, g):
+        if self.bot.intents.members:
+            await vip.sweep(self.bot, g)
+
+    # Vakit basamaklarını ve haftanın yıldızlarını günceller.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.vakit.sweep.
+    async def time_steps(self, g):
+        if self.bot.intents.members:
+            await vakit.sweep(self.bot, g)
+
+    # Sunucudan ayrılan üyelerin istatistik bilgilerini temizler.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.member_facts.tidy.
+    async def facts(self, g):
+        if self.bot.intents.members:
+            member_facts.tidy(self.bot, g)
+
     # Üyeleri tarayıp etiket, doğum günü, seviye ve ödül rollerini tek turda işler. İlgili
     # ayarların tamamı kapalıysa üye listesini boşuna dolaşmaz.
     # Çağıran: Automation.tick.
@@ -1220,7 +1254,7 @@ class Automation(commands.Cog):
                 jobs.append(self.sample)
             if self.tick.current_loop % 5 == 0:
                 jobs.extend([self.active_counter, self.coins, self.invites, self.daily_ready])
-                jobs.append(self.members)
+                jobs.extend([self.members, self.boosters, self.time_steps, self.facts])
             if self.tick.current_loop % 10 == 0:
                 jobs.extend([self.counters, self.storage, self.digest])
             for job in jobs:

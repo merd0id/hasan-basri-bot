@@ -137,6 +137,9 @@ class Bot(commands.Bot):
         from services.notebook import Panel
 
         self.add_view(Panel())
+        from services.vip import Showcase
+
+        self.add_view(Showcase())
         from cogs.duel import DuelButton
         from cogs.events import Rating
         from cogs.integrations import BackupDownload

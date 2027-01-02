@@ -182,13 +182,31 @@ class Ranking:
                     "ALTER TABLE rank_daily ADD COLUMN bonus INTEGER NOT NULL DEFAULT 0"
                 )
         self.active = {}
+        # Takviye bonusu: {sunucu: {üye: yüzde}} ve tam sayıya ulaşmamış XP kesirleri.
+        self.rates = {}
+        self.carry = {}
+
+    # Yüzdelik XP bonusunu yazar. Kısa ses örneklerinin kesirleri kaybolmasın diye kalanı
+    # bellekte biriktirir. Açık işlem içinde çağrılır.
+    # Çağıran: Ranking.message, Ranking.update_voice.
+    def extra(self, guild, user, day, parts):
+        """parts, XP'nin 3000'de biri cinsinden bonustur."""
+        if not parts:
+            return
+        whole, self.carry[guild, user] = divmod(self.carry.get((guild, user), 0) + parts, 3000)
+        if whole:
+            self.db.execute(
+                "UPDATE rank_daily SET bonus=bonus+? WHERE guild=? AND user=? AND day=?",
+                (whole, guild, user, day),
+            )
 
     # En az 45 saniye arayla gelen mesajı puanlar. Sorgudaki koşul, hızlı mesaj yağmurunun ve
     # yinelenen olayın XP kazandırmasını önler.
-    def message(self, guild, user, message, now=None):
+    def message(self, guild, user, message, now=None, rate=0):
         """Mesajın puan koşullarını denetleyip günlük sayacı güncelle."""
         now = int(time.time()) if now is None else now
         day = datetime.fromtimestamp(now, LOCAL).date().isoformat()
+        points = int(self.store.get(guild, "message_xp", 10))
         with self.db:
             changed = self.db.execute(
                 """INSERT INTO rank_last VALUES(?,?,?,?)
@@ -200,8 +218,9 @@ class Ranking:
                 self.db.execute(
                     """INSERT INTO rank_daily(guild,user,day,messages,adjustment) VALUES(?,?,?,1,?)
                     ON CONFLICT(guild,user,day) DO UPDATE SET messages=messages+1,adjustment=adjustment+excluded.adjustment""",
-                    (guild, user, day, int(self.store.get(guild, "message_xp", 10)) - 10),
+                    (guild, user, day, points - 10),
                 )
+                self.extra(guild, user, day, points * 30 * rate)
         return bool(changed)
 
     # İki kısa örnek arasındaki süreyi önceki katılımcılara yazar. Gece yarısını böler ve uzun
@@ -228,6 +247,10 @@ class Ranking:
                             for user in participants
                         ],
                     )
+                    rates = self.rates.get(guild, {})
+                    for user in participants & rates.keys():
+                        day = current.date().isoformat()
+                        self.extra(guild, user, day, (end - previous) * rates[user])
                     previous = end
         self.active[guild] = (now, set(users))
 

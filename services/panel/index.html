@@ -165,11 +165,12 @@
 <section id="setup" class="page" hidden><div id="setupGrid"></div>
 <div id="setupGroup" hidden><button id="setupBack">← Tüm ayarlar</button><div id="setupMain"><article><div id="setupHead"></div><form id="setupForm"></form></article><article id="setupShow" hidden><span class="eyebrow">CANLI ÖNİZLEME</span><div class="mockTools"></div><div id="setupMock" class="mock"></div></article></div><div id="setupExtra"></div></div></section>
 <section id="stats" class="page" hidden>
-<div class="statBar"><div id="statPeriods" class="chips" role="group" aria-label="Dönem"></div><div class="statStep"><button id="statPrev" aria-label="Önceki dönem">‹</button><strong id="statLabel" aria-live="polite"></strong><button id="statNext" aria-label="Sonraki dönem">›</button></div><button id="statCsv">CSV indir</button></div>
+<div id="statViews" class="chips" role="group" aria-label="Görünüm"></div>
+<div id="statFlow"><div class="statBar"><div id="statPeriods" class="chips" role="group" aria-label="Dönem"></div><div class="statStep"><button id="statPrev" aria-label="Önceki dönem">‹</button><strong id="statLabel" aria-live="polite"></strong><button id="statNext" aria-label="Sonraki dönem">›</button></div><button id="statCsv">CSV indir</button></div>
 <p id="statSince"></p>
-<div id="statOff" class="offNote" hidden>Ayrıntılı kayıt kapalı. Yeni veri eklenmiyor. Ayarlar sayfasından açabilirsin.</div>
+<div id="statOff" class="offNote" hidden>Ayrıntılı kayıt kapalı. Yeni veri eklenmiyor. Ayarlar sayfasından açabilirsin.</div></div>
 <div id="statBody"></div><div id="statTip" role="tooltip" hidden></div>
-<section class="pulseBox">
+<section class="pulseBox" id="statPulse">
 <div class="headline"><h2 data-icon="trend">Sunucu hareketi</h2>
 <select id="pulseKind" aria-label="Ölçüt"><option value="1">Mesaj yazan üyeler</option><option value="2">Mesajlar</option><option value="3">Girişler</option><option value="4">Çıkışlar</option><option value="5">Dolaşımdaki BC · banka dahil</option></select><select id="activityDays" aria-label="Dönem"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
 <div id="pulseBars"></div><p id="pulseInfo"></p><div id="pulseRank"></div>

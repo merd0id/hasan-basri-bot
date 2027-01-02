@@ -24,7 +24,7 @@ from core.ui import reply
 from core.when import minutes_between, parse_when
 from database.rewards import badges, series
 from database.store import Denied
-from services import away, club, timers
+from services import away, club, member_facts, timers, vip
 from services.avatars import profile_photo
 from services.cards import profile_card
 from services.presence import KINDS
@@ -105,6 +105,12 @@ def reject_palette_role(store, guild_id, role_id):
         (guild_id, str(role_id)),
     ).fetchone():
         raise Denied("İsim renkleri için /renk kullan.")
+    if store.db.execute(
+        """SELECT 1 FROM preferences WHERE guild=? AND value=? AND (key GLOB 'vip_*'
+        OR key GLOB 'time_role:*' OR key GLOB 'time_star:*')""",
+        (guild_id, str(role_id)),
+    ).fetchone():
+        raise Denied("Takviye ve vakit rolleri kendiliğinden verilir.")
 
 
 # Yardım, profil, afk, oylama, etkinlik ve rol seçimi gibi herkese açık komutları toplar.
@@ -221,6 +227,17 @@ class Community(commands.Cog):
             card.add_field(name=label, value=str(value))
         await personal(interaction, embed=card, seconds=INFO)
 
+    # Takviye ayrıcalıklarını, kademeyi ve kişisel rol düğmelerini gösterir.
+    # Çağıran: Discord'da /takviye komutu.
+    # Kullandığı: public, services.vip.open_status.
+    @ac.command(
+        name="takviye", description="Nitro takviyesi ayrıcalıklarını gör ve kişisel rolünü kur."
+    )
+    async def boost(self, interaction):
+        """Nitro takviyesi ayrıcalıklarını gör ve kişisel rolünü kur."""
+        public(interaction)
+        await vip.open_status(interaction)
+
     # Üyenin profil açıklamasını ve kart zeminini kaydedip profilini açar. Bağlantı, etiket ve
     # uygunsuz sözleri açıklamaya kabul etmez.
     # Çağıran: Discord'da /profil komutu.
@@ -231,6 +248,7 @@ class Community(commands.Cog):
     )
     @ac.describe(
         yayıncı="Yayıncı başvurusu, kart önizlemesi ve başvuru durumu.",
+        bilgi="Yaş, cinsiyet ve oyunlarını yalnızca toplu istatistik için düzenle veya sil.",
         tercih="Oyun veya yayın bildirimi rolü seç.",
         kaldır="Seçtiğin tercihi kaldır.",
         sosyal="Twitch, YouTube veya Kick profil bağlantısı. Silmek için - gir.",
@@ -247,6 +265,7 @@ class Community(commands.Cog):
         kaldır: bool = False,
         sosyal: str | None = None,
         yayıncı: Literal["Başvur", "Kartım", "Geri çek"] | None = None,
+        bilgi: Literal["Düzenle", "Sil"] | None = None,
     ):
         from core.permissions import policy_allows
         from core.security import redact
@@ -255,6 +274,16 @@ class Community(commands.Cog):
         store = public(interaction)
         if not policy_allows(interaction, "kullanıcıbilgi"):
             raise Denied("Bu kanalda profil erişimi kapalı.")
+        if bilgi:
+            if any((açıklama, zemin, tercih, kaldır, sosyal, yayıncı)):
+                raise Denied("Profil bilgilerini diğer ayarlardan ayrı düzenle.")
+            ids = (store.db, interaction.guild_id, interaction.user.id)
+            if bilgi == "Düzenle":
+                return await interaction.response.send_modal(member_facts.FactsForm(*ids))
+            member_facts.clear(*ids)
+            return await reply(
+                interaction, "Profil bilgilerin", "Yaş, cinsiyet ve oyun bilgilerin silindi."
+            )
         if yayıncı:
             from services import publishers
 
@@ -292,6 +321,9 @@ class Community(commands.Cog):
             await club.change(
                 store, interaction.guild, interaction.user.id, tercih, remove=kaldır, personal=True
             )
+            if kaldır:
+                ids = (store.db, interaction.guild_id, interaction.user.id)
+                member_facts.drop_game(*ids, club.NAMES[tercih])
         if sosyal is not None:
             store.put(
                 interaction.guild_id,
@@ -454,7 +486,7 @@ class Community(commands.Cog):
                     score.xp,
                     days,
                     medals,
-                    store.get(interaction.guild_id, f"theme:{member.id}"),
+                    vip.theme(store, interaction.guild_id, member),
                     store.get(interaction.guild_id, f"frame:{member.id}"),
                     coins,
                     photo,
@@ -463,6 +495,7 @@ class Community(commands.Cog):
                     store.get(interaction.guild_id, f"honor:{member.id}")
                     or (medals[-1] if medals else None),
                     store.get(interaction.guild_id, f"background:{member.id}", "Halkalar"),
+                    vip.badge(store, interaction.guild_id, member),
                 )
                 with buf, closing(discord.File(buf, filename=filename)) as file:
                     card.set_image(url="attachment://" + filename)

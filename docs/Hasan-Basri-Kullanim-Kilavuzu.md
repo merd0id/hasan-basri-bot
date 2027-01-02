@@ -1,12 +1,39 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "14.4.1"
+version: "15.0.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v14.4.1 · 95 komut · 25 konu
+v15.0.0 · 97 komut · 25 konu
+
+## 15.0 takviye, vakit ve üye profili
+
+Takviye ve vakit programları kapalı gelir. Kurucu web panelinde **Ayarlar → Sunucu ayarları** sayfasından açar. Açmadan önce Üye rolünün tanımlı, botun rolünün Üye rolünden yukarıda olduğunu kontrol et.
+
+### Takviye programı
+
+- Nitro takviyesi yapan üye süresine göre **Takviyeci**, 3. aydan sonra **Sadık**, 6. aydan sonra **Elit**, 12. aydan sonra **Efsane** kademesini taşır. Bir ay 30 gün sayılır. Kademe üye listesinde ayrı başlıkta görünür.
+- Ek XP yazıda ve seste işler. Aylık Basri Coin hediyesi her takvim ayında bir kez yatar, takviyeyi bırakıp yeniden yapmak ikinci hediye vermez. Günlük etkinlik parası ek XP’den etkilenmez.
+- Üye `/takviye` ile kendi adını ve rengini taşıyan kişisel bir rol kurar. Geçişli renk ve rol simgesi, sunucunun takviye düzeyi izin verdiğinde açılır. Yetkili gibi görünen adlar ve var olan rol adları kabul edilmez. Takviye bitince veya üye ayrılınca rol silinir.
+- Profil ve seviye kartına pembe çerçeve ve süre etiketi eklenir. `/kart tema:takviye` yalnızca takviyecilere açıktır. Eski görünümü isteyen üye `tema:gece` seçebilir.
+- **Takviye vitrinini gönder** ayrıcalıkları, sunucu düzeyini ve takviyecileri tek kartta yayımlar. Kart değişiklik oldukça güncellenir.
+- Renklerin doğru görünmesi için programı açtıktan sonra panelde rol sırasını yeniden incele.
+
+### Vakit programı
+
+- Ses ve yazı için dörder basamak vardır: Çırak, Dost, Müdavim ve Efsane. Saatleri, mesaj sayılarını ve ödülleri kurucu belirler.
+- Ses süresi için odada en az iki uygun kişi gerekir. Kulaklığı kapalı veya AFK odasında geçen süre ile 45 saniyeden sık yazılan mesajlar sayılmaz.
+- Program ilk açıldığında geçmişte kazanılmış basamakların ödülleri de yatar, toplu duyuru yapılmaz. Bir basamağın ödülü bir kez verilir.
+- Pazartesi günü geçen haftanın ses ve yazı birincileri seçilir. En az 1 saat ses veya 20 puanlı mesaj gerekir. **Haftanın Sesi** ve **Haftanın Kalemi** rolleri bir hafta taşınır.
+- `/vakit` bugünkü, haftalık ve toplam vakti, sıradaki basamağı ve haftanın ilk üçünü gösterir.
+
+### Üye profili istatistikleri
+
+- Kurucu panelinde **İstatistikler → Üye profili** cinsiyet, yaş aralığı, en çok oynanan oyunlar, gruplara göre ortalama vakit, üyelik süresi ve takviyeci dağılımını gösterir. Yalnızca toplamlar görünür.
+- Başvurusu onaylanan üyenin yaşı, cinsiyeti ve oyunları bu rapor için saklanır. Başvuru formu bunu üyeye söyler. Üye `/profil bilgi:Düzenle` ile değiştirir, `/profil bilgi:Sil` ile siler. Ayrılan üyenin bilgisi silinir.
+- Bu sürümden önce kaydolanların cinsiyeti bilinmez, `/profil` ile yazdıklarında rapora girer. Yaşları, takma ad şablonunda `{yaş}` varsa onayda verilen takma addan okunur.
 
 ## 14.0 topluluk kurulumu
 
@@ -523,7 +550,9 @@ Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içind
 
 `/profil açıklama:Kahve ve oyun`
 
-Alanlar · `açıklama · zemin · tercih · kaldır · sosyal · yayıncı`
+Alanlar · `açıklama · zemin · tercih · kaldır · sosyal · yayıncı · bilgi`
+
+`/profil bilgi:Düzenle` yaşını, cinsiyetini ve oyunlarını açar. Bu üç bilgi yalnızca kurucunun toplu istatistiğinde kullanılır. `bilgi:Sil` hepsini siler.
 
 Kayıtlı üyeler `/profil yayıncı:Başvur` ile Twitch veya Kick kanal adını ya da YouTube UC kimliğini, tanıtımı, yayın saatlerini ve renk seçimini iletir. `Kartım` ile sonucu görür, `Geri çek` ile bekleyen başvuruyu iptal eder. Kurucu Sunucu sistemleri → Yayıncı başvuruları bölümünden kanal sahipliğini kontrol eder. Takip için ilgili platformun erişim ayarları hazır olmalıdır. Onay yeni bir Yayıncı rolü atayabilir, Partner Yayıncı vermez. Canlı yayınlar ve yeni YouTube videoları bildirim rolüyle duyurulur.
 
@@ -1039,6 +1068,16 @@ Alanlar · `üye · karşılaştır`
 
 Kendi kartını görmek için üye seçmeden çalıştır. karşılaştır ile iki üyenin seviye, XP, mesaj ve sesini yan yana gör.
 
+#### /vakit
+
+**Üye** · Seste ve yazıda geçirdiğin vakti ve basamaklarını gösterir.
+
+`/vakit üye:@Deniz`
+
+Alanlar · `üye`
+
+Bugün, bu hafta ve toplam değerleri gösterir. Kurucu vakit programını açtıysa sıradaki basamağı da görürsün.
+
 #### /kart
 
 **Üye** · Seviye kartının temasını, renklerini, çerçevesini ve unvanını seçer.
@@ -1047,7 +1086,7 @@ Kendi kartını görmek için üye seçmeden çalıştır. karşılaştır ile i
 
 Alanlar · `tema* · hareketli · unvan · xp · çubuk · sıra · çerçeve`
 
-Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.
+Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Takviye teması sunucuya takviye yapanlara açıktır. Profil kartını /kullanıcıbilgi ile gör.
 
 ### Sıralamalar
 
@@ -1162,6 +1201,14 @@ Listeden kaldırmak için etkin:False kullan. Paneli göndermek için yalnızca 
 Alanlar · `rol*`
 
 Aynı rolü tekrar seçerek bırakabilirsin.
+
+#### /takviye
+
+**Üye** · Nitro takviyesi ayrıcalıklarını gör ve kişisel rolünü kur.
+
+`/takviye`
+
+Kademeni, sunucunun takviye düzeyini ve ayrıcalıkları gösterir. Takviyen varsa **Kişisel rol oluştur** ile adını ve rengini seç. Kurucunun takviye programını açmış olması gerekir.
 
 ### Rol dağıtımı ve tag
 

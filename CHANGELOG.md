@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 15.0.0
+
+- **Takviye programı** · Nitro takviyesi yapan üye süresine göre dört kademeden birini taşır, ek XP ve aylık Basri Coin alır. `/takviye` ile kendi adını ve rengini taşıyan kişisel bir rol kurar. Profil ve seviye kartı pembe çerçeve ve süre etiketi kazanır.
+- **Takviye vitrini** · Ayrıcalıklar, sunucu düzeyi ve takviyeciler tek kartta yayımlanır, kendiliğinden güncellenir. Yeni takviye seçilen kanalda duyurulur.
+- **Vakit programı** · Seste ve yazıda geçen vakit dörder basamak, rol ve ödül kazandırır. Her pazartesi geçen haftanın ses ve yazı birincileri seçilir. `/vakit` bugünü, haftayı ve sıradaki basamağı gösterir.
+- **Üye profili istatistikleri** · Kurucu paneli cinsiyet, yaş aralığı, en çok oynanan oyunlar, gruplara göre ortalama vakit, üyelik süresi ve takviyeci dağılımını gösterir.
+- **Saklanan bilgiler değişti** · Onaylanan üyenin yaşı, cinsiyeti ve oyunları artık toplu istatistik için tutulur. Form bunu söyler, üye `/profil bilgi` ile değiştirir veya siler.
+- İki program da kapalı gelir. Kurucu web panelinde **Ayarlar → Sunucu ayarları** sayfasından açar.
+
 ## 14.4.1
 
 - **Gerçek rol adları** · Panel, işlem geçmişi ve /profil topluluk rollerini Discord’daki güncel adıyla gösterir. Rolün adını değiştirmek bağlantısını bozmaz.

@@ -10,6 +10,7 @@ ORANGE = 0xFAA61A  # Uyarı ve onay bekleyen işlem
 RED = 0xF04747  # Hata, ceza, silme
 GOLD = 0xFFCB2B  # Ödül, kupa ve Basri Coin
 PURPLE = 0xB197FC  # Rol ve isim rengi kayıtları
+BOOST = 0xF47FFF  # Nitro takviyesi
 GRAY = 0x99AAB5  # Kapanmış veya etkisiz
 DARK = 0x4B5058  # İptal edilmiş
 

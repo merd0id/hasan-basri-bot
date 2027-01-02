@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v14.4.1</h1>
+<h1 align="center">Hasan Basri Bot · v15.0.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 95 slash komutu · 25 metin komutu · 7 oyun · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 97 slash komutu · 25 metin komutu · 7 oyun · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
   <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.pdf">PDF kılavuz</a> ·
-  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">95 komut ve web paneli</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">97 komut ve web paneli</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -50,7 +50,8 @@ Hasan Basri, Discord oyun topluluklarının kendi sunucularında çalıştırabi
 | Destek | Özel talep kanalı, yetkili atama, puanlama ve rapor | `/destek` · `/talep` |
 | Etkinlik | Turnuva, anket, çekiliş, etkinlik duyurusu ve hatırlatma | `/turnuva` · `/etkinlik` · `/çekiliş` |
 | Profil ve ekonomi | XP, sezon sıralaması, rozetler, Basri Coin, market ve casino | `/kullanıcıbilgi` · `/bakiye` · `/casino` |
-| İstatistik | Kalıcı mesaj ve ses kayıtları, grafikler, yıl özeti | `/istatistik` · `/yılözeti` |
+| Takviye ve vakit | Nitro takviyesi kademeleri, kişisel rol, ses ve yazı basamakları, haftanın yıldızları | `/takviye` · `/vakit` |
+| İstatistik | Kalıcı mesaj ve ses kayıtları, üye profili dağılımları, grafikler, yıl özeti | `/istatistik` · `/yılözeti` |
 | Yönetim | Modül ayarları, log yönlendirme, bağlantı durumu ve yayın takvimi | `/panel` · `/ayarlar` · `/webpanel` |
 
 ## Ekran görüntüleri
@@ -212,7 +213,7 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | `/etkinlik başlık:Oyun gecesi zaman:cuma 21:00` | Moderatör veya kurucu | Etkinliği duyurur, katılacakları başlangıçtan önce etiketler. |
 | `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
 
-[95 komutun tamamı](docs/Hasan-Basri-Kullanim-Kilavuzu.md#komut-dizini)
+[97 komutun tamamı](docs/Hasan-Basri-Kullanim-Kilavuzu.md#komut-dizini)
 
 ### Metin komutları
 
@@ -305,7 +306,7 @@ ZIP’i açmadan WordPress’e yükle, etkinleştir ve tam genişlikte bir sayfa
 
 | Belge | İçerik |
 | --- | --- |
-| [Kullanım kılavuzu](docs/Hasan-Basri-Kullanim-Kilavuzu.md) · [PDF](docs/Hasan-Basri-Kullanim-Kilavuzu.pdf) | 95 komut ve web paneli |
+| [Kullanım kılavuzu](docs/Hasan-Basri-Kullanim-Kilavuzu.md) · [PDF](docs/Hasan-Basri-Kullanim-Kilavuzu.pdf) | 97 komut ve web paneli |
 | [Kurulum](docs/kurulum.md) · [Güvenli kurulum](docs/guvenli-kurulum.md) | Discord uygulaması, izinler ve yedek provası |
 | [Kullanım rehberi](docs/kullanim.md) | Günlük kullanım, loglar, kayıt ve karşılama merkezi |
 | [İçerik denetimi](docs/icerik-denetimi.md) · [Sunucu kuralları](docs/kurallar.md) | Filtreler, inceleme ve itiraz |

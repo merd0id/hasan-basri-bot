@@ -451,6 +451,10 @@ def member(db, gid, span, uid):
 # Kullandığı: window, location, services.panel_fields.snowflake, run, member ve 1 yer daha.
 async def panel(bot, g, data):
     """Web paneli isteğini yanıtla. Üye adları güncel sunucu listesinden eklenir."""
+    if data.get("view") == "members":
+        from services import member_facts
+
+        return member_facts.report(bot, g)
     span = window(data)
     db = bot.store.db
     path = location(db)

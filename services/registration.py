@@ -380,6 +380,11 @@ class Registry:
                 nick_status = (nick_status + "\n" if nick_status else "") + (
                     "🎂 Doğum günü takvime eklendi"
                 )
+            # Başvuru yanıtları silindi. Kurucunun toplu istatistiği için üç alan ayrıca tutulur.
+            if approve:
+                from services import member_facts
+
+                member_facts.remember(store.db, guild.id, user, request, age)
         record = f"{'Elle kayıt' if manual else 'Başvuru'} #{request.id}"
         label = "Onaylandı" if approve else "Reddedildi"
         target_name = getattr(target, "display_name", getattr(target, "name", str(target.id)))

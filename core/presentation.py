@@ -11,13 +11,13 @@ GROUPS = {
         "🎮",
         "Topluluk",
         ACCENT,
-        "topluluk ismim oyuncuara oylama odapaneli çalış market satınal envanter afk taglılar takvim renk rolbilgi destek davetler bakiye günlük transfer zenginler casino doğumgünü rol hatırlat görev",
+        "topluluk ismim oyuncuara oylama odapaneli çalış market satınal envanter afk taglılar takvim renk rolbilgi destek davetler bakiye günlük transfer zenginler casino doğumgünü rol hatırlat görev takviye",
     ),
     "rank": (
         "🏆",
         "Seviye ve istatistik",
         ACCENT,
-        "seviye sıralama yılözeti puanbilgi istatistik kart grafik",
+        "seviye sıralama yılözeti puanbilgi istatistik kart grafik vakit",
     ),
     "info": (
         "❓",
@@ -40,6 +40,8 @@ GROUPS = {
 }
 ICONS = {
     "profil": "🪪",
+    "takviye": "💜",
+    "vakit": "🕰️",
     "ismim": "🏷️",
     "log": "📜",
     "logara": "🔍",

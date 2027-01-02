@@ -18,7 +18,7 @@ from core.permissions import access, policy_allows
 from core.screens import INFO, MENU, SETTINGS, SUCCESS, personal, screen_modal
 from core.theme import ACCENT
 from database.store import Denied
-from services import club
+from services import club, member_facts, vip
 from services.member_colors import (
     PALETTE,
     add_color,
@@ -551,7 +551,9 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
         text="İsim (kullanıcı adı)", component=discord.ui.TextInput(min_length=2, max_length=32)
     )
     age = discord.ui.Label(
-        text="Yaş", component=discord.ui.TextInput(max_length=3, placeholder="Örn. 24")
+        text="Yaş",
+        description="Yaş, cinsiyet ve oyunların toplu istatistikte kullanılır. /profil ile silebilirsin.",
+        component=discord.ui.TextInput(max_length=3, placeholder="Örn. 24"),
     )
     gender = discord.ui.Label(
         text="Cinsiyet",
@@ -2123,13 +2125,16 @@ class Registration(commands.Cog):
     # Kullandığı: services.member_colors.keep_visible, database.store.Denied.
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
-        """Yeni rol renk tercihini gizlemesin, takviye bitince kilitli renk kalksın."""
+        """Renk tercihi görünür kalsın, takviye başlayınca ve bitince ayrıcalıklar güncellensin."""
         added = set(after.roles) - set(before.roles)
         if after.guild.id not in self.bot.allowed:
             return
         try:
+            if vip.since(after) and not before.premium_since:
+                await vip.thank(self.bot, after)
             if before.premium_since and not after.premium_since:
                 await drop_boost(self, after)
+                await vip.drop_own(self.bot, after.guild, after.id)
             if any(r.colour.value for r in added):
                 await keep_visible(self, after)
         except (Denied, discord.HTTPException):
@@ -2145,10 +2150,15 @@ class Registration(commands.Cog):
         if guild.id not in self.bot.allowed:
             return
         async with self.registry.locks[guild.id, member.id]:
+            member_facts.forget(self.bot.store.db, guild.id, member.id)
             row = self.requests.latest(guild.id, member.id)
             if row and row.state == "pending":
                 self.requests.finish(row, "left", None)
                 await self.close_card(guild, row, member)
+        try:
+            await vip.drop_own(self.bot, guild, member.id)
+        except (Denied, discord.HTTPException):
+            logging.getLogger(__name__).warning("Kişisel rol silinemedi • %s", guild.id)
 
     # Üyenin isim rengi ekranını açar.
     # Çağıran: Discord'da /renk komutu.

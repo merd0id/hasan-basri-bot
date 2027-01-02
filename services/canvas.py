@@ -16,6 +16,7 @@ WHITE = "#FFFFFF"
 MUTED = "#A3A7AC"
 ACCENT = theme.css(theme.ACCENT)
 GOLD = theme.css(theme.GOLD)
+BOOST = theme.css(theme.BOOST)
 RED = "#F47B7B"  # Koyu panelde yazı olarak okunması için embed kırmızısından açık.
 MEDALS = {"#1": GOLD, "#2": "#C3CCD6", "#3": "#D98B4A"}
 # Dış zemin ve vurgu rengi. Anahtarlar /kart temalarıyla aynıdır.
@@ -26,6 +27,7 @@ THEMES = {
     "orman": ("#14463A", "#65E5B0"),
     "okyanus": ("#123A63", "#48CFFF"),
     "günbatımı": ("#5B2D43", "#FFC670"),
+    "takviye": ("#4A1D52", BOOST),
 }
 SCALE = 2
 FONTS = Path(__file__).parent / "assets/fonts"
@@ -112,6 +114,13 @@ def mix(color, base, amount):
     """color rengini base üzerine amount oranında karıştır."""
     pairs = zip(bytes.fromhex(color[1:]), bytes.fromhex(base[1:]), strict=True)
     return "#" + "".join(f"{round(b + (a - b) * amount):02X}" for a, b in pairs)
+
+
+# Kartın zeminini ve vurgu rengini seçer. Takviyeci tema seçmediyse takviye temasını alır.
+# Çağıran: services.cards.profile_card, services.social_cards.rank_card.
+def skin(name, boost):
+    """(dış zemin, vurgu rengi) ikilisi."""
+    return THEMES.get(name or ("takviye" if boost else None), (OUTER, ACCENT))
 
 
 # Tüm kartların çizim yüzeyidir; ölçüler gerçek piksel olarak verilir. Büyütme ve küçültmeyi
@@ -289,6 +298,21 @@ class Canvas:
             clip = ImageChops.multiply(clip, mask)
             self.image.paste(color, (0, 0, *self.image.size), clip)
         return clip
+
+    # Takviyecinin kartına pembe çerçeve ve süre etiketi ekler. Yer darsa etiket kısalır, hiç
+    # sığmazsa yalnızca çerçeve kalır.
+    # Çağıran: services.cards.profile_card, services.social_cards.rank_card.
+    def boosted(self, x, y, label, limit, frame=True):
+        """Etiketi sol üst köşesi (x, y) olacak biçimde yerleştir."""
+        if frame:
+            width, height = self.size
+            self.box(17, 17, width - 34, height - 34, 19, None, BOOST, 3)
+        for text in (label, label.split(" ·")[0]):
+            wide = self.width(text, 16) + 24
+            if wide <= limit:
+                self.box(x, y, wide, 26, 13, BOOST)
+                self.text(x + 12, y + 13, text, 16, PANEL, anchor="lm")
+                return
 
     # Büyük çizimi kaliteli yöntemle küçültür. Kenarlar bu adımda pürüzsüz hale gelir.
     # Çağıran: Canvas.png.

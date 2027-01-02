@@ -17,7 +17,7 @@ from core.panel_actor import PanelInteraction
 from core.presentation import warning_card
 from database import logbook
 from database.store import Denied
-from services import live_panel, setup_panel, shop
+from services import live_panel, setup_panel, shop, vip
 from services import welcome_center as wc
 from services.avatars import member_photo
 from services.cards import birthday_card, profile_card, wallet_card
@@ -513,8 +513,9 @@ async def rank(p):
         score.xp,
         placement(scores, score),
         await member_photo(p.member, 256),
-        p.store.get(p.g.id, f"theme:{p.member.id}"),
+        vip.theme(p.store, p.g.id, p.member),
         colors,
+        vip.badge(p.store, p.g.id, p.member),
     )
     p.add("/seviye yanıtı", file=card)
 
@@ -542,7 +543,7 @@ async def profile(p):
         score_of(p.db, gid, uid).xp,
         series(p.db, gid, uid)[0],
         medals,
-        own("theme"),
+        vip.theme(p.store, gid, p.member),
         own("frame"),
         row[0] if row else 0,
         await member_photo(p.member),
@@ -550,6 +551,7 @@ async def profile(p):
         json.loads(own("palette", "{}")).get("bar"),
         own("honor") or (medals[-1] if medals else None),
         own("background", "Halkalar"),
+        vip.badge(p.store, gid, p.member),
     )
     p.add("/profil yanıtı", file=card)
 

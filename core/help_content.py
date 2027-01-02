@@ -30,10 +30,10 @@ TOPICS = {
     "Moderasyon kayıtları": ["yetkili", "logara", "isimdeğiştir", "sicil", "notekle", "cezalar"],
     "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
     "Koruma ve acil durum": ["baskın", "filtre", "güvenlik", "korumaayar", "acildurum"],
-    "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
+    "Seviye ve kart": ["puanbilgi", "seviye", "vakit", "kart"],
     "Sıralamalar": ["grafik", "sıralama", "istatistik", "yılözeti"],
     "Puan ve ödül ayarları": ["xpayar", "seviyeödül"],
-    "Roller ve isim rengi": ["otorol", "rolbilgi", "roltanımla", "renk", "rol"],
+    "Roller ve isim rengi": ["otorol", "rolbilgi", "roltanımla", "renk", "rol", "takviye"],
     "Rol dağıtımı ve tag": ["rolyönet", "tag", "taglılar"],
     "Ses odaları": ["sesyönet", "odakur", "odapaneli"],
     "Üye sayacı": ["sayaç"],
@@ -283,9 +283,17 @@ GUIDE = {
         "üye:@Deniz karşılaştır:@Ada",
         "Kendi kartını görmek için üye seçmeden çalıştır. karşılaştır ile iki üyenin seviye, XP, mesaj ve sesini yan yana gör.",
     ),
+    "vakit": (
+        "üye:@Deniz",
+        "Seste ve yazıda bugün, bu hafta ve toplam ne kadar vakit geçirdiğini gör. Kurucu vakit programını açtıysa sıradaki basamağın da görünür.",
+    ),
+    "takviye": (
+        "",
+        "Nitro takviyesi yapanların kademelerini ve ayrıcalıklarını gör. Takviyen varsa buradan adını ve rengini seçtiğin kişisel bir rol kur.",
+    ),
     "kart": (
         "tema:orman çerçeve:neon xp:#FFD580 çubuk:#99FFCC",
-        "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Profil kartını /kullanıcıbilgi ile gör.",
+        "Tema değişince özel renklerin korunur. Tema rengine dönmek için o renge - yaz. Kutup, lav ve galaksi için önce /satınal kullan. Takviye teması sunucuya takviye yapanlara açıktır. Profil kartını /kullanıcıbilgi ile gör.",
     ),
     "sıralama": (
         "dönem:Hafta ölçüt:Ses süresi tarih:2026-12-18",

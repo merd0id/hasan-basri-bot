@@ -22,6 +22,7 @@ from services.canvas import (
     grouped,
     mix,
     number,
+    skin,
 )
 from services.ranking import MONTHS, duration, level, level_progress, streak
 
@@ -316,13 +317,15 @@ def profile_card(
     bar_color=None,
     honor=None,
     background="Halkalar",
+    boost=None,
 ):
     """Kullanıcının seçtiği tema, zemin ve çerçeveyle yatay profil kartı oluştur.
 
     xp toplam puandır. bar_color çubuğun dış çerçevesini belirler.
     animated ile GIF, aksi durumda PNG içeren bir bellek tamponu döner.
+    boost, takviyecinin süre etiketidir.
     """
-    outer, accent = THEMES.get(theme, (OUTER, ACCENT))
+    outer, accent = skin(theme, boost)
     card = Canvas(960, 340, outer)
     pattern(card, background, mix(accent, PANEL, 0.13))
     edge = {"altın": GOLD, "buz": "#BCEAFF", "neon": accent}.get(frame)
@@ -333,7 +336,9 @@ def profile_card(
     current = level(xp)
     left = 912 - card.text(912, 104, str(current), 62, accent, anchor="rs") - 12
     left -= card.text(left, 104, "SEVİYE", 20, accent, anchor="rs") + 28
-    card.text(180, 82, card.name(honor or "PROFİL"), 19, accent, limit=left - 180)
+    used = card.text(180, 82, card.name(honor or "PROFİL"), 19, accent, limit=left - 180)
+    if boost:
+        card.boosted(194 + used, 62, boost, left - 194 - used, not edge)
     card.text(180, 122, name, 36, limit=left - 180)
     earned, required = level_progress(xp)
     end = 912 - card.text(912, 178, f" / {number(required)} XP", 19, MUTED, anchor="rs")

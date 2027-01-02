@@ -406,6 +406,122 @@ async def log_save(c, v):
     c.put(log_cache=int(v["cache"]), log_hour=v["hour"], owner_digest=v["digest"])
 
 
+# Takviye programı
+
+BOOST = (
+    Field("active", "Program açık", "bool", hint="Açınca dört kademe rolü oluşturulur."),
+    Field("xp", "Ek XP · yüzde", "int", 0, 100, required=True, hint="0 yazarsan ek XP verilmez."),
+    Field(
+        "coins",
+        "Aylık hediye · BC",
+        "int",
+        0,
+        100_000,
+        required=True,
+        hint="Takviye süren her takvim ayında bir kez yatar.",
+    ),
+    Field("channel", "Teşekkür kanalı", "channel", hint="Boş bırakırsan duyuru yapılmaz."),
+    Field(
+        "text",
+        "Teşekkür metni",
+        "area",
+        1,
+        500,
+        required=True,
+        hint="Üyenin adı için {üye} yaz.",
+    ),
+)
+
+
+# Takviye ayarlarını formun beklediği türlere çevirir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.vip.program.
+def boost_values(c):
+    from services import vip
+
+    return vip.program(c.store, c.gid) | {
+        "channel": str(vip.program(c.store, c.gid)["channel"] or "")
+    }
+
+
+# Takviye ayarlarını kaydeder ve ilk dağıtımı sonraki taramaya bırakır.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.vip.configure.
+async def boost_save(c, v):
+    from services import vip
+
+    await vip.configure(c.bot, c.g, v | {"channel": v["channel"].id if v["channel"] else None})
+
+
+# Ayrıcalıkları ve takviyecileri gösteren kartı seçilen kanala gönderir.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.vip.publish.
+async def boost_publish(c, v):
+    from services import vip
+
+    await vip.publish(c.bot, c.g, v["channel"])
+    return "Takviye vitrini yayımlandı."
+
+
+# Vakit programı
+
+TIME_STEPS = 4
+TIME = (
+    Field("active", "Program açık", "bool", hint="Açınca gerekli roller oluşturulur."),
+    Field("channel", "Duyuru kanalı", "channel", hint="Boş bırakırsan duyuru yapılmaz."),
+    Field("roles", "Basamak rolleri", "bool", hint="Her üye ulaştığı en yüksek basamağı taşır."),
+    *(
+        Field(f"voice{n}", f"{n + 1}. ses basamağı · saat", "int", 1, 100_000, required=True)
+        for n in range(TIME_STEPS)
+    ),
+    *(
+        Field(f"text{n}", f"{n + 1}. yazı basamağı · mesaj", "int", 1, 1_000_000, required=True)
+        for n in range(TIME_STEPS)
+    ),
+    *(
+        Field(f"coins{n}", f"{n + 1}. basamak ödülü · BC", "int", 0, 100_000, required=True)
+        for n in range(TIME_STEPS)
+    ),
+    Field(
+        "star",
+        "Haftanın yıldızı ödülü · BC",
+        "int",
+        0,
+        100_000,
+        required=True,
+        hint="Geçen haftanın ses ve yazı birincilerine pazartesi verilir.",
+    ),
+)
+
+
+# Basamak listelerini ayrı form alanlarına böler.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.vakit.program.
+def time_values(c):
+    from services import vakit
+
+    saved = vakit.program(c.store, c.gid)
+    return {
+        "active": saved["active"],
+        "channel": str(saved["channel"] or ""),
+        "roles": saved["roles"],
+        "star": saved["star"],
+        **{f"{k}{n}": saved[k][n] for k in ("voice", "text", "coins") for n in range(TIME_STEPS)},
+    }
+
+
+# Ayrı alanları basamak listelerine toplayıp kaydeder.
+# Çağıran: modül düzeyi.
+# Kullandığı: services.vakit.configure.
+async def time_save(c, v):
+    from services import vakit
+
+    lists = {k: [v[f"{k}{n}"] for n in range(TIME_STEPS)] for k in ("voice", "text", "coins")}
+    channel = v["channel"].id if v["channel"] else None
+    kept = {k: v[k] for k in ("active", "roles", "star")}
+    await vakit.configure(c.bot, c.g, kept | lists | {"channel": channel})
+
+
 # Seviye
 
 XP = (
@@ -1116,6 +1232,34 @@ GROUPS = {
                 forget("reward:", "Ödül kaldırıldı."),
             )
         },
+    ),
+    "boost": Group(
+        "Takviye programı",
+        "💜",
+        "Nitro takviyesi yapan üyelere kademe, ek XP, aylık hediye ve kişisel rol ver.",
+        "Topluluk",
+        "",
+        BOOST,
+        boost_values,
+        boost_save,
+        actions={
+            "publish": Action(
+                "Takviye vitrinini gönder",
+                "Ayrıcalıkları, sunucu düzeyini ve takviyecileri gösterir. Kart kendiliğinden güncellenir.",
+                boost_publish,
+                (Field("channel", "Kanal", "channel", required=True),),
+            )
+        },
+    ),
+    "time": Group(
+        "Vakit programı",
+        "⏳",
+        "Seste ve yazıda geçen vakte basamak, rol ve haftalık ödül ver.",
+        "Topluluk",
+        "rank",
+        TIME,
+        time_values,
+        time_save,
     ),
     "rooms": Group(
         "Özel odalar",
