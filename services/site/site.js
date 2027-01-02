@@ -96,6 +96,11 @@ const guide = [
         "✏️ sosyal • İsteğe bağlı",
         "Twitch, YouTube veya Kick profil bağlantısı. Silmek için - gir.",
         "Metin"
+      ],
+      [
+        "📋 yayıncı • İsteğe bağlı",
+        "Yayıncı başvurusu, kart önizlemesi ve başvuru durumu.",
+        "Başvur, Kartım, Geri çek"
       ]
     ]
   ],

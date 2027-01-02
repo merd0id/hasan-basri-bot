@@ -177,6 +177,12 @@ async def update(bot, g, data):
 
     store, gid, op = bot.store, g.id, data.get("op")
     db = store.db
+    if op == "publisherReview":
+        from services import publishers
+
+        return await publishers.review(
+            store, g, snowflake(data, "uid"), data.get("ticket"), flag(data, "approve")
+        )
     if op == "clubBind":
         fid = number(data, "id", 1, 2**53 - 1)
         row = db.execute(

@@ -169,6 +169,9 @@ async def expire(store, g):
             store.put(g.id, key, None)
 
 
+ICONS = ("🔴", "📢", "🎬", "📅", "💬", "🎙", "🔒")
+
+
 async def hub(store, g):
     async with locks[g.id]:
         ids = store.roles(g.id)
@@ -216,7 +219,7 @@ async def hub(store, g):
                         speak=index == 5,
                     )
             make = g.create_voice_channel if index == 5 else g.create_text_channel
-            channel = await make(name, category=category, overwrites=rules)
+            channel = await make(ICONS[index] + name, category=category, overwrites=rules)
             store.put(g.id, key, channel.id)
 
 
@@ -227,7 +230,7 @@ async def sync_live(store, g):
         return
     active = set()
     for platform, target in store.db.execute(
-        "SELECT platform,target FROM feeds WHERE guild=?", (g.id,)
+        "SELECT platform,target FROM feeds WHERE guild=? AND platform IN ('kick','twitch')", (g.id,)
     ).fetchall():
         suffix = f"{platform}:{target}"
         uid = store.get(g.id, "club_bind:" + suffix)

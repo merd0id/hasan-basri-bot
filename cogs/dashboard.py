@@ -1219,7 +1219,14 @@ class Dashboard(commands.Cog):
                         "bot",
                         actor_id=actor,
                     )
-                return web.json_response({"systems": systems_panel.overview(self.bot, g)})
+                result = systems_panel.overview(self.bot, g)
+                if g.owner_id == actor:
+                    from services.publishers import entries
+
+                    result["applications"] = [
+                        p for p in entries(self.bot.store, gid) if p["status"] == "Bekliyor"
+                    ]
+                return web.json_response({"systems": result})
             except Denied as exc:
                 return web.json_response({"problem": str(exc)}, status=400)
             except discord.HTTPException:
