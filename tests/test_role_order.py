@@ -135,6 +135,46 @@ def test_arrange_equal_positions(server):
     assert ids(g)[-2:] == [MOD, BOT]
 
 
+# Discord, botun kendi sırasına veya üstüne rol taşınmasını reddeder.
+# Kullanan: test_arrange_stays_below_bot, test_arrange_without_room.
+def strict(g, roles):
+    async def move(positions, reason):
+        top = roles[BOT].position
+        if any(r.position >= top or spot >= top for r, spot in positions.items()):
+            raise discord.Forbidden(Obj(status=403, reason=""), {"code": 50013, "message": ""})
+        for role, spot in positions.items():
+            role.position = spot
+
+    g.edit_role_positions = AsyncMock(side_effect=move)
+
+
+def test_arrange_stays_below_bot(server):
+    cog, g, roles = server
+    strict(g, roles)
+    # Yeni roller Discord'da aynı sırada birikir, botun sırası rol sayısından küçük kalır.
+    spots = {BLUE: 1, LIVE: 1, SOLD: 1, RED: 2, MEMBER: 3, STREAMER: 3, GAME: 4}
+    for rid, spot in {**spots, TRIAL: 5, MOD: 6, BOT: 7}.items():
+        roles[rid].position = spot
+    view = role_order.overview(cog.bot, g)
+    asyncio.run(role_order.arrange(cog.bot, g, view["stamp"]))
+    assert role_order.overview(cog.bot, g)["ready"]
+    order = ids(g)
+    assert max(map(order.index, (STREAMER, LIVE, SOLD))) < order.index(MEMBER)
+    assert order.index(GAME) < min(map(order.index, (BLUE, RED)))
+    assert order[-3:] == [TRIAL, MOD, BOT]
+
+
+def test_arrange_without_room(server):
+    cog, g, roles = server
+    strict(g, roles)
+    for rid in roles:
+        roles[rid].position = min(roles[rid].position, 1)
+    roles[MEMBER].position, roles[MOD].position, roles[BOT].position = 2, 3, 4
+    with pytest.raises(Denied, match="yer kalmadı"):
+        asyncio.run(role_order.arrange(cog.bot, g, role_order.overview(cog.bot, g)["stamp"]))
+    g.edit_role_positions.assert_not_awaited()
+
+
 def test_powerful_status_role_stays(server):
     cog, g, roles = server
     roles[STREAMER].permissions = discord.Permissions(KICK)

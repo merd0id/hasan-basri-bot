@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 15.3.2
+
+- **Rol sırası** · Discord'da aynı sırada duran roller varken sıralamanın reddedilmesi düzeltildi. Bot hiçbir rolü kendi sırasına veya üstüne taşımaz.
+- **Hata kodu** · Discord, Sunucu sistemleri sayfasındaki bir işlemi reddederse panel hata kodunu da gösterir.
+
 ## 15.3.1
 
 - **Sunucu sistemleri düzeni** · Rol ve renk bölümleri iki sütuna dağıldı, geniş ekranda sol taraf boş kalmıyor.

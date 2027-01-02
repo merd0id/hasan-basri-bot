@@ -1,6 +1,7 @@
 """Renk, market ve topluluk rollerini isim rengi önceliğine göre sıralar."""
 
 import hashlib
+import itertools
 
 from database.store import Denied
 from services import club
@@ -132,25 +133,59 @@ def overview(bot, g):
     }
 
 
+# Rolleri alttan üste numaralar. Discord botun kendi numarasına ve üstüne rol taşınmasını reddeder.
+# Aynı numaradaki rollerden kimliği küçük olan üstte durur. Yer dar ise roller numara paylaşır,
+# paylaşım alttan başlar, yetkili rolleri ayrı numarada kalır.
+# Çağıran: arrange.
+# Kullandığı: database.store.Denied.
+def number(roles, palette, cap):
+    """{rol: numara} sözlüğü. Numaralar 1 ile cap arasındadır."""
+
+    def spare(order):
+        return cap - 1 - sum(a.id < b.id for a, b in itertools.pairwise(order))
+
+    if spare(roles) < 0 and palette:
+        # Paletin kendi içindeki sırası rengi etkilemez, tek numarada toplanabilir.
+        at = min(map(roles.index, palette))
+        block = sorted(palette, key=lambda r: -r.id)
+        roles = [*roles[:at], *block, *roles[at + len(block) :]]
+    left = spare(roles)
+    if left < 0:
+        raise Denied(
+            "Rol numaralarında yer kalmadı. Discord’da bir rolü sürükleyip kaydet, sonra yeniden dene."
+        )
+    spots, spot, upper = {}, cap, None
+    for role in reversed(roles):
+        if upper and role.id < upper.id:
+            spot -= 1
+        elif upper and left:
+            spot -= 1
+            left -= 1
+        spots[role] = spot
+        upper = role
+    return spots
+
+
 # Onaylanan sırayı tek istekle uygular. Önizlemeden sonra roller değiştiyse uygulamaz.
 # Çağıran: services.systems_panel.update.
-# Kullandığı: plan, stamp, database.store.Denied.
+# Kullandığı: plan, stamp, number, database.store.Denied.
 async def arrange(bot, g, token):
     """Rolleri önizlenen sıraya taşı."""
     async with bot.get_cog("Registration").registry.locks[g.id, "palette"], club.locks[g.id]:
-        old, new, _, _ = plan(bot, g)
+        old, new, groups, _ = plan(bot, g)
         if token != stamp(old, new):
             raise Denied("Roller bu arada değişti. Sayfayı yenileyip sırayı yeniden incele.")
         moved = [i for i, (a, b) in enumerate(zip(old, new, strict=True)) if a != b]
         if not moved:
             raise Denied("Rol sırası zaten doğru.")
-        first, last = moved[0], moved[-1]
         spots = [r.position for r in old]
-        if len(set(spots)) != len(spots):
-            # Discord aynı sırada iki rol tutabilir. Botun altındaki bütün rolleri yeniden numarala.
-            first, last = 0, sum(r < g.me.top_role for r in old) - 1
-            spots = range(1, len(old) + 1)
+        if len(set(spots)) == len(spots):
+            wanted = {new[i]: spots[i] for i in moved}
+        else:
+            # Discord aynı sırada birden fazla rol tutabilir.
+            top = g.me.top_role
+            wanted = number([r for r in new if r < top], groups[0], top.position - 1)
         await g.edit_role_positions(
-            {new[i]: spots[i] for i in range(first, last + 1)},
+            {r: spot for r, spot in wanted.items() if r.position != spot},
             reason="Hasan Basri • Renk önceliği",
         )
