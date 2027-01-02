@@ -2285,6 +2285,11 @@ function sysRows(id,rows,empty){
 // Çağıran: request.
 // Kullandığı: sysSave, sysReview, sysOptions, sysRows, drawBanter, drawCup ve 1 yer daha.
 function drawSystems(s,op){
+  const roles=s.club||[];
+  el("clubSummary").textContent="Hazır roller · "+(roles.filter(r=>r[2]).map(r=>r[1]).join(", ")||"Henüz yok");
+  sysOptions(el("sysClub").elements.code,roles.filter(r=>!r[2]),"Rol seç");
+  sysOptions(el("sysGrant").elements.code,roles.filter(r=>r[2]&&r[3]),"Statü seç");
+  el("clubHub").onclick=()=>sysReview("Yayın Merkezi kurulsun mu?","Yayıncı ve Partner Yayıncı gerektirir. Üyelere canlı yayınlar, duyurular, klipler, takvim, sohbet ve ses odası açılır. Kulis yalnızca yayıncılara açılır. Mevcut kanallar korunur.","clubHub",{});
   // Sistemin etkin veya kapalı olduğunu rozete yazar.
   // Çağıran: drawSystems.
   const badge=(id,on)=>{el(id).textContent=on?"Etkin":"Kapalı";};
@@ -2312,7 +2317,8 @@ function drawSystems(s,op){
   sysOptions(el("sysProduct").elements.role,s.roles);
   for(const id of ["sysCupNew","sysFeed","sysStar"])sysOptions(el(id).elements.channel,s.channels.map(([id,name])=>[id,"#"+name]));
   sysOptions(el("sysFeed").elements.role,s.mentions,"Etiketleme yok");
-  sysRows("sysFeeds",s.feeds.map(([id,platform,name,channel])=>[name,(platform==="twitch"?"Twitch":"YouTube")+" → #"+channel,"Kaldır",()=>sysReview("Takip kaldırılsın mı?",name,"feedRemove",{id})]),"Takip edilen hesap yok.");
+  sysOptions(el("sysBind").elements.feed,s.feeds.filter(r=>r[1]!=="youtube").map(r=>[String(r[0]),r[1]+" · "+r[2]]),"Yayın seç");
+  sysRows("sysFeeds",s.feeds.map(([id,platform,name,channel])=>[name,(platform==="kick"?"Kick":platform==="twitch"?"Twitch":"YouTube")+" → #"+channel,"Kaldır",()=>sysReview("Takip kaldırılsın mı?",name,"feedRemove",{id})]),"Takip edilen hesap yok.");
   badge("sysStarState",s.star);
   if(s.star&&(!op||op==="star")){el("sysStar").elements.channel.value=s.star[0];el("sysStar").elements.stars.value=s.star[1];}
   el("sysStarOff").hidden=!s.star;
@@ -2413,6 +2419,9 @@ sysForm("sysStep",(f,x)=>{
 sysForm("sysDays",f=>sysSave("warnDays",{days:sysNumber(f,"days")}));
 sysForm("sysProduct",(f,x)=>sysSave("shopAdd",{name:x.name.value,kind:x.kind.value,role:x.role.value,color:x.color.value,price:sysNumber(f,"price"),days:sysNumber(f,"days"),stock:sysNumber(f,"stock"),sale:sysNumber(f,"sale")}));
 sysForm("sysCupNew",(f,x)=>sysReview("Turnuva kayıtları açılsın mı?","#"+x.channel.selectedOptions[0]?.text.slice(1)+" kanalına kayıt kartı gönderilir.","cupCreate",{title:x.title.value,channel:x.channel.value,capacity:sysNumber(f,"capacity"),prize:sysNumber(f,"prize"),teams:x.teams.checked,third:x.third.checked,rooms:x.rooms.checked}));
+sysForm("sysClub",(f,x)=>sysReview("Yeni rol oluşturulsun mu?",x.code.selectedOptions[0].text+" yönetim izni olmadan oluşturulur.","clubCreate",{code:x.code.value}));
+sysForm("sysGrant",(f,x)=>sysReview(x.mode.selectedOptions[0].text+" · "+x.code.selectedOptions[0].text,x.uid.value+(x.mode.value==="clubRemove"?"":Number(x.days.value)?" · "+x.days.value+" gün":" · Süresiz"),x.mode.value,{code:x.code.value,uid:x.uid.value,days:sysNumber(f,"days")}));
+sysForm("sysBind",(f,x)=>sysReview("Yayın bağlantısı değişsin mi?",x.feed.selectedOptions[0].text+" · "+(x.uid.value||"Kaldır"),"clubBind",{id:Number(x.feed.value),uid:x.uid.value}));
 sysForm("sysFeed",(f,x)=>sysSave("feedAdd",{platform:x.platform.value,target:x.target.value,channel:x.channel.value,role:x.role.value}));
 sysForm("sysStar",(f,x)=>sysSave("star",{active:true,channel:x.channel.value,stars:sysNumber(f,"stars")}));
 // Yıldız panosunu kapatır.

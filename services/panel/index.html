@@ -249,8 +249,16 @@
 <label>Ödül · BC<input name="prize" type="number" min="0" max="100000" value="0" required></label>
 <label class="check"><input name="teams" type="checkbox"> Takım turnuvası</label><label class="check"><input name="third" type="checkbox"> Üçüncülük maçı</label><label class="check"><input name="rooms" type="checkbox" checked> Maç odaları aç</label>
 <div class="actions"><button class="primary">Kayıtları aç</button></div></form></article>
+<article><h2>Topluluk rolleri</h2>
+<p id="clubSummary"></p>
+<form id="sysClub"><label>Yeni rol<select required name="code"></select></label><button>İzinsiz rol oluştur</button></form>
+<form id="sysGrant"><div class="flowPair"><label>Üye kimliği<input name="uid" required inputmode="numeric" pattern="[0-9]{17,19}"></label><label>Statü<select required name="code"></select></label></div>
+<div class="flowPair"><label>Gün (0 süresiz)<input type="number" name="days" value="30" min="0" max="365" required></label><label>İşlem<select name="mode"><option value="clubGrant">Ver veya yenile</option><option value="clubRemove">Kaldır</option></select></label></div><button>İncele</button></form>
+<p>Oyun ve yayın bildirimi rollerini üyeler /profil ile seçebilir. Misafir rolü süre gerektirir.</p>
+<button id="clubHub" type="button">Yayın Merkezi kurulumunu incele</button></article>
 <article><h2>Yayın bildirimleri</h2><div id="sysFeeds"></div>
-<form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>
+<form id="sysBind"><label>Yayın takibi<select name="feed" required></select></label><label>Yayıncı kimliği (bağı kaldırmak için boş bırak)<input name="uid" pattern="[0-9]{17,19}"></label><button>Canlı rolünü bağla</button></form>
+<form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>
 <div class="flowPair"><label>Duyuru kanalı<select name="channel"></select></label><label>Etiketlenecek rol<select name="role"></select></label></div>
 <div class="actions"><button class="primary">Takip et</button></div></form></article>
 </div></div>

@@ -4,7 +4,7 @@ import json
 
 from core.audit import destination
 from database.store import Denied
-from services import banter, feeds, shop, warnings
+from services import banter, club, feeds, shop, warnings
 from services import tournament as cups
 
 
@@ -67,8 +67,13 @@ def overview(bot, g):
             ],
             "players": [[str(uid), name] for uid, name in names.items()],
         }
+    notify = store.get(gid, "club_role:notify")
     return {
         "strip": store.get(gid, "auto_strip") == "1",
+        "club": [
+            [k, v, bool(club.role_for(store, g, k)), k in club.SPECIAL]
+            for k, v in club.NAMES.items()
+        ],
         "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
         "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
         "steps": [[n, m, warnings.label(m)] for n, m in sorted(warnings.steps(store, gid).items())],
@@ -89,7 +94,9 @@ def overview(bot, g):
         "channels": rooms(g),
         "banter": banter.overview(bot, g, rooms(g)),
         "roles": sellable(bot, g),
-        "mentions": [[str(r.id), r.name] for r in reversed(g.roles) if r.mentionable],
+        "mentions": [
+            [str(r.id), r.name] for r in reversed(g.roles) if r.mentionable or str(r.id) == notify
+        ],
     }
 
 
@@ -170,6 +177,38 @@ async def update(bot, g, data):
 
     store, gid, op = bot.store, g.id, data.get("op")
     db = store.db
+    if op == "clubBind":
+        fid = number(data, "id", 1, 2**53 - 1)
+        row = db.execute(
+            "SELECT platform,target FROM feeds WHERE guild=? AND id=?", (gid, fid)
+        ).fetchone()
+        if not row or row[0] not in ("kick", "twitch"):
+            raise Denied("Twitch veya Kick takibi seç.")
+        uid = snowflake(data, "uid") if data.get("uid") != "" else None
+        if uid is not None:
+            user = await g.fetch_member(uid)
+            if not any(
+                (r := club.role_for(store, g, k)) and user.get_role(r.id) for k in club.PUBLISHERS
+            ):
+                raise Denied("Önce yayıncı statüsü ver.")
+        store.put(gid, f"club_bind:{row[0]}:{row[1]}", uid)
+        return f"{row[1]} • Yayıncı {uid or 'bağlantısı kaldırıldı'}"
+    if op == "clubHub":
+        await club.hub(store, g)
+        return "Yayın Merkezi hazır"
+    if op in ("clubCreate", "clubGrant", "clubRemove"):
+        code = data.get("code")
+        if not isinstance(code, str) or code not in club.NAMES:
+            raise Denied("Listeden bir rol seç.")
+        if op == "clubCreate":
+            await club.create(store, g, code)
+            return "Topluluk rolü açıldı • " + club.NAMES[code]
+        uid = snowflake(data, "uid")
+        days = number(data, "days", 0, 365)
+        await club.change(store, g, uid, code, days, remove=op == "clubRemove")
+        return f"{uid} • {club.NAMES[code]} • " + (
+            "kaldırıldı" if op == "clubRemove" else f"{days} gün" if days else "süresiz"
+        )
     if op == "strip":
         on = flag(data, "active")
         if on and not (
@@ -213,6 +252,7 @@ async def update(bot, g, data):
         role = g.get_role(snowflake(data, "role")) if data.get("role") else None
         if not isinstance(data.get("target"), str) or data.get("platform") not in (
             "twitch",
+            "kick",
             "youtube",
         ):
             raise Denied("Platform ve hesap alanlarını doldur.")

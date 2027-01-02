@@ -150,14 +150,22 @@ def test_room_panel_saves_preferences(bot, g):  # noqa: F811
 
     i = context(bot, g)
     i.response.defer = AsyncMock()
-    room = Obj(id=33, name="Oda", user_limit=0, mention="#oda", edit=AsyncMock())
+    room = Obj(
+        id=33,
+        name="Oda",
+        user_limit=0,
+        mention="#oda",
+        edit=AsyncMock(),
+        bitrate=64000,
+        guild=Obj(bitrate_limit=96000),
+    )
 
     # Oda formunu yeni ad ve sınırla gönderir.
     # Çağıran: test_room_panel_saves_preferences.
     # Kullandığı: cogs.rooms.EditRoom.
     async def submit():
         form = EditRoom(room)
-        form.name._value, form.limit._value = "Takım", "5"
+        form.name._value, form.limit._value, form.bitrate._value = "Takım", "5", "80"
         with (
             patch("cogs.rooms.current_room", lambda i: room),
             patch("cogs.rooms.reply", AsyncMock()),
@@ -165,8 +173,8 @@ def test_room_panel_saves_preferences(bot, g):  # noqa: F811
             await form.on_submit(i)
 
     asyncio.run(submit())
-    room.edit.assert_awaited_once_with(name="Takım", user_limit=5)
-    assert saved(bot.store, 1, OWNER) == {"name": "Takım", "limit": 5}
+    room.edit.assert_awaited_once_with(name="Takım", user_limit=5, bitrate=80000)
+    assert saved(bot.store, 1, OWNER) == {"name": "Takım", "limit": 5, "bitrate": 80000}
 
 
 # Web formunda boş bırakılan ayarın komuttan farklı olarak silindiğini doğrular.

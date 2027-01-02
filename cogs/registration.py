@@ -18,6 +18,7 @@ from core.permissions import access, policy_allows
 from core.screens import INFO, MENU, SETTINGS, SUCCESS, personal, screen_modal
 from core.theme import ACCENT
 from database.store import Denied
+from services import club
 from services.member_colors import (
     PALETTE,
     add_color,
@@ -547,31 +548,7 @@ class ApplicationForm(Form, title="Üyelik başvurusu · 1/2"):
             required=False,
             min_values=0,
             max_values=20,
-            options=[
-                discord.SelectOption(label=x)
-                for x in (
-                    "Valorant",
-                    "CS2",
-                    "Minecraft",
-                    "GTA V",
-                    "FiveM",
-                    "Rust",
-                    "PUBG",
-                    "PUBG Mobile",
-                    "League of Legends",
-                    "Fortnite",
-                    "Dota 2",
-                    "Apex Legends",
-                    "Path of Exile 2",
-                    "World of Warcraft",
-                    "EA Sports FC",
-                    "Rocket League",
-                    "Roblox",
-                    "Overwatch 2",
-                    "Call of Duty",
-                    "Teamfight Tactics",
-                )
-            ],
+            options=[discord.SelectOption(label=x) for x in club.GAMES],
         ),
     )
     birthday = discord.ui.Label(
@@ -2066,6 +2043,14 @@ class Registration(commands.Cog):
             else None
         )
         feedback = []
+        if approve and row and row.games:
+            for game in row.games.split(","):
+                code = "game_" + game.strip()
+                if code in club.SELF and club.role_for(self.bot.store, guild, code):
+                    try:
+                        await club.change(self.bot.store, guild, target.id, code, personal=True)
+                    except (Denied, discord.HTTPException):
+                        feedback.append("Oyun rolü verilemedi: " + game.strip())
         if approve and choice:
             outcome = "failed"
             try:

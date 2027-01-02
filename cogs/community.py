@@ -24,7 +24,7 @@ from core.ui import reply
 from core.when import minutes_between, parse_when
 from database.rewards import badges, series
 from database.store import Denied
-from services import away, timers
+from services import away, club, timers
 from services.avatars import profile_photo
 from services.cards import profile_card
 from services.presence import KINDS
@@ -97,7 +97,9 @@ class ForgetBirthday(discord.ui.View):
 # Çağıran: Community.allow_role, Community.toggle.
 # Kullandığı: database.store.Denied.
 def reject_palette_role(store, guild_id, role_id):
-    """Eski izin listelerinde kalan palet rollerini de renk menüsüne yönlendir."""
+    """Palet ve topluluk rollerini kendi menülerine yönlendir."""
+    if club.reserved(store, guild_id, role_id):
+        raise Denied("Topluluk rolü bu menüden verilemez.")
     if store.db.execute(
         "SELECT 1 FROM preferences WHERE guild=? AND key LIKE 'palette:%' AND value=?",
         (guild_id, str(role_id)),
@@ -228,14 +230,21 @@ class Community(commands.Cog):
         name="profil", description="Kendi profilini aç veya sunucudaki profil açıklamanı değiştir."
     )
     @ac.describe(
+        tercih="Oyun veya yayın bildirimi rolü seç.",
+        kaldır="Seçtiğin tercihi kaldır.",
+        sosyal="Twitch, YouTube veya Kick profil bağlantısı. Silmek için - gir.",
         açıklama="Herkese görünen kısa açıklama. Temizlemek için - gir.",
         zemin="Profil kartının arka plan desenini seç.",
     )
+    @ac.choices(tercih=[ac.Choice(name=v, value=k) for k, v in club.SELF.items()])
     async def profile(
         self,
         interaction,
         açıklama: ac.Range[str, 1, 120] | None = None,
         zemin: Literal["Halkalar", "Dalgalar", "Izgara"] | None = None,
+        tercih: str | None = None,
+        kaldır: bool = False,
+        sosyal: str | None = None,
     ):
         from core.permissions import policy_allows
         from core.security import redact
@@ -244,6 +253,18 @@ class Community(commands.Cog):
         store = public(interaction)
         if not policy_allows(interaction, "kullanıcıbilgi"):
             raise Denied("Bu kanalda profil erişimi kapalı.")
+        if kaldır and not tercih:
+            raise Denied("Kaldırmak istediğin tercihi seç.")
+        if sosyal is not None:
+            import re
+
+            if sosyal != "-" and not re.fullmatch(
+                r"https://(?:www\.)?(?:(?:twitch\.tv|kick\.com)/[a-zA-Z0-9_-]{2,40}|youtube\.com/@[a-zA-Z0-9_.-]{3,40})",
+                sosyal,
+            ):
+                raise Denied(
+                    "Twitch, Kick veya YouTube (@kanal) profilinin https bağlantısını gir."
+                )
         if açıklama is not None:
             from cogs.nickname import BAD
 
@@ -256,6 +277,20 @@ class Community(commands.Cog):
                 or redact(bio) != bio
             ):
                 raise Denied("Etiket, bağlantı veya hassas bilgi içermeyen bir açıklama gir.")
+        if tercih:
+            if tercih not in club.SELF or not club.role_for(store, interaction.guild, tercih):
+                raise Denied("Bu tercih henüz sunucuda açılmadı.")
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            await club.change(
+                store, interaction.guild, interaction.user.id, tercih, remove=kaldır, personal=True
+            )
+        if sosyal is not None:
+            store.put(
+                interaction.guild_id,
+                f"social:{interaction.user.id}",
+                None if sosyal == "-" else sosyal,
+            )
+        if açıklama is not None:
             store.put(
                 interaction.guild_id, f"bio:{interaction.user.id}", None if bio == "-" else bio
             )
@@ -281,7 +316,11 @@ class Community(commands.Cog):
         """
         store = public(interaction)
         member = member or interaction.user
-        if not member.bot and interaction.app_permissions.attach_files:
+        if (
+            not member.bot
+            and interaction.app_permissions.attach_files
+            and not interaction.response.is_done()
+        ):
             await interaction.response.defer(ephemeral=True, thinking=True)
         status = store.get(interaction.guild_id, f"afk:{member.id}")
         card = command_card(
@@ -331,12 +370,26 @@ class Community(commands.Cog):
                 if member.joined_at
                 else "—",
             )
+            if social := store.get(interaction.guild_id, f"social:{member.id}"):
+                card.add_field(name="Sosyal profil", value=social, inline=False)
+            labels = [
+                club.NAMES[key[10:]]
+                for key, rid in store.db.execute(
+                    "SELECT key,value FROM preferences WHERE guild=? AND key GLOB 'club_role:*'",
+                    (interaction.guild_id,),
+                )
+                if key[10:] in club.NAMES and member.get_role(int(rid))
+            ]
+            if labels:
+                card.add_field(name="Topluluk ve tercihler", value=" · ".join(labels), inline=False)
             medals = badges(store.db, interaction.guild_id, member.id)
             for name, value, goal in (
                 ("Acemi", score.messages, 100),
                 ("Geveze", score.messages, 1000),
                 ("Mikrofon ustası", score.seconds, 360000),
                 ("Daimi üye", score.days, 30),
+                ("Müdavim", score.days, 180),
+                ("Sohbet ustası", score.messages, 5000),
             ):
                 if value >= goal:
                     medals.append(name)
@@ -410,7 +463,13 @@ class Community(commands.Cog):
                     seconds=INFO,
                 )
                 return
-        await personal(interaction, embed=card, view=view, seconds=INFO)
+        await personal(
+            interaction,
+            embed=card,
+            view=view,
+            seconds=INFO,
+            mode="original" if interaction.response.is_done() else "send",
+        )
 
     # Üyenin uzakta notunu kaydeder veya boş metinle siler. Mesaj olayları bu kaydı okuyup
     # etiketleyen kişiye haber verir.
@@ -444,7 +503,7 @@ class Community(commands.Cog):
     @ac.checks.cooldown(1, 60)
     @ac.describe(
         mod="Oyun modu, lig veya tercih edilen rütbe",
-        rol="Haber verilecek oyun rolü. Yalnızca rol panelindeki roller seçilebilir.",
+        rol="Rol panelindeki bir rolü veya profilde seçtiğin aynı oyunun rolünü kullan.",
         zaman="İleri bir saat için bugün 21:00 veya yarın 20:00 gibi yaz. En fazla 7 gün.",
     )
     async def party(

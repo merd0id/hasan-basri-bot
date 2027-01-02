@@ -462,7 +462,17 @@ class Lobbies(commands.Cog):
             ).fetchone():
                 raise Denied("Bir açık ilanın var. Önce İlanı kapat düğmesini kullan.")
             if role:
-                if store.get(i.guild_id, f"role:{role.id}") != "1":
+                from services import club
+
+                code = "game_" + game.strip()
+                selected = code in club.SELF and store.get(i.guild_id, "club_role:" + code) == str(
+                    role.id
+                )
+                if selected:
+                    club.check(store, i.guild, role, code)
+                    if not i.user.get_role(role.id):
+                        raise Denied("Önce /profil üzerinden bu oyunu seç.")
+                elif store.get(i.guild_id, f"role:{role.id}") != "1":
                     raise Denied("Yalnızca rol panelindeki oyun rolleri etiketlenebilir.")
                 if self.called.get(role.id, 0) > time.time() - 600:
                     raise Denied("Bu rol son 10 dakikada etiketlendi. İlanı rol seçmeden aç.")
