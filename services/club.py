@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import re
 import time
 from collections import defaultdict
 
@@ -49,6 +50,21 @@ SPECIAL = {
 }
 SELF = {"notify": "Yayın Bildirimi", **{"game_" + game: game for game in GAMES}}
 NAMES = {**SPECIAL, **SELF, "live": "Canlı Yayında"}
+# Yeni statü rolleri bu renklerle açılır. Oyun ve bildirim rolleri renksiz kalır.
+COLORS = {
+    "streamer": 0x9B5CFF,
+    "creator": 0xD65CFF,
+    "partner": 0x3BA5FF,
+    "designer": 0xFF7AB8,
+    "dev": 0x2ED3A6,
+    "honor": 0xFFC83D,
+    "guest": 0x9AA7B8,
+    "veteran": 0xD08A4E,
+    "active": 0x5FD068,
+    "champion": 0xFF9F1C,
+    "monthly": 0xFFE066,
+    "live": 0xFF3B4E,
+}
 ROOMS = (
     "canlı-yayınlar",
     "yayıncı-duyuruları",
@@ -117,9 +133,26 @@ async def create(store, g, code):
         role = await g.create_role(
             name=NAMES[code],
             permissions=discord.Permissions.none(),
+            colour=discord.Colour(COLORS.get(code, 0)),
             reason="Hasan Basri • Topluluk",
         )
         store.put(g.id, "club_role:" + code, role.id)
+
+
+async def style(store, g, code, color, hoist):
+    """Statü rolünün rengini ve üye listesinde ayrı gösterilmesini ayarla."""
+    if code not in COLORS:
+        raise Denied("Yalnızca statü rollerine renk verilebilir.")
+    if not isinstance(color, str) or not re.fullmatch("(#[0-9a-fA-F]{6})?", color):
+        raise Denied("Geçerli bir HEX rengi seç.")
+    async with locks[g.id]:
+        role = role_for(store, g, code)
+        check(store, g, role, code)
+        # Discord 0 değerini renksiz sayar, siyah için en yakın tonu kullan.
+        value = (int(color[1:], 16) or 1) if color else 0
+        await role.edit(
+            colour=discord.Colour(value), hoist=hoist, reason="Hasan Basri • Rol görünümü"
+        )
 
 
 async def change(store, g, uid, code, days=0, remove=False, *, personal=False):
