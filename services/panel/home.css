@@ -38,9 +38,6 @@
 .nowIcon{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:10px;font-size:18px;background:light-dark(#f3e8d7,#45351a);color:light-dark(#493204,#ffd591)}
 .nowRow[data-tone=bad] .nowIcon{background:light-dark(#fee7e9,#4b2228);color:light-dark(#72303a,#ffb3ba)}
 /* Kartlar */
-.homeBar{display:flex;justify-content:flex-end;margin:0 0 10px}
-.homeBar:has(>[hidden]){display:none}
-.homeBar button{padding:6px 11px;font-size:13px}
 #metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr))}
 #metrics .metric{position:relative;display:grid;align-content:start;gap:4px;min-height:118px}
 .metric .delta{font-size:12px;color:var(--hint);font-weight:500;max-width:calc(100% - 74px)}
@@ -73,10 +70,11 @@
 #changelog .filters{align-items:center;flex-wrap:wrap}
 #changelog .check{display:flex;align-items:center;gap:9px;font-size:14px}
 #changelog .chips{margin:14px 0 10px}
-.historyRow{padding:14px 0;border-bottom:1px solid var(--line)}
+.historyRow{padding:10px 0;border-bottom:1px solid var(--line)}
 .historyRow:last-child{border-bottom:0}
-.historyRow .headline{margin:0;align-items:flex-start;gap:8px}
-.historyRow p{margin:6px 0 0;overflow-wrap:anywhere}
+.historyRow .headline{margin:0;gap:8px}
+.historyTitle{display:flex;flex-wrap:wrap;gap:2px 10px;overflow-wrap:anywhere}
+.historyTitle span{min-width:0}
 .historyRow summary{margin-top:8px;color:var(--accent);cursor:pointer;font-size:14px}
 /* Önizleme düğmeleri */
 .mockTools{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}

@@ -1392,7 +1392,9 @@ function renderInspection({inspection:s,palette,fixed=[]}){
 // Çağıran: paint, #pulseRange.onchange.
 function drawPulse(data){
   const plot=el("pulsePlot"), stats=el("pulseStats"), point=el("pulsePoint"), note=el("pulseNote");
-  const member=el("pulseMetric")?.value==="total";
+  const metric=el("pulseMetric"),member=metric.value==="total";
+  // Grafiği çevrimiçi üye ve toplam üye arasında değiştirir.
+  metric.onchange=()=>drawPulse(data);
   for(const node of [plot,stats,point,note]) node.replaceChildren();
   if(!data?.rows?.length){
     point.textContent="Ölçüm bekleniyor. Aktif üye sayacı ve çevrimiçi durum takibi açık olmalı.";
@@ -1437,14 +1439,9 @@ function drawPulse(data){
   // Kullandığı: fmt.
   const signed=n=>(n>0?"+":"")+fmt(n);
   const [ts,online,total]=data.latest;
-  const metric=item("select","");metric.id="pulseMetric";metric.setAttribute("aria-label","Grafik ölçütü");
-  metric.append(new Option("Çevrimiçi","online"),new Option("Toplam üye","total"));
-  // Grafiği çevrimiçi üye ve toplam üye arasında değiştirir.
-  metric.value=member?"total":"online";metric.onchange=()=>drawPulse(data);
   for(const [k,v] of [["Son ölçüm",online+" / "+total],["Ortalama",fmt(avg)],["En yoğun dilim",label(top.time)],["Üye farkı",count>1?signed(delta):"—"]]){
     const cell=item("div","","metric");cell.append(item("span",k),item("b",v));stats.append(cell);
   }
-  stats.append(metric);
   const ceiling=Math.max(1,member?Math.max(...rows.map(b=>b.last)):high);
   for(const b of bins){
     const bar=item("button","","pulseBar");
@@ -1503,7 +1500,12 @@ function paintOps(s){
   const b=item("button","Eski ada dön");b.onclick=()=>review("Kanal adını geri yükle",change[1]+" → "+change[2],"restoreName",{change});
   return [change[1],change[2],b];
  })]);
- grid("gameRows",s.games.map(([game,n,stake,net])=>[game,fmt(n),fmt(stake)+" BC",(net>0?"+":"")+fmt(net)+" BC"]));
+ grid("gameRows",s.games.map(([game,n,stake,net])=>[game[0].toLocaleUpperCase("tr-TR")+game.slice(1),fmt(n),fmt(stake)+" BC",(net>0?"+":"")+fmt(net)+" BC"]));
+ if(s.games.length){
+  const head=item("div","","opsRow opsHead");
+  head.append(...["Oyun","El","Toplam bahis","Oyuncu neti"].map(name=>item("span",name)));
+  el("gameRows").prepend(head);
+ }
  el("bodyMeter").value=s.cache[0];
  el("cacheInfo").textContent=fmt(s.cache[0])+" / 100.000 sürüm · "+bytes(s.cache[1])+" metin";
  grid("failedRows",s.failures.map(([kind,status,n])=>[kind,status||"Bağlantı",n+" hata"]));
@@ -1541,6 +1543,7 @@ function paintOps(s){
  const drawPulse=()=>{
    const col=Number(el("pulseKind").value), rows=d.daily.slice(-Number(el("activityDays").value));
    const peak=Math.max(1,...rows.map(r=>r[col]||0));
+   if(!rows.some(r=>r[col])){el("pulseBars").replaceChildren(item("p","Bu dönemde kayıt yok.","emptyNote"));return;}
    el("pulseBars").replaceChildren(...rows.map(r=>{
       const date=new Date(r[0]*86400000).toLocaleDateString("tr-TR",{day:"numeric",month:"short",timeZone:"UTC"});
       const bar=item("div","","activityBar"), m=document.createElement("meter");m.max=peak;m.value=r[col]||0;
@@ -1893,7 +1896,7 @@ function drawFlows(data){
     limit.min=low;limit.max=high;limit.value=r?.limit??initial;
     wait.value=r?.wait??60;
     sample.value=key==="young"?Number(limit.value)-1:limit.value;
-    el("flowLimitLabel").firstChild.nodeValue=unit+" ";
+    el("flowLimitLabel").firstChild.nodeValue=unit[0].toLocaleUpperCase("tr-TR")+unit.slice(1)+" ";
     mode.replaceChildren(...Object.entries(data.actions).filter(([k])=>k!=="emergency"||["ban","delete"].includes(key)).map(([k,title])=>new Option(title,k)));
     mode.value=r?.mode||"owner";
     el("flowExplain").textContent="Her olay için bir kural kaydedilir. "+({young:"Üye olayları açık olmalı.",ticket:"Her dakika kontrol edilir.",voice:"Odaya biri katıldığında kontrol edilir.",ban:"Koruma modülü açık olmalı.",delete:"Koruma modülü açık olmalı."})[key];

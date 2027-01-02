@@ -83,7 +83,7 @@
 <div class="pageHead"><span id="headIcon" class="moduleIcon" aria-hidden="true" hidden></span><div class="headText"><h1 id="heading">Genel bakış</h1><p id="subtitle"></p></div><div id="headSwitch" hidden></div><button id="pinPage" type="button" aria-pressed="false" hidden></button><button id="refresh" aria-label="Yenile">↻<span> Yenile</span></button></div>
 <div id="pageTabs" class="chips" role="group" aria-label="Bu bölümün sayfaları" hidden></div>
 <section id="overview" class="page">
-<div class="sky" id="banner"><div><small>HASAN BASRİ  /  SUNUCU</small><h2 id="serverName"></h2><button id="toModules">Modülleri yönet →</button></div><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
+<div class="sky" id="banner"><div><small>HASAN BASRİ  /  SUNUCU</small><h2 id="serverName"></h2><div class="deskActs"><button id="toModules">Modülleri yönet →</button><button id="layoutOpen" type="button" data-icon="sliders" hidden>Kartları düzenle</button></div></div><svg class="night" aria-hidden="true" viewBox="0 0 420 150" preserveAspectRatio="xMaxYMax meet">
 <circle cx="298" cy="76" r="70" fill="#6689ff" opacity=".14"/><circle cx="298" cy="76" r="56" fill="#89acff" opacity=".13"/>
 <path fill="#ffe4a2" d="M287 33a25 25 0 1 0 30 32 27 27 0 0 1-30-32"/>
 <path fill="#accfff" d="M212 20l2 6 6 2-6 2-2 6-2-6-6-2 6-2zm165 30 2 6 6 2-6 2-2 6-2-6-6-2 6-2zM147 67h4v4h-4zM341 18h3v3h-3zM251 53h3v3h-3z"/>
@@ -91,7 +91,6 @@
 <path fill="#293d74" d="M0 150l126-36 70 15 96-32 40 5 88-18v66"/>
 <g fill="#142443"><path d="M0 150l160-21 20-15 31 11v-23h7V70l5-29 5 29v32h5v18h13v-14h7q2-18 21-26l3-13 3 13q19 8 21 26h7v14h15V92h6V64l5-28 5 28v28h6v26l75-16v48z"/><path stroke="#142443" stroke-width="4" d="M214 84h18m93-8h18M213 71h20m92-10h18"/></g>
 <path stroke="#ffd488" stroke-width="4" stroke-dasharray="3 8" d="M253 115h50m-55 10h62m-82 10h115M178 139h30m140-8h62"/></svg></div><div id="emergencyNote" class="offNote" hidden><span data-icon="siren">Acil durum açık. Moderatör işlemleri ve yeni başvurular durdu.</span><button id="emergencyOff">Kapat</button></div><article id="nowBox" hidden aria-labelledby="nowTitle"><div class="headline"><h2 id="nowTitle">Şimdi ilgilen</h2><small id="nowInfo"></small></div><div id="nowRows"></div></article>
-<div class="homeBar"><button id="layoutOpen" type="button" data-icon="sliders" hidden>Kartları düzenle</button></div>
 <div id="metrics"></div>
 <article id="setupGuide" hidden><div class="headline"><h2 id="guideTitle"></h2><button id="guideHide" type="button">Gizle</button></div><progress id="guideMeter" aria-labelledby="guideTitle"></progress><div id="guideRows"></div></article>
 <div id="homeCards">
@@ -106,7 +105,7 @@
 <article class="privateCard" data-card="health"><span class="eyebrow">SİSTEM</span><h2>Sunucu sağlığı</h2><div id="health"></div></article>
 <article id="pulse" data-card="pulse">
 <div class="eyebrow">AKTİF ÜYE TAKİBİ · TÜRKİYE SAATİ</div>
-<div class="pulseHead"><h2>Çevrimiçi hareketi</h2><select id="pulseRange" aria-label="Aktivite dönemi"><option value="1">Son 1 saat</option><option selected value="24">Son 24 saat</option><option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select></div>
+<div class="pulseHead"><h2>Çevrimiçi hareketi</h2><select id="pulseRange" aria-label="Aktivite dönemi"><option value="1">Son 1 saat</option><option selected value="24">Son 24 saat</option><option value="168">Son 7 gün</option><option value="720">Son 30 gün</option></select><select id="pulseMetric" aria-label="Grafik ölçütü"><option value="online">Çevrimiçi</option><option value="total">Toplam üye</option></select></div>
 <div id="pulseStats"></div>
 <div id="pulsePlot" aria-label="Dönem ölçümleri"></div>
 <p id="pulsePoint" aria-live="polite"></p><small id="pulseNote"></small>
@@ -171,14 +170,14 @@
 <div id="statOff" class="offNote" hidden>Ayrıntılı kayıt kapalı. Yeni veri eklenmiyor. Ayarlar sayfasından açabilirsin.</div>
 <div id="statBody"></div><div id="statTip" role="tooltip" hidden></div>
 <section class="pulseBox">
-<div class="headline"><h3 data-icon="trend">Sunucu hareketi</h3><select id="activityDays" aria-label="Dönem"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
-<select id="pulseKind" aria-label="Ölçüt"><option value="1">Mesaj yazan üyeler</option><option value="2">Mesajlar</option><option value="3">Girişler</option><option value="4">Çıkışlar</option><option value="5">Dolaşımdaki BC · banka dahil</option></select>
+<div class="headline"><h2 data-icon="trend">Sunucu hareketi</h2>
+<select id="pulseKind" aria-label="Ölçüt"><option value="1">Mesaj yazan üyeler</option><option value="2">Mesajlar</option><option value="3">Girişler</option><option value="4">Çıkışlar</option><option value="5">Dolaşımdaki BC · banka dahil</option></select><select id="activityDays" aria-label="Dönem"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
 <div id="pulseBars"></div><p id="pulseInfo"></p><div id="pulseRank"></div>
 </section>
 </section>
 <section id="community" class="page" hidden>
 <div id="economy"></div>
-<article><h2 data-icon="casino">Casino</h2><small>Son 30 gün · Oyun · el sayısı · toplam bahis · oyuncu neti</small><div id="gameRows"></div></article>
+<article><h2 data-icon="casino">Casino</h2><small>Son 30 gün</small><div id="gameRows"></div></article>
 <article><h2>Üye dizini</h2><p>Bu ayki XP ve cüzdan ile banka toplamı. En fazla 2.000 üye gösterilir.</p>
 <div class="filters"><input id="membersearch" type="search" placeholder="Görünen ad veya kullanıcı ID" aria-label="Üye ara"><select id="sort" aria-label="Sıralama"><option value="2">Aylık XP</option><option value="3">Basri Coin</option></select></div>
 <div id="members" class="scroll"></div></article></section>
@@ -335,8 +334,7 @@
 </div></div></form></article>
 </section>
 <section id="system" class="page" hidden>
-<span class="eyebrow">VPS / CANLI ÖLÇÜM</span>
-<h2>Sunucu durumu</h2><small id="sampled"></small>
+<small id="sampled"></small>
 <article><span class="eyebrow">VERİ DİSKİ</span><h2 id="capacity"></h2>
 <progress id="space" max="100" aria-label="Disk doluluğu"></progress>
 <p id="warning"></p><div id="volumes"></div>

@@ -59,10 +59,7 @@ select{padding:8px;color:inherit;background:light-dark(#f2f3ff,#202037);border:1
 #tabs button{flex:1 1 auto;border:0;background:transparent;color:var(--hint)}
 #tabs button[aria-pressed=true]{background:light-dark(#eae6fe,#393153);color:light-dark(#2f2b3b,#efebff);box-shadow:0 2px 12px #0002}
 #economy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}
-.metric{background:linear-gradient(130deg,light-dark(#f2f0fe,#27233c),light-dark(#f8f8ff,#191927));overflow-wrap:anywhere}
-.metric:nth-child(2){background:linear-gradient(130deg,light-dark(#e0f2ef,#183632),light-dark(#f8f8ff,#191927))}
-.metric:nth-child(3){background:linear-gradient(130deg,light-dark(#f3ebfa,#34283c),light-dark(#f8f8ff,#191927))}
-.metric:nth-child(4){background:linear-gradient(130deg,light-dark(#e4efff,#1d3049),light-dark(#f8f8ff,#191927))}
+.metric{overflow-wrap:anywhere}
 .entry{display:flex;align-items:center;gap:15px;border-bottom:1px solid var(--line);padding:13px 0;font-size:14px;overflow-wrap:anywhere}
 .entry:last-child{border:0}
 .entry small{display:block;font-size:12px;font-variant-numeric:tabular-nums}
@@ -196,16 +193,14 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 .opsFields label{display:grid;gap:8px;color:var(--hint)}
 .opsRow{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:12px;border-bottom:1px solid var(--line);padding:13px 0;overflow-wrap:anywhere;font-size:.91rem}
 .opsRow>:first-child{color:var(--accent);font-weight:650}
-#caseRows,#openRows{max-height:380px;overflow:auto}
 @media(max-width:680px){.opsRow{grid-auto-flow:row;grid-template-columns:1fr 1fr}#ops input{min-width:0;max-width:100%}}
-@media print{header,#tabs,#saveBar,button,form,#message{display:none!important}#caseRows,#openRows{overflow:visible;max-height:none}body{background:white;color:black}}
-.pulseBox{padding:1rem;border:1px solid #425268;border-radius:16px;background:linear-gradient(125deg,light-dark(#edf7ff,#102332),light-dark(#f6f8ff,#171b2a));color:light-dark(#272f33,#effaff)}
+@media print{header,#tabs,#saveBar,button,form,#message{display:none!important}body{background:white;color:black}}
+.pulseBox{margin-top:18px;padding:24px;border:1px solid var(--line);border-radius:15px;background:var(--surface)}
 #pulseBars{display:grid;gap:.45rem;max-height:19rem;overflow:auto;margin:1rem 0}
 .activityBar{display:grid;grid-template-columns:4rem 1fr minmax(4rem,auto);align-items:center;gap:.75rem;font-variant-numeric:tabular-nums}
 .activityBar meter{width:100%;height:1.25rem}
 .activityBar strong{text-align:right}
 #memberRole{display:flex;flex-wrap:wrap;gap:.6rem}
-#openRows .opsRow{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
 #routeDrops>div:hover{border-color:#32dab1;background:light-dark(#d6efe8,#164339)}
 
 /* Hasan Basri yönetim kabuğu */

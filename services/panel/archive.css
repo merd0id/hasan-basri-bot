@@ -13,10 +13,12 @@
 #caseWaiting:not(:empty){margin-bottom:16px}
 #caseWaiting .more{grid-column:1/-1;margin:0}
 #settings>article,#community>article{margin-top:16px}
-.caseEntry{align-items:flex-start;flex-wrap:wrap}
+.caseEntry{align-items:center;flex-wrap:wrap}
 .caseEntry .grow{min-width:min(100%,220px)}
 .caseEntry p{overflow-wrap:anywhere}
 .caseEntry .deskActs{align-items:center}
+.caseEntry .deskActs:empty{display:none}
+.caseEntry .pills{margin:0}
 /* Loglar */
 .logText{margin:8px 0;padding:8px 12px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--rise);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}
 #logRows .eventLine{display:block}

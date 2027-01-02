@@ -3,7 +3,7 @@
 const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","work","team","cases","records","calendar","banned"];
 const rosterFilters=[["all","Tümü"],["online","Aktif"],["offline","Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
-let rosterKind="all",rosterWait=null,rosterRun=0,rosterPage=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
+let rosterKind="all",rosterWait=null,rosterRun=0,rosterPage=0,memberId=null,talkRow=null,talkMore=false,finderWait=null,finderRun=0,moving=false;
 
 // İstekler birbirini beklemez. Hata metni çağıran ekranda gösterilir.
 // Yönetim ekranlarının API isteklerini gönderir ve hata mesajlarını tek yerde hazırlar. Eski
@@ -153,6 +153,7 @@ function control(def,value,lists={}){
     // Onay kutusunun açık olup olmadığını okur.
     read=()=>input.checked;
   }else if(def.kind==="int"){
+    label.classList.add("short");
     input=document.createElement("input");
     input.type="number";
     input.inputMode="numeric";
@@ -292,7 +293,7 @@ for(const id of ["sheet","talk","finder"])el(id).addEventListener("click",e=>{if
 // Üye penceresi kapanınca seçili üyeyi unutur.
 el("sheet").onclose=()=>{memberId=null;};
 // Görüşme kapanınca seçili talebi unutur ve arka planda yenilenmesini durdurur.
-el("talk").onclose=()=>{talkRow=null;};
+el("talk").onclose=()=>{talkRow=null;talkMore=false;};
 
 // Canlı sayılar
 // Canlı bekleyen iş sayılarını menüye ve başlığa yazar. Açık listenin sayısı değiştiyse listeyi de
@@ -722,7 +723,7 @@ function drawMember(m){
     return line;
   }):[empty("Sicili temiz.")]));
   const profile=link("Discord profilini aç ↗","https://discord.com/users/"+m.id);
-  parts.push(group("deskActs",!staff&&!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id))),profile);
+  parts.push(group("deskActs",!staff&&!m.bot&&press("📊 Ayrıntılı istatistik",()=>openStats(m.id)),profile));
   el("sheetBody").replaceChildren(...parts);
 }
 // Üyeyi başka ses odasına taşır. Yetkili yalnızca kendisinin de girebildiği odaları görür.
@@ -913,20 +914,23 @@ function drawTalkHead(){
   el("talkForm").hidden=!can("tickets","reply");
   // Yetkinin kullanamadığı düğmeler çizilmez.
   const buttons=[
-    ["close",()=>press("Kapat",()=>ask({title:"Talep kapatılsın mı?",text:"Özel kanal ve mesajları silinir. Döküm açıksa destek loguna eklenir.",ok:"Talebi kapat",danger:true},()=>act("close")),"danger")],
-    ...(t.handler?[]:[["claim",()=>press("Üstlen",direct("claim"))]]),
+    ...(t.handler?[]:[["claim",()=>press("Üstlen",direct("claim"),"primary")]]),
     ["assign",()=>press("Yetkiliye ver",()=>ask({title:"Talebi devret",fields:[{key:"member",label:"Yetkili",kind:"choice",options:data.staff}],ok:"Devret"},v=>act("assign",v)))],
+    ["note",()=>press("Not ekle",()=>ask({title:"Yetkili notu",text:"Üye bu notu görmez.",fields:[{key:"text",label:"Not",kind:"area",low:1,high:300,required:true}],ok:"Kaydet"},async v=>{const note=await act("note",v);await loadTalk();return note;}))],
+    ["close",()=>press("Kapat",()=>ask({title:"Talep kapatılsın mı?",text:"Özel kanal ve mesajları silinir. Döküm açıksa destek loguna eklenir.",ok:"Talebi kapat",danger:true},()=>act("close")),"danger")],
     ["transfer",()=>press("Konuyu değiştir",()=>ask({title:"Konuyu değiştir",text:"Kanalın geçmişi yeni konunun yetkililerine açılır.",fields:[{key:"topic",label:"Konu",kind:"choice",options:data.topics}],values:{topic:t.category},ok:"Aktar"},v=>act("transfer",v)))],
     ["extend",()=>press("+24 saat",direct("extend"))],
     ["priority",()=>press(t.priority?"Önceliği kaldır":"Öncelik ver",direct("priority"))],
     ["lock",()=>press("Üyeyi sustur",direct("lock"))],
     ["unlock",()=>press("Yazmayı aç",direct("unlock"))],
-    ["note",()=>press("Not ekle",()=>ask({title:"Yetkili notu",text:"Üye bu notu görmez.",fields:[{key:"text",label:"Not",kind:"area",low:1,high:300,required:true}],ok:"Kaydet"},async v=>{const note=await act("note",v);await loadTalk();return note;}))],
     ["add",()=>press("Üye ekle",person("Talebe üye ekle","add","Ekle"))],
     ["remove",()=>press("Üye çıkar",person("Talepten üye çıkar","remove","Çıkar"))],
     ["voice",()=>press("Ses odası aç",direct("voice"))]
   ].filter(([op])=>can("tickets",op)).map(([,make])=>make());
-  el("talkActions").replaceChildren(...buttons,
+  // Sık kullanılan dört işlem görünür kalır, gerisi düğmeyle açılır.
+  const rest=buttons.splice(4),more=press(talkMore?"Daha az":"Diğer işlemler",()=>{talkMore=!talkMore;drawTalkHead();el("talkActions").querySelector("[aria-expanded]")?.focus();});
+  more.setAttribute("aria-expanded",String(talkMore));
+  el("talkActions").replaceChildren(...buttons,...(rest.length?[...(talkMore?rest:[]),more]:[]),
     press("Üye kartı",()=>openMember(t.user)),
     link("Discord’da aç ↗","https://discord.com/channels/"+guildId+"/"+t.id));
   // Boş olmayan yanıtı bir kez gönderir ve görüşmeyi yeniler.

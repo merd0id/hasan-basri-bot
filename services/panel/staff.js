@@ -48,8 +48,8 @@ function paintStaffLive(next,before){
 }
 // Ceza kaydını sebep, yetkili, tarih ve hedef üyeyle satıra çizer.
 // Çağıran: recent.
-// Kullandığı: manage.js when, manage.js group, manage.js memberLink.
-const caseLine=c=>group("caseLine",group("grow",item("strong",c.action+(c.status==="Tamamlandı"?"":" · "+c.status)),item("p",c.reason),item("small","#"+c.id+" · "+c.actor+" · "+when(c.created))),memberLink(c.target,c.name));
+// Kullandığı: manage.js when, manage.js group, manage.js memberLink, manage.js tag.
+const caseLine=c=>group("caseLine",group("grow",memberLink(c.target,c.name),item("small",c.reason+" · #"+c.id+" · "+c.actor+" · "+when(c.created))),tag(c.action+(c.status==="Tamamlandı"?"":" · "+c.status),{Yasaklama:"bad","Sunucudan çıkarma":"bad"}[c.action]||"warn"));
 // Ana sayfadan seçilen talebi güncel listede bulup açar. Bu sırada kapandıysa bunu bildirir.
 // Çağıran: work.js openWork.
 // Kullandığı: app.js show, manage.js say, manage.js loadDesk, manage.js openTalk.
