@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.35.0"
+version: "12.36.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.35.0 · 95 komut · 25 konu
+v12.36.0 · 95 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -686,7 +686,7 @@ Alanlar · `kayıt_kanalı · koruma · oda_girişi · kayıt_kapat`
 - `/panel özet:Haftalık` pazartesi 09.00 TSİ itibarıyla kurucuya önceki yedi günün özetini gönderir. Günlük ve Kapalı seçenekleri de var. DM kapalıysa o gün tekrar denenmez.
 - `/profil zemin:Dalgalar` ile arka plan seç. Başka bir üyenin profilinde bir kez teşekkür edebilirsin.
 - `/casino oyun:poker` ile beş kart al. Değiştireceklerini tek seferde seç veya elini koru. 15 dakika hareketsizlikte bahis kaybedilir. Yarım kalan el için `/casino` kullan. Sınırlar menüsünde 1–168 saatlik mola başlatabilirsin. Başlayan mola kısaltılamaz.
-- Web panelinin Log ve işlem kaydı sayfasında log türünü uygun özel kanala sürükle veya listeden seç. Kayıtsız rolünü otomatik atama, Tercihler ve yedek sayfasındadır. Üye altındaki ek izinsiz rolleri Üyeler sayfasından verip alabilirsin.
+- Web panelinin Log ve işlem kaydı sayfasında her log türünün satırından özel kanalı seçip Değiştir’e bas. Kayıtsız rolünü otomatik atama, Tercihler ve yedek sayfasındadır. Üye altındaki ek izinsiz rolleri Üyeler sayfasından verip alabilirsin.
 - Geri dönüş noktası mevcut kanal adlarını, botun altındaki yönetilmeyen rol adlarını ve bu rollere ait mevcut kanal izinlerini kapsar. Her farkı ayrı onayla. Silinen nesneler ve kaldırılmış izin satırları yeniden oluşturulmaz.
 - Etkinlik sayaçları v8 ile başlar. Mesaj sayısı kanal ve saat bazında, mesaj yazan üyelerin kimlikleri gün bazında tutulur. Sayaçlar mesaj metnini içermez. Yaklaşık 31 gün sonra temizlenir. Ses süresi odadan çıkıldığı güne yazılır. BC toplamı saatlik örneklenir.
 

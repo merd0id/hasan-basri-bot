@@ -159,7 +159,6 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 #system .down{color:light-dark(#92353a,#ff9b9b)}
 
 .guide-link{color:light-dark(#514180,#c7baff);font-size:14px;text-decoration:none;white-space:nowrap}.guide-link:hover{text-decoration:underline}@media(max-width:480px){header #version{display:none}.guide-link{font-size:12px;margin-left:auto}}
-#customList input{width:42px;height:42px;padding:2px;opacity:1}
 #inspect article{min-width:0;overflow-wrap:anywhere}
 #inspect article div>div{flex-wrap:wrap;gap:8px}
 #timeline{max-height:240px;overflow:auto;font-size:.9rem}
@@ -207,12 +206,7 @@ textarea,#target{display:block;width:100%;max-width:100%;margin:8px 0 16px;font:
 .activityBar strong{text-align:right}
 #memberRole{display:flex;flex-wrap:wrap;gap:.6rem}
 #openRows .opsRow{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
-.routeBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0}
-.routeBoard>div{overflow:auto;max-height:24rem}
-.routeBoard>div>div{padding:.75rem;margin:.35rem 0;border:1px solid #486073;border-radius:9px;overflow-wrap:anywhere}
-#routeCards>div{cursor:grab}
 #routeDrops>div:hover{border-color:#32dab1;background:light-dark(#d6efe8,#164339)}
-#logRouteForm{display:flex;flex-wrap:wrap;gap:.5rem}
 
 /* Hasan Basri yönetim kabuğu */
 @media screen {
@@ -379,18 +373,17 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
  .moduleTools input{width:100%}
 }
 }
-#autoCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px;margin-top:24px}
 .autoBox{display:flex;flex-direction:column;gap:14px;padding:20px;background:light-dark(#f8f9ff,#171921);border:1px solid light-dark(#d8dbe5,#363948);border-radius:16px;min-width:0}
 .autoHead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .autoHead h3,.autoBox p{margin:0}
 .autoHead b{display:grid;place-items:center;background:light-dark(#dfe9ff,#27375d);color:light-dark(#38528e,#9fbeff);border-radius:10px;width:36px;height:36px}
-.autoHead span{margin-left:auto;color:light-dark(#343f56,#c6d4ef);font-size:13px}
+.autoHead>span{margin-left:auto}
+.autoHead span:not(.pill){color:light-dark(#343f56,#c6d4ef);font-size:13px}
 .autoHead:last-child{margin-top:auto}
 .autoHead button:last-child{background:#3368db;color:white}
 .autoBox :is(input,textarea){width:100%;box-sizing:border-box}
-#notebook label,#noteRows{display:grid;gap:10px;margin:16px 0}
 #noteRows p{white-space:pre-wrap;overflow-wrap:anywhere}
-#notebook :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box}
+#notebook label :is(input,textarea,select){width:100%;min-width:0;box-sizing:border-box}
 .autoStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:20px 0}
 .autoStats strong{font-size:26px;color:light-dark(#3d5494,#9ebaff)}
 #autoSummary .autoHead span{margin-left:0}
@@ -399,8 +392,6 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 .autoList{max-height:155px;overflow:auto}
 .autoList label{display:flex;align-items:center;gap:10px;padding:6px;overflow-wrap:anywhere}
 .autoList input[type=checkbox]{width:17px;height:17px;min-height:0;flex:none;accent-color:#538eff}
-#autoEvents{display:grid;gap:12px}
-#autoEvents pre{background:light-dark(#fdfdff,#101219);color:light-dark(#2c2d38,#ecedfb);margin:0;padding:14px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:600px){.autoStats{gap:5px}.autoStats .autoBox{padding:8px;font-size:12px;overflow-wrap:anywhere}}
 #pageSearch{width:100%;box-sizing:border-box;margin:0 0 20px}
 #tabs button.filtered{display:none}
@@ -516,4 +507,4 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 .page>.actions{margin-bottom:14px}
 #records>article+article,#shortForm .split>div>article+article,#ops>.pulseBox{margin-top:16px}
 #routes .entry b{margin:0}#routes .entry span{margin-left:auto}
-#customList .entry b{margin-left:0;margin-right:auto}
+

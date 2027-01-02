@@ -90,6 +90,73 @@ article details[open]>summary:before{transform:rotate(45deg)}
 .accessList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:7px 16px;margin:0;padding:0;list-style:none;font-size:14px}
 .accessList li{position:relative;padding-left:20px;line-height:1.45}
 .accessList li:before{content:"";position:absolute;left:2px;top:5px;width:9px;height:5px;border:solid var(--mint);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+/* Doluluk çubukları */
+:is(progress,meter){appearance:none;-webkit-appearance:none;border:0;border-radius:9px;background:var(--rise);overflow:hidden}
+progress::-webkit-progress-bar,meter::-webkit-meter-bar{border:0;border-radius:9px;background:var(--rise)}
+progress::-webkit-progress-value{border-radius:9px;background:var(--mint)}
+progress::-moz-progress-bar{border-radius:9px;background:var(--mint)}
+:is(#cores,#memory) progress::-webkit-progress-value{background:var(--accent)}
+:is(#cores,#memory) progress::-moz-progress-bar{background:var(--accent)}
+/* Dosya seçimi */
+input[type=file]{min-height:48px;padding:6px}
+input[type=file]::file-selector-button{min-height:34px;margin-right:12px;padding:6px 14px;border:1px solid var(--line);border-radius:8px;background:var(--rise);color:var(--text);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+#publish hr{height:1px;margin:24px 0;border:0;background:var(--line)}
+#arrKind{width:100%}
+/* AutoMod */
+#autoCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:20px}
+.autoEvent{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line)}
+.autoEvent:last-child{padding-bottom:0;border:0}
+.autoEvent>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.autoEvent small{display:block;margin-top:3px;color:var(--hint)}
+.autoEvent .logText{margin:8px 0 0}
+/* Denetim ve renkler */
+#routes .entry b{color:var(--text)}
+#routes .entry .off{color:var(--hint)}
+#inspect>article{margin-top:18px}
+#inspect>article p{margin:8px 0 16px}
+#customList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr));gap:8px;margin-bottom:24px}
+#customList .hue{border:1px solid var(--line);border-radius:10px;background:var(--well);overflow:hidden}
+#customList .hue:has(.deskActs){grid-column:span 2}
+#customList .hue>button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:0;border-radius:0;background:none;color:var(--text);font-size:14px;text-align:left}
+#customList .hue>button:hover{background:var(--rise)}
+#customList i{flex:none;width:32px;height:32px;border:1px solid #8886;border-radius:8px}
+#customList span{min-width:0;overflow-wrap:anywhere}
+#customList small{display:block;font-weight:400;color:var(--hint)}
+#customList .deskActs{padding:0 10px 10px}
+#customList .deskActs button{min-height:34px;padding:6px 11px;font-size:13px}
+/* Log yönlendirme */
+#routeCards{display:grid;margin-top:12px}
+.routeLine{display:grid;grid-template-columns:minmax(120px,1fr) minmax(0,340px) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.routeLine:last-child{padding-bottom:0;border:0}
+.routeLine select{width:100%;margin:0}
+/* Yayın takvimi: gün listesi dar, duyuru formu iki sütun */
+#calendar .split{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+@media screen and (min-width:1101px){
+#announce{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+#announce>*{grid-column:1/-1}
+#announce>:is([for=format],[for=due],#format,#due){grid-column:1}
+#announce>:is([for=target],[for=repeat],#target,#repeat){grid-column:2}
+#announce>:is([for=format],[for=target]){grid-row:1}
+#announce>:is(#format,#target){grid-row:2;margin:0}
+#announce>:is([for=due],[for=repeat]){grid-row:3}
+#announce>:is(#due,#repeat){grid-row:4;margin:0}
+}
+#announce .actions{margin-top:10px}
+/* Notlarım */
+#notebook .split{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+#notebook label,#noteRows{display:grid;gap:8px;margin:14px 0}
+#notebook .headline{flex-wrap:wrap;justify-content:space-between}
+#notebook .filters{margin:14px 0}
+#notebook .filters input[type=date]{flex:0 1 160px}
+#noteRows{gap:10px;margin-bottom:0}
+#noteRows .autoBox{gap:10px;padding:14px 16px}
+#noteRows .done p{opacity:.65}
+#noteRows .deskActs button{min-height:36px;padding:6px 12px;font-size:13px}
+.noteTop{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.noteTop small{color:var(--hint)}
+#notebook .deskActs+#noteVersions+p{margin:14px 0 0}
+#noteVersions:not(:empty){margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+#noteVersions p{white-space:pre-wrap;overflow-wrap:anywhere}
 }
 /* Geniş ekranda içerik dar bir şeritte kalmaz. */
 @media screen and (min-width:901px){
@@ -100,10 +167,13 @@ main:has(#dashboard:not([hidden]) #tabs:not([hidden])){margin-left:max(var(--rai
 #metrics{display:flex;flex-wrap:wrap}
 #metrics .metric{flex:1 1 max(205px,22%)}
 }
-@media screen and (max-width:1100px){#systems .split{grid-template-columns:minmax(0,1fr)}}
+@media screen and (max-width:1100px){:is(#systems,#notebook,#calendar) .split{grid-template-columns:minmax(0,1fr)}}
 /* Telefonda 16 pikselden küçük yazı, alana dokununca sayfayı büyütür. */
 @media screen and (max-width:760px){
 input:not([type=checkbox],[type=radio],[type=color],[type=range]),select{font-size:16px}
-#accessRole{grid-template-columns:minmax(0,1fr)}
+#accessRole,#autoCards{grid-template-columns:minmax(0,1fr)}
+.routeLine{grid-template-columns:minmax(0,1fr) auto}
+.routeLine strong{grid-column:1/-1}
+#customList{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){input,select,textarea,input[type=checkbox]:before{transition:none!important}}

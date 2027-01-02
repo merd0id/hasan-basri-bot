@@ -61,8 +61,8 @@ function reset() {
   el("shortForm").onsubmit=null;
   noteList=[];el("noteStage").value="";folder=null;lastExport="";editNote(null);el("noteFind").value=el("noteDay").value="";el("noteRows").replaceChildren();el("noteInfo").textContent="";
   clearTimeout(timeout);
-  for(const id of ["routeType","routeTarget","routeCards","routeDrops","pulseBars","pulseInfo","pulseRank","changes","failedRows","gameRows","cacheInfo"])el(id).replaceChildren();
-  el("guestAuto").onclick=el("logRouteForm").onsubmit=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("opsRestore").onclick=null;el("bodyMeter").value=0;
+  for(const id of ["routeCards","pulseBars","pulseInfo","pulseRank","changes","failedRows","gameRows","cacheInfo"])el(id).replaceChildren();
+  el("guestAuto").onclick=el("pulseKind").onchange=el("activityDays").onchange=null;el("opsForm").reset();el("opsRestore").onclick=null;el("bodyMeter").value=0;
   el("pulseRange").onchange=null;
   for(const id of ["pulsePlot","pulseStats","pulsePoint","pulseNote"]) el(id).replaceChildren();
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
@@ -71,7 +71,7 @@ function reset() {
   people = [];
   el("studio").reset();
   loadHex("#FCBA03");
-  for(const id of ["customList","unused","routes","findings","timeline"])el(id).replaceChildren();
+  for(const id of ["customList","paletteInfo","unused","routes","findings","timeline"])el(id).replaceChildren();
   el("announce").reset();
   el("greet").reset();
   el("confirm").onclose=null;
@@ -1348,9 +1348,9 @@ function paletteAction(operation,name){
 el("studio").onsubmit=e=>{e.preventDefault();paletteAction("add",el("swatchName").value.trim());};
 // Sunucu denetimindeki sorunları, log yollarını ve özel renkleri listeler.
 // Çağıran: request.
-// Kullandığı: row, paletteAction.
+// Kullandığı: row, paletteAction, loadHex.
 function renderInspection({inspection:s,palette,fixed=[]}){
-  // Renk satırındaki işlem düğmesini kurar.
+  // Renk kutusundaki işlem düğmesini kurar.
   // Çağıran: renderInspection.
   // Kullandığı: paletteAction.
   const action=(label,op,name)=>{
@@ -1361,13 +1361,26 @@ function renderInspection({inspection:s,palette,fixed=[]}){
     return b;
   };
   el("findings").replaceChildren(...(s.issues.length?s.issues:["Kontrol edilen ayarlarda sorun bulunmadı."]).map(v=>item("p",v)));
-  el("routes").replaceChildren(...Object.entries(s.routes).map(([k,v])=>row(item("b",k),item("span",v))));
-  el("customList").replaceChildren(...Object.entries(palette).map(([name,rgb])=>{
-    const code="#"+rgb.toString(16).padStart(6,"0");
-    const chip=item("input","");
-    chip.type="color";chip.value=code;chip.disabled=true;chip.setAttribute("aria-label",name);
-    if(fixed.includes(name)) return row(chip,item("b",name+" "+code));
-    return row(chip,item("b",name+" "+code),action("Uygula","edit",name),action("Sil","delete",name));
+  el("routes").replaceChildren(...Object.entries(s.routes).map(([k,v])=>row(item("b",k),item("span",v,v==="Kapalı"?"off":""))));
+  const names=Object.keys(palette),own=names.filter(n=>!fixed.includes(n));
+  el("paletteInfo").textContent=names.length+" renk · "+own.length+" tanesi senin eklediğin";
+  // Kurucunun eklediği renkler düzenlenebildiği için önce gelir.
+  el("customList").replaceChildren(...[...own,...names.filter(n=>fixed.includes(n))].map(name=>{
+    const code="#"+palette[name].toString(16).padStart(6,"0");
+    const box=item("div","","hue"),pick=item("button",""),chip=item("i",""),text=item("span",name);
+    pick.type="button";chip.style.background=code;pick.title="Renk seçiciye al";
+    text.append(item("small",code.toUpperCase()));
+    pick.append(chip,text);
+    // Rengi seçiciye alır. Yakın bir ton eklemek veya kodu kopyalamak için kullanılır.
+    // Kullandığı: loadHex.
+    pick.onclick=()=>{el("hex").value=code.toUpperCase();loadHex(code);el("studio").scrollIntoView({block:"center"});};
+    box.append(pick);
+    if(own.includes(name)){
+      const acts=item("div","","deskActs");
+      acts.append(action("Seçili tonu uygula","edit",name),action("Sil","delete",name));
+      box.append(acts);
+    }
+    return box;
   }));
   const empty=[...s.unused,...s.stale];
   el("unused").replaceChildren(...empty.map(name=>row(item("b",name),action("Temizle","clean",name))));
@@ -1494,35 +1507,34 @@ function paintOps(s){
  el("bodyMeter").value=s.cache[0];
  el("cacheInfo").textContent=fmt(s.cache[0])+" / 100.000 sürüm · "+bytes(s.cache[1])+" metin";
  grid("failedRows",s.failures.map(([kind,status,n])=>[kind,status||"Bağlantı",n+" hata"]));
- el("guestAuto").textContent="Yeni üyelere Kayıtsız · "+(s.guest?"Açık · Kapat":"Kapalı · Aç");
+ el("guestAuto").textContent=s.guest?"Otomatik Kayıtsız rolünü kapat":"Yeni üyelere Kayıtsız rolü ver";
  // Yeni üyelere otomatik Kayıtsız rolü verilmesini açar veya kapatır.
  // Kullandığı: review.
  el("guestAuto").onclick=()=>review("Kayıt ayarı",s.guest?"Otomatik Kayıtsız rolünü kapat":"Yeni üyelere Kayıtsız rolünü ver","guestAuto",{active:!s.guest});
  // Log türünü yeni hedef kanala bağlamak için onay ister. Bilinmeyen tür veya kanalı yok sayar.
- // Çağıran: #logRouteForm.onsubmit, paintOps.
+ // Çağıran: paintOps.
  // Kullandığı: review.
  const routeTo=(route,channel)=>{
    const kind=s.routes.find(r=>r[0]===route), target=s.targets.find(t=>t[0]===channel);
    if(kind&&target) review("Log hedefini değiştir",kind[1]+" → #"+target[1]+" · "+channel,"routeLog",{route,channel});
  };
- el("routeType").replaceChildren(...s.routes.map(([k,v])=>new Option(v,k)));
- el("routeTarget").replaceChildren(...s.targets.map(([id,name])=>new Option("#"+name+" · "+id,id)));
- // Log yolunu seçim kutularıyla değiştirir.
- // Kullandığı: routeTo.
- el("logRouteForm").onsubmit=e=>{e.preventDefault();routeTo(el("routeType").value,el("routeTarget").value);};
- el("routeCards").replaceChildren(...s.routes.map(([k,v,c])=>{
-   const b=item("div",v+" · "+(s.names[c]||"Kapalı veya eksik"));
-   // Sürüklenen kartın log türünü taşıma verisine yazar.
-   b.draggable=true;b.ondragstart=e=>e.dataTransfer.setData("text/plain",k);return b;
- }));
- el("routeDrops").replaceChildren(...s.targets.map(([id,name])=>{
-   // Kanalın bırakma hedefi olmasına izin verir.
-   const b=item("div","#"+name);b.ondragover=e=>e.preventDefault();
-   // Bırakılan log türünü bu kanala bağlar.
+ // Her log türü kendi satırında kanalını gösterir. Düğme yalnızca seçim değişince açılır.
+ el("routeCards").replaceChildren(...s.routes.map(([key,title,now])=>{
+   const line=item("div","","routeLine"),select=item("select",""),save=item("button","Değiştir");
+   const known=s.targets.some(t=>t[0]===now);
+   if(!known)select.add(new Option(s.names[now]?"#"+s.names[now]:"Kapalı veya eksik",""));
+   for(const [id,name] of s.targets)select.add(new Option("#"+name,id));
+   const start=select.value=known?now:"";
+   select.setAttribute("aria-label",title+" kanalı");
+   save.type="button";save.disabled=true;
+   select.onchange=()=>{save.disabled=select.value===start;};
+   // Seçilen kanalı bu log türüne bağlar.
    // Kullandığı: routeTo.
-   b.ondrop=e=>{e.preventDefault();routeTo(e.dataTransfer.getData("text/plain"),id);};return b;
+   save.onclick=()=>routeTo(key,select.value);
+   line.append(item("strong",title),select,save);
+   return line;
  }));
- if(!s.targets.length)el("routeDrops").textContent="Uygun özel kanal bulunamadı. /log ile kurulumu kontrol et.";
+ if(!s.targets.length)el("routeCards").append(item("p","Uygun özel kanal bulunamadı. /log ile kurulumu kontrol et."));
  const d=s.report;
  // Seçilen ölçü ve gün sayısıyla etkinlik çubuklarını çizer.
  // Çağıran: paintOps.
@@ -1566,7 +1578,7 @@ el("opsForm").onsubmit=e=>{
 
 // AutoMod engellemelerinin sayılarını, son olaylarını ve tekrar cezasını çizer.
 // Çağıran: renderAuto.
-// Kullandığı: review.
+// Kullandığı: review, manage.js when, manage.js tag.
 function autoReport(info){
   const stats=item("div","","autoStats");
   ["Son 24 saat","Son 7 gün","Farklı üye · 7 gün"].forEach((name,i)=>{
@@ -1588,10 +1600,10 @@ function autoReport(info){
   list.replaceChildren();
   if(!info.recent.length)list.append(item("p","Henüz engellenen mesaj yok."));
   for(const [stamp,kind,user,channel,result,body] of info.recent){
-    const card=item("div","","autoBox");
-    const top=item("div","","autoHead");
-    top.append(item("strong",kind),item("span",new Date(stamp*1000).toLocaleString("tr-TR")));
-    card.append(top,item("small",user+" · #"+channel),item("b",result),item("pre",body||"Metin gizli veya Discord tarafından iletilmedi."));
+    const card=item("div","","autoEvent"),text=item("div","");
+    text.append(item("strong",kind),item("small",user+" · #"+channel+" · "+when(stamp)));
+    if(body)text.append(item("blockquote",body,"logText"));
+    card.append(text,tag(result,result==="Engellendi"?"":"warn"));
     list.append(card);
   }
 }
@@ -1637,7 +1649,7 @@ function autoExceptions(box,rule,info){
 
 // Dört AutoMod kuralını durumları ve ayarlarıyla kartlara çizer.
 // Çağıran: request.
-// Kullandığı: review, autoReport, autoExceptions.
+// Kullandığı: review, autoReport, autoExceptions, manage.js tag.
 function renderAuto(cards,info){
   if(info)autoReport(info);
   const help={
@@ -1650,7 +1662,7 @@ function renderAuto(cards,info){
     const [icon,hint]=help[rule.key];
     const box=item("div","","autoBox");
     const header=item("div","","autoHead");
-    const state=item("span",rule.full?"Kota dolu":rule.enabled?"Etkin":rule.id?"Kapalı":"Kurulmadı");
+    const state=tag(rule.full?"Kota dolu":rule.enabled?"Etkin":rule.id?"Kapalı":"Kurulmadı",rule.full?"warn":rule.enabled?"good":"");
     header.append(item("b",icon),item("h3",rule.title),state);
     box.append(header,item("p",rule.full?"Bu tür için Discord kural sınırına ulaşıldı. Diğer kuralları Discord’dan yönet.":hint));
     if(rule.full)return box;
@@ -1724,6 +1736,8 @@ function editNote(n){
   el("noteDue").value= n?noteTime(n):"";
   el("noteCycle").value=n?.cycle||"tek";
   el("noteSave").textContent=n?"Değişikliği kaydet":"Not ekle";
+  el("noteNew").textContent=n?"Düzenlemeyi bırak":"Temizle";
+  el("noteHeading").textContent=n?"Not #"+n.id+" düzenleniyor":"Yeni not";
 }
 // Seçilen notun eski sürümlerini listeler.
 // Çağıran: request.
@@ -1744,7 +1758,7 @@ function showVersions(data){
 }
 // Notları metin, gün ve duruma göre süzüp kartlara çizer.
 // Çağıran: request, sayfa açılışı.
-// Kullandığı: request, noteTime, editNote.
+// Kullandığı: request, noteTime, editNote, manage.js when, manage.js tag.
 function drawNotes(){
   const search=el("noteFind").value.toLocaleLowerCase("tr");
   const day=el("noteDay").value;
@@ -1752,7 +1766,7 @@ function drawNotes(){
   const list=noteList.filter(n=>(!stage||stage===(n.done?"done":n.due?"plan":"open"))&&n.body.toLocaleLowerCase("tr").includes(search)&&noteTime(n).startsWith(day));
   el("noteInfo").textContent=list.length+" not · "+list.filter(n=>!n.done).length+" açık";
   el("noteRows").replaceChildren(...list.map(n=>{
-    const card=item("div","","autoBox");
+    const card=item("div","","autoBox"+(n.done?" done":""));
     const edit=item("button","Düzenle");
     // Notu düzenleme alanında açar.
     // Kullandığı: editNote.
@@ -1762,15 +1776,20 @@ function drawNotes(){
     // önler.
     // Kullandığı: request.
     done.onclick=()=>request("noteDone",{id:n.id,revision:n.revision});
-    const actions=item("div","","autoHead");
+    const actions=item("div","","deskActs");
     const versions=item("button","Geçmiş");
     // Notun önceki sürümlerini ister.
     // Kullandığı: request.
     versions.onclick=()=>request("noteHistory",{id:n.id,revision:n.revision});
     actions.append(edit,versions,done);
-    card.append(item("small","#"+n.id+" · "+(n.done?"Tamamlandı":noteTime(n).replace("T"," ")||"Tarihsiz")+(n.cycle==="tek"?"":" · "+n.cycle)),item("p",n.body),actions);
+    if(!n.done)done.className="primary";
+    const late=!n.done&&n.due&&n.due*1000<Date.now(),top=item("div","","noteTop");
+    top.append(item("small","#"+n.id),n.done?tag("Tamamlandı","good"):n.due?tag((late?"Zamanı geçti · ":"")+when(n.due),late?"warn":""):tag("Tarihsiz"));
+    if(n.cycle!=="tek")top.append(tag("Tekrar · "+n.cycle));
+    card.append(top,item("p",n.body),actions);
     return card;
   }));
+  if(!list.length)el("noteRows").append(item("p",noteList.length?"Bu süzgece uyan not yok.":"Henüz not yok. İlk notunu yandan ekle.","emptyNote"));
 }
 el("noteStage").onchange=el("noteDay").oninput=el("noteFind").oninput=drawNotes;
 // Boş not taslağı açar.
