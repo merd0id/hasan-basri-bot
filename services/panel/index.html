@@ -252,10 +252,19 @@
 <label class="check"><input name="teams" type="checkbox"> Takım turnuvası</label><label class="check"><input name="third" type="checkbox"> Üçüncülük maçı</label><label class="check"><input name="rooms" type="checkbox" checked> Maç odaları aç</label>
 <div class="actions"><button class="primary">Kayıtları aç</button></div></form></article>
 <article id="publisherBox" hidden><h2>Yayıncı başvuruları</h2><p>Onaydan önce kanalın başvurana ait olduğunu doğrula. Onaylanan hesabın yeni yayınları veya videoları Yayın Merkezi’nde duyurulur.</p><div id="publisherList"></div></article>
+<article><h2>Yayın bildirimleri</h2><div id="sysFeeds"></div>
+<form id="sysBind"><label>Yayın takibi<select name="feed" required></select></label><label>Yayıncı kimliği (bağı kaldırmak için boş bırak)<input name="uid" pattern="[0-9]{17,19}"></label><button>Canlı rolünü bağla</button></form>
+<form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>
+<div class="flowPair"><label>Duyuru kanalı<select name="channel"></select></label><label>Etiketlenecek rol<select name="role"></select></label></div>
+<div class="actions"><button class="primary">Takip et</button></div></form></article>
+</div></div>
+<div class="split"><div>
 <article><h2>Otomatik renklendir</h2><p>Renksiz rollerine uyumlu renkler önerilir. Renkli rollere, izinlere ve Üye rolüne dokunulmaz. İstemediğin rolün işaretini kaldır, rengini beğenmediysen değiştir.</p>
 <form id="sysAuto"><div id="autoRows"></div><label id="autoLevelBox" class="check"><input name="open" type="checkbox" checked> <span id="autoLevels"></span></label>
 <label class="check"><input name="follow" type="checkbox"> Sonradan açtığım renksiz rolleri de boya</label><small>Yeni role en erken 10 dakika sonra renk verilir, önce kendi rengini seçebilirsin.</small><p id="autoNote" role="status"></p>
 <div class="actions"><button id="autoOrder" type="button" hidden>Rol sırasını incele</button><button class="primary">Uygula</button></div></form></article>
+<article><h2>Rol sırası</h2><p id="orderNote"></p><details id="orderBox"><summary>Önerilen sırayı gör</summary><ol id="orderList"></ol></details>
+<div class="actions"><button id="orderApply" type="button">Rol sırasını düzenle</button></div></article>
 <article><h2>Topluluk rolleri</h2>
 <p id="clubSummary"></p>
 <form id="sysClub"><label>Yeni rol<select required name="code"></select></label><button>İzinsiz rol oluştur</button></form>
@@ -263,9 +272,6 @@
 <div class="flowPair"><label>Gün (0 süresiz)<input type="number" name="days" value="30" min="0" max="365" required></label><label>İşlem<select name="mode"><option value="clubGrant">Ver veya yenile</option><option value="clubRemove">Kaldır</option></select></label></div><button>İncele</button></form>
 <p>Oyun ve yayın bildirimi rollerini üyeler /profil ile seçebilir. Misafir rolü süre gerektirir.</p>
 <div class="actions"><button id="clubHub" type="button">Yayın Merkezi kurulumunu incele</button></div></article>
-<article><h2>Rol eşleştirme</h2><p>Bot, statüler için kendi açtığı rol yerine senin rolünü kullansın. Eski roller silinmez, işin bitince Discord’dan silebilirsin.</p>
-<form id="sysLink"><div id="linkRows"></div><label class="check"><input name="move" type="checkbox" checked> Eski rolü taşıyan üyelere yeni rolü de ver</label><p id="linkNote" role="status"></p>
-<div class="actions"><button id="linkHint" type="button">Benzer adları seç</button><button class="primary">Eşleştirmeyi kaydet</button></div></form></article>
 <article><h2>Statü renkleri</h2><p>Üye /renk ile seçim yaptıysa kendi rengi görünür. Seçmediyse rolünün rengi görünür.</p>
 <form id="sysTheme"><label>Renk teması<select required name="theme"></select></label><div id="themeList" class="tones"></div>
 <label class="check"><input name="blend" type="checkbox"> Partner ve Onur Üyesi geçişli olsun</label><button>Temayı uygula</button></form>
@@ -274,19 +280,16 @@
 <label class="check"><input name="plain" type="checkbox"> Renksiz bırak</label><label class="check"><input name="blend" type="checkbox"> Geçişli renk</label><label>İkinci renk<input name="second" type="color"></label>
 <label class="check"><input name="hoist" type="checkbox"> Üye listesinde ayrı göster</label><button>Görünümü kaydet</button></form>
 <p id="blendNote"></p></article>
-<article><h2>Bütün roller</h2><p>Yalnızca rol rengi değişir, izinler ve üyeler aynı kalır. Kaydettikten sonra Rol sırası bölümünü kontrol et.</p>
-<form id="sysRoles"><div id="roleRows"></div><p id="rolesNote"></p><div class="actions"><button id="rolesHint" type="button">Yetkili renklerini öner</button><button class="primary">Renkleri kaydet</button></div></form></article>
+</div><div>
+<article><h2>Rol eşleştirme</h2><p>Bot, statüler için kendi açtığı rol yerine senin rolünü kullansın. Eski roller silinmez, işin bitince Discord’dan silebilirsin.</p>
+<form id="sysLink"><div id="linkRows"></div><label class="check"><input name="move" type="checkbox" checked> Eski rolü taşıyan üyelere yeni rolü de ver</label><p id="linkNote" role="status"></p>
+<div class="actions"><button id="linkHint" type="button">Benzer adları seç</button><button class="primary">Eşleştirmeyi kaydet</button></div></form></article>
 <article><div class="headline"><h2>Seviye renkleri</h2><small id="levelState"></small></div><p>Üye ulaştığı en yüksek kademenin rengini alır. Kademe atlayınca eski rolü kalkar. Boş bıraktığın kademe kullanılmaz.</p>
 <form id="sysLevels"><div id="levelRows" class="flowPair"></div><div class="actions"><button class="primary">Kaydet ve aç</button><button id="levelsOff" type="button">Kapat</button></div></form></article>
 <article><h2>Özel palet renkleri</h2><p>Seçtiğin rengi /renk içinde yalnızca takviye yapanlara veya belirli bir seviyeye aç. Rengi şu anda kullananlarda kalır.</p><div id="lockList"></div>
 <form id="sysLock"><label>Renk<select required name="name"></select></label><div class="flowPair"><label>Kim kullanabilir?<select name="rule"><option value="boost">Takviye yapanlar</option><option value="level">Seviyeye ulaşanlar</option></select></label><label>Seviye<input name="level" type="number" min="2" max="1000" value="10" required></label></div><button>Koşulu kaydet</button></form></article>
-<article><h2>Rol sırası</h2><p id="orderNote"></p><details id="orderBox"><summary>Önerilen sırayı gör</summary><ol id="orderList"></ol></details>
-<div class="actions"><button id="orderApply" type="button">Rol sırasını düzenle</button></div></article>
-<article><h2>Yayın bildirimleri</h2><div id="sysFeeds"></div>
-<form id="sysBind"><label>Yayın takibi<select name="feed" required></select></label><label>Yayıncı kimliği (bağı kaldırmak için boş bırak)<input name="uid" pattern="[0-9]{17,19}"></label><button>Canlı rolünü bağla</button></form>
-<form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>
-<div class="flowPair"><label>Duyuru kanalı<select name="channel"></select></label><label>Etiketlenecek rol<select name="role"></select></label></div>
-<div class="actions"><button class="primary">Takip et</button></div></form></article>
+<article><h2>Bütün roller</h2><p>Yalnızca rol rengi değişir, izinler ve üyeler aynı kalır. Kaydettikten sonra Rol sırası bölümünü kontrol et.</p>
+<form id="sysRoles"><div id="roleRows"></div><p id="rolesNote"></p><div class="actions"><button id="rolesHint" type="button">Yetkili renklerini öner</button><button class="primary">Renkleri kaydet</button></div></form></article>
 </div></div>
 <article><div class="headline"><h2>Hazır cevaplar</h2><span id="sysBanterState" class="badge"></span></div>
 <p id="banterNote"></p>

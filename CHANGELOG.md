@@ -1,5 +1,10 @@
 # Sürüm geçmişi
 
+## 15.3.1
+
+- **Sunucu sistemleri düzeni** · Rol ve renk bölümleri iki sütuna dağıldı, geniş ekranda sol taraf boş kalmıyor.
+- **Tema uyarısı** · Seçtiğin tema zaten uygulanmışsa panel bunu söyler. Henüz statü rolün yoksa nereden oluşturacağını gösterir.
+
 ## 15.3.0
 
 - **Otomatik renklendir** · Panel, renksiz yetkili, statü ve kendi rollerin için renk önerir. Listeyi onaylayınca hepsi birlikte boyanır, işlem geçmişinden geri alınır. İstersen sonradan açtığın renksiz roller de boyanır.

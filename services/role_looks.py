@@ -209,15 +209,16 @@ async def repaint(g, chosen, reason, empty):
 # Açılmış statü rollerini verilen renklere boyar.
 # Çağıran: services.systems_panel.update.
 # Kullandığı: pairs, repaint, services.club.check, database.store.Denied.
-async def apply(store, g, wanted):
-    """Temayı veya geri alınan statü renklerini uygula."""
+async def apply(store, g, wanted, name="Bu renkler"):
+    """Temayı veya geri alınan statü renklerini uygula. name, uyarıda görünen addır."""
     rows = pairs(wanted)
     if any(code not in club.COLORS for code in wanted):
         raise Denied("Rol renklerini kontrol et.")
     async with club.locks[g.id]:
-        chosen = []
+        chosen, found = [], False
         for code, pair in rows:
             role = club.role_for(store, g, code)
+            found = found or role is not None
             if role and hexes(role) != pair:
                 club.check(store, g, role, code)
                 chosen.append((role, pair))
@@ -225,7 +226,10 @@ async def apply(store, g, wanted):
             g,
             chosen,
             "Renk teması",
-            "Boyanacak rol yok. Önce statü rolü oluştur veya başka tema seç.",
+            f"{name} zaten uygulanmış. Bu bölüm yalnızca statü rollerini boyar, "
+            "diğer roller için Otomatik renklendir’i kullan."
+            if found
+            else "Henüz statü rolü yok. Önce Topluluk rolleri bölümünden oluştur.",
         )
 
 

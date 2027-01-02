@@ -446,6 +446,19 @@ def test_recolor_rejects_unsafe_roles(server):
         role.edit.assert_not_awaited()
 
 
+def test_theme_says_why_nothing_changed(server):
+    cog, g, _ = server
+    bot, store = cog.bot, cog.bot.store
+    data = {"op": "clubTheme", "theme": "pastel", "blend": False}
+    asyncio.run(systems_panel.update(bot, g, data))
+    with pytest.raises(Denied, match="Pastel teması zaten uygulanmış"):
+        asyncio.run(systems_panel.update(bot, g, data))
+    for code in club.COLORS:
+        store.put(1, "club_role:" + code, None)
+    with pytest.raises(Denied, match="Henüz statü rolü yok"):
+        asyncio.run(systems_panel.update(bot, g, data))
+
+
 def test_failed_theme_rolls_back(server):
     cog, g, roles = server
     old = role_looks.looks(cog.bot.store, g)
