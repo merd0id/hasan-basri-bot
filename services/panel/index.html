@@ -270,9 +270,8 @@
 <div class="split"><article><h2>Yetkili işlemleri</h2><p>Son 30 gün · En çok işlem kaydı bulunan 10 yetkili</p><div id="staff"></div></article>
 <article><h2 data-icon="archive">Mesaj önbelleği</h2><progress id="bodyMeter" max="100000" aria-label="Önbellek doluluğu"></progress><p id="cacheInfo"></p><h3>Son 7 günde gönderilemeyen loglar</h3><div id="failedRows"></div></article></div>
 <article><h2 data-icon="clipboard">Log yönlendirme</h2>
-<p>Bir log türünü özel kanalın üzerine sürükle veya listelerden seç. Değişikliği onaylamadan önce hedefi kontrol et.</p>
-<form id="logRouteForm"><select id="routeType" aria-label="Log türü"></select><select id="routeTarget" aria-label="Özel kanal"></select><button>Yönlendir</button></form>
-<div class="routeBoard"><div id="routeCards"></div><div id="routeDrops"></div></div></article></section>
+<p>Her log türünün gideceği özel kanalı seç. Yalnızca yetkililerin gördüğü kanallar listelenir.</p>
+<div id="routeCards"></div></article></section>
 <section id="cases" class="page" hidden>
 <div id="caseWaiting" class="deskGrid"></div>
 <article><div class="filters"><input id="caseQuery" type="search" maxlength="64" placeholder="Üye adı, kimlik, sebep veya #numara" aria-label="Cezalarda ara"><select id="caseWho" aria-label="Yetkili"></select><select id="caseKind" aria-label="İşlem türü"></select></div>
@@ -303,8 +302,10 @@
 <output id="rgb" for="hue hex"></output>
 </div>
 <small id="toneHelp">Renk alanında sürükle veya ok tuşlarını kullan. Shift ile daha büyük adımlar at.</small>
-<button class="primary">Palete ekle</button></form><p>Bir rengi düzenlemek için yeni tonu seçip ilgili satırda Uygula’ya bas. Bu rengi kullanan herkes etkilenir.</p>
-<div id="customList"></div><h3>Boş roller ve eski kayıtlar</h3><p>Temizlik paleti korur. Kullanılan roller silinmez.</p><div id="unused"></div></article></div></section>
+<button class="primary">Palete ekle</button></form></article></div>
+<article><div class="headline"><h2>Palet</h2><small id="paletteInfo"></small></div>
+<p>Bir renge basınca kodu seçiciye gelir. Kendi rengini değiştirmek için önce yeni tonu seç, sonra Seçili tonu uygula’ya bas. Bu rengi kullanan herkes etkilenir.</p>
+<div id="customList"></div><h3>Boş roller ve eski kayıtlar</h3><p>Temizlik paleti korur. Kullanılan roller silinmez.</p><div id="unused"></div></article></section>
 <section id="publish" class="page" hidden>
 <article id="arrivalStudio">
 <span class="eyebrow">ÜYE DENEYİMİ</span><h2>Karşılama ve Veda Merkezi</h2>
@@ -355,17 +356,16 @@
 <article><span class="eyebrow">DISCORD</span><h2>Komut süresi</h2><div id="speed"></div><div id="slow"></div><small>Son 100 başarılı komutun tamamlanma süresi. Animasyonlar ve beklemeler dahildir.</small></article>
 </div></section>
 <section class="page" id="notebook" hidden>
-<div class="split"><article><h2>Basri Notes</h2>
+<div class="split"><article><h2 id="noteHeading">Yeni not</h2>
 <label>Markdown notu<textarea id="noteBody" rows="7" maxlength="1000" placeholder="Başlık, #etiket veya [[bağlantı]]"></textarea></label>
 <label>Hatırlatma · İstanbul saati<input type="datetime-local" id="noteDue"></label>
 <label>Tekrar<select id="noteCycle"><option value="tek">Tek sefer</option><option>günlük</option><option>haftalık</option><option>aylık</option></select></label>
-<button id="noteSave">Not ekle</button> <button id="noteNew">Temizle</button>
+<div class="deskActs"><button id="noteSave" class="primary">Not ekle</button><button id="noteNew">Temizle</button></div>
+<div id="noteVersions"></div>
 <p>Hatırlatma için DM erişimini aç. Discord’da özel kanal oluşturmak için /hatırlat → notlarım seç.</p>
-</article><article><h2>Günlük plan</h2>
-<label>Not ara<input id="noteFind" type="search" placeholder="Metin veya #etiket"></label>
-<label>Tarihe göre süz<input id="noteDay" type="date"></label>
-<button id="noteExport">Markdown indir</button> <button id="noteSync">Obsidian klasörüne aktar</button>
-<label>Durum<select id="noteStage"><option value="">Tümü</option><option value="open">Tarihsiz</option><option value="plan">Planlı</option><option value="done">Tamamlanan</option></select></label><div id="noteVersions"></div><p id="noteInfo"></p><div id="noteRows"></div></article></div></section>
+</article><article><div class="headline"><h2>Notlar</h2><div class="deskActs"><button id="noteExport">Markdown indir</button><button id="noteSync">Obsidian klasörüne aktar</button></div></div>
+<div class="filters"><input id="noteFind" type="search" placeholder="Metin veya #etiket" aria-label="Notlarda ara"><select id="noteStage" aria-label="Not durumu"><option value="">Tüm notlar</option><option value="open">Tarihsiz</option><option value="plan">Planlı</option><option value="done">Tamamlanan</option></select><input id="noteDay" type="date" aria-label="Tarihe göre süz"></div>
+<p id="noteInfo"></p><div id="noteRows"></div></article></div></section>
 <section id="features" class="page" hidden>
 <div class="moduleTools"><input type="search" id="moduleQuery" placeholder="Modül veya komut ara" aria-label="Modül veya komut ara"><select id="moduleState" aria-label="Modül durumu"><option value="all">Tüm modüller</option><option value="on">Açık</option><option value="off">Kapalı</option></select><small id="totalModules" aria-live="polite"></small></div>
 <div id="modules"></div><p id="noModules" hidden>Bu aramaya uygun modül bulunamadı.</p>

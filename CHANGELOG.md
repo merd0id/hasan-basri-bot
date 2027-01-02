@@ -1,5 +1,15 @@
 # Sürüm geçmişi
 
+## 12.36.0
+
+Panelin kalabalık ekranları sadeleşti.
+
+- **AutoMod** · Dört kural ikişerli dizilir, durumları renkli etikette görünür. Son ihlaller kutu yerine kısa satırlardır.
+- **Denetim ve renkler** · Palet renk kutularına dönüştü, eklediğin renkler başta durur. Bir renge basınca kodu seçiciye gelir.
+- **Log yönlendirme** · Her log türünün kanalı kendi satırından seçilir. Sürükleyip bırakma kaldırıldı.
+- **Notlarım** · Arama ve süzgeçler tek satırda. Zamanı geçen not işaretlenir, hangi notu düzenlediğin başlıkta yazar.
+- **Yayın takvimi** · Duyuru formu iki sütuna ayrıldı, daha az kaydırma ister.
+
 ## 12.35.0
 
 Panelden çıkış düzeldi, formlar ve listeler yenilendi.
