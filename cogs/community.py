@@ -230,6 +230,7 @@ class Community(commands.Cog):
         name="profil", description="Kendi profilini aç veya sunucudaki profil açıklamanı değiştir."
     )
     @ac.describe(
+        yayıncı="Yayıncı başvurusu, kart önizlemesi ve başvuru durumu.",
         tercih="Oyun veya yayın bildirimi rolü seç.",
         kaldır="Seçtiğin tercihi kaldır.",
         sosyal="Twitch, YouTube veya Kick profil bağlantısı. Silmek için - gir.",
@@ -245,6 +246,7 @@ class Community(commands.Cog):
         tercih: str | None = None,
         kaldır: bool = False,
         sosyal: str | None = None,
+        yayıncı: Literal["Başvur", "Kartım", "Geri çek"] | None = None,
     ):
         from core.permissions import policy_allows
         from core.security import redact
@@ -253,6 +255,12 @@ class Community(commands.Cog):
         store = public(interaction)
         if not policy_allows(interaction, "kullanıcıbilgi"):
             raise Denied("Bu kanalda profil erişimi kapalı.")
+        if yayıncı:
+            from services import publishers
+
+            if any((açıklama, zemin, tercih, kaldır, sosyal)):
+                raise Denied("Yayıncı işlemini diğer profil ayarlarından ayrı kullan.")
+            return await publishers.profile(interaction, yayıncı)
         if kaldır and not tercih:
             raise Denied("Kaldırmak istediğin tercihi seç.")
         if sosyal is not None:
@@ -372,6 +380,21 @@ class Community(commands.Cog):
             )
             if social := store.get(interaction.guild_id, f"social:{member.id}"):
                 card.add_field(name="Sosyal profil", value=social, inline=False)
+            from services import publishers
+
+            publisher = publishers.get(store, interaction.guild_id, member.id)
+            if (
+                publisher
+                and publisher["status"] == "Onaylandı"
+                and publishers.active(store, interaction.guild, member)
+            ):
+                link = publishers.links[publisher["platform"]] + publisher["target"]
+                card.add_field(
+                    name="Yayıncı",
+                    value=f"[{publisher['platform'].title()}]({link}) • "
+                    + discord.utils.escape_markdown(publisher["schedule"]),
+                    inline=False,
+                )
             labels = [
                 club.NAMES[key[10:]]
                 for key, rid in store.db.execute(

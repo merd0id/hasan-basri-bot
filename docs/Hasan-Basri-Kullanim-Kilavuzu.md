@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "14.0.0"
+version: "14.1.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v14.0.0 · 95 komut · 25 konu
+v14.1.0 · 95 komut · 25 konu
 
 ## 14.0 topluluk kurulumu
 
@@ -512,7 +512,9 @@ Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içind
 
 `/profil açıklama:Kahve ve oyun`
 
-Alanlar · `açıklama · zemin · tercih · kaldır · sosyal`
+Alanlar · `açıklama · zemin · tercih · kaldır · sosyal · yayıncı`
+
+Kayıtlı üyeler `/profil yayıncı:Başvur` ile Twitch veya Kick kanal adını ya da YouTube UC kimliğini, tanıtımı, yayın saatlerini ve renk seçimini iletir. `Kartım` ile sonucu görür, `Geri çek` ile bekleyen başvuruyu iptal eder. Kurucu Sistemler → Yayıncı başvuruları bölümünden kanal sahipliğini kontrol eder. Takip için ilgili platformun erişim ayarları hazır olmalıdır. Onay yeni bir Yayıncı rolü atayabilir, Partner Yayıncı vermez. Canlı yayınlar ve yeni YouTube videoları bildirim rolüyle duyurulur.
 
 Kurucunun açtığı oyunları ve Yayın Bildirimi rolünü tek tek seç. Aynı tercihi kaldır seçeneğiyle bırakabilirsin. Sosyal alanına herkese açık Twitch, Kick veya YouTube (@kanal) bağlantını yaz. Silmek için - gir.
 

@@ -12,7 +12,7 @@ from core.loops import resilient
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
-from services import club, feeds
+from services import club, feeds, publishers
 
 log = logging.getLogger(__name__)
 
@@ -249,9 +249,24 @@ class Streams(commands.Cog):
         if not channel:
             return
         card = feed_card(heading, title, url, detail, color, image)
+        store = self.bot.store
+        uid = store.get(row[1], f"club_bind:{row[2]}:{row[3]}")
+        if uid:
+            user = guild.get_member(int(uid)) or await guild.fetch_member(int(uid))
+            if not publishers.active(store, guild, user):
+                return
+            p = publishers.get(store, row[1], uid)
+            if (
+                p
+                and p["status"] == "Onaylandı"
+                and (p["platform"], p["target"]) == (row[2], row[3])
+            ):
+                publishers.decorate(card, p, user)
         role = guild.get_role(row[6]) if row[6] else None
         return await channel.send(
             role.mention if role else None,
             embed=card,
-            allowed_mentions=discord.AllowedMentions(roles=[role] if role else False),
+            allowed_mentions=discord.AllowedMentions(
+                roles=[role] if role else False, users=False, everyone=False, replied_user=False
+            ),
         )

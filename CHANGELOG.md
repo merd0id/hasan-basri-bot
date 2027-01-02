@@ -1,5 +1,11 @@
 # Sürüm geçmişi
 
+## 14.1.0
+
+- /profil üzerinden yayıncı başvurusu, kart önizlemesi ve geri çekme eklendi.
+- Kurucu onayında takip ve yayıncı erişimi bağlanır. Yayıncı kartları tanıtım, avatar, renk ve program içerir.
+- Yayın Merkezi kanallarına simgeler eklendi.
+
 ## 14.0.0
 
 - Kurucu paneline süreli topluluk statüleri ve isteğe bağlı Yayın Merkezi kurulumu eklendi.

@@ -44,6 +44,7 @@ function reset() {
   // Önce oturum ve ekran kapanır. Sonraki temizlikte hata çıksa bile panel açık kalmaz.
   session="";
   el("dashboard").hidden=el("exit").hidden=true;
+  el("publisherList").replaceChildren();el("publisherBox").hidden=true;
   resetManage();
   loadFailed("");painted=0;
   baselines.clear();discards.clear();el("saveBar").hidden=true;
@@ -2285,6 +2286,23 @@ function sysRows(id,rows,empty){
 // Çağıran: request.
 // Kullandığı: sysSave, sysReview, sysOptions, sysRows, drawBanter, drawCup ve 1 yer daha.
 function drawSystems(s,op){
+  el("publisherBox").hidden=!s.applications;
+  const list=el("publisherList");
+  list.replaceChildren();
+  for(const a of s.applications||[]){
+    const box=item("article"),buttons=item("div","","actions");
+    const channel=item("a",a.platform+" · "+a.target);
+    channel.href=({kick:"https://kick.com/",twitch:"https://www.twitch.tv/",youtube:"https://www.youtube.com/channel/"})[a.platform]+encodeURIComponent(a.target);
+    channel.target="_blank";channel.rel="noopener noreferrer";
+    box.append(item("strong",a.name+" · "+a.uid),item("p",a.bio),channel,item("p",a.schedule+" · "+a.theme));
+    for(const approve of [true,false]){
+      const button=item("button",approve?"Onayla":"Reddet",approve?"primary":"");
+      button.onclick=()=>sysReview(approve?"Yayıncı başvurusu onaylansın mı?":"Başvuru reddedilsin mi?",a.name+" · "+a.uid+" · "+channel.textContent+(approve?" • Yayıncı erişimi ve otomatik takip açılır.":""),"publisherReview",{uid:a.uid,ticket:a.ticket,approve});
+      buttons.append(button);
+    }
+    box.append(buttons);list.append(box);
+  }
+  if(!list.childElementCount)list.append(item("p","Bekleyen başvuru yok."));
   const roles=s.club||[];
   el("clubSummary").textContent="Hazır roller · "+(roles.filter(r=>r[2]).map(r=>r[1]).join(", ")||"Henüz yok");
   sysOptions(el("sysClub").elements.code,roles.filter(r=>!r[2]),"Rol seç");

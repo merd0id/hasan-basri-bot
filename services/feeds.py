@@ -189,7 +189,7 @@ async def resolve(platform, target):
 # varsa kaydın kanalını ve rolünü günceller.
 # Çağıran: cogs.streams.Streams.follow, services.systems_panel.update.
 # Kullandığı: parse_target, database.store.Denied, resolve.
-async def follow(db, guild, platform, account, channel, role=None):
+async def follow(db, guild, platform, account, channel, role=None, *, exclusive=False):
     """Hesabı ve kanal izinlerini doğrulayıp takibi kaydet. Hesap adını döndür."""
     target = parse_target(platform, account)
     perms = channel.permissions_for(guild.me)
@@ -207,6 +207,8 @@ async def follow(db, guild, platform, account, channel, role=None):
             "SELECT 1 FROM feeds WHERE guild=? AND platform=? AND target=?", args
         ).fetchone()
         count = db.execute("SELECT count(*) FROM feeds WHERE guild=?", (guild.id,)).fetchone()
+        if known and exclusive:
+            raise Denied("Bu kanal zaten takip ediliyor.")
         if not known and count[0] >= LIMIT:
             raise Denied(f"En fazla {LIMIT} hesap takip edilebilir.")
         db.execute(
