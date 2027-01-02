@@ -282,8 +282,17 @@ async def lift(guild, user, selected, top, ignore=()):
     others = [r for r in user.roles if r not in ignore and r.id != selected.id and r.colour.value]
     highest = max((r for r in others if r < top), default=None)
     if highest and highest > selected:
-        # Aşağıdan yukarı taşırken hedefteki rol bir sıra aşağı kayar.
-        await selected.edit(position=highest.position, reason="İsim rengini görünür yap")
+        old = sorted(r for r in guild.roles if not r.is_default())
+        if len({r.position for r in old}) == len(old):
+            # Aşağıdan yukarı taşırken hedefteki rol bir sıra aşağı kayar.
+            await selected.edit(position=highest.position, reason="İsim rengini görünür yap")
+        else:
+            # Aynı sırayı paylaşan roller varken discord.py tek rolü taşıyamıyor.
+            from services.role_order import place
+
+            new = [r for r in old if r != selected]
+            new.insert(new.index(highest) + 1, selected)
+            await place(guild, old, new, [], "İsim rengini görünür yap")
     return max((r for r in others if r >= top), default=None)
 
 
@@ -311,6 +320,8 @@ async def keep_visible(cog, user):
 # Çağıran: cogs.registration.ColorPicker.apply, cogs.registration.Registration.resolve.
 # Kullandığı: custom_colors, database.store.Denied, bounds, validate, limit, lift.
 async def apply_color(cog, guild, user_id, choice):
+    from services import color_access
+
     async with cog.registry.locks[guild.id, "palette"]:
         colors = PALETTE | custom_colors(cog.bot.store, guild.id)
         if choice not in colors and choice != "Varsayılan":
@@ -320,6 +331,8 @@ async def apply_color(cog, guild, user_id, choice):
         user = await guild.fetch_member(user_id)
         if user.bot or (not user.get_role(member.id) and user_id != guild.owner_id):
             raise Denied("Önce üyeliğini tamamla.")
+        if choice in colors and not color_access.eligible(cog.bot, guild, user):
+            raise Denied(color_access.text(color_access.access(store, guild.id)))
         old = []
         selected = None
         for name in colors:

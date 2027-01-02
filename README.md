@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v15.3.2</h1>
+<h1 align="center">Hasan Basri Bot · v15.4.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -269,7 +269,7 @@ Kişisel ekranı **❌ Kapat** ile silebilirsin. Aynı sunucuda komutu tekrar ku
 
 **Üye deneyimi** · `/renk` menüsünde adını önizle, favorilerini belirle ve **Uygula** ile kaydet. `/envanter` üzerinden tema ve unvanını seç. `/görev` günün üç görevini gösterir. `/oyuncuara` ilanında kadro dolunca lider takımları dağıtabilir.
 
-**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → Tüm komutlar → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar.
+**İsim rengi** için onaylı üyeler `/renk` komutunu kullanır veya `/yardım → Tüm komutlar → İsim rengi` düğmesini açar. Tek paletteki renklerden birini seçebilir ya da **Varsayılan** ile renk rolünü kaldırabilirler. `/rol rol:@Valorant` ise izin verilen oyun rolünü alır veya bırakır. Kurucu, rol seçim menüsünü `/roltanımla panel:True` ile yayınlar. Sunucu sahibi panelden renk seçimini yetkililere, takviye yapanlara veya belirli bir seviyeye ayırabilir.
 
 Sunucu sahibi `/renk → Renk ekle` üzerinden ad ve HEX kodu girer. **Web renk seçici** ile tonu görerek de ekleyebilir. Palet 24 renk ile başlar, toplam 48 renk destekler. Renk rolleri kayıt yetkilisi veya moderatör sınırının altında kalır. Daha üstteki bir rol rengi engellerse kartta rolün adı görünür. Bu rolün rengini Varsayılan yapmak rolü taşıyan herkesi etkiler.
 

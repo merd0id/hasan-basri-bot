@@ -259,6 +259,8 @@ async def clean(bot, g):
 # Takviyecilere açık ayrıcalıkları ayarlara göre yazar.
 # Çağıran: showcase, status_card.
 def perks(store, g, settings):
+    from services import color_access
+
     lines = [
         "🎨 **Kişisel rol** · Adını ve rengini sen seç"
         + (", iki renkli geçiş kullan" if gradients(g) else "")
@@ -271,6 +273,9 @@ def perks(store, g, settings):
     if settings["coins"]:
         lines.append(f"🪙 **Her ay {settings['coins']} BC**")
     locked = [n for n, rule in member_colors.locks(store, g.id).items() if rule[0] == "boost"]
+    rule = color_access.access(store, g.id)
+    if rule and rule["boost"]:
+        lines.append("🖌️ **İsim rengi** · /renk ile istediğin rengi seç")
     if locked:
         lines.append(f"🔓 **{len(locked)} özel isim rengi** · /renk")
     return "\n".join(lines)

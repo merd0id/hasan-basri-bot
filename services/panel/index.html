@@ -280,12 +280,16 @@
 <label class="check"><input name="plain" type="checkbox"> Renksiz bırak</label><label class="check"><input name="blend" type="checkbox"> Geçişli renk</label><label>İkinci renk<input name="second" type="color"></label>
 <label class="check"><input name="hoist" type="checkbox"> Üye listesinde ayrı göster</label><button>Görünümü kaydet</button></form>
 <p id="blendNote"></p></article>
+<article><div class="headline"><h2>Seviye renkleri</h2><small id="levelState"></small></div><p>Üye ulaştığı en yüksek kademenin rengini alır. Kademe atlayınca eski rolü kalkar. Boş bıraktığın kademe kullanılmaz.</p>
+<form id="sysLevels"><div id="levelRows" class="flowPair"></div><div class="actions"><button class="primary">Kaydet ve aç</button><button id="levelsOff" type="button">Kapat</button></div></form></article>
 </div><div>
+<article><div class="headline"><h2>Kimler renk seçebilir?</h2><span id="accessState" class="badge"></span></div><p>/renk yalnızca işaretlediğin üyelere açılır. Diğer üyelerde verdiğin rol renkleri görünür. Koşullardan birini karşılamak yeter.</p>
+<form id="sysAccess"><label class="check"><input name="staff" type="checkbox"> Yetkililer, seçtikleri renk yetkili renginin üstünde görünsün</label><label class="check"><input name="boost" type="checkbox"> Sunucuya takviye yapanlar</label>
+<label>En az seviye (boşsa seviye ile açılmaz)<input name="need" type="number" min="2" max="1000"></label><p id="accessNote" role="status"></p>
+<div class="actions"><button id="accessOff" type="button">Herkese aç</button><button class="primary">Koşulu uygula</button></div></form></article>
 <article><h2>Rol eşleştirme</h2><p>Bot, statüler için kendi açtığı rol yerine senin rolünü kullansın. Eski roller silinmez, işin bitince Discord’dan silebilirsin.</p>
 <form id="sysLink"><div id="linkRows"></div><label class="check"><input name="move" type="checkbox" checked> Eski rolü taşıyan üyelere yeni rolü de ver</label><p id="linkNote" role="status"></p>
 <div class="actions"><button id="linkHint" type="button">Benzer adları seç</button><button class="primary">Eşleştirmeyi kaydet</button></div></form></article>
-<article><div class="headline"><h2>Seviye renkleri</h2><small id="levelState"></small></div><p>Üye ulaştığı en yüksek kademenin rengini alır. Kademe atlayınca eski rolü kalkar. Boş bıraktığın kademe kullanılmaz.</p>
-<form id="sysLevels"><div id="levelRows" class="flowPair"></div><div class="actions"><button class="primary">Kaydet ve aç</button><button id="levelsOff" type="button">Kapat</button></div></form></article>
 <article><h2>Özel palet renkleri</h2><p>Seçtiğin rengi /renk içinde yalnızca takviye yapanlara veya belirli bir seviyeye aç. Rengi şu anda kullananlarda kalır.</p><div id="lockList"></div>
 <form id="sysLock"><label>Renk<select required name="name"></select></label><div class="flowPair"><label>Kim kullanabilir?<select name="rule"><option value="boost">Takviye yapanlar</option><option value="level">Seviyeye ulaşanlar</option></select></label><label>Seviye<input name="level" type="number" min="2" max="1000" value="10" required></label></div><button>Koşulu kaydet</button></form></article>
 <article><h2>Bütün roller</h2><p>Yalnızca rol rengi değişir, izinler ve üyeler aynı kalır. Kaydettikten sonra Rol sırası bölümünü kontrol et.</p>
