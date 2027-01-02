@@ -22,7 +22,7 @@ TOPICS = {
         "turnuva",
         "yayınbildir",
     ],
-    "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "kayıtraporu"],
+    "Üyelik başvuruları": ["kayıt", "kayıtlar", "onayla", "üyekartı", "kayıtraporu"],
     "Sunucu ayarları": ["log", "webpanel", "komutayar", "kurulum", "ayarlar", "panel", "ismimkur"],
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
@@ -115,7 +115,7 @@ GUIDE = {
     ),
     "yardım": (
         "",
-        "Konu ve komut seç veya Ara ile örnek bul. Kısayollar düğmesi ! ile yazılan komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
+        "Konu ve komut seç veya Ara ile örnek bul. Komut kanalı ve orada yazacağın ön ekler en üstte görünür. Kısayollar düğmesi bu komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
     ),
     "ping": ("", "Yanıt gecikiyorsa ilk kontrolü bununla yap."),
     "botbilgi": (
@@ -165,6 +165,10 @@ GUIDE = {
     "onayla": (
         "üye:@Deniz isim:Deniz yaş:24 not:Form açılmadı",
         "Formu dolduramayan üyeyi buradan kaydet. İsim yazarsan takma adı sunucu biçimine göre ayarlanır. Yazdığın not logda görünür. Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.",
+    ),
+    "üyekartı": (
+        "üye:@Deniz",
+        "Düzenle ile isim, yaş, cinsiyet, doğum günü ve oyunları, menüden rengi değiştir. Kayıtsız üye kart kaydedilince üye olur, sunucudan çıkıp girmesi gerekmez. Panelde Üyeler → Kartı boş süzgeci eksikleri listeler.",
     ),
     "kayıtraporu": (
         "üye:@Deniz",

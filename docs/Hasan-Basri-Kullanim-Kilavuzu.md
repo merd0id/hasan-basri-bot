@@ -1,12 +1,29 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "15.1.1"
+version: "15.2.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v15.1.1 · 97 komut · 25 konu
+v15.2.0 · 98 komut · 25 konu
+
+## 15.2 üye kartı ve komut kanalı
+
+### Eski üyeleri elle kaydet
+
+1. Panelde **Üyeler** sayfasını aç ve **Kartı boş** süzgecini seç. Yaşı ve cinsiyeti yazılmamış üyeler listelenir.
+2. Üyeyi aç, **Kartı düzenle** düğmesine bas. İsim, yaş, cinsiyet, doğum günü, isim rengi ve oyunları doldur.
+3. Kaydet. Üye kayıtsızsa Üye rolü de verilir ve Kayıtsız rolü kalkar.
+
+- Discord'da aynı kart `/üyekartı üye:@Deniz` ile açılır. İkisini de yalnızca sunucu sahibi kullanır.
+- İsim, sunucunun takma ad biçimiyle yazılır. Boş bırakırsan takma ad değişmez. Diğer alanları boşaltmak o bilgiyi siler.
+- Bekleyen başvurusu olan üye için önce `/kayıtlar` ile karar ver.
+- Logda yalnızca değişen alanların adı görünür, yazdığın bilgiler görünmez.
+
+### Komut kanalı
+
+**Seviye ve vakit kanallarını kur** ile açılan **komutlar** kanalı metin komutlarına bir kez eklenir. Metin komutları hiç ayarlanmadıysa `!.` ve `.` ön ekleriyle açılır, daha önce seçtiğin ön ekler ve kapalı durum korunur. **Komut yönetimi** sayfasından değiştirebilirsin. `/yardım` kanalı ve geçerli ön ekleri en üstte gösterir.
 
 ## 15.0 takviye, vakit ve üye profili
 
@@ -40,8 +57,8 @@ Takviye ve vakit programları kapalı gelir. Kurucu web panelinde **Ayarlar → 
 
 ### Üye profili istatistikleri
 
-- Kurucu panelinde **İstatistikler → Üye profili** cinsiyet, yaş aralığı, en çok oynanan oyunlar, gruplara göre ortalama vakit, üyelik süresi ve takviyeci dağılımını gösterir. Yalnızca toplamlar görünür.
-- Başvurusu onaylanan üyenin yaşı, cinsiyeti ve oyunları bu rapor için saklanır. Başvuru formu bunu üyeye söyler. Üye `/profil bilgi:Düzenle` ile değiştirir, `/profil bilgi:Sil` ile siler. Ayrılan üyenin bilgisi silinir.
+- Kurucu panelinde **İstatistikler → Üye profili** cinsiyet, yaş aralığı, en çok oynanan oyunlar, gruplara göre ortalama vakit, üyelik süresi ve takviyeci dağılımını gösterir. Bu raporda yalnızca toplamlar görünür, tek bir üyenin bilgisi üye kartındadır.
+- Başvurusu onaylanan üyenin yaşı, cinsiyeti ve oyunları bu rapor ve üye kartı için saklanır. Başvuru formu bunu üyeye söyler. Üye `/profil bilgi:Düzenle` ile değiştirir, `/profil bilgi:Sil` ile siler. Ayrılan üyenin bilgisi silinir.
 - Bu sürümden önce kaydolanların cinsiyeti bilinmez, `/profil` ile yazdıklarında rapora girer. Yaşları, takma ad şablonunda `{yaş}` varsa onayda verilen takma addan okunur.
 
 ## 14.0 topluluk kurulumu
@@ -562,7 +579,7 @@ Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içind
 
 Alanlar · `açıklama · zemin · tercih · kaldır · sosyal · yayıncı · bilgi`
 
-`/profil bilgi:Düzenle` yaşını, cinsiyetini ve oyunlarını açar. Bu üç bilgi yalnızca kurucunun toplu istatistiğinde kullanılır. `bilgi:Sil` hepsini siler.
+`/profil bilgi:Düzenle` yaşını, cinsiyetini ve oyunlarını açar. Bu üç bilgiyi yalnızca sunucu sahibi görür ve istatistikte kullanır. `bilgi:Sil` hepsini siler.
 
 Kayıtlı üyeler `/profil yayıncı:Başvur` ile Twitch veya Kick kanal adını ya da YouTube UC kimliğini, tanıtımı, yayın saatlerini ve renk seçimini iletir. `Kartım` ile sonucu görür, `Geri çek` ile bekleyen başvuruyu iptal eder. Kurucu Sunucu sistemleri → Yayıncı başvuruları bölümünden kanal sahipliğini kontrol eder. Takip için ilgili platformun erişim ayarları hazır olmalıdır. Onay yeni bir Yayıncı rolü atayabilir, Partner Yayıncı vermez. Canlı yayınlar ve yeni YouTube videoları bildirim rolüyle duyurulur.
 
@@ -679,6 +696,16 @@ Bekleyen başvuruyu açıp formu incele. Karar vermeden önce doğru üyeyi seç
 Alanlar · `üye* · isim · yaş · not`
 
 Formu dolduramayan üyeyi buradan kaydet. İsim yazarsan takma adı sunucu biçimine göre ayarlanır. Yazdığın not logda görünür. Bekleyen form varsa başvuruyu /kayıtlar üzerinden değerlendir.
+
+#### /üyekartı
+
+**Sunucu sahibi** · Üyenin isim, yaş, cinsiyet, doğum günü, oyun ve rengini elle düzenle.
+
+`/üyekartı üye:@Deniz`
+
+Alanlar · `üye*`
+
+Düzenle ile isim, yaş, cinsiyet, doğum günü ve oyunları, menüden rengi değiştir. Kayıtsız üye kart kaydedilince üye olur, sunucudan çıkıp girmesi gerekmez. Panelde Üyeler → Kartı boş süzgeci eksikleri listeler.
 
 #### /kayıtraporu
 

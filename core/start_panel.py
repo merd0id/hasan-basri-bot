@@ -8,7 +8,7 @@ from core.errors import error
 from core.help_panel import HelpView, SearchForm, visible_topics
 from core.presentation import ICONS, heading, progress, website_button
 from core.screens import ERROR, MENU, personal, screen_modal
-from core.shortcuts import PUBLIC, available, keys
+from core.shortcuts import PUBLIC, available, keys, room_line
 from core.theme import ACCENT
 from database.store import Denied
 from services import warnings
@@ -24,6 +24,7 @@ BUTTONS = {
     "çalış": ("Çalış", "💼"),
     "görev": ("Görevlerim", "🎯"),
     "seviye": ("Seviyem", "🏆"),
+    "vakit": ("Vaktim", "🕰️"),
     "sıralama": ("Sıralama", "📊"),
     "uyarılarım": ("Uyarılarım", "📃"),
     "kayıtlar": ("Başvuruları aç", "📥"),
@@ -125,7 +126,7 @@ def goals(i):
             "Her gün ödülünü al, saatte bir çalış ve günün üç görevini bitir.\nKazandıklarını **/market** ile harcarsın.",
             coins,
         )
-    if active("rank") and (ranks := allowed("seviye", "sıralama")):
+    if active("rank") and (ranks := allowed("seviye", "vakit", "sıralama")):
         found["rank"] = Goal(
             "🏆",
             "Seviyemi ve sıramı gör",
@@ -254,6 +255,7 @@ class StartView(Screen):
             ]
         else:
             self.remove_item(self.pick)
+        self.room = room_line(i)
         if not available(i)[2]:
             self.remove_item(self.shortcuts)
         self.add_item(website_button())
@@ -265,7 +267,9 @@ class StartView(Screen):
         return (
             discord.Embed(
                 title="👋  Ne yapmak istiyorsun?",
-                description="\n\n".join(["Menüden seç, gerisini bot göstersin.", *lines]),
+                description="\n\n".join(
+                    filter(None, ["Menüden seç, gerisini bot göstersin.", self.room, *lines])
+                ),
                 color=ACCENT,
             )
             .set_author(name=heading("Yardım", "Başlangıç"))

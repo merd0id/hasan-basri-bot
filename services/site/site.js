@@ -1,6 +1,6 @@
 "use strict";
 // shortcuts:start
-const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": [], "afk": [], "çalış": []};
+const aliases = {"yardım": ["y"], "ping": [], "botbilgi": [], "sunucubilgi": [], "profil": ["p"], "kullanıcıbilgi": ["bilgi", "i"], "seviye": ["level"], "sıralama": ["top"], "yılözeti": [], "puanbilgi": [], "grafik": [], "istatistik": [], "renk": ["r"], "bakiye": ["b"], "günlük": ["daily"], "zenginler": [], "market": [], "envanter": [], "görev": [], "casino": ["c"], "davetler": [], "takvim": [], "afk": [], "çalış": [], "vakit": [], "takviye": []};
 // catalog:start
 const guide = [
   [
@@ -8,7 +8,7 @@ const guide = [
     "İlk adımlar",
     "Yetkine uygun komutları ve kullanım örneklerini gösterir.",
     "",
-    "Konu ve komut seç veya Ara ile örnek bul. Kısayollar düğmesi ! ile yazılan komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
+    "Konu ve komut seç veya Ara ile örnek bul. Komut kanalı ve orada yazacağın ön ekler en üstte görünür. Kısayollar düğmesi bu komutları listeler. Onaylı üyeler İsim rengi düğmesinden paleti açabilir.",
     []
   ],
   [
@@ -104,7 +104,7 @@ const guide = [
       ],
       [
         "📋 bilgi • İsteğe bağlı",
-        "Yaş, cinsiyet ve oyunlarını yalnızca toplu istatistik için düzenle veya sil.",
+        "Yaş, cinsiyet ve oyunlarını düzenle veya sil. Yalnızca sunucu sahibi görür.",
         "Düzenle, Sil"
       ]
     ]
@@ -454,6 +454,20 @@ const guide = [
         "✏️ not • İsteğe bağlı",
         "Elle kaydın nedeni. Logda görünür, üyeye gönderilmez.",
         "Metin • 1–180 karakter"
+      ]
+    ]
+  ],
+  [
+    "üyekartı",
+    "Üyelik başvuruları",
+    "Üyenin isim, yaş, cinsiyet, doğum günü, oyun ve rengini elle düzenle.",
+    "üye:@Deniz",
+    "Düzenle ile isim, yaş, cinsiyet, doğum günü ve oyunları, menüden rengi değiştir. Kayıtsız üye kart kaydedilince üye olur, sunucudan çıkıp girmesi gerekmez. Panelde Üyeler → Kartı boş süzgeci eksikleri listeler.",
+    [
+      [
+        "👤 üye • Zorunlu",
+        "Kartı düzenlenecek üye. Kayıtsızsa kaydı da yapılır.",
+        "Üye"
       ]
     ]
   ],

@@ -27,7 +27,7 @@ MODULES = {
     "registration": (
         "📝",
         "Kayıt",
-        "/karşılama /kayıtkur /kayıtpaneli /kayıtlar /kayıtraporu /onayla",
+        "/karşılama /kayıtkur /kayıtpaneli /kayıtlar /kayıtraporu /onayla /üyekartı",
     ),
     "room": ("🎧", "Özel oda", "/ayarlar /odakur /odapaneli"),
     "invites": ("🔗", "Davet", "/davetler /davetayar"),

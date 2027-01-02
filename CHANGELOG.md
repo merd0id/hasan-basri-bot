@@ -1,5 +1,13 @@
 # Sürüm geçmişi
 
+## 15.2.0
+
+- **Üye kartı** · Kurucu bir üyenin ismini, yaşını, cinsiyetini, doğum gününü, oyunlarını ve rengini panelden veya `/üyekartı` ile elle yazar. Üye kayıtsızsa kart kaydedilince üyeliği de açılır, sunucudan çıkıp girmesi veya form doldurması gerekmez.
+- **Kartı boş süzgeci** · Paneldeki üye listesi, yaşı ve cinsiyeti yazılmamış üyeleri ayrı gösterir.
+- **Komut kanalı** · Panelin açtığı komutlar kanalı metin komutlarına kendiliğinden eklenir. Metin komutları hiç ayarlanmadıysa `!.` ve `.` ile açılır. `/yardım` bu kanalı ve geçerli ön ekleri en üstte gösterir.
+- **Yeni metin komutları** · `vakit` ve `takviye` artık ön ekle de yazılır.
+- **Saklanan bilgiler değişti** · Yaş, cinsiyet ve oyunlar yalnızca toplu rapora girmez, sunucu sahibi bunları üyenin kartında da görür. Başvuru formu ve `/profil` bunu söyler.
+
 ## 15.1.1
 
 - **Rulet masası** · Sitede renk, sıra, düzine veya başka bir grup seçince kazandıran bütün sayılar masada ışıklanır.

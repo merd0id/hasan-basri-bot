@@ -248,7 +248,7 @@ class Community(commands.Cog):
     )
     @ac.describe(
         yayıncı="Yayıncı başvurusu, kart önizlemesi ve başvuru durumu.",
-        bilgi="Yaş, cinsiyet ve oyunlarını yalnızca toplu istatistik için düzenle veya sil.",
+        bilgi="Yaş, cinsiyet ve oyunlarını düzenle veya sil. Yalnızca sunucu sahibi görür.",
         tercih="Oyun veya yayın bildirimi rolü seç.",
         kaldır="Seçtiğin tercihi kaldır.",
         sosyal="Twitch, YouTube veya Kick profil bağlantısı. Silmek için - gir.",

@@ -45,6 +45,8 @@ COMMANDS = [
     "takvim",
     "afk",
     "çalış",
+    "vakit",
+    "takviye",
 ]
 DEFAULTS = {
     "yardım": "y",
@@ -90,7 +92,7 @@ WORDS = {
     "çalış": {fold(name): ("meslek", name) for name in JOBS},
 }
 # Etiketlenen üyenin yazılacağı parametre.
-MEMBERS = {"kullanıcıbilgi": "member", "seviye": "member", "grafik": "üye"}
+MEMBERS = {"kullanıcıbilgi": "member", "seviye": "member", "grafik": "üye", "vakit": "üye"}
 PREFIXES = ("!", "!.", ".", "?", "!!", "$", "-", "+", "~")
 
 
@@ -132,6 +134,27 @@ def settings(store, gid):
             "aliases": DEFAULTS.copy(),
         }
     )
+
+
+# Panelin açtığı komut kanalını metin komutlarına bir kez ekler. Kurucu kanalı sonradan çıkarırsa
+# veya komutları kapatırsa seçimi korunur. Ayar hiç yapılmadıysa komutlar !. ve . ile açılır.
+# Çağıran: core.bot.Bot.on_ready, services.setup_panel.progress_create.
+# Kullandığı: settings.
+def link_room(bot, gid):
+    store = bot.store
+    cid = store.get(gid, "progress_commands")
+    raw = store.get(gid, KEY)
+    if not cid or store.get(gid, "shortcuts_room") == cid:
+        return
+    if not raw and not bot.intents.message_content:
+        return
+    cfg = settings(store, gid)
+    if not raw:
+        cfg |= {"enabled": True, "prefix": "!.", "alt": "."}
+    if cid not in cfg["channels"]:
+        cfg["channels"].append(cid)
+    store.put(gid, KEY, json.dumps(cfg, ensure_ascii=False))
+    store.put(gid, "shortcuts_room", cid)
 
 
 # Küçük harfe çevirir, fold açıksa Türkçe harfleri de sadeleştirir. "İ" önce elle çevrilir, çünkü
@@ -342,6 +365,29 @@ def available(i):
     if not roles or not i.user.get_role(roles[1]):
         names.discard("renk")
     return cfg, channels, [n for n in COMMANDS if n in names]
+
+
+# Komut kanalını ve ön ekleri /yardım için tek satırda yazar. Metin komutları kapalıysa panelin
+# açtığı komut kanalı yine gösterilir.
+# Çağıran: core.help_panel.HelpView, core.start_panel.StartView.
+# Kullandığı: available.
+def room_line(i):
+    """Üye hiçbir komut kanalını görmüyorsa boş metin döner."""
+    cfg, channels, names = available(i)
+    made = i.client.store.get(i.guild_id, "progress_commands")
+    made = i.guild.get_channel(int(made)) if made else None
+    if made and made not in channels and made.permissions_for(i.user).view_channel:
+        channels = [made, *channels]
+    elif made in channels:
+        channels = [made, *(c for c in channels if c is not made)]
+    if not channels:
+        return ""
+    line = "🤖  **Komut kanalı** · " + " ".join(c.mention for c in channels[:3])
+    if names:
+        word = "yardım" if "yardım" in names else names[0]
+        line += "\n" + " veya ".join(f"`{p}{word}`" for p in (cfg["prefix"], cfg["alt"]) if p)
+        line += " gibi yazabilirsin."
+    return line
 
 
 # Metin mesajını, slash komutlarının beklediği etkileşim gibi gösterir. extras içindeki "post",

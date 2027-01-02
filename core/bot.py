@@ -28,6 +28,7 @@ from cogs.events import Events
 from cogs.guard import Guard
 from cogs.hub import Hub
 from cogs.lobby import Lobbies
+from cogs.member_card import MemberCard
 from cogs.moderation import Moderation
 from cogs.nickname import Nicknames
 from cogs.policy import Policy
@@ -48,6 +49,7 @@ from core.loops import resilient
 from core.permissions import PolicyTree, initial_setup
 from core.presentation import decorate
 from core.security import SafeFormatter
+from core.shortcuts import link_room
 from database.store import Denied, Store
 from services import presence
 
@@ -118,6 +120,7 @@ class Bot(commands.Bot):
             Tournaments(self),
             Dashboard(self),
             Staff(),
+            MemberCard(),
         ):
             await self.add_cog(module)
         decorate(self.tree)
@@ -305,6 +308,7 @@ class Bot(commands.Bot):
         for guild in self.guilds:
             if not guild.unavailable:
                 self.check_setup(guild)
+                link_room(self, guild.id)
         await self.on_resumed()
         if not self.rotate_profile.is_running():
             self.rotate_profile.start()

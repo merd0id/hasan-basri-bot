@@ -524,11 +524,13 @@ async def time_save(c, v):
 
 # Seviye ve vakit kanallarını kurar, hangilerinin açıldığını ve yerinde kaldığını bildirir.
 # Çağıran: modül düzeyi.
-# Kullandığı: services.progress_rooms.build.
+# Kullandığı: services.progress_rooms.build, core.shortcuts.link_room.
 async def progress_create(c, v):
+    from core.shortcuts import link_room
     from services import progress_rooms
 
     made, moved, kept = await progress_rooms.build(c.store, c.g, v["category"], v["move"])
+    link_room(c.bot, c.g.id)
     parts = (("Açılan", made), ("Taşınan", moved), ("Yerinde kalan", kept))
     return " · ".join(f"{label}: {', '.join(names)}" for label, names in parts if names)
 

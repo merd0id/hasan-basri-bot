@@ -67,7 +67,7 @@ Mesaj tasarımcısının şablonlarıdır. body kart, alan ve düğmeleri JSON o
 kind olay türüdür. Kanal ve mesaj kaydı Discord loguna götürür. Mesaj metni burada tutulmaz.
 
 **member_facts** · `guild, user, gender, age, games, updated`<br>
-Onaylanan üyenin cinsiyeti, yaşı ve oyunlarıdır. Yalnızca kurucu panelindeki toplu rapor okur. updated yaşın yazıldığı zamandır, güncel yaş buradan hesaplanır. Üye /profil ile sildiğinde alanlar boşalır, sunucudan ayrıldığında satır silinir.
+Onaylanan üyenin cinsiyeti, yaşı ve oyunlarıdır. Kurucu panelindeki toplu rapor ve yalnızca sunucu sahibine açılan üye kartı okur. updated yaşın yazıldığı zamandır, güncel yaş buradan hesaplanır. Üye /profil ile sildiğinde alanlar boşalır, sunucudan ayrıldığında satır silinir.
 
 **module_versions** · `name, version`<br>
 name başına uygulanan şema sürümünü version ile kaydeder.
@@ -81,7 +81,7 @@ Takviyecinin o ay aldığı hediyeyi (gift) ve duyurulan teşekkürü (thanks) g
 **time_claims** · `guild, user, kind, step, created`<br>
 voice ve text geçilen vakit basamaklarıdır. week-voice ve week-text geçen haftanın birincisidir, step haftanın pazartesi tarihidir.
 
-Takviye ve vakit ayarları preferences tablosunda boost_program ve time_program anahtarlarındadır. vip_role, time_role ve time_star programın rollerini, vip_own üyenin kişisel rolünü, boost_panel yayındaki vitrini tutar. progress_category ve progress_commands panelin açtığı seviye ve vakit kategorisiyle komut kanalıdır. time_seeded ilk ödemenin hangi eşiklerle yapıldığını gösterir.
+Takviye ve vakit ayarları preferences tablosunda boost_program ve time_program anahtarlarındadır. vip_role, time_role ve time_star programın rollerini, vip_own üyenin kişisel rolünü, boost_panel yayındaki vitrini tutar. progress_category ve progress_commands panelin açtığı seviye ve vakit kategorisiyle komut kanalıdır. shortcuts_room metin komutlarına eklenmiş son komut kanalıdır. time_seeded ilk ödemenin hangi eşiklerle yapıldığını gösterir.
 
 **wallet** · `guild, user, balance, daily, played, won`<br>
 balance harcanabilir tutar, daily son günlük talep, played ve won oyun sayaçlarıdır.

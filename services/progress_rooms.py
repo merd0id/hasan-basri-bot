@@ -15,7 +15,7 @@ REASON = "Hasan Basri • Seviye ve vakit kanalları"
 ROOMS = {
     "level": ("🏆・seviye", "Seviye atlayan üyeler burada paylaşılır.", False),
     "time": ("⏳・vakit", "Vakit basamakları ve haftanın yıldızları.", False),
-    "commands": ("🤖・komutlar", "/seviye, /vakit ve /sıralama için.", True),
+    "commands": ("🤖・komutlar", "Bot komutları burada. Liste için /yardım yaz.", True),
 }
 locks = defaultdict(asyncio.Lock)
 

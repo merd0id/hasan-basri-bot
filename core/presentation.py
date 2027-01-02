@@ -35,7 +35,7 @@ GROUPS = {
         "⚙️",
         "Kurucu",
         ACCENT,
-        "kurulum log ismimkur kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla xpayar panel destekkur destekayar odakur kayıtkur korumaayar rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel yayınbildir",
+        "üyekartı kurulum log ismimkur kayıtpaneli ayarlar yasakkaldır uyarısil kilitle kilitaç yavaşmod temizle acildurum roltanımla xpayar panel destekkur destekayar odakur kayıtkur korumaayar rolyönet tag kutlama sayaç seviyeödül filtre güvenlik davetayar karşılama otorol komutayar baskın webpanel yayınbildir",
     ),
 }
 ICONS = {
@@ -115,6 +115,7 @@ ICONS = {
     "sunucubilgi": "🏰",
     "kullanıcıbilgi": "👤",
     "onayla": "✅",
+    "üyekartı": "📇",
     "uyar": "⚠️",
     "uyarılarım": "📃",
     "sustur": "🔇",
