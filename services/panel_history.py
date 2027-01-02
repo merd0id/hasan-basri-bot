@@ -54,6 +54,7 @@ WORDS = {
     "main": "Ana renk",
     "second": "İkinci renk",
     "hoist": "Ayrı göster",
+    "follow": "Yeni rolleri boya",
     "levels": "Seviyeler",
     "rule": "Koşul",
     "active": "Etkin",
@@ -206,7 +207,7 @@ def arrival_request(d, before, after):
 # Çağıran: modül düzeyi.
 # Kullandığı: services.warnings.steps, services.warnings.valid_days, services.banter.settings.
 def systems_read(bot, g, d):
-    from services import banter, club, member_colors, role_links, role_looks, warnings
+    from services import auto_colors, banter, club, member_colors, role_links, role_looks, warnings
 
     store, gid, op = bot.store, g.id, d.get("op")
     if op == "strip":
@@ -247,6 +248,12 @@ def systems_read(bot, g, d):
         return {"looks": role_looks.looks(store, g)}
     if op == "roleColors":
         return {"colors": role_looks.every(store, g)}
+    if op == "autoColors":
+        return {
+            "colors": role_looks.every(store, g),
+            **role_looks.level_settings(store, gid),
+            "follow": auto_colors.following(store, gid),
+        }
     if op == "levelColors":
         return role_looks.level_settings(store, gid)
     if op == "paletteLock":

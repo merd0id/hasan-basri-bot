@@ -252,6 +252,10 @@
 <label class="check"><input name="teams" type="checkbox"> Takım turnuvası</label><label class="check"><input name="third" type="checkbox"> Üçüncülük maçı</label><label class="check"><input name="rooms" type="checkbox" checked> Maç odaları aç</label>
 <div class="actions"><button class="primary">Kayıtları aç</button></div></form></article>
 <article id="publisherBox" hidden><h2>Yayıncı başvuruları</h2><p>Onaydan önce kanalın başvurana ait olduğunu doğrula. Onaylanan hesabın yeni yayınları veya videoları Yayın Merkezi’nde duyurulur.</p><div id="publisherList"></div></article>
+<article><h2>Otomatik renklendir</h2><p>Renksiz rollerine uyumlu renkler önerilir. Renkli rollere, izinlere ve Üye rolüne dokunulmaz. İstemediğin rolün işaretini kaldır, rengini beğenmediysen değiştir.</p>
+<form id="sysAuto"><div id="autoRows"></div><label id="autoLevelBox" class="check"><input name="open" type="checkbox" checked> <span id="autoLevels"></span></label>
+<label class="check"><input name="follow" type="checkbox"> Sonradan açtığım renksiz rolleri de boya</label><small>Yeni role en erken 10 dakika sonra renk verilir, önce kendi rengini seçebilirsin.</small><p id="autoNote" role="status"></p>
+<div class="actions"><button id="autoOrder" type="button" hidden>Rol sırasını incele</button><button class="primary">Uygula</button></div></form></article>
 <article><h2>Topluluk rolleri</h2>
 <p id="clubSummary"></p>
 <form id="sysClub"><label>Yeni rol<select required name="code"></select></label><button>İzinsiz rol oluştur</button></form>
@@ -272,7 +276,7 @@
 <p id="blendNote"></p></article>
 <article><h2>Bütün roller</h2><p>Yalnızca rol rengi değişir, izinler ve üyeler aynı kalır. Kaydettikten sonra Rol sırası bölümünü kontrol et.</p>
 <form id="sysRoles"><div id="roleRows"></div><p id="rolesNote"></p><div class="actions"><button id="rolesHint" type="button">Yetkili renklerini öner</button><button class="primary">Renkleri kaydet</button></div></form></article>
-<article><div class="headline"><h2>Seviye renkleri</h2><small id="levelState"></small></div><p>Üye ulaştığı en yüksek kademenin rengini alır. Kademe atlayınca eski rolü kalkar.</p>
+<article><div class="headline"><h2>Seviye renkleri</h2><small id="levelState"></small></div><p>Üye ulaştığı en yüksek kademenin rengini alır. Kademe atlayınca eski rolü kalkar. Boş bıraktığın kademe kullanılmaz.</p>
 <form id="sysLevels"><div id="levelRows" class="flowPair"></div><div class="actions"><button class="primary">Kaydet ve aç</button><button id="levelsOff" type="button">Kapat</button></div></form></article>
 <article><h2>Özel palet renkleri</h2><p>Seçtiğin rengi /renk içinde yalnızca takviye yapanlara veya belirli bir seviyeye aç. Rengi şu anda kullananlarda kalır.</p><div id="lockList"></div>
 <form id="sysLock"><label>Renk<select required name="name"></select></label><div class="flowPair"><label>Kim kullanabilir?<select name="rule"><option value="boost">Takviye yapanlar</option><option value="level">Seviyeye ulaşanlar</option></select></label><label>Seviye<input name="level" type="number" min="2" max="1000" value="10" required></label></div><button>Koşulu kaydet</button></form></article>

@@ -2330,6 +2330,41 @@ function drawTints({tints,gradient},refill){
   if(refill||!x.code.value)fill();
   else sync();
 }
+// Renksiz rolleri önerilen renkleriyle listeler. Kaldırılan işaret ve değişen renk, başka bir kayıt
+// sayfayı yenilediğinde korunur.
+// Çağıran: drawSystems.
+// Kullandığı: item, lower.
+let autoEdits=new Map();
+function drawAuto({rows,levels,follow,limit},order,op){
+  const fresh=!op||op==="autoColors",x=el("sysAuto").elements;
+  if(fresh)autoEdits=new Map();
+  const old=autoEdits;
+  autoEdits=new Map(rows.map(([id,,color],i)=>[id,old.get(id)||{on:i<limit,color}]));
+  const note=()=>{
+    const count=[...autoEdits.values()].filter(v=>v.on).length;
+    el("autoNote").textContent=!rows.length?"Boyanacak renksiz rol yok.":count>limit?"Tek seferde en fazla "+limit+" rol seç.":count+" rol boyanacak.";
+  };
+  el("autoRows").hidden=!rows.length;
+  el("autoRows").replaceChildren(...rows.map(([id,name,,kind])=>{
+    const state=autoEdits.get(id),line=item("div","","autoLine"),on=item("input",""),color=item("input",""),label=item("label",name);
+    on.type="checkbox";on.id="auto"+id;on.checked=state.on;label.htmlFor=on.id;
+    label.append(item("small",kind));
+    color.type="color";color.value=state.color;color.setAttribute("aria-label",name+" rengi");
+    on.onchange=()=>{state.on=on.checked;note();};
+    color.oninput=()=>{state.color=color.value;};
+    line.append(on,label,color);
+    return line;
+  }));
+  el("autoLevelBox").hidden=!levels;
+  el("autoLevels").textContent=levels?"Seviye renklerini aç · "+levels.map(l=>l.join(" ")).join(", "):"";
+  if(fresh){x.open.checked=true;x.follow.checked=follow;}
+  // Seviye rolleri yeni açıldığı için sıra ancak kayıttan sonra önizlenebilir.
+  const pending=Boolean(order.rows?.length)&&!order.ready;
+  el("autoOrder").hidden=!pending;
+  el("autoOrder").onclick=()=>{el("orderBox").open=true;el("orderNote").scrollIntoView({block:"center"});};
+  note();
+  if(op==="autoColors"&&pending)el("autoNote").textContent="Kaydedildi. Üyelerin seçtiği renk üstte kalsın diye şimdi rol sırasını incele.";
+}
 // Her statü için sunucudaki rolleri seçtirir. Yalnızca değişen satırlar gönderilir.
 // Çağıran: drawSystems.
 // Kullandığı: item, lower.
@@ -2408,7 +2443,7 @@ function drawRoles({roles},refill){
   el("rolesHint").onclick=()=>{for(const r of hints)paint(r[0],r[5]);draw();};
   draw();
 }
-// Dört kademenin seviye alanlarını çizer.
+// Kademelerin seviye alanlarını çizer.
 // Çağıran: drawLooks.
 // Kullandığı: tone.
 function drawLevels({levels,tiers},refill){
@@ -2418,7 +2453,7 @@ function drawLevels({levels,tiers},refill){
   if(!refill&&el("levelRows").childElementCount)return;
   el("levelRows").replaceChildren(...tiers.map(([name,color],i)=>{
     const label=tone("label",name,color),box=item("input","");
-    box.type="number";box.min=2;box.max=1000;box.required=true;box.value=levels.levels[i];
+    box.type="number";box.min=2;box.max=1000;box.value=levels.levels[i]??"";
     label.append(box);
     return label;
   }));
@@ -2492,6 +2527,7 @@ function drawSystems(s,op){
   drawLooks(s.looks,op);
   drawLinks(s.links||{codes:[],roles:[]},!op||op==="clubLink");
   drawOrder(s.order||{});
+  drawAuto(s.auto||{rows:[],levels:null,follow:false,limit:0},s.order||{},op);
   el("clubHub").onclick=()=>sysReview("Yayın Merkezi kurulsun mu?","Yayıncı ve Partner Yayıncı gerektirir. Üyelere canlı yayınlar, duyurular, klipler, takvim, sohbet ve ses odası açılır. Kulis yalnızca yayıncılara açılır. Mevcut kanallar korunur.","clubHub",{});
   // Sistemin etkin veya kapalı olduğunu rozete yazar.
   // Çağıran: drawSystems.
@@ -2628,7 +2664,12 @@ sysForm("sysClub",(f,x)=>sysReview("Yeni rol oluşturulsun mu?",x.code.selectedO
 sysForm("sysGrant",(f,x)=>sysReview(x.mode.selectedOptions[0].text+" · "+x.code.selectedOptions[0].text,x.uid.value+(x.mode.value==="clubRemove"?"":Number(x.days.value)?" · "+x.days.value+" gün":" · Süresiz"),x.mode.value,{code:x.code.value,uid:x.uid.value,days:sysNumber(f,"days")}));
 sysForm("sysTint",(f,x)=>sysSave("clubStyle",{code:x.code.value,main:x.plain.checked?"":x.color.value,second:x.second.disabled?"":x.second.value,hoist:x.hoist.checked}));
 sysForm("sysTheme",(f,x)=>sysReview(x.theme.selectedOptions[0].text+" teması uygulansın mı?","Açık statü rollerinin rengi değişir. Üyelerin kendi seçtiği renkler aynı kalır. İşlem geçmişinden geri alabilirsin.","clubTheme",{theme:x.theme.value,blend:x.blend.checked&&!x.blend.disabled}));
-sysForm("sysLevels",()=>sysReview("Seviye renkleri açılsın mı?","Eksik roller yetkisiz oluşturulur. Dağıtım birkaç dakika sürebilir.","levelColors",{active:true,levels:Array.from(el("levelRows").querySelectorAll("input"),i=>Number(i.value))}));
+sysForm("sysLevels",()=>sysReview("Seviye renkleri açılsın mı?","Eksik roller yetkisiz oluşturulur. Dağıtım birkaç dakika sürebilir.","levelColors",{active:true,levels:Array.from(el("levelRows").querySelectorAll("input"),i=>i.value===""?null:Number(i.value))}));
+sysForm("sysAuto",(f,x)=>{
+  const picks=Object.fromEntries([...autoEdits].filter(([,v])=>v.on).map(([id,v])=>[id,v.color])),count=Object.keys(picks).length;
+  const open=x.open.checked&&!el("autoLevelBox").hidden;
+  sysReview("Otomatik renkler uygulansın mı?",[count?count+" rol listedeki rengiyle boyanır.":"",open?"Eksik seviye rolleri yetkisiz oluşturulur ve birkaç dakika içinde üyelere dağıtılır.":"",x.follow.checked?"Sonradan açtığın renksiz roller de boyanır.":"","Renkleri işlem geçmişinden geri alabilirsin."].filter(Boolean).join(" "),"autoColors",{picks,open,follow:x.follow.checked});
+});
 sysForm("sysLink",(f,x)=>{
   const count=Object.keys(linkEdits).length;
   if(!count){el("linkNote").textContent="Önce bir statünün rolünü değiştir.";return;}

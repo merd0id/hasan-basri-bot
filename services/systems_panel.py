@@ -5,6 +5,7 @@ import json
 from core.audit import destination
 from database.store import Denied
 from services import (
+    auto_colors,
     banter,
     club,
     feeds,
@@ -86,6 +87,7 @@ def overview(bot, g):
         ],
         "looks": role_looks.overview(store, g),
         "links": role_links.overview(store, g),
+        "auto": auto_colors.overview(bot, g),
         "order": role_order.overview(bot, g),
         "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
         "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
@@ -212,6 +214,13 @@ async def update(bot, g, data):
                 raise Denied("Önce yayıncı statüsü ver.")
         store.put(gid, f"club_bind:{row[0]}:{row[1]}", uid)
         return f"{row[1]} • Yayıncı {uid or 'bağlantısı kaldırıldı'}"
+    if op == "autoColors":
+        # Geri alma, seçim yerine önceki renkleri ve ayarları gönderir.
+        if "colors" in data:
+            return await auto_colors.restore(bot, g, data)
+        return await auto_colors.apply(
+            bot, g, data.get("picks"), flag(data, "open"), flag(data, "follow")
+        )
     if op == "clubLink":
         count, given = await role_links.link(store, g, data.get("links"), flag(data, "move"))
         return f"Rol eşleştirme • {count} statü" + (f" • {given} üyeye verildi" if given else "")
@@ -236,7 +245,9 @@ async def update(bot, g, data):
         active, levels = flag(data, "active"), data.get("levels")
         await role_looks.set_levels(bot, g, active, levels)
         return "Seviye renkleri " + (
-            "açık • " + " / ".join(map(str, levels)) if active else "kapalı"
+            "açık • " + " / ".join("–" if n is None else str(n) for n in levels)
+            if active
+            else "kapalı"
         )
     if op == "paletteLock":
         name, rule = data.get("name"), data.get("rule")
