@@ -38,7 +38,7 @@ def movable(g, ids, fixed):
         and r not in fixed
         and not r.managed
         and not r.is_default()
-        and not r.permissions.value
+        and not club.extra(g, r)
         and r < g.me.top_role
     ]
 

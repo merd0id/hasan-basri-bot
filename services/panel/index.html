@@ -259,6 +259,9 @@
 <div class="flowPair"><label>Gün (0 süresiz)<input type="number" name="days" value="30" min="0" max="365" required></label><label>İşlem<select name="mode"><option value="clubGrant">Ver veya yenile</option><option value="clubRemove">Kaldır</option></select></label></div><button>İncele</button></form>
 <p>Oyun ve yayın bildirimi rollerini üyeler /profil ile seçebilir. Misafir rolü süre gerektirir.</p>
 <div class="actions"><button id="clubHub" type="button">Yayın Merkezi kurulumunu incele</button></div></article>
+<article><h2>Rol eşleştirme</h2><p>Bot, statüler için kendi açtığı rol yerine senin rolünü kullansın. Eski roller silinmez, işin bitince Discord’dan silebilirsin.</p>
+<form id="sysLink"><div id="linkRows"></div><label class="check"><input name="move" type="checkbox" checked> Eski rolü taşıyan üyelere yeni rolü de ver</label><p id="linkNote" role="status"></p>
+<div class="actions"><button id="linkHint" type="button">Benzer adları seç</button><button class="primary">Eşleştirmeyi kaydet</button></div></form></article>
 <article><h2>Statü renkleri</h2><p>Üye /renk ile seçim yaptıysa kendi rengi görünür. Seçmediyse rolünün rengi görünür.</p>
 <form id="sysTheme"><label>Renk teması<select required name="theme"></select></label><div id="themeList" class="tones"></div>
 <label class="check"><input name="blend" type="checkbox"> Partner ve Onur Üyesi geçişli olsun</label><button>Temayı uygula</button></form>

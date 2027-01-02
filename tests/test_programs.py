@@ -17,7 +17,7 @@ from cogs.registration import Registration
 from database import programs as ledger
 from database.registration import Applications
 from database.store import Denied, Store
-from services import member_facts, role_order, setup_panel, vakit, vip
+from services import member_facts, role_links, role_order, setup_panel, vakit, vip
 from services.canvas import BOOST
 from services.cards import profile_card
 from services.ranking import LOCAL, Ranking, today
@@ -96,6 +96,7 @@ def world():
         Role(g, STAFF, "Moderatör", 8, permissions=discord.Permissions(kick_members=True)),
         Role(g, BOT, "Bot", 50, permissions=discord.Permissions.all()),
     ]
+    g.default_role = g.roles[0]
     g.get_role = lambda rid: next((r for r in g.roles if r.id == rid), None)
     g.get_member = lambda uid: next((m for m in g.members if m.id == uid), None)
     g.me = Obj(id=99, top_role=g.get_role(BOT), guild_permissions=discord.Permissions.all())
@@ -174,6 +175,7 @@ def test_boost_sweep(world):
     assert vip.rate(store, 1, ada) == 20 and vip.badge(store, 1, ada) == "TAKVİYE · 7 AY"
     with pytest.raises(Denied):
         reject_palette_role(store, 1, roles[0].id)
+    assert roles[0].id in role_links.busy(store, g), "Kademe rolü statüye bağlanamaz."
     ada.premium_since = None
     asyncio.run(vip.sweep(bot, g))
     assert roles[2] not in ada.roles and vip.rate(store, 1, ada) == 0

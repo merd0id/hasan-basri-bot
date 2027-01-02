@@ -2330,6 +2330,47 @@ function drawTints({tints,gradient},refill){
   if(refill||!x.code.value)fill();
   else sync();
 }
+// Her statü için sunucudaki rolleri seçtirir. Yalnızca değişen satırlar gönderilir.
+// Çağıran: drawSystems.
+// Kullandığı: item, lower.
+let linkEdits={};
+function drawLinks({codes,roles},refill){
+  if(refill)linkEdits={};
+  // Rolün bağlı olduğu veya seçildiği statüler aynı anda ikinci kez seçilemez.
+  const now=code=>code[0] in linkEdits?linkEdits[code[0]]:code[2];
+  const set=(code,rid)=>{if(rid===code[2])delete linkEdits[code[0]];else linkEdits[code[0]]=rid;};
+  for(const id of Object.keys(linkEdits))if(linkEdits[id]&&!roles.some(r=>r[0]===linkEdits[id]&&!r[2]))delete linkEdits[id];
+  // Adın başındaki simge, boşluk ve büyük harf farkı eşleşmeyi bozmaz.
+  const plain=name=>lower(name).replace(/[^\p{L}\p{N}]/gu,"");
+  const draw=(text="")=>{
+    const taken=new Set(codes.map(now).filter(Boolean));
+    el("linkRows").replaceChildren(...codes.map(code=>{
+      const line=item("label","","linkLine"+(code[0] in linkEdits?" changed":"")),box=document.createElement("select");
+      box.append(new Option("Bağlı değil",""),...roles.map(([id,name,problem])=>{
+        const option=new Option(name+(problem?" · "+problem:""),id);
+        option.disabled=id!==code[2]&&(Boolean(problem)||(taken.has(id)&&id!==now(code)));
+        return option;
+      }));
+      box.value=now(code);
+      box.onchange=()=>{set(code,box.value);draw();};
+      line.append(item("span",code[1]),box);
+      return line;
+    }));
+    const count=Object.keys(linkEdits).length;
+    el("linkNote").textContent=text||(count?count+" statü değişecek.":"");
+  };
+  el("linkHint").onclick=()=>{
+    let found=0;
+    for(const code of codes){
+      const taken=new Set(codes.map(now));
+      const match=roles.filter(r=>!r[2]&&r[0]!==code[2]&&!taken.has(r[0])&&plain(r[1])===plain(code[1]));
+      // Birden fazla aday varsa kararı kurucu verir.
+      if(!(code[0] in linkEdits)&&match.length===1){set(code,match[0][0]);found++;}
+    }
+    draw(found?"":"Aynı adı taşıyan başka uygun rol yok. Listeden kendin seç.");
+  };
+  draw();
+}
 // Bütün rolleri Discord sırasıyla renk seçicileriyle listeler. Yalnızca değişen renkler gönderilir.
 // Çağıran: drawLooks.
 // Kullandığı: item, tone, sysReview.
@@ -2449,6 +2490,7 @@ function drawSystems(s,op){
   sysOptions(el("sysClub").elements.code,roles.filter(r=>!r[2]),"Rol seç");
   sysOptions(el("sysGrant").elements.code,roles.filter(r=>r[2]&&r[3]),"Statü seç");
   drawLooks(s.looks,op);
+  drawLinks(s.links||{codes:[],roles:[]},!op||op==="clubLink");
   drawOrder(s.order||{});
   el("clubHub").onclick=()=>sysReview("Yayın Merkezi kurulsun mu?","Yayıncı ve Partner Yayıncı gerektirir. Üyelere canlı yayınlar, duyurular, klipler, takvim, sohbet ve ses odası açılır. Kulis yalnızca yayıncılara açılır. Mevcut kanallar korunur.","clubHub",{});
   // Sistemin etkin veya kapalı olduğunu rozete yazar.
@@ -2587,6 +2629,11 @@ sysForm("sysGrant",(f,x)=>sysReview(x.mode.selectedOptions[0].text+" · "+x.code
 sysForm("sysTint",(f,x)=>sysSave("clubStyle",{code:x.code.value,main:x.plain.checked?"":x.color.value,second:x.second.disabled?"":x.second.value,hoist:x.hoist.checked}));
 sysForm("sysTheme",(f,x)=>sysReview(x.theme.selectedOptions[0].text+" teması uygulansın mı?","Açık statü rollerinin rengi değişir. Üyelerin kendi seçtiği renkler aynı kalır. İşlem geçmişinden geri alabilirsin.","clubTheme",{theme:x.theme.value,blend:x.blend.checked&&!x.blend.disabled}));
 sysForm("sysLevels",()=>sysReview("Seviye renkleri açılsın mı?","Eksik roller yetkisiz oluşturulur. Dağıtım birkaç dakika sürebilir.","levelColors",{active:true,levels:Array.from(el("levelRows").querySelectorAll("input"),i=>Number(i.value))}));
+sysForm("sysLink",(f,x)=>{
+  const count=Object.keys(linkEdits).length;
+  if(!count){el("linkNote").textContent="Önce bir statünün rolünü değiştir.";return;}
+  sysReview(count+" statünün rolü değişsin mi?","Bot bundan sonra seçtiğin rolleri verir ve süresi dolunca geri alır. Rolün açtığı kanallar statüyü alan üyeye de açılır. Yayıncı rollerine Yayın Merkezi erişimi eklenir."+(x.move.checked?" Eski rolü taşıyan üyelere yeni rol de verilir.":""),"clubLink",{links:{...linkEdits},move:x.move.checked});
+});
 sysForm("sysRoles",()=>{
   if(!roleEdits.size){el("rolesNote").textContent="Önce bir rolün rengini değiştir.";return;}
   sysReview(roleEdits.size+" rolün rengi değişsin mi?","Yalnızca renkler değişir. İşlem geçmişinden geri alabilirsin.","roleColors",{colors:Object.fromEntries(roleEdits)});
