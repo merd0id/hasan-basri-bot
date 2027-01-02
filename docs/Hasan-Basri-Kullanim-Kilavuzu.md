@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.34.0"
+version: "12.35.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.34.0 · 95 komut · 25 konu
+v12.35.0 · 95 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -234,7 +234,7 @@ Yetkililer panele kendi Discord hesaplarıyla girer. İki rolün ekranı ayrıd�
 
 1. **Ayarlar → Panel erişimi** sayfasını aç.
 2. **Yönetici rolünü** seç. Rol, moderatör rolünün üstünde olmalı.
-3. **Yönetici girişi** veya **Moderatör girişi** kutusunu işaretleyip Kaydet’e bas.
+3. **Yönetici girişi** veya **Moderatör girişi** anahtarını aç, alttaki çubuktan **Kaydet**’e bas.
 4. Yetkiliye panel adresini ver veya Discord’da /webpanel yazmasını söyle.
 
 | İşlem | Moderatör | Yönetici |

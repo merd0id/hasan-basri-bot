@@ -413,6 +413,7 @@ function resetManage(){
   resetStaff();
   resetArchive();
   resetWork();
+  resetForms();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";

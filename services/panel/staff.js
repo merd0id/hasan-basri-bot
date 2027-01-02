@@ -112,47 +112,75 @@ el("bannedQuery").oninput=()=>{clearTimeout(bannedWait);bannedWait=setTimeout(()
 // Çağıran: manage.js loadPage.
 // Kullandığı: manage.js call, drawAccess.
 async function loadAccess(){drawAccess((await call("access")).access);}
-// Yönetici rolünü, giriş izinlerini, uyarıları ve açık yetkili oturumlarını çizer. Sayfayı kurucu
-// kullanır.
-// Çağıran: loadAccess.
-// Kullandığı: manage.js call, manage.js say, manage.js failed, manage.js press, manage.js group,
-// manage.js photo ve 5 yer daha.
-function drawAccess(a){
-  const role=control({key:"role",label:"Yönetici rolü",kind:"choice",options:[["","Seçilmedi"],...a.roles],hint:"Moderatör rolünün üstünde olmalı. Rol seçilince Discord’daki atma ve yasaklama komutları moderatöre kapanır."},a.chosen);
-  const admin=control({key:"admin",label:"Yönetici girişi",kind:"bool",hint:"Başvuru, talep, bildirim ve üye işlemleri. Atma, yasaklama ve ekip kayıtları dahil."},a.admin.on);
-  const mod=control({key:"mod",label:"Moderatör girişi",kind:"bool",hint:"Bildirim, talep, uyarı ve en fazla 1 gün susturma. Yalnızca kendi kayıtlarını görür."},a.mod.on);
-  el("accessForm").replaceChildren(role.node,admin.node,mod.node);
-  const save=item("button","Kaydet","primary");
-  save.type="submit";
-  el("accessForm").append(group("deskActs",save));
+// Her düzeyin panelde görebildiği sayfalar ve yapabildiği işlemler.
+const accessText={
+  admin:[["İş kuyruğu","Ekip yükü ve izinler","Başvurular","Bildirimler","Talepler","Üyeler","Yasaklılar","Ceza merkezinde bütün ekip"],
+    ["Moderatörün bütün işlemleri","7 güne kadar susturma","Atma ve yasaklama","Yasak kaldırma","Uyarı silme","İtiraz kararı","Başvuru kararı","İş devri ve ekibin izinleri"]],
+  mod:[["İş kuyruğu","Ekip izinleri ve notları","Üyeler","Bildirimler","Talepler","Ceza merkezinde kendi işlemleri","Bekleyen incelemeler"],
+    ["Uyarı, not ve takma ad","1 güne kadar susturma","Sesten çıkarma ve taşıma","İtiraz kararı","Bildirim sonuçlandırma","Talep yanıtlama ve kapatma","Kendi işini devretme","Kendi iznini girme"]]
+};
+// Yönetici rolünü ve iki düzeyin giriş anahtarını tek formda çizer. Değişiklik alttaki ortak
+// çubuktan kaydedilir.
+// Çağıran: drawAccess.
+// Kullandığı: manage.js control, manage.js call, manage.js say, manage.js failed, manage.js press,
+// manage.js group, manage.js photo ve 2 yer daha.
+function drawAccessForm(a){
+  const role=control({key:"role",label:"Yönetici rolü",kind:"choice",options:[["","Seçilmedi"],...a.roles]},a.chosen);
+  const admin=control({key:"admin",label:"Yönetici girişi",kind:"bool"},a.admin.on),mod=control({key:"mod",label:"Moderatör girişi",kind:"bool"},a.mod.on);
+  const pick=role.node.querySelector("select"),gate=admin.node.querySelector("input");
+  role.node.querySelector("span").remove();
+  pick.setAttribute("aria-label","Yönetici rolü");
+  // Rol seçilmeden yönetici girişi açılamaz. Sunucu da bunu reddeder.
+  const sync=()=>{gate.disabled=!pick.value;if(gate.disabled)gate.checked=false;};
+  pick.onchange=sync;sync();
+  // Roldeki kişileri üye kartlarını açan düğmelere çevirir.
+  // Çağıran: card.
+  // Kullandığı: manage.js press, manage.js photo, manage.js openMember.
+  const people=side=>side.people.length?side.people.map(([id,name,avatar])=>{const b=press("",()=>openMember(id),"pill");b.append(photo(avatar,name,"tiny"),item("span",name));return b;}):[item("small","Bu rolde kimse yok.")];
+  // Listeyi küçük başlığıyla kurar.
+  // Çağıran: card.
+  const list=(title,rows)=>{const ul=item("ul","","accessList");ul.append(...rows.map(text=>item("li",text)));return group("",item("h3",title),ul);};
+  // Düzeyin rolünü, giriş anahtarını, kişilerini ve yetkilerini tek kartta gösterir.
+  // Çağıran: drawAccessForm.
+  // Kullandığı: manage.js group, people, list.
+  const card=(title,side,gateNode,[sees,does])=>{
+    const box=item("article","","accessCard");
+    box.append(group("headline accessHead",group("",item("h2",title),item("p",side.role?"@"+side.role+" · "+side.people.length+" kişi":"Rol seçilmedi")),gateNode),
+      group("pills",...people(side)),list("Görebildikleri",sees),list("Yapabildikleri",does));
+    return box;
+  };
+  const top=item("article","");
+  top.id="accessRole";
+  top.append(group("",item("h2","Yönetici rolü"),item("p","Moderatör rolünün üstünde olmalı. Rol seçilince Discord’daki atma ve yasaklama komutları moderatöre kapanır.")),role.node);
+  el("accessForm").replaceChildren(top,group("staffGrid",card("Yönetici",a.admin,admin.node,accessText.admin),card("Moderatör",a.mod,mod.node,accessText.mod)));
   // Panel erişimini kaydeder ve sunucudan gelen son durumla formu yeniler.
   // Kullandığı: manage.js call, manage.js say, manage.js failed.
   el("accessForm").onsubmit=async e=>{
     e.preventDefault();
-    save.disabled=true;
+    el("saveNow").disabled=true;
     try{
       const result=await call("accessSave",{role:role.read(),admin:admin.read(),mod:mod.read()});
+      baselines.delete("accessForm");
       drawAccess(result.access);
       say("Panel erişimi kaydedildi.");
     }catch(err){failed(err);}
-    finally{save.disabled=false;}
+    finally{el("saveNow").disabled=false;}
   };
+  settle("accessForm",()=>drawAccessForm(a));
+}
+// Yönetici rolünü, giriş izinlerini, uyarıları ve açık yetkili oturumlarını çizer. Sayfayı kurucu
+// kullanır.
+// Çağıran: loadAccess.
+// Kullandığı: app.js canFill, drawAccessForm, manage.js call, manage.js press, manage.js group,
+// manage.js photo ve 2 yer daha.
+function drawAccess(a){
+  // Oturum listesi yenilenirken yazılmakta olan seçimler silinmez.
+  if(canFill("accessForm"))drawAccessForm(a);
   const notes=[];
   if(!a.ready)notes.push("Yetkili girişi için sunucuda Discord OAuth2 kurulu olmalı.");
   if(a.admin.powers.length)notes.push(a.admin.role+" rolünde Discord’un "+a.admin.powers.join(", ")+" izni var. Panel sunucu ayarlarını kapatır ama kişi bunları Discord içinde değiştirebilir.");
   if(a.mod.powers.length)notes.push(a.mod.role+" rolünde Discord’un "+a.mod.powers.join(", ")+" izni var. Bu izin panelden bağımsız çalışır.");
   el("accessNotes").replaceChildren(...notes.map(text=>group("offNote",item("span",text))));
-  // Roldeki kişileri üye kartlarını açan düğmelere çevirir.
-  // Çağıran: card.
-  // Kullandığı: manage.js press, manage.js photo, manage.js openMember.
-  const people=side=>side.people.length?side.people.map(([id,name,avatar])=>{const b=press("",()=>openMember(id),"pill");b.append(photo(avatar,name,"tiny"),item("span",name));return b;}):[item("small","Bu rolde kimse yok.")];
-  // Yetki düzeyinin rolünü, kişilerini ve yapabildiklerini kartta gösterir.
-  // Çağıran: drawAccess.
-  // Kullandığı: manage.js group, panelBox, people.
-  const card=(title,side,list)=>panelBox(title,side.on?"Giriş açık":"Giriş kapalı",item("p",side.role?"@"+side.role:"Rol seçilmedi"),group("pills",...people(side)),...list.map(text=>item("p",text)));
-  el("accessCards").replaceChildren(
-    card("Yönetici ekranı",a.admin,["Görür: iş kuyruğu, ekip yükü ve izinler, başvurular, bildirimler, talepler, üyeler, yasaklılar, ceza merkezinde ekibin bütün işlemleri.","Yapar: moderatörün işlemleri, 7 güne kadar susturma, atma, yasaklama, yasak kaldırma, uyarı silme, itiraz kararı, başvuru kararı, iş devri, ekibin izinleri."]),
-    card("Moderatör ekranı",a.mod,["Görür: iş kuyruğu, ekip izinleri ve notları, üyeler, bildirimler, talepler, ceza merkezinde kendi işlemleri ve bekleyen incelemeler.","Yapar: uyarı, not, takma ad, 1 güne kadar susturma, sesten çıkarma ve taşıma, itiraz kararı, bildirim sonuçlandırma, talep yanıtlama ve kapatma, kendi işini devretme, kendi iznini girme."]));
   el("accessSessions").replaceChildren(group("headline",item("h2","Şu anda panelde"),item("small",a.url?"Giriş adresi "+a.url:"")),
     ...(a.sessions.length?a.sessions.map(([id,name,avatar,title,minutes])=>group("caseLine",photo(avatar,name),group("grow",item("strong",name),item("small",title+" · "+(minutes?minutes+" dk önce girdi":"şimdi girdi"))),
       press("Oturumu kapat",()=>ask({title:name+" panelden çıkarılsın mı?",text:"Girişi açık kaldıkça yeniden girebilir. Kalıcı olarak durdurmak için rolünü al veya girişi kapat.",ok:"Oturumu kapat",danger:true},async()=>{const r=await call("accessClose",{user:id});drawAccess(r.access);return r.note;}),"small"))):[empty("Panelde başka yetkili yok.")]));
@@ -166,5 +194,5 @@ function resetStaff(){
   delete document.body.dataset.level;
   el("staffNav").hidden=true;
   el("bannedQuery").value="";
-  for(const id of ["staffNav","staffHomeBody","bannedInfo","bannedRows","accessForm","accessNotes","accessCards","accessSessions"])el(id).replaceChildren();
+  for(const id of ["staffNav","staffHomeBody","bannedInfo","bannedRows","accessForm","accessNotes","accessSessions"])el(id).replaceChildren();
 }

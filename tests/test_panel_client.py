@@ -121,3 +121,39 @@ def test_long_forms_are_saved(bot, g, monkeypatch):  # noqa: F811
             assert status == 400 and "çok uzun" in body["problem"]
 
     asyncio.run(run())
+
+
+# Gerçek çıkış düğmesini sahte sayfada çalıştırır.
+EXIT = """
+const app = require("fs").readFileSync("services/panel/app.js", "utf8");
+const start = app.indexOf('el("exit").onclick=');
+const code = app.slice(start, app.indexOf("\\n};", start) + 3);
+const run = async (reply, broken) => {
+  const button = {}, seen = {said: 0, reset: 0, gone: ""};
+  const location = {replace: to => { seen.gone = to; }};
+  const reset = () => { seen.reset++; if (broken) throw Error("temizlik"); };
+  new Function("el", "send", "say", "reset", "location", `let session = "a", busy = true; const remote = true; ${code}`)(
+    () => button, reply, () => { seen.said++; }, reset, location);
+  await button.onclick().catch(() => {});
+  return {...seen, locked: button.disabled};
+};
+(async () => console.log(JSON.stringify([
+  await run(async () => ({ok: true, status: 200})),
+  await run(async () => ({ok: true, status: 200}), true),
+  await run(async () => ({ok: false, status: 401})),
+  await run(async () => { throw TypeError("ağ"); }),
+])))();
+"""
+
+
+# Çıkışın süren işlemi beklemediğini, temizlik hatasında bile sayfadan ayrıldığını ve bağlantı
+# yokken oturumu kapanmış göstermediğini sınar.
+@pytest.mark.skipif(not shutil.which("node"), reason="Node.js kurulu değil")
+def test_exit_always_leaves():
+    result = subprocess.run(
+        ["node", "-e", EXIT], capture_output=True, text=True, encoding="utf8", check=True
+    )
+    done, broken, expired, offline = json.loads(result.stdout)
+    for seen in (done, broken, expired):
+        assert seen["gone"] == "/" and seen["reset"] == 1 and not seen["said"]
+    assert offline == {"said": 1, "reset": 0, "gone": "", "locked": False}

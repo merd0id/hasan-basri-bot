@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 12.35.0
+
+Panelden çıkış düzeldi, formlar ve listeler yenilendi.
+
+- **Çıkış** · **Çıkış** düğmesi paneli artık kapatır ve giriş sayfasına döner. Önceden ekran yarım kalıyor, sonraki her işlem “Önceki işlem sürüyor” uyarısı veriyordu. Oturum süresi dolunca da aynı takılma oluyordu. Bağlantı yoksa panel bunu söyler ve açık kalır.
+- **Açılır listeler** · Bütün listeler panelin görünümünde açılır. Sekizden uzun rol ve kanal listelerinde arama kutusu çıkar. Ok tuşları, Enter ve Escape çalışır. Telefonda cihazın kendi seçicisi kalır.
+- **Panel erişimi** · Yönetici ve moderatör ayrı kartlarda. Giriş anahtarı, roldeki kişiler ve yetkiler aynı yerde durur. Değişiklik diğer ayarlardaki gibi alttaki çubuktan kaydedilir.
+- **Ekran düzeni** · Yazı alanları ve listeler aynı yükseklikte hizalanır. Geniş ekranda içerik daha fazla yer kullanır, Sunucu sistemleri dengeli iki sütuna ayrıldı.
+
 ## 12.34.0
 
 Yetkililerin işleri tek listede toplandı. Yeni komut `/yetkili`, toplam 95 komut.
