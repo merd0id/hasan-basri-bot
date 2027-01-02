@@ -1005,6 +1005,10 @@ function arrivalStudio(s){
  // bırakır.
  // Çağıran: preview.
  const sub=t=>t.replace(/\{([^}]+)\}/g,(m,k)=>Object.hasOwn(example,k)?example[k]:m);
+ // Başlık ve görselde etiket çalışmadığı için {üye} yerine düz adı yazar.
+ // Çağıran: preview.
+ // Kullandığı: sub.
+ const plain=t=>sub(t.replaceAll("{üye}","{isim}"));
  // Düzenleyicideki bütün alanları kaydedilecek nesneye toplar.
  // Çağıran: preview, arrivalStudio.
  // Kullandığı: arrField.
@@ -1013,8 +1017,8 @@ function arrivalStudio(s){
  // Çağıran: loadImage, load, arrivalStudio, #arrClear.onclick.
  // Kullandığı: sub, read.
  function preview(){
-  const a=read(),approval=kind.value==="approval",title=approval?"Başvurun onaylandı":sub(a.title);
-  example.üye=kind.value==="join"?"@Deniz":"Deniz";
+  const a=read(),approval=kind.value==="approval",title=approval?"Başvurun onaylandı":plain(a.title);
+  example.üye={join:"@Deniz",leave:"@Deniz (Deniz)"}[kind.value]||"Deniz";
   el("arrHeading").textContent=a.embed||approval?title:"";
   el("arrBubble").classList.toggle("arrEmbedded",a.embed);
   el("sample").textContent=sub(a.body)+(approval?"\n\n🚀 Sunucuda /kayıt yaz. Rengini seç, oyun rolünü al, ekip kur.\n❓ Bütün komutlar için /yardım kullan.":"");
@@ -1027,7 +1031,7 @@ function arrivalStudio(s){
   ctx.fillStyle="#0a0d1ea3";ctx.beginPath();ctx.roundRect(21,21,858,358,24);ctx.fill();
   ctx.beginPath();ctx.arc(450,137,85,0,2*Math.PI);ctx.fillStyle="#191c32";ctx.fill();ctx.lineWidth=6;ctx.strokeStyle=a.ring;ctx.stroke();
   ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=a.ring;ctx.font="bold 60px sans-serif";ctx.fillText(kind.value==="intro"?s.name.slice(0,1):"D",450,137);
-  ctx.fillStyle=a.color;ctx.font=(a.bold?"bold ":"")+"40px sans-serif";ctx.fillText(title,450,272,790);ctx.font="25px sans-serif";ctx.fillText(sub(a.subtitle),450,327,790);
+  ctx.fillStyle=a.color;ctx.font=(a.bold?"bold ":"")+"40px sans-serif";ctx.fillText(title,450,272,790);ctx.font="25px sans-serif";ctx.fillText(plain(a.subtitle),450,327,790);
  }
  // Seçilen görseli yükler. Bu sırada başka görsel seçildiyse eski sonucu atar.
  // Çağıran: load, #arrFile.onchange.

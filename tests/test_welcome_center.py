@@ -88,7 +88,7 @@ def test_forms_and_posts(context):
     asyncio.run(run())
 
 
-# Karşılamada üyenin etiketlendiğini, vedada yalnızca adının yazıldığını sınar.
+# Karşılamada üyenin etiketlendiğini, vedada etiketin yanına adının yazıldığını sınar.
 def test_leave_and_mention(context):
     # Üyeye karşılama ve veda, bota veda göndermeyi dener.
     # Çağıran: test_leave_and_mention.
@@ -107,9 +107,11 @@ def test_leave_and_mention(context):
             )
             wc.save(bot.store, g, kind, item)
             await wc.send_event(bot, g, user, kind)
-            assert (
-                ch.send.await_args.args[0] == ("<@3>" if kind == "join" else "Ece") + " Ottoman 18"
-            )
+            tag = "<@3>" if kind == "join" else "<@3> (Ece)"
+            assert ch.send.await_args.args[0] == tag + " Ottoman 18"
+        # Veda etiketi bildirim göndermez, görsel başlıkta ise düz ad kalır.
+        assert not ch.send.await_args.kwargs["allowed_mentions"].users
+        assert wc.expand(bot.store, g, user, "{üye}", "leave", True) == "Ece"
         user.bot = True
         await wc.send_event(bot, g, user, "leave")
         assert ch.send.await_count == 2
