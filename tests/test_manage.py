@@ -576,6 +576,21 @@ def test_api(bot, g, monkeypatch):
     asyncio.run(run())
 
 
+# Panelin bütün betiklerinde adı geçen alanların sayfada bulunduğunu sınar. Kaldırılan bir alanı
+# temizlemeye çalışan reset, çıkışı yarıda bırakıyordu.
+def test_every_script_id_exists():
+    """Tek tek ve liste hâlinde aranan kimlikleri birlikte denetle."""
+    root = Path("services/panel")
+    ids = set(re.findall(r'\bid="([^"]+)"', (root / "index.html").read_text(encoding="utf8")))
+    drawn = {"statMetric", "statSearch", "statLeaders", "pulseMetric"}
+    for path in root.glob("*.js"):
+        script = path.read_text(encoding="utf8")
+        used = set(re.findall(r'\bel\("([^"]+)"\)', script))
+        for names in re.findall(r"for ?\(const id of \[([^\]]*)\]\) ?el\(id\)", script):
+            used |= set(re.findall(r'"([^"]+)"', names))
+        assert used <= ids | drawn, (path.name, used - ids - drawn)
+
+
 # JavaScript'in aradığı alanların HTML içinde bulunduğunu ve güvensiz HTML yazımı olmadığını
 # denetler.
 def test_manage_ids():

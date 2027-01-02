@@ -477,6 +477,7 @@ class Dashboard(commands.Cog):
                     "staff",
                     "archive",
                     "work",
+                    "forms",
                 ):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")

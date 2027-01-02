@@ -41,6 +41,9 @@ function item(tag, text, cls) {
 // Çağıran: watchExpiry, request, sayfa açılışı, manage.js call.
 // Kullandığı: show, loadHex, editNote, clearPresence, manage.js resetManage.
 function reset() {
+  // Önce oturum ve ekran kapanır. Sonraki temizlikte hata çıksa bile panel açık kalmaz.
+  session="";
+  el("dashboard").hidden=el("exit").hidden=true;
   resetManage();
   loadFailed("");painted=0;
   baselines.clear();discards.clear();el("saveBar").hidden=true;
@@ -64,7 +67,6 @@ function reset() {
   for(const id of ["pulsePlot","pulseStats","pulsePoint","pulseNote"]) el(id).replaceChildren();
   for(const id of ["sampled","capacity","warning","volumes","estimate","cores","memory","rates","speed","trends","forecast","slow"]) el(id).replaceChildren();
   el("space").removeAttribute("value");
-  session = "";
   deadline=limitAt=0;warned=false;el("expiry").close();el("sessionBox").hidePopover();
   people = [];
   el("studio").reset();
@@ -73,7 +75,7 @@ function reset() {
   el("announce").reset();
   el("greet").reset();
   el("confirm").onclose=null;
-  for(const id of ["sample","preview","target","queue","detail","question"]) el(id).replaceChildren();
+  for(const id of ["sample","preview","target","detail","question"]) el(id).replaceChildren();
   for (const id of ["hours","peak","traffic","staff","members","health","leaders","economy"]) el(id).replaceChildren();
   el("membersearch").value = "";
   el("confirm").returnValue="";
@@ -283,7 +285,7 @@ el("moduleQuery").oninput=el("moduleState").onchange=filterModules;
 
 // Form değerlerini son kayıtla karşılaştır. Fark varsa kaydetme çubuğunu göster.
 const baselines=new Map(),discards=new Map();
-const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm","lookForm","designForm"];
+const formIds=["setupForm","xpform","greet","opsForm","shortForm","presenceForm","bioForm","lookForm","designForm","accessForm"];
 let saved=null;
 // Formun bütün değerlerini karşılaştırılabilir metne çevirir. Kaydedilmemiş değişiklik bununla
 // anlaşılır.
@@ -585,7 +587,7 @@ async function request(action,more={},state="") {
   try {
     const result=await send(action,more,auth);
     // Geç gelen eski yanıt, yeni açılan oturuma dokunmasın.
-    if(read && session!==auth)return;
+    if(session!==auth && !["login","oauth"].includes(action))return;
     if ([401,403].includes(result.status)) {
       reset();
       if(remote){location.replace("/?login=expired");return;}
@@ -659,7 +661,6 @@ async function request(action,more={},state="") {
     else if(!more.quiet && session===auth && readOpen(action))loadFailed(text,()=>request(action,more));
   } finally {
     saved=null;
-    if (action==="logout"){reset();if(remote)location.replace("/");}
     if(!read){
       busy=false;writes++;
       if([PENDING,"Bağlanılıyor…"].includes(el("message").textContent))el("message").textContent="";
@@ -669,9 +670,22 @@ async function request(action,more={},state="") {
 // Discord'dan alınan tek kullanımlık kodla oturum açar.
 // Kullandığı: request.
 el("login").onsubmit=e=>{e.preventDefault();request("login");};
-// Oturumu sunucuda da kapatır.
-// Kullandığı: request.
-el("exit").onclick=()=>request("logout");
+// Oturumu sunucuda da kapatır. Süren başka bir işlem çıkışı bekletmez.
+// Kullandığı: send, reset, manage.js say.
+el("exit").onclick=async()=>{
+  const button=el("exit");
+  button.disabled=true;
+  try{
+    const result=await send("logout",{},session);
+    // 401 ve 403, oturumun sunucuda zaten kapalı olduğunu gösterir.
+    if(!result.ok&&![401,403].includes(result.status))throw Error();
+  }catch{
+    if(session)say("Çıkış yapılamadı. Bağlantını kontrol edip yeniden dene.",8);
+    return;
+  }finally{button.disabled=false;}
+  try{reset();}
+  finally{if(remote)location.replace("/");}
+};
 // Açık olan sayfanın verisini yeniden ister. Kaydedilmemiş form varsa önce onu hatırlatır.
 // Kullandığı: held, request, manage.js reloadManage.
 el("refresh").onclick=()=>{

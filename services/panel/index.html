@@ -99,7 +99,7 @@
 <div id="quickBox" data-card="quick" hidden><div id="quickActions"></div></div>
 <article data-card="chart"><h2>Sunucu etkinliği</h2>
 <div class="filters"><select aria-label="Ölçüt" id="metric"><option value="1">Puanlı mesajlar</option><option value="2">Ses dakikası</option><option value="3">Aktif üyeler</option></select>
-<select aria-label="Dönem" id="period"><option>7</option><option>30</option></select> gün</div>
+<select aria-label="Dönem" id="period"><option value="7">7 gün</option><option value="30">30 gün</option></select></div>
 <p id="summary"></p><div id="chart"></div><small>Türkiye saati · Günlük değerler</small></article>
 <article id="quickMods" data-card="modules"><div class="headline"><h2>Modüller</h2><strong id="quickCount"></strong></div><progress id="quickMeter" aria-label="Açık modül oranı"></progress><div id="quickList"></div></article>
 <article class="privateCard" data-card="leaders"><span class="eyebrow">AYLIK SEZON</span><h2>XP liderleri</h2><div id="leaders"></div></article>
@@ -146,7 +146,7 @@
 <div id="teamStats" class="staffTiles"></div><div id="teamBoard"></div>
 <article><h2>İzinler</h2><div id="teamLeaves"></div></article><article><h2>Ekip notları</h2><div id="teamNotes"></div></article></section>
 <section id="banned" class="page" hidden><article><input id="bannedQuery" type="search" maxlength="64" placeholder="Kullanıcı adı veya kimlik" aria-label="Yasaklı hesap bul"><small id="bannedInfo" role="status"></small><div id="bannedRows"></div><button id="bannedMore" type="button" class="more" hidden>Daha fazla göster</button></article></section>
-<section id="access" class="page" hidden><div id="accessNotes"></div><article><h2>Girişler</h2><form id="accessForm"></form></article><div id="accessCards"></div><article id="accessSessions"></article></section>
+<section id="access" class="page" hidden><div id="accessNotes"></div><form id="accessForm"></form><article id="accessSessions"></article></section>
 <section id="roster" class="page" hidden>
 <article><div class="filters"><input id="rosterQuery" type="search" maxlength="64" placeholder="Ad, kullanıcı adı veya kimlik" aria-label="Üye bul"><select id="rosterRole" aria-label="Role göre süz"><option value="">Tüm roller</option></select><select id="rosterSort" aria-label="Sıralama"><option value="new">En yeni katılan</option><option value="old">En eski katılan</option><option value="name">Ada göre</option><option value="account">En yeni hesap</option></select><button id="rosterGrant" type="button" data-icon="tag">Rol ver veya al</button></div>
 <div id="rosterFilters" class="chips" role="group" aria-label="Üye filtresi"></div><small id="rosterInfo" role="status"></small><div id="rosterRows"></div><button id="rosterMore" type="button" class="more" hidden>Daha fazla göster</button></article></section>
@@ -234,6 +234,9 @@
 <div class="actions"><button class="primary">Kademe ekle</button></div></form>
 <form id="sysDays"><label>Uyarı geçerliliği · gün (0 süresiz)<input name="days" type="number" min="0" max="365" required></label><div class="actions"><button>Süreyi kaydet</button></div></form></article>
 <article><div class="headline"><h2>Talep dökümü</h2><span id="sysTranscriptState" class="badge"></span></div><p id="sysTranscriptNote"></p><div class="actions"><button id="sysTranscript"></button></div></article>
+<article><div class="headline"><h2>Yıldız panosu</h2><span id="sysStarState" class="badge"></span></div>
+<form id="sysStar"><div class="flowPair"><label>Pano kanalı<select name="channel"></select></label><label>Gereken ⭐<input name="stars" type="number" min="1" max="50" value="3" required></label></div>
+<div class="actions"><button class="primary">Kaydet</button><button type="button" id="sysStarOff">Kapat</button></div></form></article>
 </div><div>
 <article><h2>Market ürünleri</h2><div id="sysShop"></div>
 <form id="sysProduct"><div class="flowPair"><label>Ürün adı<input name="name" minlength="2" maxlength="40" required></label><label>Tür<select name="kind"><option value="role">Rol</option><option value="color">Özel renk</option><option value="title">Unvan</option></select></label></div>
@@ -251,9 +254,7 @@
 <form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>
 <div class="flowPair"><label>Duyuru kanalı<select name="channel"></select></label><label>Etiketlenecek rol<select name="role"></select></label></div>
 <div class="actions"><button class="primary">Takip et</button></div></form></article>
-<article><div class="headline"><h2>Yıldız panosu</h2><span id="sysStarState" class="badge"></span></div>
-<form id="sysStar"><div class="flowPair"><label>Pano kanalı<select name="channel"></select></label><label>Gereken ⭐<input name="stars" type="number" min="1" max="50" value="3" required></label></div>
-<div class="actions"><button class="primary">Kaydet</button><button type="button" id="sysStarOff">Kapat</button></div></form></article>
+</div></div>
 <article><div class="headline"><h2>Hazır cevaplar</h2><span id="sysBanterState" class="badge"></span></div>
 <p id="banterNote"></p>
 <form id="sysBanter"><label class="check"><input type="checkbox" name="active"> Etkin</label>
@@ -261,7 +262,6 @@
 <h3>Kanallar</h3><div id="banterRooms"></div>
 <h3>Cevaplar</h3><p>Her satır bir cevaptır. {isim} yerine üyenin adı yazılır. Hazır listeye dönmek için kutuyu boşalt.</p><div id="banterReplies"></div>
 <div class="actions"><button class="primary">Kaydet</button></div></form></article>
-</div></div>
 </section>
 <section id="records" class="page" hidden>
 <article><div class="filters"><input id="logQuery" type="search" maxlength="64" placeholder="Üye, yetkili, işlem, not veya mesaj metni" aria-label="Loglarda ara"><select id="logKind" aria-label="Kayıt türü"></select><select id="logState" aria-label="İnceleme durumu"><option value="">Tüm kayıtlar</option><option value="open">İncelenmeyen</option><option value="done">İncelenen</option></select></div>

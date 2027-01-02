@@ -1,0 +1,109 @@
+/* Ortak form alanları, açılır listeler ve sayfa yerleşimi. Sunucu bu dosyayı en sona ekler. */
+@media screen{
+/* Yazı alanı, tarih ve liste aynı yükseklikte durur. */
+input:not([type=checkbox],[type=radio],[type=color],[type=range]),select{min-height:44px;padding:9px 14px;font:inherit;font-size:14px;line-height:1.5}
+input,select,textarea{transition:border-color .15s}
+:is(input,select,textarea):hover:not(:disabled){border-color:var(--hint)}
+input::placeholder,textarea::placeholder{color:var(--hint);opacity:.75}
+select,select#target{appearance:none;-webkit-appearance:none;padding-right:38px;cursor:pointer;text-overflow:ellipsis;background-color:var(--well);background-image:linear-gradient(45deg,transparent 50%,var(--hint) 50%),linear-gradient(135deg,var(--hint) 50%,transparent 50%);background-position:right 20px top 50%,right 15px top 50%;background-size:5px 5px;background-repeat:no-repeat}
+select[aria-expanded=true]{border-color:var(--accent)}
+select:disabled{cursor:not-allowed}
+/* Açılır liste */
+#picker{position:fixed;inset:auto;margin:0;padding:6px;overflow:hidden;border:1px solid var(--edge);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 14px 40px #0006}
+#picker:popover-open{display:flex;flex-direction:column;gap:6px}
+#picker input{flex:none;width:100%;min-height:40px;margin:0;outline:none}
+#picker input:focus{border-color:var(--accent)}
+#pickerList{overflow:auto;overscroll-behavior:contain;outline:none}
+.pickRow{display:flex;align-items:center;gap:10px;min-height:38px;padding:7px 10px;border-radius:8px;font-size:14px;line-height:1.4;cursor:pointer;overflow-wrap:anywhere}
+.pickRow span{flex:1;min-width:0}
+.pickRow.now{background:var(--rise)}
+.pickRow[aria-selected=true]{background:var(--pick);font-weight:600}
+.pickRow.now[aria-selected=true]{outline:1px solid var(--accent);outline-offset:-1px}
+.pickRow[aria-disabled=true]{opacity:.5;cursor:default}
+.pickRow[aria-selected=true]:after{content:"";flex:none;width:11px;height:6px;margin:-4px 2px 0;border:solid var(--accent);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+.pickGroup,.pickNone{padding:9px 10px 4px;font-size:12px;color:var(--hint)}
+/* Onay kutusu ve açma anahtarı */
+input[type=checkbox]{appearance:none;-webkit-appearance:none;position:relative;display:inline-block;flex:none;width:20px;height:20px;min-width:0;min-height:0;margin:0;padding:0;border:1px solid var(--hint);border-radius:6px;background:var(--well);vertical-align:-5px;cursor:pointer}
+input[type=checkbox]:before{content:"";position:absolute;left:50%;top:44%;width:6px;height:11px;border:solid #fff;border-width:0 2px 2px 0;transform:translate(-50%,-50%) rotate(45deg);opacity:0}
+input[type=checkbox]:checked{background:var(--blue);border-color:var(--blue)}
+input[type=checkbox]:checked:before{opacity:1}
+input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
+input[type=checkbox]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.field.check{align-items:center}
+.field.check:has(small){align-items:flex-start}
+.field.check>input[type=checkbox]{width:42px;height:24px;border:0;border-radius:24px;background:#5a6379}
+.field.check>input[type=checkbox]:before{left:3px;top:3px;width:18px;height:18px;border:0;border-radius:50%;background:#fff;opacity:1;transform:none;transition:transform .15s}
+.field.check>input[type=checkbox]:checked{background:#2fa871}
+.field.check>input[type=checkbox]:checked:before{transform:translateX(18px)}
+/* Kutuların içinde fazladan üst ve alt boşluk kalmaz. */
+article>.headline:first-child,article>.filters:first-child,.pulseBox>.headline:first-child{margin-top:0}
+article>.headline:first-child{margin-bottom:12px}
+article>:is(p,.emptyNote):last-child,article>:last-child>:is(p,.emptyNote,.field):last-child{margin-bottom:0}
+.split{align-items:start}
+.opsFields label{align-content:start;font-size:14px}
+.opsFields :is(input,select){margin:0}
+#history+button{margin-top:14px}
+#autoMod article+article{margin-top:18px}
+.filters label{font-size:13px;color:var(--hint)}
+.filters>button{min-height:44px}
+.filters label.check{display:flex;align-items:center;color:var(--text)}
+#flows .flowPair,#shortForm .flowPair{align-items:end}
+#shortNames .flowPair{align-items:center}
+#shortNames input:not([type=checkbox]){margin:0}
+#shortForm label:has(>input[type=checkbox]){padding:6px 0}
+#flowTest{min-height:44px;margin-bottom:14px}
+#flows :is(input,select){margin:0}
+.flowLine:last-child{border-bottom:0}
+/* Açılan bölümler */
+article details:not(.emptyNote)>summary{list-style:none;cursor:pointer}
+article details>summary::-webkit-details-marker{display:none}
+article details>summary:before{content:"";display:inline-block;width:6px;height:6px;margin:0 11px 2px 2px;border:solid var(--hint);border-width:0 2px 2px 0;transform:rotate(-45deg)}
+article details[open]>summary:before{transform:rotate(45deg)}
+/* Yan menü: sayı okun solunda, ok hep sağ kenarda */
+#tabs summary:after{content:"";order:4;flex:none;width:7px;height:7px;margin:-4px 3px 0 auto;border:solid var(--hint);border-width:0 2px 2px 0;transform:rotate(45deg)}
+#tabs details[open] summary:after{margin-top:4px;transform:rotate(225deg)}
+#tabs summary .count{margin-left:auto}
+#tabs details:not([open]) summary:has(.count:not([hidden])):after{margin-left:0}
+/* Sunucu sistemleri */
+#systems .split{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:14px}
+#systems .badge,#flows .badge{border:1px solid var(--line);background:var(--rise);color:var(--hint)}
+#systems label.check input{width:20px}
+#systems label.check{min-height:32px}
+#sysBanter :is(h3,p){margin:0}
+#sysBanter h3{margin-top:10px;font-size:15px}
+#banterRooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:0 14px}
+#banterReplies{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px;align-items:start}
+#banterReplies details{padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--rise);font-size:14px}
+#banterReplies details[open]{grid-column:1/-1}
+#banterReplies p{margin:8px 0}
+/* Panel erişimi */
+#accessForm{display:grid;gap:18px;margin-bottom:18px}
+#accessForm article{margin:0}
+#accessRole{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,360px);gap:8px 32px;align-items:center}
+#accessRole p{margin:4px 0 0}
+#accessRole .field{margin:0}
+.accessCard{display:flex;flex-direction:column;gap:16px}
+.accessCard :is(.headline,.pills,.field,p){margin:0}
+.accessHead p{font-size:13px;margin-top:3px}
+.accessHead .field{flex:none;align-items:center;min-height:0;font-size:14px}
+.accessCard h3{margin:0 0 8px;font-size:13px;color:var(--hint);font-weight:600}
+.accessList{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:7px 16px;margin:0;padding:0;list-style:none;font-size:14px}
+.accessList li{position:relative;padding-left:20px;line-height:1.45}
+.accessList li:before{content:"";position:absolute;left:2px;top:5px;width:9px;height:5px;border:solid var(--mint);border-width:0 0 2px 2px;transform:rotate(-45deg)}
+}
+/* Geniş ekranda içerik dar bir şeritte kalmaz. */
+@media screen and (min-width:901px){
+main.wrap{max-width:1480px}
+main:has(#dashboard:not([hidden]) #tabs:not([hidden])){margin-left:max(var(--rail),calc((100% + var(--rail) - 1480px)/2))}
+}
+@media screen and (min-width:651px){
+#metrics{display:flex;flex-wrap:wrap}
+#metrics .metric{flex:1 1 max(205px,22%)}
+}
+@media screen and (max-width:1100px){#systems .split{grid-template-columns:minmax(0,1fr)}}
+/* Telefonda 16 pikselden küçük yazı, alana dokununca sayfayı büyütür. */
+@media screen and (max-width:760px){
+input:not([type=checkbox],[type=radio],[type=color],[type=range]),select{font-size:16px}
+#accessRole{grid-template-columns:minmax(0,1fr)}
+}
+@media(prefers-reduced-motion:reduce){input,select,textarea,input[type=checkbox]:before{transition:none!important}}
