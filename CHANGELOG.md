@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.4.1
+
+- **Gerçek rol adları** · Panel, işlem geçmişi ve /profil topluluk rollerini Discord’daki güncel adıyla gösterir. Rolün adını değiştirmek bağlantısını bozmaz.
+
 ## 14.4.0
 
 - **Bütün roller** · Botun altındaki her rol panelde tek listeden boyanır. Yalnızca renk değişir, işlem geçmişinden geri alınır. Yönetici, Moderatör ve Kayıt Yetkilisi için hazır öneri vardır.

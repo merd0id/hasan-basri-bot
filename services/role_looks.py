@@ -361,7 +361,7 @@ def overview(store, g):
             for key, (name, tones) in THEMES.items()
         ],
         "tints": [
-            [code, club.NAMES[code], *hexes(r), r.hoist, f"#{rgb:06x}"]
+            [code, r.name, *hexes(r), r.hoist, f"#{rgb:06x}"]
             for code, rgb in club.COLORS.items()
             if (r := club.role_for(store, g, code))
         ],

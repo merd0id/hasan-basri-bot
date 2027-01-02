@@ -71,8 +71,8 @@ def overview(bot, g):
     return {
         "strip": store.get(gid, "auto_strip") == "1",
         "club": [
-            [k, v, bool(club.role_for(store, g, k)), k in club.SPECIAL]
-            for k, v in club.NAMES.items()
+            [k, club.label(store, g, k), bool(club.role_for(store, g, k)), k in club.SPECIAL]
+            for k in club.NAMES
         ],
         "looks": role_looks.overview(store, g),
         "order": role_order.overview(bot, g),
@@ -208,7 +208,7 @@ async def update(bot, g, data):
         hoist = flag(data, "hoist")
         await role_looks.style(store, g, code, main, hoist, second)
         tone = " → ".join(c for c in (main, second) if c) or "renksiz"
-        return f"{club.NAMES[code]} • {tone}" + (" • ayrı gösterilir" if hoist else "")
+        return f"{club.label(store, g, code)} • {tone}" + (" • ayrı gösterilir" if hoist else "")
     if op == "clubTheme":
         # Geri alma, tema adı yerine rollerin önceki renklerini gönderir.
         if "looks" in data:
@@ -245,7 +245,7 @@ async def update(bot, g, data):
         uid = snowflake(data, "uid")
         days = number(data, "days", 0, 365)
         await club.change(store, g, uid, code, days, remove=op == "clubRemove")
-        return f"{uid} • {club.NAMES[code]} • " + (
+        return f"{uid} • {club.label(store, g, code)} • " + (
             "kaldırıldı" if op == "clubRemove" else f"{days} gün" if days else "süresiz"
         )
     if op == "strip":
