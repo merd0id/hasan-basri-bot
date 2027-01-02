@@ -147,18 +147,16 @@ role_lengths = spans("owner", ("1 saat", "1 gün", "1 hafta", "2 hafta", "1 ay")
 event_lengths = spans("mod", ("1 saat", "2 saat", "3 saat", "1 gün"), 1440)
 
 
-# Sunucuda o ceza türünde en çok yazılan sebepleri, yetmezse hazır sebepleri önerir. Botun kendi
+# Sunucuda o ceza türünde en çok yazılan sebepleri, yetmezse hazır sebepleri verir. Botun kendi
 # yazdığı otomatik sebepler listeye girmez.
-# Çağıran: cogs.moderation.Moderation.
-# Kullandığı: matching.
-@suggestions("mod")
-def reasons(i, current):
+# Çağıran: reasons, services.member_panel.card, services.live_panel.report_rows.
+def common_reasons(bot, gid, action, limit=8):
     """Sık kullanılan ceza sebepleri."""
     found = []
-    for (text,) in i.client.store.db.execute(
+    for (text,) in bot.store.db.execute(
         """SELECT reason FROM cases WHERE guild=? AND action=? AND actor!=? AND status='completed'
         ORDER BY id DESC LIMIT 300""",
-        (i.guild_id, ACTIONS.get(i.command.name, "warn"), i.client.user.id if i.client.user else 0),
+        (gid, action, getattr(getattr(bot, "user", None), "id", 0)),
     ):
         # Süreli cezalarda sebebin başında dakika yazar.
         text = re.sub(r"^\d+ dk • ", "", text).strip()
@@ -166,7 +164,17 @@ def reasons(i, current):
             found.append(text)
     often = [text for text, _ in Counter(found).most_common(15)]
     known = {fold(text) for text in often}
-    rows = often + [text for text in REASONS if fold(text) not in known]
+    return (often + [text for text in REASONS if fold(text) not in known])[:limit]
+
+
+# Sebep alanına sunucuda sık yazılan sebepleri önerir.
+# Çağıran: cogs.moderation.Moderation.
+# Kullandığı: common_reasons, matching.
+@suggestions("mod")
+def reasons(i, current):
+    """Sık kullanılan ceza sebepleri."""
+    action = ACTIONS.get(i.command.name, "warn")
+    rows = common_reasons(i.client, i.guild_id, action, 25)
     return matching([(text, text) for text in rows], current)
 
 

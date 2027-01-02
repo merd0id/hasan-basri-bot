@@ -38,12 +38,14 @@
 <button data-page="overview" data-icon="home" aria-pressed="true">Genel bakış</button>
 <div id="pinBox" hidden><p class="navTitle">Sabitlenenler</p><div id="pinRows"></div></div>
 <details name="menu"><summary data-icon="users">Topluluk<i class="count" data-sum hidden></i></summary>
+<button data-page="work" data-icon="clipboard">İş kuyruğu<i class="count" data-count="work" hidden></i></button>
 <button data-page="watch" data-icon="live">Canlı durum<i class="count live" data-count="voice" hidden></i></button>
 <button data-page="roster" data-icon="user">Üyeler</button>
 <button data-page="applications" data-icon="form">Başvurular<i class="count" data-count="pending" hidden></i></button>
 <button data-page="tickets" data-icon="ticket">Destek talepleri<i class="count" data-count="tickets" hidden></i></button>
 <button data-page="reports" data-icon="alert">Mesaj bildirimleri<i class="count" data-count="reports" hidden></i></button>
 <button data-page="cases" data-icon="gavel">Ceza merkezi<i class="count" data-count="appeals" hidden></i></button>
+<button data-page="team" data-icon="handshake">Ekip</button>
 <button data-page="stats" data-icon="chart" data-short="İstatistikler">İstatistik ve ekonomi</button>
 <button data-page="community" data-icon="trophy" data-in="stats">Sıralama ve ekonomi</button>
 </details>
@@ -138,6 +140,11 @@
 </article></div>
 <button id="lookOpen" type="button" class="primary" data-icon="eye">Önizle</button></section>
 <section id="staffHome" class="page" hidden><div id="staffHomeBody"></div></section>
+<section id="work" class="page" hidden><article><div id="workFilters" class="chips" role="group" aria-label="İş süzgeci"></div><small id="workInfo" role="status"></small><div id="workRows"></div>
+<p class="mockNote workKeys"><kbd>J</kbd> <kbd>K</kbd> satır değiştirir · <kbd>Enter</kbd> açar · <kbd>U</kbd> üstlenir · <kbd>B</kbd> bırakır</p></article></section>
+<section id="team" class="page" hidden><div class="topActs"><button id="teamLeave" type="button" class="primary" data-icon="calendar">İzin gir</button><button id="teamGive" type="button" data-icon="handshake">İşlerimi devret</button><button id="teamNote" type="button" data-icon="pencil">Not bırak</button></div>
+<div id="teamStats" class="staffTiles"></div><div id="teamBoard"></div>
+<article><h2>İzinler</h2><div id="teamLeaves"></div></article><article><h2>Ekip notları</h2><div id="teamNotes"></div></article></section>
 <section id="banned" class="page" hidden><article><input id="bannedQuery" type="search" maxlength="64" placeholder="Kullanıcı adı veya kimlik" aria-label="Yasaklı hesap bul"><small id="bannedInfo" role="status"></small><div id="bannedRows"></div><button id="bannedMore" type="button" class="more" hidden>Daha fazla göster</button></article></section>
 <section id="access" class="page" hidden><div id="accessNotes"></div><article><h2>Girişler</h2><form id="accessForm"></form></article><div id="accessCards"></div><article id="accessSessions"></article></section>
 <section id="roster" class="page" hidden>
@@ -413,7 +420,7 @@
 </section>
 </main>
 <div id="saveBar" role="region" aria-label="Kaydedilmemiş değişiklikler" hidden><span id="saveText">Kaydedilmemiş değişikliklerin var.</span><button id="saveDiff" type="button">Farkları gör</button><button id="saveReset" type="button">Vazgeç</button><button id="saveNow" type="button" class="primary">Kaydet</button></div>
-<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span data-icon="home"></span>Genel</button><button data-dock="staffHome" class="staffOnly"><span data-icon="home"></span>İşler</button><button data-dock="reports" class="staffOnly"><span data-icon="alert"></span>Bildirim<i class="count" data-count="reports" hidden></i></button><button data-dock="roster"><span data-icon="users"></span>Üyeler</button><button data-dock="applications"><span data-icon="form"></span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span data-icon="ticket"></span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span data-icon="menu"></span>Menü</button></nav>
+<nav id="dock" aria-label="Hızlı gezinme" hidden><button data-dock="overview"><span data-icon="home"></span>Genel</button><button data-dock="staffHome" class="staffOnly"><span data-icon="home"></span>İşler</button><button data-dock="work" class="staffOnly"><span data-icon="clipboard"></span>Kuyruk<i class="count" data-count="work" hidden></i></button><button data-dock="roster"><span data-icon="users"></span>Üyeler</button><button data-dock="applications"><span data-icon="form"></span>Başvuru<i class="count" data-count="pending" hidden></i></button><button data-dock="tickets"><span data-icon="ticket"></span>Talepler<i class="count" data-count="tickets" hidden></i></button><button id="dockMenu"><span data-icon="menu"></span>Menü</button></nav>
 <div id="sessionBox" popover role="dialog" aria-labelledby="sessionTitle"><h2 id="sessionTitle">Oturum süresi</h2>
 <div class="sessionLine"><span id="idleName">İşlem yapmazsan kapanır</span><strong id="idleLeft"></strong></div><progress id="idleMeter" max="900" aria-labelledby="idleName"></progress>
 <div class="sessionLine"><span id="limitName">8 saatlik sınır</span><strong id="limitLeft"></strong></div><progress id="limitMeter" max="28800" aria-labelledby="limitName"></progress>

@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.33.0"
+version: "12.34.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.33.0 · 94 komut · 25 konu
+v12.34.0 · 95 komut · 25 konu
 
 ## 12.0 yenilikleri
 
@@ -183,7 +183,11 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **Site görünümü** sayfasında tanıtım sitesi için bir palet seç veya renkleri kendin ayarla. RGB paletinde renkler sürekli döner. Yazıları, soruları ve görünen bölümleri aynı sayfadan değiştir. Önizleme sen yazdıkça yenilenir, Kaydet’e basınca siteye geçer. Eski görünümler bölümünden önceki kayda dönebilirsin. Cihaza uy seçiliyken site ve panel, bilgisayarın veya telefonun açık ya da koyu temasını izler.
 
-**Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Listeyi role göre süzebilir, katılım tarihine veya ada göre sıralayabilirsin. **Rol ver veya al** ile üyeyi ve rolü listeden seç. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir ve her işlem panel geçmişine yazılır.
+**Üyeler** sayfasında adı, kullanıcı adını veya kimliği yaz. Listeyi role göre süzebilir, katılım tarihine veya ada göre sıralayabilirsin. **Rol ver veya al** ile üyeyi ve rolü listeden seç. Üyeye dokununca sicili, rolleri ve işlemleri açılır. Ceza işlemleri için sebep gerekir, sunucuda sık yazılan sebepler alanın altında düğme olarak çıkar ve her işlem panel geçmişine yazılır.
+
+**İş kuyruğu** mesaj bildirimlerini, destek taleplerini, içerik kayıtlarını ve başvuruları tek listede toplar. Geciken ve öncelikli işler üstte durur. Bildirim 2 saat, talep 12 saat, kayıt ve başvuru 24 saat içinde ele alınmazsa gecikmiş sayılır. İşi üstlenince ekip kimin ilgilendiğini görür, moderatör başkasının bildirimini veya kaydını sonuçlandıramaz. Bildirim ve kayıtta üstlenme 2 saat sonra kendiliğinden düşer. Klavyede J ve K satır değiştirir, Enter işi açar, U üstlenir, B bırakır.
+
+**Ekip** sayfasında izin gir, işlerini başka bir yetkiliye devret veya not bırak. İzin başlayınca kişinin üstündeki işler sıraya döner ve izin bitene kadar kimse ona iş devredemez. Kurucu ve yönetici burada kişi başına açık işi, ortalama ilk yanıtı ve son 30 günün işlem sayılarını da görür.
 
 **Ceza merkezi** bütün cezaları tek listede toplar. Üyeye, yetkiliye, türe ve tarihe göre süz. Karar bekleyen içerik kayıtları ve itirazlar sayfanın üstünde durur, kararın üyeye özel mesajla gider. Uyarıyı satırındaki düğmeyle silebilirsin.
 
@@ -197,13 +201,13 @@ Sunucu adını kontrol et. Oturum işlem yapmazsan 15 dakikada, her durumda 8 sa
 
 **Panel işlemleri** sayfasında kayıtları bölüme, kişiye veya değere göre süz. Geri alınabilen ayarlarda **Geri al** düğmesi görünür ve önceki değer onayından sonra kaydedilir. Aynı ayar sonradan değiştiyse önce en yeni değişikliği geri al. Üye işlemleri, gönderilmiş mesajlar ve profil açıklaması geri alınamaz.
 
-**Zil** düğmesi yeni itirazları, bekleyen başvuruları, yanıtsız talepleri ve mesaj bildirimlerini listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
+**Zil** düğmesi ekip notlarını, yeni itirazları, bekleyen başvuruları, yanıtsız talepleri ve mesaj bildirimlerini listeler. Buradan masaüstü bildirimini açarsan panel başka bir sekmenin arkasındayken de haber alırsın. Panel sekmesi veya oturum kapalıysa bildirim gelmez.
 
 **Kurulum** sayfasında bir ayar grubu seç, alanları değiştir ve **Kaydet**’e bas. Bot, komutlardaki rol ve kanal denetimlerini burada da uygular.
 
 Birbirine yakın sayfalar menüde tek satırda durur, aralarında sayfanın üstündeki sekmelerle geçersin.
 
-Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K kısayolunu kullan.
+Telefonda alt menüyü, bilgisayarda **Ara** düğmesini veya ⌘K ile Ctrl+K kısayolunu kullan. Yönetici ve moderatör de aynı kısayolla üye, işlem ve sayfa arar.
 
 ## Paneli okuma
 
@@ -240,7 +244,9 @@ Yetkililer panele kendi Discord hesaplarıyla girer. İki rolün ekranı ayrıd�
 | Sesten çıkarma ve taşıma | Var | Var |
 | Mesaj bildirimleri | Var | Var |
 | Talep üstlenme, yanıtlama, kapatma | Var | Var |
-| Talebi devretme, konusunu değiştirme, üye ekleme | Yok | Var |
+| İş kuyruğu, kendi işini devretme, kendi iznini girme, not bırakma | Var | Var |
+| Başkasının işini devralma veya devretme, ekibin iş yükü ve izinleri | Yok | Var |
+| Talebin konusunu değiştirme, talebe üye ekleme | Yok | Var |
 | Üyelik başvurusuna karar verme | Yok | Var |
 | Atma, yasaklama, yasak kaldırma, uyarı silme | Yok | Var |
 | İçerik kaydına ve itiraza karar verme | Var | Var |
@@ -837,6 +843,14 @@ Yeni adını yaz veya profil adına dönmek için boş gönder. Bekleme süresi 
 Alanlar · `üye* · isim* · sebep*`
 
 Takma adı değiştirmeden önce hedefi doğrula. Botun Takma Adları Yönet izni gerekir.
+
+#### /yetkili
+
+**Moderatör veya kurucu** · Bekleyen işleri gösterir, üstlenmeni ve bitirmeni sağlar.
+
+`/yetkili`
+
+Bildirim, destek talebi, itiraz ve başvurular en acili üstte sıralanır. İşi seç, üstlen, sonuçlandır veya devret. İzin girersen üstündeki işler sıraya döner. Moderatör başvuruları görmez ve başkasının işini alamaz. Web panelinde aynı liste İş kuyruğu sayfasındadır.
 
 #### /sicil
 

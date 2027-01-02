@@ -83,13 +83,15 @@ function caseRow(c){
 // Çağıran: loadCases, drawWaiting.
 // Kullandığı: caseActs, manage.js group, manage.js memberLink, manage.js photo, manage.js tag,
 // manage.js ago, app.js link.
-function drawWaiting(rows,all=false){
+function drawWaiting(rows,all=spotted?.page==="cases"){
   el("caseWaiting").replaceChildren(...rows.slice(0,all?rows.length:WAIT_SHOWN).map(c=>{
     const card=item("article","","deskCard");
-    card.append(group("caseLine",photo(c.avatar,c.name),group("grow",memberLink(c.target,c.name),item("small","#"+c.id+" · "+ago(c.created))),tag(c.appealed?"İtiraz":"İnceleme",c.appealed?"bad":"warn")),
-      item("p",c.reason),group("deskActs",...caseActs(c),c.url&&link("Mesajı aç ↗",c.url)));
+    card.append(...[group("caseLine",photo(c.avatar,c.name),group("grow",memberLink(c.target,c.name),item("small","#"+c.id+" · "+ago(c.created))),tag(c.appealed?"İtiraz":"İnceleme",c.appealed?"bad":"warn")),
+      c.claimed&&group("pills",tag("İlgilenen "+c.claimed)),item("p",c.reason),group("deskActs",...caseActs(c),claimFrom("case",c.id,c.claimed),c.url&&link("Mesajı aç ↗",c.url))].filter(Boolean));
+    card.dataset.ref=c.id;
     return card;
   }),...(all||rows.length<=WAIT_SHOWN?[]:[press("Bekleyen diğer "+(rows.length-WAIT_SHOWN)+" kaydı göster",()=>drawWaiting(rows,true),"more")]));
+  paintSpot("cases");
 }
 // Yazma durunca aramayı başlatır.
 // Kullandığı: manage.js guard, loadCases.

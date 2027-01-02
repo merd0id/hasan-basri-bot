@@ -1,5 +1,14 @@
 # Sürüm geçmişi
 
+## 12.34.0
+
+Yetkililerin işleri tek listede toplandı. Yeni komut `/yetkili`, toplam 95 komut.
+
+- **İş kuyruğu** · Mesaj bildirimleri, destek talepleri, içerik kayıtları ve başvurular panelde tek sayfada, en acili üstte. Bildirim ve içerik kaydı da artık üstlenilir. Moderatör başkasının üstlendiği bildirimi veya kaydı sonuçlandıramaz.
+- **Hızlı işlem** · Ctrl+K araması yönetici ve moderatöre açıldı. Ceza formlarında sunucuda sık yazılan sebepler, bildirimde hazır süreler tek dokunuşla girilir. Kuyrukta J, K, Enter, U ve B tuşları çalışır.
+- **Discord’da yetkili ekranı** · `/yetkili` aynı kuyruğu telefonda açar. Bildirim, talep, kayıt ve başvuru oradan sonuçlanır. Yetki sınırları panelle aynıdır. Bildirim kartına **Üstlen** düğmesi geldi.
+- **Ekip** · Yetkili izin girer, işlerini devreder ve not bırakır. İzin başlayınca işleri sıraya döner. Kurucu ve yönetici geciken işi, ortalama ilk yanıtı ve kişi başına iş yükünü görür.
+
 ## 12.33.0
 
 Komutlar geliştirildi. Yeni slash komutu yok, sayı 94.

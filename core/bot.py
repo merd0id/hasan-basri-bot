@@ -34,6 +34,7 @@ from cogs.policy import Policy
 from cogs.ranks import Ranks
 from cogs.registration import Registration
 from cogs.safety import Safety
+from cogs.staff import Staff
 from cogs.starboard import Starboard
 from cogs.stats import Stats
 from cogs.streams import Streams
@@ -116,6 +117,7 @@ class Bot(commands.Bot):
             Streams(self),
             Tournaments(self),
             Dashboard(self),
+            Staff(),
         ):
             await self.add_cog(module)
         decorate(self.tree)

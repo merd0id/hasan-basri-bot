@@ -177,7 +177,7 @@ def test_screens_differ_and_hide_data(bot, g):
         for state in (mod, admin):
             assert not {"modules", "history", "logs", "people", "channels", "ui"} & state.keys()
         one, two = [(await call(w, "home"))[1]["home"] for w in ("mod", "admin")]
-        assert "team" not in one and "team" in two and "mine" in one
+        assert "mine" in one and "mine" not in two and "queue" in two
         # Yetkili, kendi mesajı hakkındaki bildirimi görmez.
         rows = (await call("mod", "desk", view="reports"))[1]["desk"]["data"]["waiting"]
         assert [r["user"] for r in rows] == [str(MEMBER)] and mod["live"]["reports"] == 1

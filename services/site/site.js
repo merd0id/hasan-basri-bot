@@ -825,6 +825,14 @@ const guide = [
     ]
   ],
   [
+    "yetkili",
+    "Moderasyon kayıtları",
+    "Bekleyen işleri gösterir, üstlenmeni ve bitirmeni sağlar.",
+    "",
+    "Bildirim, destek talebi, itiraz ve başvurular en acili üstte sıralanır. İşi seç, üstlen, sonuçlandır veya devret. İzin girersen üstündeki işler sıraya döner. Moderatör başvuruları görmez ve başkasının işini alamaz. Web panelinde aynı liste İş kuyruğu sayfasındadır.",
+    []
+  ],
+  [
     "logara",
     "Moderasyon kayıtları",
     "Erişebildiğin son 7 günlük kayıtları filtrele ve log kartlarını aç.",

@@ -19,6 +19,8 @@ EVENTS = {
     "manual": "✍️ Elle kaydedildi",
     "claimed": "🔍 Başvuru üstlenildi",
     "transferred": "🔁 Başvuru devralındı",
+    "assigned": "🤝 Başvuru devredildi",
+    "released": "↩️ Başvuru sıraya döndü",
     "edited": "📝 Bilgiler düzenlendi",
     "color": "🎨 Renk değiştirildi",
     "voice": "🎙️ Sesli teyit kaydedildi",

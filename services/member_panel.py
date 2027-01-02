@@ -7,6 +7,7 @@ import discord
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from core.permissions import staff_level
+from core.suggest import ACTIONS, common_reasons
 from database.logbook import fold
 from database.release import credit, record
 from database.store import Denied
@@ -276,6 +277,7 @@ async def card(bot, g, uid):
         "wallet": wallet,
         "bank": bank,
         "warnings": warnings.count(store, gid, uid),
+        "reasons": {op: common_reasons(bot, gid, op) for op in ACTIONS.values()},
         "invites": [invited[0], invited[1], int(store.get(gid, f"bonus:{uid}", 0))],
         "inviter": [str(inviter[0]), name_of(g, inviter[0])] if inviter and inviter[0] else None,
         "cases": [

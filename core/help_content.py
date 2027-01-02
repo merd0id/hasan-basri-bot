@@ -27,7 +27,7 @@ TOPICS = {
     "Kayıt kurulumu": ["karşılama", "kayıtkur", "kayıtpaneli"],
     "Uyarı ve kısıtlama": ["uyar", "uyarısil", "sustur", "susturmakaldır"],
     "Üyelik yaptırımları": ["at", "yasakla", "yasakkaldır"],
-    "Moderasyon kayıtları": ["logara", "isimdeğiştir", "sicil", "notekle", "cezalar"],
+    "Moderasyon kayıtları": ["yetkili", "logara", "isimdeğiştir", "sicil", "notekle", "cezalar"],
     "Kanal yönetimi": ["kilitle", "kilitaç", "yavaşmod", "temizle"],
     "Koruma ve acil durum": ["baskın", "filtre", "güvenlik", "korumaayar", "acildurum"],
     "Seviye ve kart": ["puanbilgi", "seviye", "kart"],
@@ -232,6 +232,10 @@ GUIDE = {
     "notekle": (
         "üye:@Deniz not:İtiraz incelendi",
         "Yalnızca gerekli bilgileri kaydet. Özel yazışmaları veya kişisel verileri ekleme.",
+    ),
+    "yetkili": (
+        "",
+        "Bildirim, destek talebi, itiraz ve başvurular en acili üstte sıralanır. İşi seç, üstlen, sonuçlandır veya devret. İzin girersen üstündeki işler sıraya döner. Moderatör başvuruları görmez ve başkasının işini alamaz. Web panelinde aynı liste İş kuyruğu sayfasındadır.",
     ),
     "cezalar": (
         "",
