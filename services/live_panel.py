@@ -10,9 +10,10 @@ import discord
 from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from core.permissions import admin_role
-from database import report_store
+from core.suggest import common_reasons
+from database import report_store, staff
 from database.store import Denied
-from services import case_panel, live_status, panel_home, reports, setup_guide
+from services import case_panel, live_status, panel_home, reports, setup_guide, workload
 from services.member_panel import avatar, name_of
 from services.message_match import KINDS, MessageMatch
 from services.panel_fields import CHATS, Field, lists, parse, read, snowflake
@@ -138,6 +139,7 @@ def counts(bot, g):
         ],
         "attention": panel_home.attention(bot, g),
         "notices": panel_home.notices(bot, g),
+        **workload.summary(bot, g, g.owner_id, "owner"),
     }
     return {**data, "mark": panel_home.mark(data)}
 
@@ -328,11 +330,15 @@ def tickets(bot, g):
         )
     roles = store.roles(g.id)
     teams = [g.get_role(roles[0]) if roles else None, admin_role(store, g)]
-    staff = {m.id: m for role in teams for m in getattr(role, "members", [])}
+    people = {m.id: m for role in teams for m in getattr(role, "members", [])}
+    resting = staff.away(db, g.id)
     return {
         "open": rows,
         "topics": [[t, t] for t in topics(store.get(g.id, "topics", ",".join(TOPICS)))],
-        "staff": [[str(m.id), m.display_name] for m in list(staff.values())[:100]],
+        "staff": [
+            [str(m.id), m.display_name + (" · izinli" if m.id in resting else "")]
+            for m in list(people.values())[:100]
+        ],
         "presets": presets(store, g.id),
         # Son otuz günde ilk yanıt verilen talep sayısı ve ortalama bekleme, saniye.
         "replies": db.execute(
@@ -395,7 +401,7 @@ def channels(bot, g):
 # services.member_panel.avatar.
 def report_rows(bot, g):
     """Aynı mesajın bildirimlerini tek satırda topla. Mesaj metni saklanmaz, Discord’da açılır."""
-    waiting = {}
+    waiting, owners = {}, staff.claims(bot.store.db, g.id, "report")
     for row in report_store.rows(bot.store.db, g.id, True):
         entry = waiting.setdefault(
             row.message,
@@ -409,6 +415,8 @@ def report_rows(bot, g):
                 "url": f"https://discord.com/channels/{g.id}/{row.channel}/{row.message}",
                 "deleted": bool(row.deleted),
                 "created": row.created,
+                "message": str(row.message),
+                "claimed": name_of(g, owners[row.message]) if row.message in owners else "",
                 "by": [],
             },
         )
@@ -425,7 +433,8 @@ def report_rows(bot, g):
         ]
         for row in report_store.rows(bot.store.db, g.id, False)
     ]
-    return {"waiting": list(waiting.values()), "recent": recent}
+    reasons = {op: common_reasons(bot, g.id, op) for op in ("warn", "timeout")}
+    return {"waiting": list(waiting.values()), "recent": recent, "reasons": reasons}
 
 
 VIEWS = {

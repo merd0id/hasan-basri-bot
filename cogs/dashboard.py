@@ -73,6 +73,10 @@ MANAGE = {
     "access",
     "accessSave",
     "accessClose",
+    "work",
+    "workAct",
+    "team",
+    "teamAct",
 }
 # Gövdesi büyük olabilen kayıtlar. Diğer istekler 8 KiB ile sınırlıdır.
 BODY_LIMITS = {
@@ -472,6 +476,7 @@ class Dashboard(commands.Cog):
                     "design",
                     "staff",
                     "archive",
+                    "work",
                 ):
                     extra = filename.replace("app", part)
                     content += "\n" + (STATIC / extra).read_text(encoding="utf8")
@@ -797,7 +802,9 @@ class Dashboard(commands.Cog):
             log_search,
             previews,
             setup_panel,
+            staff_team,
             stats_report,
+            workload,
         )
 
         bot = self.bot
@@ -811,6 +818,18 @@ class Dashboard(commands.Cog):
             if action == "cases":
                 can = ("revoke", "review")
                 return web.json_response({"cases": case_panel.listing(bot, g, actor, data, can)})
+            if action == "work":
+                return web.json_response({"work": workload.listing(bot, g, actor, "owner")})
+            if action == "team":
+                return web.json_response({"team": staff_team.overview(bot, g, actor, "owner")})
+            if action in ("workAct", "teamAct"):
+                async with self.lock:
+                    if g.owner_id != actor or g.id not in bot.allowed:
+                        raise web.HTTPForbidden()
+                    module = workload if action == "workAct" else staff_team
+                    note = await module.act(bot, g, actor, "owner", data)
+                self.remember(g.id, actor, "Ekip", note[:200])
+                return web.json_response({"note": note, "live": live_panel.counts(bot, g)})
             if action == "logs":
                 return web.json_response({"logs": log_search.listing(bot, g, data)})
             if action == "calendar":

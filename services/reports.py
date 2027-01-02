@@ -11,9 +11,10 @@ import discord
 
 from core.audit import audit_event
 from core.errors import error
-from core.permissions import access, check_target
+from core.permissions import access, check_target, staff_level
 from core.theme import GRAY, GREEN
 from core.ui import reply
+from database import staff
 from database.report_store import COLUMNS, OUTCOMES, Report
 from database.store import Denied
 from services.delete_actor import mark_own
@@ -25,7 +26,9 @@ BUTTONS = {
     "mute": ("Sustur", "🔇"),
     "delete": ("Mesajı sil", "🗑️"),
     "close": ("Bildirimi kapat", "☑️"),
+    "claim": ("Üstlen", "🙋"),
 }
+OWNER = "Üstlenen"
 # Aynı mesajın bildirimlerini iki yetkili aynı anda işlerse üye iki ceza almasın.
 BUSY = set()
 
@@ -33,9 +36,11 @@ BUSY = set()
 # Bildirimi veritabanından yeniden okur ve yetkiliyi sınar. Kendi mesajı hakkındaki bildirimi
 # kapatmayı ve ikinci kez sonuçlandırmayı engeller.
 # Çağıran: punish, remove, finish, ReportAction.callback.
-# Kullandığı: core.permissions.access, database.store.Denied.
+# Kullandığı: core.permissions.access, database.store.Denied, services.workload.guard.
 def find(i, number, closed=False):
-    """Yetkiyi ve bildirimin güncel durumunu denetle."""
+    """Yetkiyi, bildirimin güncel durumunu ve sahibini denetle."""
+    from services.workload import guard
+
     guild, owner, _ = access(i)
     row = i.client.store.db.execute(
         f"SELECT {COLUMNS} FROM reports WHERE guild=? AND id=?", (guild.id, number)
@@ -47,6 +52,7 @@ def find(i, number, closed=False):
         raise Denied("Kendi mesajınla ilgili bildirimi sonuçlandıramazsın.")
     if row.state != "open" and not closed:
         raise Denied(f"Bu bildirimi <@{row.handler}> sonuçlandırdı.")
+    guard(i.client.store, guild, "report", row.message, i.user)
     return row
 
 
@@ -74,14 +80,14 @@ def controls(number, *, is_open=True, deleted=False):
     kinds = [
         *(["warn", "mute"] if is_open else []),
         *([] if deleted else ["delete"]),
-        *(["close"] if is_open else []),
+        *(["close", "claim"] if is_open else []),
     ]
     return [ReportAction(kind, number) for kind in kinds]
 
 
 # Aynı mesaja ait bütün log kartlarına sonuç alanı ekler. Bir kart silinmişse diğerlerini
-# güncellemeyi sürdürür.
-# Çağıran: settle, remove.
+# güncellemeyi sürdürür. Üstlenen alanı tek kalır ve bildirim kapanınca kalkar.
+# Çağıran: settle, remove, mark_owner.
 # Kullandığı: controls, core.log_buttons.add_actions.
 async def mark_cards(bot, g, rows, name, value, color=None):
     """Aynı mesajın bütün bildirim kartlarına sonucu yaz ve düğmelerini yenile."""
@@ -96,7 +102,12 @@ async def mark_cards(bot, g, rows, name, value, color=None):
             if not card.embeds:
                 continue
             embed = card.embeds[0].copy()
-            embed.add_field(name=name, value=value, inline=False)
+            if name == OWNER or row.state != "open":
+                for index in reversed(range(len(embed.fields))):
+                    if embed.fields[index].name == OWNER:
+                        embed.remove_field(index)
+            if value:
+                embed.add_field(name=name, value=value, inline=False)
             if color is not None:
                 embed.color = color
             view = discord.ui.View(timeout=600)
@@ -115,6 +126,37 @@ async def mark_cards(bot, g, rows, name, value, color=None):
             await card.edit(embed=embed, view=view)
         except discord.HTTPException:
             log.warning("Bildirim kartı güncellenemedi • %s", row.id)
+
+
+# Bildirimin sahibi değişince log kartındaki adı yeniler. Sahip yoksa alanı kaldırır.
+# Çağıran: services.workload.mark.
+# Kullandığı: mark_cards, database.staff.holder.
+async def mark_owner(bot, g, message):
+    """Açık bildirim kartlarına üstlenen kişiyi yaz."""
+    db = bot.store.db
+    rows = [
+        Report(*r)
+        for r in db.execute(
+            f"SELECT {COLUMNS} FROM reports WHERE guild=? AND message=? AND state='open'",
+            (g.id, message),
+        )
+    ]
+    owner = staff.holder(db, g.id, "report", message)
+    await mark_cards(bot, g, rows, OWNER, f"<@{owner}>" if owner else "")
+
+
+# Üstlen düğmesi kişide olmayan işi alır, kendi işini geri bırakır.
+# Çağıran: ReportAction.callback.
+# Kullandığı: find, services.workload.claim, services.workload.release.
+async def toggle(i, number):
+    """Bildirimi üstlen veya bırak."""
+    from services import workload
+
+    row = find(i, number)
+    level = staff_level(i.client.store, i.guild, i.user)
+    mine = staff.holder(i.client.store.db, i.guild.id, "report", row.message) == i.user.id
+    run = workload.release if mine else workload.claim
+    return await run(i.client, i.guild, i.user.id, level, "report", row.message)
 
 
 # Aynı mesajın açık bildirimlerini birlikte kapatır ve bildirenlere sonucu iletir. Üyeye verilen
@@ -136,6 +178,7 @@ async def settle(i, row, punished=False):
         ]
     if not rows:
         return None
+    staff.drop(db, g.id, "report", row.message)
     state = rows[0].state
     await mark_cards(
         i.client,
@@ -252,7 +295,7 @@ async def finish(i, number):
 # Temel sınıf: discord.ui.DynamicItem[discord.ui.Button].
 class ReportAction(
     discord.ui.DynamicItem[discord.ui.Button],
-    template=r"hb:report:(warn|mute|delete|close):([0-9]{1,18})",
+    template=r"hb:report:(warn|mute|delete|close|claim):([0-9]{1,18})",
 ):
     """Log kartındaki kalıcı düğme. Her tıklamada yetki ve bildirim yeniden okunur."""
 
@@ -275,7 +318,7 @@ class ReportAction(
     # Uyarı ve susturmada formu açar, silme ve kapatmada işlemi doğrudan yapar. Beklenen hataları
     # kişisel yanıt olarak gösterir.
     # Çağıran: tıklama veya seçim gelince discord.py.
-    # Kullandığı: find, database.store.Denied, cogs.mod_forms.WarnForm, cogs.mod_forms.TimeoutForm,
+    # Kullandığı: find, toggle, database.store.Denied, cogs.mod_forms.WarnForm, cogs.mod_forms.TimeoutForm,
     # cogs.mod_forms.open_form ve 4 yer daha.
     async def callback(self, i):
         from cogs.mod_forms import TimeoutForm, WarnForm, open_form
@@ -294,6 +337,10 @@ class ReportAction(
                 note = await remove(i, self.number)
                 return await reply(
                     i, note, "Üyeye ayrıca işlem yapabilir veya bildirimi kapatabilirsin."
+                )
+            if self.kind == "claim":
+                return await reply(
+                    i, await toggle(i, self.number), "Kararı verince iş kuyruktan düşer."
                 )
             await reply(i, "Bildirim kapatıldı", await finish(i, self.number))
         except (Denied, discord.HTTPException) as exc:

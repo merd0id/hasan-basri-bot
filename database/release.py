@@ -3,7 +3,7 @@
 import json
 import secrets
 
-from database import report_store, systems
+from database import report_store, staff, systems
 from database.store import Denied
 
 
@@ -202,6 +202,7 @@ def prune(db):
         expire_games(db)
         systems.prune(db)
         report_store.prune(db)
+        staff.prune(db)
         db.execute(
             "DELETE FROM preferences WHERE key GLOB 'ticket_cooldown:*' AND CAST(value AS INTEGER)<unixepoch()"
         )

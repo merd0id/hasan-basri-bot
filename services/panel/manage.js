@@ -1,6 +1,6 @@
 // Yönetim ekranları: üyeler, başvurular, talepler, çekilişler, kanallar ve kurulum.
 // Sunucu bu dosyayı app.js sonuna ekler. item, el, show ve settle oradan gelir.
-const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","cases","records","calendar","banned"];
+const managePages=["watch","previews","designer","changelog","roster","applications","tickets","reports","draws","channels","setup","stats","look","access","staffHome","work","team","cases","records","calendar","banned"];
 const rosterFilters=[["all","Tümü"],["online","Aktif"],["offline","Çevrimdışı"],["new","Yeni katılan"],["timeout","Kısıtlı"],["voice","Seste"],["guest","Kayıtsız"],["staff","Yetkili"],["banned","Yasaklı"]];
 let live=null,liveTimer=null,deskCache=null,setupData=null,setupId=null,wantedSetup=null;
 let rosterKind="all",rosterWait=null,rosterRun=0,rosterPage=0,memberId=null,talkRow=null,finderWait=null,finderRun=0,moving=false;
@@ -232,6 +232,8 @@ function control(def,value,lists={}){
     label.append(caption,input);
     if(def.hint)label.append(item("small",def.hint));
   }
+  // Hazır değerler yazı alanını doldurur, kişi isterse üstünde değişiklik yapar.
+  if(def.picks?.length)found=group("chips picks",...def.picks.map(([text,ready])=>press(text,()=>{input.value=ready;input.focus();})));
   if(!found)return {node:label,read};
   // Sonuç düğmeleri etiketin içinde kalırsa dokunuş yazı alanına gider.
   return {node:group("",label,found),read};
@@ -244,6 +246,9 @@ function controls(defs,values={},lists={}){
   // Bütün alanların değerini adlarına göre tek nesnede toplar.
   return {nodes:parts.map(([,part])=>part.node),read:()=>Object.fromEntries(parts.map(([key,part])=>[key,part.read()]))};
 }
+// Hazır sebepleri, yazı alanını dolduran düğme satırlarına çevirir.
+// Çağıran: drawReports, drawMember.
+const picksOf=(texts=[])=>texts.map(text=>[text,text]);
 let askRun=0;
 // Onay penceresi. İşlem başarısız olursa yazılanlar korunur ve hata pencerede görünür.
 // Form, onay ve önizlemeyi birleştiren ortak pencereyi açar. Yönetim işlemlerinin çoğu buradan onay
@@ -321,9 +326,11 @@ function paintLive(next){
     if(node&&next[key]!=null)node.textContent=number.format(next[key]);
   }
   if(!before)return;
-  const changed={applications:"pending",tickets:"tickets",reports:"reports",draws:"draws"};
-  for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&next[key]!==before[key])guard(loadDesk(page,true));
-  if(!el("cases").hidden&&next.appeals!==before.appeals)guard(loadCases());
+  const moved=next.workMark!==before.workMark,changed={applications:"pending",tickets:"tickets",reports:"reports",draws:"draws"};
+  for(const [page,key] of Object.entries(changed))if(!el(page).hidden&&(next[key]!==before[key]||moved&&page!=="draws"))guard(loadDesk(page,true));
+  if(!el("cases").hidden&&(moved||next.appeals!==before.appeals))guard(loadCases());
+  if(!el("work").hidden&&moved)guard(loadWork(true));
+  if(!el("team").hidden&&moved)guard(loadTeam(true));
 }
 // Kurulum listesi. Bütün adımlar bitince veya kurucu gizleyince görünmez.
 // Kurulum rehberi tercihinin sunucuya özel saklama anahtarını verir.
@@ -405,6 +412,7 @@ function resetManage(){
   resetDesign();
   resetStaff();
   resetArchive();
+  resetWork();
   clearInterval(liveTimer);clearTimeout(rosterWait);clearTimeout(finderWait);
   live=liveTimer=deskCache=setupData=setupId=wantedSetup=memberId=talkRow=null;
   rosterRun++;finderRun++;rosterKind="all";
@@ -478,6 +486,8 @@ function loadParts(id,quiet){
   if(id==="changelog")return loadHistory();
   if(id==="access")return loadAccess();
   if(id==="staffHome")return loadStaffHome();
+  if(id==="work")return loadWork();
+  if(id==="team")return loadTeam();
   if(id==="cases")return loadCases();
   if(id==="records")return loadLogs();
   if(id==="calendar")return loadCalendar();
@@ -516,6 +526,14 @@ const quickList=[
   ["🔒","Kanal kilitle","aç, yavaş mod, temizle",()=>show("channels")],
   ["🎨","Mesaj tasarla","embed, kart, şablon, düğme",()=>show("designer")],
   ["🚨","Acil durum","moderatörleri durdur",()=>toggleEmergency()]
+];
+// Yetkilinin aramada gördüğü işlemler. İlk satır kurucu listesindeki gibi aramanın kendisidir.
+const staffQuick=[
+  ["🔎","Üye bul","sustur, uyar, sicil",()=>openFinder()],
+  ["📋","İş kuyruğu","bekleyen, geciken, sahipsiz",()=>show("work")],
+  ["🤝","İşlerimi devret","vardiya, nöbet",()=>guard(handOver())],
+  ["✏️","Not bırak","ekip, devir",()=>guard(leaveNote())],
+  ["📅","İzin gir","tatil, dönüş",()=>guard(editLeave())]
 ];
 // Sık yapılan işlemlerin düğmelerini çizer.
 // Çağıran: manageReady.
@@ -643,18 +661,22 @@ function drawMember(m){
   // Yalnızca sebep isteyen üye işleminin penceresini hazırlar.
   // Çağıran: drawMember.
   // Kullandığı: ask, memberAct.
-  const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonField],ok,danger,preview:op==="warn"&&{kind:"warn"}},v=>memberAct(op,v));
+  const simple=(title,ok,op,danger,text="")=>()=>ask({title:m.name+" "+title,text,fields:[reasonFor(op)],ok,danger,preview:op==="warn"&&{kind:"warn"}},v=>memberAct(op,v));
   const acts=[];
+  // Sebep alanına bu işlemde sık yazılan sebepleri ekler.
+  // Çağıran: drawMember.
+  // Kullandığı: picksOf.
+  const reasonFor=op=>({...reasonField,picks:picksOf(m.reasons[op])});
   // İşlemi, kullanıcının buna yetkisi varsa düğme listesine ekler.
   // Çağıran: drawMember.
   // Kullandığı: app.js can.
   const add=(op,...entry)=>{if(can("member",op))acts.push(entry);};
   if(m.present&&m.manageable){
     if(!m.registered)add("approve","✅","Onayla",()=>ask({title:m.name+" onaylansın mı?",text:"Üye rolü verilir. Kayıt sistemi açıksa Kayıtsız rolü kaldırılır.",ok:"Onayla"},()=>memberAct("approve")));
-    add("warn","⚠️","Uyar",simple("uyarılsın mı?","Uyar","warn",false,"Uyarı siciline işlenir ve özel mesajla bildirilir. Uyarı kademeleri uygulanır."));
-    if(can("member",m.timeout?"untimeout":"timeout"))acts.push(m.timeout?["🔊","Kısıtlamayı kaldır",simple("yeniden konuşabilsin mi?","Kaldır","untimeout",false)]:["🔇","Sustur",()=>ask({title:m.name+" susturulsun mu?",fields:[{key:"minutes",label:"Süre",kind:"choice",options:[["5","5 dakika"],["15","15 dakika"],["60","1 saat"],["360","6 saat"],["1440","1 gün"],["4320","3 gün"],["10080","7 gün"]].filter(([n])=>!staff||Number(n)<=staff.maxMinutes)},reasonField,...(staff?[]:[{key:"quarantine",label:"Karantina rolünü ekle",kind:"bool",hint:"Sunucuda izinleri boş bir Karantina rolü olmalı."}])],values:{minutes:"60"},ok:"Sustur",danger:true},v=>memberAct("timeout",{...v,minutes:Number(v.minutes)}))]);
+    add("warn","⚠️","Uyar",simple("uyarılsın mı?","Uyar","warn",false,(m.warnings?"Şu anda "+m.warnings+" geçerli uyarısı var. ":"")+"Uyarı siciline işlenir ve özel mesajla bildirilir. Uyarı kademeleri uygulanır."));
+    if(can("member",m.timeout?"untimeout":"timeout"))acts.push(m.timeout?["🔊","Kısıtlamayı kaldır",simple("yeniden konuşabilsin mi?","Kaldır","untimeout",false)]:["🔇","Sustur",()=>ask({title:m.name+" susturulsun mu?",fields:[{key:"minutes",label:"Süre",kind:"choice",options:[["5","5 dakika"],["15","15 dakika"],["60","1 saat"],["360","6 saat"],["1440","1 gün"],["4320","3 gün"],["10080","7 gün"]].filter(([n])=>!staff||Number(n)<=staff.maxMinutes)},reasonFor("timeout"),...(staff?[]:[{key:"quarantine",label:"Karantina rolünü ekle",kind:"bool",hint:"Sunucuda izinleri boş bir Karantina rolü olmalı."}])],values:{minutes:"60"},ok:"Sustur",danger:true},v=>memberAct("timeout",{...v,minutes:Number(v.minutes)}))]);
     add("kick","🚪","At",simple("sunucudan çıkarılsın mı?","Çıkar","kick",true,"Yeni bir davetle geri dönebilir."));
-    add("ban","🔨","Yasakla",()=>ask({title:m.name+" yasaklansın mı?",text:"Yasağı buradan kaldırabilirsin.",fields:[reasonField,{key:"erase",label:"Mesajları",kind:"choice",options:[["0","Kalsın"],["3600","Son 1 saati sil"],["86400","Son 1 günü sil"],["604800","Son 7 günü sil"]],hint:"Bütün kanallardan silinir ve geri alınamaz."}],values:{erase:"0"},ok:"Yasakla",danger:true},v=>memberAct("ban",{...v,erase:Number(v.erase)})));
+    add("ban","🔨","Yasakla",()=>ask({title:m.name+" yasaklansın mı?",text:"Yasağı buradan kaldırabilirsin.",fields:[reasonFor("ban"),{key:"erase",label:"Mesajları",kind:"choice",options:[["0","Kalsın"],["3600","Son 1 saati sil"],["86400","Son 1 günü sil"],["604800","Son 7 günü sil"]],hint:"Bütün kanallardan silinir ve geri alınamaz."}],values:{erase:"0"},ok:"Yasakla",danger:true},v=>memberAct("ban",{...v,erase:Number(v.erase)})));
     add("note","📝","Not ekle",simple("için not ekle","Kaydet","note",false,"Notu yalnızca yetkililer görür."));
     add("nick","✏️","Takma ad",()=>ask({title:"Takma adı değiştir",fields:[{key:"name",label:"Takma ad",kind:"text",low:1,high:32,hint:"Boş bırakırsan takma ad kaldırılır."}],values:{name:m.nick},ok:"Kaydet"},v=>memberAct("nick",v)));
     if(m.voice&&can("member","move"))acts.push(["🎧","Odaya taşı",()=>guard(moveMember(m))],["📴","Sesten çıkar",()=>ask({title:m.name+" ses kanalından çıkarılsın mı?",ok:"Çıkar"},()=>memberAct("disconnect"))]);
@@ -719,6 +741,7 @@ async function loadDesk(view,quiet=false){
   const {desk}=await call("desk",{view,quiet});
   deskCache=desk;
   ({applications:drawApplications,tickets:drawTickets,reports:drawReports,draws:drawDraws,channels:drawChannels})[view](desk.data);
+  paintSpot(view);
 }
 // Yönetim işlemini sunucuya yollar ve açık listeyi yeniler.
 // Çağıran: act, newDraw, drawDraws, composer.
@@ -745,6 +768,7 @@ function drawApplications({waiting,recent}){
     const write=(title,ok,op,high,text,danger=false,value="")=>()=>ask({title,text,fields:[{key:"text",label:op==="note"?"Not":"Üyeye iletilecek açıklama",kind:"area",low:3,high,required:true}],values:{text:value},ok,danger,preview:op!=="note"&&{kind:op}},v=>act(op,v));
     const card=item("article","","deskCard");
     const user=press("",()=>openMember(a.user),"memberRow");
+    card.dataset.ref=a.id;
     user.append(photo(a.avatar,a.name),group("grow",item("strong",a.name),item("small","#"+a.id+" · "+ago(a.created)+(a.account?" · hesap "+ago(a.account)+" açıldı":" · üye bulunamadı"))));
     card.append(user);
     card.append(group("pills",a.claimed&&tag("İnceleyen "+a.claimed),a.voice&&tag("Sesli teyitli","good"),a.correction&&tag("Düzeltme bekleniyor","warn")));
@@ -768,21 +792,22 @@ function drawApplications({waiting,recent}){
 // Bekleyen mesaj bildirimlerini, yapılabilecek işlemleri ve eski sonuçları çizer.
 // Çağıran: loadDesk.
 // Kullandığı: app.js can, app.js link, when, ago, press, group ve 7 yer daha.
-function drawReports({waiting,recent}){
+function drawReports({waiting,recent,reasons}){
   el("reportRows").replaceChildren(...waiting.map(r=>{
     // Bildirimin kimliğini ekleyip seçilen işlemi yollar.
     // Çağıran: drawReports.
     // Kullandığı: deskAct.
     const act=(op,extra={})=>deskAct("reports",op,{id:r.id,...extra});
-    const reason={key:"reason",label:"Sebep",kind:"area",low:1,high:180,required:true};
+    const reason=op=>({key:"reason",label:"Sebep",kind:"area",low:1,high:180,required:true,picks:picksOf(reasons[op])});
     const card=item("article","","deskCard"),user=press("",()=>openMember(r.user),"memberRow");
+    card.dataset.ref=r.message;
     user.append(photo(r.avatar,r.name),group("grow",item("strong",r.name),item("small","#"+r.room+" · "+ago(r.created))));
-    card.append(user,group("pills",r.by.length>1&&tag(r.by.length+" kişi bildirdi","warn"),r.deleted&&tag("Mesaj silindi"),!r.present&&tag("Sunucudan ayrıldı")));
+    card.append(user,group("pills",r.claimed&&tag("İlgilenen "+r.claimed),r.by.length>1&&tag(r.by.length+" kişi bildirdi","warn"),r.deleted&&tag("Mesaj silindi"),!r.present&&tag("Sunucudan ayrıldı")));
     card.append(group("",...r.by.map(([name,why,at])=>group("caseLine",group("grow",item("strong",why),item("small",name+" · "+when(at)))))));
     if(!r.deleted)card.append(link("Mesajı Discord’da aç ↗",r.url));
-    card.append(group("deskActs",
-      can("reports","warn")&&r.present&&press("Uyar",()=>ask({title:r.name+" uyarılsın mı?",text:"Sebep üyeye özel mesajla gider. Bildirim kapanır.",fields:[reason],ok:"Uyar"},v=>act("warn",v)),"primary"),
-      can("reports","timeout")&&r.present&&press("Sustur",()=>ask({title:r.name+" susturulsun mu?",text:"Sebep ve bitiş zamanı üyeye özel mesajla gider. Bildirim kapanır.",fields:[{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:1440,required:true},reason],values:{minutes:60},ok:"Sustur",danger:true},v=>act("timeout",v)),"danger"),
+    card.append(group("deskActs",claimFrom("report",r.message,r.claimed),
+      can("reports","warn")&&r.present&&press("Uyar",()=>ask({title:r.name+" uyarılsın mı?",text:"Sebep üyeye özel mesajla gider. Bildirim kapanır.",fields:[reason("warn")],ok:"Uyar"},v=>act("warn",v)),"primary"),
+      can("reports","timeout")&&r.present&&press("Sustur",()=>ask({title:r.name+" susturulsun mu?",text:"Sebep ve bitiş zamanı üyeye özel mesajla gider. Bildirim kapanır.",fields:[{key:"minutes",label:"Süre · dakika",kind:"int",low:1,high:1440,required:true,picks:[["10 dk",10],["30 dk",30],["1 saat",60],["6 saat",360],["1 gün",1440]]},reason("timeout")],values:{minutes:60},ok:"Sustur",danger:true},v=>act("timeout",v)),"danger"),
       !r.deleted&&press("Mesajı sil",()=>ask({title:"Mesaj silinsin mi?",text:"Mesaj Discord’dan kalıcı olarak silinir. Bildirim açık kalır.",ok:"Mesajı sil",danger:true},()=>act("delete"))),
       press("Bildirimi kapat",()=>ask({title:"Bildirim kapatılsın mı?",text:r.deleted?"Bildirenlere gereken işlemin yapıldığı yazılır.":"Bildirenlere kural ihlali bulunmadığı yazılır.",ok:"Kapat"},()=>act("close")))));
     return card;
@@ -1125,12 +1150,13 @@ el("setupBack").onclick=()=>show("setup");
 // Çağıran: app.js sayfa açılışı, #finderOpen.onclick, sayfa açılışı.
 // Kullandığı: call, drawFinder.
 function openFinder(){
-  if(!session||staff)return;
+  if(!session)return;
   el("finderQuery").value="";
+  el("finderQuery").placeholder=staff?"Üye, işlem veya sayfa":"Üye, ayar, işlem veya sayfa";
   drawFinder([]);
   el("finder").showModal();
   el("finderQuery").focus();
-  if(!setupData)call("setup",{quiet:true}).then(r=>{setupData??=r.setup;if(el("finder").open)drawFinder([]);}).catch(()=>{});
+  if(!setupData&&!staff)call("setup",{quiet:true}).then(r=>{setupData??=r.setup;if(el("finder").open)drawFinder([]);}).catch(()=>{});
 }
 // Üye, işlem, ayar ve sayfa sonuçlarını tek listede çizer.
 // Çağıran: openFinder, #finderQuery.oninput.
@@ -1148,9 +1174,9 @@ function drawFinder(members){
   // Çağıran: drawFinder.
   // Kullandığı: icons.js mark, press, group, run.
   const entry=(icon,title,detail,act)=>{const b=press("",run(act),"memberRow");b.append(mark(icon,"face"),group("grow",item("strong",title),item("small",detail)));return b;};
-  const pages=[...document.querySelectorAll("#tabs button[data-page]:not([hidden])")].map(b=>[pageName(b),pageHints[b.dataset.page]||"",()=>show(b.dataset.page)]).filter(([a,b])=>match(a+" "+b));
+  const pages=navButtons().filter(b=>!b.hidden).map(b=>[pageName(b),pageHints[b.dataset.page]||"",()=>show(b.dataset.page)]).filter(([a,b])=>match(a+" "+b));
   const settings=(setupData?.groups||[]).filter(g=>match([g.title,g.hint,...g.fields.map(f=>f.label),...g.items.map(i=>i.title),...g.actions.map(a=>a.title)].join(" ")));
-  const quick=quickList.filter(([,title,words])=>match(title+" "+words));
+  const quick=(staff?staffQuick:quickList).filter(([,title,words])=>match(title+" "+words));
   // Sonuç varsa bölüm başlığını ekler, boş bölümü göstermez.
   // Çağıran: drawFinder.
   const section=(title,rows)=>rows.length?[item("h3",title),...rows]:[];

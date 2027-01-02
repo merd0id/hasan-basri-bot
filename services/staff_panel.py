@@ -13,22 +13,25 @@ from core.audit import audit_event
 from core.panel_actor import PanelInteraction, plain
 from core.permissions import admin_role, check_target, staff_level
 from database.store import Denied
-from services import case_panel, live_panel, member_panel, panel_home
+from services import case_panel, live_panel, member_panel, panel_home, staff_team, workload
 from services.moderation import ACTION_LABELS, STATUS_LABELS
 from services.panel_fields import Field, parse, snowflake
 
 LEVELS = {"mod": "Moderatör", "admin": "Yönetici"}
+TITLES = {**LEVELS, "owner": "Kurucu"}
 SWITCH = {"mod": "panel_mod", "admin": "panel_admin"}
 PAGES = {
-    "mod": ("staffHome", "roster", "reports", "tickets", "cases"),
+    "mod": ("staffHome", "work", "roster", "reports", "tickets", "cases", "team"),
     "admin": (
         "staffHome",
+        "work",
         "applications",
         "reports",
         "tickets",
         "roster",
         "banned",
         "cases",
+        "team",
     ),
 }
 # İşlem ve karşılık gelen komut. /komutayar ile konan rol şartı panelde de geçerlidir.
@@ -46,7 +49,13 @@ MOD = {
     "tickets": dict.fromkeys(
         ("claim", "extend", "priority", "lock", "unlock", "note", "close", "reply"), "talep"
     ),
-    "reports": {"warn": "uyar", "timeout": "sustur", "delete": None, "close": None},
+    "reports": {
+        "warn": "uyar",
+        "timeout": "sustur",
+        "delete": None,
+        "close": None,
+        "claim": None,
+    },
     "applications": {},
 }
 ADMIN = {
@@ -64,10 +73,11 @@ ADMIN = {
         ("approve", "reject", "correction", "note", "voice", "claim"), "kayıtlar"
     ),
 }
-RIGHTS = {"mod": MOD, "admin": ADMIN}
-MINUTES = {"mod": 1440, "admin": 10080}
-READS = {"live", "home", "members", "member", "desk", "conversation", "cases"}
-WRITES = {"memberAct", "deskAct", "ticketReply"}
+# Kurucu kendi panelini kullanır. Buradaki satırı yalnızca /yetkili ekranı ve iş kuyruğu okur.
+RIGHTS = {"mod": MOD, "admin": ADMIN, "owner": ADMIN}
+MINUTES = {"mod": 1440, "admin": 10080, "owner": 40320}
+READS = {"live", "home", "members", "member", "desk", "conversation", "cases", "work", "team"}
+WRITES = {"memberAct", "deskAct", "ticketReply", "workAct", "teamAct"}
 ACTIONS = READS | WRITES
 # Üye kartında yetkiliye giden alanlar. Bakiye ve davet bilgileri gönderilmez.
 CARD = [
@@ -84,6 +94,7 @@ CARD = [
     "voiceHours",
     "days",
     "warnings",
+    "reasons",
     "cases",
     "joined",
     "timeout",
@@ -96,7 +107,6 @@ CARD = [
 ]
 FIELDS = ("op", "member", "reason", "minutes", "name", "channel", "case", "erase", "decision")
 MONTH = 30 * 86400
-LATE = 12 * 3600
 
 
 # Kişinin panel düzeyini güncel rol ve ayarlara göre bulur. Rolü alınan veya acil durumda erişimi
@@ -125,12 +135,14 @@ def level_of(store, g, uid):
 # Çağıran: require, state, member_card.
 def rights(bot, g, actor, level):
     """Yetkilinin o anda kullanabildiği işlemler."""
-    member = g.get_member(actor)
+    member = None if level == "owner" else g.get_member(actor)
 
     # Komuta özel rol şartı varsa kişinin o rolü taşıdığını doğrular. Şart yoksa işlem serbesttir.
     # Çağıran: rights.
     def free(command):
-        raw = bot.store.get(g.id, f"policy:{command}") if command else None
+        if level == "owner" or not command:
+            return True
+        raw = bot.store.get(g.id, f"policy:{command}")
         role = json.loads(raw)[0] if raw else None
         return not role or bool(member and member.get_role(role))
 
@@ -205,6 +217,7 @@ def live(bot, g, actor, level):
             actor,
         ),
         "appeals": case_panel.pending(db, g.id, actor)[0],
+        **workload.summary(bot, g, actor, level),
         "notices": [
             row
             for row in panel_home.notices(bot, g, actor)
@@ -242,7 +255,7 @@ CASES = "SELECT id,actor,target,action,reason,created,status FROM cases WHERE gu
 
 # Yetkililerin son bir aydaki ceza, bildirim, talep ve başvuru sayılarını birleştirir. Yönetici
 # ekipteki iş dağılımını buradan görür.
-# Çağıran: home.
+# Çağıran: services.staff_team.load.
 # Kullandığı: core.permissions.admin_role, core.permissions.staff_level,
 # services.member_panel.name_of, services.member_panel.avatar.
 def team(bot, g):
@@ -288,7 +301,7 @@ def team(bot, g):
                 "id": str(uid),
                 "name": member_panel.name_of(g, uid),
                 "avatar": member_panel.avatar(member) if member else "",
-                "title": {"owner": "Kurucu", **LEVELS}.get(level, "Eski yetkili"),
+                "title": TITLES.get(level, "Eski yetkili"),
                 **{key: counts.get(key, 0) for key, _ in sources},
             }
         )
@@ -296,14 +309,16 @@ def team(bot, g):
     return sorted(rows, key=lambda r: -sum(r[k] for k in keys))[:50]
 
 
-# Moderatöre üstlendiği işleri, yöneticiye ekip özetini hazırlar. Böylece iki düzey aynı kurucu
-# ekranını görmez.
+# Moderatöre üstlendiği işleri, yöneticiye ekipteki son cezaları hazırlar. İkisi de sıradaki
+# sahipsiz işleri görür.
 # Çağıran: read.
-# Kullandığı: live, services.live_panel.tickets, case_rows, team.
+# Kullandığı: live, services.workload.rows, services.workload.view, case_rows.
 def home(bot, g, actor, level):
     """Açılış ekranı. Moderatör kendi işlerini, yönetici ekibin durumunu görür."""
     db, now = bot.store.db, int(time.time())
     data = live(bot, g, actor, level)
+    found = workload.rows(bot, g, actor, level)
+    queue = [workload.view(g, work, actor) for work in found if not work.owner][:8]
 
     # Ana sayfadaki sayım sorgusuna sunucuyu ekler ve sonucu verir.
     # Çağıran: home.
@@ -311,13 +326,7 @@ def home(bot, g, actor, level):
         return db.execute(query, (g.id, *args)).fetchone()[0]
 
     if level == "mod":
-        opened = live_panel.tickets(bot, g)["open"]
-        handled = {
-            str(cid)
-            for (cid,) in db.execute(
-                "SELECT channel FROM tickets WHERE guild=? AND handler=?", (g.id, actor)
-            )
-        }
+        mine = [work for work in found if work.owner == actor]
         used = one(
             """SELECT count(*) FROM cases WHERE guild=? AND actor=? AND created>?
             AND action IN ('ban','kick','timeout')""",
@@ -333,20 +342,16 @@ def home(bot, g, actor, level):
         return {
             "tiles": [
                 ["Bekleyen bildirim", data["reports"], "reports"],
-                ["Yanıt bekleyen talep", data["waiting"], "tickets"],
-                ["Üstlendiğin talep", len(handled), "tickets"],
+                ["Bekleyen iş", data["work"], "work"],
+                ["Üstündeki iş", len(mine), "work"],
                 ["Bu haftaki işlemin", week, "cases"],
             ],
-            "mine": [t for t in opened if t["id"] in handled],
-            "queue": [t for t in opened if not t["answered"] and t["id"] not in handled][:8],
+            "mine": [workload.view(g, work, actor) for work in mine],
+            "queue": queue,
             "left": max(0, 6 - used),
             "cases": case_rows(g, recent),
         }
-    late = one(
-        """SELECT count(*) FROM tickets t JOIN hb_support s ON s.channel=t.channel
-        WHERE t.guild=? AND s.first_reply IS NULL AND s.opened<?""",
-        now - LATE,
-    )
+    late = sum(work.late for work in found)
     punished = one(
         """SELECT count(*) FROM cases WHERE guild=? AND created>? AND status='completed'
         AND action IN ('warn','timeout','kick','ban')""",
@@ -358,11 +363,11 @@ def home(bot, g, actor, level):
     return {
         "tiles": [
             ["Bekleyen başvuru", data["pending"], "applications"],
-            ["Geciken talep", late, "tickets"],
+            ["Geciken iş", late, "work"],
             ["Bekleyen bildirim", data["reports"], "reports"],
             ["Bu haftaki ceza", punished, "cases"],
         ],
-        "team": team(bot, g),
+        "queue": queue,
         "cases": case_rows(g, recent),
     }
 
@@ -471,7 +476,7 @@ async def reply(bot, g, actor, level, data):
         raise Denied("Bu kanal artık özel değil. İzinlerini kontrol et.")
     body = parse(g, Field("body", "Yanıt", "area", 1, 1500, required=True), data.get("body"))
     await channel.send(
-        f"**🛟 {LEVELS[level]} yanıtı · <@{actor}>**\n{body.strip()}",
+        f"**🛟 {TITLES[level]} yanıtı · <@{actor}>**\n{body.strip()}",
         allowed_mentions=discord.AllowedMentions.none(),
         suppress_embeds=True,
     )
@@ -533,10 +538,16 @@ async def desk_act(bot, g, actor, level, data):
 # Yazma isteğini üye, masa veya talep yanıtı işlevine yönlendirir. Panel sunucusu dönen kısa sonucu
 # geçmişe yazar.
 # Çağıran: cogs.dashboard.Dashboard.staff.
-# Kullandığı: member_act, desk_act, reply.
+# Kullandığı: member_act, desk_act, reply, services.workload.act, services.staff_team.act.
 async def act(bot, g, actor, level, data):
     """Yazan istekler. Dönen metin işlem geçmişine de yazılır."""
-    run = {"memberAct": member_act, "deskAct": desk_act, "ticketReply": reply}[data["action"]]
+    run = {
+        "memberAct": member_act,
+        "deskAct": desk_act,
+        "ticketReply": reply,
+        "workAct": workload.act,
+        "teamAct": staff_team.act,
+    }[data["action"]]
     return await run(bot, g, actor, level, data)
 
 
@@ -562,6 +573,10 @@ async def read(bot, g, actor, level, data):
         own = actor if level == "mod" else None
         can = rights(bot, g, actor, level)["member"]
         return {"cases": case_panel.listing(bot, g, actor, data, can, own)}
+    if action == "work":
+        return {"work": workload.listing(bot, g, actor, level)}
+    if action == "team":
+        return {"team": staff_team.overview(bot, g, actor, level)}
     ticket_channel(bot, g, actor, data)
     return {"conversation": await live_panel.conversation(bot, g, data)}
 

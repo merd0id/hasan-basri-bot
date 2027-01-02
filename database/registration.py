@@ -237,6 +237,20 @@ class Applications:
                 self._store(request, claimed_by=actor)
                 self._log(request, actor, "transferred", f"Önceki yetkili <@{previous}>")
 
+    # Başvuruyu başka yetkiliye verir veya sahipsiz bırakır. Değişikliği yapanı geçmişe yazar.
+    # Çağıran: services.workload.give, services.workload.release.
+    # Kullandığı: Applications.open, Applications.archive, Applications._store, Applications._log.
+    def assign(self, request, actor, user=None):
+        """Başvuruyu üye kimliği verilen yetkiliye devret. Kimlik yoksa sıraya geri koy."""
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.open(request.guild, request.id)
+            self._store(request, claimed_by=user, claimed_at=int(time.time()) if user else None)
+            if user:
+                self._log(request, actor, "assigned", f"Yeni yetkili <@{user}>")
+            else:
+                self._log(request, actor, "released")
+
     # Not, sesli teyit veya düzeltme isteğini açık başvuruya işler ve geçmişe ekler. Sonuçlanan
     # başvuru open tarafından reddedilir.
     # Çağıran: cogs.registration.Decision.step, services.live_panel.application_act.

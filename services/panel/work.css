@@ -1,0 +1,16 @@
+/* İş kuyruğu ve Ekip sayfası. Sunucu bu dosyayı app.css sonuna ekler. */
+.workRow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.workRow:last-child{border-bottom:0}
+.workRow:focus-within{background:var(--rise)}
+.workRow .memberRow{flex:1;min-width:0;padding-left:8px}
+.workLine .pills{margin:0;justify-content:flex-end}
+.workRow .deskActs{flex:none;padding-right:8px}
+.workIcon{display:grid;place-items:center}
+.workIcon svg{width:20px;height:20px}
+.workKeys kbd{padding:1px 6px;border:1px solid var(--line);border-radius:6px;font:inherit}
+.spot{outline:2px solid var(--blue);outline-offset:3px}
+.picks{margin:8px 0 14px}
+#teamStats:empty{display:none}
+#team article{margin:0 0 18px}
+@media(hover:none){.workKeys{display:none}}
+@media(max-width:700px){.workRow{display:block;padding:0 0 12px}.workLine{flex-wrap:wrap}.workLine .pills{flex-basis:100%;justify-content:flex-start;padding-left:54px}.workRow .deskActs{padding:0 0 0 62px}}

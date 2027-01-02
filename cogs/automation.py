@@ -30,7 +30,7 @@ from core.when import minutes_between
 from database.release import activity_reward, prune
 from database.rewards import award_tags
 from database.store import Denied
-from services import designer, notices, timers, workflows
+from services import designer, notices, staff_team, timers, workflows
 from services.avatars import member_photo
 from services.cards import birthday_card
 from services.insights import record_health
@@ -1167,6 +1167,12 @@ class Automation(commands.Cog):
     async def pending_applications(self, g):
         await remind(self.bot, g)
 
+    # İzni başlayan yetkililerin üstündeki işleri sıraya döndürür.
+    # Çağıran: Automation.tick.
+    # Kullandığı: services.staff_team.sweep.
+    async def resting(self, g):
+        await staff_team.sweep(self.bot, g)
+
     # Her dakika sunucuların sırası gelen işlerini çalıştırır. Seyrek işler tur sayısına göre
     # seçilir ve birinin hatası diğerlerini durdurmaz.
     # Çağıran: zamanlayıcı (minutes=1), Automation.on_ready, Automation.cog_unload.
@@ -1193,6 +1199,7 @@ class Automation(commands.Cog):
                 self.announce,
                 self.pending_tickets,
                 self.pending_applications,
+                self.resting,
             ]
             if self.tick.current_loop % 10 == 0:
                 jobs.append(self.sample)

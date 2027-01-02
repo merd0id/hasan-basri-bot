@@ -29,7 +29,7 @@ GROUPS = {
         "🛡️",
         "Moderasyon",
         ACCENT,
-        "logara onayla uyar sustur susturmakaldır at yasakla sicil cezalar notekle etkinlik turnuva çekiliş çekilişyönet talep destekraporu kayıtraporu isimdeğiştir sesyönet",
+        "logara onayla uyar sustur susturmakaldır at yasakla sicil cezalar notekle etkinlik turnuva çekiliş çekilişyönet talep destekraporu kayıtraporu isimdeğiştir sesyönet yetkili",
     ),
     "owner": (
         "⚙️",
@@ -120,6 +120,7 @@ ICONS = {
     "at": "🚪",
     "yasakla": "🔨",
     "sicil": "📂",
+    "yetkili": "🗃️",
     "cezalar": "⚖️",
     "notekle": "🗒️",
     "etkinlik": "📅",

@@ -715,6 +715,8 @@ const pageHints={
   features:"Sunucunda kullanacağın özellikleri seç ve ayarla",
   overview:"Etkinlik, yoğun saatler ve sıralama",
   access:"Yönetici ve moderatörlerin panel girişini yönet",
+  work:"Bildirim, talep, başvuru ve itirazlar tek listede, en acili en üstte",
+  team:"İzinleri gir, işleri devret ve ekibe not bırak",
   staffHome:"İlgilenmen gereken işler ve son durum",
   banned:"Yasaklı hesapları incele, gerekirse yasağı kaldır",
   stats:"Ses, mesaj, kanal ve üye liderleri",

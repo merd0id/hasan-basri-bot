@@ -229,6 +229,13 @@ def notices(bot, g, viewer=0):
     ):
         text = f"{name_of(g, author)} adlı üyenin mesajı"
         rows.append([f"report:{ident}", at, "alert", "Yeni mesaj bildirimi", text, "reports"])
+    for ident, author, body, at in db.execute(
+        """SELECT id,author,body,created FROM staff_notes WHERE guild=? AND author!=?
+        AND (target IS NULL OR target=?) ORDER BY id DESC LIMIT 10""",
+        (g.id, viewer or g.owner_id, viewer or g.owner_id),
+    ):
+        text = f"{name_of(g, author)} · {body[:80]}"
+        rows.append([f"note:{ident}", at, "handshake", "Ekip notu", text, "team"])
     return sorted(rows, key=lambda row: -(row[1] or 0))[:12]
 
 
@@ -237,5 +244,14 @@ def notices(bot, g, viewer=0):
 # Çağıran: services.live_panel.counts.
 def mark(live):
     """Bildirim bekleyen isteğin karşılaştırdığı özet. Ses ve çevrimiçi sayıları katılmaz."""
-    keys = ("pending", "tickets", "waiting", "draws", "emergency", "attention", "notices")
-    return hashlib.sha256(json.dumps([live[k] for k in keys]).encode()).hexdigest()[:16]
+    keys = (
+        "pending",
+        "tickets",
+        "waiting",
+        "draws",
+        "emergency",
+        "attention",
+        "notices",
+        "workMark",
+    )
+    return hashlib.sha256(json.dumps([live.get(k) for k in keys]).encode()).hexdigest()[:16]

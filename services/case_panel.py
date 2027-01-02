@@ -5,6 +5,7 @@ import time
 
 from core.panel_actor import plain
 from core.permissions import staff_level
+from database import staff
 from database.logbook import fold
 from database.store import Denied
 from services.member_panel import avatar, name_of
@@ -79,7 +80,7 @@ def phrase(data, key="q"):
 # Çağıran: listing.
 # Kullandığı: services.member_panel.name_of, services.member_panel.avatar, core.panel_actor.plain,
 # core.permissions.staff_level.
-def view(bot, g, row, viewer, can):
+def view(bot, g, row, viewer, can, owners=None):
     """Tek vakanın panelde gösterilen hali."""
     number, actor, target, action, reason, created, status, channel, message, appealed = row
     member = g.get_member(target)
@@ -107,6 +108,7 @@ def view(bot, g, row, viewer, can):
         "url": f"https://discord.com/channels/{g.id}/{channel}/{message}" if message else "",
         "revoke": action == "warn" and status == "completed" and guarded and "revoke" in can,
         "decisions": decisions,
+        "claimed": name_of(g, owners[number]) if owners and number in owners else "",
     }
 
 
@@ -155,7 +157,7 @@ def listing(bot, g, viewer, data, can, own=None):
             f"{SELECT} AND {OPEN} AND c.target!=? ORDER BY r.appealed DESC,c.id LIMIT ?",
             (g.id, viewer, WAITING),
         ).fetchall()
-    actors = []
+    actors, owners = [], staff.claims(db, g.id, "case")
     if not own:
         actors = [
             [str(uid), name_of(g, uid)]
@@ -165,7 +167,7 @@ def listing(bot, g, viewer, data, can, own=None):
             )
         ]
     return result | {
-        "waiting": [view(bot, g, row, viewer, can) for row in waiting],
+        "waiting": [view(bot, g, row, viewer, can, owners) for row in waiting],
         "actors": actors,
         "kinds": [[key, label] for key, (label, _) in KINDS.items()],
         "now": int(time.time()),

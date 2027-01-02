@@ -10,9 +10,11 @@ from core.screens import ERROR, personal
 from core.theme import ORANGE
 from core.ui import confirm, reply
 from database import content_cases as cases
+from database import staff
 from database.store import Denied
 from services.content_filter import age_restricted, inspect_message
 from services.delete_actor import mark_own
+from services.workload import guard
 
 log = logging.getLogger(__name__)
 
@@ -145,7 +147,7 @@ class ContentGuard:
 # Discord'dan yeniden okur. /sicil ile panel aynı yolu kullanır.
 # Çağıran: review, services.member_panel.act.
 # Kullandığı: core.permissions.access, core.permissions.staff_level, database.store.Denied,
-# database.content_cases.decide, core.audit.audit_event.
+# services.workload.guard, database.content_cases.decide, core.audit.audit_event.
 async def conclude(i, uid, number, decision):
     """Kararı kaydet, log metnini ve üyenin doğrulanmış ihlal sayısını döndür."""
     guild, _, _ = access(i)
@@ -153,7 +155,9 @@ async def conclude(i, uid, number, decision):
     if not staff_level(i.client.store, guild, actor):
         raise Denied("Moderatör yetkisi değişti.")
     access(i)
+    guard(i.client.store, guild, "case", number, actor)
     total = cases.decide(i.client.store.db, guild.id, uid, number, actor.id, decision)
+    staff.drop(i.client.store.db, guild.id, "case", number)
     text = f"#{number} • {decision} • Üye <@{uid}> • Doğrulanmış ihlal {total}"
     await audit_event(i.client, guild, text, "moderation", actor_id=i.user.id)
     return text, total

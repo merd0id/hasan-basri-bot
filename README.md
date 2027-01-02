@@ -2,7 +2,7 @@
   <img src="docs/assets/hasan-basri.png" width="200" height="200" alt="Mor zemin üzerinde gülümseyen Hasan Basri maskotu">
 </p>
 
-<h1 align="center">Hasan Basri Bot · v12.33.0</h1>
+<h1 align="center">Hasan Basri Bot · v12.34.0</h1>
 
 <p align="center">
   Discord oyun toplulukları için Türkçe kayıt, moderasyon, özel ses odaları ve etkinlik yönetimi.
@@ -15,12 +15,12 @@
 </p>
 
 <p align="center">
-  <strong>Python 3.13</strong> · discord.py · SQLite · 94 slash komutu · 25 metin komutu · 7 oyun · <a href="LICENSE">MIT</a>
+  <strong>Python 3.13</strong> · discord.py · SQLite · 95 slash komutu · 25 metin komutu · 7 oyun · <a href="LICENSE">MIT</a>
 </p>
 
 <p align="center">
   <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.pdf">PDF kılavuz</a> ·
-  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">94 komut ve web paneli</a> ·
+  <a href="docs/Hasan-Basri-Kullanim-Kilavuzu.md">95 komut ve web paneli</a> ·
   <a href="docs/kurulum.md">Kurulum</a> ·
   <a href="#komutlar">Temel komutlar</a> ·
   <a href="docs/kullanim.md">Kullanım rehberi</a> ·
@@ -206,12 +206,13 @@ Discord’da `/ping` ile bağlantıyı doğrula. `/kurulum` ile moderatör ve ü
 | `/rol rol:@Mavi` | Onaylı üye | İzin verilen renk rolünü alır veya bırakır. |
 | `/kayıtlar` | Kayıt yetkilisi, moderatör veya kurucu | Bekleyen başvuruları açar. |
 | `/onayla üye:@Deniz isim:Deniz yaş:24` | Kayıt yetkilisi, moderatör veya kurucu | Formu dolduramayan üyeyi elle kaydeder. |
+| `/yetkili` | Moderatör veya kurucu | Bekleyen işleri tek listede gösterir. Üstlenir, sonuçlandırır veya devredersin. |
 | `/sicil üye:@Deniz` | Moderatör veya kurucu | İşlemleri gerekçeleriyle sayfa sayfa gösterir, türe göre süzer. |
 | Üyeye sağ tık → **Uygulamalar** | Menüye göre değişir | Profili veya sicili açar, uyarı verir. Mesajda **Yetkiliye bildir**, **Yıldız ver / geri al** ve **Etkinlik yanıtları** çıkar. [Ayrıntılar](docs/kullanim.md#sağ-tık-menüsü) |
 | `/etkinlik başlık:Oyun gecesi zaman:cuma 21:00` | Moderatör veya kurucu | Etkinliği duyurur, katılacakları başlangıçtan önce etiketler. |
 | `/panel` | Kurucu | Sistemleri ve ek özellikleri yönetir. |
 
-[94 komutun tamamı](docs/Hasan-Basri-Kullanim-Kilavuzu.md#komut-dizini)
+[95 komutun tamamı](docs/Hasan-Basri-Kullanim-Kilavuzu.md#komut-dizini)
 
 ### Metin komutları
 
@@ -304,7 +305,7 @@ ZIP’i açmadan WordPress’e yükle, etkinleştir ve tam genişlikte bir sayfa
 
 | Belge | İçerik |
 | --- | --- |
-| [Kullanım kılavuzu](docs/Hasan-Basri-Kullanim-Kilavuzu.md) · [PDF](docs/Hasan-Basri-Kullanim-Kilavuzu.pdf) | 94 komut ve web paneli |
+| [Kullanım kılavuzu](docs/Hasan-Basri-Kullanim-Kilavuzu.md) · [PDF](docs/Hasan-Basri-Kullanim-Kilavuzu.pdf) | 95 komut ve web paneli |
 | [Kurulum](docs/kurulum.md) · [Güvenli kurulum](docs/guvenli-kurulum.md) | Discord uygulaması, izinler ve yedek provası |
 | [Kullanım rehberi](docs/kullanim.md) | Günlük kullanım, loglar, kayıt ve karşılama merkezi |
 | [İçerik denetimi](docs/icerik-denetimi.md) · [Sunucu kuralları](docs/kurallar.md) | Filtreler, inceleme ve itiraz |
