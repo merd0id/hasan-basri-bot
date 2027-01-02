@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, Mock
 
 import discord
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 from cogs.welcome_editor import Center, Edit
 from database.store import Denied, Store
@@ -115,6 +115,31 @@ def test_leave_and_mention(context):
         assert ch.send.await_count == 2
 
     asyncio.run(run())
+
+
+# Inter'de bulunmayan işaretin yedek yazı tipiyle çizildiğini, hiçbirinde olmayanın kutu bırakmadan
+# atlandığını sınar.
+# Kullandığı: services.welcome_center.settings, services.welcome_center.graphic.
+def test_card_draws_missing_symbols(context, monkeypatch):
+    item = wc.settings(context[0].store, 1, "leave")
+    drawn = []
+    original = ImageDraw.ImageDraw.text
+
+    # Çizilen her parçayı yazı tipiyle birlikte kaydeder.
+    def spy(self, xy, text, *args, font=None, **kwargs):
+        drawn.append((text, font))
+        return original(self, xy, text, *args, font=font, **kwargs)
+
+    monkeypatch.setattr(ImageDraw.ImageDraw, "text", spy)
+    monkeypatch.setattr(
+        wc, "has_glyph", lambda c, fallback=False: c != "🏰" and (c != "∮" or fallback)
+    )
+    monkeypatch.setattr(wc, "runs", lambda text: [(c == "∮", c) for c in text])
+    spare = ImageFont.load_default(40)
+    monkeypatch.setattr(wc, "symbols", lambda size, bold=True: spare)
+    wc.graphic(item, "merd∮id 🏰", "∮ Ottoman", None, None)
+    assert "".join(text for text, _ in drawn) == "mmerd∮id∮ Ottoman"
+    assert all((face is spare) == (text == "∮") for text, face in drawn)
 
 
 # Sayaç kanallarının tekrar kurulumda çoğalmadığını ve bilgi kategorisinde açıldığını sınar.
