@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.2.0
+
+- Statü rolleri hazır renkle açılır. Renk ve **Üye listesinde ayrı göster** ayarı panelden değişir.
+- Üyenin /renk seçimi statü ve market renklerinden önce gelir. Sonradan renkli bir rol alınca da korunur. **Varsayılan** rolün rengini gösterir.
+- Panel doğru rol sırasını önizler ve onayla tek seferde düzenler.
+- Yönetim veya moderasyon izni taşıyan roller, üye renklerinin her zaman üstünde kalır.
+
 ## 14.1.0
 
 - /profil üzerinden yayıncı başvurusu, kart önizlemesi ve geri çekme eklendi.

@@ -4,7 +4,7 @@ import json
 
 from core.audit import destination
 from database.store import Denied
-from services import banter, club, feeds, shop, warnings
+from services import banter, club, feeds, role_order, shop, warnings
 from services import tournament as cups
 
 
@@ -74,6 +74,18 @@ def overview(bot, g):
             [k, v, bool(club.role_for(store, g, k)), k in club.SPECIAL]
             for k, v in club.NAMES.items()
         ],
+        "tints": [
+            [
+                k,
+                club.NAMES[k],
+                f"#{r.colour.value:06x}" if r.colour.value else "",
+                r.hoist,
+                f"#{c:06x}",
+            ]
+            for k, c in club.COLORS.items()
+            if (r := club.role_for(store, g, k))
+        ],
+        "order": role_order.overview(bot, g),
         "raid": raid and {"count": raid[0], "seconds": raid[1], "emergency": bool(raid[2])},
         "raidTimeout": int(store.get(gid, "raid_timeout", 0)),
         "steps": [[n, m, warnings.label(m)] for n, m in sorted(warnings.steps(store, gid).items())],
@@ -199,6 +211,18 @@ async def update(bot, g, data):
                 raise Denied("Önce yayıncı statüsü ver.")
         store.put(gid, f"club_bind:{row[0]}:{row[1]}", uid)
         return f"{row[1]} • Yayıncı {uid or 'bağlantısı kaldırıldı'}"
+    if op == "clubStyle":
+        code, color = data.get("code"), data.get("color")
+        if not isinstance(code, str):
+            raise Denied("Listeden bir rol seç.")
+        hoist = flag(data, "hoist")
+        await club.style(store, g, code, color, hoist)
+        return f"{club.NAMES[code]} • {color or 'renksiz'}" + (
+            " • ayrı gösterilir" if hoist else ""
+        )
+    if op == "roleOrder":
+        await role_order.arrange(bot, g, data.get("stamp"))
+        return "Rol sırası düzenlendi"
     if op == "clubHub":
         await club.hub(store, g)
         return "Yayın Merkezi hazır"

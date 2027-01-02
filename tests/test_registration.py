@@ -231,7 +231,9 @@ def test_color_switch_and_reset(store, monkeypatch):
         add_roles=AsyncMock(),
         remove_roles=AsyncMock(),
     )
-    g = Obj(id=1, channels=[], get_role=roles.get, fetch_member=AsyncMock(return_value=user))
+    g = Obj(
+        id=1, channels=[], roles=[], get_role=roles.get, fetch_member=AsyncMock(return_value=user)
+    )
     monkeypatch.setattr(
         "services.member_colors.registration_roles", lambda *args: (roles[5], Color(2), roles[7])
     )
@@ -274,6 +276,7 @@ def test_palette_standalone_roles(store):
         id=1,
         owner_id=10,
         channels=[],
+        roles=[],
         me=Obj(top_role=Role(9), guild_permissions=Obj(manage_roles=True)),
         get_role=roles.get,
         fetch_member=AsyncMock(return_value=user),

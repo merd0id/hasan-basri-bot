@@ -24,6 +24,7 @@ from services.member_colors import (
     add_color,
     apply_color,
     custom_colors,
+    keep_visible,
     name_preview,
     options,
     palette_png,
@@ -295,6 +296,14 @@ class SaveColor(Form, title="Palete renk ekle"):
         await color_log(i, i.user.id, name, "Palete renk eklendi")
 
 
+# Menünün sonundaki sıfırlama seçeneği. Renk kalkınca statü veya market rolünün rengi görünür.
+# Çağıran: ColorPicker.render, ColorPicker.
+def reset_option():
+    return discord.SelectOption(
+        label="Varsayılan", description="Rolümün rengini kullan", emoji="⚪"
+    )
+
+
 # Üyenin renk önizlediği, favorilediği ve uyguladığı kişisel ekrandır.
 # Kullanan: show_palette.
 # Temel sınıf: View.
@@ -344,7 +353,7 @@ class ColorPicker(View):
         self.switch.label = "← Önceki" if self.page else "Sonraki →"
         self.switch.disabled = total <= 24
         choices = options(colors)
-        self.choose.options = choices + [discord.SelectOption(label="Varsayılan", emoji="⚪")]
+        self.choose.options = choices + [reset_option()]
         for option in self.choose.options:
             option.default = option.value == (self.pending or self.current)
         title = f"Önizleme · {self.pending}" if self.pending else "🎨  İsim rengin"
@@ -353,7 +362,7 @@ class ColorPicker(View):
         card = panel(
             i.guild,
             title,
-            "Önce rengi seç, ardından **Uygula** düğmesine bas. **Varsayılan** renk tercihini kaldırır.",
+            "Önce rengi seç, ardından **Uygula** düğmesine bas. **Varsayılan** seçersen rolünün rengi görünür.",
             (PALETTE | self.extra).get(self.pending or self.current, ACCENT),
         )
         card.add_field(name="Seçili renk", value=self.current)
@@ -397,7 +406,7 @@ class ColorPicker(View):
     # Kullandığı: core.permissions.policy_allows, database.store.Denied, ColorPicker.render.
     @discord.ui.select(
         placeholder="İsim rengini değiştir",
-        options=[*options(), discord.SelectOption(label="Varsayılan", emoji="⚪")],
+        options=[*options(), reset_option()],
     )
     async def choose(self, i, select):
         if not policy_allows(i, "renk"):
@@ -2095,6 +2104,20 @@ class Registration(commands.Cog):
         if feedback:
             result.add_field(name="Bilgi", value="\n".join(feedback))
         await personal(interaction, embed=result, mode="followup", seconds=SUCCESS)
+
+    # Üye renkli yeni bir rol alınca seçtiği rengin üstte kalmasını sağlar.
+    # Çağıran: Discord olayı on_member_update.
+    # Kullandığı: services.member_colors.keep_visible, database.store.Denied.
+    @commands.Cog.listener()
+    async def on_member_update(self, before, after):
+        """Yeni rol üyenin renk tercihini gizlemesin."""
+        added = set(after.roles) - set(before.roles)
+        if after.guild.id not in self.bot.allowed or not any(r.colour.value for r in added):
+            return
+        try:
+            await keep_visible(self, after)
+        except (Denied, discord.HTTPException):
+            logging.getLogger(__name__).warning("Üye rengi öne alınamadı • %s", after.guild.id)
 
     # Ayrılan üyenin bekleyen başvurusunu kapatır, kuyrukta karar verilemeyecek kayıt kalmaz.
     # Çağıran: Discord olayı on_member_remove.

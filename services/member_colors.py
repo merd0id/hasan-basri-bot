@@ -10,6 +10,21 @@ from database.store import Denied
 from services.canvas import MUTED, PANEL, TRACK, WHITE, Canvas
 from services.registration import registration_roles
 
+# Bu izinlerden birini taşıyan rol yetkili sayılır ve renk rollerinin üstünde kalır.
+POWERS = discord.Permissions(
+    administrator=True,
+    manage_guild=True,
+    manage_roles=True,
+    manage_channels=True,
+    manage_messages=True,
+    manage_nicknames=True,
+    kick_members=True,
+    ban_members=True,
+    moderate_members=True,
+    mute_members=True,
+    deafen_members=True,
+    move_members=True,
+).value
 PALETTE = {
     "Mercan": 0xFF665E,
     "Kehribar": 0xFFAF38,
@@ -161,37 +176,91 @@ def validate(guild, role, staff, member):
         raise Denied("Renk rolü yetki veya hiyerarşi denetiminden geçmedi.")
 
 
+# Renk rollerinin aşamayacağı yetkili rolünü ve üyelik rollerini bulur. Kayıt sistemi kapalıysa
+# sınırı /kurulum rolleri belirler.
+# Çağıran: apply_color, keep_visible, services.role_order.plan.
+# Kullandığı: services.registration.registration_roles, database.store.Denied.
+def bounds(bot, guild):
+    """Yetkili, Üye ve varsa Kayıtsız rolünü döndür."""
+    if bot.store.get(guild.id, "registration"):
+        member, visitor, staff = registration_roles(bot, guild)
+        return staff, member, visitor
+    ids = bot.store.roles(guild.id)
+    if not ids:
+        raise Denied("Sunucu sahibi /kurulum ile Üye ve Moderatör rollerini tanımlamalı.")
+    staff, member = map(guild.get_role, ids)
+    if not (
+        staff
+        and member
+        and not member.is_default()
+        and not member.managed
+        and guild.me.guild_permissions.manage_roles
+        and guild.me.top_role > staff > member
+    ):
+        raise Denied("Rolleri Yönet iznini ve Hasan Basri > Moderatör > Üye sırasını kontrol et.")
+    return staff, member, None
+
+
+# Üye rolünün üstündeki en alt yetkili rolü bulur. Deneme moderatörü gibi roller de sayılır, yoksa
+# renk seçen üye onların üstüne çıkar ve ceza almaz hale gelir.
+# Çağıran: apply_color, keep_visible, services.role_order.plan.
+def limit(guild, staff, member):
+    """Renk rollerinin altında kalması gereken rol."""
+    return min(
+        (
+            r
+            for r in guild.roles
+            if member < r < staff and not r.managed and r.permissions.value & POWERS
+        ),
+        default=staff,
+    )
+
+
+# Renk rolünü üyenin diğer renkli rollerinin üstüne taşır. Yetkili sınırını geçmez; sınırın
+# üstünde renkli rol varsa onu döndürür.
+# Çağıran: apply_color, keep_visible.
+async def lift(guild, user, selected, top, ignore=()):
+    """Seçilen rengi görünür yap. Engelleyen yetkili rolü varsa döndür."""
+    others = [r for r in user.roles if r not in ignore and r.id != selected.id and r.colour.value]
+    highest = max((r for r in others if r < top), default=None)
+    if highest and highest > selected:
+        # Aşağıdan yukarı taşırken hedefteki rol bir sıra aşağı kayar.
+        await selected.edit(position=highest.position, reason="İsim rengini görünür yap")
+    return max((r for r in others if r >= top), default=None)
+
+
+# Üye sonradan daha üstte renkli bir rol alınca seçtiği rengi yeniden görünür yapar. Gereksiz
+# istek atmamak için sıra zaten doğruysa hiçbir şey yapmaz.
+# Çağıran: cogs.registration.Registration.on_member_update.
+# Kullandığı: custom_colors, bounds, limit, validate, lift.
+async def keep_visible(cog, user):
+    """Yeni gelen rol, üyenin seçtiği rengi ezmesin."""
+    guild, store = user.guild, cog.bot.store
+    async with cog.registry.locks[guild.id, "palette"]:
+        ids = {
+            int(store.get(guild.id, "palette:" + n, 0))
+            for n in PALETTE | custom_colors(store, guild.id)
+        }
+        mine = [r for r in user.roles if r.id in ids]
+        if not mine or not any(r.colour.value and r > max(mine) for r in user.roles):
+            return
+        staff, member, _ = bounds(cog.bot, guild)
+        selected = max(mine)
+        validate(guild, selected, staff, member)
+        await lift(guild, user, selected, limit(guild, staff, member), mine)
+
+
 # Seçilen renk rolünü gerekirse oluşturur, üyeye verir ve eskisini kaldırır. Sunucu başına kilit
 # kullanır; görünürlüğü engelleyen daha yüksek renkli rol varsa onu döndürür.
 # Çağıran: cogs.registration.ColorPicker.apply, cogs.registration.Registration.resolve.
-# Kullandığı: custom_colors, database.store.Denied, services.registration.registration_roles,
-# validate.
+# Kullandığı: custom_colors, database.store.Denied, bounds, validate, limit, lift.
 async def apply_color(cog, guild, user_id, choice):
     async with cog.registry.locks[guild.id, "palette"]:
         colors = PALETTE | custom_colors(cog.bot.store, guild.id)
         if choice not in colors and choice != "Varsayılan":
             raise Denied("Listeden bir renk seç.")
         store = cog.bot.store
-        if store.get(guild.id, "registration"):
-            member, visitor, staff = registration_roles(cog.bot, guild)
-        else:
-            # Kayıt paneli olmayan sunucularda /kurulum rolleri sınırı belirler.
-            ids = store.roles(guild.id)
-            if not ids:
-                raise Denied("Sunucu sahibi /kurulum ile Üye ve Moderatör rollerini tanımlamalı.")
-            staff, member = map(guild.get_role, ids)
-            visitor = None
-            if not (
-                staff
-                and member
-                and not member.is_default()
-                and not member.managed
-                and guild.me.guild_permissions.manage_roles
-                and guild.me.top_role > staff > member
-            ):
-                raise Denied(
-                    "Rolleri Yönet iznini ve Hasan Basri > Moderatör > Üye sırasını kontrol et."
-                )
+        staff, member, visitor = bounds(cog.bot, guild)
         user = await guild.fetch_member(user_id)
         if user.bot or (not user.get_role(member.id) and user_id != guild.owner_id):
             raise Denied("Önce üyeliğini tamamla.")
@@ -217,18 +286,9 @@ async def apply_color(cog, guild, user_id, choice):
                 reason="Üyelik rengi",
             )
             store.put(guild.id, "palette:" + choice, selected.id)
-        # Paylaşılan bir rolün üyeyi moderatörlerin üzerine taşımasına izin verme.
-        # Üstteki renkli rolleri yalnızca güvenli aralıkta geç.
         blocker = None
         if selected:
-            others = [
-                r for r in user.roles if r not in old and r.id != selected.id and r.colour.value
-            ]
-            blocker = max((r for r in others if r >= staff), default=None)
-            top = max((r for r in others if r < staff), default=None)
-            if top and top > selected:
-                # Aşağıdan yukarı taşırken hedefteki rol bir sıra aşağı kayar.
-                await selected.edit(position=top.position, reason="İsim rengini görünür yap")
+            blocker = await lift(guild, user, selected, limit(guild, staff, member), old)
         if selected and not user.get_role(selected.id):
             await user.add_roles(selected, reason="Üye renk tercihi")
         if old:

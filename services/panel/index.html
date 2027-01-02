@@ -256,7 +256,12 @@
 <form id="sysGrant"><div class="flowPair"><label>Üye kimliği<input name="uid" required inputmode="numeric" pattern="[0-9]{17,19}"></label><label>Statü<select required name="code"></select></label></div>
 <div class="flowPair"><label>Gün (0 süresiz)<input type="number" name="days" value="30" min="0" max="365" required></label><label>İşlem<select name="mode"><option value="clubGrant">Ver veya yenile</option><option value="clubRemove">Kaldır</option></select></label></div><button>İncele</button></form>
 <p>Oyun ve yayın bildirimi rollerini üyeler /profil ile seçebilir. Misafir rolü süre gerektirir.</p>
-<button id="clubHub" type="button">Yayın Merkezi kurulumunu incele</button></article>
+<h3>Rol renkleri</h3><p>Üye /renk ile seçim yaptıysa kendi rengi görünür. Seçmediyse rolünün rengi görünür.</p>
+<form id="sysTint"><div class="flowPair"><label>Rol<select required name="code"></select></label><label>Renk<input name="color" type="color"></label></div>
+<label class="check"><input name="plain" type="checkbox"> Renksiz bırak</label><label class="check"><input name="hoist" type="checkbox"> Üye listesinde ayrı göster</label><button>Görünümü kaydet</button></form>
+<h3>Rol sırası</h3><p id="orderNote"></p><details id="orderBox"><summary>Önerilen sırayı gör</summary><ol id="orderList"></ol></details>
+<div class="actions"><button id="orderApply" type="button">Rol sırasını düzenle</button></div>
+<div class="actions"><button id="clubHub" type="button">Yayın Merkezi kurulumunu incele</button></div></article>
 <article><h2>Yayın bildirimleri</h2><div id="sysFeeds"></div>
 <form id="sysBind"><label>Yayın takibi<select name="feed" required></select></label><label>Yayıncı kimliği (bağı kaldırmak için boş bırak)<input name="uid" pattern="[0-9]{17,19}"></label><button>Canlı rolünü bağla</button></form>
 <form id="sysFeed"><div class="flowPair"><label>Platform<select name="platform"><option value="youtube">YouTube</option><option value="twitch">Twitch</option><option value="kick">Kick</option></select></label><label>Hesap<input name="target" minlength="3" maxlength="120" placeholder="UC… veya Twitch adı" required></label></div>

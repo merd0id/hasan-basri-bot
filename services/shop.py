@@ -244,5 +244,5 @@ async def buy(store, guild, user, target, product):
         raise Denied("Rol verilemedi. Ücretin iade edildi.") from None
     note = f"<t:{until}:D> tarihine kadar geçerli." if product.days else "Süresiz."
     if product.kind == "color":
-        note += " Görünmüyorsa /renk ile Varsayılan seç."
+        note += " Üye rengin önceliklidir. Görünmüyorsa /renk ile Varsayılan seç."
     return note
