@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 14.4.0
+
+- **Bütün roller** · Botun altındaki her rol panelde tek listeden boyanır. Yalnızca renk değişir, işlem geçmişinden geri alınır. Yönetici, Moderatör ve Kayıt Yetkilisi için hazır öneri vardır.
+
 ## 14.3.0
 
 - **Renk temaları** · Canlı, Pastel veya Neon tema bütün statü rollerini birlikte boyar. Önizlenir, işlem geçmişinden geri alınır.

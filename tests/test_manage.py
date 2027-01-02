@@ -36,6 +36,7 @@ class Role:
         self.colour = self.color = discord.Colour(0x5865F2 if position % 2 else 0)
         self.mention = f"<@&{rid}>"
         self.tags, self.mentionable = None, False
+        self.secondary_colour, self.hoist = None, False
 
     # En alttaki rolün herkes rolü olduğunu bildirir.
     def is_default(self):

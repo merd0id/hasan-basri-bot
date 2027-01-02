@@ -242,6 +242,8 @@ def systems_read(bot, g, d):
         return {"main": main, "second": second, "hoist": role.hoist}
     if op == "clubTheme":
         return {"looks": role_looks.looks(store, g)}
+    if op == "roleColors":
+        return {"colors": role_looks.every(store, g)}
     if op == "levelColors":
         return role_looks.level_settings(store, gid)
     if op == "paletteLock":
@@ -552,12 +554,12 @@ def compare(bot, g, data, before, after):
         old, new = before.get(key), after.get(key)
         if old == new:
             continue
-        if key == "looks":
+        if key in ("looks", "colors") and data["action"] == "systemsSave":
             from services.club import NAMES
 
             rows += [
                 [
-                    NAMES[code],
+                    NAMES[code] if key == "looks" else getattr(g.get_role(int(code)), "name", code),
                     *(show(g, [c for c in side.get(code, []) if c]) for side in (old, new)),
                 ]
                 for code in new

@@ -216,6 +216,8 @@ async def update(bot, g, data):
         looks = role_looks.themed(g, data.get("theme"), flag(data, "blend"))
         count = await role_looks.apply(store, g, looks)
         return f"{role_looks.THEMES[data['theme']][0]} teması • {count} rol"
+    if op == "roleColors":
+        return f"Rol renkleri • {await role_looks.recolor(store, g, data.get('colors'))} rol"
     if op == "levelColors":
         active, levels = flag(data, "active"), data.get("levels")
         await role_looks.set_levels(bot, g, active, levels)
