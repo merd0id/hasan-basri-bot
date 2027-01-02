@@ -216,7 +216,9 @@ def test_theme_and_undo(server):
     assert "2 rol" in asyncio.run(systems_panel.update(bot, g, data))
     after = panel_history.read(bot, g, data)
     assert after["looks"]["streamer"] == ["#c9b1ff", ""] and before != after
-    assert [str(STREAMER), "#112233", "#c9b1ff"] in panel_history.compare(bot, g, data, before, after)
+    assert [str(STREAMER), "#112233", "#c9b1ff"] in panel_history.compare(
+        bot, g, data, before, after
+    )
     asyncio.run(systems_panel.update(bot, g, {"op": "clubTheme", **before}))
     assert panel_history.read(bot, g, data) == before
     for bad in ({"theme": "yok", "blend": False}, {"theme": "neon", "blend": True}, {"looks": []}):
