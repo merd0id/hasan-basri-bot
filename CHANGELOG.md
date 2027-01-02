@@ -1,5 +1,9 @@
 # Sürüm geçmişi
 
+## 15.1.1
+
+- **Rulet masası** · Sitede renk, sıra, düzine veya başka bir grup seçince kazandıran bütün sayılar masada ışıklanır.
+
 ## 15.1.0
 
 - **Seviye ve vakit kanalları** · Panel, seviye, vakit ve komut kanallarını seçtiğin kategoride açar ve duyuruları bağlar. Kategori seçmezsen yenisini oluşturur. Kanalları yalnızca onaylı üyeler görür. Önceden bağlı kanallar korunur, istersen aynı kategoriye taşınır.
