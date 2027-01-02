@@ -80,6 +80,16 @@ def role_for(store, g, code):
     return g.get_role(int(rid)) if rid else None
 
 
+# Kurucu rolü Discord'da yeniden adlandırabilir. Açılmamış rolde hazır ad kullanılır.
+# Çağıran: services.role_looks.overview, services.systems_panel, services.panel_history.compare,
+# cogs.community.
+# Kullandığı: role_for.
+def label(store, g, code):
+    """Rolün Discord'daki güncel adı."""
+    role = role_for(store, g, code)
+    return role.name if role else NAMES[code]
+
+
 def reserved(store, gid, rid):
     return store.db.execute(
         "SELECT 1 FROM preferences WHERE guild=? AND key GLOB 'club_role:*' AND value=?",

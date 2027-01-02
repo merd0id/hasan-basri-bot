@@ -1,16 +1,16 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "14.4.0"
+version: "14.4.1"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v14.4.0 · 95 komut · 25 konu
+v14.4.1 · 95 komut · 25 konu
 
 ## 14.0 topluluk kurulumu
 
-1. Kurucu hesabıyla web panelinde Sistemler → Topluluk rolleri bölümünü aç. Üye rolünün kayıt ayarlarında doğru olduğunu kontrol et. Botun rol ve kanal yönetebilmesi gerekir.
+1. Kurucu hesabıyla web panelinde Ayarlar → Sunucu ayarları → Sunucu sistemleri → Topluluk rolleri bölümünü aç. Üye rolünün kayıt ayarlarında doğru olduğunu kontrol et. Botun rol ve kanal yönetebilmesi gerekir.
 2. Yayıncı ve Partner Yayıncı rollerini oluştur. Aynı isimde mevcut roller otomatik bağlanmaz. Üyeye statü vermek için Discord kimliğini ve gün sayısını gir. Sıfır süresizdir. Misafir 1–365 gün alabilir. Süreler yaklaşık beş dakikada bir kontrol edilir.
 3. Yayın Merkezi kurulumunu onayla. Üyeler duyuruları ve takvimi okur, klipler ve sohbete yazabilir, ses odasında dinleyebilir. Yayıncılar konuşabilir ve kulisi görebilir. Mevcut kanalların izinleri değişmez.
 4. Canlı Yayında ve Yayın Bildirimi rollerini oluştur. Yayın bildirimlerinden takibi ekle, duyuru kanalını ve isteğe bağlı bildirim rolünü seç. Canlı rolü için Twitch veya Kick hesabını ilgili yayıncının kimliğine bağla. İlk takip sırasında süren yayın duyurulmaz. Kick için bot.env içinde KICK_ACCESS_TOKEN gerekir. Süresi dolarsa yenile. YouTube takibi yeni videolar içindir.
@@ -525,7 +525,7 @@ Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içind
 
 Alanlar · `açıklama · zemin · tercih · kaldır · sosyal · yayıncı`
 
-Kayıtlı üyeler `/profil yayıncı:Başvur` ile Twitch veya Kick kanal adını ya da YouTube UC kimliğini, tanıtımı, yayın saatlerini ve renk seçimini iletir. `Kartım` ile sonucu görür, `Geri çek` ile bekleyen başvuruyu iptal eder. Kurucu Sistemler → Yayıncı başvuruları bölümünden kanal sahipliğini kontrol eder. Takip için ilgili platformun erişim ayarları hazır olmalıdır. Onay yeni bir Yayıncı rolü atayabilir, Partner Yayıncı vermez. Canlı yayınlar ve yeni YouTube videoları bildirim rolüyle duyurulur.
+Kayıtlı üyeler `/profil yayıncı:Başvur` ile Twitch veya Kick kanal adını ya da YouTube UC kimliğini, tanıtımı, yayın saatlerini ve renk seçimini iletir. `Kartım` ile sonucu görür, `Geri çek` ile bekleyen başvuruyu iptal eder. Kurucu Sunucu sistemleri → Yayıncı başvuruları bölümünden kanal sahipliğini kontrol eder. Takip için ilgili platformun erişim ayarları hazır olmalıdır. Onay yeni bir Yayıncı rolü atayabilir, Partner Yayıncı vermez. Canlı yayınlar ve yeni YouTube videoları bildirim rolüyle duyurulur.
 
 Kurucunun açtığı oyunları ve Yayın Bildirimi rolünü tek tek seç. Aynı tercihi kaldır seçeneğiyle bırakabilirsin. Sosyal alanına herkese açık Twitch, Kick veya YouTube (@kanal) bağlantını yaz. Silmek için - gir.
 

@@ -555,11 +555,13 @@ def compare(bot, g, data, before, after):
         if old == new:
             continue
         if key in ("looks", "colors") and data["action"] == "systemsSave":
-            from services.club import NAMES
+            from services.club import label as club_label
 
             rows += [
                 [
-                    NAMES[code] if key == "looks" else getattr(g.get_role(int(code)), "name", code),
+                    club_label(bot.store, g, code)
+                    if key == "looks"
+                    else getattr(g.get_role(int(code)), "name", code),
                     *(show(g, [c for c in side.get(code, []) if c]) for side in (old, new)),
                 ]
                 for code in new

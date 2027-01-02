@@ -216,12 +216,39 @@ def test_theme_and_undo(server):
     assert "2 rol" in asyncio.run(systems_panel.update(bot, g, data))
     after = panel_history.read(bot, g, data)
     assert after["looks"]["streamer"] == ["#c9b1ff", ""] and before != after
-    assert ["Yayıncı", "#112233", "#c9b1ff"] in panel_history.compare(bot, g, data, before, after)
+    assert [str(STREAMER), "#112233", "#c9b1ff"] in panel_history.compare(bot, g, data, before, after)
     asyncio.run(systems_panel.update(bot, g, {"op": "clubTheme", **before}))
     assert panel_history.read(bot, g, data) == before
     for bad in ({"theme": "yok", "blend": False}, {"theme": "neon", "blend": True}, {"looks": []}):
         with pytest.raises(Denied):
             asyncio.run(systems_panel.update(bot, g, {"op": "clubTheme", **bad}))
+
+
+def test_labels_follow_discord_names(server):
+    cog, g, roles = server
+    store = cog.bot.store
+    roles[STREAMER].name = "∮ Yayıncı"
+    tints = {row[0]: row[1] for row in role_looks.overview(store, g)["tints"]}
+    assert tints["streamer"] == "∮ Yayıncı"
+    assert club.label(store, g, "partner") == "Partner"
+    data = {"action": "systemsSave", "op": "clubTheme", "theme": "neon", "blend": False}
+    before = panel_history.read(cog.bot, g, data)
+    summary = asyncio.run(
+        systems_panel.update(
+            cog.bot,
+            g,
+            {
+                "op": "clubStyle",
+                "code": "streamer",
+                "main": "#010203",
+                "second": "",
+                "hoist": False,
+            },
+        )
+    )
+    assert summary == "∮ Yayıncı • #010203"
+    after = panel_history.read(cog.bot, g, data)
+    assert panel_history.compare(cog.bot, g, data, before, after)[0][0] == "∮ Yayıncı"
 
 
 def test_recolor_any_role(server):

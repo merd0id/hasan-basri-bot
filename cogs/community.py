@@ -396,7 +396,7 @@ class Community(commands.Cog):
                     inline=False,
                 )
             labels = [
-                club.NAMES[key[10:]]
+                club.label(store, interaction.guild, key[10:])
                 for key, rid in store.db.execute(
                     "SELECT key,value FROM preferences WHERE guild=? AND key GLOB 'club_role:*'",
                     (interaction.guild_id,),
