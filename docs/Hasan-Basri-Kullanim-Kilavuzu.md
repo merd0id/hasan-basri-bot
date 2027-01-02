@@ -1,12 +1,12 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "14.2.0"
+version: "14.3.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v14.2.0 · 95 komut · 25 konu
+v14.3.0 · 95 komut · 25 konu
 
 ## 14.0 topluluk kurulumu
 
@@ -15,8 +15,16 @@ v14.2.0 · 95 komut · 25 konu
 3. Yayın Merkezi kurulumunu onayla. Üyeler duyuruları ve takvimi okur, klipler ve sohbete yazabilir, ses odasında dinleyebilir. Yayıncılar konuşabilir ve kulisi görebilir. Mevcut kanalların izinleri değişmez.
 4. Canlı Yayında ve Yayın Bildirimi rollerini oluştur. Yayın bildirimlerinden takibi ekle, duyuru kanalını ve isteğe bağlı bildirim rolünü seç. Canlı rolü için Twitch veya Kick hesabını ilgili yayıncının kimliğine bağla. İlk takip sırasında süren yayın duyurulmaz. Kick için bot.env içinde KICK_ACCESS_TOKEN gerekir. Süresi dolarsa yenile. YouTube takibi yeni videolar içindir.
 5. Kayıt formundan verilmesini istediğin oyun rollerini aç. Onaylanan yeni başvurularda seçimler işlenir. Önceden kayıtlı üyeler /profil üzerinden tercih yapabilir.
-6. Rol renkleri bölümünden statü rollerinin rengini seç. **Üye listesinde ayrı göster** açıksa rol, üye kendi rengini seçmiş olsa da listede ayrı başlıkta görünür.
+6. Statü renkleri bölümünden Canlı, Pastel veya Neon temayı uygula ya da rolleri tek tek boya. **Üye listesinde ayrı göster** açıksa rol, üye kendi rengini seçmiş olsa da listede ayrı başlıkta görünür.
 7. Rol sırası bölümünde önerilen sırayı incele ve **Rol sırasını düzenle** ile onayla. Yetkili rolleri en üstte kalır. Altında sırayla /renk seçimleri, market renkleri ve statü renkleri gelir. Üye rolünü renksiz bırak, yoksa market ve statü renkleri görünmez.
+
+### Seviye, geçişli ve özel renkler
+
+- **Seviye renkleri** · Bronz, Gümüş, Altın ve Elmas için gereken seviyeyi gir ve aç. Üye yalnızca ulaştığı en yüksek kademeyi taşır. Statü rolü varsa onun rengi, /renk seçimi varsa üyenin rengi önce gelir. Dağıtım birkaç dakika sürebilir. Açtıktan sonra rol sırasını yeniden incele.
+- **Geçişli renk** · Statü rolü veya market rengi iki renkli olabilir. Discord bu özelliği sunucunun takviye düzeyine göre açar. Kapalıysa panel seçeneği kullandırmaz.
+- **Özel palet renkleri** · Bir /renk seçeneğini yalnızca takviye yapanlara veya belirli bir seviyeye aç. Koşulu koyduğunda rengi kullananlarda kalır. Takviyeye özel renk, takviye bitince kalkar. Bot o sırada kapalıysa renk üyede kalır.
+
+Tema, rol rengi, seviye ve koşul değişiklikleri işlem geçmişinden geri alınabilir. Seviye renkleri geri alınınca roller sunucuda kalır, üyelerden kaldırılır.
 
 ## 12.0 yenilikleri
 

@@ -502,4 +502,5 @@ body:has(#saveBar:not([hidden])) #message:not(:empty){bottom:96px}
 .page>.actions{margin-bottom:14px}
 #records>article+article,#shortForm .split>div>article+article,#ops>.pulseBox{margin-top:16px}
 #routes .entry b{margin:0}#routes .entry span{margin-left:auto}
-
+/* Tema önizlemesindeki rol adları dar ekranda alt satıra geçer. */
+.tones{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0}

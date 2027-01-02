@@ -5,6 +5,7 @@ import hashlib
 from database.store import Denied
 from services import club
 from services.member_colors import PALETTE, bounds, custom_colors, limit
+from services.role_looks import LEVELS
 
 # Üye birden fazla statü taşıyorsa rengi soldaki belirler.
 PRIORITY = (
@@ -66,19 +67,20 @@ def plan(bot, g):
         fixed,
     )
     status = movable(g, (store.get(g.id, "club_role:" + code) for code in PRIORITY), fixed)
+    levels = movable(g, (store.get(g.id, "level_role:" + key) for key in LEVELS), fixed)
     old = sorted(r for r in g.roles if not r.is_default())
     # Paletin kendi içindeki sırası rengi etkilemez, yerinde bırak.
     palette.sort()
     bought.sort()
-    groups = {*palette, *bought, *status}
+    groups = {*palette, *bought, *status, *levels}
     rest = [r for r in old if r not in groups]
     top = limit(g, staff, member)
     # Market rolleri Üye rolünün altında kalmalı, yoksa satın alma denetimi onları reddeder.
     at = rest.index(member)
-    rest[at:at] = [*reversed(status), *bought]
+    rest[at:at] = [*levels, *reversed(status), *bought]
     at = max(i for i, r in enumerate(rest) if r == member or (r.colour.value and member < r < top))
     rest[at + 1 : at + 1] = palette
-    return old, rest, (palette, bought, status), member
+    return old, rest, (palette, bought, status, levels), member
 
 
 # Onaylanan sıranın uygulanan sırayla aynı olduğunu denetlemek için kısa bir iz üretir.
@@ -99,7 +101,7 @@ def overview(bot, g):
         return {"problem": str(exc)}
     names = {
         r: label
-        for label, roles in zip(("Üye rengi", "Market", "Statü"), groups, strict=True)
+        for label, roles in zip(("Üye rengi", "Market", "Statü", "Seviye"), groups, strict=True)
         for r in roles
     }
     return {
@@ -109,7 +111,7 @@ def overview(bot, g):
             [r.name, f"#{r.colour.value:06x}" if r.colour.value else "", names.get(r, "")]
             for r in reversed(new)
         ],
-        "warning": f"{member.name} rolü renkli. Altındaki market ve statü renkleri görünmez. "
+        "warning": f"{member.name} rolü renkli. Altındaki market, statü ve seviye renkleri görünmez. "
         "Discord’da bu rolün rengini kaldır."
         if member.colour.value
         else "",

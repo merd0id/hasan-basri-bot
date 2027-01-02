@@ -24,10 +24,14 @@ from services.member_colors import (
     add_color,
     apply_color,
     custom_colors,
+    drop_boost,
     keep_visible,
+    lock_text,
+    locks,
     name_preview,
     options,
     palette_png,
+    unlocked,
 )
 from services.registration import (
     Registry,
@@ -234,15 +238,15 @@ def palette_page(extra, page, favorites=None):
 # Başvuru formu için en çok yirmi beş renk seçer. Kurucunun renklerine öncelik verir ve üyenin eski
 # seçimini listede tutar.
 # Çağıran: ColorForm.
-def form_colors(extra, chosen=None, limit=25):
+def form_colors(extra, chosen=None, limit=25, hidden=()):
     """Başvuru formu için tek liste: sunucunun özel renkleri önce, kalan yer paletten."""
-    every = extra | PALETTE
+    every = {n: v for n, v in (extra | PALETTE).items() if n not in hidden}
     if len(every) <= limit:
         return dict(sorted(every.items(), key=lambda pair: pair[0].casefold()))
-    picked = dict(list(extra.items())[:limit])
+    picked = dict([(n, v) for n, v in every.items() if n in extra][:limit])
     if chosen in every and chosen not in picked:
         picked[chosen] = every[chosen]
-    for name, value in PALETTE.items():
+    for name, value in every.items():
         if len(picked) >= limit:
             break
         picked.setdefault(name, value)
@@ -349,10 +353,13 @@ class ColorPicker(View):
         self.favorite_list.label = "Tüm renkler" if self.favorites else "Favoriler"
         self.favorite.label = "Favoriden çıkar" if self.pending in favorites else "Favoriye ekle"
         self.favorite.disabled = self.pending in (None, "Varsayılan")
-        self.apply.disabled = self.pending is None
         self.switch.label = "← Önceki" if self.page else "Sonraki →"
         self.switch.disabled = total <= 24
-        choices = options(colors)
+        rules = locks(store, i.guild_id)
+        rule = rules.get(self.pending) if self.pending != self.current else None
+        closed = bool(rule) and not unlocked(i.client, i.guild, i.user, rule)
+        self.apply.disabled = self.pending is None or closed
+        choices = options(colors, rules)
         self.choose.options = choices + [reset_option()]
         for option in self.choose.options:
             option.default = option.value == (self.pending or self.current)
@@ -371,6 +378,8 @@ class ColorPicker(View):
             value=f"{total} renk · Sayfa {self.page + 1}/{max(1, (total + 23) // 24)}",
         )
         card.set_footer(text="Hasan Basri  •  İsim renkleri")
+        if closed:
+            card.add_field(name="🔒 Bu renk kilitli", value=lock_text(rule), inline=False)
         if blocker:
             card.add_field(
                 name="Rengi belirleyen rol",
@@ -789,7 +798,11 @@ class ColorForm(Form, title="Üyelik başvurusu · 2/2"):
                 "Renk seçmeden de gönderebilirsin. Onaydan sonra **/renk** ile değiştirebilirsin."
             )
         )
-        colors = form_colors(extra, preview.color)
+        # Yeni üye kilitli renklerin koşulunu henüz karşılayamaz.
+        rules = locks(preview.store, preview.guild.id)
+        colors = form_colors(extra, preview.color, hidden=rules)
+        # Discord boş menüyü reddeder. Bütün renkler kilitliyse yine de göster.
+        colors = colors or form_colors(extra, preview.color)
         choices = options(colors)
         for opt in choices:
             opt.default = opt.label == preview.color
@@ -1311,7 +1324,7 @@ class Decision(View):
         self.palette.label = f"Sonraki palet · {self.page + 1}/{self.pages}"
         self.color.options = [
             discord.SelectOption(label="Varsayılan", value="__clear__"),
-            *options(colors),
+            *options(colors, locks(self.cog.bot.store, self.snapshot.guild)),
         ]
         for opt in self.color.options:
             opt.default = opt.value == (self.snapshot.favorite or "__clear__")
@@ -2110,14 +2123,17 @@ class Registration(commands.Cog):
     # Kullandığı: services.member_colors.keep_visible, database.store.Denied.
     @commands.Cog.listener()
     async def on_member_update(self, before, after):
-        """Yeni rol üyenin renk tercihini gizlemesin."""
+        """Yeni rol renk tercihini gizlemesin, takviye bitince kilitli renk kalksın."""
         added = set(after.roles) - set(before.roles)
-        if after.guild.id not in self.bot.allowed or not any(r.colour.value for r in added):
+        if after.guild.id not in self.bot.allowed:
             return
         try:
-            await keep_visible(self, after)
+            if before.premium_since and not after.premium_since:
+                await drop_boost(self, after)
+            if any(r.colour.value for r in added):
+                await keep_visible(self, after)
         except (Denied, discord.HTTPException):
-            logging.getLogger(__name__).warning("Üye rengi öne alınamadı • %s", after.guild.id)
+            logging.getLogger(__name__).warning("Üye rengi güncellenemedi • %s", after.guild.id)
 
     # Ayrılan üyenin bekleyen başvurusunu kapatır, kuyrukta karar verilemeyecek kayıt kalmaz.
     # Çağıran: Discord olayı on_member_remove.

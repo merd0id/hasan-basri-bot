@@ -1,15 +1,15 @@
 import asyncio
 from collections import defaultdict
 from types import SimpleNamespace as Obj
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, patch
 
 import discord
 import pytest
 
 from database import systems
 from database.store import Denied, Store
-from services import club, role_order
-from services.member_colors import apply_color, keep_visible
+from services import club, panel_history, role_looks, role_order, shop, systems_panel
+from services.member_colors import apply_color, drop_boost, keep_visible, locks, set_lock
 
 
 class Role:
@@ -18,7 +18,13 @@ class Role:
         self.colour = discord.Colour(color)
         self.permissions = discord.Permissions(permissions)
         self.managed = self.hoist = False
-        self.edit = AsyncMock()
+        self.secondary_colour = self.tertiary_colour = None
+        self.edit = AsyncMock(side_effect=self.change)
+
+    async def change(self, **fields):
+        self.colour = fields.get("colour", self.colour)
+        self.secondary_colour = fields.get("secondary_color", self.secondary_colour)
+        self.hoist = fields.get("hoist", self.hoist)
 
     def is_default(self):
         return self.position == 0
@@ -64,6 +70,7 @@ def server():
         id=1,
         owner_id=99,
         channels=[],
+        features=[],
         roles=list(roles.values()),
         get_role=roles.get,
         me=Obj(top_role=roles[BOT], guild_permissions=Obj(manage_roles=True)),
@@ -139,6 +146,8 @@ def user_with(g, roles, *held):
         guild=g,
         roles=mine,
         get_role=lambda rid: next((r for r in mine if r.id == rid), None),
+        id=7,
+        premium_since=None,
         add_roles=AsyncMock(),
         remove_roles=AsyncMock(),
     )
@@ -170,15 +179,144 @@ def test_new_role_keeps_choice(server):
 
 def test_status_style(server):
     cog, g, roles = server
-    store = cog.bot.store
-    asyncio.run(club.style(store, g, "streamer", "#123456", True))
-    sent = roles[STREAMER].edit.await_args.kwargs
-    assert sent["colour"].value == 0x123456 and sent["hoist"] is True
-    asyncio.run(club.style(store, g, "streamer", "", False))
-    assert roles[STREAMER].edit.await_args.kwargs["colour"].value == 0
+    store, role = cog.bot.store, roles[STREAMER]
+    asyncio.run(role_looks.style(store, g, "streamer", "#123456", True))
+    assert role_looks.hexes(role) == ["#123456", ""] and role.hoist
+    with pytest.raises(Denied):
+        asyncio.run(role_looks.style(store, g, "streamer", "#123456", True, "#654321"))
+    g.features.append("ENHANCED_ROLE_COLORS")
+    asyncio.run(role_looks.style(store, g, "streamer", "#123456", True, "#654321"))
+    assert role_looks.hexes(role) == ["#123456", "#654321"]
+    asyncio.run(role_looks.style(store, g, "streamer", "", False))
+    assert role_looks.hexes(role) == ["", ""]
     for code, color in (("game_Rust", "#123456"), ("streamer", "kırmızı"), ("partner", "#123456")):
         with pytest.raises(Denied):
-            asyncio.run(club.style(store, g, code, color, False))
+            asyncio.run(role_looks.style(store, g, code, color, False))
+
+
+def test_discord_clears_old_gradient():
+    """discord.py secondary_colour=None değerini yok sayar. İsteğin gerçekten null gittiğini sına."""
+    http = Obj(edit_role=AsyncMock(return_value={"id": 5, "name": "a", "permissions": 0}))
+    role = discord.Role.__new__(discord.Role)
+    role.guild, role.id, role._state = Obj(id=1), 5, Obj(http=http)
+    with patch.object(discord.role, "Role"):
+        asyncio.run(role.edit(**role_looks.paint(Obj(features=[]), 0x112233)))
+    assert http.edit_role.await_args.kwargs["colors"] == {
+        "primary_color": 0x112233,
+        "secondary_color": None,
+        "tertiary_color": None,
+    }
+
+
+def test_theme_and_undo(server):
+    cog, g, _ = server
+    bot = cog.bot
+    data = {"action": "systemsSave", "op": "clubTheme", "theme": "pastel", "blend": False}
+    before = panel_history.read(bot, g, data)
+    assert "2 rol" in asyncio.run(systems_panel.update(bot, g, data))
+    after = panel_history.read(bot, g, data)
+    assert after["looks"]["streamer"] == ["#c9b1ff", ""] and before != after
+    assert ["Yayıncı", "#112233", "#c9b1ff"] in panel_history.compare(bot, g, data, before, after)
+    asyncio.run(systems_panel.update(bot, g, {"op": "clubTheme", **before}))
+    assert panel_history.read(bot, g, data) == before
+    for bad in ({"theme": "yok", "blend": False}, {"theme": "neon", "blend": True}, {"looks": []}):
+        with pytest.raises(Denied):
+            asyncio.run(systems_panel.update(bot, g, {"op": "clubTheme", **bad}))
+
+
+def test_failed_theme_rolls_back(server):
+    cog, g, roles = server
+    old = role_looks.looks(cog.bot.store, g)
+    error = discord.HTTPException(Obj(status=500, reason="x"), "x")
+    roles[LIVE].edit.side_effect = error
+    with pytest.raises(discord.HTTPException):
+        asyncio.run(role_looks.apply(cog.bot.store, g, role_looks.themed(g, "neon", False)))
+    assert role_looks.looks(cog.bot.store, g) == old
+
+
+def test_level_colors(server):
+    cog, g, roles = server
+    bot = cog.bot
+    bot.intents = Obj(members=True)
+
+    async def create(**fields):
+        role = Role(100 + len(roles), 1, fields["colour"].value)
+        roles[role.id] = role
+        g.roles.append(role)
+        return role
+
+    g.create_role = AsyncMock(side_effect=create)
+    for levels in ([5, 5, 6, 7], [1, 2, 3, 4], [9, 8, 7, 6], [5, 6, 7], [5, 6, 7, True]):
+        with pytest.raises(Denied):
+            asyncio.run(role_looks.set_levels(bot, g, True, levels))
+    asyncio.run(role_looks.set_levels(bot, g, True, [3, 6, 9, 12]))
+    asyncio.run(role_looks.set_levels(bot, g, True, [3, 6, 9, 12]))
+    assert g.create_role.await_count == 4
+    assert all(c.kwargs["permissions"].value == 0 for c in g.create_role.await_args_list)
+    settings = role_looks.level_settings(bot.store, 1)
+    found = [role_looks.tier(bot.store, g, settings, n) for n in (2, 3, 8, 50)]
+    rid = [int(bot.store.get(1, "level_role:" + k)) for k in role_looks.LEVELS]
+    assert found == [None, roles[rid[0]], roles[rid[1]], roles[rid[3]]]
+    asyncio.run(role_order.arrange(bot, g, role_order.overview(bot, g)["stamp"]))
+    order = ids(g)
+    assert max(order.index(r) for r in rid) < order.index(STREAMER) < order.index(MEMBER)
+
+
+def test_color_locks(server):
+    cog, g, roles = server
+    store = cog.bot.store
+    user = user_with(g, roles, MEMBER)
+    g.fetch_member = AsyncMock(return_value=user)
+    set_lock(store, 1, "Mavi", "boost", 0)
+    with pytest.raises(Denied, match="Takviye"):
+        asyncio.run(apply_color(cog, g, 7, "Mavi"))
+    user.premium_since = True
+    asyncio.run(apply_color(cog, g, 7, "Mavi"))
+    user.add_roles.assert_awaited_once()
+    score = Obj(xp=900)
+    ranks = Obj(data=Obj(scores=lambda gid, user: [score]))
+    cog.bot.get_cog = lambda name: ranks
+    set_lock(store, 1, "Yakut", "level", 5)
+    with pytest.raises(Denied, match="Seviye 5"):
+        asyncio.run(apply_color(cog, g, 7, "Yakut"))
+    score.xp = 1600
+    asyncio.run(apply_color(cog, g, 7, "Yakut"))
+    for bad in (("Yok", "boost", 0), ("Mavi", "level", 1), ("Mavi", "başka", 0), ([], "open", 0)):
+        with pytest.raises(Denied):
+            set_lock(store, 1, *bad)
+    set_lock(store, 1, "Mavi", "open", 0)
+    assert list(locks(store, 1)) == ["Yakut"]
+
+
+def test_lock_keeps_current_user_until_boost_ends(server):
+    cog, g, roles = server
+    set_lock(cog.bot.store, 1, "Mavi", "boost", 0)
+    user = user_with(g, roles, MEMBER, BLUE, RED)
+    g.fetch_member = AsyncMock(return_value=user)
+    asyncio.run(apply_color(cog, g, 7, "Mavi"))
+    user.remove_roles.reset_mock()
+    asyncio.run(drop_boost(cog, user))
+    assert user.remove_roles.await_args.args == (roles[BLUE],)
+
+
+def test_shop_gradient(server):
+    cog, g, _ = server
+    g.create_role = AsyncMock(return_value=Obj(id=77, edit=AsyncMock(return_value=None)))
+    data = {
+        "name": "Şafak",
+        "kind": "color",
+        "price": 5,
+        "days": 0,
+        "stock": None,
+        "sale": None,
+        "color": "#112233",
+        "color2": "#445566",
+    }
+    with pytest.raises(Denied):
+        asyncio.run(shop.add(cog.bot.store, g, data))
+    g.features.append("ENHANCED_ROLE_COLORS")
+    asyncio.run(shop.add(cog.bot.store, g, data))
+    assert g.create_role.await_args.kwargs["secondary_color"].value == 0x445566
 
 
 def test_new_status_role_has_color(server):

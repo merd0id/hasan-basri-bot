@@ -61,6 +61,53 @@ def custom_colors(store, gid):
     return json.loads(store.get(gid, "custom_colors", "{}"))
 
 
+# Yalnızca takviye yapanlara veya belirli seviyeye açık renkleri okur.
+# Çağıran: apply_color, drop_boost, set_lock, cogs.registration.ColorPicker.render ve 3 yer daha.
+def locks(store, gid):
+    """{renk: ["boost", 0] veya ["level", seviye]} sözlüğü."""
+    return json.loads(store.get(gid, "palette_locks", "{}"))
+
+
+# Kilidin koşulunu üyeye tek cümleyle açıklar.
+# Çağıran: apply_color, options, cogs.registration.ColorPicker.render.
+def lock_text(rule):
+    return "Takviye yapanlara özel" if rule[0] == "boost" else f"Seviye {rule[1]} ile açılır"
+
+
+# Üyenin kilitli rengi kullanabildiğini denetler. Kurucu bütün renkleri deneyebilir.
+# Çağıran: apply_color, cogs.registration.ColorPicker.render.
+# Kullandığı: services.ranking.level, services.ranking.Ranking.scores.
+def unlocked(bot, guild, user, rule):
+    """Üye rengin koşulunu karşılıyor mu?"""
+    from services.ranking import level
+
+    if not rule or user.id == guild.owner_id:
+        return True
+    if rule[0] == "boost":
+        return bool(user.premium_since)
+    ranks = bot.get_cog("Ranks")
+    scores = ranks.data.scores(guild.id, user=user.id) if ranks else []
+    return bool(scores) and level(scores[0].xp) >= rule[1]
+
+
+# Paletteki rengi herkese, takviye yapanlara veya belirli seviyeye açar. Rengi kullananlardan geri
+# almaz.
+# Çağıran: services.systems_panel.update.
+# Kullandığı: custom_colors, locks, database.store.Denied.
+def set_lock(store, gid, name, rule, need):
+    if not isinstance(name, str) or name not in PALETTE | custom_colors(store, gid):
+        raise Denied("Listeden bir renk seç.")
+    if rule not in ("open", "boost", "level") or (
+        rule == "level" and (type(need) is not int or not 2 <= need <= 1000)
+    ):
+        raise Denied("Koşulu seç. Seviye 2–1000 arasında olmalı.")
+    rules = locks(store, gid)
+    rules.pop(name, None)
+    if rule != "open":
+        rules[name] = [rule, need if rule == "level" else 0]
+    store.put(gid, "palette_locks", json.dumps(rules) if rules else None)
+
+
 # Yeni rengin adını ve HEX kodunu doğrulayıp sunucu paletine yazar. Aynı ad, aynı renk, siyah ve 24
 # üstü ek renk reddedilir çünkü menü ve roller karışır.
 # Çağıran: cogs.registration.SaveColor.on_submit, manage_color.
@@ -152,9 +199,14 @@ def swatch(rgb):
 # Çağıran: cogs.registration.ColorPicker.render, cogs.registration.ColorPicker,
 # cogs.registration.ColorForm, cogs.registration.Decision.refresh.
 # Kullandığı: swatch.
-def options(colors=None):
+def options(colors=None, rules=None):
+    rules = rules or {}
     return [
-        discord.SelectOption(label=n, emoji=swatch(v), description=f"#{v:06X}")
+        discord.SelectOption(
+            label=n,
+            emoji=swatch(v),
+            description=f"#{v:06X}" + (f" · 🔒 {lock_text(rules[n])}" if n in rules else ""),
+        )
         for n, v in (PALETTE if colors is None else colors).items()
     ]
 
@@ -278,6 +330,11 @@ async def apply_color(cog, guild, user_id, choice):
                     selected = role
                 else:
                     old.append(role)
+        rule = locks(store, guild.id).get(choice)
+        # Rengi zaten kullanan üye, kilit sonradan konduysa yeniden seçebilir.
+        held = selected and user.get_role(selected.id)
+        if rule and not held and not unlocked(cog.bot, guild, user, rule):
+            raise Denied(f"{choice} • {lock_text(rule)}. Başka bir renk seç.")
         if choice in colors and not selected:
             selected = await guild.create_role(
                 name="🎨 " + choice,
@@ -294,6 +351,26 @@ async def apply_color(cog, guild, user_id, choice):
         if old:
             await user.remove_roles(*old, reason="Önceki renk tercihini kaldır")
         return blocker
+
+
+# Takviyesi biten üyeden takviyeye özel rengi alır. Böylece rolünün rengi görünür.
+# Çağıran: cogs.registration.Registration.on_member_update.
+# Kullandığı: locks, bounds, validate.
+async def drop_boost(cog, user):
+    """Takviye koşulu kalkan rengi üyeden geri al."""
+    guild, store = user.guild, cog.bot.store
+    if user.id == guild.owner_id:
+        return
+    async with cog.registry.locks[guild.id, "palette"]:
+        names = [n for n, rule in locks(store, guild.id).items() if rule[0] == "boost"]
+        ids = {int(store.get(guild.id, "palette:" + n, 0)) for n in names}
+        mine = [r for r in user.roles if r.id in ids]
+        if not mine:
+            return
+        staff, member, _ = bounds(cog.bot, guild)
+        for role in mine:
+            validate(guild, role, staff, member)
+        await user.remove_roles(*mine, reason="Takviye bitti")
 
 
 # Paneldeki renk ekleme, düzenleme, silme ve temizleme isteğini yalnızca kurucu için uygular. Üyesi
@@ -348,6 +425,9 @@ async def manage_color(bot, g, actor, data):
             store.put(g.id, key, None)
             if op == "delete":
                 del custom[name]
+                rules = locks(store, g.id)
+                if rules.pop(name, None):
+                    store.put(g.id, "palette_locks", json.dumps(rules) if rules else None)
         else:
             raise Denied("İşlem tanınmadı.")
         store.put(g.id, "custom_colors", json.dumps(custom))

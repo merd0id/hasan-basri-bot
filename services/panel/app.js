@@ -2263,24 +2263,97 @@ const sysReview=(title,detail,op,data)=>{el("sysError").textContent="";review(ti
 // Sayı alanını okur. Boş alanı sıfırdan ayırmak için null döndürür.
 // Çağıran: sayfa açılışı.
 const sysNumber=(form,key)=>form.elements[key].value===""?null:Number(form.elements[key].value);
-// Seçilen statü rolünün rengini forma yazar. Renksiz rolde önerilen renk hazır gelir.
+// Renk örneğini ve adını yan yana çizer.
+// Çağıran: drawTheme, drawOrder.
+function tone(tag,name,color){
+  // Etiketler çocuklarını alt alta dizer, nokta ve ad bu yüzden tek parçada durur.
+  const line=item(tag,""),text=item("span",""),dot=item("span","● ");
+  dot.style.color=color||"inherit";
+  if(!color)dot.style.opacity=".3";
+  text.append(dot,name);
+  line.append(text);
+  return line;
+}
+// Statü, seviye ve kilit renklerinin bütün bölümlerini yeniler. Başka bir kayıt, henüz
+// kaydedilmemiş formu ezmez.
 // Çağıran: drawSystems.
+// Kullandığı: drawTheme, drawTints, drawLevels, drawLocks.
+function drawLooks(looks,op){
+  const fresh=(...ops)=>!op||ops.includes(op);
+  drawTheme(looks);
+  drawTints(looks,fresh("clubStyle","clubTheme"));
+  drawLevels(looks,fresh("levelColors"));
+  drawLocks(looks);
+  const blend=el("sysProduct").elements.blend;
+  blend.disabled=!looks.gradient;
+  el("blendNote").textContent=looks.gradient?"":"Geçişli renkler bu sunucuda kapalı. Discord bunu takviye düzeyine göre açar.";
+}
+// Seçilen temanın açık statü rollerinde nasıl görüneceğini gösterir.
+// Çağıran: drawLooks.
+// Kullandığı: sysOptions, tone.
+function drawTheme({themes,tints,gradient}){
+  const x=el("sysTheme").elements;
+  sysOptions(x.theme,themes);
+  x.blend.disabled=!gradient;
+  const show=()=>{
+    const tones=themes.find(t=>t[0]===x.theme.value)?.[2]||{};
+    el("themeList").replaceChildren(...(tints.length?tints.map(([code,name])=>tone("span",name,tones[code])):[item("p","Önce Topluluk rolleri bölümünden statü rolü oluştur.")]));
+  };
+  x.theme.onchange=show;
+  show();
+  el("sysTheme").querySelector("button").disabled=!tints.length;
+}
+// Seçilen statü rolünün rengini forma yazar. Renksiz rolde önerilen renk hazır gelir.
+// Çağıran: drawLooks.
 // Kullandığı: sysOptions.
-function drawTints(rows,refill){
+function drawTints({tints,gradient},refill){
   const form=el("sysTint"),x=form.elements;
-  form.hidden=!rows.length;
-  sysOptions(x.code,rows,"Rol seç");
-  const fill=()=>{
-    const row=rows.find(r=>r[0]===x.code.value);
-    x.color.value=row?.[2]||row?.[4]||"#9274ff";
-    x.plain.checked=Boolean(row)&&!row[2];
-    x.hoist.checked=Boolean(row?.[3]);
+  form.hidden=!tints.length;
+  sysOptions(x.code,tints,"Rol seç");
+  const sync=()=>{
     x.color.disabled=x.plain.checked;
+    x.blend.disabled=!gradient||x.plain.checked;
+    x.second.disabled=x.blend.disabled||!x.blend.checked;
+  };
+  const fill=()=>{
+    const [,,main,second,hoist,hint]=tints.find(r=>r[0]===x.code.value)||["","","","",false,"#9274ff"];
+    x.color.value=main||hint;
+    x.second.value=second||hint;
+    x.plain.checked=Boolean(x.code.value)&&!main;
+    x.blend.checked=Boolean(second);
+    x.hoist.checked=hoist;
+    sync();
   };
   x.code.onchange=fill;
-  x.plain.onchange=()=>{x.color.disabled=x.plain.checked;};
-  // Başka bir kayıt, henüz kaydedilmemiş rengi ezmesin.
+  x.plain.onchange=x.blend.onchange=sync;
   if(refill||!x.code.value)fill();
+  else sync();
+}
+// Dört kademenin seviye alanlarını çizer.
+// Çağıran: drawLooks.
+// Kullandığı: tone.
+function drawLevels({levels,tiers},refill){
+  el("levelState").textContent=levels.active?"Etkin":"Kapalı";
+  el("levelsOff").hidden=!levels.active;
+  el("levelsOff").onclick=()=>sysReview("Seviye renkleri kapatılsın mı?","Roller birkaç dakika içinde üyelerden alınır, silinmez.","levelColors",{active:false,levels:levels.levels});
+  if(!refill&&el("levelRows").childElementCount)return;
+  el("levelRows").replaceChildren(...tiers.map(([name,color],i)=>{
+    const label=tone("label",name,color),box=item("input","");
+    box.type="number";box.min=2;box.max=1000;box.required=true;box.value=levels.levels[i];
+    label.append(box);
+    return label;
+  }));
+}
+// Koşullu palet renklerini listeler, seçim alanını yeniler.
+// Çağıran: drawLooks.
+// Kullandığı: sysRows, sysOptions.
+function drawLocks({locks}){
+  const text=(rule,level)=>rule==="boost"?"Takviye yapanlar":"Seviye "+level;
+  sysRows("lockList",locks.filter(r=>r[2]!=="open").map(([name,,rule,level])=>[name,text(rule,level),"Herkese aç",()=>sysSave("paletteLock",{name,rule:"open"})]),"Bütün renkler herkese açık.");
+  const x=el("sysLock").elements;
+  sysOptions(x.name,locks.map(r=>[r[0],r[0]]),"Renk seç");
+  x.rule.onchange=()=>{x.level.disabled=x.rule.value!=="level";};
+  x.rule.onchange();
 }
 // Önerilen rol sırasını yukarıdan aşağıya çizer. Sıra doğruysa düğmeyi gizler.
 // Çağıran: drawSystems.
@@ -2289,16 +2362,9 @@ function drawOrder(order){
   const rows=order.rows||[];
   el("orderNote").textContent=order.problem||[order.ready?"Sıra doğru.":"Sıra düzenlenmeli. Önce önerilen sırayı incele.",order.warning].filter(Boolean).join(" ");
   el("orderBox").hidden=!rows.length;
-  el("orderList").replaceChildren(...rows.map(([name,color,kind])=>{
-    const line=item("li","");
-    const dot=item("span","● ");
-    dot.style.color=color||"inherit";
-    if(!color)dot.style.opacity=".3";
-    line.append(dot,item("span",name+(kind?" · "+kind:"")));
-    return line;
-  }));
+  el("orderList").replaceChildren(...rows.map(([name,color,kind])=>tone("li",name+(kind?" · "+kind:""),color)));
   el("orderApply").hidden=!rows.length||order.ready;
-  el("orderApply").onclick=()=>sysReview("Rol sırası düzenlensin mi?","Üye renkleri statü ve market renklerinin üstüne taşınır. Yetkili rolleri kendi aralarındaki sırayı korur.","roleOrder",{stamp:order.stamp});
+  el("orderApply").onclick=()=>sysReview("Rol sırası düzenlensin mi?","Üye renkleri statü, seviye ve market renklerinin üstüne taşınır. Yetkili rolleri kendi aralarındaki sırayı korur.","roleOrder",{stamp:order.stamp});
 }
 // Seçim listesini yeniler ve hâlâ varsa eski seçimi korur.
 // Çağıran: drawSystems, drawCup.
@@ -2344,7 +2410,7 @@ function drawSystems(s,op){
   el("clubSummary").textContent="Hazır roller · "+(roles.filter(r=>r[2]).map(r=>r[1]).join(", ")||"Henüz yok");
   sysOptions(el("sysClub").elements.code,roles.filter(r=>!r[2]),"Rol seç");
   sysOptions(el("sysGrant").elements.code,roles.filter(r=>r[2]&&r[3]),"Statü seç");
-  drawTints(s.tints||[],!op||op==="clubStyle");
+  drawLooks(s.looks,op);
   drawOrder(s.order||{});
   el("clubHub").onclick=()=>sysReview("Yayın Merkezi kurulsun mu?","Yayıncı ve Partner Yayıncı gerektirir. Üyelere canlı yayınlar, duyurular, klipler, takvim, sohbet ve ses odası açılır. Kulis yalnızca yayıncılara açılır. Mevcut kanallar korunur.","clubHub",{});
   // Sistemin etkin veya kapalı olduğunu rozete yazar.
@@ -2456,11 +2522,13 @@ function sysKind(){
   for(const field of product.querySelectorAll("[data-kind]"))field.hidden=field.dataset.kind!==kind;
   product.querySelector("[data-days]").hidden=kind==="title";
   product.elements.days.disabled=kind==="title";
+  const blend=product.elements.blend;
+  product.elements.second.disabled=kind!=="color"||blend.disabled||!blend.checked;
   const step=el("sysStep"),timed=step.elements.kind.value==="minutes";
   el("sysMinutes").hidden=!timed;
   step.elements.minutes.disabled=!timed;
 }
-el("sysProduct").elements.kind.onchange=el("sysStep").elements.kind.onchange=sysKind;
+el("sysProduct").elements.blend.onchange=el("sysProduct").elements.kind.onchange=el("sysStep").elements.kind.onchange=sysKind;
 // sysForm: Sistem formlarını ortak gönderme yoluna bağlar.
 // Çağıran: sayfa açılışı.
 // el(id).onsubmit: Sayfanın yenilenmesini önleyip formu kendi kaydetme işlevine verir.
@@ -2474,11 +2542,14 @@ sysForm("sysStep",(f,x)=>{
   sysReview("Kademe kaydedilsin mi?",data.count+". uyarıda · "+x.kind.selectedOptions[0].text+(x.kind.value==="minutes"?" · "+data.penalty+" dakika":""),"warnStep",data);
 });
 sysForm("sysDays",f=>sysSave("warnDays",{days:sysNumber(f,"days")}));
-sysForm("sysProduct",(f,x)=>sysSave("shopAdd",{name:x.name.value,kind:x.kind.value,role:x.role.value,color:x.color.value,price:sysNumber(f,"price"),days:sysNumber(f,"days"),stock:sysNumber(f,"stock"),sale:sysNumber(f,"sale")}));
+sysForm("sysProduct",(f,x)=>sysSave("shopAdd",{name:x.name.value,kind:x.kind.value,role:x.role.value,color:x.color.value,color2:x.second.disabled?"":x.second.value,price:sysNumber(f,"price"),days:sysNumber(f,"days"),stock:sysNumber(f,"stock"),sale:sysNumber(f,"sale")}));
 sysForm("sysCupNew",(f,x)=>sysReview("Turnuva kayıtları açılsın mı?","#"+x.channel.selectedOptions[0]?.text.slice(1)+" kanalına kayıt kartı gönderilir.","cupCreate",{title:x.title.value,channel:x.channel.value,capacity:sysNumber(f,"capacity"),prize:sysNumber(f,"prize"),teams:x.teams.checked,third:x.third.checked,rooms:x.rooms.checked}));
 sysForm("sysClub",(f,x)=>sysReview("Yeni rol oluşturulsun mu?",x.code.selectedOptions[0].text+" yönetim izni olmadan, statü rolüyse hazır rengiyle oluşturulur.","clubCreate",{code:x.code.value}));
 sysForm("sysGrant",(f,x)=>sysReview(x.mode.selectedOptions[0].text+" · "+x.code.selectedOptions[0].text,x.uid.value+(x.mode.value==="clubRemove"?"":Number(x.days.value)?" · "+x.days.value+" gün":" · Süresiz"),x.mode.value,{code:x.code.value,uid:x.uid.value,days:sysNumber(f,"days")}));
-sysForm("sysTint",(f,x)=>sysSave("clubStyle",{code:x.code.value,color:x.plain.checked?"":x.color.value,hoist:x.hoist.checked}));
+sysForm("sysTint",(f,x)=>sysSave("clubStyle",{code:x.code.value,main:x.plain.checked?"":x.color.value,second:x.second.disabled?"":x.second.value,hoist:x.hoist.checked}));
+sysForm("sysTheme",(f,x)=>sysReview(x.theme.selectedOptions[0].text+" teması uygulansın mı?","Açık statü rollerinin rengi değişir. Üyelerin kendi seçtiği renkler aynı kalır. İşlem geçmişinden geri alabilirsin.","clubTheme",{theme:x.theme.value,blend:x.blend.checked&&!x.blend.disabled}));
+sysForm("sysLevels",()=>sysReview("Seviye renkleri açılsın mı?","Eksik roller yetkisiz oluşturulur. Dağıtım birkaç dakika sürebilir.","levelColors",{active:true,levels:Array.from(el("levelRows").querySelectorAll("input"),i=>Number(i.value))}));
+sysForm("sysLock",(f,x)=>sysSave("paletteLock",{name:x.name.value,rule:x.rule.value,level:x.rule.value==="level"?sysNumber(f,"level"):0}));
 sysForm("sysBind",(f,x)=>sysReview("Yayın bağlantısı değişsin mi?",x.feed.selectedOptions[0].text+" · "+(x.uid.value||"Kaldır"),"clubBind",{id:Number(x.feed.value),uid:x.uid.value}));
 sysForm("sysFeed",(f,x)=>sysSave("feedAdd",{platform:x.platform.value,target:x.target.value,channel:x.channel.value,role:x.role.value}));
 sysForm("sysStar",(f,x)=>sysSave("star",{active:true,channel:x.channel.value,stars:sysNumber(f,"stars")}));

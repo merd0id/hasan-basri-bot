@@ -51,6 +51,11 @@ SCOPES = {
     "content": ("İçerik ve görünüm", {"arrival", "presence", "bio", "Site"}),
 }
 WORDS = {
+    "main": "Ana renk",
+    "second": "İkinci renk",
+    "hoist": "Ayrı göster",
+    "levels": "Seviyeler",
+    "rule": "Koşul",
     "active": "Etkin",
     "enabled": "Etkin",
     "prefix": "Ön ek",
@@ -201,7 +206,7 @@ def arrival_request(d, before, after):
 # Çağıran: modül düzeyi.
 # Kullandığı: services.warnings.steps, services.warnings.valid_days, services.banter.settings.
 def systems_read(bot, g, d):
-    from services import banter, warnings
+    from services import banter, club, member_colors, role_looks, warnings
 
     store, gid, op = bot.store, g.id, d.get("op")
     if op == "strip":
@@ -228,6 +233,22 @@ def systems_read(bot, g, d):
         return {"active": True, "channel": str(star[0]), "stars": star[1]}
     if op == "transcript":
         return {"active": store.get(gid, "ticket_transcript") != "0"}
+    if op == "clubStyle":
+        code = d.get("code")
+        role = club.role_for(store, g, code) if isinstance(code, str) else None
+        if not role:
+            return None
+        main, second = role_looks.hexes(role)
+        return {"main": main, "second": second, "hoist": role.hoist}
+    if op == "clubTheme":
+        return {"looks": role_looks.looks(store, g)}
+    if op == "levelColors":
+        return role_looks.level_settings(store, gid)
+    if op == "paletteLock":
+        name = d.get("name")
+        rules = member_colors.locks(store, gid)
+        rule, need = rules.get(name, ["open", 0]) if isinstance(name, str) else ["open", 0]
+        return {"rule": rule, "level": need}
     if op == "banter":
         cfg = banter.settings(store, gid)
         return {"active": cfg["enabled"], **{k: cfg[k] for k in ("level", "channels", "replies")}}
@@ -324,7 +345,7 @@ AREAS = {
     ),
 }
 # İsteğin hangi ayarı değiştirdiğini belirleyen alanlar. Değerler ayrıca saklanır.
-SELECT = ("action", "key", "group", "op", "name", "kind", "event", "count")
+SELECT = ("action", "key", "group", "op", "name", "kind", "event", "count", "code")
 # Kendi geçmiş satırını yazmayan kayıtların başlığı
 NOTES = {"arrivalSave": "arrival", "shortcutsSave": "shortcuts", "flowSave": "flows"}
 
@@ -530,6 +551,18 @@ def compare(bot, g, data, before, after):
     for key in dict.fromkeys([*before, *after]):
         old, new = before.get(key), after.get(key)
         if old == new:
+            continue
+        if key == "looks":
+            from services.club import NAMES
+
+            rows += [
+                [
+                    NAMES[code],
+                    *(show(g, [c for c in side.get(code, []) if c]) for side in (old, new)),
+                ]
+                for code in new
+                if old.get(code) != new[code]
+            ]
             continue
         found = fields.get(key)
         label = found.label if found else TITLES.get(key) if key in fields else WORDS.get(key, key)

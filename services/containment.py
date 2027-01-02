@@ -352,6 +352,7 @@ def role_data(role):
         {
             "permissions": role.permissions.value,
             "color": role.colour.value,
+            "blend": [c.value if c else 0 for c in (role.secondary_colour, role.tertiary_colour)],
             "hoist": role.hoist,
             "mentionable": role.mentionable,
             "position": role.position,
@@ -470,10 +471,16 @@ async def create_role(guild, name, data, ids, uid):
     if not me.guild_permissions.administrator:
         # Bot kendinde olmayan izni veremez.
         allowed = discord.Permissions(allowed.value & me.guild_permissions.value)
+    extra = {}
+    # Eski kayıtlarda geçiş bilgisi yok. Özellik kapandıysa Discord geçişli rengi reddeder.
+    if any(data.get("blend", ())) and "ENHANCED_ROLE_COLORS" in guild.features:
+        second, third = data["blend"]
+        extra = {"secondary_color": second or None, "tertiary_color": third or None}
     role = await guild.create_role(
         name=name,
         permissions=allowed,
         colour=discord.Colour(data["color"]),
+        **extra,
         hoist=data["hoist"],
         mentionable=data["mentionable"],
         reason="Koruma • Silinen rol",
