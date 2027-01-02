@@ -129,6 +129,10 @@ def level_text(template, member, level):
 # Kullandığı: cogs.community.Community.validate, cogs.community.Community, database.store.Denied.
 def validate(store, g, role):
     """Panel rolünün güvenli ve bot rolünün altında olduğunu doğrula."""
+    from services.club import reserved
+
+    if reserved(store, g.id, role.id):
+        raise Denied("Topluluk rollerini yalnızca kendi panelinden yönet.")
     Community.validate(g, role, store.roles(g.id))
     if role >= g.me.top_role:
         raise Denied("Botun rolü seçtiğin rolden yukarıda olmalı.")

@@ -1,12 +1,20 @@
 ---
 title: Hasan Basri Bot Kullanım Kılavuzu
-version: "12.37.0"
+version: "14.0.0"
 tags: [discord, hasan-basri, kilavuz]
 ---
 
 # Hasan Basri Bot • Kullanım kılavuzu
 
-v12.37.0 · 95 komut · 25 konu
+v14.0.0 · 95 komut · 25 konu
+
+## 14.0 topluluk kurulumu
+
+1. Kurucu hesabıyla web panelinde Sistemler → Topluluk rolleri bölümünü aç. Üye rolünün kayıt ayarlarında doğru olduğunu kontrol et. Botun rol ve kanal yönetebilmesi gerekir.
+2. Yayıncı ve Partner Yayıncı rollerini oluştur. Aynı isimde mevcut roller otomatik bağlanmaz. Üyeye statü vermek için Discord kimliğini ve gün sayısını gir. Sıfır süresizdir. Misafir 1–365 gün alabilir. Süreler yaklaşık beş dakikada bir kontrol edilir.
+3. Yayın Merkezi kurulumunu onayla. Üyeler duyuruları ve takvimi okur, klipler ve sohbete yazabilir, ses odasında dinleyebilir. Yayıncılar konuşabilir ve kulisi görebilir. Mevcut kanalların izinleri değişmez.
+4. Canlı Yayında ve Yayın Bildirimi rollerini oluştur. Yayın bildirimlerinden takibi ekle, duyuru kanalını ve isteğe bağlı bildirim rolünü seç. Canlı rolü için Twitch veya Kick hesabını ilgili yayıncının kimliğine bağla. İlk takip sırasında süren yayın duyurulmaz. Kick için bot.env içinde KICK_ACCESS_TOKEN gerekir. Süresi dolarsa yenile. YouTube takibi yeni videolar içindir.
+5. Kayıt formundan verilmesini istediğin oyun rollerini aç. Onaylanan yeni başvurularda seçimler işlenir. Önceden kayıtlı üyeler /profil üzerinden tercih yapabilir.
 
 ## 12.0 yenilikleri
 
@@ -504,7 +512,9 @@ Kendi profilin için üye seçme. Avatarı aç düğmesi görseli Discord içind
 
 `/profil açıklama:Kahve ve oyun`
 
-Alanlar · `açıklama · zemin`
+Alanlar · `açıklama · zemin · tercih · kaldır · sosyal`
+
+Kurucunun açtığı oyunları ve Yayın Bildirimi rolünü tek tek seç. Aynı tercihi kaldır seçeneğiyle bırakabilirsin. Sosyal alanına herkese açık Twitch, Kick veya YouTube (@kanal) bağlantını yaz. Silmek için - gir.
 
 Kendi profilini aç. Açıklaman sunucudaki diğer üyelere görünür. Silmek için - yaz.
 
@@ -582,7 +592,7 @@ Alanlar · `işlem* · başlık · takım · kontenjan · ödül · kazanan · �
 
 #### /yayınbildir
 
-**Sunucu sahibi** · Twitch yayınlarını ve YouTube videolarını kanala duyurur.
+**Sunucu sahibi** · Twitch ve Kick yayınlarını, YouTube videolarını kanala duyurur.
 
 `/yayınbildir işlem:ekle platform:youtube hesap:UC… kanal:#duyurular`
 

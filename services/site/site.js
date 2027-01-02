@@ -81,6 +81,21 @@ const guide = [
         "📋 zemin • İsteğe bağlı",
         "Profil kartının arka plan desenini seç.",
         "Halkalar, Dalgalar, Izgara"
+      ],
+      [
+        "📋 tercih • İsteğe bağlı",
+        "Oyun veya yayın bildirimi rolü seç.",
+        "Yayın Bildirimi, Valorant, CS2, Minecraft, GTA V, FiveM, Rust, PUBG, PUBG Mobile, League of Legends, Fortnite, Dota 2, Apex Legends, Path of Exile 2, World of Warcraft, EA Sports FC, Rocket League, Roblox, Overwatch 2, Call of Duty, Teamfight Tactics"
+      ],
+      [
+        "🔘 kaldır • İsteğe bağlı",
+        "Seçtiğin tercihi kaldır.",
+        "Evet (True) veya hayır (False)"
+      ],
+      [
+        "✏️ sosyal • İsteğe bağlı",
+        "Twitch, YouTube veya Kick profil bağlantısı. Silmek için - gir.",
+        "Metin"
       ]
     ]
   ],
@@ -201,7 +216,7 @@ const guide = [
       ],
       [
         "🏷️ rol • İsteğe bağlı",
-        "Haber verilecek oyun rolü. Yalnızca rol panelindeki roller seçilebilir.",
+        "Rol panelindeki bir rolü veya profilde seçtiğin aynı oyunun rolünü kullan.",
         "Rol"
       ],
       [
@@ -356,7 +371,7 @@ const guide = [
   [
     "yayınbildir",
     "Sohbet ve etkinlik",
-    "Twitch yayınlarını ve YouTube videolarını kanala duyurur.",
+    "Twitch ve Kick yayınlarını, YouTube videolarını kanala duyurur.",
     "işlem:ekle platform:youtube hesap:UC… kanal:#duyurular",
     "Beş dakikada bir denetlenir. YouTube için UC ile başlayan kanal kimliği gerekir. Twitch için bot.env içinde uygulama anahtarları olmalı.",
     [
@@ -368,7 +383,7 @@ const guide = [
       [
         "📋 platform • İsteğe bağlı",
         "Yayının bulunduğu platform",
-        "twitch, youtube"
+        "twitch, youtube, kick"
       ],
       [
         "✏️ hesap • İsteğe bağlı",

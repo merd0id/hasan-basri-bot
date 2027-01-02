@@ -82,6 +82,8 @@ def restored(store, guild, member):
     options = {"name": pref["name"]} if pref.get("name") else {}
     if pref.get("limit"):
         options["user_limit"] = pref["limit"]
+    if pref.get("bitrate"):
+        options["bitrate"] = min(pref["bitrate"], guild.bitrate_limit)
     return options, rules
 
 
@@ -169,6 +171,7 @@ async def send_panel(room, owner):
 # Temel sınıf: discord.ui.Modal.
 class EditRoom(discord.ui.Modal, title="Oda ayarları"):
     name = discord.ui.TextInput(label="Oda adı", max_length=70)
+    bitrate = discord.ui.TextInput(label="Ses kalitesi (kbps)", max_length=3)
     limit = discord.ui.TextInput(label="Kişi sınırı (0 sınırsız)", max_length=4)
 
     # Odayı saklar ve alanları mevcut değerlerle doldurur.
@@ -178,6 +181,7 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
         self.cid = room.id
         self.name.default = room.name[:70]
         self.limit.default = str(room.user_limit)
+        self.bitrate.default = str(room.bitrate // 1000)
 
     # Form hatasını oda sahibine gösterir.
     # Çağıran: hata oluşunca discord.py.
@@ -193,6 +197,9 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
         """Formdaki oda ayarlarını uygula."""
         room = current_room(i)
         limit = whole(self.limit.value)
+        bitrate = (whole(self.bitrate.value) or 0) * 1000
+        if not 8000 <= bitrate <= room.guild.bitrate_limit:
+            raise Denied(f"Ses kalitesi 8–{room.guild.bitrate_limit // 1000} kbps olmalı.")
         if (
             room.id != self.cid
             or limit is None
@@ -201,13 +208,14 @@ class EditRoom(discord.ui.Modal, title="Oda ayarları"):
         ):
             raise Denied("Odayı, adı ve 0–99 arasındaki sınırı kontrol et.")
         await i.response.defer(ephemeral=True, thinking=True)
-        await room.edit(name=self.name.value.strip(), user_limit=limit)
+        await room.edit(name=self.name.value.strip(), user_limit=limit, bitrate=bitrate)
         save(
             i.client.store,
             i.guild_id,
             i.user.id,
             name=self.name.value.strip(),
             limit=limit,
+            bitrate=bitrate,
         )
         await reply(i, "Oda güncellendi", f"{room.mention} · Sonraki odanda da kullanılacak.")
 

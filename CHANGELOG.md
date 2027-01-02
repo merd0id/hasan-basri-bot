@@ -1,5 +1,12 @@
 # Sürüm geçmişi
 
+## 14.0.0
+
+- Kurucu paneline süreli topluluk statüleri ve isteğe bağlı Yayın Merkezi kurulumu eklendi.
+- Kayıt formundaki oyun seçimleri açılan rollere bağlandı. /profil ile tercihler ve sosyal bağlantı düzenlenebilir.
+- Kick takibi, Twitch ve Kick yayın sonu kartları, yayıncı bağlantıları ve canlı rolü eklendi.
+- Özel ses odaları ses kalitesini hatırlar. Profilde iki yeni etkinlik rozeti bulunur.
+
 ## 12.37.0
 
 Panelin özet, liste ve kurulum ekranları toparlandı.

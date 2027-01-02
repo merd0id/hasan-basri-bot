@@ -295,6 +295,7 @@ def test_profile_and_avatar(context):
             joined_at=None,
         )
         context.response = AsyncMock()
+        context.response.is_done = Mock(return_value=False)
         context.app_permissions = Obj(attach_files=False)
         await Community.user_info.callback(None, context)
         sent = context.response.send_message.await_args.kwargs
@@ -333,6 +334,7 @@ def test_leaderboard_metrics(context):
     # Kullandığı: services.ranking.Score, cogs.ranks.Leaderboard, services.ranking.today.
     async def exercise():
         context.response = AsyncMock()
+        context.response.is_done = Mock(return_value=False)
         context.user.id = 11
         context.app_permissions = discord.Permissions.none()
         scores = [Score(uid, 20 - uid) for uid in range(1, 11)]
@@ -380,6 +382,7 @@ def test_profile_attachment(context, monkeypatch, failure):
         )
         context.app_permissions = discord.Permissions(attach_files=True)
         context.response = AsyncMock()
+        context.response.is_done = Mock(return_value=False)
         context.client.store.db.execute("INSERT INTO wallet(guild,user,balance) VALUES(1,11,1250)")
         if failure == "render":
             monkeypatch.setattr("cogs.community.profile_card", Mock(side_effect=OSError()))

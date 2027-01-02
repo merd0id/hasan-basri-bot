@@ -27,6 +27,12 @@ def install(db):
     CREATE TABLE IF NOT EXISTS feeds(
       id INTEGER PRIMARY KEY,guild INTEGER,platform TEXT,target TEXT,name TEXT,
       channel INTEGER,role INTEGER,seen TEXT,UNIQUE(guild,platform,target));
+    CREATE TRIGGER IF NOT EXISTS cleanup_club_feed AFTER DELETE ON feeds
+    BEGIN
+      DELETE FROM preferences WHERE guild=OLD.guild AND key IN (
+        'club_bind:' || OLD.platform || ':' || OLD.target,
+        'air:' || OLD.platform || ':' || OLD.target);
+    END;
     """)
 
 
@@ -37,6 +43,15 @@ def install(db):
 def parse_target(platform, value):
     """Kanal bağlantısını veya kimliğini doğrula."""
     value = value.strip()
+    if platform == "kick":
+        found = re.fullmatch(
+            r"(?:https://(?:www\.)?kick\.com/)?([a-z0-9_-]{3,40})/?", value.lower()
+        )
+        if not found or not os.getenv("KICK_ACCESS_TOKEN", "").strip():
+            raise Denied(
+                "Kick kanal adını ve bot.env içindeki KICK_ACCESS_TOKEN ayarını kontrol et."
+            )
+        return found[1]
     if platform == "youtube":
         found = CHANNEL.search(value)
         if not found:
@@ -160,6 +175,9 @@ async def resolve(platform, target):
                 raise Denied("YouTube kanalı bulunamadı.")
             name, videos = found
             return name, str(videos[0][0] if videos else int(time.time()))
+        if platform == "kick":
+            current = await kick(http, target)
+            return target, current.get(target, {}).get("id", "")
         users = await helix(http, "users", [("login", target)])
         if not users:
             raise Denied("Twitch kanalı bulunamadı.")
@@ -198,3 +216,34 @@ async def follow(db, guild, platform, account, channel, role=None):
             (*args, name, channel.id, role.id if role else 0, seen),
         )
     return name
+
+
+async def kick(http, slug):
+    """Boş veya hatalı API yanıtını yayın sonu olarak yorumlama."""
+    token = os.getenv("KICK_ACCESS_TOKEN", "").strip()
+    if not token:
+        raise ValueError("Kick erişim anahtarı eksik")
+    async with http.get(
+        "https://api.kick.com/public/v1/channels",
+        params={"slug": slug},
+        headers={"Authorization": "Bearer " + token},
+    ) as response:
+        response.raise_for_status()
+        data = (await response.json())["data"]
+    channel = next((c for c in data if c["slug"].lower() == slug), None)
+    if not channel:
+        raise ValueError("Kick kanalı bulunamadı")
+    stream = channel["stream"]
+    if stream["is_live"] is False:
+        return {}
+    if stream["is_live"] is not True or not stream["start_time"]:
+        raise ValueError("Kick yayın bilgisi eksik")
+    return {
+        slug: {
+            "id": str(stream["start_time"]),
+            "title": channel.get("stream_title"),
+            "viewer_count": stream.get("viewer_count"),
+            "game_name": (channel.get("category") or {}).get("name"),
+            "thumbnail_url": stream.get("thumbnail"),
+        }
+    }

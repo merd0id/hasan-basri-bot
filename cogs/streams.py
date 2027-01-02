@@ -12,7 +12,7 @@ from core.loops import resilient
 from core.permissions import access
 from core.ui import reply
 from database.store import Denied
-from services import feeds
+from services import club, feeds
 
 log = logging.getLogger(__name__)
 
@@ -58,7 +58,8 @@ class Streams(commands.Cog):
     # Kullandığı: core.permissions.access, core.ui.reply, database.store.Denied,
     # services.feeds.follow, core.audit.audit_event.
     @ac.command(
-        name="yayınbildir", description="Twitch yayınlarını ve YouTube videolarını kanala duyurur."
+        name="yayınbildir",
+        description="Twitch ve Kick yayınlarını, YouTube videolarını kanala duyurur.",
     )
     @ac.describe(
         işlem="Takip ekle, kaldır veya listele",
@@ -71,12 +72,12 @@ class Streams(commands.Cog):
         self,
         i,
         işlem: Literal["ekle", "kaldır", "liste"],
-        platform: Literal["twitch", "youtube"] | None = None,
+        platform: Literal["twitch", "youtube", "kick"] | None = None,
         hesap: ac.Range[str, 3, 120] | None = None,
         kanal: discord.TextChannel | None = None,
         rol: discord.Role | None = None,
     ):
-        """Twitch yayınlarını ve YouTube videolarını kanala duyurur."""
+        """Twitch ve Kick yayınlarını, YouTube videolarını kanala duyurur."""
         access(i, True)
         gid = i.guild_id
         if işlem == "liste":
@@ -129,6 +130,11 @@ class Streams(commands.Cog):
             ).fetchall()
             if r[1] in self.bot.allowed
         ]
+        guilds = [g for gid in self.bot.allowed if (g := self.bot.get_guild(gid))]
+        for g in guilds:
+            await club.expire(self.bot.store, g)
+            if not rows:
+                await club.sync_live(self.bot.store, g)
         if not rows:
             return
         async with feeds.session() as http:
@@ -144,12 +150,17 @@ class Streams(commands.Cog):
                     log.warning("Twitch okunamadı: %s", type(exc).__name__)
             for row in rows:
                 try:
-                    if row[2] == "twitch":
+                    if row[2] == "kick":
+                        await self.stream(row, await feeds.kick(http, row[3]))
+                    elif row[2] == "twitch":
                         await self.stream(row, live)
                     else:
                         await self.videos(row, await feeds.youtube(http, row[3]))
                 except (*feeds.FAILURES, discord.HTTPException) as exc:
                     log.warning("Yayın takibi başarısız: kayıt=%s %s", row[0], type(exc).__name__)
+
+        for g in guilds:
+            await club.sync_live(self.bot.store, g)
 
     # Son duyurulan içeriği gönderimden önce kaydeder. Bağlantı yarıda kalırsa aynı duyuru tekrar
     # gitmez.
@@ -164,18 +175,50 @@ class Streams(commands.Cog):
     # Kullandığı: Streams.mark, Streams.announce.
     async def stream(self, row, live):
         """Aynı Twitch yayınını yalnızca bir kez duyur."""
-        current = (live or {}).get(row[3])
+        if live is None:
+            return
+        store = self.bot.store
+        key = f"air:{row[2]}:{row[3]}"
+        current = live.get(row[3])
+        old = store.get(row[1], key)
+        if old and (not current or current["id"] != row[7]):
+            cid, mid = map(int, old.split(":"))
+            guild = self.bot.get_guild(row[1])
+            channel = guild and guild.get_channel(cid)
+            store.put(row[1], key, None)
+            if channel:
+                try:
+                    message = await channel.fetch_message(mid)
+                    if message.author.id == self.bot.user.id and message.embeds:
+                        card = message.embeds[0].set_author(name=f"⚫ {row[4]} • Yayın sona erdi")
+                        await message.edit(embed=card.set_image(url=None))
+                except discord.HTTPException:
+                    log.warning("Yayın kartı kapatılamadı • %s", row[0])
         if not current or current["id"] == row[7]:
             return
-        self.mark(row[0], current["id"])
-        await self.announce(
+        image = current.get("thumbnail_url")
+        image = (
+            image.replace("{width}", "640").replace("{height}", "360")
+            if isinstance(image, str) and image.startswith("https://")
+            else None
+        )
+        detail = current.get("game_name") or ""
+        if current.get("viewer_count") is not None:
+            detail += f" · Duyuru anında {current['viewer_count']} izleyici"
+        url = "https://kick.com/" if row[2] == "kick" else "https://www.twitch.tv/"
+        sent = await self.announce(
             row,
             f"🔴 {row[4]} canlı yayında",
             current.get("title") or "Canlı yayın",
-            f"https://www.twitch.tv/{row[3]}",
-            current.get("game_name"),
-            0x9146FF,
+            url + row[3],
+            detail.strip(" ·") or None,
+            0x53FC18 if row[2] == "kick" else 0x9146FF,
+            image,
         )
+        if sent:
+            self.mark(row[0], current["id"])
+            if isinstance(sent.id, int):
+                store.put(row[1], key, f"{row[5]}:{sent.id}")
 
     # Son görülenden yeni en çok üç videoyu eskiden yeniye duyurur.
     # Çağıran: Streams.poll.
@@ -207,7 +250,7 @@ class Streams(commands.Cog):
             return
         card = feed_card(heading, title, url, detail, color, image)
         role = guild.get_role(row[6]) if row[6] else None
-        await channel.send(
+        return await channel.send(
             role.mention if role else None,
             embed=card,
             allowed_mentions=discord.AllowedMentions(roles=[role] if role else False),
